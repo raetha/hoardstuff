@@ -1,0 +1,20 @@
+# Builds and runs HoardStuff from this source: docker compose up -d --build
+# To run a published image, see examples/ instead.
+services:
+  hoardstuff:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: hoardstuff:local
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
+      HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
+      HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+    restart: unless-stopped

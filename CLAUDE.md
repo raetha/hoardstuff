@@ -1,0 +1,33 @@
+# Notes for Claude sessions
+
+HoardStuff is a self-hosted web app for a household's collections: Django with server-rendered pages, one container, SQLite by default. The guide is `docs/development.md`, the design and its reasons are in `docs/architecture.md`, and later work is in `docs/backlog.md`.
+
+## How we work
+
+- **Branches** (`docs/development.md`, "Branches and releases"): never push to `main`; it gets one squash-merged pull request per release, which the owner merges. Claude runs `dev`: small, settled changes go straight to it, anything else through a `try/<topic>` branch and pull request that Claude squash-merges once CI is green. `dev` must stay releasable.
+- After every push to `dev`, check that its CI run went green: `gh api "repos/raetha/hoardstuff/actions/runs?branch=dev&per_page=3"`.
+- Record each change users would notice under `## [Unreleased]` in `CHANGELOG.md`, written for people who run HoardStuff. Released sections are frozen.
+- `VERSION` in `hoardstuff/__init__.py` holds the expected next version. Never date the changelog, remove `DRAFT` or open the release pull request unless asked.
+- Before the first release there is no compatibility to keep: until `DRAFT` is gone, migrations may be rewritten.
+
+- The licence is FSL-1.1-ALv2, chosen by the owner. Call HoardStuff "source available", never "open source". A new library must allow use in a paid service: no GPL or AGPL.
+
+## Validate
+
+- `bash scripts/run_tests.sh`: ruff, the changelog check and pytest. Tests never use the network.
+- `docker build -f docker/Dockerfile -t hoardstuff:test .`, then `scripts/test_image.sh hoardstuff:test sqlite` (or `postgres`, `mariadb`).
+- Look at interface changes in a browser, narrow and wide, light and dark.
+
+## Code
+
+- Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404.
+- A type's field `key` names stored values: never rename one in `builtin_types.py`.
+- Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
+- The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
+
+## Hard-won facts
+
+- PyMySQL stands in for mysqlclient (`settings.py`) and has to claim a version Django accepts. A Django update can raise the version it asks for.
+- `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
+- BoardGameGeek's XML API answers 401 without a registered application's token.
+- The Cover Art Archive redirects to plain-http addresses; `covers.download` asks for the https one.

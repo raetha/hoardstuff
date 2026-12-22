@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Add to {{ shelf.name }} · {% endblock %}
+{% block main %}
+<div class="wall top" style="{{ wall_style }}">
+  <div style="flex:1">
+    <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
+    <h1>Add {{ shelf.type.one }}</h1>
+    <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">
+      <label class="hide" for="scan">Barcode{% if shelf.type.lookup == "books" %}, ISBN{% endif %}{% if shelf.type.lookup != "barcode" %} or title{% endif %}</label>
+      <input id="scan" name="q" value="{{ query }}" placeholder="Scan or type a barcode{% if shelf.type.lookup == 'books' %}, ISBN{% endif %}{% if shelf.type.lookup != 'barcode' %} or title{% endif %}" autocomplete="off" autofocus>
+      <button class="btn go">Look it up</button>
+    </form>
+    <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>Add it straight away when the barcode is a sure match. Good for scanning a whole stack.</span></label></p>
+  </div>
+</div>
+<div class="wrap">
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}">fill one in by hand</a>.</p>{% endif %}</div>
+</div>
+<section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
+  <div class="plate"><h2>Added today</h2></div>
+  <div class="books" id="recent">{% for item in recent %}{% include "_spine.html" %}{% endfor %}</div>
+</section>
+{% endblock %}

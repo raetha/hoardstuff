@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="{{ user.theme|default:'auto' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}{{ server_name }}</title>
+<link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'app.css' %}">
+<script src="{% static 'app.js' %}" defer></script>
+</head>
+<body>
+{% block frame %}
+{% with here=request.resolver_match.url_name %}
+<header class="bar">
+  <a class="logo" href="{% url 'home' %}">{% include "_logo.html" %}{{ server_name }}</a>
+  {% if user.is_authenticated %}<form class="find" action="{% url 'search' %}" role="search">
+    <label class="hide" for="find">Search everything</label>
+    <input id="find" type="search" name="q" placeholder="Do we already have…" value="{% if here == 'search' %}{{ query }}{% endif %}">
+  </form>
+  <nav aria-label="Main">
+    <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>
+    <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>Types</a>
+    {% if user.is_staff %}
+    <a href="{% url 'people' %}"{% if here == 'people' %} aria-current="page"{% endif %}>People</a>
+    <a href="{% url 'settings' %}"{% if here == 'settings' %} aria-current="page"{% endif %}>Settings</a>
+    {% endif %}
+    <details class="menu">
+      <summary aria-label="{{ user }}: your account"><span class="face">{{ user.initial }}</span></summary>
+      <div>
+        <a href="{% url 'account' %}">Your account</a>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
+      </div>
+    </details>
+  </nav>{% endif %}
+</header>
+{% endwith %}
+{% if messages %}<ul class="notes" role="status">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+<main>{% block main %}{% endblock %}</main>
+<footer>
+  <details>
+    <summary>HoardStuff {{ version }}, and where details come from</summary>
+    <p>Books: <a href="https://openlibrary.org">Open Library</a> and <a href="https://books.google.com">Google Books</a>. Music: <a href="https://musicbrainz.org">MusicBrainz</a> and the <a href="https://coverartarchive.org">Cover Art Archive</a>. Films: <a href="https://www.themoviedb.org">TMDB</a> and <a href="https://www.wikidata.org">Wikidata</a>. Board games: powered by <a href="https://boardgamegeek.com">BoardGameGeek</a>, and Wikidata. Barcodes: <a href="https://www.upcitemdb.com">UPCitemdb</a>.</p>
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </details>
+</footer>
+{% endblock %}
+</body>
+</html>

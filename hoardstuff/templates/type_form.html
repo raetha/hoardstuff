@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ kind.name|default:"New type" }} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <div class="head"><h1>{% if kind.pk %}{{ kind.name }}{% else %}New type{% endif %}</h1></div>
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+    <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div>
+    <fieldset><legend>Details to keep</legend>
+      <p>Everything already has a title, year, barcode, place, condition, price, notes and picture.{% if in_use %} Removing a field hides what people entered in it.{% endif %}</p>
+      <div id="field-rows">{% for row in rows %}{% include "_type_row.html" %}{% endfor %}</div>
+      <p style="margin-top:16px"><button type="button" class="btn" id="add-field">Add a field</button></p>
+    </fieldset>
+    <button class="btn go">Save type</button>
+  </form>
+  <template id="field-row">{% include "_type_row.html" with row=None %}</template>
+  {% if kind.pk and not in_use %}<form method="post" action="{% url 'type_delete' kind.pk %}" style="margin-top:36px">{% csrf_token %}<button class="btn bad">Delete this type</button></form>{% endif %}
+</div>
+{% endblock %}

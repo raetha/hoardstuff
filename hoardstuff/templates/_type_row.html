@@ -1,0 +1,7 @@
+<div class="frow" data-kind="{{ row.kind|default:'text' }}">
+  <input type="hidden" name="field_key" value="{{ row.key }}">
+  <label class="f"><span class="label">Field</span><input name="field_label" value="{{ row.label }}" maxlength="60" placeholder="Set number"></label>
+  <label class="f"><span class="label">Kind</span><select name="field_kind">{% for value, label in kinds %}<option value="{{ value }}"{% if value == row.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="f opts"><span class="label">Choices, separated by commas</span><input name="field_options" value="{{ row.options }}" placeholder="Sealed, Built, In pieces"></label>
+  <button type="button" class="btn" data-remove>Remove</button>
+</div>

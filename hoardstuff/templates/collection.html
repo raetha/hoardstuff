@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ shelf.name }} · {% endblock %}
+{% block main %}
+<div class="wall top" style="{{ wall_style }}">
+  <div>
+    <h1>{{ shelf.name }}</h1>
+    <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" %}. You can look, but not change anything{% endif %}{% elif shelf.memberships.all %}, shared with {% for m in shelf.memberships.all %}{% if not forloop.first %}, {% endif %}{{ m.user }}{% endfor %}{% endif %}</p>
+  </div>
+  <div class="row">
+    {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">Sharing and settings</a>{% endif %}
+    {% if shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">Add {{ shelf.type.one }}</a>{% endif %}
+  </div>
+</div>
+{% if total %}
+<div class="wall tools" style="{{ wall_style }}">
+  <form data-autosubmit role="search">
+    <label class="hide" for="q">Search this collection</label>
+    <input id="q" type="search" name="q" value="{{ query }}" placeholder="Search {{ shelf.name }}">
+    {% if field %}<label class="hide" for="only">{{ field.label }}</label>
+    <select id="only" name="only"><option value="">{{ field.label }}: any</option>{% for o in field.options %}<option{% if o == only %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>{% endif %}
+    <label class="hide" for="sort">Sort by</label>
+    <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label|lower }}</option>{% endfor %}</select>
+    <noscript><button class="btn">Show</button></noscript>
+  </form>
+  <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+</div>
+{% endif %}
+{% if not page.object_list %}
+<div class="wrap">{% if total %}<h2>Nothing matches</h2><p><a href="?">Show everything</a></p>{% else %}<h2>An empty shelf. That won't last.</h2><p>Scan a barcode, type a title, or fill one in by hand.</p>{% endif %}</div>
+{% elif view == "shelf" %}
+<div class="floor" style="{{ wall_style }}">
+  <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>
+  {% include "_pages.html" %}
+</div>
+{% elif view == "covers" %}
+<div class="wrap"><div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small></span></a>{% endfor %}</div></div>
+{% include "_pages.html" %}
+{% else %}
+<div class="wrap"><div class="table"><table>
+<thead><tr><th class="hide-small"></th><th>Title</th><th>{{ shelf.type.maker_label|default:"Made by" }}</th><th>Year</th>{% if field %}<th class="hide-small">{{ field.label }}</th>{% endif %}<th class="hide-small">Where</th></tr></thead>
+<tbody>{% for item in page %}<tr><td class="thumb hide-small">{% include "_cover.html" with small=1 %}</td><td><a href="{% url 'item' item.pk %}">{{ item.title }}</a></td><td>{{ item.maker }}</td><td>{{ item.year|default:"" }}</td>{% if field %}<td class="hide-small">{{ item.kind_value }}</td>{% endif %}<td class="hide-small">{{ item.location }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% include "_pages.html" %}
+{% endif %}
+{% endblock %}

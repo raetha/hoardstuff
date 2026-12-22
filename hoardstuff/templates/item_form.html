@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if item %}Edit {{ item.title }}{% else %}Add {{ shelf.type.one }}{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <div class="head"><h1>{% if item %}Edit {{ item.title }}{% elif found %}Check and save{% else %}Add {{ shelf.type.one }}{% endif %}</h1></div>
+  {% if form.errors %}<p class="errorlist">Some fields need another look.</p>{% endif %}
+  <form method="post" enctype="multipart/form-data" data-once{% if not item %} action="{% url 'item_new' shelf.pk %}"{% endif %}>
+    {% csrf_token %}{{ form.non_field_errors }}
+    {% if candidate %}<input type="hidden" name="candidate" value="{{ candidate }}">{% endif %}
+    <input type="hidden" name="save" value="1">
+    <fieldset><legend>The {{ shelf.type.noun }}</legend><div class="pair">
+      {% for field in form.common %}{% include "_field.html" %}{% endfor %}
+      <div class="f"><label for="id_cover_file">{{ form.cover_file.label }}</label>{{ form.cover_file }}
+        {% if found.cover_url %}<small>Leave empty to use the one from {{ found.source_name }}.</small>{% endif %}{{ form.cover_file.errors }}
+        {% if item.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>Remove the current picture</span></label>{% endif %}</div>
+    </div></fieldset>
+    {% if form.specific %}<fieldset><legend>Details</legend><div class="pair">
+      {% for field in form.specific %}{% if field.field.widget.attrs.rows %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
+    </div></fieldset>{% endif %}
+    <fieldset><legend>Your copy</legend><div class="pair">
+      {% for field in form.mine %}{% if field.name == "notes" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
+    </div></fieldset>
+    <div class="row"><button class="btn go">{% if item %}Save{% else %}Add to {{ shelf.name }}{% endif %}</button><a class="btn" href="{% if item %}{% url 'item' item.pk %}{% else %}{% url 'item_find' shelf.pk %}{% endif %}">Cancel</a></div>
+  </form>
+  {% if item %}<form method="post" action="{% url 'item_delete' item.pk %}" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">Remove this {{ shelf.type.noun }}</span></summary><p style="margin-top:14px">It disappears for everyone who can see {{ shelf.name }}. This can't be undone.</p><button class="btn bad">Yes, remove it</button></details></form>{% endif %}
+</div>
+{% endblock %}

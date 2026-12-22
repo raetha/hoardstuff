@@ -1,0 +1,27 @@
+{% for problem in result.problems %}<p class="errorlist">{{ problem }}</p>{% endfor %}
+{% if result.product %}<p>That barcode is sold as “{{ result.product }}”. Which of these is it?</p>{% endif %}
+{% if result.candidates %}
+<ul class="found"{% if result.certain and not result.candidates.0.owned %} data-certain{% endif %}>
+{% for found in result.candidates %}
+<li>
+  {% if found.cover_url %}<span class="cover" style="{{ found.look.style }}"><img src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer"></span>
+  {% else %}<span class="cover drawn {{ shelf.type.shape }} art-{{ found.look.art }}" style="{{ found.look.style }}" aria-hidden="true"><span class="txt">{{ found.title }}</span></span>{% endif %}
+  <div>
+    <h3>{{ found.title }}</h3>
+    <p>{{ found.maker }}{% if found.maker and found.year %}, {% endif %}{{ found.year|default:"" }}</p>
+    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}From {{ found.source_name }}.</p>
+    {% if found.owned %}<a class="owned" href="{% url 'item' found.owned.pk %}">You already have this</a>{% endif %}
+  </div>
+  <div class="row">
+    <form method="post" action="{% url 'item_new' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn">Check first</button></form>
+    <form method="post" action="{% url 'item_quick_add' shelf.pk %}" data-quick data-once>{% csrf_token %}<input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn go">{% if found.owned %}Add another{% else %}Add{% endif %}</button></form>
+  </div>
+</li>
+{% endfor %}
+</ul>
+<p style="margin-top:22px">Not here? <a href="{% url 'item_new' shelf.pk %}?{% if result.identifier %}identifier={{ result.identifier }}{% else %}title={{ query|urlencode:"" }}{% endif %}">Fill it in by hand</a>.</p>
+{% else %}
+<h2>Nothing found for “{{ query }}”</h2>
+<p><a class="btn go" href="{% url 'item_new' shelf.pk %}?{% if result.identifier %}identifier={{ result.identifier }}{% else %}title={{ query|urlencode:"" }}{% endif %}">Fill it in by hand</a></p>
+{% if shelf.type.lookup == "barcode" and not result.identifier %}<p class="soft">{{ shelf.type.name }} can only be looked up by barcode.</p>{% endif %}
+{% endif %}

@@ -1,0 +1,67 @@
+# Development guide
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `hoardstuff/accounts/` | People, signing in, first-run setup |
+| `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
+| `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
+| `hoardstuff/lookup/` | Outside sources |
+| `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
+| `docker/` | The image and its entry point |
+| `scripts/` | Tests, release notes, test-build numbering, the image smoke test |
+| `examples/` | Compose files for people who install a published image |
+
+## Everyday loop
+
+```sh
+bash scripts/run_tests.sh             # makes .venv the first time
+export HOARDSTUFF_DEBUG=1
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py demo       # sample collections; alex or robin, look-around
+.venv/bin/python manage.py runserver
+```
+
+Data goes to `data/`, which git ignores. Python 3.13 or later is needed; the image uses 3.14.
+
+## Testing
+
+- Tests use sample answers from each source and never the network.
+- `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
+- `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container.
+
+## Branches and releases
+
+| Branch | What goes there | What a push does |
+| --- | --- | --- |
+| `main` | One squash-merged commit per release. Never pushed to directly. | Releases `VERSION` if it isn't tagged yet and there is no `DRAFT` file; resets `dev` to `main`. |
+| `dev` | Adopted work, and Dependabot's updates. | Publishes the test image, if anything in the image changed. |
+| `try/<topic>` | Experiments, branched from `dev`. | Nothing by itself; open a pull request into `dev` to run CI. |
+
+Day to day:
+
+1. Claude runs `dev`: small, settled changes go straight onto it, larger ones through `try/<topic>` and a pull request that Claude squash-merges once CI is green. A change that needs the owner's decision waits on its branch.
+2. `VERSION` in `hoardstuff/__init__.py` is the expected next version. The first change after a release sets it, and a later one that calls for more raises it.
+3. Each change users would notice adds a line under `## [Unreleased]` in `CHANGELOG.md`.
+
+Releasing, only when the owner asks:
+
+1. Do a full review and record it in [audits.md](audits.md).
+2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README and point its install steps at the published image. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
+3. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
+4. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
+
+### Repository settings
+
+For the owner, once:
+
+- **Settings → Rules → Rulesets:** one for `main`, the default branch, enforcement **Active**: no deletion, no force pushes, a pull request before merging, squash only. Require the status check `CI passed`, and code scanning results from CodeQL.
+- **Settings → General → Pull Requests:** squash merging only, and **Automatically delete head branches**.
+- **Settings → Branches → classic rule for `dev`:** nothing required, deletions not allowed, force pushes allowed.
+- **Code security:** CodeQL default setup.
+- After the first test build, **Packages → hoardstuff → Package settings:** make it public, so it can be pulled without signing in.
+
+### What CI does
+
+`.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.

@@ -1,0 +1,91 @@
+"""How things look: wall paint, spine sizes and colours. Everything here is worked out from the
+item itself, so a thing keeps its look between pages and visits."""
+
+from dataclasses import dataclass
+
+# name: (label, paint, darker paint for the board)
+WALLS = {
+    "plum": ("Plum", "#5a2348", "#3f1732"),
+    "petrol": ("Petrol", "#0e5a63", "#083e45"),
+    "brick": ("Brick", "#b5432c", "#852d1c"),
+    "mustard": ("Mustard", "#e0a526", "#ad7a0f"),
+    "cobalt": ("Cobalt", "#2747b8", "#192f82"),
+    "rose": ("Rose", "#e58a9b", "#b95d70"),
+    "moss": ("Moss", "#55692c", "#3a491c"),
+    "slate": ("Slate", "#46505f", "#2f3743"),
+}
+WALL_CHOICES = [(key, wall[0]) for key, wall in WALLS.items()]
+
+SPINES = [
+    "#f2ede4", "#f05a45", "#1f3a8a", "#f4b81f", "#17635a", "#2a1a35", "#f08fa2", "#8fc1d4",
+    "#c6d84a", "#7a2e22", "#faf7f0", "#e9793a", "#3c4a5c", "#b9a3d8", "#0f7fa8", "#94331f",
+]  # fmt: skip
+
+INK, PAPER = "#1f1428", "#ffffff"
+
+
+def _luminance(color: str) -> float:
+    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def text_on(color: str) -> str:
+    """Whichever of ink and white reads better on *color*."""
+    light = _luminance(color)
+    return PAPER if 1.05 / (light + 0.05) > (light + 0.05) / (_luminance(INK) + 0.05) else INK
+
+
+def wall_style(key: str) -> str:
+    _, paint, board = WALLS.get(key, WALLS["plum"])
+    return f"--wall:{paint};--board:{board};--on-wall:{text_on(paint)}"
+
+
+@dataclass(frozen=True)
+class Look:
+    height: int
+    width: int
+    color: str
+    text: str
+    art: int  # which drawn cover stands in while there is no picture
+    accent: str
+    digital: bool
+    two_lines: bool  # the title needs, and has room for, a second line
+    maker_fits: bool
+
+    @property
+    def style(self) -> str:
+        return f"--h:{self.height}px;--w:{self.width}px;--c:{self.color};--t:{self.text};--a:{self.accent}"
+
+
+def _number(value, default: int) -> int:
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def of(item) -> Look:
+    seed = item.seed
+    shape = item.collection.type.shape
+    fmt = str(item.data.get("format", ""))
+    if shape == "book":
+        small = 14 if fmt == "Paperback" else 0
+        height = 166 - small + seed % 29
+        width = min(56, max(24, round(_number(item.data.get("pages"), 250 + seed % 200) / 13)))
+    elif shape == "case":
+        height, width = (162, 27) if fmt in ("Blu-ray", "4K Ultra HD") else (178, 29)
+    elif shape == "sleeve":
+        height, width = {"CD": (128, 25), "Cassette": (116, 27), '7" single': (136, 23)}.get(fmt, (194, 25))
+    else:
+        height, width = 136 + seed % 54, 44 + (seed >> 8) % 26
+    color = item.cover_color or SPINES[seed % len(SPINES)]
+    accent = SPINES[(seed // 16 + 5) % len(SPINES)]
+    if accent == color:
+        accent = SPINES[(seed + 3) % len(SPINES)]
+    # Widths of the condensed letters at the sizes app.css gives them, measured on real titles.
+    room, title, maker = height - 34, len(item.title) * 6.7, len(item.maker) * 5.6
+    two_lines = shape != "box" and title > room and width >= 38
+    fits = shape != "box" and bool(item.maker) and not two_lines and title + maker + 10 <= room
+    digital = fmt in ("Digital", "Ebook", "Audiobook")
+    return Look(height, width, color, text_on(color), (seed >> 4) % 6, accent, digital, two_lines, fits)
