@@ -1,0 +1,6 @@
+*
+!requirements.txt
+!manage.py
+!docker/entrypoint.py
+!hoardstuff
+**/__pycache__

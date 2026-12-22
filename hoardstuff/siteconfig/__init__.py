@@ -1,0 +1,101 @@
+"""Server settings: an environment variable pins one, otherwise the Settings page decides."""
+
+from dataclasses import dataclass
+
+from hoardstuff import env
+
+
+@dataclass(frozen=True)
+class Option:
+    key: str
+    label: str
+    help: str = ""
+    default: str = ""
+    kind: str = "text"  # text, secret or switch
+    group: str = "server"
+    link: str = ""
+
+    @property
+    def variable(self) -> str:
+        return f"{env.PREFIX}{self.key.upper()}"
+
+    @property
+    def pinned(self) -> str:
+        return env.get(self.key.upper())
+
+
+OPTIONS = {
+    option.key: option
+    for option in (
+        Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
+        Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
+        Option(
+            "open_signup",
+            "Let anyone who can open this page create an account",
+            "Leave this off for a home server and add people yourself.",
+            kind="switch",
+        ),
+        Option(
+            "tmdb_key",
+            "TMDB key",
+            "Posters, cast and running times for films and TV. Free for personal use. "
+            "Without it, films come from Wikidata, which has no posters.",
+            kind="secret",
+            group="lookup",
+            link="https://www.themoviedb.org/settings/api",
+        ),
+        Option(
+            "bgg_token",
+            "BoardGameGeek token",
+            "Box art, player counts and complexity. BoardGameGeek has to approve your application first. "
+            "Without it, board games come from Wikidata, which has no box art.",
+            kind="secret",
+            group="lookup",
+            link="https://boardgamegeek.com/applications",
+        ),
+        Option(
+            "google_books_key",
+            "Google Books key",
+            "A second place to look when Open Library doesn't know a book. Works without a key, but is often busy.",
+            kind="secret",
+            group="lookup",
+            link="https://developers.google.com/books/docs/v1/using#APIKey",
+        ),
+        Option(
+            "lookup_contact",
+            "Contact address for lookups",
+            "Open Library and MusicBrainz ask apps to say who runs them, and Open Library then allows more "
+            "requests. Sent with every lookup, so leave it empty if you'd rather not.",
+            group="lookup",
+        ),
+    )
+}
+
+
+def values() -> dict[str, str]:
+    from .models import Setting
+
+    saved = dict(Setting.objects.values_list("key", "value"))
+    return {key: option.pinned or saved.get(key, option.default) for key, option in OPTIONS.items()}
+
+
+def get(key: str) -> str:
+    return values()[key]
+
+
+def enabled(key: str) -> bool:
+    return get(key).lower() in ("1", "true", "yes", "on")
+
+
+def save(key: str, value: str) -> None:
+    from .models import Setting
+
+    Setting.objects.update_or_create(key=OPTIONS[key].key, defaults={"value": value})
+
+
+def context(request) -> dict:
+    """Template context. Not called site_name, which the sign-in page sets to the address."""
+    from hoardstuff import BUILD
+
+    current = values()
+    return {"server_name": current["site_name"], "currency": current["currency"], "version": BUILD}

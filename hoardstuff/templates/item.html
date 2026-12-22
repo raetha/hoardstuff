@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }} · {% endblock %}
+{% block main %}
+<div class="thing">
+  <div class="stage wall" style="{{ wall_style }}">{% include "_cover.html" %}</div>
+  <div class="facts">
+    <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
+    <h1>{{ item.title }}</h1>
+    <p class="by">{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
+    {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">Edit</a></div>{% endif %}
+    <h2>{% if item.copies > 1 %}Your {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
+    <dl>
+      {% if item.location %}<dt>Where it is</dt><dd>{{ item.location }}</dd>{% endif %}
+      {% if item.condition %}<dt>Condition</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
+      {% if item.acquired_on %}<dt>Got it on</dt><dd>{{ item.acquired_on|date:"j F Y" }}</dd>{% endif %}
+      {% if item.price is not None %}<dt>Paid</dt><dd>{{ currency }}{{ item.price }}</dd>{% endif %}
+      <dt>Added</dt><dd>{{ item.added_at|date:"j F Y" }}{% if item.added_by %} by {{ item.added_by }}{% endif %}</dd>
+      {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
+    </dl>
+    {% if item.details or item.identifier %}
+    <h2>Details</h2>
+    <dl>
+      {% for d in item.details %}{% if d.kind != "long" %}<dt>{{ d.label }}</dt><dd>{{ d.value }}{% if d.unit %} {{ d.unit }}{% endif %}</dd>{% endif %}{% endfor %}
+      {% if item.identifier %}<dt>Barcode or number</dt><dd>{{ item.identifier }}</dd>{% endif %}
+    </dl>
+    {% for d in item.details %}{% if d.kind == "long" %}<h2>{{ d.label }}</h2>{% if d.key == "tracks" %}<ul class="tracks">{% for line in d.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}{{ d.value|linebreaks }}{% endif %}{% endif %}{% endfor %}
+    {% endif %}
+    {% if source_name %}<p class="soft">Details from {% if item.source_url %}<a href="{{ item.source_url }}" rel="noreferrer">{{ source_name }}</a>{% else %}{{ source_name }}{% endif %}.</p>{% endif %}
+  </div>
+</div>
+{% if others %}
+<section class="bay wall" style="{{ wall_style }}">
+  <div class="plate"><h2>More by {{ item.maker }}</h2></div>
+  <div class="books">{% for item in others %}{% include "_spine.html" %}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,212 @@
+"""Fills an empty server with two sample people and their collections, to look around in."""
+
+from datetime import date
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+from hoardstuff.accounts.models import User
+from hoardstuff.inventory.models import Collection, CollectionType, Item
+
+PASSWORD = "look-around"
+
+# title | author | year | pages | format | series
+BOOKS = """
+Dune|Frank Herbert|1965|412|Paperback|Dune
+The Left Hand of Darkness|Ursula K. Le Guin|1969|286|Paperback|Hainish Cycle
+The Dispossessed|Ursula K. Le Guin|1974|341|Hardcover|Hainish Cycle
+A Wizard of Earthsea|Ursula K. Le Guin|1968|205|Hardcover|Earthsea
+Neuromancer|William Gibson|1984|271|Paperback|Sprawl
+Snow Crash|Neal Stephenson|1992|480|Paperback|
+Cryptonomicon|Neal Stephenson|1999|918|Hardcover|
+Kindred|Octavia E. Butler|1979|264|Paperback|
+Parable of the Sower|Octavia E. Butler|1993|299|Paperback|Earthseed
+The Fifth Season|N. K. Jemisin|2015|468|Paperback|The Broken Earth
+The Obelisk Gate|N. K. Jemisin|2016|433|Paperback|The Broken Earth
+The Stone Sky|N. K. Jemisin|2017|416|Paperback|The Broken Earth
+Guards! Guards!|Terry Pratchett|1989|355|Paperback|Discworld
+Small Gods|Terry Pratchett|1992|381|Hardcover|Discworld
+Night Watch|Terry Pratchett|2002|364|Hardcover|Discworld
+Going Postal|Terry Pratchett|2004|394|Hardcover|Discworld
+Hyperion|Dan Simmons|1989|482|Paperback|Hyperion Cantos
+Station Eleven|Emily St. John Mandel|2014|333|Hardcover|
+Piranesi|Susanna Clarke|2020|272|Hardcover|
+Jonathan Strange & Mr Norrell|Susanna Clarke|2004|782|Hardcover|
+Project Hail Mary|Andy Weir|2021|476|Audiobook|
+The Martian|Andy Weir|2011|369|Ebook|
+Ancillary Justice|Ann Leckie|2013|409|Paperback|Imperial Radch
+All Systems Red|Martha Wells|2017|149|Hardcover|The Murderbot Diaries
+Leviathan Wakes|James S. A. Corey|2011|582|Paperback|The Expanse
+Children of Time|Adrian Tchaikovsky|2015|600|Paperback|Children of Time
+Roadside Picnic|Arkady and Boris Strugatsky|1972|209|Paperback|
+Solaris|Stanisław Lem|1961|204|Paperback|
+The Name of the Rose|Umberto Eco|1980|512|Hardcover|
+House of Leaves|Mark Z. Danielewski|2000|709|Paperback|
+Watership Down|Richard Adams|1972|413|Hardcover|
+The Hobbit|J. R. R. Tolkien|1937|310|Hardcover|
+"""
+COOKBOOKS = """
+Salt Fat Acid Heat|Samin Nosrat|2017|462|Hardcover|
+The Food Lab|J. Kenji López-Alt|2015|958|Hardcover|
+Plenty|Yotam Ottolenghi|2010|288|Hardcover|
+Jerusalem|Yotam Ottolenghi and Sami Tamimi|2012|319|Hardcover|
+Mastering the Art of French Cooking|Julia Child, Louisette Bertholle and Simone Beck|1961|726|Hardcover|
+Essentials of Classic Italian Cooking|Marcella Hazan|1992|688|Hardcover|
+Small Fry|Lisa Brennan-Jobs|2018|381|Paperback|
+Educated|Tara Westover|2018|334|Hardcover|
+Braiding Sweetgrass|Robin Wall Kimmerer|2013|390|Paperback|
+The Secret History|Donna Tartt|1992|524|Paperback|
+Circe|Madeline Miller|2018|393|Hardcover|
+Pachinko|Min Jin Lee|2017|490|Paperback|
+Rebecca|Daphne du Maurier|1938|449|Paperback|
+Middlemarch|George Eliot|1871|880|Paperback|
+"""
+# title | director | year | minutes | format | genre
+FILMS = """
+Alien|Ridley Scott|1979|117|4K Ultra HD|Science fiction
+Blade Runner|Ridley Scott|1982|117|Blu-ray|Science fiction
+The Thing|John Carpenter|1982|109|Blu-ray|Horror
+Spirited Away|Hayao Miyazaki|2001|125|Blu-ray|Animation
+My Neighbor Totoro|Hayao Miyazaki|1988|86|DVD|Animation
+Princess Mononoke|Hayao Miyazaki|1997|134|Blu-ray|Animation
+Heat|Michael Mann|1995|170|Blu-ray|Crime
+Fargo|Joel Coen|1996|98|DVD|Crime
+The Princess Bride|Rob Reiner|1987|98|DVD|Adventure
+Jurassic Park|Steven Spielberg|1993|127|4K Ultra HD|Adventure
+Jaws|Steven Spielberg|1975|124|4K Ultra HD|Thriller
+Seven Samurai|Akira Kurosawa|1954|207|DVD|Drama
+Arrival|Denis Villeneuve|2016|116|Blu-ray|Science fiction
+Mad Max: Fury Road|George Miller|2015|120|Blu-ray|Action
+The Grand Budapest Hotel|Wes Anderson|2014|99|Blu-ray|Comedy
+Moonrise Kingdom|Wes Anderson|2012|94|DVD|Comedy
+Parasite|Bong Joon Ho|2019|132|Blu-ray|Thriller
+Galaxy Quest|Dean Parisot|1999|102|DVD|Comedy
+Hot Fuzz|Edgar Wright|2007|121|DVD|Comedy
+Shaun of the Dead|Edgar Wright|2004|99|DVD|Comedy
+Paddington 2|Paul King|2017|103|Blu-ray|Family
+The Iron Giant|Brad Bird|1999|87|DVD|Animation
+Clue|Jonathan Lynn|1985|94|DVD|Comedy
+Everything Everywhere All at Once|Daniel Kwan and Daniel Scheinert|2022|139|4K Ultra HD|Science fiction
+"""
+# title | artist | year | label | format | genre
+ALBUMS = """
+Kind of Blue|Miles Davis|1959|Columbia|LP|Jazz
+A Love Supreme|John Coltrane|1965|Impulse!|LP|Jazz
+Rumours|Fleetwood Mac|1977|Warner Bros.|LP|Rock
+The Dark Side of the Moon|Pink Floyd|1973|Harvest|LP|Rock
+Blue|Joni Mitchell|1971|Reprise|LP|Folk
+Hounds of Love|Kate Bush|1985|EMI|LP|Pop
+Remain in Light|Talking Heads|1980|Sire|LP|Rock
+Purple Rain|Prince and the Revolution|1984|Warner Bros.|LP|Pop
+Songs in the Key of Life|Stevie Wonder|1976|Tamla|LP|Soul
+Graceland|Paul Simon|1986|Warner Bros.|CD|Pop
+Dummy|Portishead|1994|Go! Beat|CD|Trip hop
+Mezzanine|Massive Attack|1998|Virgin|CD|Trip hop
+OK Computer|Radiohead|1997|Parlophone|CD|Rock
+In Rainbows|Radiohead|2007|Self-released|Digital|Rock
+Homogenic|Björk|1997|One Little Indian|CD|Electronic
+Discovery|Daft Punk|2001|Virgin|CD|Electronic
+The Miseducation of Lauryn Hill|Lauryn Hill|1998|Ruffhouse|CD|Hip hop
+Illmatic|Nas|1994|Columbia|CD|Hip hop
+Nevermind|Nirvana|1991|DGC|Cassette|Rock
+Automatic for the People|R.E.M.|1992|Warner Bros.|Cassette|Rock
+Carrie & Lowell|Sufjan Stevens|2015|Asthmatic Kitty|Digital|Folk
+Lemonade|Beyoncé|2016|Parkwood|Digital|R&B
+"""
+# title | designer | year | fewest | most | minutes | age | kind
+GAMES = """
+Catan|Klaus Teuber|1995|3|4|75|10|Base game
+Ticket to Ride|Alan R. Moon|2004|2|5|60|8|Base game
+Carcassonne|Klaus-Jürgen Wrede|2000|2|5|45|7|Base game
+Pandemic|Matt Leacock|2008|2|4|45|8|Base game
+Wingspan|Elizabeth Hargrave|2019|1|5|70|10|Base game
+Wingspan: European Expansion|Elizabeth Hargrave|2019|1|5|70|10|Expansion
+Azul|Michael Kiesling|2017|2|4|45|8|Base game
+Root|Cole Wehrle|2018|2|4|90|10|Base game
+Spirit Island|R. Eric Reuss|2017|1|4|120|13|Base game
+Terraforming Mars|Jacob Fryxelius|2016|1|5|120|12|Base game
+Gloomhaven|Isaac Childres|2017|1|4|120|14|Base game
+Codenames|Vlaada Chvátil|2015|2|8|15|14|Base game
+Splendor|Marc André|2014|2|4|30|10|Base game
+Cascadia|Randy Flynn|2021|1|4|45|10|Base game
+Everdell|James A. Wilson|2018|1|4|80|13|Base game
+Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
+Hive|John Yianni|2001|2|2|20|9|Base game
+"""
+KITS = """
+Saturn V|10|1969|Built
+Typewriter|18|2079|Built
+Botanical Orchid|18|608|Built
+Lion Knights' Castle|18|4514|In pieces
+Tree House|16|3036|Sealed
+"""
+
+
+def rows(block: str) -> list[list[str]]:
+    return [line.split("|") for line in block.strip().splitlines()]
+
+
+class Command(BaseCommand):
+    help = "Fill an empty server with sample people and collections."
+
+    @transaction.atomic
+    def handle(self, **options):
+        if User.objects.exists():
+            raise CommandError("This server already has accounts. The demo is only for an empty one.")
+        alex = User(username="alex", name="Alex", is_staff=True)
+        robin = User(username="robin", name="Robin")
+        for person in (alex, robin):
+            person.set_password(PASSWORD)
+            person.save()
+
+        def shelf(owner, name, slug, wall):
+            return Collection.objects.create(
+                owner=owner, name=name, type=CollectionType.objects.get(slug=slug), wall=wall
+            )
+
+        books = shelf(alex, "Alex's books", "books", "petrol")
+        for i, (title, maker, year, pages, fmt, series) in enumerate(rows(BOOKS)):
+            where = "Bedroom" if i % 3 else "Hallway bookcase"
+            self._add(books, alex, title, maker, year, where, format=fmt, pages=int(pages), series=series)
+        hers = shelf(robin, "Robin's books", "books", "rose")
+        for title, maker, year, pages, fmt, _ in rows(COOKBOOKS):
+            self._add(hers, robin, title, maker, year, "Study", format=fmt, pages=int(pages))
+        hers.memberships.create(user=alex, role="viewer")
+
+        films = shelf(alex, "Film night", "dvds", "brick")
+        for title, maker, year, minutes, fmt, genre in rows(FILMS):
+            self._add(films, alex, title, maker, year, "Living room", format=fmt, runtime=int(minutes), genre=genre)
+        music = shelf(robin, "Our music", "music", "mustard")
+        for title, maker, year, label, fmt, genre in rows(ALBUMS):
+            self._add(music, robin, title, maker, year, "Record cabinet", format=fmt, label=label, genre=genre)
+        games = shelf(alex, "Games cupboard", "board-games", "cobalt")
+        for title, maker, year, low, high, minutes, age, kind in rows(GAMES):
+            details = {"min_players": int(low), "max_players": int(high), "minutes": int(minutes), "min_age": int(age)}
+            self._add(games, alex, title, maker, year, "Hall cupboard", format=kind, **details)
+        for shared, other in ((films, robin), (music, alex), (games, robin)):
+            shared.memberships.create(user=other, role="editor")
+
+        kits = CollectionType.objects.create(
+            slug="building-kits", name="Building kits", noun="kit", maker_label="Brand", shape="box",
+            lookup="barcode", created_by=alex,
+            fields=[
+                {"key": "state", "label": "State", "kind": "choice", "options": ["Sealed", "Built", "In pieces"]},
+                {"key": "pieces", "label": "Pieces", "kind": "number"},
+                {"key": "min_age", "label": "Age from", "kind": "number"},
+            ],
+        )  # fmt: skip
+        attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")
+        for title, age, pieces, state in rows(KITS):
+            self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
+        self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    @staticmethod
+    def _add(shelf, person, title, maker, year, where, **data):
+        item = Item(collection=shelf, added_by=person, title=title, maker=maker, location=where)
+        item.year = int(year) if year else None
+        item.data = {key: value for key, value in data.items() if value != ""}
+        if title == "Dune":
+            item.identifier, item.condition, item.acquired_on = "9780441013593", "worn", date(2009, 6, 14)
+            item.price, item.notes = 4, "Found at a library sale. Someone's margin notes in chapter 3."
+            item.data |= {"publisher": "Ace", "language": "English"}
+        item.save()

@@ -1,0 +1,324 @@
+name: Build and publish
+# Branches (docs/development.md -> "Branches and releases"): work lands on `dev`, and each release
+# is one squash-merged pull request from `dev` into `main`.
+# Every push and pull request: changelog check, ruff, dependency audit, tests on SQLite, PostgreSQL
+# and MariaDB; the image built for every platform (not published), smoke-tested and scanned.
+# Push to dev that changes what the image contains (or a manual run on dev): publishes the test
+# image, ghcr.io/raetha/hoardstuff, as `dev` and `<version>-dev.<n>` (scripts/dev_build.py).
+# Push to main: if VERSION in hoardstuff/__init__.py isn't tagged yet and there is no DRAFT file,
+# publishes the release image (`<version>`, `<major>.<minor>`, `latest`), the tag and the GitHub
+# release, then resets `dev` to `main` (sync-dev) if `dev` has nothing newer.
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Actions are pinned to exact commits (version in the comment); Dependabot
+# (.github/dependabot.yml) proposes updates weekly.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+      publish_test: ${{ steps.test_build.outputs.publish }}
+      test_version: ${{ steps.test_build.outputs.test_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      # On dev VERSION is the expected next one, undated until the release pull request; into and
+      # on main it must have its dated section, except while the first release is a draft.
+      - name: Check the changelog and plan the release
+        id: plan
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ ! -e DRAFT ] && { [ "$BASE_REF" = main ] || [ "$GITHUB_REF" = refs/heads/main ]; }; then
+            python3 scripts/release_notes.py check --release
+          else
+            python3 scripts/release_notes.py check
+          fi
+          python3 scripts/release_notes.py plan --github
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Ruff
+        run: |
+          ruff check .
+          ruff format --check .
+
+      # CVE-2026-137940: Pillow's ImageMath, which HoardStuff doesn't use, and no fixed version yet.
+      - name: Known vulnerabilities in what ships
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
+
+      - name: Migrations match the models
+        run: python manage.py makemigrations --check --dry-run
+
+      # Also run on pull requests, where nothing uses the answer, so a problem in it shows there.
+      - name: Is there a test build to publish?
+        id: test_build
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && 'yes' || '' }}
+        run: python3 scripts/dev_build.py --github ${FORCE:+--force}
+
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: sqlite
+            url: ""
+          - database: postgres
+            url: postgres://hoard:hoard@127.0.0.1:5432/hoard
+          - database: mariadb
+            url: mariadb://root:hoard@127.0.0.1:3306/hoard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Start the database
+        env:
+          DATABASE: ${{ matrix.database }}
+        run: |
+          case "$DATABASE" in
+            postgres)
+              docker run -d --name db -p 5432:5432 -e POSTGRES_USER=hoard -e POSTGRES_PASSWORD=hoard postgres:18-alpine
+              check="pg_isready -h 127.0.0.1" ;;
+            mariadb)
+              docker run -d --name db -p 3306:3306 -e MARIADB_ROOT_PASSWORD=hoard -e MARIADB_DATABASE=hoard mariadb:11.8
+              check="healthcheck.sh --connect --innodb_initialized" ;;
+            *) exit 0 ;;
+          esac
+          for _ in $(seq 60); do
+            # shellcheck disable=SC2086
+            if docker exec db $check; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+
+      - name: Tests
+        env:
+          HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
+        run: pytest -q --cov=hoardstuff --cov-report=term --cov-fail-under=90
+
+  # Builds what `image` publishes, so a change that breaks it can't merge or be published.
+  image-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build for every platform
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: REFRESH=${{ github.run_id }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+
+      - name: Load the image for this machine
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          build-args: REFRESH=${{ github.run_id }}
+          cache-from: type=gha
+          tags: hoardstuff:test
+
+      - name: Smoke-test it on each database
+        run: |
+          for database in sqlite postgres mariadb; do scripts/test_image.sh hoardstuff:test "$database"; done
+
+      # Fails on any vulnerability that a newer package fixes.
+      - name: Scan it for known vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: hoardstuff:test
+          only-fixed: true
+          severity-cutoff: negligible
+          fail-build: true
+          output-format: table
+
+  image:
+    needs: [checks, tests, image-checks]
+    if: >-
+      github.event_name != 'pull_request' &&
+      ((github.ref == 'refs/heads/dev' && needs.checks.outputs.publish_test == 'true') ||
+      (github.ref == 'refs/heads/main' && needs.checks.outputs.release == 'true'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose the image tags
+        id: tags
+        env:
+          VERSION: ${{ needs.checks.outputs.version }}
+          TEST_VERSION: ${{ needs.checks.outputs.test_version }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            tags="$VERSION ${VERSION%.*} latest"
+          else
+            tags="dev $TEST_VERSION"
+          fi
+          {
+            echo "list<<EOF"
+            for t in $tags; do echo "type=raw,value=$t"; done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/hoardstuff
+          flavor: latest=false
+          tags: ${{ steps.tags.outputs.list }}
+          labels: |
+            org.opencontainers.image.title=HoardStuff
+            org.opencontainers.image.description=Self-hosted shelves for everything your household collects
+            org.opencontainers.image.version=${{ github.ref == 'refs/heads/main' && needs.checks.outputs.version || needs.checks.outputs.test_version }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # The same REFRESH as in image-checks: what was scanned there is what's published
+          build-args: |
+            REFRESH=${{ github.run_id }}
+            BUILD_VERSION=${{ github.ref == 'refs/heads/main' && needs.checks.outputs.version || needs.checks.outputs.test_version }}
+          cache-from: type=gha
+
+  release:
+    needs: [checks, image]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.checks.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          python3 scripts/release_notes.py notes "$VERSION" > notes.md
+          gh release create "$VERSION" --target "$GITHUB_SHA" --title "HoardStuff $VERSION" --notes-file notes.md
+
+  sync-dev:
+    needs: [checks, release]
+    if: >-
+      always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.checks.result == 'success' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Everything on dev was released: it has main's files, or it's part of the pull request just
+      # merged (one from a release branch, which dates the changelog on top of dev).
+      - name: Reset dev to main if everything on it was released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          git rev-parse -q --verify origin/dev >/dev/null || { echo "no dev branch"; exit 0; }
+          released=false
+          if git diff --quiet origin/main origin/dev; then
+            released=true
+          else
+            pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')
+            if [ -n "$pr" ] && git fetch -q origin "refs/pull/$pr/head" &&
+              git merge-base --is-ancestor origin/dev FETCH_HEAD; then
+              released=true
+            fi
+          fi
+          if [ "$released" = true ]; then
+            git push --force origin origin/main:refs/heads/dev
+            echo "dev reset to main"
+          else
+            echo "dev has changes that aren't on main: left as it is"
+          fi
+
+  # The one check the main ruleset requires: passes only when every check job above did, so
+  # jobs can be added or renamed without touching the ruleset.
+  ci:
+    name: CI passed
+    if: always()
+    needs: [checks, tests, image-checks]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Every check job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          case "$RESULTS" in *'"failure"'* | *'"cancelled"'*) exit 1 ;; esac

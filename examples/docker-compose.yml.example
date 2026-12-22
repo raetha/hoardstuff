@@ -1,0 +1,54 @@
+# HoardStuff: docker-compose example
+# Copy this file to docker-compose.yml, and .env.example to .env if you want to change anything.
+# Everything has a default: as it stands, this keeps its data in ./data with SQLite.
+
+services:
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    volumes:
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
+      HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
+      HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+    # depends_on: [db]
+
+  # ── Optional: PostgreSQL ─────────────────────────────────────────────────
+  # HOARDSTUFF_DATABASE_URL=postgres://hoardstuff:${DB_PASSWORD}@db/hoardstuff
+  #
+  # db:
+  #   image: postgres:18-alpine
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: hoardstuff
+  #     POSTGRES_PASSWORD: "${DB_PASSWORD}"
+  #   volumes:
+  #     - ./db:/var/lib/postgresql
+
+  # ── Optional: MariaDB ────────────────────────────────────────────────────
+  # HOARDSTUFF_DATABASE_URL=mariadb://hoardstuff:${DB_PASSWORD}@db/hoardstuff
+  #
+  # db:
+  #   image: mariadb:11.8
+  #   restart: unless-stopped
+  #   environment:
+  #     MARIADB_DATABASE: hoardstuff
+  #     MARIADB_USER: hoardstuff
+  #     MARIADB_PASSWORD: "${DB_PASSWORD}"
+  #     MARIADB_RANDOM_ROOT_PASSWORD: "1"
+  #   volumes:
+  #     - ./db:/var/lib/mysql
+
+  # ── Optional: Valkey (or Redis) ──────────────────────────────────────────
+  # HOARDSTUFF_REDIS_URL=redis://valkey:6379
+  #
+  # valkey:
+  #   image: valkey/valkey:9-alpine
+  #   restart: unless-stopped

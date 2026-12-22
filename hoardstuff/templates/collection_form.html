@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{% if shelf %}{{ shelf.name }} settings{% else %}New collection{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  {% if shelf %}<p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>{% endif %}
+  <div class="head"><h1>{% if shelf %}Sharing and settings{% else %}New collection{% endif %}</h1></div>
+  {% if shelf %}
+  <fieldset><legend>Who can see it</legend>
+    {% for m in shelf.memberships.all %}<form class="row" method="post" action="{% url 'collection_sharing' shelf.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
+      <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>
+      <select name="role" aria-label="What {{ m.user }} can do" style="width:auto">{% for value, label in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button class="btn" name="remove" value="1">Remove</button></form>
+    {% empty %}<p>Only you, for now.</p>{% endfor %}
+    {% if share.user.field.queryset.exists %}<form method="post" action="{% url 'collection_sharing' shelf.pk %}">{% csrf_token %}<div class="pair">{% include "_field.html" with field=share.user %}{% include "_field.html" with field=share.role %}</div><button class="btn go">Share</button></form>
+    {% elif user.is_staff %}<p><a href="{% url 'people' %}">Add someone to this server</a> to share with them.</p>{% endif %}
+  </fieldset>
+  {% endif %}
+  <form method="post">{% csrf_token %}
+    <fieldset>{% if shelf %}<legend>The collection</legend>{% endif %}
+    {% if form.type %}{% include "_field.html" with field=form.type %}{% endif %}
+    {% include "_field.html" with field=form.name %}
+    <div class="f"><span class="label">Wall colour</span><div class="chips">
+      {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
+    </div>{{ form.wall.errors }}</div>
+    <button class="btn go">{% if shelf %}Save{% else %}Put it up{% endif %}</button>
+    </fieldset>
+  </form>
+  {% if not shelf %}<p>Collecting something else? <a href="{% url 'type_new' %}">Make your own type</a>.</p>{% endif %}
+  {% if shelf %}<fieldset style="margin-top:36px"><legend>Delete it</legend>
+    <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>This removes {{ shelf.name }} and its {{ total }} {{ shelf.type.noun }}{{ total|pluralize }} for everyone, and can't be undone.</p>
+    <div class="f"><label for="confirm">Type “{{ shelf.name }}” to confirm</label><input id="confirm" name="confirm" autocomplete="off" required></div><button class="btn bad">Delete this collection</button></form></fieldset>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Types · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="head"><div><h1>Types of collection</h1><p style="margin-top:10px">A type decides which details each thing has. Make one for whatever else you hoard.</p></div><a class="btn go" href="{% url 'type_new' %}">New type</a></div>
+  <div class="table"><table><thead><tr><th>Type</th><th>Details it keeps</th><th class="hide-small">Used by</th></tr></thead><tbody>
+  {% for kind in types %}<tr><td>{% if kind.editable %}<a href="{% url 'type_edit' kind.pk %}">{{ kind.name }}</a>{% else %}<strong>{{ kind.name }}</strong>{% endif %}</td><td>{% for f in kind.fields %}{{ f.label }}{% if not forloop.last %}, {% endif %}{% empty %}Only the basics{% endfor %}</td><td class="hide-small">{{ kind.uses }} collection{{ kind.uses|pluralize }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

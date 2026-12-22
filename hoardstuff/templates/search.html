@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Search · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="head"><h1>{% if query %}{% if page.paginator.count %}{{ page.paginator.count }} for “{{ query }}”{% else %}No “{{ query }}” yet{% endif %}{% else %}Search everything{% endif %}</h1></div>
+  {% if query and not page.paginator.count %}<p>Nothing in the collections you can see has that title, maker or barcode.</p>{% endif %}
+  <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>In {{ item.collection.name }}</small></span></a>{% endfor %}</div>
+</div>
+<div>{% with kept="q="|add:query|urlencode:"=" %}{% include "_pages.html" %}{% endwith %}</div>
+{% endblock %}

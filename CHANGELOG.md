@@ -1,0 +1,15 @@
+# Changelog
+
+What changes for people who run HoardStuff. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+HoardStuff keeps track of what your household collects, on your own server. Start the container, open it in a browser, make your account and put up your first shelf.
+
+### Added
+
+- **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers and a plain list are one click away, in light and dark.
+- **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself with your own fields, for anything else.
+- **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
+- **Accounts for everyone:** each person has their own collections, and shares any of them with others to look at or to edit.
+- **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.

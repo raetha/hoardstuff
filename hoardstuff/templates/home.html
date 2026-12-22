@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block main %}
+<h1 class="hide">Your shelves</h1>
+{% for shelf in shelves %}
+<section class="bay wall" style="{{ shelf.wall_style }}">
+  <div class="plate">
+    <h2><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></h2>
+    <p>{{ shelf.total }} {{ shelf.type.noun }}{{ shelf.total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% elif shelf.memberships.all %}, shared with {% for m in shelf.memberships.all %}{% if not forloop.first %}, {% endif %}{{ m.user }}{% endfor %}{% endif %}</p>
+  </div>
+  {% if shelf.shown %}<div class="books">{% for item in shelf.shown %}{% include "_spine.html" %}{% endfor %}</div>
+  {% else %}<div class="none">{% if shelf.role == "viewer" %}<p>Nothing here yet.</p>{% else %}<p>An empty shelf. That won't last.</p><a class="btn go" href="{% url 'item_find' shelf.pk %}">Add the first {{ shelf.type.noun }}</a>{% endif %}</div>{% endif %}
+</section>
+{% endfor %}
+<div class="wrap">
+  {% if shelves %}<a class="btn" href="{% url 'collection_new' %}">New collection</a>
+  {% else %}
+  <h2>Put up your first shelf</h2>
+  <p>A collection holds one kind of thing. You decide who else can see it.</p>
+  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">Something else</a></div>
+  {% endif %}
+</div>
+{% endblock %}

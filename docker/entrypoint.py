@@ -1,0 +1,83 @@
+"""Starts HoardStuff in its container: takes the data folder, waits for the database, brings it up
+to date and serves. With arguments it runs that manage.py command instead, as the same user."""
+
+import os
+import sys
+import time
+from pathlib import Path
+
+DATA = Path(os.environ["HOARDSTUFF_DATA_DIR"])
+
+
+def fail(message: str) -> None:
+    sys.exit(f"HoardStuff can't start: {message}")
+
+
+def step_down() -> None:
+    """Gives up root for PUID and PGID, so files in the data folder belong to someone on the host.
+    A container already started as another user (`user:` in Compose) stays that user."""
+    if os.getuid() != 0:
+        return
+    try:
+        uid, gid = int(os.environ.get("PUID") or 1000), int(os.environ.get("PGID") or 1000)
+    except ValueError:
+        fail("PUID and PGID must be numbers.")
+    DATA.mkdir(parents=True, exist_ok=True)
+    if DATA.stat().st_uid != uid or DATA.stat().st_gid != gid:
+        for path in [DATA, *DATA.rglob("*")]:
+            os.chown(path, uid, gid, follow_symlinks=False)
+    os.setgroups([])
+    os.setgid(gid)
+    os.setuid(uid)
+    os.environ["HOME"] = "/tmp"
+
+
+def wait_for_database() -> None:
+    from django.db import OperationalError, connection
+
+    for attempt in range(30):
+        try:
+            connection.ensure_connection()
+            return
+        except OperationalError as error:
+            if attempt == 0:
+                print(f"Waiting for the database: {error}", flush=True)
+            time.sleep(2)
+    fail("the database didn't answer for a minute. Check HOARDSTUFF_DATABASE_URL.")
+
+
+def main() -> None:
+    step_down()
+    if not os.access(DATA, os.W_OK):
+        fail(f"user {os.getuid()} can't write to {DATA}. Check who owns that folder on the host, or set PUID and PGID.")
+    if len(sys.argv) > 1:
+        os.execvp("python3", ["python3", "/app/manage.py", *sys.argv[1:]])
+
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "hoardstuff.settings")
+    import django
+    from django.core.management import call_command
+
+    from hoardstuff import BUILD, env
+
+    try:
+        django.setup()
+        workers, threads = env.number("WORKERS", 1), env.number("THREADS", 8)
+    except env.ConfigError as error:
+        fail(str(error))
+    print(f"HoardStuff {BUILD} starting", flush=True)
+    wait_for_database()
+    call_command("migrate", interactive=False, verbosity=0)
+    call_command("clearsessions")
+    if workers > 1 and not env.get("REDIS_URL"):
+        print(
+            "HOARDSTUFF_WORKERS is above 1 without HOARDSTUFF_REDIS_URL: outside lookups may go too fast.", flush=True
+        )
+    os.execvp(
+        "gunicorn",
+        ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
+         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--forwarded-allow-ips", "*"],
+    )  # fmt: skip
+
+
+if __name__ == "__main__":
+    main()

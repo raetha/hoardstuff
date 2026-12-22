@@ -1,0 +1,67 @@
+from pathlib import Path
+
+import pytest
+from django.urls import reverse
+
+from hoardstuff import env, siteconfig
+
+
+def test_saved_keys_are_never_shown(client, people):
+    client.force_login(people["alex"])
+    client.post(reverse("settings"), {"site_name": "Attic", "currency": "£", "tmdb_key": "abcdefghijklmnop"})
+    page = client.get(reverse("settings")).text
+    assert "Attic" in page and "abcdefghijkl" not in page and "ends in mnop" in page
+
+
+def test_an_empty_key_box_keeps_the_key_and_forget_removes_it(client, people):
+    client.force_login(people["alex"])
+    siteconfig.save("tmdb_key", "secret")
+    client.post(reverse("settings"), {"tmdb_key": ""})
+    assert siteconfig.get("tmdb_key") == "secret"
+    client.post(reverse("settings"), {"tmdb_key_clear": "on"})
+    assert siteconfig.get("tmdb_key") == ""
+
+
+def test_environment_variable_wins_over_the_page(client, people, monkeypatch):
+    monkeypatch.setenv("HOARDSTUFF_SITE_NAME", "Pinned")
+    client.force_login(people["alex"])
+    client.post(reverse("settings"), {"site_name": "Attic"})
+    assert siteconfig.get("site_name") == "Pinned"
+    assert "Set by HOARDSTUFF_SITE_NAME" in client.get(reverse("settings")).text
+
+
+@pytest.mark.parametrize(
+    ("url", "engine", "port"),
+    [
+        ("postgres://u:p%40ss@db:5433/hoard", "postgresql", "5433"),
+        ("postgresql://u:p%40ss@db/hoard", "postgresql", ""),
+        ("mariadb://u:p%40ss@db/hoard", "mysql", ""),
+    ],
+)
+def test_database_address(url, engine, port):
+    made = env.database(url, Path("/data"))
+    assert made["ENGINE"].endswith(engine)
+    assert (made["NAME"], made["USER"], made["PASSWORD"], made["PORT"]) == ("hoard", "u", "p@ss", port)
+
+
+def test_bad_database_address_is_refused_without_showing_the_password():
+    with pytest.raises(env.ConfigError) as error:
+        env.database("oracle://u:hunter2@db/hoard", Path("/data"))
+    assert "hunter2" not in str(error.value)
+
+
+def test_no_address_means_sqlite(tmp_path):
+    assert env.database("", tmp_path)["NAME"] == tmp_path / "hoardstuff.db"
+
+
+def test_secret_key_is_made_once_and_kept_private(tmp_path, monkeypatch):
+    monkeypatch.delenv("HOARDSTUFF_SECRET_KEY", raising=False)
+    first = env.secret_key(tmp_path)
+    assert len(first) > 40 and env.secret_key(tmp_path) == first
+    assert (tmp_path / "secret_key").stat().st_mode & 0o077 == 0
+
+
+def test_value_from_a_secret_file(tmp_path, monkeypatch):
+    (tmp_path / "key").write_text("from-file\n")
+    monkeypatch.setenv("HOARDSTUFF_TMDB_KEY_FILE", str(tmp_path / "key"))
+    assert env.get("TMDB_KEY") == "from-file"
