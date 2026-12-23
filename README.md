@@ -52,6 +52,14 @@ Most things are set in the browser, under **Settings** and **People**. These are
 
 Everything on the Settings page can be fixed here too, and then can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_LOOKUP_CONTACT`. Add `_FILE` to any `HOARDSTUFF_` name to read it from a file, such as a Docker secret.
 
+**Passkeys** need HoardStuff open at a name with https, such as `https://hoard.example.org`, or at `localhost`. Browsers don't allow them over plain http or at a bare IP address, and each passkey only works at the name it was made for. Authenticator apps work everywhere, but the server's clock has to be right.
+
+**Locked out?** Whoever runs the server can turn off two-step sign-in for someone under **People**. If that is you, run this, then sign in with your password:
+
+```sh
+docker compose exec hoardstuff python3 entrypoint.py two_step_off <username>
+```
+
 **Backups:** everything is in `/data`: the SQLite database, covers and the key. Stop the container before copying it. With another database, back that up as well.
 
 ## Where details come from

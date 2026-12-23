@@ -1,3 +1,5 @@
+import hashlib
+
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 
@@ -23,6 +25,9 @@ class User(AbstractUser):
     last_name = None
     name = models.CharField("name", max_length=80, help_text="What other people on this server see.")
     theme = models.CharField(max_length=5, choices=Theme, default=Theme.AUTO)
+    # The authenticator app's key, and the time step of the last code used, since each works once.
+    totp_secret = models.CharField(max_length=32, blank=True, default="", editable=False)
+    totp_step = models.BigIntegerField(default=0, editable=False)
 
     objects = CaseInsensitiveUserManager()
     REQUIRED_FIELDS = ["name"]
@@ -43,3 +48,39 @@ class User(AbstractUser):
     @property
     def initial(self) -> str:
         return str(self)[:1].upper()
+
+    @property
+    def two_step(self) -> bool:
+        """Whether a password alone isn't enough to sign in."""
+        return bool(self.totp_secret) or self.passkeys.exists()
+
+
+class RecoveryCode(models.Model):
+    """Signs someone in once when they don't have their phone. Only a hash is kept."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="recovery_codes")
+    digest = models.CharField(max_length=64)
+
+
+class Passkey(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="passkeys")
+    name = models.CharField(max_length=60)
+    # The browser's name for the passkey. MariaDB can't index one this long, so its hash is unique.
+    credential = models.TextField()
+    digest = models.CharField(max_length=64, unique=True)
+    public_key = models.BinaryField()
+    sign_count = models.BigIntegerField(default=0)
+    handle = models.CharField(max_length=64)
+    site = models.CharField(max_length=255)
+    created = models.DateTimeField(auto_now_add=True)
+    last_used = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created", "pk"]
+
+    @staticmethod
+    def digest_of(credential: str) -> str:
+        return hashlib.sha256(credential.encode()).hexdigest()
+
+    def __str__(self):
+        return self.name

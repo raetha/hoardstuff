@@ -1,0 +1,1 @@
+<form class="or" method="post" action="{% url 'passkey_use' %}" data-passkey="get" data-options="{% url 'passkey_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><input type="hidden" name="next" value="{{ next }}"><button class="btn">Use a passkey</button><p class="errorlist" role="alert"></p></form>

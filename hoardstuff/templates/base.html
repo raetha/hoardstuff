@@ -34,7 +34,7 @@
   </nav>{% endif %}
 </header>
 {% endwith %}
-{% if messages %}<ul class="notes" role="status">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+{% include "_notes.html" %}
 <main>{% block main %}{% endblock %}</main>
 <footer>
   <details>

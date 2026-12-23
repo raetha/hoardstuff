@@ -21,6 +21,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 ## Code
 
 - Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404.
+- Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; only `_fill` uses `collection.type.fields`.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
@@ -30,5 +31,6 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 - PyMySQL stands in for mysqlclient (`settings.py`) and has to claim a version Django accepts. A Django update can raise the version it asks for.
 - `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
+- A Django template tag can't span lines: it is then shown as text, without an error.
 - BoardGameGeek's XML API answers 401 without a registered application's token.
 - The Cover Art Archive redirects to plain-http addresses; `covers.download` asks for the https one.

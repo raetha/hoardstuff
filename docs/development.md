@@ -4,7 +4,7 @@
 
 | Path | What it is |
 | --- | --- |
-| `hoardstuff/accounts/` | People, signing in, first-run setup |
+| `hoardstuff/accounts/` | People, signing in, two-step sign-in, first-run setup |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
