@@ -10,6 +10,7 @@
     {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">Edit</a></div>{% endif %}
     <h2>{% if item.copies > 1 %}Your {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
     <dl>
+      {% if shelf.people|length > 1 %}<dt>Whose it is</dt><dd>{{ item.owner|default:"Everyone's" }}</dd>{% endif %}
       {% if item.location %}<dt>Where it is</dt><dd>{{ item.location }}</dd>{% endif %}
       {% if item.condition %}<dt>Condition</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
       {% if item.acquired_on %}<dt>Got it on</dt><dd>{{ item.acquired_on|date:"j F Y" }}</dd>{% endif %}

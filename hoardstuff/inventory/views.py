@@ -113,13 +113,22 @@ def collection(request, pk):
     sort = sort if sort in SORTS else "title"
     query = request.GET.get("q", "").strip()
     only = request.GET.get("only", "")
+    whose = request.GET.get("whose", "")
 
     items = _matching(shelf.items.all(), query)
     if (field := shelf.type.filter_field) and only in field["options"]:
         items = items.filter(**{f"data__{field['key']}": only})
     else:
         only = ""
-    page = Paginator(items.order_by(*SORTS[sort][1]), PER_PAGE).get_page(request.GET.get("page"))
+    if whose == "everyone":
+        items = items.filter(owner=None)
+    elif whose in {str(person.pk) for person in shelf.people}:
+        items = items.filter(owner=whose)
+    else:
+        whose = ""
+    page = Paginator(items.select_related("owner").order_by(*SORTS[sort][1]), PER_PAGE).get_page(
+        request.GET.get("page")
+    )
     for item in page:
         item.collection = shelf
     kept = request.GET.copy()
@@ -132,7 +141,7 @@ def collection(request, pk):
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": VIEWS,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
-            "total": shelf.items.count(),
+            "total": shelf.items.count(), "whose": whose,
         },
     )  # fmt: skip
 
@@ -222,7 +231,15 @@ def _owned(shelf, candidates) -> None:
         same = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
         if found.identifier:
             same |= Q(identifier=found.identifier)
-        found.owned = shelf.items.filter(same).first()
+        found.owned = shelf.items.filter(same).select_related("owner").first()
+
+
+def _adding_for(request, shelf):
+    """Whose things this person is adding to a shared collection. Remembered while they work through a pile."""
+    key = f"adding-for-{shelf.pk}"
+    if "whose" in request.GET:
+        request.session[key] = request.GET["whose"]
+    return next((person for person in shelf.people if str(person.pk) == request.session.get(key)), None)
 
 
 def item_find(request, pk):
@@ -237,6 +254,7 @@ def item_find(request, pk):
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     context = {"shelf": shelf, "query": query, "result": result, "wall_style": looks.wall_style(shelf.wall)}
+    context["whose"] = _adding_for(request, shelf)
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -267,7 +285,7 @@ def _fill(item: Item, found: lookup.Candidate) -> None:
 def item_quick_add(request, pk):
     shelf = _open(request.user, pk, *EDIT)
     found = _candidate(request)
-    item = Item(collection=shelf, added_by=request.user)
+    item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
     _fill(item, found)
     if found.cover_url:
         covers.attach_from(item, found.cover_url)
@@ -281,7 +299,7 @@ def item_quick_add(request, pk):
 def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
     shelf = _open(request.user, pk, *EDIT)
-    item = Item(collection=shelf, added_by=request.user)
+    item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
     found = None
     if request.POST.get("candidate"):
         found = _candidate(request)
@@ -295,6 +313,8 @@ def item_new(request, pk):
         if found and found.cover_url and not form.cleaned_data["cover_file"]:
             covers.attach_from(item, found.cover_url)
         form.save()
+        if "another" in request.POST:
+            request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
         messages.success(request, f"{item.title} added.")
         return redirect("item_find", pk) if "another" in request.POST else redirect("item", item.pk)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": request.POST.get("candidate", "")}

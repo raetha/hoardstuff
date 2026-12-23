@@ -2,6 +2,7 @@ import re
 import zlib
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import models
 from django.db.models import Q
 from django.utils.functional import cached_property
@@ -100,6 +101,14 @@ class Collection(models.Model):
         extra = PersonalType.objects.filter(user=self.owner_id, type=self.type_id).first()
         return [*self.type.fields, *(extra.fields if extra else [])]
 
+    @cached_property
+    def people(self) -> list:
+        """Everyone who may own something in here: who can see it now, and who still has things in it."""
+        members = Membership.objects.filter(collection=self).values("user_id")
+        owners = Item.objects.filter(collection=self, owner__isnull=False).order_by().values("owner_id")
+        found = Q(pk=self.owner_id) | Q(pk__in=members) | Q(pk__in=owners)
+        return list(get_user_model().objects.filter(found).order_by("name", "pk"))
+
     def role_of(self, user) -> str | None:
         """owner, editor, viewer, or None for someone who can't see it."""
         if self.owner_id == user.pk:
@@ -135,6 +144,10 @@ class Item(models.Model):
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key
 
+    # Empty when it belongs to everyone who shares the collection.
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="owned_items"
+    )
     condition = models.CharField(max_length=8, choices=Condition, blank=True)
     location = models.CharField("where it is", max_length=120, blank=True)
     copies = models.PositiveSmallIntegerField(default=1)
