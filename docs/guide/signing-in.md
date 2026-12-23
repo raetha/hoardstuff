@@ -2,7 +2,27 @@
 
 ## Accounts
 
-Whoever runs the server adds people under **People → Accounts on this server**, and sends each a link to choose their own password. The same kind of link helps someone who forgot theirs. It works once, for three days.
+Whoever runs the server adds people under **People → Accounts on this server**, and each gets a link to choose their own password. With [email set up](settings.md#email) and an address filled in, HoardStuff sends it. Without, whoever runs the server copies the link and passes it on. It works once, for three days.
+
+## Your email address
+
+Fill in your address under **Your account → Your email address**, and open the link that HoardStuff sends there. From then on:
+
+- You can sign in with it instead of your username.
+- You can get a new password by yourself.
+- You get an email when your password, address, authenticator app or passkeys are changed, in case it wasn't you.
+
+It is used for nothing else, and only you and those who run the server see it. An address that isn't confirmed can't do any of this, because it might have a typing mistake in it and be someone else's. An invitation that came by email confirms the address when you open it.
+
+This needs a server that can [send email](settings.md#email). Until then, an address you fill in is kept.
+
+## Forgot your password?
+
+Choose **Forgot your password?** on the sign-in page, and give your username or address. A link to choose a new one goes to your confirmed address, and works once, for an hour. The page says the same whoever you ask for, so strangers can't find out who has an account.
+
+Without a confirmed address, ask whoever runs the server. Under **People → Accounts on this server** they can press **Email a password link**, or **Password link** to pass one on themselves. Your old password keeps working until you use the link.
+
+A new password never turns off two-step sign-in. It does sign you out everywhere else.
 
 ## Wrong passwords
 
@@ -42,8 +62,14 @@ Backups keep what was in them: see [Updates and backups](upkeep.md). At services
 
 ## Locked out?
 
-Whoever runs the server can turn off two-step sign-in for someone under **People**. If that is you, run this next to your Compose file, then sign in with your password:
+If you lost your phone and your recovery codes, whoever runs the server can turn off two-step sign-in for you under **People**. If that is you, run this next to your Compose file, then sign in with your password:
 
 ```sh
 docker compose exec hoardstuff python3 entrypoint.py two_step_off <username>
+```
+
+If you run the server and forgot your password too, this asks for a new one. Write the username in lower case:
+
+```sh
+docker compose exec hoardstuff python3 entrypoint.py changepassword <username>
 ```

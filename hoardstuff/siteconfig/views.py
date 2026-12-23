@@ -9,43 +9,52 @@ from hoardstuff.accounts.access import admin_required
 from . import branding
 
 
-@admin_required
-def edit(request):
-    # The others have a page of their own.
-    shown = {key: option for key, option in siteconfig.OPTIONS.items() if option.group in ("server", "lookup")}
-    if request.method == "POST":
-        for key, option in shown.items():
-            if option.pinned:
-                continue
-            value = request.POST.get(key, "").strip()
-            if option.kind == "secret":
-                # An empty box means "keep what is saved", since the page never shows it.
-                if f"{key}_clear" in request.POST:
-                    siteconfig.save(key, "")
-                elif value:
-                    siteconfig.save(key, value)
-            elif option.kind == "switch":
-                siteconfig.save(key, "true" if key in request.POST else "")
-            else:
-                siteconfig.save(key, value or option.default)
-        messages.success(request, "Settings saved.")
-        return redirect("settings")
+def _of(group: str) -> dict:
+    return {key: option for key, option in siteconfig.OPTIONS.items() if option.group == group}
+
+
+def save_rows(request, group: str) -> None:
+    for key, option in _of(group).items():
+        if option.pinned:
+            continue
+        value = request.POST.get(key, "").strip()
+        if option.kind == "secret":
+            # An empty box means "keep what is saved", since the page never shows it.
+            if f"{key}_clear" in request.POST:
+                siteconfig.save(key, "")
+            elif value:
+                siteconfig.save(key, value)
+        elif option.kind == "switch":
+            siteconfig.save(key, "true" if key in request.POST else "")
+        elif option.kind != "choice" or value in dict(option.choices):
+            siteconfig.save(key, value or option.default)
+
+
+def rows(group: str) -> list[dict]:
+    """What _setting.html shows for each option."""
     current = siteconfig.values()
-    rows = [
+    return [
         {
             "option": option,
             "value": "" if option.kind == "secret" else current[key],
-            "on": option.kind == "switch" and siteconfig.enabled(key),
+            "on": option.kind == "switch" and siteconfig.on(current[key]),
             "saved": bool(current[key]) and option.kind == "secret",
             "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
         }
-        for key, option in shown.items()
+        for key, option in _of(group).items()
     ]
-    groups = [
-        ("This server", [r for r in rows if r["option"].group == "server"]),
-        ("Looking things up", [r for r in rows if r["option"].group == "lookup"]),
-    ]
-    return render(request, "settings.html", {"groups": groups})
+
+
+@admin_required
+def edit(request):
+    # The others have a page of their own.
+    shown = {"This server": "server", "Looking things up": "lookup"}
+    if request.method == "POST":
+        for group in shown.values():
+            save_rows(request, group)
+        messages.success(request, "Settings saved.")
+        return redirect("settings")
+    return render(request, "settings.html", {"groups": [(name, rows(group)) for name, group in shown.items()]})
 
 
 def _save_look(request) -> dict[str, str]:

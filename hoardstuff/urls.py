@@ -14,6 +14,7 @@ from hoardstuff.inventory import report
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
+from hoardstuff.mail import views as mail
 from hoardstuff.phone import views as phone
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
@@ -126,8 +127,11 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
+    path("settings/email/", mail.edit, name="mail"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
+    path("account/email/", accounts.account_email, name="account_email"),
+    path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
@@ -139,6 +143,7 @@ urlpatterns = [
     path("account/devices/<int:pk>/end/", accounts.device_end, name="device_end"),
     path("account/recovery-codes/", accounts.recovery_codes, name="recovery_codes"),
     path("login/", accounts.SignIn.as_view(), name="login"),
+    path("login/forgot/", accounts.forgot, name="forgot"),
     path("login/check/", accounts.login_check, name="login_check"),
     path("login/passkey/", accounts.passkey_use, name="passkey_use"),
     path("login/passkey/options/", accounts.passkey_options, name="passkey_options"),
