@@ -58,7 +58,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 ## What things are worth
 
-What each service allows, read in its own terms on 2026-12-23. None has been asked for real yet.
+What each service allows, read in its own terms on 2026-12-23. Scryfall, TCGdex and YGOPRODeck have been asked for real, those that need a key not yet.
 
 | For | Service | Used | What it allows |
 | --- | --- | --- | --- |
