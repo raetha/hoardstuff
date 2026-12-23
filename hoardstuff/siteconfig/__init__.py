@@ -11,9 +11,10 @@ class Option:
     label: str
     help: str = ""
     default: str = ""
-    kind: str = "text"  # text, secret, switch, color or file
+    kind: str = "text"  # text, secret, switch, choice, color or file
     group: str = "server"
     link: str = ""
+    choices: tuple = ()  # for a choice: what is saved, and what the page calls it
 
     @property
     def variable(self) -> str:
@@ -152,6 +153,44 @@ OPTIONS = {
             "With the address it came from, the person and the page. Signing in is always written there.",
             kind="switch",
             group="https",
+        ),
+        Option(
+            "mail_host",
+            "Mail server",
+            "Its name, such as smtp.example.org. Your provider's help pages have it.",
+            group="mail",
+        ),
+        Option(
+            "mail_security",
+            "Encryption",
+            default="starttls",
+            kind="choice",
+            group="mail",
+            choices=(
+                ("starttls", "STARTTLS, usually port 587"),
+                ("tls", "TLS, usually port 465"),
+                ("none", "None, only for a mail server of your own"),
+            ),
+        ),
+        Option("mail_port", "Port", default="587", group="mail"),
+        Option(
+            "mail_user",
+            "Username",
+            "Often your whole email address. Leave it empty if the server doesn't ask.",
+            group="mail",
+        ),
+        Option(
+            "mail_password",
+            "Password",
+            "If that account has two-step sign-in, your provider probably wants an app password.",
+            kind="secret",
+            group="mail",
+        ),
+        Option(
+            "mail_from",
+            "Send from",
+            "The address people see. It usually has to be one of that account's own.",
+            group="mail",
         ),
     )
 }

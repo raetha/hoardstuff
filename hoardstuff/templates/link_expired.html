@@ -1,3 +1,3 @@
 {% extends "_door.html" %}
 {% block title %}Link no longer works · {% endblock %}
-{% block door %}<h1>This link no longer works</h1><p>It was used already, or it is more than three days old. Ask for a new one.</p><a class="btn" href="{% url 'login' %}">Sign in</a>{% endblock %}
+{% block door %}<h1>This link no longer works</h1><p>It was used already, or it is too old. {% if can_recover %}<a href="{% url 'forgot' %}">Get a new one</a>, or ask whoever runs this server.{% else %}Ask whoever runs this server for a new one.{% endif %}</p><a class="btn" href="{% url 'login' %}">Sign in</a>{% endblock %}

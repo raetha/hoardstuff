@@ -34,7 +34,7 @@
       <div>
         <a href="{% url 'account' %}"{% if here == 'account' %} aria-current="page"{% endif %}>Your account</a>
         <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>Types</a>
-        {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'look' or here == 'https' %} aria-current="page"{% endif %}>Server settings</a>{% endif %}
+        {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'look' or here == 'https' or here == 'mail' %} aria-current="page"{% endif %}>Server settings</a>{% endif %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>

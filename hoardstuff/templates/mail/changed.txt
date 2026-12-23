@@ -1,0 +1,14 @@
+{% autoescape off %}{{ what }}
+
+Hello {{ person }},
+
+{{ what }} This is about your account “{{ person.username }}” on {{ server_name }}.
+
+When: {{ when|date:"DATETIME_FORMAT" }}
+{% if by %}By: {{ by }}, who runs this server{% else %}From: {{ device }}, at {{ address }}{% endif %}
+
+If you know about this, you don't have to do anything. If not, someone else may be in your account: tell whoever runs {{ server_name }} right away.
+
+{{ server_name }}
+{{ site }}
+{% endautoescape %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Your email address · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Your email address</h1><a class="btn" href="{% url 'account' %}">Your account</a></div>
+  <p>With a confirmed address you can sign in, and get a new password when you forgot yours. You also hear about it when how you sign in is changed. It is used for nothing else, and only you and whoever runs this server see it.</p>
+  <ul class="keys">
+    {% if user.email %}<li><div><strong>{{ user.email }}</strong><br><span class="soft">Confirmed</span></div><form method="post">{% csrf_token %}<button class="btn" name="action" value="remove" aria-label="Remove {{ user.email }}">Remove</button></form></li>{% endif %}
+    {% if user.new_email %}<li><div><strong>{{ user.new_email }}</strong><br><span class="soft">Not confirmed yet{% if can_send %}. Open the link we sent there{% if user.email %}, and it takes the place of the one above{% endif %}{% endif %}</span></div><form class="row" method="post">{% csrf_token %}{% if can_send %}<button class="btn" name="action" value="again">Send a new link</button>{% endif %}<button class="btn" name="action" value="drop" aria-label="Forget {{ user.new_email }}">Forget it</button></form></li>{% endif %}
+  </ul>
+  {% if not can_send %}<p class="callout">This server can't send email yet, so an address can't be confirmed or used. {% if user.is_staff %}<a href="{% url 'mail' %}">Set up email</a>.{% else %}Whoever runs it can set that up.{% endif %}</p>{% endif %}
+  <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>{% if user.email or user.new_email %}Use another address{% else %}Add your address{% endif %}</legend>{% include "_field.html" with field=form.address %}<button class="btn go">Save</button></fieldset></form>
+</div>
+{% endblock %}

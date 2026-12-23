@@ -28,7 +28,7 @@ Known work for later, most useful first within each group.
 ## For a public site
 
 - Authenticator keys encrypted with a key kept apart from the database.
-- Email: confirming addresses and resetting passwords.
+- Email: signing in to the mail server with OAuth, which Outlook.com and Microsoft 365 insist on, and trying again when the mail server is away.
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, loan and borrow requests.
