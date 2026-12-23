@@ -28,7 +28,7 @@ Everyone can read that password here, so don't put this on the internet. To star
 
 ## Open it with a name and https
 
-[Passkeys](signing-in.md) and scanning with a phone's camera need https, and so does any use from outside your home. HoardStuff can do it itself, or a reverse proxy in front does: see [HTTPS and proxies](https.md).
+[Passkeys](signing-in.md) and scanning with a phone's camera need https, and so does any use from outside your home. HoardStuff can do it itself, or a reverse proxy in front does: see [HTTPS and proxies](https.md). For use from outside, start with [Safely on the internet](internet.md).
 
 ## Use another database
 

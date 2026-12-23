@@ -134,7 +134,8 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - `FrontDoorMiddleware` runs first and puts the real address in `REMOTE_ADDR`, so nothing else has to know about proxies. It reads `X-Forwarded-For` from the end, for as long as trusted proxies wrote it, and takes the headers away. No proxy is trusted by default, not even private addresses: Docker can make everyone seem to come from one.
 - `X-Forwarded-Proto` is also believed for the https address in Settings. Making that up only gets someone cookies that their own browser won't return.
 - Over https the session and form cookies have names starting `__Host-`, which browsers accept only over https. So http and https at one name don't get in each other's way, and nobody can plant a session over http.
-- There is no strict transport security header (HSTS): it would lock a household out for as long as a certificate is broken.
+- There is no strict transport security header (HSTS): it would lock a household out for as long as a certificate is broken. The examples for the internet do send it, from the proxy.
+- `examples/internet` has a setup for Traefik, nginx, Caddy and Cloudflare Tunnel that assumes a break-in: the proxy has no Docker socket, HoardStuff opens no port, and `keep-in.sh` stops both from reaching the home network. The rules are in Docker's own `DOCKER-USER` chain, because Docker's ports go around `ufw`. `traefik-you-have` puts HoardStuff on a second network that is its way out, so that the script needn't touch the one Traefik shares with other services. The proxies refuse `/setup`, since the first visitor would get the server.
 
 ## Lookups
 
