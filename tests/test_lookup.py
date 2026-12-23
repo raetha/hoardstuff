@@ -202,6 +202,8 @@ def test_board_games_without_a_token_come_from_wikidata(web):
 @pytest.mark.parametrize(
     ("shop", "title"),
     [
+        ("Catan Family Strategy Board Game: 5th Edition for Ages 10 and up  from Asmodee", "Catan"),
+        ("Ticket to Ride - Board Game", "Ticket to Ride"),
         ("Heat (Blu-ray + Digital) [1995] - Widescreen", "Heat"),
         ("Catan Board Game", "Catan"),
         ("Mad Max: Fury Road 4K Ultra HD", "Mad Max: Fury Road"),
@@ -209,7 +211,18 @@ def test_board_games_without_a_token_come_from_wikidata(web):
     ],
 )
 def test_shop_titles(shop, title):
-    assert lookup.product_title(shop) == title
+    assert lookup.product_title(shop, "boardgames") == title
+
+
+def test_shop_titles_of_films_keep_words_that_games_lose():
+    assert lookup.product_title("The Family Stone (DVD)", "screen") == "The Family Stone"
+
+
+def test_a_shop_title_is_never_added_unseen_where_a_better_source_exists(web):
+    web.answers["upcitemdb.com"] = SHOP
+    result = lookup.find("screen", UPC)
+    assert result.candidates[0].source == "upcitemdb" and not result.certain
+    assert lookup.find("barcode", UPC).certain
 
 
 def test_source_that_cannot_be_reached_is_named_not_raised():

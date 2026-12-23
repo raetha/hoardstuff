@@ -70,11 +70,16 @@ def main() -> None:
     for ask, words, *expected in QUESTIONS:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(words)}")
         if wrong := problem(ask, words, *expected):
+            # MusicBrainz often turns away the shared addresses GitHub's machines have.
+            if "(503)" in wrong:
+                print(f"::warning title={ask.__self__.name}::{wrong}")
+                continue
             failed += 1
             print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(words)}): {wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
+    failed += not result.product
     sys.exit(1 if failed else 0)
 
 
