@@ -37,6 +37,7 @@ from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
 from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
 from hoardstuff.plugins.included.ygoprodeck import YgoProDeck  # noqa: E402
 from hoardstuff.plugins.loading import loaded  # noqa: E402
+from hoardstuff.plugins.looking import Thing  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
@@ -154,6 +155,16 @@ def main() -> None:
     first = TcgDex.search(Words("Charizard 4/102"))[0]
     print("Charizard 4/102 is from", first.series)
     failed += first.series != "Base Set"
+    # What cards sell for.
+    for source, asked, finish in (
+        (Scryfall, Words(publisher="m10", number="146"), "Foil"), (TcgDex, Words("Charizard 4/102"), "Foil"),
+        (YgoProDeck, Words("LOB-005"), ""),
+    ):  # fmt: skip
+        card = source.search(asked)[0]
+        thing = Thing(card.title, "cards", card.source, card.source_id, data={"finish": finish})
+        price = source().worth(thing, "USD")
+        print(f"{card.title} from {source.name} is worth {price}")
+        failed += not price or price.amount <= 0
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))

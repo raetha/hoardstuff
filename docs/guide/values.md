@@ -10,7 +10,16 @@ Your own value always counts before a market price.
 
 ## Market prices
 
-For some types a service knows what things sell for. Each of these needs a key of your own, under **Your account → Your lookup keys**:
+For some types a service knows what things sell for.
+
+**Cards** of Magic, Pokémon and Yu-Gi-Oh! need nothing from you. Their prices come from the same place as their details: Scryfall, TCGdex and YGOPRODeck. The first two pass on the prices of TCGplayer and Cardmarket. Everyone who may see what you paid sees them.
+
+- Pick the printing you have when you add a card. Without it there is no price, since one printing can cost a hundred times another.
+- Fill in the finish. Without it, you get the price of the plainest one the card was printed in.
+- For a Pokémon card, write **1st Edition** under **Edition** if it is one.
+- The prices are for English cards in good shape. A card that is graded, worn, damaged or in another language gets none: fill that in yourself.
+
+The others need a key of your own, under **Your account → Your lookup keys**:
 
 | Type | Service | What it needs |
 | --- | --- | --- |
@@ -18,12 +27,12 @@ For some types a service knows what things sell for. Each of these needs a key o
 | LEGO sets | [BrickEconomy](https://www.brickeconomy.com/premium) | A premium account there. Fill in the set number, and whether it is sealed |
 | Coins | [Numista](https://en.numista.com/api/index.php) | A free key. Fill in the Numista number, the year and the grade, and the mint mark if there are several |
 
-- These services allow only your own use, so **only you see their prices**, not even people who manage your collection. They are used for what is yours, and for everyone's things in a collection you own. When you remove the key, the prices go too.
+- The services with a key allow only your own use, so **only you see their prices**, not even people who manage your collection. They are used for what is yours, and for everyone's things in a collection you own. When you remove the key, the prices go too.
 - Prices are looked up a few at a time, and again every week. Whoever runs the server can change how often under **Server settings**. **Check the market price** on a thing's page does it now.
 - They are converted to your server's currency at the European Central Bank's rate. For a currency other than $, €, £ or ¥, set the **Currency code** in Server settings.
 - A market price is what others paid lately for something like it. It knows nothing of a signature or a torn box. For what is rare, ask an appraiser and fill in the value yourself.
 
-For books, music, films, board games and stamps, we found no source of prices that allows this. Fill those in yourself.
+For books, music, films, board games, sports cards and stamps, we found no source of prices that allows this. Fill those in yourself.
 
 ## See it together
 

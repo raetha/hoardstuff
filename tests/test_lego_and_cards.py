@@ -1,6 +1,7 @@
 """The answers here follow each source's documentation, cut down to what is read from them."""
 
 import gzip
+from decimal import Decimal
 
 import pytest
 from django.urls import reverse
@@ -8,9 +9,14 @@ from django.urls import reverse
 from hoardstuff import lookup, siteconfig
 from hoardstuff.importing.filling import fill
 from hoardstuff.importing.spreadsheet import guess
+from hoardstuff.inventory import values
 from hoardstuff.inventory.copies import same
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Words, set_number
+from hoardstuff.plugins.included.scryfall import Scryfall
+from hoardstuff.plugins.included.tcgdex import TcgDex
+from hoardstuff.plugins.included.ygoprodeck import YgoProDeck
+from hoardstuff.plugins.looking import Thing
 from hoardstuff.wishes.models import WishList
 
 from .conftest import Answer
@@ -370,3 +376,88 @@ def test_cards_come_in_sets_and_not_in_series(client, people):
     page = client.get(reverse("collection", args=[binder.pk]), {"view": "list"})
     assert page.context["views"]["series"] == "Sets"
     assert "Set" in [column.label for column in page.context["columns"]]
+
+
+# ---- what cards are worth
+
+
+def _card(source, source_id, **more):
+    data = more.pop("data", {}) | {key: more.pop(key) for key in ("finish", "edition", "grade") if key in more}
+    return Thing("A card", "cards", source, source_id, data=data, **more)
+
+
+def test_magic_prices(cards):
+    prices = {"usd": "1.50", "usd_foil": "9.75", "usd_etched": None, "eur": "1.20", "eur_foil": None}
+    cards.answers["scryfall.com/cards/aaaa-2"] = BOLT_2010 | {"prices": prices}
+    ask = Scryfall().worth
+    foil = ask(_card("scryfall", "aaaa-2", finish="Foil"), "USD")
+    assert (foil.amount, foil.currency, foil.about) == (Decimal("9.75"), "USD", "Foil")
+    assert foil.url == "https://scryfall.com/card/lea/161"
+    plain = ask(_card("scryfall", "aaaa-2"), "EUR")
+    assert (plain.amount, plain.currency, plain.about) == (Decimal("1.20"), "EUR", "Regular")
+    # A foil that only has a price in dollars, and one that has none at all.
+    assert ask(_card("scryfall", "aaaa-2", finish="Foil"), "EUR").currency == "USD"
+    assert ask(_card("scryfall", "aaaa-2", finish="Etched foil"), "USD") is None
+    # Nobody said which printing it is, or another service found it.
+    assert ask(_card("scryfall", "oracle:orac-1"), "USD") is None and ask(_card("tcgdex", "aaaa-2"), "USD") is None
+
+
+def test_pokemon_prices(cards):
+    pricing = {
+        "tcgplayer": {"holofoil": {"marketPrice": 410.5}, "1st-edition-holofoil": {"marketPrice": 6100}},
+        "cardmarket": {"unit": "EUR", "trend": 350.25, "trend-holo": 0},
+    }
+    cards.answers["tcgdex.net/v2/en/cards/base1-4"] = CHARIZARD | {"pricing": pricing}
+    ask = TcgDex().worth
+    found = ask(_card("tcgdex", "base1-4"), "USD")
+    assert (found.amount, found.currency, found.about) == (Decimal("410.5"), "USD", "Foil")
+    assert ask(_card("tcgdex", "base1-4", finish="Foil"), "EUR").amount == Decimal("350.25")
+    first = ask(_card("tcgdex", "base1-4", finish="Foil", edition="1st Edition"), "EUR")
+    assert (first.amount, first.currency, first.about) == (6100, "USD", "Foil, 1st edition")
+    assert ask(_card("tcgdex", "base1-4", finish="Regular", edition="1st Edition"), "USD") is None
+    assert ask(_card("tcgdex", "base1-4", finish="Reverse holo"), "USD") is None
+
+
+def test_pokemon_prices_of_a_card_with_several_finishes(cards):
+    cardmarket = {"trend": 0.1, "trend-holo": 0.8}
+    card = CHARIZARD | {"pricing": {"tcgplayer": None, "cardmarket": cardmarket}}
+    ask, address = TcgDex().worth, "tcgdex.net/v2/en/cards/base1-"
+    cards.answers[address + "5"] = card | {"variants": {"normal": True, "holo": False, "reverse": True}}
+    cards.answers[address + "6"] = card | {"variants": {"normal": True, "holo": True, "reverse": True}}
+    cards.answers[address + "7"] = card | {"pricing": None}
+    assert ask(_card("tcgdex", "base1-5"), "EUR").amount == Decimal("0.1")
+    assert ask(_card("tcgdex", "base1-5", finish="Reverse holo"), "EUR").amount == Decimal("0.8")
+    assert ask(_card("tcgdex", "base1-6", finish="Reverse holo"), "EUR") is None  # or the foil
+    assert ask(_card("tcgdex", "base1-7"), "EUR") is None
+
+
+def test_yugioh_prices(cards):
+    card = MAGICIAN["data"][0]
+    sets = [one | {"set_price": price} for one, price in zip(card["card_sets"], ("1,045.20", "0"), strict=True)]
+    cards.answers["ygoprodeck.com/api/v7/cardinfo"] = {"data": [card | {"card_sets": sets}]}
+    ask = YgoProDeck().worth
+    found = ask(_card("ygoprodeck", "46986414|LOB-005|Ultra Rare"), "EUR")
+    assert (found.amount, found.currency) == (Decimal("1045.20"), "USD") and found.url.startswith("https://")
+    assert not ask(_card("ygoprodeck", "46986414|SDY-006|Ultra Rare"), "EUR").amount  # which counts as no price
+    assert ask(_card("ygoprodeck", "46986414|LOB-005|Common"), "EUR") is None
+    assert ask(_card("ygoprodeck", "46986414"), "EUR") is None
+
+
+@pytest.mark.parametrize(
+    "more", [{"grade": "PSA 6"}, {"condition": "damaged"}, {"condition": "worn"}, {"data": {"language": "Japanese"}}]
+)
+def test_a_card_that_is_unlike_most_gets_no_price(cards, more):
+    cards.answers["scryfall.com/cards/aaaa-2"] = BOLT_2010 | {"prices": {"usd": "1.50"}}
+    assert Scryfall().worth(_card("scryfall", "aaaa-2"), "USD")
+    assert Scryfall().worth(_card("scryfall", "aaaa-2", **more), "USD") is None
+
+
+def test_the_job_prices_cards_for_everyone_who_may_know(cards, people):
+    cards.answers["scryfall.com/cards/aaaa-2"] = BOLT_2010 | {"prices": {"usd": "1.50"}}
+    shelf = _shelf(people["robin"], "card-games")
+    bolt = Item.objects.create(collection=shelf, title="Lightning Bolt", source="scryfall", source_id="aaaa-2")
+    by_hand = Item.objects.create(collection=shelf, title="Mickey Mouse", maker="Lorcana")
+    values.refresh_prices()
+    bolt.refresh_from_db()
+    assert (bolt.market_price.amount, bolt.market_price.holder) == (Decimal("1.50"), None)
+    assert by_hand.market_price.amount is None

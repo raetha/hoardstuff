@@ -20,6 +20,7 @@ from .looking import (
     LookupKey,
     Thing,
     Worth,
+    as_priced,
     card_words,
     joined,
     on_platform,
@@ -33,8 +34,8 @@ from .web import Busy, ServiceError, SignInNeeded, ask
 
 __all__ = [
     "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "PAGE",
-    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing", "Words",
-    "Worth", "amount", "ask", "ask_once", "book_format", "card_words", "day", "fetch", "filled", "identifier",
-    "is_isbn", "joined", "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating",
-    "read_json", "read_rows", "seasons_in", "several", "terms", "whole", "year",
+    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing",
+    "Words", "Worth", "amount", "as_priced", "ask", "ask_once", "book_format", "card_words", "day", "fetch", "filled",
+    "identifier", "is_isbn", "joined", "language", "listed", "on_platform", "on_platforms", "plain", "platform_name",
+    "rating", "read_json", "read_rows", "seasons_in", "several", "terms", "whole", "year",
 ]  # fmt: skip
