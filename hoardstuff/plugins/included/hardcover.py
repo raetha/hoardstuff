@@ -19,12 +19,12 @@ from hoardstuff.plugins import (
 )  # fmt: skip
 
 ADDRESS = "https://api.hardcover.app/v1/graphql"
-CLIENT_ID = ""  # empty until the app is registered; people enter a key until then
+CLIENT_ID = "2af38ff3-b116-41a9-af28-a291e91785ec"  # HoardStuff at Hardcover, a public app, so not a secret
 SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://api.hardcover.app/oauth2/device",
     token="https://api.hardcover.app/oauth2/token",
-    scope="read:me:content read:library write:library",
+    scope="read:me:content read:library read:catalog write:library",
 )
 PAGE = 100
 STATUSES = {1: Status.WANTED, 2: Status.READING, 3: Status.READ, 4: Status.READING, 5: Status.STOPPED}
@@ -62,9 +62,7 @@ CHANGE_READ = """mutation ChangeRead($id: Int!, $new: DatesReadInput!) {
 class Hardcover(Plugin):
     key, name, kinds = "hardcover", "Hardcover", ("books",)
     about = "Keeps your books, reading dates, ratings and progress the same here and there."
-    key_help = "In your Hardcover settings, under Hardcover API, make a key that may read and write your library."
-    key_link = "https://hardcover.app/account/api"
-    signin = SIGNIN if CLIENT_ID else None
+    signin = SIGNIN
 
     def check(self, account):
         found = _ask(account, "query Me { me { id username } }")["me"]

@@ -15,7 +15,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
 | **Goodreads** | CSV | No, see [below](#goodreads) | Raetha uses it. Reads its file |
-| **Hardcover** | API | Both ways, with progress | Raetha chose it for syncing. Plugin written, not yet tried with a real account. Signs in with a code once HoardStuff is registered there, and with a key until then |
+| **Hardcover** | API | Both ways, with progress | Raetha chose it for syncing. Plugin written, not yet tried with a real account. Signs in with a code: HoardStuff is registered there |
 | **StoryGraph** | CSV | No. An API is [marked long-term](https://roadmap.thestorygraph.com/features/posts/an-api) | Reads its file |
 | **LibraryThing** | Tab-separated file | No. Its [API](https://www.librarything.it/developer/documentation/bookjson) is for showing books in a browser | Read as any spreadsheet |
 | **Open Library** | API, [three public lists](https://openlibrary.org/dev/docs/api/mybooks) | From there only, without progress | |
@@ -78,7 +78,7 @@ Two-way sync isn't possible, and neither is reading progress.
 ## Hardcover
 
 - [Its API](https://docs.hardcover.app/api/getting-started) is documented, and free for 60 requests a minute and 5,000 a day. It is in beta.
-- Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), which a public hoardstuff.com would need.
+- Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), so that is what HoardStuff uses.
 - Progress is in pages, or in seconds for audiobooks.
 
 ## Trakt and Simkl
