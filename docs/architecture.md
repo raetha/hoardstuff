@@ -19,7 +19,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when the family collects it (`family_on`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** lets another person look or edit. Running the server doesn't open other people's collections.
-- An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
+- An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. In a shared collection it can also name an `owner`, one of the people sharing it; empty means it belongs to all of them. This is who a loan request will go to. Someone who stops sharing keeps their name on their things. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
 
 ## Lookups
 

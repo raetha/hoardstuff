@@ -6,7 +6,7 @@ Known work for later, most useful first within each group.
 
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
-- Lending: who has it and since when; later, requests between accounts.
+- Lending: who has it and since when; later, requests between accounts, sent to the thing's owner.
 - Import and export as CSV, and import from BoardGameGeek and Discogs collections.
 - Move things between collections, and change several at once.
 - Built-in types for video games, Lego kits, coins and stamps, with their own sources.

@@ -319,3 +319,51 @@ def test_own_fields_need_choices_to_pick_from(client, people):
     client.force_login(people["robin"])
     assert "some choices" in _own_fields(client, kind="choice").text
     assert not PersonalType.objects.exists()
+
+
+# ---- whose things are in a shared collection
+
+
+def test_a_collection_of_ones_own_does_not_ask_whose(client, people, shelf, book):
+    client.force_login(people["robin"])
+    for url in (
+        reverse("item_edit", args=[book.pk]),
+        reverse("item", args=[book.pk]),
+        reverse("item_find", args=[shelf.pk]),
+    ):
+        assert "Whose" not in client.get(url).text
+
+
+def test_things_in_a_shared_collection_have_an_owner(client, people, shelf, book):
+    shelf.memberships.create(user=people["sam"], role="editor")
+    client.force_login(people["sam"])
+    edit = reverse("item_edit", args=[book.pk])
+    client.post(edit, _form(title="The Hobbit", owner=people["sam"].pk))
+    book.refresh_from_db()
+    assert book.owner == people["sam"]
+    # Alex isn't part of this collection.
+    assert "owner" in client.post(edit, _form(owner=people["alex"].pk)).context["form"].errors
+
+    Item.objects.create(collection=shelf, title="Dune")
+    page = reverse("collection", args=[shelf.pk])
+    for whose, expected in ((people["sam"].pk, ["The Hobbit"]), ("everyone", ["Dune"]), (people["alex"].pk, None)):
+        found = [item.title for item in client.get(page, {"whose": whose}).context["page"]]
+        assert found == (expected or ["Dune", "The Hobbit"])
+
+    # Leaving doesn't change whose it is.
+    shelf.memberships.all().delete()
+    client.force_login(people["robin"])
+    client.post(edit, _form(title="The Hobbit", owner=people["sam"].pk))
+    book.refresh_from_db()
+    assert book.owner == people["sam"]
+
+
+def test_a_pile_is_added_for_the_person_picked(client, people, shelf):
+    shelf.memberships.create(user=people["sam"], role="editor")
+    client.force_login(people["robin"])
+    client.get(reverse("item_find", args=[shelf.pk]), {"whose": people["sam"].pk})
+    found = Candidate(title="Dune", source="", source_id="")
+    client.post(reverse("item_quick_add", args=[shelf.pk]), {"candidate": found.signed})
+    assert shelf.items.get().owner == people["sam"]
+    form = client.get(reverse("item_new", args=[shelf.pk])).context["form"]
+    assert form["owner"].value() == people["sam"].pk
