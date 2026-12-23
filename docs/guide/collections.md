@@ -16,7 +16,7 @@ Every collection opens in three views, and HoardStuff remembers the one you used
 - **Covers** shows pictures. A thing without one gets a drawn cover.
 - **List** is a table, with where each thing is.
 
-[Try them in the demo](https://raetha.github.io/hoardstuff/demo/collections/3/).
+[Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
 
 ## Find something
 

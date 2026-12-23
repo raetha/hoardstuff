@@ -33,4 +33,4 @@ Choose **Make a new type** for anything else: kits, coins, records of the other 
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep
 
-[The demo has building kits](https://raetha.github.io/hoardstuff/demo/collections/6/) as an example. Types you make can be used by everyone on your server.
+[The demo has building kits](https://raetha.github.io/hoardstuff/demo/kits-in-the-attic/) as an example. Types you make can be used by everyone on your server.

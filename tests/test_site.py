@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from hoardstuff.inventory.models import Collection
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import build_site  # noqa: E402
@@ -22,7 +24,9 @@ def test_the_website_builds(tmp_path):
     # What a public page hides must not be in the demo's data for it either.
     public = (demo / "shared" / build_site.PUBLIC / "index.html").read_text()
     assert "demo-filters" in public and "living room" not in public.lower()
-    assert "Living room" in (demo / "collections/3/view-list/index.html").read_text()
+    films = Collection.objects.get(name="Film night")
+    assert "Living room" in (demo / f"collections/{films.pk}/view-list/index.html").read_text()
+    assert f"../collections/{films.pk}/" in (demo / "film-night/index.html").read_text()
 
 
 def test_a_link_that_leads_nowhere_fails(tmp_path):

@@ -38,7 +38,7 @@ Data goes to `data/`, which git ignores. Python 3.13 or later is needed; the ima
 
 <https://raetha.github.io/hoardstuff/> holds the guide and a demo. `scripts/build_site.py` builds all of it into `build/site`; look at it with `python3 -m http.server -d build/site`.
 
-- **The guide** is `docs/guide/*.md`. To add a page, write it there and link it in `docs/guide/README.md`, which is also the menu. Link other files relatively, so that the page works on GitHub too, and link the demo by its full address.
+- **The guide** is `docs/guide/*.md`. To add a page, write it there and link it in `docs/guide/README.md`, which is also the menu. Link other files relatively, so that the page works on GitHub too, and link the demo by its full address, and a collection in it by name, such as `demo/film-night/`.
 - **The demo** is saved from the app: every page that Alex can reach after `manage.py demo`. New pages, fields and looks appear in it by themselves, and new kinds of things once the `demo` command adds some. Searching and collection filters work, from lists written down while building. A new filter works by itself if it is a `<select>` in the collection page's search form.
 - **The front page** takes its features and install steps from the README. The logo, icon, colours and type are the app's own.
 

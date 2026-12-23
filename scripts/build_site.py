@@ -100,7 +100,23 @@ class Demo:
             path.write_text(self.extras(address, page))
         for file in {file for file in self.pages.values() if file and file.endswith(".html")}:
             self.finish(file)
+        self.name_collections()
         self.shelve_search()
+
+    def name_collections(self) -> None:
+        """Gives each collection an address the guide can use, since its number can change: demo/film-night/."""
+        from django.utils.text import slugify
+
+        from hoardstuff.inventory.models import Collection
+
+        for shelf in Collection.objects.visible_to(self.person):
+            to = f"../collections/{shelf.pk}/"
+            path = self.out / slugify(shelf.name) / "index.html"
+            path.parent.mkdir()
+            path.write_text(
+                f'<!doctype html>\n<meta charset="utf-8">\n<title>{html.escape(shelf.name)}</title>\n'
+                f'<meta http-equiv="refresh" content="0; url={to}">\n<a href="{to}">{html.escape(shelf.name)}</a>\n'
+            )
 
     @staticmethod
     def links(address: str, page: str) -> list[str]:
