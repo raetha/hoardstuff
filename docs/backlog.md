@@ -16,6 +16,7 @@ Known work for later, most useful first within each group.
 - Built-in types for Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
+- Let whoever runs the server delete someone else's account. People can delete their own; others can only be blocked.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own. Importing leaves wanted things out until then.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.

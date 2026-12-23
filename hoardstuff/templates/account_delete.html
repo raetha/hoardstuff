@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Delete your account · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'account' %}">Your account</a></p>
+  <div class="head"><h1>Delete your account</h1></div>
+  {% if only_admin %}
+  <p>You are the only one who runs this server, and other people have accounts on it. Under <a href="{% url 'people' %}">People</a>, let someone else run it first. Then come back here.</p>
+  {% else %}
+  <p>Your account and everything that is yours are deleted straight away. This can't be undone. You can <a href="{% url 'export_mine' %}">export your things</a> first.</p>
+  <form method="post">{% csrf_token %}
+    {% if form.questions %}<fieldset><legend>For you to decide</legend>
+      {% for field in form.questions %}{% include "_field.html" %}{% endfor %}
+    </fieldset>{% endif %}
+    <fieldset><legend>What is deleted</legend>
+      <ul class="plain">
+        {% for stake in form.deleted %}<li><strong>{{ stake.shelf.name }}</strong>{% if stake.mine %}, with {{ stake.yours }}{% endif %}.</li>{% endfor %}
+        {% for stake in form.passed_on %}{% if stake.mine %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>.</li>{% endif %}{% endfor %}
+        {% for stake in form.taken_out %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>, which {{ stake.shelf.owner }} shares with you.</li>{% endfor %}
+        <li>Your ratings, reviews and how far you are, on everything.</li>
+        <li>Your favorites and lists, also for the people you share them with.</li>
+        <li>Places that only you can see, your lookup keys, and the ways you sign in.</li>
+        <li>Your linked accounts, here. What is at those services stays there, and you can take away HoardStuff's access in your account at each of them.</li>
+      </ul>
+      {% if alone %}<p><strong>Nobody else has an account here.</strong> Whoever opens this server next can make the first one, and then runs it with its settings as they are now.</p>{% endif %}
+    </fieldset>
+    {% if not alone %}<fieldset><legend>What stays</legend>
+      <ul class="plain">
+        {% for stake in form.passed_on %}<li><strong>{{ stake.shelf.name }}</strong>, with what isn't only yours. It goes to {{ stake.next }}.</li>{% endfor %}
+        {% for group, person in form.new_managers %}<li><strong>{{ group }}</strong>. {{ person }} manages it after you.</li>{% endfor %}
+        <li>Details and pictures you added to other people's things, without your name.</li>
+      </ul>
+    </fieldset>{% endif %}
+    {% include "_field.html" with field=form.confirm %}
+    <div class="row"><button class="btn bad">Delete my account</button><a class="btn" href="{% url 'account' %}">Keep it</a></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
