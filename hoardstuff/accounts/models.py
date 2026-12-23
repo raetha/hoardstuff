@@ -84,3 +84,20 @@ class Passkey(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Device(models.Model):
+    """A browser someone is signed in with. Deleting it signs that browser out."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="devices")
+    token = models.CharField(max_length=40, unique=True)
+    name = models.CharField(max_length=60)
+    address = models.CharField(max_length=45, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+    last_seen = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-last_seen", "-pk"]
+
+    def __str__(self):
+        return self.name
