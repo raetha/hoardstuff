@@ -10,10 +10,11 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Favorites and lists](lists.md): group things across your collections, and share just those
 - [Wish lists](wishes.md): what you would like, links to shops, and gifts without doubles
 - [Adding things](adding.md): scan, search or type
+- [On your phone](phone.md): scan in a shop, install it, and look things up without a connection
 - [Places](places.md): keep track of where things are
 - [Lending](lending.md): see who has your things, and ask to borrow theirs
-- [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, ebooks or a spreadsheet
-- [Linking accounts](linking.md): keep your reading in step with Hardcover
+- [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, CLZ Comics, ebooks or a spreadsheet
+- [Linking accounts](linking.md): keep your books, films and comics in step with Hardcover, Trakt, Simkl and Metron
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types
 - [Removing things](removing.md): the bin, and what you sold, gave away or lost
 - [Sharing](sharing.md): families, friends, single people and public links
@@ -29,6 +30,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 
 - [Install](install.md): start the container, and open it to the rest of the house
 - [Settings](settings.md): what to set in the browser, and what in the container
+- [Sign in with Authentik and others](single-sign-on.md): use the accounts people have at your own sign-in service, or at Google
 - [HTTPS and proxies](https.md): certificates, and running behind a reverse proxy
 - [Safely on the internet](internet.md): let others in without opening up your home
 - [Where details come from](lookups.md): the sources, and the keys that get you more

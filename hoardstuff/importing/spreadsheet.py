@@ -4,13 +4,13 @@ import re
 
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
-from hoardstuff.plugins import BadFile, Record, Result, amount, day, plain, rating, whole, year
+from hoardstuff.plugins import BadFile, Record, Result, amount, day, number_comic, plain, rating, whole, year
 from hoardstuff.plugins.files import Table, day_form
 
 # What a Record keeps outside data, with other names for it. Earlier names are preferred.
 NAMES = {
-    "title": ["title", "name", "item", "album", "movie", "game"],
-    "maker": ["maker", "creator", "creators", "primary author"],
+    "title": ["title", "full title", "name", "item", "album", "movie", "game"],
+    "maker": ["maker", "creator", "creators", "primary author", "author", "authors"],
     "year": ["year", "release year", "publication year", "movie release year", "released", "release date"],
     "identifier": [
         "isbn13",
@@ -24,11 +24,11 @@ NAMES = {
         "isbn10",
         "barcode or number",
     ],
-    "series": ["series"],
-    "series_number": ["series number", "number in series", "volume", "issue"],
+    "series": ["series", "series name"],
+    "series_number": ["series number", "number in series", "volume", "issue", "issue number"],
     "group": ["collection", "collections", "shelf", "folder", "list", "collection status"],
     "copies": ["copies", "quantity", "qty"],
-    "location": ["location", "storage", "place", "where it is"],
+    "location": ["location", "storage", "storage box", "place", "where it is"],
     "acquired_on": ["purchase date", "date purchased", "acquired", "acquired on", "bought on", "got it on"],
     "store": [
         "store",
@@ -48,7 +48,7 @@ NAMES = {
     "review": ["my review", "review"],
 }
 FIELD_NAMES = {
-    "format": ["binding", "media", "media type"],
+    "format": ["binding", "media", "media type", "media format"],
     "pages": ["number of pages", "page count"],
     "runtime": ["runtime", "length", "running time"],
     "cast": ["actors", "actor"],
@@ -57,7 +57,10 @@ FIELD_NAMES = {
     "certificate": ["audience rating", "age rating"],
     "catalogue_number": ["catalog number", "cat number", "catalog", "cat no"],
     "summary": ["description", "plot", "synopsis"],
-    "published": ["publication date"],
+    "published": ["publication date", "cover date"],
+    "publisher": ["publisher name"],
+    "graded_by": ["grading company"],
+    "certificate_number": ["slab certification number"],
 }
 
 
@@ -70,6 +73,7 @@ class NoTitle(BadFile):
 
 
 def simple(heading: str) -> str:
+    heading = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", heading)  # PurchaseDate
     return re.sub(r"[^a-z0-9]+", " ", heading.lower()).strip()
 
 
@@ -159,6 +163,8 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
                 review=plain(value.get("review", "")),
             )
         )
+        if kind == "comics" and not (value.get("series") or value.get("series_number")):
+            number_comic(result.records[-1])
     return result
 
 

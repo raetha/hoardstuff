@@ -30,7 +30,7 @@ def _series(text: str) -> tuple[str, str]:
 
 
 class OpenLibrary(Plugin):
-    key, name, kinds = "openlibrary", "Open Library", ("books",)
+    key, name, kinds = "openlibrary", "Open Library", ("books", "comics")
     about = "Books by ISBN and title, with every edition."
     rank = 10
 
@@ -117,6 +117,8 @@ class OpenLibrary(Plugin):
     @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
         fields = "key,title,author_name,first_publish_year,cover_i,number_of_pages_median,publisher"
+        if kind == "comics":
+            return []  # it only has those with an ISBN, among a great many books
         params = {"q": cls._query(words), "limit": PAGE, "page": page, "fields": fields}
         body = fetch(cls.name, "https://openlibrary.org/search.json", params, pace=1)
         return [

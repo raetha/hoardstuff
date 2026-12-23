@@ -14,11 +14,13 @@ from hoardstuff.inventory import identifiers, seasons
 from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
+from .series import Member, WholeSeries, numbers_between
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Result", "SourceError", "Words", "again", "asked_again", "editions", "enrich",
-    "find", "ready", "source_name",
+    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "WholeSeries", "Words", "again",
+    "asked_again", "editions", "enrich", "find", "kinds_with_series",
+    "numbers_between", "ready", "source_name", "whole_series",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ ASKS = {
     "music": {"title": "Title", "maker": "Artist", "publisher": "Label", "year": "Year"},
     "boardgames": {"title": "Name", "maker": "Designer", "publisher": "Publisher", "year": "Year"},
     "videogames": {"title": "Title", "maker": "Developer", "publisher": "Publisher", "year": "Year"},
+    "comics": {"title": "Series", "number": "Number", "publisher": "Publisher", "year": "Year"},
     "lego": {"title": "Name", "number": "Set number", "maker": "Theme", "year": "Year"},
     "cards": {"title": "Name", "maker": "Game", "publisher": "Set", "number": "Number"},
 }
@@ -218,6 +221,8 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) ->
         result.candidates = _by_words(kind, words, result)
         return result
     code = result.identifier
+    if kind == "comics" and not identifiers.is_isbn(code):
+        shops = False  # they only know the series, which has one barcode for all its issues
     found = _first(kind, result, "by_identifier", code, kind)
     result.candidates = found or (_by_product(kind, code, result) if shops else [])
     return result
@@ -285,3 +290,39 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     except Exception as exc:
         log.exception("%s failed", plugin.name)
         raise SourceError(f"{plugin.name} sent something that can't be read.") from exc
+
+
+def _listing_series(kind: str = "") -> list:
+    """The plugins that can say what is in a series, the one that knows most first."""
+    can = [p for p in _plugins().values() if p.can("whole_series") and p.ready()]
+    return sorted((p for p in can if not kind or kind in (p.series_kinds or p.kinds)), key=lambda p: p.rank)
+
+
+def kinds_with_series() -> set[str]:
+    """The kinds of collection for which a source can say what is in a series."""
+    return {kind for plugin in _listing_series() for kind in plugin.series_kinds or plugin.kinds}
+
+
+def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+    """Everything in a series that someone has these things of. None when no source lists it.
+
+    A list with none of their things in it is about another series of that name, so it doesn't count. Raises
+    SourceError when a source that may know it couldn't answer."""
+    trouble = None
+    for plugin in _listing_series(kind):
+        try:
+            whole = plugin.whole_series(name, things, kind)
+        except SourceError as exc:
+            trouble = trouble or exc
+            continue
+        except Exception:
+            log.exception("%s failed", plugin.name)
+            trouble = trouble or SourceError(f"{plugin.name} sent something that can't be read.")
+            continue
+        if whole and whole.members:
+            whole.source = plugin.key
+            if whole.tidy().matches(things):
+                return whole
+    if trouble:
+        raise trouble
+    return None

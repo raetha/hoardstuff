@@ -7,6 +7,7 @@
 | `hoardstuff/accounts/` | People, signing in, two-step sign-in, first-run setup |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
 | `hoardstuff/mail/` | Sending email, and its settings page |
+| `hoardstuff/sso/` | Signing in with an account at another service, over OpenID Connect |
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
@@ -15,6 +16,7 @@
 | `hoardstuff/lookup/` | Finding a thing's details: what to ask which source, and the requests. The sources are plugins |
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
+| `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |

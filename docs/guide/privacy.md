@@ -15,6 +15,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
 | Your email address, if you give one | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you remove it |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
+| Accounts you sign in with, at Authentik, Google or another service: which service, a hash of its number for you, your address or username there, and when you last used it | To let you in with it | Until you unlink it |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
 | Your collections: what is in them, places, prices, what things are worth, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them. What you remove waits in a bin for 30 days first, unless you delete it there sooner |
 | Receipts, rules and other files you add to a thing, with the name they had. Photos lose the place where they were taken | To keep them with it | Until you remove the file, or the thing is deleted. One you added to someone else's thing stays there without your name |
@@ -29,31 +30,38 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day |
+| What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 
-The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
+The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
 
-Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. If you mark a gift on a public wish list without an account, a cookie remembers that it was you, so that you can take it back. None of them are for following you.
+**Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
+
+Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. If you ask for an [offline copy](phone.md) on a device, that browser also keeps a list of the things you can see, without places, prices, notes or loans. It stays on the device, and goes when you delete it or sign out. If the device was signed out from elsewhere, it goes the next time it reaches the server, or when HoardStuff is opened there after 30 days without reaching it.
+
+If you mark a gift on a public wish list without an account, a cookie remembers that it was you, so that you can take it back. None of them are for following you.
 
 ## Who sees it
 
 - **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, what it is worth, where you got it, its notes, who borrowed it, whom it went to, and its receipt or other files show only to its owner and those who manage the collection, or to everyone who adds to it if the thing belongs to all of you. You can choose to show a file to everyone who sees the thing there. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Whoever you share a wish list with** sees everything on it, and what others marked as a gift, with their names. The person whose list it is isn't shown those marks. With a public link that is anyone who has the link.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list. They never see files.
-- **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
+- **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database and the files, and download backups. They can also delete your account. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
 ## What your server sends
 
 Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
 
-**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. For a series, its name goes there too, with the titles, makers and numbers of a few things you have of it, to see what else is in it. This happens when you search, when you bring in a list, when something you add is in a series, and now and then to see whether anything has changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
 **Market prices.** Your server asks Scryfall, TCGdex and YGOPRODeck about your Magic, Pokémon and Yu-Gi-Oh! cards, by their number for the card. Only with a key that you enter yourself, it asks PriceCharting about your video games (barcode, or title and platform), BrickEconomy about your LEGO sets (set number) and Numista about your coins (its number for the coin). It does so about every week. Those with a key can tell whose it is. None of them is told your name or how many you have. When a price is in another currency, your server gets the day's exchange rates from the European Central Bank, which learns nothing about your things.
 
-Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
 **Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
 
 **Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links that search at Amazon, eBay and other shops send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the list.
+
+**Signing in with another account.** If you use Google or a service your server's owner chose, it learns that you sign in to this server, and when. HoardStuff asks it for your name, username and email address, to recognise you and to fill in a new account. It keeps no access to your account there.
 
 **Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
 
@@ -68,10 +76,11 @@ You approve HoardStuff at the service itself, and it never sees your password th
 | **Trakt** | Your username, the films in your collection, what you watched and when, and your ratings | If you leave that on for a collection, the films in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the date you got them and the kind of disc |
 | **Simkl** | Your name, your film lists, what you watched and when, and your ratings | Nothing |
 | **Hardcover** | Your username and your books with status, dates, progress, ratings, reviews and notes | If you leave that on for a collection, the books in it that you have said something about: ISBN, status, dates, progress and rating |
+| **Metron** | Your username and the comics in your collection with when you read them, your ratings, and their grade | If you leave that on for a collection, the comics in it that are yours or belong to everyone who shares it: the issue, how many copies, whether it is digital, the days you read it and your rating. Its barcode, or series and number, is asked for to find it there |
 
 The service gives your whole list, whichever collections sync, and never hears about the collections that don't.
 
-**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt or Hardcover you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
+**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt, Hardcover or Metron you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
 
 **To stop** for one collection, open it and choose **Sync**, then **Stop syncing**. To stop altogether, open **Your account → Linked accounts** and choose **Unlink**. The way in, your username there and any remembered lists are deleted straight away. Your dates, ratings and other changes to your own things stay, with the numbers those things have at the service, and what was sent there stays there. You can also take away HoardStuff's access in your account at the service, and remove things there.
 

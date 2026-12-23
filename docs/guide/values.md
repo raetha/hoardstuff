@@ -32,7 +32,7 @@ The others need a key of your own, under **Your account → Your lookup keys**:
 - They are converted to your server's currency at the European Central Bank's rate. For a currency other than $, €, £ or ¥, set the **Currency code** in Server settings.
 - A market price is what others paid lately for something like it. It knows nothing of a signature or a torn box. For what is rare, ask an appraiser and fill in the value yourself.
 
-For books, music, films, board games, sports cards and stamps, we found no source of prices that allows this. Fill those in yourself.
+For books, comics, music, films, board games, sports cards and stamps, we found no source of prices that allows this. Fill those in yourself.
 
 ## See it together
 

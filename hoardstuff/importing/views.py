@@ -81,15 +81,21 @@ def _read(upload: Upload, shelf) -> Found:
     return found
 
 
-def _lists(found: Found) -> list[dict]:
-    """The lists in the files. One is ticked unless everything on it is only wanted, or gone."""
+def _lists(found: Found, kind: str) -> list[dict]:
+    """The lists in the files. One is ticked unless everything on it is only wanted, gone, or of another kind."""
     lists = {}
     for _, record in found.records:
-        row = lists.setdefault(record.group, {"key": record.group, "total": 0, "ticked": False})
+        row = lists.setdefault(record.group, {"key": record.group, "total": 0, "ticked": False, "fits": False})
         row["name"] = record.group or NO_LIST
         row["total"] += 1
-        row["ticked"] |= record.owned is not False and (record.status != Status.WANTED or bool(record.owned))
+        fits = record.kind in ("", kind)
+        row["fits"] |= fits
+        row["ticked"] |= fits and record.owned is not False and (record.status != Status.WANTED or bool(record.owned))
     return sorted(lists.values(), key=lambda row: -row["total"])
+
+
+def _to_choose(lists: list[dict]) -> bool:
+    return len(lists) > 1 or any(not row["fits"] for row in lists)
 
 
 def _choices(shelf) -> list[tuple[str, str]]:
@@ -139,7 +145,7 @@ def check(request, pk, upload):
         raise Http404 from exc
     if "save" in request.POST and found.records:
         return _save(request, shelf, waiting, found)
-    lists, already = _lists(found), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
+    lists, already = _lists(found, _kind_of(shelf)), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
     owners = _owners(shelf, request.user)
     past = Known(shelf, whose=already.whose, among=LET_GO)
     rows = []
@@ -147,13 +153,13 @@ def check(request, pk, upload):
         here = None if record.gone else already.take(source, record)
         rows.append({"record": record, "here": here, "gone": None if here else past.take(source, record)})
     context = {
-        "shelf": shelf, "found": found, "lists": lists if len(lists) > 1 else [], "rows": rows[:SHOWN],
+        "shelf": shelf, "found": found, "lists": lists if _to_choose(lists) else [], "rows": rows[:SHOWN],
         "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
         "gone": sum(bool(row["gone"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in lookup.ASKS,
-        "wishable": [row for row in lists if not row["ticked"]],
+        "wishable": [row for row in lists if row["fits"] and not row["ticked"]],
         "wish_lists": WishList.objects.filter(owner=request.user), "wish_name": f"{shelf.type.name} I want"[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
@@ -167,9 +173,10 @@ def _marked(found: Found) -> int:
 
 
 def _save(request, shelf, waiting: Upload, found: Found):
-    lists = {row["key"] for row in _lists(found)}
+    rows = _lists(found, _kind_of(shelf))
+    lists = {row["key"] for row in rows}
     wishes = set(request.POST.getlist("wish")) & lists
-    wanted = (set(request.POST.getlist("list")) if len(lists) > 1 else lists) - wishes
+    wanted = (set(request.POST.getlist("list")) if _to_choose(rows) else lists) - wishes
     records = [(source, record) for source, record in found.records if record.group in wanted]
     if "marked" in request.POST:
         records = [(source, record) for source, record in records if record.owned]

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Two-step sign-in · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Add a second step first</h1></div>
+  <p>This server asks for two-step sign-in, so that your password alone doesn't let anyone in. Add one of these, and you can go on. You can add the other later.</p>
+  <section class="ways"><h2>Authenticator app</h2>
+    <p>An app on your phone shows a code that you type when you sign in.</p>
+    <a class="btn go" href="{% url 'authenticator' %}">Add an authenticator app</a></section>
+  <section class="ways"><h2>Passkey</h2>
+    <p>Your fingerprint, face, PIN or security key signs you in, without a password.</p>
+    {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">Name for the passkey <span class="soft">(optional)</span></label><input id="passkey-name" name="name" maxlength="60" placeholder="My phone"></div><button class="btn">Add a passkey</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>This browser doesn't offer passkeys.</p>
+    {% else %}<p class="soft">Passkeys can only be added when HoardStuff is open at a name with https.</p>{% endif %}</section>
+  <p class="soft" style="margin-top:28px">You can also <a href="{% url 'account_delete' %}">delete your account</a> instead.</p>
+</div>
+{% endblock %}

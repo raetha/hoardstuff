@@ -37,6 +37,7 @@ from . import (
     seasons,
     values,
 )  # fmt: skip
+from . import series as whole_series
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -52,6 +53,7 @@ IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
 ON_HOME = 60
+IN_A_BAY = 40
 
 
 def _collections(user):
@@ -88,6 +90,7 @@ def health(request):
 
 
 def home(request):
+    from hoardstuff.backups import schedule
     from hoardstuff.groups.views import invitations_for
     from hoardstuff.lending.views import news
     from hoardstuff.tracking.accounts import signs
@@ -108,6 +111,8 @@ def home(request):
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
     context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
+    if request.user.is_staff:
+        context["backup_worry"] = schedule.worry()
     if not shelves:
         context["types"] = _offered(request.user)
     return render(request, "home.html", context)
@@ -218,6 +223,9 @@ def _collection_page(request, shelf):
             private.withhold(request.user, *page)
         fixed = "" if series else sort
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
+    sets = []
+    if view == "series":
+        sets = _in_sets(request.user, shelf, page, gaps=not (shelf.public or query or only or whose or where))
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -228,13 +236,31 @@ def _collection_page(request, shelf):
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
             "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
-            "series": series,
+            "series": series, "sets": sets,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
             "whose": whose, "where": where, "used": used,
             "people": people if len(people) > 1 else [], **table,
         },
     )  # fmt: skip
+
+
+def _in_sets(user, shelf, page, *, gaps: bool) -> list[dict]:
+    """The things on this page by series, with *gaps* for what is missing from each."""
+    sets = {}
+    for item in page:
+        sets.setdefault(item.series_key, []).append(item)
+    layouts = whole_series.lay_out(user, shelf, list(sets)) if gaps else {}
+    found = []
+    for key, items in sets.items():
+        layout, row = layouts.get(key), items
+        if layout:
+            whole = layout.on_shelf(shelf)
+            here = {thing.pk for thing in whole if isinstance(thing, Item) and thing.series_key == key}
+            if here == {item.pk for item in items}:  # and not partly on another page
+                row = whole
+        found.append({"key": key, "name": items[0].series, "items": items, "row": row, "layout": layout})
+    return found
 
 
 def _alongside(user, shelf):
@@ -565,7 +591,8 @@ def item_new(request, pk):
     saving = request.method == "POST" and "save" in request.POST
     if not saving and not found and not copied:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
-        item.title, item.maker = request.GET.get("title", "")[:300], request.GET.get("maker", "")[:300]
+        for path, longest in (("title", 300), ("maker", 300), ("series", 200), ("series_number", 20)):
+            setattr(item, path, request.GET.get(path, "")[:longest])
         if request.GET.get("like", "").isdecimal():
             _start_like(item, _open_item(request.user, int(request.GET["like"])))
     owners = _owners(shelf, request.user)
@@ -609,7 +636,7 @@ def item(request, pk):
     if thing.series_key:
         series = thing.collection.items.filter(series_key=thing.series_key).order_by(*IN_SERIES)
         others = others.exclude(series_key=thing.series_key)
-        series = list(series[:40])
+        series = list(series[:IN_A_BAY])
     others = list(others[:12])
     for other in [*others, *series]:
         other.collection = thing.collection
@@ -633,7 +660,7 @@ def item(request, pk):
         "makers": links["maker"],
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
-        "series": series if len(series) > 1 else [], **_same_work(request.user, thing),
+        **_series_of(request.user, thing, series), **_same_work(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
@@ -645,6 +672,15 @@ def item(request, pk):
     }  # fmt: skip
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
     return render(request, "item.html", context)
+
+
+def _series_of(user, thing, items: list[Item]) -> dict:
+    """What stands on the shelf of a thing's series, and what is missing there."""
+    if not items:
+        return {}
+    layout = whole_series.lay_out(user, thing.collection, [thing.series_key])[thing.series_key]
+    row = layout.on_shelf(thing.collection) if len(items) < IN_A_BAY else items
+    return {"series": row if len(row) > 1 else [], "layout": layout}
 
 
 def _contents(user, thing) -> list[Item]:

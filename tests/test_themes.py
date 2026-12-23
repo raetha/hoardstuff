@@ -181,14 +181,14 @@ def test_a_logo_for_light_and_one_for_dark(client, people, settings, tmp_path):
         answer = client.get(f"/site/{light}{kind}.png")
         assert answer.status_code == 200 and answer["Content-Type"] == "image/png"
         picture = Image.open(io.BytesIO(answer.getvalue()))
-        assert picture.size == ((300, 100) if not kind else (180, 180))
-        assert picture.mode == ("RGB" if kind == "-touch" else "RGBA")  # what is see-through stays so
+        assert picture.size == {"": (300, 100), "-app": (512, 512)}.get(kind, (180, 180))
+        assert picture.mode == ("RGB" if kind in ("-touch", "-app") else "RGBA")  # what is see-through stays so
     assert client.get("/site/other.png").status_code == 404
 
     client.force_login(people["alex"])
     client.post(reverse("look"), {"light_logo_clear": "on"})
     assert client.get(f"/site/{light}.png").status_code == 404
-    assert len(list(tmp_path.rglob("*.png"))) == 3
+    assert len(list(tmp_path.rglob("*.png"))) == len(branding.KINDS)
     client.post(reverse("look"), {"dark_logo_clear": "on"})
     assert not list(tmp_path.rglob("*.png")) and "Powered by" not in client.get("/").text
 

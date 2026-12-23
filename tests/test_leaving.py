@@ -264,3 +264,38 @@ def test_nothing_is_deleted_when_something_fails(client, people, shelf, book, mo
         _leave(client, people["robin"])
     assert not _gone(people["robin"])
     assert Item.objects.filter(pk=book.pk).exists()
+
+
+# ---- deleting someone else's account
+
+
+def _remove(client, by, person, **answers):
+    client.force_login(by)
+    return client.post(reverse("person_delete", args=[person.pk]), {"confirm": person.username, **answers})
+
+
+def test_who_runs_the_server_deletes_an_account_without_seeing_whats_in_it(client, people, shelf, book):
+    client.force_login(people["alex"])
+    page = client.get(reverse("person_delete", args=[people["robin"].pk])).text
+    assert "1 thing of theirs" in page and shelf.name not in page and book.title not in page
+    assert _remove(client, people["alex"], people["robin"], confirm="alex").status_code == 200
+    assert not _gone(people["robin"])
+    assert _remove(client, people["alex"], people["robin"]).url == reverse("people")
+    assert _gone(people["robin"]) and not Collection.objects.exists()
+
+
+@pytest.mark.parametrize(("things", "left"), [("keep", {"Alien", "Big"}), ("delete", {"Big"})])
+def test_a_family_keeps_the_things_or_not(client, people, films, things, left):
+    _put(films, "Alien", people["sam"])
+    _put(films, "Big", people["alex"])
+    assert _remove(client, people["alex"], people["sam"], things="").status_code == 200
+    _remove(client, people["alex"], people["sam"], things=things)
+    assert _gone(people["sam"])
+    films.refresh_from_db()
+    assert films.owner == people["alex"] and set(films.items.values_list("title", flat=True)) == left
+
+
+def test_only_who_runs_the_server_deletes_others_and_not_themselves(client, people):
+    assert _remove(client, people["sam"], people["robin"]).status_code == 403
+    assert _remove(client, people["alex"], people["alex"]).url == URL
+    assert not _gone(people["robin"]) and not _gone(people["alex"])

@@ -62,6 +62,18 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares the things that the words in the search box found, before other filters narrow them. Statistics leave it out, since they may count fewer things than that.
 
+## What is missing from a series
+
+`inventory/series.py` lays what someone has beside what a source lists. The list is kept (`Series`), and which things are had is worked out when a page asks, among the things that person may see.
+
+- **Each collection keeps its own lists.** One for the whole server would save some requests, but two series can have one name, keys belong to people, and what someone leaves out is up to them.
+- `lookup.whole_series` asks the plugins in order of their rank. A list counts only if at least one of the person's things is in it. That is what keeps out another series of the same name.
+- `WholeSeries.matches` goes by the source's own number, then the title, and then the number in the series, for translations. A title is enough when the thing says it is in the series. Otherwise the maker has to agree, or for a film the year, because many titles are used twice.
+- Where most things in a list have a number, the ones without are companions and maps. They are shown, but not counted.
+- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make. A set of cards has to be half full first, or a few cards would bring hundreds of gaps.
+- What someone has in another collection of their own counts as had. A friend's copy doesn't, but is named. For someone who only looks at a collection, only what is in it counts.
+- A filter or search in the Series view hides the gaps, since what it hides isn't missing. The public page never has them.
+
 ## Box sets and seasons
 
 What is in a box is an item of its own that points to the box (`Item.box`), one level deep. A list of titles in the box's `data` would have been less work, but then a film in it could have no rating, cover, list or place in its series.
@@ -226,9 +238,25 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
 
+**Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
+
+## Backups
+
+`hoardstuff/backups` makes them, keeps the last few and puts one back.
+
+- **A backup is a folder that could be a data folder,** with a SQLite database in it whichever database the server uses. The image has no `pg_dump` or `mariadb-dump`, and theirs would only fit the same database again. SQLite makes its own copy while in use. From the others everything is read in one transaction that sees a single moment (`repeatable read`), with the code that `copy_database` uses.
+- **Everything in the data folder comes along,** except what is named in `making.LEFT_OUT`, so a new kind of file can't be forgotten.
+- **Files are hard links** to the same file in the backup before, or to the stored one itself, so a daily backup of many pictures costs next to nothing. That only holds because what is in `MEDIA_ROOT` is written once: a changed picture gets a new name. Everything outside that folder is copied when it changed. Files are copied before and after the database, so every file it names is there.
+- **The making runs in a process of its own,** the `backup` command. Reading a large database would slow every page down, and the copy needs Django to know a second database, which the process that serves pages shouldn't.
+- A backup counts once its folder has its final name, after its database was checked. Only then do old ones go, so a disk that fills up never costs the last good one.
+- How the last try went is in `backups.json` beside the database and not in it, because the database may be what is wrong.
+- **Putting one back needs HoardStuff to be stopped.** While it serves, it holds a lock on `/data/.running`, which works across containers. The backup is made ready beside the data first, updated to this version, and then moved in with renames. What was there is moved aside, so a broken database can be replaced too.
+- Whoever may download a backup can read everything in it. They could already get into any account with a password link, but not unseen, so a download asks who is there and is written to the log.
+
 ## Signing in
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
+- A server can ask it of everyone or of those who run it (`require_two_step`). `TwoStepMiddleware` then keeps whoever lacks it on the pages where they add it. They can still take it off, since a new phone needs that, and are led back to add it again. A session that came from a service trusted with the second step (`sso_both_steps`) is let through, but only while the server trusts it.
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
 - The first account needs a code from the container's log (`access.setup_code`), because addresses with a new certificate are found and tried within minutes. It comes from the secret key, so every worker has the same one and nothing has to be stored.
 - Wrong passwords are counted three ways (`accounts/guesses.py`): for a name from one address, for any name from one address, and for a name from anywhere. The last can't lock someone out where they are signed in already. An IPv6 address counts as its /64 network. While a proxy isn't trusted yet, everyone has its address, so the second count is left out then. The counts have a cache of their own, which lookups can't push them out of.
@@ -236,6 +264,20 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Changing how you or someone else signs in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
+## Signing in elsewhere
+
+`hoardstuff/sso/` lets people in with an account at a service that speaks OpenID Connect. There is room for one of the household's own and for Google. Both are settings, like everything else about the server, so a container can fix them.
+
+- An `Identity` ties a person to the issuer and the service's fixed number for them, and is only made when that person agrees, signed in to their account here. An address or a username never opens an account: at many services people can change those, and some call every address checked.
+- The number is looked up by a hash with the issuer, since MariaDB would take `A1` and `a1` for the same one.
+- It is the authorization code flow with PKCE, a state and a nonce, kept in the session and good for one answer. The ID token is fetched from the service and still checked in full. Only signatures with a public key count: a service that signs with the client secret is refused, with a hint about Authentik's signing key.
+- A service's word doesn't replace the second step, unless whoever runs the server says that the service does one. Google's never does.
+- Coming from a service only counts as "signed in just now", for changing how one signs in, if the service says that the person proved it a moment ago (`auth_time`). Otherwise a browser left open would be enough. Someone with neither a password nor a passkey has nothing better, so for them it counts.
+- Going there is a link and not a form, because the page policy keeps forms on this site, and browsers hold redirects after a form to that too. It changes nothing by itself: linking asks first, with a form.
+- An address that the service has checked is confirmed for a new account without an email. For an existing account nothing changes.
+- What a service says about itself is kept for an hour, and that it is down for half a minute, so that it can't hold up every worker. Trips there are counted per address too.
+- No token is kept, so nothing here can use the person's account there.
 
 ## Email
 
@@ -281,6 +323,9 @@ A home server has little to spare, so what someone without an account can take i
 - Open Library's search finds a work, not the book in someone's hand, so `lookup.editions` lists the work's editions. The first 500 are looked through.
 - A video game in a collection is a copy for one platform. IGDB and Wikidata describe a game once for all of them, so a result that came out for several offers them to pick from (`Candidate.on`), and the platform goes into `source_id` so that a refresh keeps that platform's year. A scanned copy gets its platform from the shop's title. `lookup/platforms.py` has the one name each platform goes by here.
 - IGDB takes a client id and secret, which `connections.login` gives together, and trades them for a token that is kept in the cache. It accepts only such app tokens, so nobody can sign in with a code there, and a secret of ours can't be shipped with HoardStuff.
+- A comic's barcode is 12 digits for the series and 2 or 5 more, printed beside it, for the issue, cover and printing. Only together do they name one comic, so `identifiers.parse` keeps all of them. A book's small barcode is its price and is dropped. With the 12 alone, Metron offers the series' issues to pick from, and nothing is added by itself.
+- A comic in a collection is one cover of one issue, as an edition is for a book. Metron's variants are offered like editions, and the chosen one goes into `source_id` after an @, as a game's platform does. A series is named with the year it began (`lookup/comics.py`), since publishers start again at number 1 under the same name.
+- Shops don't list single issues, so UPCitemdb isn't asked about comics.
 - LEGO sets come from the lists Rebrickable publishes each day for anyone to use, searched here. That needs no key, and nobody is told what someone looks for. Brickset comes first for whoever has a key.
 - **Cards** are known by one source for each game. A plugin that says which game it knows in `only` is asked together with the others, instead of only the first that answers, and results are mixed. A card's `maker` is its game, its set is the `series` and its number the `series_number`, so printings of one card are editions of one work and a set is a series. What tells copies apart includes the finish and the grade (`copies.TELLING`).
 - Yu-Gi-Oh! results show no picture until one is added, since YGOPRODeck asks not to load pictures straight from its site.
@@ -294,7 +339,18 @@ A home server has little to spare, so what someone without an account can take i
 
 ## Scanning
 
-`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
+`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. For comics the reader also reads the small barcode, and waits two seconds for it before it settles for the big one. Only the pages that scan may run WebAssembly (`_scans` in `inventory/views.py`). That is why the button at the top of every page leads to a page of its own, `/scan/`, instead of opening the camera where you are. It answers from what is here, without asking a source, so that it is quick in a shop.
+
+## On a phone
+
+`hoardstuff/phone` makes the site installable and keeps a copy for when there is no connection.
+
+- **Only looking, never changing.** Changes made offline have to be merged later, which is work for an app of its own (`docs/backlog.md`).
+- **Off until someone asks**, on each device, since the copy can be read by whoever can open that browser. It isn't encrypted: the key would lie beside it. So it holds only what everyone who can open a collection sees, even when its owner may see more.
+- **No service worker without a copy.** `keep.js` registers `worker.js` when a copy is made and removes it with the copy. So it can't get in the way of anyone who doesn't use it.
+- The worker answers only when the server can't be reached. A home address asked from elsewhere stays silent for minutes, so after 2.5 seconds the worker asks `/health/`, and shows the copy if that doesn't answer in another 2.5. A page that is merely slow is waited for. A proxy's 502 to 504 and Cloudflare's 520 to 530 count as unreachable.
+- **Forgetting.** Whenever a request ends signed out, `DeviceMiddleware` sends `Clear-Site-Data`. As a second way, any page for someone who isn't signed in makes `keep.js` delete the copy. A device that was signed out from elsewhere can't know until it reaches the server, where the copy's address answers 401. One that hasn't reached it for 30 days deletes the copy when it is opened. A phone that never comes online and never opens HoardStuff keeps its copy, which is why so little is in it.
+- The copy is updated at most once an hour, by whichever page is open.
 
 ## Work that happens by itself
 
@@ -312,6 +368,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Uploaded files wait in the data folder until someone has chosen, and at most a day.
 - Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
 - Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
+- A service can know less than we do. One with `whole_stars` rounds a rating, and one that doesn't `says_all` has no way to say "halfway" or "read, but no idea when". What comes back is compared with what such a service could have said, so its silence never clears anything here.
 - An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. What stands in a collection that syncs with nothing isn't added either, but one kept for another service may overlap. No service so far has collections of its own that match ours; one that has, such as Discogs with its folders, could be linked as a whole, with each folder a collection.
 - Only the person who linked an account learns that a collection syncs: `accounts.signs` puts the icons on a page for whoever is looking, and a public page never asks it.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.

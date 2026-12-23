@@ -6,6 +6,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.views import LoginView
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -18,14 +19,17 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import mail, siteconfig
 from hoardstuff.siteconfig import branding
+from hoardstuff.sso import services, ways_left
+from hoardstuff.sso import views as sso
 
 from . import addresses, devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
 from .forms import AddressForm, FirstAccountForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
-from .leaving import LeaveForm, only_admin
+from .leaving import LeaveForm, RemoveForm, only_admin
 from .models import User
 
 log = logging.getLogger("hoardstuff.setup")
+signing_in = logging.getLogger("hoardstuff.signing_in")
 
 
 @method_decorator(login_not_required, name="dispatch")
@@ -49,6 +53,7 @@ class SignIn(LoginView):
             open_signup=siteconfig.enabled("open_signup"),
             passkeys=two_step.passkeys_work(self.request),
             can_recover=mail.ready(),
+            sso=list(services().values()),
             **kwargs,
         )
 
@@ -105,7 +110,10 @@ def welcome(request, uid, token):
             addresses.tell(request, user, "Your password was changed.")
         user.devices.all().delete()
         return redirect("home" if two_step.start(request, user) else "login_check")
-    return render(request, "welcome.html", {"form": form, "person": user})
+    others = [] if user.has_usable_password() else list(services().values())
+    if others:
+        sso.invite(request, user, token)
+    return render(request, "welcome.html", {"form": form, "person": user, "sso": others})
 
 
 @login_not_required
@@ -191,20 +199,27 @@ def _ways_in(request) -> dict:
         "devices": devices.current(request.user),
         "this_device": request.session[devices.TOKEN],
         "codes_left": request.user.recovery_codes.count(),
+        **sso.for_account(request.user),
     }
 
 
 def account(request):
     profile = ProfileForm(instance=request.user)
-    password = PasswordChangeForm(request.user)
+    # Someone who came from another service may not have one yet.
+    first = not request.user.has_usable_password()
+    password_form = SetPasswordForm if first else PasswordChangeForm
+    password = password_form(request.user)
     if request.method == "POST":
         if request.POST.get("form") == "password":
+            if first and not two_step.confirmed(request):
+                request.session["confirming"] = reverse("account")
+                return redirect("confirm")
             try:
                 two_step.count_try(request.user)
             except two_step.Refused as refused:
                 messages.error(request, str(refused))
                 return redirect("account")
-            password = PasswordChangeForm(request.user, request.POST)
+            password = password_form(request.user, request.POST)
             if "old_password" not in password.errors:
                 two_step.clear_tries(request.user)
             if password.is_valid():
@@ -222,7 +237,8 @@ def account(request):
                 return redirect("account")
             request.user.refresh_from_db()
     # Django puts the cursor here, which would scroll past everything above it.
-    password.fields["old_password"].widget.attrs.pop("autofocus", None)
+    for field in password.fields.values():
+        field.widget.attrs.pop("autofocus", None)
     return render(
         request,
         "account.html",
@@ -255,7 +271,7 @@ def account_delete(request):
 
 
 def _everyone():
-    return User.objects.order_by("name", "username").prefetch_related("passkeys")
+    return User.objects.order_by("name", "username").prefetch_related("passkeys", "identities")
 
 
 def _password_link(request, user) -> str:
@@ -333,6 +349,29 @@ def person_action(request, pk):
     }[action]
     messages.success(request, f"{person} {done}.")
     return redirect("people")
+
+
+@never_cache
+@admin_required
+@confirm_first(back="people")
+def person_delete(request, pk):
+    """Deletes someone else's account, without telling what they had."""
+    person = get_object_or_404(User, pk=pk)
+    if person == request.user:
+        return redirect("account_delete")
+    with transaction.atomic():
+        # One at a time, so that two people who run the server can't delete each other.
+        running = User.objects.select_for_update().filter(is_staff=True).order_by("pk")
+        if request.user.pk not in [one.pk for one in running]:
+            raise PermissionDenied
+        form = RemoveForm(request.POST or None, person=person)
+        if gone := form.is_valid():
+            form.leave()
+    if gone:
+        signing_in.warning("%r deleted the account %r", request.user.username, person.username)
+        messages.success(request, f"{person}'s account is deleted.")
+        return redirect("people")
+    return render(request, "person_delete.html", {"form": form, "person": person})
 
 
 # ---- where someone is signed in
@@ -439,7 +478,8 @@ def confirm(request):
             error = str(refused)
     works = two_step.passkeys_work(request)
     mine = works and request.user.passkeys.filter(site=two_step.site(request)).exists()
-    return render(request, "confirm.html", {"error": error, "passkeys": mine})
+    page = {"error": error, "passkeys": mine, "sso": sso.for_account(request.user)["sso_confirm"]}
+    return render(request, "confirm.html", page)
 
 
 def _added(request, what: str):
@@ -449,6 +489,12 @@ def _added(request, what: str):
         return render(request, "recovery_codes.html", {"codes": "\n".join(codes), "what": what})
     messages.success(request, f"{what} added.")
     return redirect("account")
+
+
+def two_step_needed(request):
+    if not two_step.must_add(request):
+        return redirect("home")
+    return render(request, "two_step_needed.html", {"passkeys_work": two_step.passkeys_work(request)})
 
 
 @never_cache
@@ -507,6 +553,9 @@ def passkey_new(request):
 @require_POST
 def passkey_remove(request, pk):
     passkey = get_object_or_404(request.user.passkeys, pk=pk)
+    if not ways_left(request.user, without=passkey):
+        messages.error(request, "That is your only way in. Choose a password first.")
+        return redirect("account")
     passkey.delete()
     two_step.tidy(request.user)
     addresses.tell(request, request.user, f"Your passkey “{passkey}” was removed.")

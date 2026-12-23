@@ -13,7 +13,7 @@
       <button class="btn go">Look it up</button>
       <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
     </form>
-    {% include "_camera.html" %}
+    {% include "_camera.html" with kind=shelf.type %}
     {% if asks %}<details class="narrow-by"{% if narrowed and not result.of %} open{% endif %}>
       <summary>Search by {% for name, label, value in asks %}{% if not forloop.first %}{% if forloop.last %} or {% else %}, {% endif %}{% endif %}{{ label|lower }}{% endfor %}</summary>
       <form action="{% url 'item_find' shelf.pk %}#results" data-once>{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}

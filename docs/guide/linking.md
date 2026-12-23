@@ -1,14 +1,17 @@
 # Linking accounts
 
-Do you also keep track of your books or films at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
+Do you also keep track of your books, films or comics at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
 
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
 | [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts them in your collection there |
+| [Metron](https://metron.cloud) | Comics | The comics you have, the days you read them and your ratings, both ways |
 | [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
+
+The Marvel Comics app, Marvel Unlimited and DC Universe Infinite let no other program see your library either, and have no file to take out. [Add those comics by name](adding.md#comics), as **Digital**.
 
 ## Sync a collection
 
@@ -26,12 +29,21 @@ A collection that syncs shows the service's icon, on your shelves and on its own
 
 Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it. Series are left alone for now.
 
+## Metron
+
+Metron asks for a token, which you make on [your page there](https://metron.cloud/accounts/tokens/). It is separate from the token for [looking things up](lookups.md#comics), but may be the same one.
+
+- It keeps whole stars, so four and a half here is four there. Yours stays as it is.
+- It has no room for how far you are in a comic, or for a read without a day. Those stay here.
+- HoardStuff only adds to your collection there. A changed number of copies or a date you take out isn't changed there.
+- What you paid, places and notes are never sent.
+
 ## What happens
 
 - **The first time,** what the service says counts where the two differ. What it doesn't have is filled in from here.
 - **After that,** the latest change counts, wherever you made it. If both changed the same thing within the hour, HoardStuff's stands.
 - **Only your side of a thing** goes there, never where it is, what you paid, your notes, or anything about the people you share with.
-- **Things here** that you said something about are put on your list there, if the service knows their ISBN.
+- **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron and Trakt get everything in the collection that is yours.
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
 - Turn off **Also change things there** to only bring things in.
 

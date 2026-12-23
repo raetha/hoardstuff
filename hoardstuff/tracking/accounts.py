@@ -33,9 +33,11 @@ class SyncedForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not plugin.pushes:
             del self.fields["send"]
-        elif plugin.sends == "owned":
+        elif plugin.sends in ("owned", "both"):
             self.fields["send"].label = "Put what I have in my collection there"
             self.fields["send"].help_text = "Only your own things, and those that belong to everyone you share with."
+            if plugin.sends == "both":
+                self.fields["send"].help_text += " When you finished them and your rating go along."
         if plugin.sends == "owned":
             # It also tracks what people never had, so all of its lists would make a collection look too big.
             self.fields["add"].choices = [one for one in Synced.Add.choices if one[0] != Synced.Add.LISTS]

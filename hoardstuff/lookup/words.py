@@ -11,11 +11,17 @@ class Words:
     maker: str = ""
     publisher: str = ""
     year: int | None = None
-    number: str = ""  # a set's, or a card's in its set
+    number: str = ""  # a set's, or a card's or comic's in its series
 
     def __str__(self):
         parts = (self.text, self.title, self.maker, self.publisher, self.number, self.year)
         return ", ".join(str(part) for part in parts if part)
+
+    @property
+    def as_comic(self) -> str:
+        """For lookup.comics.read: "Saga #12"."""
+        name = " ".join(part for part in (self.title, self.text) if part)
+        return f"{name} #{self.number.lstrip('#')}" if name and self.number else name
 
     def __bool__(self):
         return bool(str(self))

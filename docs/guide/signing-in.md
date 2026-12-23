@@ -24,6 +24,10 @@ Without a confirmed address, ask whoever runs the server. Under **People → Acc
 
 A new password never turns off two-step sign-in. It does sign you out everywhere else.
 
+## Sign in with another account
+
+If whoever runs the server has set it up, you can sign in with your account at Authentik, a service like it, or Google. Link it under **Your account → Sign in with another account**. [Sign in with Authentik and others](single-sign-on.md) has the details.
+
 ## Wrong passwords
 
 HoardStuff makes whoever guesses wait 15 minutes: after 10 wrong passwords for one name, or 40 for any names, from one address. After 100 for one name from anywhere, that person can only sign in from an address where they are signed in already, or with a passkey.
@@ -39,9 +43,13 @@ Under **Your account**, add an authenticator app, a passkey or both. From then o
 
 You also get recovery codes. Each signs you in once, for when your phone is lost. Print them or keep them in a password manager, because they are shown only once.
 
+Whoever runs the server can make it a must, for everyone or for those who help run it, under **Server settings → Who has to use two-step sign-in**. People without it are then asked to add an authenticator app or a passkey before they can go on. The exception is who comes from [a service that asks for the second step itself](single-sign-on.md#two-step-sign-in).
+
 ## Where you're signed in
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
+
+Signing out also deletes the [offline copy](phone.md) in that browser. A device you sign out from here deletes its copy the next time it reaches the server.
 
 ## Delete your account
 
