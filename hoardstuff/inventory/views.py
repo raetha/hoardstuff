@@ -75,6 +75,8 @@ def health(request):
 
 
 def home(request):
+    from hoardstuff.tracking.accounts import signs
+
     everything = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
     off = collecting.turned_off(request.user)
     shelves = [shelf for shelf in everything if shelf.type_id not in off]
@@ -84,6 +86,7 @@ def home(request):
         shelf.shown = list(shelf.items.order_by("sort_title", "pk")[:ON_HOME])
         for item in shelf.shown:
             item.collection = shelf
+    signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
     if not shelves:
         context["types"] = _offered(request.user)
@@ -114,7 +117,11 @@ def _seen_in_public(items, query: str):
 
 
 def collection(request, pk):
-    return _collection_page(request, _open(request.user, pk))
+    from hoardstuff.tracking.accounts import signs
+
+    shelf = _open(request.user, pk)
+    signs(request.user, [shelf])
+    return _collection_page(request, shelf)
 
 
 def _collection_page(request, shelf):

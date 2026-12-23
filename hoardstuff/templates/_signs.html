@@ -1,0 +1,1 @@
+{% if shelf.signs %}<a class="signs" href="{% url 'sync' shelf.pk %}">{% for sign in shelf.signs %}{% include "_sign.html" %}{% endfor %}</a>{% endif %}

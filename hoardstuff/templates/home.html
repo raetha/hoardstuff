@@ -6,6 +6,7 @@
   <div class="plate">
     <h2><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></h2>
     <p>{{ shelf.total }} {{ shelf.type.noun }}{{ shelf.total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
+    {% include "_signs.html" %}
   </div>
   {% if shelf.shown %}<div class="books">{% for item in shelf.shown %}{% include "_spine.html" %}{% endfor %}</div>
   {% else %}<div class="none">{% if shelf.role == "viewer" %}<p>Nothing here yet.</p>{% else %}<p>An empty shelf. That won't last.</p><a class="btn go" href="{% url 'item_find' shelf.pk %}">Add the first {{ shelf.type.noun }}</a>{% endif %}</div>{% endif %}

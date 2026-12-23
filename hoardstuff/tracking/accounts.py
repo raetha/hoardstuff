@@ -1,4 +1,4 @@
-"""The page where someone links their accounts at other services."""
+"""Linking accounts at other services, and which collections stay in step with them."""
 
 from dataclasses import asdict
 
@@ -11,27 +11,26 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.models import ADDS, Collection
+from hoardstuff.inventory.views import _open
 from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
 
-from .models import Link, OutsideId
+from .models import Link, OutsideId, Synced
 from .syncing import keep_tokens
 
 WAITING = "linking"  # in the session
 
 
-class LinkForm(forms.ModelForm):
+class SyncedForm(forms.ModelForm):
     class Meta:
-        model = Link
-        fields = ["collection", "add", "send"]
-        labels = {"add": "What to add from there", "collection": "Add it to", "send": "Also change things there"}
+        model = Synced
+        fields = ["add", "send"]
+        labels = {"add": "What to add from there", "send": "Also change things there"}
         help_texts = {"send": "What you say here about a thing, such as how far you are, then shows there too."}
 
     def __init__(self, *args, plugin: Plugin, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["collection"].queryset = places_for(self.instance.connection.user, plugin)
-        self.fields["collection"].required = False
         if not plugin.pushes:
             del self.fields["send"]
         elif plugin.sends == "owned":
@@ -39,22 +38,43 @@ class LinkForm(forms.ModelForm):
             self.fields["send"].help_text = "Only your own things, and those that belong to everyone you share with."
         if plugin.sends == "owned":
             # It also tracks what people never had, so all of its lists would make a collection look too big.
-            self.fields["add"].choices = [one for one in Link.Add.choices if one[0] != Link.Add.LISTS]
+            self.fields["add"].choices = [one for one in Synced.Add.choices if one[0] != Synced.Add.LISTS]
         if not plugin.knows_owned:
-            del self.fields["add"], self.fields["collection"]
+            del self.fields["add"]
+        elif other := _adding(self.instance):
+            self.fields["add"].help_text = f"Now added to {other.collection}. Only one collection gets what is new."
 
-    def clean(self):
-        cleaned = super().clean()
-        if cleaned.get("add", Link.Add.NONE) != Link.Add.NONE and not cleaned.get("collection"):
-            self.add_error("collection", "Choose where to add things.")
-        return cleaned
+    def save(self, commit=True):
+        synced = super().save(commit)
+        if synced.add != Synced.Add.NONE:
+            synced.link.synced.exclude(pk=synced.pk).update(add=Synced.Add.NONE)
+        return synced
 
 
-def places_for(user, plugin: Plugin):
-    """The collections that things from there can go into."""
-    shelves = Collection.objects.visible_to(user).with_people().filter(type__lookup__in=plugin.kinds)
-    fitting = [shelf.pk for shelf in shelves if shelf.role_of(user) in ADDS]
-    return Collection.objects.filter(pk__in=fitting)
+def _adding(synced: Synced) -> Synced | None:
+    """The other collection that gets what is new at the service."""
+    others = synced.link.synced.exclude(pk=synced.pk).exclude(add=Synced.Add.NONE)
+    return others.select_related("collection").first()
+
+
+def _pulling(kind: str = "") -> list[Plugin]:
+    """The services to link, or those for one kind of collection."""
+    found = [plugin for plugin in loaded().plugins.values() if plugin.pulls and (not kind or kind in plugin.kinds)]
+    return sorted(found, key=lambda plugin: plugin.name.lower())
+
+
+def signs(user, shelves) -> None:
+    """Puts on each collection what this person syncs it with, and whether they could."""
+    found = {}
+    for synced in Synced.objects.filter(link__connection__user=user, collection__in=shelves).select_related(
+        "link__connection"
+    ):
+        if plugin := loaded().plugins.get(synced.link.connection.service):
+            found.setdefault(synced.collection_id, []).append({"plugin": plugin, "stopped": synced.link.stopped})
+    for shelf in shelves:
+        adds = shelf.role_of(user) in ADDS
+        shelf.signs = sorted(found.get(shelf.pk, []), key=lambda sign: sign["plugin"].name.lower()) if adds else []
+        shelf.can_sync = adds and bool(_pulling(shelf.type.lookup))
 
 
 def _plugin(key: str) -> Plugin:
@@ -69,20 +89,56 @@ def _link(user, plugin: Plugin) -> Link | None:
     return found.select_related("connection__user").first()
 
 
+def _fitting(user, plugin: Plugin) -> list[Collection]:
+    """The collections that this person can sync with a service."""
+    shelves = Collection.objects.visible_to(user).with_people().filter(type__lookup__in=plugin.kinds)
+    return [shelf for shelf in shelves.order_by("name", "pk") if shelf.role_of(user) in ADDS]
+
+
+def _back(shelf_pk):
+    return redirect("sync", shelf_pk) if shelf_pk else redirect("linked")
+
+
+def _start(link: Link) -> None:
+    link.next_at = timezone.now()
+    link.save(update_fields=["next_at"])
+
+
 def linked(request):
-    """Every service that can be linked, and how the linked ones are doing."""
+    """Every service that can be linked, how the linked ones are doing, and with which collections."""
     rows = []
-    for plugin in sorted((p for p in loaded().plugins.values() if p.pulls), key=lambda p: p.name.lower()):
+    for plugin in _pulling():
         link = _link(request.user, plugin)
-        form = LinkForm(instance=link, plugin=plugin, prefix=plugin.key) if link else None
-        rows.append(
-            {"plugin": plugin, "link": link, "form": form, "stopped": link and link.problem and not link.next_at}
-        )
-    waiting = request.session.get(WAITING)
-    return render(request, "linked.html", {"rows": rows, "waiting": waiting})
+        syncing = set(link.synced.values_list("collection_id", flat=True)) if link else set()
+        shelves = _fitting(request.user, plugin)
+        rows.append({
+            "plugin": plugin, "link": link,
+            "synced": [shelf for shelf in shelves if shelf.pk in syncing],
+            "others": [shelf for shelf in shelves if shelf.pk not in syncing],
+        })  # fmt: skip
+    return render(request, "linked.html", {"rows": rows, "waiting": request.session.get(WAITING)})
 
 
-def _keep(request, plugin: Plugin, *, secret: str = "", tokens=None) -> None:
+def sync(request, pk):
+    """The services that one collection can stay in step with."""
+    shelf = _open(request.user, pk, *ADDS)
+    rows = []
+    for plugin in _pulling(shelf.type.lookup):
+        link = _link(request.user, plugin)
+        synced = link and link.synced.filter(collection=shelf).first()
+        form = link and SyncedForm(instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
+        rows.append({"plugin": plugin, "link": link, "synced": synced, "form": form})
+    return render(request, "sync.html", {"shelf": shelf, "rows": rows, "waiting": request.session.get(WAITING)})
+
+
+def _new(link: Link, shelf: Collection, plugin: Plugin) -> Synced:
+    synced = Synced(link=link, collection=shelf)
+    if plugin.knows_owned and plugin.sends != "owned" and not _adding(synced):
+        synced.add = Synced.Add.OWNED
+    return synced
+
+
+def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = "", tokens=None) -> None:
     """Saves the way in once it is known to work."""
     account = Account(tokens.access if tokens else secret)
     name = plugin.check(account)
@@ -91,36 +147,41 @@ def _keep(request, plugin: Plugin, *, secret: str = "", tokens=None) -> None:
     )
     if tokens:
         keep_tokens(held, tokens)
-    link, new = Link.objects.get_or_create(connection=held)
+    link, _ = Link.objects.get_or_create(connection=held)
     link.name, link.problem = str(name)[:120], ""
-    if new:
-        link.collection = places_for(request.user, plugin).first()
-        if plugin.sends == "owned" or not plugin.knows_owned:
-            link.add = Link.Add.NONE
-        if LinkForm(instance=link, plugin=plugin).fields:
-            messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
-        else:  # nothing to ask
-            link.next_at = timezone.now()
-            messages.success(request, f"{plugin.name} is linked. The first sync starts within a minute or two.")
-    else:
-        link.next_at = timezone.now()
-        messages.success(request, f"{plugin.name} is linked again.")
+    asks = shelf and not link.synced.filter(collection=shelf).exists()
+    if asks and not SyncedForm(instance=_new(link, shelf, plugin), plugin=plugin).fields:
+        _new(link, shelf, plugin).save()
+        asks = False
+    link.next_at = timezone.now() if link.synced.exists() else None
     link.save()
+    if asks:
+        messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+    elif link.next_at:
+        messages.success(request, f"{plugin.name} is linked. It is synced within a minute or two.")
+    else:
+        messages.success(request, f"{plugin.name} is linked. Now choose a collection to sync.")
 
 
 @require_POST
 def link(request, service):
     """Starts signing in with a code, or takes a key where a service has nothing better."""
-    plugin = _plugin(service)
+    plugin, shelf = _plugin(service), None
+    if (wanted := request.POST.get("for", "")).isdecimal():
+        shelf = _open(request.user, int(wanted), *ADDS)
+        if shelf.type.lookup not in plugin.kinds:
+            raise Http404
     try:
         if plugin.signin:
             pending = begin(plugin.name, plugin.signin)
-            request.session[WAITING] = {"service": plugin.key, "name": plugin.name, **asdict(pending)}
+            request.session[WAITING] = {
+                "service": plugin.key, "name": plugin.name, "shelf": shelf and shelf.pk, **asdict(pending)
+            }  # fmt: skip
         elif secret := request.POST.get("secret", "").strip():
-            _keep(request, plugin, secret=secret)
+            _keep(request, plugin, shelf, secret=secret)
     except ServiceError as exc:
         messages.error(request, str(exc))
-    return redirect("linked")
+    return _back(shelf and shelf.pk)
 
 
 @require_POST
@@ -129,44 +190,70 @@ def link_finish(request):
     waiting = request.session.get(WAITING)
     if not waiting or "stop" in request.POST:
         request.session.pop(WAITING, None)
-        return redirect("linked")
+        return _back(waiting and waiting["shelf"])
     plugin = _plugin(waiting["service"])
-    pending = Pending(**{key: value for key, value in waiting.items() if key not in ("service", "name")})
+    # They may have lost the collection since they started.
+    shelf = next((shelf for shelf in _fitting(request.user, plugin) if shelf.pk == waiting["shelf"]), None)
+    pending = Pending(**{key: value for key, value in waiting.items() if key not in ("service", "name", "shelf")})
     try:
         tokens = finish(plugin.name, plugin.signin, pending)
         if tokens is None:
             messages.error(request, f"{plugin.name} hasn't heard from you yet. Enter the code there first.")
-            return redirect("linked")
-        del request.session[WAITING]
-        _keep(request, plugin, tokens=tokens)
+        else:
+            del request.session[WAITING]
+            _keep(request, plugin, shelf, tokens=tokens)
     except SignInNeeded as exc:
         request.session.pop(WAITING, None)
         messages.error(request, str(exc))
     except ServiceError as exc:  # the code may still be good, so it stays on the page
         messages.error(request, str(exc))
-    return redirect("linked")
+    return _back(shelf and shelf.pk)
 
 
 @require_POST
-def link_change(request, service):
-    """What should happen, sync now, or unlink."""
+def sync_change(request, pk, service):
+    """Sync a collection, change what happens, sync now, or stop."""
+    shelf, plugin = _open(request.user, pk, *ADDS), _plugin(service)
+    link = _link(request.user, plugin)
+    if not link or shelf.type.lookup not in plugin.kinds:
+        raise Http404
+    synced = link.synced.filter(collection=shelf).first()
+    if "stop" in request.POST:
+        if synced:
+            synced.delete()
+            # Syncing it again starts afresh.
+            _forget(request.user, plugin, item__collection=shelf)
+            if not link.synced.exists():
+                link.next_at = None
+                link.save(update_fields=["next_at"])
+        messages.success(request, f"{shelf} no longer syncs with {plugin.name}. Everything stays as it is.")
+        return _back(pk)
+    if "now" not in request.POST or not synced:
+        form = SyncedForm(request.POST, instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
+        if not form.is_valid():
+            messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
+            return _back(pk)
+        form.save()
+    if link.stopped:
+        messages.success(request, f"Saved. Link {plugin.name} again to go on.")
+        return _back(pk)
+    _start(link)
+    messages.success(request, f"{shelf} is synced within a minute or two, and every hour from then on.")
+    return _back(pk)
+
+
+@require_POST
+def unlink(request, service):
     plugin = _plugin(service)
     link = _link(request.user, plugin)
     if not link:
         raise Http404
-    if "unlink" in request.POST:
-        link.connection.delete()
-        # Linking it again starts afresh.
-        OutsideId.objects.filter(user=request.user, service=plugin.key).update(synced={})
-        messages.success(request, f"{plugin.name} is no longer linked. Everything here stays as it is.")
-        return redirect("linked")
-    if "now" not in request.POST:
-        form = LinkForm(request.POST, instance=link, plugin=plugin, prefix=plugin.key)
-        if not form.is_valid():
-            messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
-            return redirect("linked")
-        form.save()
-    link.next_at = timezone.now()
-    link.save(update_fields=["next_at"])
-    messages.success(request, f"{plugin.name} is synced within a minute or two, and every hour from then on.")
+    link.connection.delete()
+    _forget(request.user, plugin)
+    messages.success(request, f"{plugin.name} is no longer linked. Everything here stays as it is.")
     return redirect("linked")
+
+
+def _forget(user, plugin: Plugin, **which) -> None:
+    """What both sides said the last time, so that linking or syncing again starts afresh."""
+    OutsideId.objects.filter(user=user, service=plugin.key, **which).update(synced={})

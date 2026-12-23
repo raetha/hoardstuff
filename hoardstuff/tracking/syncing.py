@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from hoardstuff import jobs
+from hoardstuff.connections.models import Connection
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import Known, bring_in, ids_of
 from hoardstuff.inventory import private
@@ -20,7 +21,7 @@ from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
 
-from .models import Link, OutsideId, Personal
+from .models import Link, OutsideId, Personal, Synced
 
 log = logging.getLogger(__name__)
 EVERY = timedelta(hours=1)
@@ -53,7 +54,8 @@ def keep_tokens(connection, tokens: Tokens) -> None:
     """Saves them straight away: the ones before may not work a second time."""
     connection.secret = tokens.access
     connection.state = {**connection.state, "refresh": tokens.refresh, "expires_at": tokens.expires_at}
-    connection.save()
+    # Not save(), which would bring back an account that was unlinked in the meantime.
+    Connection.objects.filter(pk=connection.pk).update(secret=connection.secret, state=connection.state)
 
 
 # ---- both sides, in the same words
@@ -104,14 +106,20 @@ def _record_of(item, said: dict, remote_id: str, user) -> Record:
     def day(value):
         return date.fromisoformat(value) if value else None
 
+    # The plugin may be someone else's code, so it only gets what this person may know.
+    knows, data = private.knows(item, user), item.data
+    if not knows:
+        told = {field["key"] for field in item.collection.type.fields if not field.get("private")}
+        data = {key: value for key, value in item.data.items() if key in told}
     return Record(
         title=item.title, maker=item.maker, year=item.year, identifier=item.identifier, series=item.series,
-        series_number=item.series_number, data=item.data, copies=item.copies, owned=True,
+        series_number=item.series_number, data=data, copies=item.copies,
+        owned=item.belongs_to in (user, None),
         status=Status(said["status"]) if said["status"] else None,
         rating=Decimal(said["rating"]) if said["rating"] else None,
         reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
         pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
-        ids=ids_of(item), acquired_on=item.acquired_on if private.knows(item, user) else None,
+        ids=ids_of(item), acquired_on=item.acquired_on if knows else None,
     )  # fmt: skip
 
 
@@ -124,13 +132,19 @@ class Turn:
         self.user = link.connection.user
         self.owns = plugin.sends == "owned"  # it is only told what this person has
         self.one_way = self.owns or not plugin.pushes  # what someone says here never goes there
+        self.synced = {synced.collection_id: synced for synced in link.synced.all()}
         shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
-        self.shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
+        shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
+        self.shelves = [shelf for shelf in shelves if shelf.pk in self.synced]
+        self.others = [shelf for shelf in shelves if shelf.pk not in self.synced]
+        adding = (self.synced[shelf.pk] for shelf in self.shelves)
+        self.adding = next((synced for synced in adding if synced.add != Synced.Add.NONE), None)
 
     def run(self) -> None:
         self.account = account_of(self.link, self.plugin)
         records = list(self.plugin.pull(self.account))
         known, new, met = Known(*self.shelves), [], set()
+        others = Known(*self.others)  # what someone has in a collection that doesn't sync isn't added to one that does
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
         for record in records:
@@ -138,34 +152,37 @@ class Turn:
                 for one in (item, *known.twins(record)):
                     met.add(one.pk)
                     self._agree(one, record)
-            elif self._wanted(record):
+            elif self._wanted(record) and not others.take(self.plugin.key, record):
                 new.append(record)
         self._add(new)
-        if self.link.send and self.plugin.pushes:
+        if self.plugin.pushes:
             for item in known.items:
-                if item.pk not in met:
+                if item.pk not in met and self._sends(item):
                     self._send_new(item)
 
     def _wanted(self, record: Record) -> bool:
         if record.source_id in self.link.added:
             return False
-        match self.link.add:
-            case Link.Add.OWNED:
+        match self.adding and self.adding.add:
+            case Synced.Add.OWNED:
                 return record.owned is True
-            case Link.Add.LISTS:
+            case Synced.Add.LISTS:
                 return record.owned is True or record.status not in (None, Status.WANTED)
         return False
 
+    def _sends(self, item) -> bool:
+        return self.synced[item.collection_id].send
+
     def _add(self, records: list[Record]) -> None:
-        shelf = next((shelf for shelf in self.shelves if shelf.pk == self.link.collection_id), None)
-        if not records or not shelf:
+        if not records:
             return
+        shelf = next(shelf for shelf in self.shelves if shelf.pk == self.adding.collection_id)
         owner = None if shelf.joint else self.user
         with transaction.atomic():
             made = bring_in(shelf, [(self.plugin.key, record) for record in records], by=self.user, owner=owner)
             Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
             self.link.added = [*self.link.added, *(record.source_id for record in records)]
-            self.link.save(update_fields=["added"])
+            Link.objects.filter(pk=self.link.pk).update(added=self.link.added)
 
     def _agree(self, item, record: Record) -> None:
         found = self.ids.get(item.pk) or OutsideId(item=item, user=self.user, service=self.plugin.key)
@@ -194,12 +211,12 @@ class Turn:
             if not sent and self._has(item):
                 sent = bool(self._push(item, agreed, record.source_id))
             says["sent"] = sent
-        elif self.link.send and not self.one_way:
+        elif self._sends(item) and not self.one_way:
             if any(not _same(name, agreed[name], theirs[name]) for name in FIELDS):
                 self._push(item, agreed, record.source_id)
                 says["there"] = agreed
-        if (found.synced, found.remote_id) != (says, record.source_id):
-            found.synced, found.remote_id = says, record.source_id
+        if (found.synced, found.remote_id) != (says, record.source_id[:80]):
+            found.synced, found.remote_id = says, record.source_id[:80]
             found.save()
 
     def _send_new(self, item) -> None:
@@ -228,7 +245,7 @@ class Turn:
 
     def _has(self, item) -> bool:
         """Whether it goes in their collection over there: their own things, and those of everyone they share with."""
-        return self.link.send and item.belongs_to in (self.user, None)
+        return self._sends(item) and item.belongs_to in (self.user, None)
 
     def _push(self, item, said: dict, remote_id: str) -> str:
         if time.monotonic() > self.until:
@@ -239,12 +256,16 @@ class Turn:
 def sync(link: Link) -> None:
     """One turn for one account. Says how it went on the link itself, and never raises."""
     plugin, now = loaded().plugins.get(link.connection.service), timezone.now()
-    problem, wait = "", EVERY
+    problem, wait, asked_for = "", EVERY, link.next_at
     try:
         if not plugin or not plugin.pulls:
             raise ServiceError("This server doesn't have the plugin for it any more.")
-        Turn(link, plugin, time.monotonic() + LONGEST).run()
-        link.synced_at = now
+        turn = Turn(link, plugin, time.monotonic() + LONGEST)
+        if turn.shelves:
+            turn.run()
+            link.synced_at = now
+        elif not turn.synced:
+            wait = None
     except OutOfTime:
         wait = SOON
     except SignInNeeded as exc:
@@ -256,11 +277,13 @@ def sync(link: Link) -> None:
     except Exception:
         log.exception("%s could not be synced", link.connection.service)
         problem = "Something went wrong. The server's log says what."
-    if plugin:
-        link.connection.save(update_fields=["state"])
-    link.problem = problem[:300]
-    link.next_at = None if wait is None else timezone.now() + wait
-    link.save(update_fields=["problem", "next_at", "synced_at"])
+    # Someone can unlink the account during a run, link it again with other tokens, or add a collection and so ask
+    # for another run. That then stands.
+    held = link.connection
+    link.problem, link.next_at = problem[:300], None if wait is None else timezone.now() + wait
+    if Connection.objects.filter(pk=held.pk, secret=held.secret).update(state=held.state):
+        Link.objects.filter(pk=link.pk).update(problem=link.problem, synced_at=link.synced_at)
+        Link.objects.filter(pk=link.pk, next_at=asked_for).update(next_at=link.next_at)
 
 
 @jobs.every(minutes=1)

@@ -267,6 +267,13 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .yours { margin-bottom: 28px; }
 .yours summary { cursor: pointer; min-height: 44px; text-decoration: underline; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; }
+.signs { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 6px 0; color: inherit; text-decoration: none; }
+.sign { display: inline-grid; place-items: center; width: 28px; height: 28px; }
+.sign svg { width: 24px; height: 24px; fill: currentColor; }
+.sign b { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 6px; font: 800 17px/1 var(--tall); }
+.sign.stopped { position: relative; }
+.sign.stopped svg, .sign.stopped b { opacity: 0.55; }
+.sign.stopped::after { content: "!"; position: absolute; right: -4px; top: -6px; width: 17px; height: 17px; border-radius: 50%; background: var(--bad); color: light-dark(#fff, #1f1428); font: 800 14px/17px var(--sans); text-align: center; }
 .linkcode { font: 700 34px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; overflow-wrap: anywhere; }
 .callout summary { cursor: pointer; font-weight: 650; }
 

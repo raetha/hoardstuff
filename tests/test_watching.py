@@ -13,8 +13,8 @@ from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, Tokens
 from hoardstuff.tracking import accounts, syncing
-from hoardstuff.tracking.accounts import LinkForm
-from hoardstuff.tracking.models import Link, Personal
+from hoardstuff.tracking.accounts import SyncedForm
+from hoardstuff.tracking.models import Link, Personal, Synced
 
 HEAT = {"title": "Heat", "year": 1995, "ids": {"trakt": 1, "imdb": "tt0113277", "tmdb": 949}}
 DUNE = {"title": "Dune", "year": 2021, "ids": {"trakt": 2, "imdb": "tt1160419", "tmdb": 438631}}
@@ -51,9 +51,11 @@ def on_trakt(monkeypatch):
     return kept
 
 
-def linked(service, user, **more):
+def linked(service, user):
     held = Connection.objects.create(service=service, user=user, secret="token")
-    return Link.objects.create(connection=held, add=Link.Add.NONE, next_at=timezone.now(), **more)
+    link = Link.objects.create(connection=held, next_at=timezone.now())
+    link.synced.create(collection=Collection.objects.get(name="Films"))
+    return link
 
 
 def test_trakt_gets_what_is_owned_and_nothing_else(on_trakt, heat, people):
@@ -143,23 +145,24 @@ def test_a_film_simkl_only_wants_is_not_watched(monkeypatch):
     assert record.status is not Status.READ and not record.reads
 
 
-def test_simkl_has_nothing_to_choose_and_starts_at_once(monkeypatch, client, people):
+def test_simkl_has_nothing_to_choose_and_starts_at_once(monkeypatch, client, people, films):
     monkeypatch.setattr(accounts, "begin", lambda *_: Pending("ABCD", "https://simkl.com/pin", "device"))
     monkeypatch.setattr(accounts, "finish", lambda *_: Tokens("access", "refresh", 0))
     monkeypatch.setattr(simkl.Simkl, "check", lambda self, account: "robin")
     client.force_login(people["robin"])
-    assert "ABCD" in client.post("/linked/simkl/", follow=True).text
+    assert "ABCD" in client.post("/linked/simkl/", {"for": films.pk}, follow=True).text
     seen = client.post("/linked/finish/", follow=True).text
-    assert Link.objects.get().next_at and "Simkl is linked. The first sync starts" in seen
+    assert Link.objects.get().next_at and "Simkl is linked. It is synced within a minute" in seen
+    assert Synced.objects.get().collection == films and "Stop syncing" in seen
 
 
 def test_what_people_can_choose(client, people, films):
     client.force_login(people["robin"])
-    page = client.get("/linked/").text
-    assert "Simkl" in page and "Trakt" in page
-    for service, offered in (("trakt", {"add", "collection", "send"}), ("simkl", set())):
+    page = client.get(f"/collections/{films.pk}/sync/").text
+    assert "Simkl" in page and "Trakt" in page and "Hardcover" not in page
+    for service, offered in (("trakt", {"add", "send"}), ("simkl", set())):
         plugin = loaded().plugins[service]
-        form = LinkForm(instance=linked(service, people["robin"]), plugin=plugin)
+        form = SyncedForm(instance=linked(service, people["robin"]).synced.get(), plugin=plugin)
         assert set(form.fields) == offered
         if "add" in offered:
             assert "lists" not in dict(form.fields["add"].choices)

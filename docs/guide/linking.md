@@ -1,22 +1,26 @@
 # Linking accounts
 
-Do you also keep track of your books or films at another service? Link your account there, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open **Your account**, then **Linked accounts**.
+Do you also keep track of your books or films at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
 
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
-| [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts your films in your collection there |
+| [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts them in your collection there |
 | [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
-## Link one
+## Sync a collection
 
 1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one.
 2. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing.
-3. Choose **Save and start**. HoardStuff syncs within a minute or two, and every hour from then on.
+3. Choose **Start syncing**. HoardStuff syncs within a minute or two, and every hour from then on.
 
-Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as it is linked. Series are left alone for now.
+Only that collection syncs. To sync another one, open it and choose **Sync** there: you don't sign in again. What is new at the service goes to one collection, and the page says which. A thing you already have in a collection that doesn't sync is not added a second time.
+
+A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
+
+Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it. Series are left alone for now.
 
 ## What happens
 
@@ -27,6 +31,8 @@ Trakt and Simkl know everything you ever watched, also what you don't have. A fi
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
 - Turn off **Also change things there** to only bring things in.
 
-Each person links their own account, and nobody else can use or see it. **Unlink** stops it and forgets the way in. Everything stays as it is on both sides. [Privacy](privacy.md#accounts-you-link) lists exactly what is read, sent and kept.
+In a shared collection, each person links their own account. Nobody else can use it or see that you did, and a public page doesn't show the icon either.
+
+**Your account → Linked accounts** lists every account and the collections it is for. **Unlink** there stops all of them and forgets the way in. Everything stays as it is on both sides. [Privacy](privacy.md#accounts-you-link) lists exactly what is read, sent and kept.
 
 HoardStuff uses Trakt but is not endorsed or certified by Trakt.
