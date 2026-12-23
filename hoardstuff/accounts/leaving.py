@@ -1,0 +1,204 @@
+"""Deleting an account, with everything that is that person's.
+
+What others have in the same collections stays theirs. So a collection that holds something of theirs goes on to
+one of them, and in a family the person can leave their own things to someone too. "When someone leaves" in
+docs/architecture.md has the rules."""
+
+import shutil
+
+from django import forms
+from django.db import transaction
+from django.db.models import Q
+from django.template.defaultfilters import pluralize
+
+from hoardstuff.connections.models import Connection
+from hoardstuff.groups.models import Group
+from hoardstuff.importing.models import Upload
+from hoardstuff.inventory import private
+from hoardstuff.inventory.models import ADDS, Collection, CollectionType, Membership, PersonalType, Place
+
+from .models import User
+
+DELETE = "delete"
+
+
+def only_admin(person) -> bool:
+    """Whether others would be left on a server that nobody runs."""
+    others = User.objects.exclude(pk=person.pk)
+    return others.exists() and not others.filter(is_staff=True, is_active=True).exists()
+
+
+class Stake:
+    """What someone has in one collection, and who could have it after them."""
+
+    def __init__(self, shelf: Collection, person):
+        self.shelf, self.runs = shelf, shelf.owner_id == person.pk
+        adding = {one for one, role in shelf.roles.items() if role in ADDS}
+        mine = Q(owner=person)
+        if self.runs and not (shelf.joint and adding):  # else what has no owner is everyone's
+            mine |= Q(owner=None)
+        self.things = shelf.items.filter(mine)
+        self.mine, self.left = self.things.count(), shelf.items.exclude(mine).count()
+        self.families = [
+            share.group
+            for share in shelf.memberships.all()
+            if share.group and share.group.is_family and person in [member.user for member in share.group.people.all()]
+        ]
+        family = {member.user for group in self.families for member in group.people.all() if member.user.is_active}
+        self.heirs = sorted(family - {person}, key=lambda one: (str(one).lower(), one.pk)) if self.mine else []
+        self.next = self._next(person, adding) if self.runs and self.left else None
+
+    def _next(self, person, adding):
+        """Who looks after the collection when its owner's own things go: whoever may do most there already."""
+        having = User.objects.filter(owned_items__collection=self.shelf).exclude(pk=person.pk).distinct()
+        steps = Membership.Role.values
+        role = self.shelf.roles.get
+        return max(
+            adding | set(having),
+            key=lambda one: (one.is_active, steps.index(role(one)) if role(one) else -1, -one.pk),
+        )
+
+    @property
+    def yours(self) -> str:
+        return f"your {self.mine} {self.shelf.type.noun}{pluralize(self.mine)}"
+
+    def field(self) -> forms.ChoiceField:
+        them = self.yours.replace("your", "my", 1)
+        if self.runs and not self.left:
+            delete, leave = f"Delete it, with {them}", "Leave it to {}"
+        elif self.runs:
+            delete, leave = f"Delete {them}, and leave the rest to {self.next}", "Leave all of it to {}"
+        else:
+            delete, leave = f"Delete {them}", f"Leave {them} to {{}}"
+        return forms.ChoiceField(
+            label=f"{self.shelf.name}, shared with {' and '.join(str(group) for group in self.families)}",
+            choices=[
+                ("", "Choose…"), (DELETE, delete), *((str(one.pk), leave.format(one)) for one in self.heirs)
+            ],
+        )  # fmt: skip
+
+
+def _unmanaged(person) -> dict:
+    """The groups that nobody would manage without this person, and who could."""
+    found = {}
+    for group in Group.objects.filter(people__user=person).prefetch_related("people__user"):
+        others = [member for member in group.people.all() if member.user_id != person.pk]
+        if others and not any(member.manager and member.user.is_active for member in others):
+            found[group] = [member for member in others if member.user.is_active] or others
+    return found
+
+
+class LeaveForm(forms.Form):
+    """Asks only what can't be worked out, then deletes the account."""
+
+    def __init__(self, *args, person, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.person = person
+        shelves = Collection.objects.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
+        self.stakes = [Stake(shelf, person) for shelf in shelves]
+        self.groups = _unmanaged(person)
+        for stake in self.stakes:
+            if stake.heirs:
+                self.fields[f"things-{stake.shelf.pk}"] = stake.field()
+        for group, members in self.groups.items():
+            if len(members) > 1:
+                self.fields[f"manager-{group.pk}"] = forms.ChoiceField(
+                    label=f"Who manages {group} after you?",
+                    choices=[("", "Choose…"), *((str(member.pk), str(member.user)) for member in members)],
+                )
+        self.questions = [self[name] for name in self.fields]
+        self.fields["confirm"] = forms.CharField(
+            label=f"Type your username, “{person.username}”, to confirm",
+            widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
+        )
+
+    # What happens without asking, for the page.
+
+    @property
+    def deleted(self) -> list[Stake]:
+        return [stake for stake in self.stakes if stake.runs and not stake.heirs and not stake.left]
+
+    @property
+    def passed_on(self) -> list[Stake]:
+        return [stake for stake in self.stakes if stake.runs and not stake.heirs and stake.left]
+
+    @property
+    def taken_out(self) -> list[Stake]:
+        return [stake for stake in self.stakes if not stake.runs and not stake.heirs]
+
+    @property
+    def new_managers(self) -> list[tuple]:
+        return [(group, members[0].user) for group, members in self.groups.items() if len(members) == 1]
+
+    def clean_confirm(self):
+        if self.cleaned_data["confirm"].strip().lower() != self.person.username:
+            raise forms.ValidationError("That isn't your username.")
+        return self.cleaned_data["confirm"]
+
+    @transaction.atomic
+    def leave(self) -> None:
+        folders = [upload.folder for upload in Upload.objects.filter(user=self.person)]
+        transaction.on_commit(lambda: [shutil.rmtree(folder, ignore_errors=True) for folder in folders])
+        for stake in self.stakes:
+            chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
+            _settle(stake, None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen))
+        for group, members in self.groups.items():
+            chosen = self.cleaned_data.get(f"manager-{group.pk}", str(members[0].pk))
+            group.people.filter(pk=chosen).update(manager=True)
+        # A group of one goes with its only member, and the family's places and keys with it.
+        for group in Group.objects.filter(people__user=self.person):
+            if not group.people.exclude(user=self.person).exists():
+                _delete_held(family=group)
+                group.delete()
+        _delete_types(self.person)
+        _delete_held(user=self.person)
+        # The database takes everything else along: ways in, devices, places, keys, linked accounts, and what they
+        # made of things. What they added to other people's things stays, without their name.
+        User.objects.get(pk=self.person.pk).delete()
+
+
+def _settle(stake: Stake, heir) -> None:
+    if heir:
+        stake.things.update(owner=heir)
+    else:
+        stake.things.delete()
+    if not stake.runs:
+        return
+    if heir or stake.left:
+        _pass_on(stake.shelf, heir or stake.next)
+    else:
+        stake.shelf.delete()
+
+
+def _pass_on(shelf: Collection, to) -> None:
+    """Makes a collection someone else's. Its things keep the fields that its owner had added for them."""
+    before = PersonalType.objects.filter(user=shelf.owner_id, type=shelf.type_id).first()
+    filled = {key for data in shelf.items.values_list("data", flat=True) for key in data}
+    if brought := [field for field in (before.fields if before else []) if field["key"] in filled]:
+        personal, _ = PersonalType.objects.get_or_create(user=to, type=shelf.type)
+        theirs = {field["key"]: field for field in personal.fields}
+        for field in brought:
+            kept = theirs.setdefault(field["key"], field)
+            if field.get("private"):
+                kept["private"] = True
+        personal.fields = list(theirs.values())
+        personal.save()
+    shelf.memberships.filter(user=to).delete()
+    Collection.objects.filter(pk=shelf.pk).update(owner=to)
+    private.file_again(Collection.objects.filter(owner=to, type=shelf.type_id).select_related("type"))
+
+
+def _delete_held(**holder) -> None:
+    """Places and keys, which belong to a person or a family. On MariaDB, Django empties such a key before it deletes
+    the holder, and these may not be without one, so they go first."""
+    Place.objects.filter(**holder).delete()
+    Connection.objects.filter(**holder).delete()
+
+
+def _delete_types(person) -> None:
+    """The types they made, except those that someone else uses."""
+    for kind in CollectionType.objects.filter(created_by=person, builtin=False):
+        others = kind.personal_to.exclude(user=person)
+        used = kind.collections.exists() or Group.objects.filter(types=kind).exists()
+        if not used and not any(one.on or one.fields for one in others):
+            kind.delete()

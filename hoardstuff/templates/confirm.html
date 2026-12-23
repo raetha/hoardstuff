@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>Is it you?</h1></div>
-  <p>You signed in a while ago. Before you change how you sign in, show that it's still you.</p>
+  <p>You signed in a while ago. Before you go on, show that it's still you.</p>
   <form method="post">{% csrf_token %}<input class="hide" name="username" value="{{ user.username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly><div class="f"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>{% if error %}<ul class="errorlist" role="alert"><li>{{ error }}</li></ul>{% endif %}</div><button class="btn go">Go on</button></form>
   {% if passkeys %}{% include "_passkey.html" %}{% endif %}
 </div>

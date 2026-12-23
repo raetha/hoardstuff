@@ -20,6 +20,7 @@ from hoardstuff import siteconfig
 from . import devices, two_step
 from .access import admin_required, confirm_first
 from .forms import LoginForm, NewAccountForm, PersonForm, ProfileForm
+from .leaving import LeaveForm, only_admin
 from .models import User
 
 
@@ -28,6 +29,11 @@ class SignIn(LoginView):
     template_name = "login.html"
     authentication_form = LoginForm
     redirect_authenticated_user = True
+
+    def dispatch(self, request, *args, **kwargs):
+        if not User.objects.exists():  # the last one deleted their account
+            return redirect("setup")
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         if two_step.start(self.request, form.get_user(), self.get_redirect_url()):
@@ -116,6 +122,25 @@ def account(request):
     # Django puts the cursor here, which would scroll past everything above it.
     password.fields["old_password"].widget.attrs.pop("autofocus", None)
     return render(request, "account.html", {"profile": profile, "password": password, **_ways_in(request)})
+
+
+@never_cache
+@confirm_first
+def account_delete(request):
+    with transaction.atomic():
+        # One at a time, so that two people who run the server can't both leave it to the other.
+        list(User.objects.select_for_update().filter(is_staff=True).order_by("pk"))
+        needed = only_admin(request.user)
+        form = LeaveForm(request.POST or None, person=request.user)
+        gone = not needed and form.is_valid()
+        if gone:
+            form.leave()
+    if gone:
+        logout(request)
+        messages.success(request, "Your account and everything that was yours are deleted.")
+        return redirect("login")
+    alone = not User.objects.exclude(pk=request.user.pk).exists()
+    return render(request, "account_delete.html", {"form": form, "only_admin": needed, "alone": alone})
 
 
 def _everyone():
@@ -264,7 +289,7 @@ def passkey_use(request):
         return redirect(back)
     if request.user.is_authenticated:
         two_step.confirm(request)
-        return redirect("account")
+        return redirect(request.session.pop("confirming", "account"))
     _, after = two_step.pending(request)
     wanted = request.POST.get("next", "")
     if url_has_allowed_host_and_scheme(wanted, {request.get_host()}, require_https=request.is_secure()):
@@ -282,7 +307,7 @@ def confirm(request):
                 raise two_step.Refused("That password isn't right.")
             two_step.clear_tries(request.user)
             two_step.confirm(request)
-            return redirect("account")
+            return redirect(request.session.pop("confirming", "account"))
         except two_step.Refused as refused:
             error = str(refused)
     works = two_step.passkeys_work(request)
