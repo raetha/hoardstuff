@@ -203,7 +203,7 @@ def link(client, people, shelf, book, picture, settings, tmp_path):
     )
     covers.show(book, covers.add(book, covers.read(picture())))
     book.data["my-from"] = "Aunt Vera"
-    book.location, book.notes, book.price, book.owner = "Safe", "Worth a lot", 900, people["robin"]
+    book.location, book.notes, book.price, book.owner = "Safe", "Worth a lot", 913.57, people["robin"]
     book.store, book.signed_by = "Corner shop", "Christopher"
     book.save()
     client.force_login(people["robin"])
@@ -226,7 +226,7 @@ def test_a_public_link_shows_the_collection_but_nothing_private(client, link, sh
             "Corner shop",
             "Christopher",
             "Worth a lot",
-            "900",
+            "913.57",  # Not a whole number: cover names are random, and can hold any three digits
             "Aunt Vera",
             book.identifier,
             "Whose",
