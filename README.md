@@ -4,6 +4,8 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 
 ![The home page: each collection is a painted shelf of spines](docs/images/home.png)
 
+**[Look around the demo](https://raetha.github.io/hoardstuff/demo/)**, with sample collections and nothing to install.
+
 - **Scan it in.** A barcode, ISBN or title fills in the details and the cover.
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
@@ -35,51 +37,14 @@ The sample accounts have a password everyone can read here, so don't put them on
 
 Once there are published images, copy [examples/docker-compose.yml.example](examples/docker-compose.yml.example) instead.
 
-## Settings
+## Guide
 
-Most things are set in the browser, under **Settings** and **People**. These are for the container:
+**[Read the guide](https://raetha.github.io/hoardstuff/guide/)**, or its pages here:
 
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `HOARDSTUFF_URL` | | The address people open, such as `https://hoard.example.org`. Needed behind an HTTPS proxy, which must pass on `Host` and `X-Forwarded-Proto`. |
-| `HOARDSTUFF_DATABASE_URL` | SQLite in `/data` | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. |
-| `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. A household doesn't need it; it is for running several workers. |
-| `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
-| `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `8` | How many requests run at once. More than one worker needs Redis or Valkey. |
-| `HOARDSTUFF_SECRET_KEY` | made on first start | Signs sessions. Kept in `/data/secret_key`. |
-| `HOARDSTUFF_LOG_LEVEL` | `INFO` | `DEBUG` to `ERROR`. |
-| `PUID`, `PGID` | `1000` | Who owns the files in `/data` on the host. |
-| `TZ` | `UTC` | Time zone for dates. |
-
-Everything on the Settings page can be fixed here too, and then can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_LOOKUP_CONTACT`. Add `_FILE` to any `HOARDSTUFF_` name to read it from a file, such as a Docker secret.
-
-**Passkeys** need HoardStuff open at a name with https, such as `https://hoard.example.org`, or at `localhost`. Browsers don't allow them over plain http or at a bare IP address, and each passkey only works at the name it was made for. Authenticator apps work everywhere, but the server's clock has to be right.
-
-**Locked out?** Whoever runs the server can turn off two-step sign-in for someone under **People**. If that is you, run this, then sign in with your password:
-
-```sh
-docker compose exec hoardstuff python3 entrypoint.py two_step_off <username>
-```
-
-**Backups:** everything is in `/data`: the SQLite database, covers and the key. Stop the container before copying it. With another database, back that up as well.
-
-## Where details come from
-
-| Collection | Without a key | With a key |
-| --- | --- | --- |
-| Books | Open Library, then Google Books | More Google Books requests |
-| Music | MusicBrainz and the Cover Art Archive | |
-| DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](https://www.themoviedb.org/settings/api): posters and more; free for personal use |
-| Board games | Wikidata: facts, no box art | [BoardGameGeek](https://boardgamegeek.com/applications): box art, complexity, mechanics; it approves each application |
-| Any barcode | UPCitemdb, 100 lookups a day | |
-
-Film and game databases don't know barcodes, so those are looked up as a product first, and you pick the right one from the titles found. A lookup sends the source what you typed or scanned, and nothing about you.
+- Using it: [collections](docs/guide/collections.md), [adding things](docs/guide/adding.md), [types and fields](docs/guide/types.md), [sharing](docs/guide/sharing.md), [signing in](docs/guide/signing-in.md)
+- Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
-
-## Test builds
-
-Each change on the `dev` branch publishes `ghcr.io/raetha/hoardstuff:dev`. To go back to a release, set the image tag to `latest` again, and restore a backup from before if the test build had changed the database.
 
 ## Contributing
 

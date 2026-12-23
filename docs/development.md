@@ -12,6 +12,8 @@
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the image smoke test |
+| `docs/guide/` | The guide for people who use or run HoardStuff, on the website and on GitHub |
+| `site/` | The website's own parts: its front page, page frame, styles and what makes the demo work |
 | `examples/` | Compose files for people who install a published image |
 
 ## Everyday loop
@@ -31,6 +33,16 @@ Data goes to `data/`, which git ignores. Python 3.13 or later is needed; the ima
 - Tests use sample answers from each source and never the network.
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container.
+
+## The website
+
+<https://raetha.github.io/hoardstuff/> holds the guide and a demo. `scripts/build_site.py` builds all of it into `build/site`; look at it with `python3 -m http.server -d build/site`.
+
+- **The guide** is `docs/guide/*.md`. To add a page, write it there and link it in `docs/guide/README.md`, which is also the menu. Link other files relatively, so that the page works on GitHub too, and link the demo by its full address.
+- **The demo** is saved from the app: every page that Alex can reach after `manage.py demo`. New pages, fields and looks appear in it by themselves, and new kinds of things once the `demo` command adds some. Searching and collection filters work, from lists written down while building. A new filter works by itself if it is a `<select>` in the collection page's search form.
+- **The front page** takes its features and install steps from the README. The logo, icon, colours and type are the app's own.
+
+There is no wiki: these pages change in the same pull request as what they describe, and the tests check every link in them.
 
 ## Branches and releases
 
@@ -61,6 +73,8 @@ For the owner, once:
 - **Settings → General → Pull Requests:** squash merging only, and **Automatically delete head branches**.
 - **Settings → Branches → classic rule for `dev`:** nothing required, deletions not allowed, force pushes allowed.
 - **Code security:** CodeQL default setup.
+- **Settings → Pages → Build and deployment → Source:** GitHub Actions. Then **Settings → Environments → github-pages → Deployment branches and tags:** add `dev`, which publishes the website until the first release. `main` does after that.
+- **Settings → General → Features:** untick Wikis, since the guide is in `docs/guide/`.
 - After the first test build, **Packages → hoardstuff → Package settings:** make it public, so it can be pulled without signing in.
 
 ### What CI does
@@ -68,3 +82,5 @@ For the owner, once:
 `.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.
 
 `.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
+
+`.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. The tests build it too, so a change that breaks it can't merge.
