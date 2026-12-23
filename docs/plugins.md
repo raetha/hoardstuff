@@ -28,7 +28,9 @@ class Shelfie(Plugin):
     key = "shelfie"  # names it in the database, so never change it
     name = "Shelfie"
     about = "Your books, and what you paid."
-    kinds = ("books",)  # any of books, screen, music, boardgames, videogames, barcode, none
+    kinds = (
+        "books",
+    )  # any of books, screen, music, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
     file_help = "In Shelfie: Settings, then Export."
 
     def recognises(self, file):
@@ -54,6 +56,7 @@ def record_of(row, line):
 
 - `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
 - `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
+- For box sets, `key` is a thing's number in the file, and `box` the `key` of the box it is in. The order doesn't matter.
 - `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it. For a zip file, `file.names` lists what is in it and `file.inside(name)` unpacks one.
 - Raise `BadFile` with a message for the person when a file can't be used.
 
@@ -150,7 +153,10 @@ Every method is optional: fill in what the service can do.
 - `by_id` gives the same thing again, and keeps its details up to date.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
+- `seasons` is for series on disc. Give the candidate `show=True`, and `seasons` returns the ones that came out, each with its year. Once someone picked a single one, its number stands after an `@` in the `source_id` that `enrich` and `by_id` get, as in `1438@2`.
 - **Order:** plugins for the same kind are asked from the lowest `rank` to the highest, until one answers. The best source for each kind that comes with HoardStuff has 10, a second one 20, and Wikidata 90. Yours has 50 unless you say otherwise.
+- **Sources of one card game** set `only = "Disney Lorcana"`, the name of the game. All of those are asked at once, and their results are mixed. Give the game as `maker`, the set as `series` and the number as `series_number`. `card_words(words)` tells a name from a number.
+- `words.number` is a set's or a card's number.
 - **Keys:** with `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
 - `fetch` keeps answers for a day and leaves `pace` seconds between requests. It gives nothing for a page that isn't there, and raises `SourceError` when the service can't answer. Raise that yourself for what only you can tell.
 

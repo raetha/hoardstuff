@@ -14,7 +14,7 @@ from django.utils import timezone
 from hoardstuff import jobs
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.models import Unfilled
-from hoardstuff.importing.saving import Known, bring_in, ids_of
+from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, Collection
 from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
@@ -148,19 +148,25 @@ class Turn:
         known, new, met = Known(*self.shelves, whose=self.user), [], set()
         # What someone has in a collection that syncs with nothing isn't added a second time.
         others = Known(*self.others, whose=self.user)
+        # Nor is what they removed or sold here, which the service may still have as theirs.
+        removed = Known(*self.shelves, whose=self.user, among=REMOVED)
+        stays_away = []
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
         for record in records:
             item = known.take(self.plugin.key, record)
             if not item and self._wanted(record) and not others.take(self.plugin.key, record):
-                new.append(record)
-                continue
+                if not removed.take(self.plugin.key, record):
+                    new.append(record)
+                    continue
+                stays_away.append(record.source_id)
             # Without a copy of their own, how far they are goes on someone else's.
             item = item or known.take(self.plugin.key, record, anyones=True)
             for one in (item, *known.twins(record)) if item else ():
                 met.add(one.pk)
                 self._agree(one, record)
         self._add(new)
+        self._remember(stays_away)  # also once the bin is emptied
         if self.plugin.pushes:
             for item in known.items:
                 if item.pk not in met and self._sends(item):
@@ -187,7 +193,12 @@ class Turn:
         with transaction.atomic():
             made = bring_in(shelf, [(self.plugin.key, record) for record in records], by=self.user, owner=owner)
             Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
-            self.link.added = [*self.link.added, *(record.source_id for record in records)]
+            self._remember(record.source_id for record in records)
+
+    def _remember(self, numbers) -> None:
+        """So that these aren't added again."""
+        if numbers := [number for number in numbers if number]:
+            self.link.added = [*self.link.added, *numbers]
             Link.objects.filter(pk=self.link.pk).update(added=self.link.added)
 
     def _agree(self, item, record: Record) -> None:

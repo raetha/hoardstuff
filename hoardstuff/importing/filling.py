@@ -11,8 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, lookup
-from hoardstuff.inventory import covers, details, identifiers
-from hoardstuff.inventory.models import Collection, Item
+from hoardstuff.inventory import covers, details, identifiers, seasons
+from hoardstuff.inventory.models import HERE, Collection, Item
 
 from .models import Unfilled
 from .saving import first_maker, simple
@@ -23,11 +23,38 @@ MOST_TRIES = 5
 
 
 def _same_work(item: Item, found) -> bool:
-    if simple(item.title) != simple(found.title):
+    held = seasons.read(item.data)
+    if simple(item.title) != simple(found.title) or held and not found.show:
         return False
+    if held or item.box_id and not item.maker and not item.year:
+        return True  # a set's year is its season's, and what is in a box may be only a title
     if item.maker and found.maker:
         return first_maker(item.maker) == first_maker(found.maker)
     return bool(item.year and found.year and abs(item.year - found.year) <= 1)
+
+
+def _words(item: Item, kind: str) -> lookup.Words:
+    if kind == "cards":
+        return lookup.Words(title=item.title, maker=item.maker, publisher=item.series, number=item.series_number)
+    if kind == "lego" and (number := item.data.get("set_number")):
+        return lookup.Words(number=number)
+    maker = re.split(r"[,;]", item.maker)[0] if kind in ("books", "music") else ""
+    return lookup.Words(title=item.title, maker=maker)
+
+
+def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, bool]:
+    """The result that is this thing, and whether it is about this edition."""
+    if kind == "lego" and (number := item.data.get("set_number")):
+        # Its number says it all, and a list may call it something else. Without a dash it is the usual version.
+        return next((one for one in candidates if one.source_id in (number, f"{number}-1")), None), True
+    same = [one for one in candidates if _same_work(item, one)]
+    if kind == "cards":
+        # A card is one of many printings, so what was said about its set has to leave only one.
+        told = [one for one in same if one.series_number]
+        if (item.series or item.series_number) and len(told) == 1:
+            return told[0], True
+        return next(iter(same), None), False
+    return next(iter(same), None), kind not in ("books", "music")
 
 
 def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
@@ -41,14 +68,15 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
         found = lookup.find(kind, item.identifier, shops=False)
         if found.certain:
             return lookup.enrich(found.candidates[0]), True
-    maker = re.split(r"[,;]", item.maker)[0] if kind in ("books", "music") else ""
-    found = lookup.find(kind, lookup.Words(title=item.title, maker=maker))
+    found = lookup.find(kind, _words(item, kind))
     if found.problems and not found.candidates:
         raise lookup.SourceError(found.problems[0])
-    match = next((one for one in found.candidates if _same_work(item, one)), None)
+    match, this_edition = _match(item, kind, found.candidates)
     if match and (platform := item.data.get("platform")) in match.platforms:
         match = match.on(platform)
-    return match and lookup.enrich(match), kind not in ("books", "music")
+    if match and match.show and (held := seasons.read(item.data)):
+        match = match.with_seasons(held)
+    return match and lookup.enrich(match), this_edition
 
 
 def fill(item: Item) -> None:
@@ -73,17 +101,20 @@ def fill(item: Item) -> None:
                 for path in same:
                     if details.read(fresh, path) is None:
                         details.write(fresh, path, details.tidy(known[path], found.data.get(known[path].key)))
-            covers.take(fresh, found.pictures, fetched)
+            if this_edition or item.collection.type.lookup != "cards":  # another printing looks different
+                covers.take(fresh, found.pictures, fetched)
 
 
 @jobs.every(minutes=1)
 def fill_in() -> None:
     until, busy = time.monotonic() + LONGEST, set()
-    for waiting in Unfilled.objects.filter(not_before__lte=timezone.now()).select_related("user").order_by("pk")[:60]:
+    here = {f"item__{name}": value for name, value in {**HERE, "collection__binned_at": None}.items()}
+    due = Unfilled.objects.filter(not_before__lte=timezone.now(), **here).select_related("user")
+    for waiting in due.order_by("pk")[:60]:
         if time.monotonic() > until:
             return
         item = Item.objects.filter(pk=waiting.item_id).first()
-        if item is None:  # deleted since
+        if item is None:  # removed since
             continue
         item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
         kind = item.collection.type.lookup

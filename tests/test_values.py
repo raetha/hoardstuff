@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff.connections.models import Connection
-from hoardstuff.inventory import copies, private, rates, values
+from hoardstuff.inventory import copies, private, rates, removing, values
 from hoardstuff.inventory.models import Collection, CollectionType, Item, MarketPrice
 from hoardstuff.lookup import SourceError
 from hoardstuff.plugins import Plugin, Thing, Worth
@@ -331,7 +331,7 @@ def test_statistics_say_what_it_is_worth(client, people, shelf, book):
     Item.objects.create(collection=shelf, title="Kim")
     client.force_login(people["robin"])
     page = client.get("/statistics/")
-    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["ours"]) == (2, 3)
+    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["valued_of"]) == (2, 3)
     assert [one["item"].title for one in page.context["dearest"]] == ["Dune", "The Hobbit"]
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["Dune", "The Hobbit"]
@@ -419,3 +419,57 @@ def test_the_report_leaves_out_bare_numbers(client, people, home):
     client.force_login(people["alex"])
     text = client.get("/report/?by=collection").text
     assert "Hardcover" in text and "41735" not in text
+
+
+# ---- what was removed
+
+
+@pytest.fixture
+def removed(shelf):
+    """One thing for each way to go, all worth something, and one in a collection that is in the bin."""
+    gone = {how: Item.objects.create(collection=shelf, title=f"Gone {how}", value=500) for how in Item.Gone.values}
+    for how, item in gone.items():
+        removing.let_go(item, how)
+    gone["bin"] = Item.objects.create(collection=shelf, title="Gone bin", value=500)
+    removing.put_in_bin(gone["bin"], by=shelf.owner)
+    other = Collection.objects.create(owner=shelf.owner, name="Old shelf", type=shelf.type)
+    gone["shelf"] = Item.objects.create(collection=other, title="Gone shelf", value=500)
+    removing.put_in_bin(other, by=shelf.owner)
+    return gone
+
+
+def test_removed_things_are_worth_nothing_in_statistics(client, people, book, removed):
+    book.value = 80
+    book.save()
+    client.force_login(people["robin"])
+    page = client.get("/statistics/")
+    assert page.context["worth"] == "$80" and (page.context["valued"], page.context["valued_of"]) == (1, 1)
+    assert [one["item"].title for one in page.context["dearest"]] == ["The Hobbit"]
+    found = client.get(page.context["dearest_all"]).context["page"]
+    assert [item.title for item in found] == ["The Hobbit"]
+
+
+def test_removed_things_are_not_insured(client, people, book, removed):
+    client.force_login(people["robin"])
+    for query in ("", "?by=collection", "?family=1", f"?in={removed['shelf'].collection_id}"):
+        page = client.get(f"/report/{query}")
+        assert page.context["total"] == 1 and page.context["worth_of"] == 0
+        assert "The Hobbit" in page.text and "Gone" not in page.text and "Old shelf" not in page.text
+
+
+def test_nobody_is_asked_about_removed_things(book, prices, removed):
+    assert list(values.due(timedelta(days=7), timezone.now())) == [book]
+    values.refresh_prices()
+    assert prices.asked == 1 and MarketPrice.objects.get().item == book
+    # A thing that is put back is asked about again.
+    removing.put_back(removed["bin"])
+    values.refresh_prices()
+    assert prices.asked == 2 and MarketPrice.objects.filter(item=removed["bin"]).exists()
+
+
+def test_several_copies_that_go_take_their_share_of_the_worth(people, book):
+    book.copies, book.value = 4, 100
+    book.save()
+    apart = copies.set_apart(book, by=people["robin"], count=3)
+    book.refresh_from_db()
+    assert (apart.copies, apart.value) == (3, 75) and (book.copies, book.value) == (1, 25)

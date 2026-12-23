@@ -5,7 +5,7 @@
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
   <div class="head"><h1>{% if total %}{{ total }} {{ shelf.type.noun }}{{ total|pluralize }} from {{ found.sources|join:", " }}{% else %}Nothing to bring in yet{% endif %}</h1></div>
   {% if found.problems %}<ul class="errorlist" style="margin-bottom:24px">{% for problem in found.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
-  {% if total %}<p>{% if here %}{{ here }} {{ here|pluralize:"is,are" }} in {{ shelf.name }} already, and won't be added twice. What is missing there gets filled in.{% else %}None of them {{ total|pluralize:"is,are" }} in {{ shelf.name }} yet.{% endif %}{% if found.skipped %} {{ found.skipped }} line{{ found.skipped|pluralize }} without a title {{ found.skipped|pluralize:"is,are" }} left out.{% endif %}</p>{% endif %}
+  {% if total %}<p>{% if here %}{{ here }} {{ here|pluralize:"is,are" }} in {{ shelf.name }} already, and won't be added twice. What is missing there gets filled in.{% else %}None of them {{ total|pluralize:"is,are" }} in {{ shelf.name }} yet.{% endif %}{% if gone %} {{ gone }} {{ gone|pluralize:"is,are" }} marked here as sold, given away or lost, and left out.{% endif %}{% if found.skipped %} {{ found.skipped }} line{{ found.skipped|pluralize }} without a title {{ found.skipped|pluralize:"is,are" }} left out.{% endif %}</p>{% endif %}
 
   {% if found.headings %}<details class="callout"{% if found.title_missing %} open{% endif %}><summary>What the columns mean</summary>
     <form method="post" style="margin-top:16px">{% csrf_token %}
@@ -32,7 +32,7 @@
   <h2 style="margin:44px 0 12px">What it holds</h2>
   <div class="table"><table>
     <thead><tr><th>Title</th><th>{{ shelf.type.maker_label|default:"Made by" }}</th><th>Year</th><th class="hide-small">Barcode or number</th>{% if lists %}<th class="hide-small">List</th>{% endif %}<th></th></tr></thead>
-    <tbody>{% for row in rows %}<tr><td>{{ row.record.title }}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">Here already</a>{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for row in rows %}<tr><td>{{ row.record.title }}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">Here already</a>{% elif row.gone %}{{ row.gone.get_gone_display }}{% elif row.record.gone %}Not there any more{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if more %}<p style="margin-top:16px">And {{ more }} more.</p>{% endif %}
   {% else %}<p><a class="btn" href="{% url 'import' shelf.pk %}">Choose another file</a></p>{% endif %}

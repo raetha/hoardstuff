@@ -11,13 +11,14 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import F, Q
 
-from . import covers, details, identifiers
+from . import covers, details, identifiers, seasons
 from .models import Item, _plain
 
 MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
 TELLING = (
     "format", "platform", "edition", "publisher", "label", "catalogue_number", "country", "region", "published", "file",
+    "language", "finish", "set_number", "parallel", "grade", "certificate_number", seasons.FIELD,
 )  # fmt: skip
 
 
@@ -25,7 +26,16 @@ def _traits(item) -> tuple:
     """Everything same() looks at."""
     data = (item.data.get(key) for key in TELLING)
     told = (str(value).strip().casefold() if value not in (None, "", []) else "" for value in data)
-    return item.identifier, item.source, item.source_id, item.work_key, item.year, _plain(item.sort_title), *told
+    return (
+        item.identifier,
+        item.source,
+        item.source_id,
+        item.work_key,
+        item.year,
+        _plain(item.sort_title),
+        item.series_number,
+        *told,
+    )
 
 
 def _alike(one: tuple, other: tuple) -> bool:
@@ -125,10 +135,16 @@ def find(user, shelf, shelves, candidates, whose) -> None:
         own = [item for item in same if item.collection_id == shelf.pk and item.belongs_to in (whose, None)]
         found.owned = own[0] if own else None
         found.one_more = bool(
-            own and not found.platforms and own[0].can_change(user)
+            own and not found.platforms and not found.show and not own[0].box_id and own[0].can_change(user)
+            and seasons.read(own[0].data) == (found.data.get(seasons.FIELD) or [])
             and (not found.identifier or own[0].identifier in ("", found.identifier))
         )  # fmt: skip
         found.others = [item for item in same if item not in own][:3]
+
+
+def _series(source_id: str) -> str:
+    """The number of a whole series, from that of one of its seasons."""
+    return source_id.partition("@")[0]
 
 
 def find_anywhere(user, shelves, candidates) -> None:
@@ -148,6 +164,9 @@ def _found_as(found) -> Q:
     asked = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
     if found.platforms:
         asked |= Q(source=found.source, source_id__startswith=f"{found.source_id}@")
+    if found.source_id and (found.show or found.data.get(seasons.FIELD)):
+        whole = _series(found.source_id)
+        asked |= Q(source=found.source) & (Q(source_id=whole) | Q(source_id__startswith=f"{whole}@"))
     if found.identifier:
         asked |= Q(identifier=found.identifier)
     return asked
@@ -158,6 +177,9 @@ def _is(item, found) -> bool:
         return True
     if not found.source_id or item.source != found.source:
         return False
+    wanted = found.data.get(seasons.FIELD)
+    if (found.show or wanted) and _series(item.source_id) == _series(found.source_id):
+        return found.show or set(wanted) <= set(seasons.read(item.data))
     return item.source_id == found.source_id or (
         bool(found.platforms) and item.source_id.startswith(f"{found.source_id}@")
     )
@@ -168,8 +190,10 @@ def _is(item, found) -> bool:
 
 def count_one_more(item) -> None:
     """One more copy that is just like it."""
+    if item.box_id:
+        return  # it goes with its box
     # Counted by the database, so that two people adding one at the same time make two.
-    Item.objects.filter(pk=item.pk, copies__lt=MOST).update(copies=F("copies") + 1)
+    Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lt=MOST).update(copies=F("copies") + 1)
     item.refresh_from_db(fields=["copies"])
 
 
@@ -191,27 +215,43 @@ def start_like(item, other, *, by) -> None:
 
 
 @transaction.atomic
-def set_apart(item, *, by) -> Item | None:
-    """Takes one copy out of a count, as a thing of its own that can then differ. It takes its share of the
+def set_apart(item, *, by, count: int = 1) -> Item | None:
+    """Takes one copy, or more, out of a count, as a thing of its own that can then differ. It takes its share of the
     price and of what they are worth."""
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
-    if item.copies < 2:
+    if not 0 < count < item.copies or item.box_id:
         return None
-    apart = Item(collection=item.collection, added_by=by)
-    kept = {"id", "collection", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
-    for field in Item._meta.concrete_fields:
-        if field.name not in kept:
-            setattr(apart, field.attname, getattr(item, field.attname))
+    from hoardstuff.files import keeping as files
+
+    apart = _twin(item, by=by)
+    apart.copies = count
     for name in ("price", "value"):
         if (whole := getattr(item, name)) is not None:
-            share = (whole / item.copies).quantize(Decimal("0.01"))
+            share = (whole * count / item.copies).quantize(Decimal("0.01"))
             setattr(apart, name, share)
             setattr(item, name, whole - share)
-    item.copies -= 1
+    item.copies -= count
     item.save()
     apart.save()
     copy_cover(apart, item)
+    files.copy_all(apart, item)  # the receipt was for all of them
+    for thing in item.contents.all():
+        inside = _twin(thing, by=by)
+        inside.box = apart
+        inside.save()
+        copy_cover(inside, thing)
+        files.copy_all(inside, thing)
     return apart
+
+
+def _twin(item, *, by) -> Item:
+    """One copy with everything that is noted about it, not saved yet."""
+    twin = Item(collection=item.collection, added_by=by)
+    kept = {"id", "collection", "box", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
+    for field in Item._meta.concrete_fields:
+        if field.name not in kept:
+            setattr(twin, field.attname, getattr(item, field.attname))
+    return twin
 
 
 def copy_cover(item, other) -> None:

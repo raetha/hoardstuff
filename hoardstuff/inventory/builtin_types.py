@@ -2,9 +2,12 @@
 
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
-The List view shows those with `column`: see columns.py."""
+The List view shows those with `column`: see columns.py. One with `spans` holds the seasons of a series: see
+seasons.py."""
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
+
+GRADERS = ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
 
 
 def text(key, label, **more):
@@ -62,6 +65,14 @@ BUILTIN_TYPES = [
         "fields": [
             choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True, column=True),
             text("edition", "Edition"),
+            several(
+                "seasons",
+                "Seasons in it",
+                spans=True,
+                column="Seasons",
+                hint="For a series, such as 1-3, 5. Specials are 0.",
+            ),
+            number("season_count", "Seasons in all", work=True, hint="How many the series has so far."),
             number("runtime", "Running time", unit="min", column=True),
             several("cast", "Cast", work=True),
             several("genre", "Genre", work=True, column=True),
@@ -132,6 +143,134 @@ BUILTIN_TYPES = [
             number("max_players", "Most players"),
             text("age_rating", "Age rating"),
             long("summary", "Summary", work=True),
+        ],
+    },
+    {
+        "slug": "lego",
+        "name": "LEGO sets",
+        "noun": "set",
+        "maker_label": "Theme",
+        "shape": "box",
+        "lookup": "lego",
+        "signable": True,
+        "fields": [
+            text("set_number", "Set number", column=True),
+            choice(
+                "state", "What you have", ["Sealed", "Complete", "No box", "Parts missing"], filter=True, column=True
+            ),
+            choice("built", "Built", ["Built", "In pieces"], column=True),
+            number("pieces", "Pieces", column=True),
+            number("minifigs", "Minifigures", column=True),
+            text("subtheme", "Subtheme"),
+            number("min_age", "Age from", unit="years"),
+        ],
+    },
+    {
+        # Who made a card is its game, so that the printings of one card are editions of it. The set is its series.
+        "slug": "card-games",
+        "name": "Collectible card games",
+        "noun": "card",
+        "maker_label": "Game",
+        "shape": "card",
+        "lookup": "cards",
+        "signable": True,
+        "fields": [
+            choice("finish", "Finish", ["Regular", "Foil", "Reverse holo", "Etched foil"], filter=True, column=True),
+            text("rarity", "Rarity", column=True),
+            text("edition", "Edition", hint="Such as 1st Edition or Unlimited."),
+            text("language", "Language"),
+            text("kind", "Kind of card", work=True, column="Kind"),
+            text("artist", "Artist"),
+            choice("graded_by", "Graded by", GRADERS),
+            text("grade", "Grade", column=True),
+            text("certificate_number", "Certificate number"),
+            long("rules", "What it does", work=True),
+        ],
+    },
+    {
+        "slug": "sports-cards",
+        "name": "Sports cards",
+        "noun": "sports card",
+        "maker_label": "Brand",
+        "shape": "card",
+        "lookup": "sportscards",
+        "signable": True,
+        "fields": [
+            choice(
+                "sport",
+                "Sport",
+                ["Baseball", "Basketball", "Football", "Hockey", "Soccer", "Racing", "Wrestling", "Other"],
+                filter=True,
+                column=True,
+            ),
+            text("team", "Team", column=True),
+            text("parallel", "Parallel or insert", hint="Such as Refractor."),
+            choice("rookie", "Rookie card", ["Yes", "No"]),
+            text("print_run", "Numbered", hint="Such as 17/99."),
+            choice("graded_by", "Graded by", GRADERS),
+            text("grade", "Grade", column=True),
+            text("certificate_number", "Certificate number"),
+        ],
+    },
+    {
+        "slug": "coins",
+        "name": "Coins & banknotes",
+        "noun": "coin",
+        "maker_label": "Country",
+        "shape": "card",
+        "lookup": "coins",
+        "signable": False,
+        "fields": [
+            choice("kind", "Kind", ["Coin", "Banknote", "Token", "Medal"], filter=True, column=True),
+            text("face_value", "Face value", column=True),
+            text("mint_mark", "Mint mark"),
+            text("catalogue_number", "Catalogue number", hint="Such as KM# 110 or Pick 35.", column=True),
+            text("numista", "Numista number", hint="Such as N# 1234, from numista.com."),
+            choice(
+                "grade",
+                "Grade",
+                [
+                    "Good",
+                    "Very good",
+                    "Fine",
+                    "Very fine",
+                    "Extremely fine",
+                    "About uncirculated",
+                    "Uncirculated",
+                    "Proof",
+                ],
+                column=True,
+            ),
+            choice("graded_by", "Graded by", ["PCGS", "NGC", "ANACS", "ICG", "PMG", "Other"]),
+            text("certificate_number", "Certificate number"),
+            text("material", "Material"),
+            number("weight", "Weight", unit="g"),
+            number("diameter", "Diameter", unit="mm"),
+            number("mintage", "How many were made"),
+        ],
+    },
+    {
+        "slug": "stamps",
+        "name": "Stamps",
+        "noun": "stamp",
+        "maker_label": "Country",
+        "shape": "card",
+        "lookup": "stamps",
+        "signable": False,
+        "fields": [
+            choice(
+                "state",
+                "State",
+                ["Mint, never hinged", "Mint, hinged", "No gum", "Used", "On cover"],
+                filter=True,
+                column=True,
+            ),
+            choice("format", "Format", ["Single", "Pair or strip", "Block", "Sheet", "Booklet", "First day cover"]),
+            text("face_value", "Face value", column=True),
+            text("catalogue_number", "Catalogue number", hint="Such as Scott 120 or Michel 45.", column=True),
+            text("colour", "Colour"),
+            text("perforation", "Perforation"),
+            text("watermark", "Watermark"),
         ],
     },
 ]

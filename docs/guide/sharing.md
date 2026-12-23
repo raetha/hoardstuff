@@ -31,7 +31,7 @@ You can also change the collection's settings, share it and delete it.
 
 ## Who sees what you paid
 
-Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, what it is worth, when and where it was bought, and its notes. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
+Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, what it is worth, when and where it was bought, its notes, and [files](collections.md#keep-the-receipt-the-rules-and-other-files) such as the receipt that nobody chose to show. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
 
 For things that belong to all of you, that is everyone who can add to the collection. A [field of your own](types.md) can be private in the same way.
 
@@ -43,6 +43,6 @@ Only its owner can move a thing to another collection, because that can take it 
 
 ## Public links
 
-**Make a public link** gives you an address that anyone can open. They see titles, makers, covers and the type's details. They don't see [where things are](places.md), whose they are, what you paid, notes, barcodes or your own fields. [This is what a visitor sees](https://raetha.github.io/hoardstuff/demo/shared/film-night/).
+**Make a public link** gives you an address that anyone can open. They see titles, makers, covers and the type's details. They don't see [where things are](places.md), whose they are, what you paid, notes, files, barcodes or your own fields. [This is what a visitor sees](https://raetha.github.io/hoardstuff/demo/shared/film-night/).
 
 **Stop the link** ends it for good: the next one has a different address. Whoever runs the server can stop all of them at once in [Server settings](settings.md).

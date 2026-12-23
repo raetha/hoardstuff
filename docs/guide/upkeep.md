@@ -2,7 +2,7 @@
 
 ## Back it up
 
-Everything is in the `data` folder next to your Compose file: the SQLite database, the covers, the secret key, and the https certificate if HoardStuff has one. Stop the container before copying it, so that the copy is whole:
+Everything is in the `data` folder next to your Compose file: the SQLite database, the pictures, the receipts and other files people added, the secret key, and the https certificate if HoardStuff has one. Stop the container before copying it, so that the copy is whole:
 
 ```sh
 docker compose stop
@@ -10,11 +10,13 @@ cp -a data "data-$(date +%F)"
 docker compose start
 ```
 
+Pictures, receipts and other files are in `data/media`. They never change once they are there, so a tool that only copies what is new, such as restic, Borg or `rsync`, keeps backups small.
+
 To restore, stop the container, put the copied folder back, and start it.
 
 ### PostgreSQL or MariaDB
 
-Back up the database as well as the `data` folder. With the [ready setups](install.md#use-another-database), while everything runs:
+Back up the database as well as the `data` folder. Do the database first, so that every file it knows of is in the folder. With the [ready setups](install.md#use-another-database), while everything runs:
 
 ```sh
 # PostgreSQL
@@ -38,7 +40,7 @@ A new major version of PostgreSQL, such as 19 after 18, can't read the old one's
 
 ## Move to another database
 
-Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
+Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures, receipts and other files stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
 
 It isn't needed for speed at home. SQLite was the quickest in our tests, also with 10,000 things in one household. Move when many people use the server at once.
 

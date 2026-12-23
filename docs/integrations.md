@@ -27,7 +27,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
+| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280). How it marks what is in a box set is a guess that no real file has confirmed |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
 | **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
@@ -71,16 +71,40 @@ What each service allows, read in its own terms on 2026-12-23. None has been ask
 | **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
 | **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |
 
+## LEGO sets
+
+| Service | Used for | What it allows |
+| --- | --- | --- |
+| **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
+| **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| BrickLink | | Not checked |
+
+## Card games
+
+| Service | Used for | What it allows |
+| --- | --- | --- |
+| **Scryfall** | Magic | [Free](https://scryfall.com/docs/api), but nobody may have to pay to see its data. Two searches a second. Has daily prices |
+| **TCGdex** | Pokémon | [Free](https://tcgdex.dev/faq), its database is open source. Nothing said about commercial use. Has prices |
+| **YGOPRODeck** | Yu-Gi-Oh! | [Free](https://ygoprodeck.com/api-guide/), 20 requests a second. Pictures have to be kept here. Nothing said about commercial use. Has prices |
+| OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
+| Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
+
+## Sports cards, coins and stamps
+
+None of these fits an app that keeps details and shows them to others.
+
+| Service | What it allows |
+| --- | --- |
+| **Numista** (coins) | [Its licence](https://en.numista.com/api/license.php) forbids storing its details, except in one person's private project that isn't shared. We only take prices, for whoever has a key |
+| **CardSight AI** (sports cards) | [Only a short cache](https://cardsight.ai/terms), and terms with every user. 750 requests a month are free |
+| **SportsCardsPro** (sports cards) | [A paid subscription](https://sportscardspro.com/api-documentation), and a commercial licence for use in an app |
+| **Colnect** (coins, stamps) | Approves each application. Its terms aren't checked |
+| Trading Card Database, Beckett, CollX, StampWorld | Not checked |
+
 ## Types we don't have yet
 
 | Type | Services | What we know |
 | --- | --- | --- |
-| **Lego kits** | Brickset, Rebrickable, BrickLink | [Brickset](https://brickset.com/article/52664/api-version-3-documentation) and [Rebrickable](https://rebrickable.com/api/v3/docs/) both let an account's sets be read and changed, with a key |
-| **Coins and banknotes** | Numista | Its API has let people [read and change their collection](https://pl.numista.com/forum/topic118560.html) since 2022 |
-| **Stamps** | Colnect, StampWorld | Not checked |
-| **Magic: The Gathering** | Scryfall for details; Moxfield, Archidekt, ManaBox for collections | [Scryfall](https://scryfall.com/docs/api) documents an API. The others not checked |
-| **Pokémon and other card games** | Pokémon TCG API, TCGplayer | Not checked |
-| **Baseball and other sports cards** | Trading Card Database, SportsCardsPro, CollX, Beckett | [SportsCardsPro](https://sportscardspro.com/api-documentation) documents an API and CSV downloads. The others not checked |
 | **Comics** | Comic Vine, League of Comic Geeks, CLZ Comics | Not checked |
 
 ## Anything else
@@ -111,7 +135,8 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
-- **Not yet:** series and seasons. Films only.
+- **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
+- **Not yet:** series and seasons. Films only. HoardStuff knows which seasons a set has, so a set could be marked as watched when all its seasons are. Trakt says which episodes someone saw with `extended=progress`; Simkl with `extended=full` and `include_all_episodes`, under `tv_shows` in its activities. How many episodes a season has must come from there too, and how Trakt says that hasn't been checked with a real account.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Order to build in
