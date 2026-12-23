@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.forms import YEARS, _read_picture
 from hoardstuff.inventory.models import CollectionType
+from hoardstuff.inventory.wording import said
 from hoardstuff.lists.forms import ListForm
 
 from .models import Wish, WishLink, WishList
@@ -75,6 +76,7 @@ class WishForm(forms.ModelForm):
         if self.instance.type and self.instance.type not in kinds:
             kinds.append(self.instance.type)
         self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
+        self.fields["type"].label_from_instance = lambda kind: said(kind.name)
         self.fields["type"].empty_label = _("Something else")
         self.fields["count"] = forms.IntegerField(label=_("How many"), min_value=1, max_value=Wish.MOST, initial=1)
         self.fields["year"] = forms.IntegerField(label=_("Year"), required=False, **YEARS)

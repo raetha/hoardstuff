@@ -201,7 +201,7 @@ class MetronCollection(Plugin):
 
     Metron can't be told to forget a read or change how many copies there are, so neither is tried."""
 
-    key, name, kinds = "metron-collection", "Metron collection", ("comics",)
+    key, name, kinds = "metron-collection", gettext_lazy("Metron collection"), ("comics",)
     about = gettext_lazy("Keeps your comics, the days you read them and your ratings the same here and there.")
     key_help = gettext_lazy(
         "An API token, which you make on your account page at Metron. It has no other way to sign in yet."

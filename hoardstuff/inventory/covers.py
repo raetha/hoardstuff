@@ -44,7 +44,7 @@ def download(url: str) -> bytes:
     agent = f"HoardStuff/{VERSION} (+https://github.com/raetha/hoardstuff)"
     for _hop in range(5):
         if not _public_address(url):
-            raise BadPicture(f"not a public https address: {urlsplit(url).hostname}")
+            raise BadPicture(_("not a public https address: %(host)s") % {"host": urlsplit(url).hostname})
         with requests.get(
             url, headers={"User-Agent": agent}, timeout=(5, 15), stream=True, allow_redirects=False
         ) as answer:
@@ -54,7 +54,9 @@ def download(url: str) -> bytes:
                 url = url.replace("http://", "https://", 1)
                 continue
             if answer.status_code != 200:
-                raise BadPicture(f"{urlsplit(url).hostname} answered {answer.status_code}")
+                raise BadPicture(
+                    _("%(host)s answered %(code)s") % {"host": urlsplit(url).hostname, "code": answer.status_code}
+                )
             body = bytearray()
             for chunk in answer.iter_content(65536):
                 body += chunk

@@ -36,7 +36,7 @@ class Option:
 OPTIONS = {
     option.key: option
     for option in (
-        Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
+        Option("site_name", _("Name of this server"), _("Shown at the top of every page."), "HoardStuff"),
         Option(
             "language",
             _("Language"),
@@ -61,139 +61,161 @@ OPTIONS = {
             kind="choice",
             choices=clock.HOURS,
         ),
-        Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
+        Option("currency", _("Currency symbol"), _("Shown before what you paid for something."), "$"),
         Option(
             "currency_code",
-            "Currency code",
-            "Three letters, such as USD or EUR. Market prices are converted to it. "
-            "Leave it empty for $, €, £ and ¥, which stand for USD, EUR, GBP and JPY then.",
+            _("Currency code"),
+            _(
+                "Three letters, such as USD or EUR. Market prices are converted to it. "
+                "Leave it empty for $, €, £ and ¥, which stand for USD, EUR, GBP and JPY then."
+            ),
         ),
         Option(
             "open_signup",
-            "Let anyone who can open this page create an account",
-            "Leave this off for a home server and add people yourself.",
+            _("Let anyone who can open this page create an account"),
+            _("Leave this off for a home server and add people yourself."),
             kind="switch",
         ),
         Option(
             "public_links",
-            "Let people make a public link to a collection",
-            "Anyone with such a link can look without an account. Turning this off stops every link at once.",
+            _("Let people make a public link to a collection"),
+            _("Anyone with such a link can look without an account. Turning this off stops every link at once."),
             "true",
             kind="switch",
         ),
         Option(
             "require_two_step",
-            "Who has to use two-step sign-in",
-            "Whoever has to and doesn't yet is asked to add an authenticator app or a passkey before going on.",
+            _("Who has to use two-step sign-in"),
+            _("Whoever has to and doesn't yet is asked to add an authenticator app or a passkey before going on."),
             "nobody",
             kind="choice",
             choices=(
-                ("nobody", "Nobody: it is up to each person"),
-                ("admins", "Everyone who runs this server"),
-                ("everyone", "Everyone"),
+                ("nobody", _("Nobody: it is up to each person")),
+                ("admins", _("Everyone who runs this server")),
+                ("everyone", _("Everyone")),
             ),
         ),
         Option(
             "files_mb",
-            "Room for each person's files, in MB",
-            "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
-            "With 0, nobody can add any.",
+            _("Room for each person's files, in MB"),
+            _(
+                "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
+                "With 0, nobody can add any."
+            ),
             "1000",
         ),
         Option(
             "amazon_site",
-            "Amazon site",
-            "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
-            "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out.",
+            _("Amazon site"),
+            _(
+                "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
+                "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out."
+            ),
             "www.amazon.com",
         ),
         Option(
             "tmdb_key",
-            "TMDB key",
-            "Posters, cast and running times for films and TV. Free for personal use. "
-            "Without it, films come from Wikidata, which has no posters.",
+            _("TMDB key"),
+            _(
+                "Posters, cast and running times for films and TV. Free for personal use. "
+                "Without it, films come from Wikidata, which has no posters."
+            ),
             kind="secret",
             group="lookup",
             link="https://www.themoviedb.org/settings/api",
         ),
         Option(
             "bgg_token",
-            "BoardGameGeek token",
-            "Box art, player counts and complexity. BoardGameGeek has to approve your application first. "
-            "Without it, board games come from Wikidata, which has no box art.",
+            _("BoardGameGeek token"),
+            _(
+                "Box art, player counts and complexity. BoardGameGeek has to approve your application first. "
+                "Without it, board games come from Wikidata, which has no box art."
+            ),
             kind="secret",
             group="lookup",
             link="https://boardgamegeek.com/applications",
         ),
         Option(
             "igdb_client_id",
-            "IGDB client ID",
-            "Box art, platforms and more for video games. Register an application at Twitch, which owns IGDB, "
-            "and copy its client ID and a client secret. Free for personal use. "
-            "Without them, video games come from Wikidata, which has no box art.",
+            _("IGDB client ID"),
+            _(
+                "Box art, platforms and more for video games. Register an application at Twitch, which owns IGDB, "
+                "and copy its client ID and a client secret. Free for personal use. "
+                "Without them, video games come from Wikidata, which has no box art."
+            ),
             group="lookup",
             link="https://dev.twitch.tv/console/apps",
         ),
         Option(
             "igdb_client_secret",
-            "IGDB client secret",
-            "Made on the same page, with New Secret.",
+            _("IGDB client secret"),
+            _("Made on the same page, with New Secret."),
             kind="secret",
             group="lookup",
         ),
         Option(
             "metron_token",
-            "Metron token",
-            "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
-            "Without it, comics come from the Grand Comics Database, without covers and only a few an hour.",
+            _("Metron token"),
+            _(
+                "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
+                "Without it, comics come from the Grand Comics Database, without covers and only a few an hour."
+            ),
             kind="secret",
             group="lookup",
             link="https://metron.cloud/accounts/tokens/",
         ),
         Option(
             "brickset_key",
-            "Brickset key",
-            "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
-            "Without it, sets come from Rebrickable.",
+            _("Brickset key"),
+            _(
+                "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
+                "Without it, sets come from Rebrickable."
+            ),
             kind="secret",
             group="lookup",
             link="https://brickset.com/tools/webservices/requestkey",
         ),
         Option(
             "google_books_key",
-            "Google Books key",
-            "A second place to look when Open Library doesn't know a book. Works without a key, but is often busy.",
+            _("Google Books key"),
+            _("A second place to look when Open Library doesn't know a book. Works without a key, but is often busy."),
             kind="secret",
             group="lookup",
             link="https://developers.google.com/books/docs/v1/using#APIKey",
         ),
         Option(
             "refresh_days",
-            "Look for newer details every so many days",
-            "Each thing's source is asked again after this long. What someone filled in or changed "
-            "themselves stays. 0 turns it off.",
+            _("Look for newer details every so many days"),
+            _(
+                "Each thing's source is asked again after this long. What someone filled in or changed "
+                "themselves stays. 0 turns it off."
+            ),
             "30",
             group="lookup",
         ),
         Option(
             "price_days",
-            "Look for newer market prices every so many days",
-            "For types that have a source of prices. A value someone filled in themselves stays. 0 turns it off.",
+            _("Look for newer market prices every so many days"),
+            _("For types that have a source of prices. A value someone filled in themselves stays. 0 turns it off."),
             "7",
             group="lookup",
         ),
         Option(
             "lookup_contact",
-            "Contact address for lookups",
-            "Open Library and MusicBrainz ask apps to say who runs them, and Open Library then allows more "
-            "requests. Sent with every lookup, so leave it empty if you'd rather not.",
+            _("Contact address for lookups"),
+            _(
+                "Open Library and MusicBrainz ask apps to say who runs them, and Open Library then allows more "
+                "requests. Sent with every lookup, so leave it empty if you'd rather not."
+            ),
             group="lookup",
         ),
         Option(
             "site_colors",
-            "Give everyone the colours below",
-            "People then can't pick a theme. They still choose between light and dark, "
-            "and can switch to high contrast.",
+            _("Give everyone the colours below"),
+            _(
+                "People then can't pick a theme. They still choose between light and dark, "
+                "and can switch to high contrast."
+            ),
             kind="switch",
             group="look",
         ),
@@ -204,84 +226,99 @@ OPTIONS = {
                 ("dark", ("#1f1428", "#cdf04a", "#17101e")),
             )
             for part, label, default in zip(
-                ("bar", "buttons", "background"), ("Top bar", "Buttons and marks", "Background"), defaults, strict=True
+                ("bar", "buttons", "background"),
+                (_("Top bar"), _("Buttons and marks"), _("Background")),
+                defaults,
+                strict=True,
             )
         ),
         # The names of the uploaded files.
-        Option("light_logo", "Logo on light pages", kind="file", group="look"),
-        Option("dark_logo", "Logo on dark pages", kind="file", group="look"),
-        Option("sso_name", "What people call it", "On the button: “Sign in with Authentik”.", "Authentik", group="sso"),
+        Option("light_logo", _("Logo on light pages"), kind="file", group="look"),
+        Option("dark_logo", _("Logo on dark pages"), kind="file", group="look"),
         Option(
-            "sso_issuer",
-            "Its address for HoardStuff",
-            "It calls this the issuer. In Authentik it is “OpenID Configuration Issuer” on the provider's page, "
-            "such as https://auth.example.org/application/o/hoardstuff/.",
+            "sso_name",
+            _("What people call it"),
+            _("On the button: “Sign in with Authentik”."),
+            "Authentik",
             group="sso",
         ),
-        Option("sso_client_id", "Client ID", group="sso"),
-        Option("sso_client_secret", "Client secret", kind="secret", group="sso"),
+        Option(
+            "sso_issuer",
+            _("Its address for HoardStuff"),
+            _(
+                "It calls this the issuer. In Authentik it is “OpenID Configuration Issuer” on the provider's page, "
+                "such as https://auth.example.org/application/o/hoardstuff/."
+            ),
+            group="sso",
+        ),
+        Option("sso_client_id", _("Client ID"), group="sso"),
+        Option("sso_client_secret", _("Client secret"), kind="secret", group="sso"),
         Option(
             "sso_new_accounts",
-            "Let people who sign in there make an account here",
-            "Without this, you add people yourself, and they link their account there.",
+            _("Let people who sign in there make an account here"),
+            _("Without this, you add people yourself, and they link their account there."),
             kind="switch",
             group="sso",
         ),
         Option(
             "sso_both_steps",
-            "Leave the second step to it",
-            "People with two-step sign-in here then don't get asked for it when they come from there. "
-            "Turn this on only if it asks for a second step itself.",
+            _("Leave the second step to it"),
+            _(
+                "People with two-step sign-in here then don't get asked for it when they come from there. "
+                "Turn this on only if it asks for a second step itself."
+            ),
             kind="switch",
             group="sso",
         ),
-        Option("google_client_id", "Google client ID", group="google"),
-        Option("google_client_secret", "Google client secret", kind="secret", group="google"),
+        Option("google_client_id", _("Google client ID"), group="google"),
+        Option("google_client_secret", _("Google client secret"), kind="secret", group="google"),
         Option(
             "url",
-            "Address people open",
-            "With https:// in front once https works. Let's Encrypt gives a certificate for this name.",
+            _("Address people open"),
+            _("With https:// in front once https works. Let's Encrypt gives a certificate for this name."),
             group="https",
         ),
         Option(
             "lets_encrypt",
-            "Get certificates from Let's Encrypt",
+            _("Get certificates from Let's Encrypt"),
             kind="switch",
             group="https",
         ),
         Option(
             "https_only",
-            "Send people who come over http to the https address",
-            "Signing in over http sends passwords in the open. The server itself can always use http://localhost.",
+            _("Send people who come over http to the https address"),
+            _("Signing in over http sends passwords in the open. The server itself can always use http://localhost."),
             kind="switch",
             group="https",
         ),
         Option(
             "trusted_proxies",
-            "Proxies to trust",
-            "IP addresses or ranges, with spaces between them. HoardStuff believes what these say about who a "
-            "request is from. Don't include addresses that people use themselves, or they can pretend to be anyone.",
+            _("Proxies to trust"),
+            _(
+                "IP addresses or ranges, with spaces between them. HoardStuff believes what these say about who a "
+                "request is from. Don't include addresses that people use themselves, or they can pretend to be anyone."
+            ),
             group="https",
         ),
         Option(
             "log_requests",
-            "Write every request to the container's log",
-            "With the address it came from, the person and the page. Signing in is always written there.",
+            _("Write every request to the container's log"),
+            _("With the address it came from, the person and the page. Signing in is always written there."),
             kind="switch",
             group="https",
         ),
         Option(
             "backup_every",
-            "Make a backup",
+            _("Make a backup"),
             default="day",
             kind="choice",
             group="backups",
-            choices=(("day", "Every day"), ("week", "Every week"), ("never", "Never by itself")),
+            choices=(("day", _("Every day")), ("week", _("Every week")), ("never", _("Never by itself"))),
         ),
         Option(
             "backup_hour",
-            "At",
-            "If the server is off at that time, the backup is made once it is on again.",
+            _("At"),
+            _("If the server is off at that time, the backup is made once it is on again."),
             "3",
             kind="choice",
             group="backups",
@@ -289,47 +326,47 @@ OPTIONS = {
         ),
         Option(
             "backup_keep",
-            "How many to keep",
-            "The oldest goes when there is a new one.",
+            _("How many to keep"),
+            _("The oldest goes when there is a new one."),
             "7",
             group="backups",
         ),
         Option(
             "mail_host",
-            "Mail server",
-            "Its name, such as smtp.example.org. Your provider's help pages have it.",
+            _("Mail server"),
+            _("Its name, such as smtp.example.org. Your provider's help pages have it."),
             group="mail",
         ),
         Option(
             "mail_security",
-            "Encryption",
+            _("Encryption"),
             default="starttls",
             kind="choice",
             group="mail",
             choices=(
-                ("starttls", "STARTTLS, usually port 587"),
-                ("tls", "TLS, usually port 465"),
-                ("none", "None, only for a mail server of your own"),
+                ("starttls", _("STARTTLS, usually port 587")),
+                ("tls", _("TLS, usually port 465")),
+                ("none", _("None, only for a mail server of your own")),
             ),
         ),
-        Option("mail_port", "Port", default="587", group="mail"),
+        Option("mail_port", _("Port"), default="587", group="mail"),
         Option(
             "mail_user",
-            "Username",
-            "Often your whole email address. Leave it empty if the server doesn't ask.",
+            _("Username"),
+            _("Often your whole email address. Leave it empty if the server doesn't ask."),
             group="mail",
         ),
         Option(
             "mail_password",
-            "Password",
-            "If that account has two-step sign-in, your provider probably wants an app password.",
+            _("Password"),
+            _("If that account has two-step sign-in, your provider probably wants an app password."),
             kind="secret",
             group="mail",
         ),
         Option(
             "mail_from",
-            "Send from",
-            "The address people see. It usually has to be one of that account's own.",
+            _("Send from"),
+            _("The address people see. It usually has to be one of that account's own."),
             group="mail",
         ),
     )

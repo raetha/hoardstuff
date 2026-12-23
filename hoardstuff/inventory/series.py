@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.lookup.series import plain_title
@@ -82,7 +83,7 @@ class Layout:
 
         def close():
             if len(run) > together:
-                blank = Item(collection=shelf, title=f"{len(run)} missing")
+                blank = Item(collection=shelf, title=_("%(total)s missing") % {"total": len(run)})
                 found.append(Gap(replace(looks.of(blank), width=38), blank.title, len(run)))
             else:
                 found.extend(

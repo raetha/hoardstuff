@@ -17,14 +17,14 @@ class LoginForm(AuthenticationForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["username"].label = "Username or email address"
+        self.fields["username"].label = _("Username or email address")
 
     def clean(self):
         username = self.cleaned_data.get("username", "")
         if "@" in username and (person := addresses.find(username)):
             username = self.cleaned_data["username"] = person.username
         if not guesses.may_sign_in(self.request, username):
-            raise forms.ValidationError("Too many wrong passwords. Try again in 15 minutes.")
+            raise forms.ValidationError(_("Too many wrong passwords. Try again in 15 minutes."))
         cleaned = super().clean()
         guesses.signed_in(self.request, username)
         return cleaned
@@ -32,7 +32,7 @@ class LoginForm(AuthenticationForm):
 
 class ForgotForm(forms.Form):
     who = forms.CharField(
-        label="Username or email address",
+        label=_("Username or email address"),
         max_length=254,
         widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "username", "spellcheck": "false"}),
     )
@@ -40,7 +40,7 @@ class ForgotForm(forms.Form):
 
 class AddressForm(forms.Form):
     address = forms.EmailField(
-        label="Email address", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"})
+        label=_("Email address"), max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"})
     )
 
     def clean_address(self):
@@ -49,18 +49,18 @@ class AddressForm(forms.Form):
 
 class PersonForm(forms.ModelForm):
     address = forms.EmailField(
-        label="Email address (optional)",
+        label=_("Email address (optional)"),
         max_length=254,
         required=False,
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
-        help_text="For getting back in without a password.",
+        help_text=_("For getting back in without a password."),
     )
 
     class Meta:
         model = User
         fields = ["name", "username"]
-        labels = {"name": "Name", "username": "Username"}
-        help_texts = {"username": "For signing in. Letters, digits and @ . + - _ only."}
+        labels = {"name": _("Name"), "username": _("Username")}
+        help_texts = {"username": _("For signing in. Letters, digits and @ . + - _ only.")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -71,7 +71,7 @@ class PersonForm(forms.ModelForm):
     def clean_username(self):
         username = self.cleaned_data["username"].lower()
         if User.objects.filter(username=username).exclude(pk=self.instance.pk).exists():
-            raise forms.ValidationError("Someone already has that username.")
+            raise forms.ValidationError(_("Someone already has that username."))
         return username
 
     def save(self, commit=True):
@@ -85,7 +85,7 @@ class NewAccountForm(PersonForm):
 
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="At least 8 characters.",
+        help_text=_("At least 8 characters."),
         strip=False,
     )
 
@@ -106,7 +106,7 @@ class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ["name", "language", "theme", "mode", "time_zone", "hours"]
-        labels = {"name": "Name"}
+        labels = {"name": _("Name")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

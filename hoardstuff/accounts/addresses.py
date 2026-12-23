@@ -10,6 +10,7 @@ from datetime import timedelta
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.functional import lazy
 from django.utils.http import base36_to_int, urlsafe_base64_encode
 
 from hoardstuff import clock, languages, mail
@@ -126,18 +127,20 @@ def recover(given: str, address: str) -> None:
         mail.send(user.email, "forgot", person=user, link=_password_link(user, RESET))
 
 
-def tell(request, user, what: str, to: str | None = None) -> None:
-    """Lets someone know that how they sign in was changed, in case it wasn't them."""
+def tell(request, user, what: str, to: str | None = None, **values) -> None:
+    """Lets someone know that how they sign in was changed, in case it wasn't them. *what* is from gettext_lazy, with
+    the *values* that go in it, since the email is in their language and not that of whoever is here."""
     to = to or user.email
     if to and mail.ready():
+        browser = request.META.get("HTTP_USER_AGENT", "")
         mail.later(
             mail.send,
             to,
             "changed",
             person=user,
-            what=what,
-            when=clock.moment(timezone.now(), user),
+            what=lazy(lambda: str(what) % values if values else str(what), str)(),
+            when=lazy(clock.moment, str)(timezone.now(), user),
             by=None if request.user == user or not request.user.is_authenticated else str(request.user),
-            device=devices.describe(request.META.get("HTTP_USER_AGENT", "")),
+            device=lazy(devices.describe, str)(browser),
             address=request.META.get("REMOTE_ADDR", ""),
         )

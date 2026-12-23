@@ -18,11 +18,21 @@ from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 
 DATABASE = "hoardstuff.db"
 ABOUT = "backup.json"
 NAME = re.compile(r"hoardstuff-\d{4}-\d\d-\d\d-\d{6}")
 CHUNK = 256 * 1024
+
+
+# Why a backup was made, as its own file says it, and as people read it. A new reason goes in here too.
+REASONS = {
+    "by the schedule": gettext_lazy("Made by the schedule."),
+    "when asked": gettext_lazy("Made when asked."),
+    "before an update": gettext_lazy("Made before an update."),
+    "before putting another back": gettext_lazy("Made before putting another back."),
+}
 
 
 class Failed(Exception):
@@ -46,6 +56,10 @@ class Backup:
     @property
     def name(self) -> str:
         return self.path.name
+
+    @property
+    def reason(self) -> str:
+        return REASONS.get(self.why, "")
 
 
 def read(path: Path) -> Backup | None:

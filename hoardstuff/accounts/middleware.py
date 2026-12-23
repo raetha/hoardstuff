@@ -3,6 +3,7 @@ from django.contrib.auth import logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from . import devices, two_step
 from .models import User
@@ -79,5 +80,5 @@ class BodyLimitMiddleware:
         except ValueError:
             length = 0  # Django then reads nothing
         if length > (self.KNOWN if request.user.is_authenticated else self.STRANGER):
-            return HttpResponse("That is more than HoardStuff takes at once.", status=413, content_type="text/plain")
+            return HttpResponse(_("That is more than HoardStuff takes at once."), status=413, content_type="text/plain")
         return self.get_response(request)

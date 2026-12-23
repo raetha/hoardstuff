@@ -2,6 +2,7 @@ import hashlib
 
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class CaseInsensitiveUserManager(UserManager):
@@ -22,16 +23,16 @@ class User(AbstractUser):
         HOARDSTUFF = "hoardstuff", "HoardStuff"
         LIBRARY = "library", "Library"
         HARBOUR = "harbour", "Harbour"
-        CONTRAST = "contrast", "High contrast"
+        CONTRAST = "contrast", _("High contrast")
 
     class Mode(models.TextChoices):
-        AUTO = "auto", "Same as my device"
-        LIGHT = "light", "Light"
-        DARK = "dark", "Dark"
+        AUTO = "auto", _("Same as my device")
+        LIGHT = "light", _("Light")
+        DARK = "dark", _("Dark")
 
     first_name = None
     last_name = None
-    name = models.CharField("name", max_length=80, help_text="What other people on this server see.")
+    name = models.CharField(_("name"), max_length=80, help_text=_("What other people on this server see."))
     theme = models.CharField(max_length=12, choices=Theme, default=Theme.HOARDSTUFF)
     mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
     # Empty is the server's. languages.of says what someone sees.

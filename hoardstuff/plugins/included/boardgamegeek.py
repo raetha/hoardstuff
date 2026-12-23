@@ -81,7 +81,7 @@ class BoardGameGeek(Plugin):
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
         if not cls.ready():
-            raise SourceError(f"{cls.name} needs a token.")
+            raise SourceError(_("%(name)s needs a token.") % {"name": cls.name})
         game = cls._get("thing", id=source_id, stats=1).find("item")
         return cls._game(game) if game is not None else None
 

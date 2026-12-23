@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Sync {{ shelf.name }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed with name=shelf.name %}Sync {{ name }}{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
-  <div class="head"><h1>Sync {{ shelf.name }}</h1></div>
-  <p>Keep this collection in step with an account you have somewhere else. {% if shelf.shared_with or shelf.role != "owner" %}This is only for you: the others don't see it, and can link their own account.{% else %}Your other collections are left alone.{% endif %}</p>
+  <div class="head"><h1>{% blocktranslate trimmed with name=shelf.name %}Sync {{ name }}{% endblocktranslate %}</h1></div>
+  <p>{% translate "Keep this collection in step with an account you have somewhere else." %} {% if shelf.shared_with or shelf.role != "owner" %}{% translate "This is only for you: the others don't see it, and can link their own account." %}{% else %}{% translate "Your other collections are left alone." %}{% endif %}</p>
   {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend>{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
     {% if row.link %}
-    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}. {% if not row.synced %}This collection doesn't sync yet.{% elif row.link.synced_at %}Last synced {{ row.link.synced_at|moment }}.{% elif row.link.next_at %}The first sync starts within a minute.{% endif %} <a href="{% url 'linked' %}">Linked accounts</a></p>
+    <p>{% if row.link.name %}{% blocktranslate trimmed with name=row.link.name %}Linked as <strong>{{ name }}</strong>.{% endblocktranslate %}{% else %}{% translate "Linked." %}{% endif %} {% if not row.synced %}{% translate "This collection doesn't sync yet." %}{% elif row.link.synced_at %}{% blocktranslate trimmed with when=row.link.synced_at|moment %}Last synced {{ when }}.{% endblocktranslate %}{% elif row.link.next_at %}{% translate "The first sync starts within a minute." %}{% endif %} <a href="{% url 'linked' %}">{% translate "Linked accounts" %}</a></p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
     {% endif %}
     {% if not row.link or row.link.stopped %}{% include "_link.html" %}{% endif %}
     {% if row.link %}<form method="post" action="{% url 'sync_change' shelf.pk row.plugin.key %}" data-once>{% csrf_token %}
       {% for field in row.form %}{% include "_field.html" %}{% endfor %}
-      {% if not row.synced %}<p class="soft">The first time, what {{ row.plugin.name }} says counts where the two differ. After that, the latest change does.</p>{% endif %}
-      <div class="row">{% if not row.synced %}<button class="btn go">Start syncing</button>{% else %}{% if row.form.fields %}<button class="btn go">Save</button>{% endif %}{% if not row.link.stopped %}<button class="btn" name="now" value="1">Sync now</button>{% endif %}<button class="btn" name="stop" value="1">Stop syncing</button>{% endif %}</div></form>{% endif %}
-  </fieldset>{% empty %}<p>No service on this server fits this kind of collection.</p>{% endfor %}
+      {% if not row.synced %}<p class="soft">{% blocktranslate trimmed with name=row.plugin.name %}The first time, what {{ name }} says counts where the two differ. After that, the latest change does.{% endblocktranslate %}</p>{% endif %}
+      <div class="row">{% if not row.synced %}<button class="btn go">{% translate "Start syncing" %}</button>{% else %}{% if row.form.fields %}<button class="btn go">{% translate "Save" %}</button>{% endif %}{% if not row.link.stopped %}<button class="btn" name="now" value="1">{% translate "Sync now" %}</button>{% endif %}<button class="btn" name="stop" value="1">{% translate "Stop syncing" %}</button>{% endif %}</div></form>{% endif %}
+  </fieldset>{% empty %}<p>{% translate "No service on this server fits this kind of collection." %}</p>{% endfor %}
 </div>
 {% endblock %}

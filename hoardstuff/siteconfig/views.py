@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.access import admin_required
@@ -56,13 +57,13 @@ def option_rows(options: dict) -> list[dict]:
 @admin_required
 def edit(request):
     # The others have a page of their own.
-    shown = {"This server": "server", "Looking things up": "lookup"}
+    shown = {"server": _("This server"), "lookup": _("Looking things up")}
     if request.method == "POST":
-        for group in shown.values():
+        for group in shown:
             save_rows(request, group)
-        messages.success(request, "Settings saved.")
+        messages.success(request, _("Settings saved."))
         return redirect("settings")
-    return render(request, "settings.html", {"groups": [(name, rows(group)) for name, group in shown.items()]})
+    return render(request, "settings.html", {"groups": [(group, name, rows(group)) for group, name in shown.items()]})
 
 
 def _save_look(request) -> dict[str, str]:
@@ -101,7 +102,7 @@ def look(request):
     if request.method == "POST":
         wrong = _save_look(request)
         if not wrong:
-            messages.success(request, "Saved. This is how everyone sees it now.")
+            messages.success(request, _("Saved. This is how everyone sees it now."))
             return redirect("look")
     current = siteconfig.values()
     if wrong:

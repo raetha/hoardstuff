@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -250,7 +251,7 @@ def link(request):
             del request.session[NEWCOMER]
         elif _link(request, request.user, held):
             addresses.tell(
-                request, request.user, _("%(name)s was added to your ways to sign in.") % {"name": service.name}
+                request, request.user, gettext_lazy("%(name)s was added to your ways to sign in."), name=service.name
             )
             messages.success(request, _("You can sign in with %(name)s now.") % {"name": service.name})
         else:
@@ -268,7 +269,7 @@ def unlink(request, pk):
     else:
         identity.delete()
         addresses.tell(
-            request, request.user, _("“%(identity)s” was removed from your ways to sign in.") % {"identity": identity}
+            request, request.user, gettext_lazy("“%(name)s” was removed from your ways to sign in."), name=str(identity)
         )
         messages.success(request, _("“%(identity)s” no longer signs you in here.") % {"identity": identity})
     return redirect("account")

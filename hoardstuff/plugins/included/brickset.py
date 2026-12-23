@@ -55,7 +55,7 @@ class Brickset(Plugin):
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
         if not cls.ready():
-            raise SourceError(f"{cls.name} needs a key.")
+            raise SourceError(_("%(name)s needs a key.") % {"name": cls.name})
         return next(iter(cls._sets(setNumber=source_id)), None)
 
     @classmethod

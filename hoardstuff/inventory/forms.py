@@ -181,7 +181,7 @@ class ItemForm(forms.ModelForm):
         self.fields["valued_on"].help_text = _("Today, unless you say otherwise.")
         self.fields["value"].validators.append(MinValueValidator(0))
         self.fields["value"].widget.attrs["min"] = 0
-        self.fields["year"] = forms.IntegerField(required=False, **YEARS)
+        self.fields["year"] = forms.IntegerField(label=_("Year"), required=False, **YEARS)
         if self.instance.box_id:
             owners = ()
             self.fields["price"].help_text = _("Only if you know what this part cost. The box has a price of its own.")

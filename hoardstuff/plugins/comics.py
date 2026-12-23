@@ -6,12 +6,17 @@ from hoardstuff.lookup.comics import read, series
 
 from .record import Record
 
+# not shown from here
 COMIC_FORMATS = [  # the first that is found in what a service says
     ("Digital", ("digital", "ebook", "cbz", "cbr", "pdf", "web")),
     ("Hardcover", ("hard", "omnibus", "absolute", "hc")),
     ("Paperback", ("trade", "tpb", "paperback", "softcover", "graphic novel", "digest", "gn")),
-    ("Single issue", ("issue", "comic", "floppy", "one-shot", "one shot", "annual", "limited", "ongoing", "print")),
+    (
+        "Single issue",
+        ("issue", "comic", "floppy", "one-shot", "one shot", "annual", "limited", "ongoing", "print"),
+    ),
 ]
+# shown again
 # What a shop's title ends in: "(English Edition)", or the series again, which can have a year in it.
 ENDING = re.compile(r"\s*\((?:[^()]|\([^()]*\))*\)$")
 # "Batman (2016-) #50", "Saga Vol. 1", "Hawkeye Vol. 1: My Life as a Weapon"

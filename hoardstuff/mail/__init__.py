@@ -110,7 +110,7 @@ def send(to: str, template: str, language: str = "", **about) -> None:
     if lacks := missing(current):
         raise Unsent(
             _("Email isn't set up: %(settings)s.")
-            % {"settings": ", ".join(siteconfig.OPTIONS[key].label for key in lacks)}
+            % {"settings": ", ".join(str(siteconfig.OPTIONS[key].label) for key in lacks)}
         )
     site = https.web_address(current["url"])
     about = {**about, "server_name": current["site_name"], "site": site}
