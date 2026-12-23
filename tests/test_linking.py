@@ -349,3 +349,29 @@ def test_a_long_number_is_recognised_again(shelfie, link, people):
     shelfie.books = {number: Record(title="Dune", source_id=number, owned=True, status=Status.READ)}
     syncing.sync(link)
     assert Personal.objects.get().status == "read" and OutsideId.objects.get().remote_id == number[:80]
+
+
+def test_signing_in_again_keeps_everything(robin, shelfie, link, shelf, book, monkeypatch):
+    shelfie.signin = DeviceSignIn("id", "https://a.example", "https://b.example")
+    shelfie.books = {"7": there("7", status=Status.READING), "8": Record(title="Dune", source_id="8", owned=True)}
+    link.synced.update(send=False)
+    syncing.sync(link)
+    shelf.items.filter(title="Dune").delete()
+    shelfie.fails = SignInNeeded("Shelfie no longer lets HoardStuff in. Link your account again.")
+    syncing.sync(link)
+    link.refresh_from_db()
+    before = (link.pk, link.added, list(link.synced.values()), list(OutsideId.objects.values()))
+    assert link.stopped and link.added == ["8"]
+
+    page = f"/collections/{shelf.pk}/sync/"
+    assert "Link Shelfie again" in robin.get(page).text
+    monkeypatch.setattr(accounts, "begin", lambda *args: Pending("WXYZ-1", "https://shelfie.example/go", "device"))
+    monkeypatch.setattr(accounts, "finish", lambda *args: Tokens("fresh", "next", 9e12))
+    robin.post("/linked/shelfie/", {"for": shelf.pk})
+    assert robin.post("/linked/finish/").url == page
+    link = Link.objects.get()
+    assert (link.pk, link.added, list(link.synced.values()), list(OutsideId.objects.values())) == before
+    assert not link.stopped and link.next_at and link.connection.secret == "fresh"
+    shelfie.fails = None
+    syncing.sync(link)
+    assert not link.problem and [item.title for item in shelf.items.all()] == ["The Hobbit"]

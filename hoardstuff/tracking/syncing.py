@@ -136,7 +136,9 @@ class Turn:
         shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
         shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
         self.shelves = [shelf for shelf in shelves if shelf.pk in self.synced]
-        self.others = [shelf for shelf in shelves if shelf.pk not in self.synced]
+        # Some people keep a collection for each service, and those may overlap.
+        apart = Synced.objects.filter(link__connection__user=self.user).values_list("collection_id", flat=True)
+        self.others = [shelf for shelf in shelves if shelf.pk not in {*self.synced, *apart}]
         adding = (self.synced[shelf.pk] for shelf in self.shelves)
         self.adding = next((synced for synced in adding if synced.add != Synced.Add.NONE), None)
 
@@ -144,7 +146,9 @@ class Turn:
         self.account = account_of(self.link, self.plugin)
         records = list(self.plugin.pull(self.account))
         known, new, met = Known(*self.shelves), [], set()
-        others = Known(*self.others)  # what someone has in a collection that doesn't sync isn't added to one that does
+        others = Known(
+            *self.others
+        )  # what someone has in a collection that syncs with nothing isn't added a second time
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
         for record in records:
