@@ -27,6 +27,7 @@ urlpatterns = [
     path("items/<int:pk>/history/", things.item_history, name="item_history"),
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
+    path("items/<int:pk>/same/", things.item_same, name="item_same"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),

@@ -5,7 +5,7 @@ from hoardstuff.inventory import covers, identifiers, looks
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
 
-THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "picture_add")
+THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "item_same", "picture_add")
 
 
 def _pages(shelf, book):

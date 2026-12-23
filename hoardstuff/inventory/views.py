@@ -23,13 +23,14 @@ from . import collecting, covers, details, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 
-VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series"}
+VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series", "editions": "Editions"}
 SORTS = {
     "title": ("Title", ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
     "year": ("Year", ["year", "sort_title"]),
     "new": ("Newest here", ["-added_at", "-pk"]),
 }
+IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
 ON_HOME = 60
@@ -126,8 +127,11 @@ def collection(request, pk):
 
 def _collection_page(request, shelf):
     view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or "shelf"
-    view = view if view in VIEWS else "shelf"
-    if not shelf.public and request.session.get("view") != view:
+    twice = _in_editions(request.user, shelf)
+    missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
+    if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
+        view = "shelf"
+    if not shelf.public and "view" in request.GET and request.session.get("view") != view:
         request.session["view"] = view
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
@@ -148,16 +152,22 @@ def _collection_page(request, shelf):
         items = items.filter(Q(owner=whose) | unmarked)
     else:
         whose = ""
-    has_series = shelf.items.exclude(series_key="").exists()
     series = request.GET.get("series", "").strip().lower()
     if series:
         items = items.filter(series_key=series)
     if view == "series":
         items = items.exclude(series_key="")
-    order = IN_SERIES if series or view == "series" else SORTS[sort][1]
+    if view == "editions":
+        # Everything someone can see of a work that is in here, also what stands in other collections.
+        here = items.filter(work_key__in=twice.values("work_key")).order_by().values("work_key")
+        items = _alongside(request.user, shelf).filter(work_key__in=here)
+    order = IN_SERIES if series or view == "series" else IN_EDITIONS if view == "editions" else SORTS[sort][1]
     page = Paginator(items.select_related("owner").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
+    elsewhere = {}
+    if any(item.collection_id != shelf.pk for item in page):
+        elsewhere = {other.pk: other for other in _collections(request.user).filter(type=shelf.type_id)}
     for item in page:
-        item.collection = shelf
+        item.collection = elsewhere.get(item.collection_id, shelf)
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -167,13 +177,27 @@ def _collection_page(request, shelf):
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
-            "views": {key: label for key, label in VIEWS.items() if key != "series" or has_series or view == key},
+            "views": {key: label for key, label in VIEWS.items() if key == view or not missing.get(key)},
             "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose,
             "people": people if len(people) > 1 else [],
         },
     )  # fmt: skip
+
+
+def _alongside(user, shelf):
+    """The things to compare editions with: of this type, in every collection someone sees. In public, only here."""
+    if shelf.public:
+        return shelf.items.all()
+    return Item.objects.filter(collection__in=Collection.objects.visible_to(user).filter(type=shelf.type_id))
+
+
+def _in_editions(user, shelf):
+    """The works in this collection that there is more than one edition of."""
+    known = _alongside(user, shelf).exclude(work_key="").order_by().values("work_key")
+    twice = known.annotate(times=Count("pk")).filter(times__gt=1)
+    return shelf.items.filter(work_key__in=twice.values("work_key")).order_by()
 
 
 def _next_wall(user) -> str:
@@ -365,6 +389,16 @@ def item_quick_add(request, pk):
     return redirect("item_find", pk)
 
 
+def _start_like(item, other) -> None:
+    """Begins another edition with what every edition shares."""
+    if other.collection.type_id != item.collection.type_id:
+        return
+    shared = ["title", "maker", "series", "series_number"]
+    shared += [f"data.{field['key']}" for field in item.collection.type.fields if field.get("work")]
+    for path in shared:
+        details.write(item, path, details.read(other, path))
+
+
 def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
     shelf = _open(request.user, pk, *ADDS)
@@ -377,6 +411,8 @@ def item_new(request, pk):
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         item.title = request.GET.get("title", "")[:300]
+        if request.GET.get("like", "").isdecimal():
+            _start_like(item, _open_item(request.user, int(request.GET["like"])))
     owners = _owners(shelf, request.user)
     before = details.snapshot(item)
     form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf, owners=owners)
@@ -402,7 +438,8 @@ def item(request, pk):
     thing = _open_item(request.user, pk)
     others = Item.objects.none()
     if thing.maker:
-        others = thing.collection.items.filter(maker=thing.maker).exclude(pk=pk).order_by("year", "sort_title")
+        others = thing.collection.items.filter(maker=thing.maker).exclude(work_key=thing.work_key)
+        others = others.order_by("year", "sort_title")
     series = Item.objects.none()
     if thing.series_key:
         series = thing.collection.items.filter(series_key=thing.series_key).order_by(*IN_SERIES)
@@ -420,6 +457,8 @@ def item(request, pk):
         "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
         "own_values": own_values(thing) if can_edit else [],
+        "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
+        "can_add": thing.collection.role in ADDS,
         "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
     }  # fmt: skip
     return render(request, "item.html", context)
@@ -428,11 +467,19 @@ def item(request, pk):
 def _editions(user, thing) -> list[Item]:
     """The same work in another edition or format, in any collection this person can see."""
     shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
-    same = Item.objects.filter(collection__in=shelves, sort_title=thing.sort_title, maker=thing.maker)
-    found = list(same.exclude(pk=thing.pk)[:12]) if thing.maker else []
+    same = Item.objects.filter(collection__in=shelves, work_key=thing.work_key).exclude(pk=thing.pk)
+    found = list(same.order_by("year", "pk")[:24]) if thing.work_key else []
     for other in found:
         other.collection = shelves[other.collection_id]
     return found
+
+
+def _could_be_same(user, thing) -> list[Item]:
+    """Things by the same maker that aren't known as editions of this one, in case they are."""
+    if not thing.maker:
+        return []
+    others = _alongside(user, thing.collection).filter(maker=thing.maker).exclude(pk=thing.pk)
+    return list(others.exclude(work_key=thing.work_key).select_related("collection").order_by("sort_title")[:100])
 
 
 def _places(user, thing) -> list[Collection]:

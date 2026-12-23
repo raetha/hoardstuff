@@ -79,6 +79,18 @@
     });
   }
 
+  // Details that only some formats have, such as who reads an audiobook.
+  const format = $("#id_data_format");
+  if (format) {
+    const fit = () => {
+      for (const field of document.querySelectorAll("[data-only]")) {
+        field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input", field).value;
+      }
+    };
+    format.addEventListener("change", fit);
+    fit();
+  }
+
   const rows = $("#field-rows");
   if (rows) {
     const watch = (row) => {
