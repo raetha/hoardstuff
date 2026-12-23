@@ -12,14 +12,33 @@ NAMES = {
     "title": ["title", "name", "item", "album", "movie", "game"],
     "maker": ["maker", "creator", "creators", "primary author"],
     "year": ["year", "release year", "publication year", "movie release year", "released", "release date"],
-    "identifier": ["isbn13", "isbn 13", "ean isbn13", "isbn", "barcode", "upc", "ean", "upc isbn10", "isbn10"],
+    "identifier": [
+        "isbn13",
+        "isbn 13",
+        "ean isbn13",
+        "isbn",
+        "barcode",
+        "upc",
+        "ean",
+        "upc isbn10",
+        "isbn10",
+        "barcode or number",
+    ],
     "series": ["series"],
     "series_number": ["series number", "number in series", "volume", "issue"],
     "group": ["collection", "collections", "shelf", "folder", "list", "collection status"],
     "copies": ["copies", "quantity", "qty"],
-    "location": ["location", "storage", "place"],
-    "acquired_on": ["purchase date", "date purchased", "acquired", "acquired on", "bought on"],
-    "store": ["store", "purchase store", "purchase location", "purchase place", "bought at", "acquired from"],
+    "location": ["location", "storage", "place", "where it is"],
+    "acquired_on": ["purchase date", "date purchased", "acquired", "acquired on", "bought on", "got it on"],
+    "store": [
+        "store",
+        "purchase store",
+        "purchase location",
+        "purchase place",
+        "bought at",
+        "acquired from",
+        "bought from",
+    ],
     "price": ["purchase price", "price paid", "paid", "price"],
     "notes": ["notes", "comments", "comment", "private comment"],
     "tags": ["tags"],
@@ -53,7 +72,8 @@ def targets(kind: str) -> dict[str, list[str]]:
     found = {**NAMES, "maker": [label, f"{label}s", *NAMES["maker"]]}
     for field in known["fields"]:
         if field["key"] not in found:
-            names = [simple(field["label"]), simple(field["key"]), *FIELD_NAMES.get(field["key"], [])]
+            with_unit = simple(f"{field['label']} {field.get('unit', '')}")  # as our own export writes it
+            names = [simple(field["label"]), with_unit, simple(field["key"]), *FIELD_NAMES.get(field["key"], [])]
             found[f"data.{field['key']}"] = names
     return found
 
@@ -91,6 +111,8 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
     result = Result("spreadsheet", columns=columns, unused=[h for h in table.headings if h not in columns])
     for line, row in table.rows:
         value = {target: row.get(heading, "") for target, heading in heading_of.items()}
+        # Our own export puts a ' before what a spreadsheet would take for a formula.
+        value = {target: re.sub(r"^'(?=[=+\-@])", "", found) for target, found in value.items()}
         if not value["title"]:
             result.skipped.append(line)
             continue
