@@ -3,6 +3,7 @@ from django.urls import path
 
 from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
+from hoardstuff.exporting import views as exporting
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
 from hoardstuff.inventory import item_views as things
@@ -19,6 +20,9 @@ urlpatterns = [
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
     path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
+    path("collections/<int:pk>/export/", exporting.export, name="collection_export"),
+    path("export/", exporting.export, name="export"),
+    path("export/file/", exporting.export_file, name="export_file"),
     path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
     path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),
     path("collections/<int:pk>/add/form/", inventory.item_new, name="item_new"),

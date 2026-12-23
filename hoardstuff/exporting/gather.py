@@ -1,0 +1,150 @@
+"""What an export holds: all that one person can see of some collections, and nothing else.
+
+Places come from Places, for whoever asks. History and what a source says are for those who may change the
+thing, as on its page."""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from django.core.files.storage import default_storage
+from django.utils import timezone
+from django.utils.text import slugify
+
+from hoardstuff import BUILD, lookup, siteconfig
+from hoardstuff.inventory import covers, details, places
+from hoardstuff.inventory.models import Collection
+
+FORMAT = 1  # raise it when something in the file changes its name or meaning
+
+
+def _name(path: str) -> str:
+    """How the file names a detail: details.pages is `pages` inside a thing's `details`."""
+    return path.replace("data.", "details.", 1)
+
+
+def _plain(value):
+    """A value as JSON has it."""
+    if isinstance(value, datetime):
+        return timezone.localtime(value).isoformat(timespec="seconds")
+    if isinstance(value, date):
+        return value.isoformat()
+    return float(value) if isinstance(value, Decimal) else value
+
+
+def _filled(**values) -> dict:
+    return {key: _plain(value) for key, value in values.items() if value not in (None, "", [], {})}
+
+
+def _person(user) -> str:
+    return str(user) if user else ""
+
+
+class Export:
+    """The *document* to write, and the *files* that go beside it, by name: where each picture is stored."""
+
+    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False):
+        self.user, self.shelves, self.pictures = user, shelves, pictures
+        self.places = places.Places(user)
+        self.files: dict[str, str] = {}
+        self.document = {
+            "format": "hoardstuff-export",
+            "format_version": FORMAT,
+            "made_by": f"HoardStuff {BUILD}",
+            "made_at": _plain(timezone.now()),
+            "currency": siteconfig.get("currency"),
+            "collections": [self._collection(shelf) for shelf in shelves],
+        }
+
+    def _collection(self, shelf) -> dict:
+        self.fields = details.fields_of(shelf)
+        items = shelf.items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
+        items = list(items)
+        for item in items:
+            item.collection = shelf
+        self.places.tell(*items)
+        mine = shelf.owner_id == self.user.pk
+        shares = [
+            {"with": str(share.group or share.user), "kind": "group" if share.group else "person", "role": share.role}
+            for share in shelf.memberships.all()
+        ]
+        return {
+            "name": shelf.name,
+            "type": _filled(
+                key=shelf.type.slug, name=shelf.type.name, noun=shelf.type.noun, maker=shelf.type.maker_label
+            ),
+            "owner": str(shelf.owner),
+            "belongs_to_everyone": shelf.joint,
+            "wall": shelf.wall,
+            "made_at": _plain(shelf.created_at),
+            **({"shared": shares} if mine and shares else {}),
+            "fields": [
+                {
+                    "name": _name(field.path), "label": field.label, "kind": field.kind,
+                    **_filled(options=list(field.options), unit=field.unit),
+                    **({"added_by_owner": True} if field.part == "own" else {}),
+                }
+                for field in [*self.fields, details.PLACE]
+            ],
+            "items": [self._item(item) for item in items],
+        }  # fmt: skip
+
+    def _item(self, item) -> dict:
+        values = {field.path: details.read(item, field.path) for field in self.fields}
+        found = {"id": item.pk, **_filled(**{path: v for path, v in values.items() if "data." not in path})}
+        found["owner"] = _person(item.belongs_to) or None  # nobody's in particular: everyone's
+        if own := _filled(**{path[5:]: v for path, v in values.items() if path.startswith("data.")}):
+            found["details"] = own
+        if item.where:
+            found["place"] = [place.name for place in item.where.trail]
+        found |= _filled(added_at=item.added_at, added_by=_person(item.added_by), changed_at=item.changed_at)
+        can_change = item.can_change(self.user)
+        if item.source:
+            found["source"] = _filled(
+                key=item.source, name=lookup.source_name(item.source), id=item.source_id, url=item.source_url
+            )
+            if can_change:
+                found["source"] |= self._source_says(item)
+        if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
+            found["pictures"] = pictures
+        if can_change and (history := self._history(item)):
+            found["history"] = history
+        return found
+
+    def _source_says(self, item) -> dict:
+        known = {field.path for field in self.fields if field.described}
+        return _filled(
+            checked_at=item.checked_at,
+            says={_name(path): value for path, value in item.synced.items() if path in known},
+            changed_here=[_name(path) for path in item.edited if path in known | {"cover"}],
+        )
+
+    def _picture(self, item, number: int, picture) -> dict:
+        found = _filled(
+            id=picture.name.removesuffix(".jpg"), caption=picture.caption, source_url=picture.source_url,
+            width=picture.width, height=picture.height, added_at=picture.added_at, added_by=_person(picture.added_by),
+        )  # fmt: skip
+        if picture.name == item.cover:
+            found["cover"] = True
+        stored = covers.path(picture.name)
+        if self.pictures and default_storage.exists(stored):
+            name = "-".join(filter(None, [slugify(item.title)[:60], str(item.pk), str(number)]))
+            found["file"] = f"pictures/{name}.jpg"
+            self.files[found["file"]] = stored
+        return found
+
+    def _history(self, item) -> list[dict]:
+        # Someone else's own fields don't show after a thing has moved, so they aren't in here either.
+        known = {field.path for field in self.fields if field.described}
+        pictures = {picture.name for picture in item.pictures.all()}
+        found = []
+        for change in item.changes.all():
+            values = {path: pair for path, pair in change.values.items() if path in known}
+            if "cover" in change.values:
+                pair = [name.removesuffix(".jpg") if name in pictures else None for name in change.values["cover"]]
+                values |= {"cover": pair} if any(pair) else {}
+            if values:
+                found.append(
+                    _filled(at=change.at, by=_person(change.by), source=lookup.source_name(change.source))
+                    | {"changes": {_name(path): {"was": was, "now": now} for path, (was, now) in values.items()}}
+                )
+        return found

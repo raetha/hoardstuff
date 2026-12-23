@@ -128,6 +128,16 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
 
+## Export
+
+`exporting/gather.py` puts what one person can see of some collections into one document, and `exporting/formats.py` writes it. JSON and YAML are that document. CSV and XLSX are a table made from it, so no format can show something that another holds back.
+
+- It goes through `details.fields_of`, so a new field is exported by itself. A new column on `Item` has to be exported or listed as left out: a test fails until it is.
+- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page.
+- `format_version` in the file goes up when something in it changes its name or meaning.
+- Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
+- A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.
+
 ## Look
 
 Controls are plain and the same everywhere: ink, white, and lime for the one main action. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.
