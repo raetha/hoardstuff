@@ -15,7 +15,7 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, Collection, CollectionType, Membership, PersonalType, Place
+from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, PersonalType, Place
 
 from .models import User
 
@@ -37,8 +37,11 @@ class Stake:
         mine = Q(owner=person)
         if self.runs and not (shelf.joint and adding):  # else what has no owner is everyone's
             mine |= Q(owner=None)
-        self.things = shelf.items.filter(mine)
-        self.mine, self.left = self.things.count(), shelf.items.exclude(mine).count()
+        # Also what was let go or is in the bin: nothing of theirs stays, and nothing of someone else's goes.
+        everything = shelf.items(manager="everything")
+        self.things = everything.filter(mine)
+        self.mine = 0 if shelf.binned_at else shelf.items.filter(mine).count()
+        self.removed, self.left = self.things.count() - self.mine, everything.exclude(mine).count()
         self.families = [
             share.group
             for share in shelf.memberships.all()
@@ -61,6 +64,14 @@ class Stake:
     @property
     def yours(self) -> str:
         return f"your {self.mine} {self.shelf.type.noun}{pluralize(self.mine)}"
+
+    @property
+    def all_yours(self) -> str:
+        """The same, with what is in the bin, sold, given away or lost, which nobody can be left."""
+        removed = f"{self.removed} {self.shelf.type.noun}{pluralize(self.removed)} that you removed"
+        if not self.mine:
+            return removed
+        return f"{self.yours} and {removed}" if self.removed else self.yours
 
     def field(self) -> forms.ChoiceField:
         them = self.yours.replace("your", "my", 1)
@@ -94,7 +105,7 @@ class LeaveForm(forms.Form):
     def __init__(self, *args, person, **kwargs):
         super().__init__(*args, **kwargs)
         self.person = person
-        shelves = Collection.objects.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
+        shelves = Collection.everything.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
         self.stakes = [Stake(shelf, person) for shelf in shelves]
         self.groups = _unmanaged(person)
         for stake in self.stakes:
@@ -117,6 +128,11 @@ class LeaveForm(forms.Form):
     @property
     def deleted(self) -> list[Stake]:
         return [stake for stake in self.stakes if stake.runs and not stake.heirs and not stake.left]
+
+    @property
+    def leaves_removed(self) -> bool:
+        """Whether something goes that no question mentions."""
+        return any(stake.heirs and stake.removed for stake in self.stakes)
 
     @property
     def passed_on(self) -> list[Stake]:
@@ -159,9 +175,8 @@ class LeaveForm(forms.Form):
 
 def _settle(stake: Stake, heir) -> None:
     if heir:
-        stake.things.update(owner=heir)
-    else:
-        stake.things.delete()
+        stake.things.filter(**HERE).update(owner=heir)
+    stake.things.delete()  # all of them, or what an heir didn't get: what they had removed or sold
     if not stake.runs:
         return
     if heir or stake.left:
@@ -173,7 +188,7 @@ def _settle(stake: Stake, heir) -> None:
 def _pass_on(shelf: Collection, to) -> None:
     """Makes a collection someone else's. Its things keep the fields that its owner had added for them."""
     before = PersonalType.objects.filter(user=shelf.owner_id, type=shelf.type_id).first()
-    filled = {key for data in shelf.items.values_list("data", flat=True) for key in data}
+    filled = {key for data in shelf.items(manager="everything").values_list("data", flat=True) for key in data}
     if brought := [field for field in (before.fields if before else []) if field["key"] in filled]:
         personal, _ = PersonalType.objects.get_or_create(user=to, type=shelf.type)
         theirs = {field["key"]: field for field in personal.fields}
@@ -184,8 +199,8 @@ def _pass_on(shelf: Collection, to) -> None:
         personal.fields = list(theirs.values())
         personal.save()
     shelf.memberships.filter(user=to).delete()
-    Collection.objects.filter(pk=shelf.pk).update(owner=to)
-    private.file_again(Collection.objects.filter(owner=to, type=shelf.type_id).select_related("type"))
+    Collection.everything.filter(pk=shelf.pk).update(owner=to)
+    private.file_again(Collection.everything.filter(owner=to, type=shelf.type_id).select_related("type"))
 
 
 def _delete_held(**holder) -> None:
@@ -199,6 +214,6 @@ def _delete_types(person) -> None:
     """The types they made, except those that someone else uses."""
     for kind in CollectionType.objects.filter(created_by=person, builtin=False):
         others = kind.personal_to.exclude(user=person)
-        used = kind.collections.exists() or Group.objects.filter(types=kind).exists()
+        used = kind.collections(manager="everything").exists() or Group.objects.filter(types=kind).exists()
         if not used and not any(one.on or one.fields for one in others):
             kind.delete()

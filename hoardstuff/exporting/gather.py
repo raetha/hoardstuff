@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.core.files.storage import default_storage
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 from django.utils.text import slugify
 
@@ -50,8 +50,9 @@ def _person(user) -> str:
 class Export:
     """The *document* to write, and the *files* that go beside it, by name: where each picture is stored."""
 
-    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, mine: bool = False):
-        self.user, self.shelves, self.pictures, self.mine = user, shelves, pictures, mine
+    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, mine: bool = False,
+                 let_go: bool = False):  # fmt: skip
+        self.user, self.shelves, self.pictures, self.mine, self.let_go = user, shelves, pictures, mine, let_go
         self.places, self.lists = places.Places(user), by_item(user)
         self.files: dict[str, str] = {}
         self.document = {
@@ -66,7 +67,12 @@ class Export:
 
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
-        items = shelf.items.filter(private.belonging_to(self.user)) if self.mine else shelf.items
+        items = shelf.items.all()
+        if self.let_go:  # what is in the bin never is in an export
+            items = shelf.items(manager="everything").filter(binned_at=None)
+            items = items.filter(Q(gone="") | private.known_to(self.user, [shelf]))
+        if self.mine:
+            items = items.filter(private.belonging_to(self.user))
         items = items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
@@ -118,6 +124,8 @@ class Export:
         found["owner"] = _person(item.belongs_to) or None  # nobody's in particular: everyone's
         if own := _filled(**{path[5:]: v for path, v in values.items() if path.startswith("data.")}):
             found["details"] = own
+        if item.gone:
+            found["gone"] = _filled(how=item.gone, on=item.gone_on, to=item.gone_to, got=item.gone_for)
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
         yours = self._yours(item, item.yours[0]) if item.yours else {}

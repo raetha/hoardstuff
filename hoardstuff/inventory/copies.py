@@ -178,20 +178,21 @@ def start_like(item, other, *, by) -> None:
 
 
 @transaction.atomic
-def set_apart(item, *, by) -> Item | None:
-    """Takes one copy out of a count, as a thing of its own that can then differ. It takes its share of the price."""
+def set_apart(item, *, by, count: int = 1) -> Item | None:
+    """Takes one copy, or more, out of a count, as a thing of its own that can then differ. It takes its share of the
+    price."""
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
-    if item.copies < 2:
+    if not 0 < count < item.copies:
         return None
-    apart = Item(collection=item.collection, added_by=by)
+    apart = Item(collection=item.collection, added_by=by, copies=count)
     kept = {"id", "collection", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
     for field in Item._meta.concrete_fields:
         if field.name not in kept:
             setattr(apart, field.attname, getattr(item, field.attname))
     if item.price is not None:
-        apart.price = (item.price / item.copies).quantize(Decimal("0.01"))
+        apart.price = (item.price * count / item.copies).quantize(Decimal("0.01"))
         item.price -= apart.price
-    item.copies -= 1
+    item.copies -= count
     item.save()
     apart.save()
     copy_cover(apart, item)

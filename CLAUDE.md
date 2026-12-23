@@ -27,6 +27,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
 - The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them (`docs/architecture.md`, "Lists").
 - Price, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
+- `Item.objects`, `collection.items` and `Collection.objects` leave out what is in the bin, sold, given away or lost. Use `everything` (`collection.items(manager="everything")`) where every row counts, such as deleting. A filter through another table (`item__…`) needs the conditions in `HERE` added. Only `inventory/removing.py` writes those columns (`docs/architecture.md`, "What was removed").
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.

@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.inventory import covers, details, identifiers
-from hoardstuff.inventory.models import Collection, Item
+from hoardstuff.inventory.models import HERE, Collection, Item
 
 from .models import Unfilled
 from .saving import first_maker, simple
@@ -79,11 +79,13 @@ def fill(item: Item) -> None:
 @jobs.every(minutes=1)
 def fill_in() -> None:
     until, busy = time.monotonic() + LONGEST, set()
-    for waiting in Unfilled.objects.filter(not_before__lte=timezone.now()).select_related("user").order_by("pk")[:60]:
+    here = {f"item__{name}": value for name, value in {**HERE, "collection__binned_at": None}.items()}
+    due = Unfilled.objects.filter(not_before__lte=timezone.now(), **here).select_related("user")
+    for waiting in due.order_by("pk")[:60]:
         if time.monotonic() > until:
             return
         item = Item.objects.filter(pk=waiting.item_id).first()
-        if item is None:  # deleted since
+        if item is None:  # removed since
             continue
         item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
         kind = item.collection.type.lookup

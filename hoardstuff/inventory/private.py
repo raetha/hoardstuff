@@ -9,7 +9,7 @@ from django.db.models import Q
 
 from .models import ADDS, CHANGES_ALL, Item
 
-BLANK = {"acquired_on": None, "store": "", "price": None, "notes": ""}
+BLANK = {"acquired_on": None, "store": "", "price": None, "notes": "", "gone_to": "", "gone_for": None}
 
 
 def knows(item, user) -> bool:
@@ -46,8 +46,8 @@ def withhold(user, *items) -> None:
 def file_again(shelves) -> None:
     """Works out again what things are found by, after their fields changed."""
     for shelf in shelves:
-        items = list(shelf.items.all())
+        items = list(shelf.items(manager="everything").all())
         for item in items:
             item.collection = shelf
             item.file()
-        Item.objects.bulk_update(items, ["search_text", "private_text"], batch_size=200)
+        Item.everything.bulk_update(items, ["search_text", "private_text"], batch_size=200)

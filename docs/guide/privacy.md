@@ -15,7 +15,8 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
-| Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
+| Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them. What you remove waits in a bin for 30 days first, unless you delete it there sooner |
+| What you sold, gave away or lost: when, who has it now and what you got for it, if you fill that in | To remember where things went | Until you delete them, in the same way |
 | Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
 | Your favorites and lists: their names, what you wrote about them, what is in them, and who you share them with | To group things, and show them to others if you want | Until you delete them |
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
@@ -28,7 +29,7 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it, its notes, and whom it went to show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list.
 - **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
@@ -68,7 +69,7 @@ HoardStuff uses Trakt but is not endorsed or certified by Trakt.
 
 - **See and take it:** it is all on your own pages, and [Export](export.md) gives you your collections as files.
 - **Correct it:** change your things and your account at any time.
-- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. **Your account → Delete your account** removes you and everything that is yours at once: see [what goes and what stays](signing-in.md#delete-your-account). What you added to other people's things stays without your name, and your things stay in a family's collection only if you leave them to someone there. The sign-in log and backups aren't changed by it: copies can stay there for as long as your server's owner keeps those.
+- **Delete it:** delete things and collections yourself (choose **Delete now** in [the bin](removing.md) if you don't want to wait 30 days), clear what you said about a thing, unlink accounts and remove sign-in methods. **Your account → Delete your account** removes you and everything that is yours at once, also what is in the bin or was sold: see [what goes and what stays](signing-in.md#delete-your-account). What you added to other people's things stays without your name, and your things stay in a family's collection only if you leave them to someone there. The sign-in log and backups aren't changed by it: copies can stay there for as long as your server's owner keeps those.
 
 HoardStuff's makers can't do any of this for you, because they have none of it.
 

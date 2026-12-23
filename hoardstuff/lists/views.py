@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import columns, looks, private
 from hoardstuff.inventory.finding_views import Found
-from hoardstuff.inventory.models import CollectionType, Item
+from hoardstuff.inventory.models import HERE, CollectionType, Item
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.views import PER_PAGE, _cover, _matching, _open_item, _seen_in_public, _unlisted
 
@@ -79,7 +79,9 @@ def lists(request):
             shelves[found.owner_id] = shelves_of(found.owner)
     showing = {found.pk: Showing(found, request.user, theirs=mine, owners=shelves[found.owner_id]) for found in known}
     rows: dict[int, list[int]] = {found.pk: [] for found in known}
-    own = Q(list__owner=request.user, item__collection__in=list(mine))
+    own = Q(
+        list__owner=request.user, item__collection__in=list(mine), **{f"item__{name}": v for name, v in HERE.items()}
+    )
     for number, item in (
         ListEntry.objects.filter(own).order_by("item__sort_title", "item_id").values_list("list", "item")
     ):

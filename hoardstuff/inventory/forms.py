@@ -385,7 +385,7 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
 
     def save(self, commit=True):
         saved = super().save(commit)
-        private.file_again(Collection.objects.filter(owner=saved.user, type=saved.type).select_related("type"))
+        private.file_again(Collection.everything.filter(owner=saved.user, type=saved.type).select_related("type"))
         return saved
 
 
@@ -415,5 +415,5 @@ class TypeForm(FieldRows, forms.ModelForm):
                 slug, n = f"{base}-{n}", n + 1
             self.instance.slug = slug
         saved = super().save(commit)
-        private.file_again(saved.collections.select_related("type"))
+        private.file_again(saved.collections(manager="everything").select_related("type"))
         return saved
