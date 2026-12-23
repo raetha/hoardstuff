@@ -261,6 +261,11 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 
 .plain { list-style: none; margin: 0 0 28px; padding: 0; }
 .plain li { padding: 8px 0; border-top: 1px solid var(--line); }
+.tree { list-style: none; margin: 12px 0 28px; padding: 0; }
+.tree li { padding: 8px 0 8px calc((var(--deep, 1) - 1) * 24px); border-top: 1px solid var(--line); }
+.pick-things { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 28px; }
+.pick-things input[type="search"] { flex: 2 1 220px; width: auto; }
+.pick-things select { flex: 1 1 160px; width: auto; }
 .pictures { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; list-style: none; margin: 26px 0 0; padding: 0; }
 .pictures li { width: 104px; font-size: 14px; line-height: 1.3; }
 .pictures img { width: 104px; height: 104px; object-fit: cover; border-radius: 3px; }

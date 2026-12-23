@@ -160,11 +160,17 @@ class Demo:
         if not shown:
             raise BadSite(f"demo: found nothing to filter in {path}")
         public = path.startswith("/shared/")
-        texts = {
-            item.pk: f"{item.title}\n{item.maker}".lower() if public else item.search_text
-            for item in Item.objects.filter(pk__in=shown)
-        }
+        items = Item.objects.filter(pk__in=shown)
+        texts = {i.pk: f"{i.title}\n{i.maker}".lower() for i in items} if public else self.texts(items)
         return {"choices": choices, "text": texts}
+
+    def texts(self, items) -> dict[int, str]:
+        """What each thing is found by, the places this person sees included."""
+        from hoardstuff.inventory.places import Places
+
+        items = list(items)
+        Places(self.person).tell(*items)
+        return {i.pk: f"{i.search_text}\n{i.where.path.lower()}" if i.where else i.search_text for i in items}
 
     def finish(self, file: str) -> None:
         """Turns the app's addresses in a page into relative ones, and adds the demo's own parts."""
@@ -213,7 +219,7 @@ class Demo:
         seen = Item.objects.filter(collection__in=self.person.collections.all())
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
-        texts = dict(Item.objects.filter(pk__in=cards).values_list("pk", "search_text"))
+        texts = self.texts(Item.objects.filter(pk__in=cards))
         found = [{"text": texts[pk], "card": cards[pk]} for pk in cards]
         (self.out / "search/things.json").write_text(json.dumps(found, separators=(",", ":")))
 
