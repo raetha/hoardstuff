@@ -214,7 +214,6 @@ def test_a_removed_cover_stays_removed(dune, says, picture, monkeypatch, media):
     says(_found(cover_url="https://x.example/first.jpg"))
     refresh(dune)
     dune.refresh_from_db()
-    dune.collection = dune.collection
     covers.drop(dune, dune.pictures.get())
     dune.save()
     says(_found(cover_url="https://x.example/second.jpg"))
@@ -258,3 +257,110 @@ def test_purchase_and_signature(client, people, dune):
     assert (dune.store, str(dune.price), dune.signed) == ("Powell's", "12.50", True)
     assert dune.edited == [] and not dune.changes.exists()  # about the copy, not the book
     assert client.get(reverse("search"), {"q": "powell"}).context["page"].paginator.count == 1
+
+
+# ---- the pages
+
+
+def test_changes_are_shown_beside_the_source_and_can_be_dropped(client, people, dune):
+    _edit(client, people["robin"], dune, title="My Dune", data_pages="9")
+    page = client.get(reverse("item", args=[dune.pk]))
+    assert "Changed here" in page.text and len(page.context["own_values"]) == 2
+    assert "Open Library says: Dune" in client.get(reverse("item_edit", args=[dune.pk])).text
+    client.post(reverse("item_go_back", args=[dune.pk]), {"path": ["title", "data.pages", "nonsense"]})
+    dune.refresh_from_db()
+    assert (dune.title, dune.data["pages"], dune.edited) == ("Dune", 412, [])
+    assert "Changed here" not in client.get(reverse("item", args=[dune.pk])).text
+
+
+def test_an_earlier_value_can_be_put_back(client, people, dune, says):
+    says(_found(data={"pages": 500, "language": "English"}))
+    refresh(dune)
+    client.force_login(people["robin"])
+    page = client.get(reverse("item_history", args=[dune.pk]))
+    assert "412" in page.text and "New from Open Library" in page.text
+    change = dune.changes.get()
+    restore = reverse("item_restore", args=[dune.pk])
+    client.post(restore, {"change": change.pk, "path": "data.pages"})
+    client.post(restore, {"change": change.pk, "path": "data.language"})
+    dune.refresh_from_db()
+    assert dune.data["pages"] == 412 and "language" not in dune.data
+    assert dune.edited == ["data.language", "data.pages"]  # so the next refresh leaves them
+    for wrong in ({"change": change.pk, "path": "title"}, {"change": "x", "path": "data.pages"}, {}):
+        assert client.post(restore, wrong).status_code == 404
+
+
+def test_someones_own_fields_stay_out_of_anothers_history(client, people, dune):
+    dune.changes.create(by=people["robin"], values={"data.my-secret": ["a", "b"]})
+    client.force_login(people["robin"])
+    assert "Nothing has changed" in client.get(reverse("item_history", args=[dune.pk])).text
+
+
+def test_checking_now(client, people, dune, says):
+    client.force_login(people["robin"])
+    url = reverse("item_refresh", args=[dune.pk])
+    for answer, told in (
+        (_found(data={"pages": 1}), "Updated from Open Library"),
+        (None, "has nothing new"),
+        (lookup.SourceError("Open Library is asleep."), "is asleep"),
+    ):
+        says(answer)
+        assert told in client.post(url, follow=True).text
+    Item.objects.update(source="upcitemdb")
+    assert client.post(url).status_code == 404
+
+
+def test_adding_choosing_and_removing_pictures(client, people, dune, picture, media):
+    client.force_login(people["robin"])
+    add = reverse("picture_add", args=[dune.pk])
+
+    def send(color):
+        file = io.BytesIO(picture(color))
+        file.name = "x.png"
+        return client.post(add, {"picture": file, "caption": "Signature"}, follow=True)
+
+    assert "Signature" in send((200, 0, 0)).text
+    send((0, 0, 200))
+    first, second = dune.pictures.all()
+    dune.refresh_from_db()
+    assert dune.cover == first.name
+    client.post(reverse("picture_change", args=[dune.pk, second.pk]))
+    dune.refresh_from_db()
+    assert dune.cover == second.name and dune.changes.first().values["cover"] == [first.name, second.name]
+    assert client.get(reverse("item_history", args=[dune.pk])).status_code == 200
+    client.post(reverse("item_restore", args=[dune.pk]), {"change": dune.changes.first().pk, "path": "cover"})
+    client.post(reverse("picture_change", args=[dune.pk, first.pk]), {"remove": "1"})
+    dune.refresh_from_db()
+    assert dune.cover == "" and "cover" not in dune.edited and dune.pictures.count() == 1
+
+    other = Item.objects.create(collection=dune.collection, title="Other")
+    assert client.post(reverse("picture_change", args=[other.pk, second.pk])).status_code == 404
+    assert "Choose a picture" in client.post(add, follow=True).text or "required" in client.post(add, follow=True).text
+    for _ in range(covers.MOST):
+        send((1, 1, 1))
+    assert dune.pictures.count() == covers.MOST
+
+
+def test_series_are_together_in_order(client, people, shelf):
+    for title, series, number in (
+        ("Mort", "The Discworld", "4"), ("Sourcery", "discworld", "5"), ("Eric", "Discworld", "10"), ("Dune", "", ""),
+    ):  # fmt: skip
+        Item.objects.create(collection=shelf, title=title, maker="T. P.", series=series, series_number=number)
+    client.force_login(people["robin"])
+    url = reverse("collection", args=[shelf.pk])
+    assert [i.title for i in client.get(url, {"view": "series"}).context["page"]] == ["Mort", "Sourcery", "Eric"]
+    assert len(client.get(url, {"series": "discworld", "view": "list"}).context["page"].object_list) == 3
+    page = client.get(reverse("item", args=[shelf.items.get(title="Eric").pk]))
+    assert [i.title for i in page.context["series"]] == ["Mort", "Sourcery", "Eric"]
+    assert [i.title for i in page.context["others"]] == ["Dune"]
+
+
+def test_other_editions_only_from_collections_one_can_see(client, people, shelf, book):
+    second = Item.objects.create(collection=shelf, title="Hobbit", maker=book.maker, data={"format": "Paperback"})
+    client.force_login(people["robin"])
+    page = client.get(reverse("item", args=[book.pk]))
+    assert page.context["editions"] == [second]
+    mine = shelf.__class__.objects.create(owner=people["sam"], name="Sam's", type=shelf.type)
+    third = Item.objects.create(collection=mine, title="The Hobbit", maker=book.maker)
+    client.force_login(people["sam"])
+    assert client.get(reverse("item", args=[third.pk])).context["editions"] == []

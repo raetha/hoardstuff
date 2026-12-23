@@ -1,6 +1,7 @@
 from django import forms
-from django.utils.text import slugify
+from django.utils.text import Truncator, slugify
 
+from hoardstuff import lookup
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
@@ -78,6 +79,23 @@ class ListField(forms.CharField):
         return details.split(super().to_python(value))
 
 
+def _read_picture(upload):
+    if upload.size > covers.MAX_BYTES:
+        raise forms.ValidationError("That picture is larger than 12 MB.")
+    try:
+        return covers.read(upload.read())
+    except covers.BadPicture as exc:
+        raise forms.ValidationError(f"This picture can't be used: {exc}.") from exc
+
+
+class PictureForm(forms.Form):
+    picture = forms.FileField()
+    caption = forms.CharField(max_length=120, required=False)
+
+    def clean_picture(self):
+        return _read_picture(self.cleaned_data["picture"])
+
+
 class ItemForm(forms.ModelForm):
     """The fields every item has, plus the ones its collection adds."""
 
@@ -122,6 +140,25 @@ class ItemForm(forms.ModelForm):
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
             self.fields[f"data_{spec['key']}"] = field
+        self._say_what_the_source_says()
+        self.suggestions = self._suggest(shelf)
+
+    def _say_what_the_source_says(self):
+        source = lookup.source_name(self.instance.source)
+        for path in set(self.instance.edited) & set(self.instance.synced) & set(self.known):
+            field = self.fields[path.replace("data.", "data_", 1)]
+            says = Truncator(self.known[path].shown(self.instance.synced[path])).chars(160)
+            field.help_text = f"{field.help_text} {source} says: {says}".strip()
+
+    def _suggest(self, shelf) -> dict[str, list[str]]:
+        """What was typed here before, so a store or place is written the same way every time."""
+        found = {}
+        for name in ("store", "location", "series"):
+            used = shelf.items.exclude(**{name: ""}).order_by(name).values_list(name, flat=True).distinct()
+            if values := list(used[:200]):
+                found[name] = values
+                self.fields[name].widget.attrs["list"] = f"known-{name}"
+        return found
 
     @staticmethod
     def _make(spec: dict) -> forms.Field:
@@ -153,14 +190,7 @@ class ItemForm(forms.ModelForm):
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]
-        if not upload:
-            return None
-        if upload.size > covers.MAX_BYTES:
-            raise forms.ValidationError("That picture is larger than 12 MB.")
-        try:
-            return covers.read(upload.read())
-        except covers.BadPicture as exc:
-            raise forms.ValidationError(f"This picture can't be used: {exc}.") from exc
+        return _read_picture(upload) if upload else None
 
     def clean(self):
         cleaned = super().clean()

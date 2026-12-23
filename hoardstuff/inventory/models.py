@@ -353,6 +353,10 @@ class Picture(models.Model):
     class Meta:
         ordering = ["pk"]
 
+    @property
+    def small(self) -> str:
+        return self.name.replace(".jpg", "-s.jpg")
+
 
 class ItemChange(models.Model):
     """What changed in what an item is, and who or which source changed it."""

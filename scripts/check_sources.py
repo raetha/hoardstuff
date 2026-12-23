@@ -20,7 +20,7 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import ASKED_AGAIN, again, enrich, find, sources  # noqa: E402
+from hoardstuff.lookup import ASKED_AGAIN, again, find, sources  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
@@ -48,7 +48,13 @@ def problem(ask, words, title, details, cover) -> str:
         return str(error)
     if not found:
         return "nothing found"
-    first = enrich(found[0])
+    first = found[0]
+    if more := getattr(ask.__self__, "enrich", None):
+        # Not lookup.enrich, which keeps quiet about a source that is busy.
+        try:
+            first = more(first)
+        except SourceError as error:
+            return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"

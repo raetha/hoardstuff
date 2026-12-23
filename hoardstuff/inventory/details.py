@@ -32,10 +32,21 @@ class Field:
     def key(self) -> str:
         return self.path.removeprefix("data.")
 
+    def shown(self, value) -> str:
+        """A value as text."""
+        if value in (None, "", []):
+            return ""
+        text = ", ".join(value) if isinstance(value, list) else str(value)
+        return f"{text} {self.unit}".strip()
+
     @property
     def described(self) -> bool:
         """Whether it says what the thing is. These have a history; what is noted about a copy doesn't."""
         return self.part != "copy"
+
+
+# Not among fields_of(), since it is a picture. It has a history all the same.
+COVER = Field("cover", "Cover", "picture", "thing")
 
 
 def _thing(kind) -> list[Field]:

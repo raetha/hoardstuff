@@ -7,6 +7,7 @@
   <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
     <button class="btn">Change password</button></fieldset></form>
+  <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
   <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
     <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
     <h3>Authenticator app</h3>

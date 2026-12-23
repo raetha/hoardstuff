@@ -8,7 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
 from django.db import connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
@@ -23,13 +23,14 @@ from . import collecting, covers, details, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 
-VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List"}
+VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series"}
 SORTS = {
     "title": ("Title", ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
     "year": ("Year", ["year", "sort_title"]),
     "new": ("Newest here", ["-added_at", "-pk"]),
 }
+IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
 ON_HOME = 60
 
@@ -147,9 +148,14 @@ def _collection_page(request, shelf):
         items = items.filter(Q(owner=whose) | unmarked)
     else:
         whose = ""
-    page = Paginator(items.select_related("owner").order_by(*SORTS[sort][1]), PER_PAGE).get_page(
-        request.GET.get("page")
-    )
+    has_series = shelf.items.exclude(series_key="").exists()
+    series = request.GET.get("series", "").strip().lower()
+    if series:
+        items = items.filter(series_key=series)
+    if view == "series":
+        items = items.exclude(series_key="")
+    order = IN_SERIES if series or view == "series" else SORTS[sort][1]
+    page = Paginator(items.select_related("owner").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
     for item in page:
         item.collection = shelf
     kept = request.GET.copy()
@@ -160,7 +166,9 @@ def _collection_page(request, shelf):
         request,
         "collection.html",
         {
-            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": VIEWS,
+            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
+            "views": {key: label for key, label in VIEWS.items() if key != "series" or has_series or view == key},
+            "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose,
             "people": people if len(people) > 1 else [],
@@ -394,16 +402,37 @@ def item(request, pk):
     thing = _open_item(request.user, pk)
     others = Item.objects.none()
     if thing.maker:
-        others = thing.collection.items.filter(maker=thing.maker).exclude(pk=pk).order_by("year", "sort_title")[:12]
-    others = list(others)
-    for other in others:
+        others = thing.collection.items.filter(maker=thing.maker).exclude(pk=pk).order_by("year", "sort_title")
+    series = Item.objects.none()
+    if thing.series_key:
+        series = thing.collection.items.filter(series_key=thing.series_key).order_by(*IN_SERIES)
+        others = others.exclude(series_key=thing.series_key)
+        series = list(series[:40])
+    others = list(others[:12])
+    for other in [*others, *series]:
         other.collection = thing.collection
+    can_edit = thing.can_change(request.user)
+    from .item_views import own_values
+
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": thing.can_change(request.user),
+        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
+        "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
+        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
+        "own_values": own_values(thing) if can_edit else [],
         "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
     }  # fmt: skip
     return render(request, "item.html", context)
+
+
+def _editions(user, thing) -> list[Item]:
+    """The same work in another edition or format, in any collection this person can see."""
+    shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
+    same = Item.objects.filter(collection__in=shelves, sort_title=thing.sort_title, maker=thing.maker)
+    found = list(same.exclude(pk=thing.pk)[:12]) if thing.maker else []
+    for other in found:
+        other.collection = shelves[other.collection_id]
+    return found
 
 
 def _places(user, thing) -> list[Collection]:

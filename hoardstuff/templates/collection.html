@@ -28,8 +28,16 @@
   <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
+{% if series and page.object_list %}<div class="wrap" style="padding-block:20px 0"><p>Only {{ page.object_list.0.series }}. <a href="?">Show everything</a></p></div>{% endif %}
 {% if not page.object_list %}
 <div class="wrap">{% if total %}<h2>Nothing matches</h2><p><a href="?">Show everything</a></p>{% else %}<h2>An empty shelf. That won't last.</h2>{% if shelf.role and shelf.role != "viewer" %}<p>Scan a barcode, type a title, or fill one in by hand.</p>{% endif %}{% endif %}</div>
+{% elif view == "series" %}
+{% regroup page.object_list by series_key as sets %}
+{% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
+  <div class="plate"><h2><a href="?series={{ set.grouper|urlencode:"" }}&amp;view=covers">{{ set.list.0.series }}</a></h2><p>{{ set.list|length }} {{ shelf.type.noun }}{{ set.list|length|pluralize }}</p></div>
+  <div class="books">{% for item in set.list %}{% include "_spine.html" %}{% endfor %}</div>
+</section>{% endfor %}
+{% include "_pages.html" %}
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
   <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>

@@ -5,6 +5,8 @@ from hoardstuff.inventory import covers, identifiers, looks
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
 
+THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "picture_add")
+
 
 def _pages(shelf, book):
     """Every address about one collection: name, whether it changes something, who may use it."""
@@ -17,6 +19,9 @@ def _pages(shelf, book):
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
         (reverse("item_delete", args=i), "post", "manager"),
+        (reverse("item_history", args=i), "get", "manager"),
+        *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
+        (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("collection_settings", args=c), "get", "owner"),
         (reverse("collection_sharing", args=c), "post", "owner"),
         (reverse("collection_public", args=c), "post", "owner"),

@@ -3,6 +3,7 @@ from datetime import timedelta
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, siteconfig
@@ -50,3 +51,24 @@ def test_jobs_run_when_due_and_once(monkeypatch):
     Job.objects.update(due_at=timezone.now())
     assert jobs._claim("fails", timezone.now())
     assert not jobs._claim("fails", timezone.now())  # another worker has it
+
+
+def test_people_keep_their_own_keys_and_managers_the_familys(client, people, family):
+    url, key = reverse("keys"), "a-long-secret-key-1234"
+    client.force_login(people["sam"])  # in the family, but doesn't manage it
+    client.post(url, {"holder": "me", "service": "tmdb", "secret": key})
+    assert Connection.objects.get().user == people["sam"]
+    page = client.get(url).text
+    assert key not in page and "ends in 1234" in page
+    assert client.post(url, {"holder": family.pk, "service": "tmdb", "secret": key}).status_code == 404
+    assert client.post(url, {"holder": "me", "service": "nonsense", "secret": key}).status_code == 404
+    client.post(url, {"holder": "me", "service": "tmdb", "secret": ""})
+    assert Connection.objects.get().secret == key
+    client.post(url, {"holder": "me", "service": "tmdb", "forget": "1"})
+    assert not Connection.objects.exists()
+
+    client.force_login(people["alex"])
+    client.post(url, {"holder": family.pk, "service": "bgg", "secret": key})
+    assert Connection.objects.get().family == family
+    client.force_login(people["sam"])
+    assert "The family has one" in client.get(url).text
