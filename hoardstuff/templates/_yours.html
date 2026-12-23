@@ -1,0 +1,11 @@
+<h2>You and this {{ shelf.type.noun }}</h2>
+{% if mine.pk %}<dl>
+  {% if mine.status_name %}<dt>How far you are</dt><dd>{{ mine.status_name }}{% if mine.progress %}, {{ mine.progress }}{% endif %}{% if mine.times > 1 %}, {{ mine.times }} times{% endif %}</dd>{% endif %}
+  {% for read in reads %}<dt>{% if read.finished %}Finished{% else %}Started{% endif %}</dt><dd>{% if read.finished %}{{ read.finished|date:"j F Y" }}{% if read.started %}, started {{ read.started|date:"j F Y" }}{% endif %}{% else %}{{ read.started|date:"j F Y" }}{% endif %}</dd>{% endfor %}
+  {% if mine.rating is not None %}<dt>Your rating</dt><dd>{{ mine.rating.normalize }} out of 5</dd>{% endif %}
+  {% if mine.review %}<dt>Your review</dt><dd>{{ mine.review|linebreaksbr }}</dd>{% endif %}
+</dl>{% endif %}
+<details class="yours"><summary>{% if mine.pk %}Change this{% else %}{{ yours_ask }}{% endif %}</summary>
+  <form method="post" action="{% url 'personal' item.pk %}" data-once>{% csrf_token %}
+    <div class="pair">{% for field in yours %}{% if field.name == "review" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}</div>
+    <button class="btn">Save</button> <span class="soft">Only you see this.</span></form></details>

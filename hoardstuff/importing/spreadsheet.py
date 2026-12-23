@@ -59,6 +59,14 @@ FIELD_NAMES = {
 }
 
 
+class NoTitle(BadFile):
+    """Someone has to say which column holds the title."""
+
+    def __init__(self, message: str, headings: list[str]):
+        super().__init__(message)
+        self.headings = headings
+
+
 def simple(heading: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", heading.lower()).strip()
 
@@ -96,7 +104,7 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
         columns = guess(table.headings, kind)
     columns = {heading: target for heading, target in columns.items() if heading in table.headings and target in known}
     if "title" not in columns.values():
-        raise BadFile("None of the columns looks like a title. The first line has to say what each column is.")
+        raise NoTitle("None of the columns looks like a title. Say below which one is.", table.headings)
     heading_of = {target: heading for heading, target in columns.items()}
     numbers = {
         f"data.{field['key']}"

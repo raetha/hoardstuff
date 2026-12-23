@@ -16,7 +16,7 @@ from .words import Words
 
 __all__ = [
     "ASKED_AGAIN", "ASKS", "BadCandidate", "Candidate", "Result", "SourceError", "Words", "again", "editions",
-    "enrich", "find", "source_name",
+    "enrich", "find", "ready", "source_name",
 ]  # fmt: skip
 
 # The sources whose own record of a thing can be asked for again.
@@ -140,8 +140,15 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     return found
 
 
-def find(kind: str, query: str | Words, page: int = 1) -> Result:
-    """Looks up a barcode, an ISBN, or whatever words someone has for a thing."""
+def ready(source: str) -> bool:
+    """Whether it can be asked: some need a key first."""
+    return getattr(ALL[source], "ready", lambda: True)()
+
+
+def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) -> Result:
+    """Looks up a barcode, an ISBN, or whatever words someone has for a thing.
+
+    Without *shops*, a barcode the sources don't know isn't looked for by the name shops give it."""
     words = Words(query) if isinstance(query, str) else query
     result = Result(str(words), page, identifiers.parse(words.text))
     if not result.identifier:
@@ -153,7 +160,7 @@ def find(kind: str, query: str | Words, page: int = 1) -> Result:
         found = result.ask(OpenLibrary.by_identifier, code) or result.ask(GoogleBooks.by_identifier, code)
     elif kind == "music":
         found = result.ask(MusicBrainz.by_identifier, code)
-    result.candidates = found or _by_product(kind, code, result)
+    result.candidates = found or (_by_product(kind, code, result) if shops else [])
     return result
 
 

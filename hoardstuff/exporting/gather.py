@@ -7,12 +7,14 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from django.core.files.storage import default_storage
+from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.inventory import covers, details, places
 from hoardstuff.inventory.models import Collection
+from hoardstuff.tracking.models import Personal
 
 FORMAT = 1  # raise it when something in the file changes its name or meaning
 
@@ -58,6 +60,9 @@ class Export:
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
         items = shelf.items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
+        items = items.prefetch_related(
+            Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
+        )
         items = list(items)
         for item in items:
             item.collection = shelf
@@ -96,6 +101,8 @@ class Export:
             found["details"] = own
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
+        if yours := [self._yours(item, personal) for personal in item.yours]:
+            found["yours"] = yours[0]
         found |= _filled(added_at=item.added_at, added_by=_person(item.added_by), changed_at=item.changed_at)
         can_change = item.can_change(self.user)
         if item.source:
@@ -111,6 +118,14 @@ class Export:
         if can_change and (history := self._history(item)):
             found["history"] = history
         return found
+
+    def _yours(self, item, personal) -> dict:
+        personal.item = item
+        return _filled(
+            status=personal.status, status_name=personal.status_name, rating=personal.rating, review=personal.review,
+            times=personal.times or None, reads=personal.reads, pages_read=personal.pages_read,
+            seconds_heard=personal.seconds_heard, last=personal.last_read,
+        )  # fmt: skip
 
     def _source_says(self, item) -> dict:
         known = {field.path for field in self.fields if field.described}

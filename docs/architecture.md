@@ -136,6 +136,11 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 - Plugins only turn what a service has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
 - A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
+- `importing/saving.py` puts records into a collection. A thing already there is recognised by its number at that service (`OutsideId`), then its barcode, then its title and maker, and each one answers for one record, so two copies stay two. What a file says counts as the person's own word, so no lookup replaces it.
+- What one person made of a thing is a `Personal` row for that person and that thing. Nobody else ever sees it, not even who owns the thing, and anyone who can see the thing may keep one.
+- Uploaded files wait in the data folder until someone has chosen, and at most a day.
+- Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
+- Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
 
@@ -144,7 +149,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 `exporting/gather.py` puts what one person can see of some collections into one document, and `exporting/formats.py` writes it. JSON and YAML are that document. CSV and XLSX are a table made from it, so no format can show something that another holds back.
 
 - It goes through `details.fields_of`, so a new field is exported by itself. A new column on `Item` has to be exported or listed as left out: a test fails until it is.
-- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page.
+- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page. What people make of a thing (`tracking.Personal`) is only ever that of whoever asks.
 - `format_version` in the file goes up when something in it changes its name or meaning.
 - Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
 - A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.

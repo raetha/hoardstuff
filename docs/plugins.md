@@ -2,7 +2,7 @@
 
 A plugin connects HoardStuff to one other service. It can read a file that people take out of there, keep someone's account there in step, or both. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 
-This is new, and can still change until the first release. HoardStuff has no screen that uses plugins yet: importing files comes first, then linking accounts.
+This is new, and can still change until the first release. Plugins that read files show on the import page, and those that fetch from an account under Linked accounts.
 
 ## Adding one to your server
 
@@ -93,6 +93,8 @@ class Shelfie(Plugin):
 
 - `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
+- Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
+- `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
 

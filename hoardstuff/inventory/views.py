@@ -512,6 +512,8 @@ def item(request, pk):
         other.collection = thing.collection
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
+    from hoardstuff.tracking import views as tracking
+
     from .finding_views import linked
     from .item_views import own_values
 
@@ -529,7 +531,7 @@ def item(request, pk):
         "can_add": thing.collection.role in ADDS,
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
-    return render(request, "item.html", context)
+    return render(request, "item.html", context | tracking.shown(request.user, thing))
 
 
 def _editions(user, thing) -> list[Item]:

@@ -21,6 +21,7 @@ An export holds what you can see yourself, and no more:
 
 - In a collection that someone shared with you, that's the same as on its pages. History is only there for things you can change.
 - Where a thing is shows only if it's your place or your family's. When you export a friend's collection, places are left out.
+- How far you are, your rating and your review are in your own export only, never in someone else's.
 - People who only have a public link can't export.
 
 So your own export can hold what you wouldn't tell everyone, such as where things are and what they cost. Think of that before you pass it on.
