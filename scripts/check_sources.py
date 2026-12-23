@@ -31,6 +31,7 @@ from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
 from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
 from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
 from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
+from hoardstuff.plugins.loading import loaded  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
@@ -71,12 +72,11 @@ def problem(ask, words, title, details, cover) -> str:
     if not found:
         return "nothing found"
     first = found[0]
-    if ask.__name__ != "in_shops":
-        # Not lookup.enrich, which keeps quiet about a source that is busy.
-        try:
-            first = ask.__self__.enrich(first)
-        except SourceError as error:
-            return f"looking closer: {error}"
+    # Not lookup.enrich, which keeps quiet about a source that is busy.
+    try:
+        first = loaded().plugins[first.source].enrich(first)
+    except SourceError as error:
+        return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
