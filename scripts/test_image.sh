@@ -2,7 +2,8 @@
 # Smoke-test a built image: scripts/test_image.sh <image> sqlite|postgres|mariadb
 #
 # Starts it the way a new user would, makes sample collections, signs in, replaces the container
-# and checks that everything is still there. postgres and mariadb also run it with Valkey.
+# and checks that everything is still there. It gets only the rights that the Compose examples
+# give it. postgres and mariadb also run it with Valkey.
 set -euo pipefail
 
 image=${1:?usage: test_image.sh <image> sqlite|postgres|mariadb}
@@ -10,6 +11,8 @@ kind=${2:?usage: test_image.sh <image> sqlite|postgres|mariadb}
 name="hoardstuff-test-$kind-$$"
 work=$(mktemp -d)
 options=()
+rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true
+    --cap-add CHOWN --cap-add DAC_READ_SEARCH --cap-add SETGID --cap-add SETUID)
 
 cleanup() {
     docker rm -fv "$name" "$name-db" "$name-cache" > /dev/null 2>&1 || true
@@ -45,7 +48,7 @@ fi
 start() {
     docker rm -f "$name" > /dev/null 2>&1 || true
     docker run -d --name "$name" --network "$name" -p 127.0.0.1::8000 -v "$name:/data" \
-        ${options[@]+"${options[@]}"} "$image" > /dev/null
+        "${rights[@]}" ${options[@]+"${options[@]}"} "$image" > /dev/null
     address="http://$(docker port "$name" 8000/tcp | head -1)"
     for _ in $(seq 90); do
         if curl -fs "$address/health/" > /dev/null; then return 0; fi
@@ -69,11 +72,23 @@ grep -F "Our music" "$work/home" > /dev/null || fail "the shelves don't show"
 style=$(sed -n 's/.*href="\(\/static\/app[^"]*css\)".*/\1/p' "$work/home" | head -1)
 curl -fsS "$address$style" > /dev/null || fail "the stylesheet is missing"
 
-owner=$(docker exec "$name" stat -c %u /data/secret_key)
+inside() { docker exec "$name" python3 -c "$1"; }
+owner=$(inside 'import os; print(os.stat("/data/secret_key").st_uid)')
 [ "$owner" = 1000 ] || fail "the data folder's files belong to user $owner"
-docker exec "$name" sh -c 'grep "^Uid:[[:space:]]*1000" /proc/1/status' > /dev/null || fail "it runs as root"
+status=$(inside 'print(open("/proc/1/status").read())')
+grep -E "^Uid:[[:space:]]+1000[[:space:]]+1000" <<< "$status" > /dev/null || fail "it runs as root"
+grep -E "^CapEff:[[:space:]]+0+$" <<< "$status" > /dev/null || fail "it kept some of root's rights"
+for tool in sh busybox apk pip3 wget; do
+    if inside "import shutil, sys; sys.exit(shutil.which('$tool') is None)"; then fail "the image has $tool"; fi
+done
 
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections were gone after a restart"
+
+# As `user:` in Compose, with no rights at all
+rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --user 1000:1000)
+start
+sign_in
+grep -F "Our music" "$work/home" > /dev/null || fail "the collections don't show when it starts as another user"
 echo "$kind OK"

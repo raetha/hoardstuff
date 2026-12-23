@@ -67,6 +67,10 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 `static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
 
+## Lists from other trackers
+
+`importing.read(content, kind)` turns an uploaded file into records without touching the database or the network, so people can see what is in it and pick which shelves or folders to bring in. A file is recognised by its headings, not its name. A record keeps facts about the thing apart from what one person made of it: reading status, dates, rating and review. `docs/integrations.md` says what each service allows.
+
 ## Look
 
 Controls are plain and the same everywhere: ink, white, and lime for the one main action. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.

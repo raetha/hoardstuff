@@ -71,7 +71,7 @@ def welcome(request, uid, token):
     """Where a link from the People page leads: the person picks their own password."""
     try:
         user = User.objects.get(pk=int(urlsafe_base64_decode(uid)), is_active=True)
-    except (ValueError, OverflowError, User.DoesNotExist):
+    except ValueError, OverflowError, User.DoesNotExist:
         user = None
     if user is None or not default_token_generator.check_token(user, token):
         return render(request, "link_expired.html", status=410)

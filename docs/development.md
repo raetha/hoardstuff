@@ -11,7 +11,7 @@
 | `hoardstuff/lookup/` | Outside sources |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
-| `scripts/` | Tests, release notes, test-build numbering, the image smoke test |
+| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
 | `examples/` | Compose files for people who install a published image |
 
 ## Everyday loop
@@ -24,7 +24,7 @@ export HOARDSTUFF_DEBUG=1
 .venv/bin/python manage.py runserver
 ```
 
-Data goes to `data/`, which git ignores. Python 3.13 or later is needed; the image uses 3.14.
+Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; where that isn't installed, `run_tests.sh` gets it with [uv](https://docs.astral.sh/uv/).
 
 ## Testing
 
@@ -35,6 +35,17 @@ Data goes to `data/`, which git ignores. Python 3.13 or later is needed; the ima
 ## The barcode reader
 
 Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
+
+## The image
+
+`docker/Dockerfile` builds in one stage and copies the result into an empty image, so nothing removed is left in an earlier layer. Rules to keep:
+
+- **Up to date:** every build runs `apk upgrade`, and CI passes a new `REFRESH` each time so that it isn't taken from the cache.
+- **Only what runs:** no shell, pip, apk or download tools. `docker exec` therefore only runs Python. The list of Alpine packages in `/lib/apk/db` stays for scanners, which still count busybox although it is gone.
+- **Few rights:** it starts as root only to hand `/data` to `PUID` and `PGID`, then runs as that user with no capabilities. The Compose files make everything but `/data` and `/tmp` read-only and drop every capability except the four that takes. `scripts/test_image.sh` runs with the same limits, and again as another user with none, so code that writes elsewhere fails there.
+- **Traceable:** published images carry a list of their contents (SBOM) and how they were built (provenance).
+
+A new Python version changes the Dockerfile, the workflows, `.ruff.toml`, `.grype.yaml` and `run_tests.sh` together; `tests/test_repository.py` checks that.
 
 ## Branches and releases
 
@@ -70,5 +81,7 @@ For the owner, once:
 ### What CI does
 
 `.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.
+
+`.github/workflows/rebuild.yml`, on the 1st of each month: builds the latest release again with that day's Alpine packages, Python 3.15 and dependencies' dependencies. If anything changed and the new image passes the smoke tests on amd64 and arm64, `latest` and `X.Y` move to it, and it gets a tag of its own, `X.Y.Z.<n>`. The release's code and pinned packages stay the same, and so does `X.Y.Z`. It also publishes a new test build from `dev`. Until there is a release, that is all it does. Problems are reported in an issue. For an urgent fix, run it by hand; "dry run" publishes nothing. It runs `main`'s copy, so it starts once it is on `main`.
 
 `.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.

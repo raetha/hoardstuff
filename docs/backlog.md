@@ -7,7 +7,8 @@ Known work for later, most useful first within each group.
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: who has it and since when; later, requests between accounts, sent to the thing's owner.
-- Import and export as CSV, and import from BoardGameGeek and Discogs collections.
+- The import screen for the files `hoardstuff/importing` reads, then syncing with other trackers. What each service allows, and the order to build in, is in `docs/integrations.md`.
+- Export as CSV and other formats.
 - Move or change several things at once, and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -17,8 +18,6 @@ Known work for later, most useful first within each group.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
-- A monthly rebuild of the released image, as in raetha/wyzesense2mqtt, once there is a release.
-- Python 3.15, once Django and every dependency support it.
 
 ## For a public site
 
