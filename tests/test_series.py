@@ -178,6 +178,22 @@ def test_films_that_only_name_their_franchise_are_found_too(web):
     assert any("P8345%3DQ100" in str(asked) for asked in web.asked)
 
 
+def test_of_two_series_with_one_name_the_one_with_their_things_is_taken(web):
+    answer_wikidata(web)
+    book = web.answers["ids=Q1&"]["entities"]["Q1"]
+    other = {"mainsnak": {"datavalue": {"value": {"id": "Q99"}}}}
+    book["claims"]["P179"].insert(0, other)
+    web.answers["ids=Q100%7CQ99"] = {
+        "entities": {q: {"labels": {"en": {"value": "Earthsea"}}} for q in ("Q100", "Q99")}
+    }
+    empty = {"haswbstatement%3AP179%3DQ99": {"query": {"search": []}}}
+    known = dict(web.answers)
+    web.answers.clear()
+    web.answers.update(empty | known)
+    whole = lookup.whole_series("Earthsea", [thing("Tehanu", series="Earthsea")], "books")
+    assert whole.source_id == "Q100" and len(whole.members) == 2
+
+
 def test_a_series_of_another_name_isnt_taken(web):
     answer_wikidata(web, name="Hainish Cycle")
     mine = [thing("A Wizard of Earthsea", maker="Ursula K. Le Guin")]

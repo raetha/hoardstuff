@@ -218,13 +218,20 @@ class Wikidata(Plugin):
     # What counts as one thing: works, not their editions, chapters or episodes. Novels are literary works there.
     WORKS = {**KINDS, "books": ["Q7725634", "Q47461344", "Q8261", "Q571", "Q149537"]}
     IN_SERIES = ("P179", "P8345")  # part of the series; many films only name their media franchise
+    TRIED = 4  # series of one name
     MANY = 200  # things in one series that are asked for
 
     @classmethod
     def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
-        series, called = cls._series_of(name, things, kind)
-        if not series:
-            return None
+        # Several can go by the name, such as a series, the films made from it and the world they are set in.
+        for series, called in cls._named_series(name, things, kind)[: cls.TRIED]:
+            whole = cls._listed(series, called, kind)
+            if len(whole.members) > 1 and whole.tidy().matches(things):
+                return whole
+        return None
+
+    @classmethod
+    def _listed(cls, series: str, called: str, kind: str) -> WholeSeries:
         works = "|".join(f"P31={q}" for q in cls.WORKS[kind])
         ids = cls._find("", "|".join(f"{prop}={series}" for prop in cls.IN_SERIES), works, limit=cls.MANY)
         found = {}
@@ -233,11 +240,13 @@ class Wikidata(Plugin):
         makers = {q for entity in found.values() for q in cls._made_by(entity, kind)}
         names = cls._names(makers)
         members = [cls._member(entity, series, kind, names) for entity in found.values() if cls._label(entity)]
-        return WholeSeries(called, members, source_id=series, source_url=f"https://www.wikidata.org/wiki/{series}")
+        address = f"https://www.wikidata.org/wiki/{series}"
+        return WholeSeries(called, members, source=cls.key, source_id=series, source_url=address)
 
     @classmethod
-    def _series_of(cls, name: str, things: list[Candidate], kind: str) -> tuple[str, str]:
-        """The series that one of the things is in there. A film can be in several, so the name has to agree."""
+    def _named_series(cls, name: str, things: list[Candidate], kind: str) -> list[tuple[str, str]]:
+        """The series of this name that the things may be in there, the likeliest first."""
+        found = {}
         for thing in things:
             if thing.source == cls.key:
                 ids = [thing.source_id.partition("@")[0]]
@@ -246,10 +255,10 @@ class Wikidata(Plugin):
             works = cls._entities(ids, "claims").values() if ids else ()
             series = [q for prop in cls.IN_SERIES for work in works for q in cls._ids(work, prop)]
             names = cls._names(set(series))
-            for q in series:
-                if plain_name(names.get(q, "")) == plain_name(name):
-                    return q, names[q]
-        return "", ""
+            found |= {q: names[q] for q in series if plain_name(names.get(q, "")) == plain_name(name)}
+            if found:
+                break
+        return list(found.items())
 
     @classmethod
     def _names(cls, ids) -> dict[str, str]:
