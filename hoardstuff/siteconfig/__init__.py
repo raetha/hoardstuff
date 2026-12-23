@@ -77,6 +77,15 @@ OPTIONS = {
             group="lookup",
         ),
         Option(
+            "metron_token",
+            "Metron token",
+            "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
+            "Without it, comics come from the Grand Comics Database, without covers and only a few an hour.",
+            kind="secret",
+            group="lookup",
+            link="https://metron.cloud/accounts/tokens/",
+        ),
+        Option(
             "google_books_key",
             "Google Books key",
             "A second place to look when Open Library doesn't know a book. Works without a key, but is often busy.",

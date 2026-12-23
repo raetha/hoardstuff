@@ -37,7 +37,7 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
         if lookup.ready(known.service):
             return lookup.again(known.service, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
-    if kind == "music" and item.identifier or identifiers.is_isbn(item.identifier):
+    if kind in ("music", "comics") and item.identifier or identifiers.is_isbn(item.identifier):
         found = lookup.find(kind, item.identifier, shops=False)
         if found.certain:
             return lookup.enrich(found.candidates[0]), True

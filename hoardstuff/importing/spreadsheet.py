@@ -9,7 +9,7 @@ from hoardstuff.plugins.files import Table, day_form
 
 # What a Record keeps outside data, with other names for it. Earlier names are preferred.
 NAMES = {
-    "title": ["title", "name", "item", "album", "movie", "game"],
+    "title": ["title", "full title", "name", "item", "album", "movie", "game"],
     "maker": ["maker", "creator", "creators", "primary author"],
     "year": ["year", "release year", "publication year", "movie release year", "released", "release date"],
     "identifier": [
@@ -24,11 +24,11 @@ NAMES = {
         "isbn10",
         "barcode or number",
     ],
-    "series": ["series"],
-    "series_number": ["series number", "number in series", "volume", "issue"],
+    "series": ["series", "series name"],
+    "series_number": ["series number", "number in series", "volume", "issue", "issue number"],
     "group": ["collection", "collections", "shelf", "folder", "list", "collection status"],
     "copies": ["copies", "quantity", "qty"],
-    "location": ["location", "storage", "place", "where it is"],
+    "location": ["location", "storage", "storage box", "place", "where it is"],
     "acquired_on": ["purchase date", "date purchased", "acquired", "acquired on", "bought on", "got it on"],
     "store": [
         "store",
@@ -46,7 +46,7 @@ NAMES = {
     "review": ["my review", "review"],
 }
 FIELD_NAMES = {
-    "format": ["binding", "media", "media type"],
+    "format": ["binding", "media", "media type", "media format"],
     "pages": ["number of pages", "page count"],
     "runtime": ["runtime", "length", "running time"],
     "cast": ["actors", "actor"],
@@ -55,7 +55,10 @@ FIELD_NAMES = {
     "certificate": ["audience rating", "age rating"],
     "catalogue_number": ["catalog number", "cat number", "catalog", "cat no"],
     "summary": ["description", "plot", "synopsis"],
-    "published": ["publication date"],
+    "published": ["publication date", "cover date"],
+    "publisher": ["publisher name"],
+    "graded_by": ["grading company"],
+    "grading_number": ["slab certification number"],
 }
 
 

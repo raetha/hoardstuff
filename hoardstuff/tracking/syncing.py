@@ -74,12 +74,12 @@ def _said(mine: Personal) -> dict:
     }  # fmt: skip
 
 
-def _same(name: str, one, other) -> bool:
+def _same(name: str, one, other, whole_stars: bool = False) -> bool:
     if name == "rating" and one and other:
-        # Services round to half stars, which isn't someone changing their mind.
-        return abs(Decimal(one) - Decimal(other)) <= Decimal("0.25")
+        # Services round to half or whole stars, which isn't someone changing their mind.
+        return abs(Decimal(one) - Decimal(other)) <= Decimal("0.5" if whole_stars else "0.25")
     if name == "reads":
-        return [read.get("finished") for read in one] == [read.get("finished") for read in other]
+        return [read.get("finished") for read in one or []] == [read.get("finished") for read in other or []]
     return (one or None) == (other or None)
 
 
@@ -89,14 +89,15 @@ def every_date(one: list[dict], other: list[dict]) -> list[dict]:
     return sorted(kept.values(), key=lambda read: read.get("finished") or "9999")
 
 
-def settle(before: dict, here: dict, theirs: dict) -> dict:
+def settle(before: dict, here: dict, theirs: dict, whole_stars: bool = False) -> dict:
     """What both should say. *before* has what each said the last time, or nothing the first time: then the service
     counts, since that is where someone kept it until now, and what it doesn't have is filled in from here."""
     if "here" not in before:
         return {name: theirs[name] or here[name] for name in FIELDS}
     return {
         name: theirs[name]
-        if _same(name, here[name], before["here"][name]) and not _same(name, theirs[name], before["there"][name])
+        if _same(name, here[name], before["here"][name])
+        and not _same(name, theirs[name], before["there"][name], whole_stars)
         else here[name]
         for name in FIELDS
     }
@@ -131,6 +132,7 @@ class Turn:
         self.link, self.plugin, self.until = link, plugin, until
         self.user = link.connection.user
         self.owns = plugin.sends == "owned"  # it is only told what this person has
+        self.keeps = plugin.sends in ("owned", "both")  # it has a list of what this person has
         self.one_way = self.owns or not plugin.pushes  # what someone says here never goes there
         self.synced = {synced.collection_id: synced for synced in link.synced.all()}
         shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
@@ -199,10 +201,14 @@ class Turn:
             here = _said(mine)
             if not self.plugin.every_read and theirs["reads"]:
                 theirs["reads"] = every_date(here["reads"], theirs["reads"])
-            if self.one_way:
+            told = theirs
+            if self.one_way or not self.plugin.says_all:
                 # It never heard what was said here, so that it says nothing doesn't mean someone took it back.
                 theirs = {name: theirs[name] or here[name] for name in FIELDS}
-            agreed = settle(found.synced, here, theirs)
+            if not self.plugin.says_all and _same("reads", theirs["reads"], found.synced.get("there", {}).get("reads")):
+                # Read once stays read there, also while someone reads it again.
+                theirs["status"] = here["status"]
+            agreed = settle(found.synced, here, theirs, self.plugin.whole_stars)
             if agreed != here:
                 for name in FIELDS:
                     setattr(mine, name, agreed[name] or ([] if name == "reads" else None if name != "status" else ""))
@@ -218,9 +224,14 @@ class Turn:
                 sent = bool(self._push(item, agreed, record.source_id))
             says["sent"] = sent
         elif self._sends(item) and not self.one_way:
-            if any(not _same(name, agreed[name], theirs[name]) for name in FIELDS):
+            # What it has no room for would differ every time, so that only goes when it is new.
+            heard = found.synced.get("told", False) and found.synced["here"] == agreed
+            against = theirs if heard else told
+            if any(not _same(name, agreed[name], against[name], self.plugin.whole_stars) for name in FIELDS):
                 self._push(item, agreed, record.source_id)
-                says["there"] = agreed
+                says["there"], heard = agreed, True
+            if heard and not self.plugin.says_all:
+                says["told"] = True
         if (found.synced, found.remote_id) != (says, record.source_id[:80]):
             found.synced, found.remote_id = says, record.source_id[:80]
             found.save()
@@ -233,16 +244,18 @@ class Turn:
         if found and found.synced.get("asked_as") == asked_as:
             if found.synced["asked"] > (timezone.now() - ASK_AGAIN).isoformat():
                 return
-        if found and found.remote_id and (found.synced or self.owns):
+        if found and found.remote_id and (found.synced or self.keeps):
             return  # it was there and they took it off, so it stays off
         mine = Personal.objects.filter(item=item, user=self.user).exclude(status="").first()
-        if not (self._has(item) if self.owns else mine):
+        if not (self._has(item) if self.keeps else mine):
             return
         said = _said(mine or Personal())
         remote_id = self._push(item, said, "")
         if self.owns:
             remote_id = remote_id and SENT
         synced = {} if self.owns else {"here": said, "there": said}
+        if synced and not self.plugin.says_all:
+            synced["told"] = True
         if not remote_id:
             synced = {"asked": timezone.now().isoformat(), "asked_as": asked_as}
         OutsideId.objects.update_or_create(

@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek and IGDB are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB and Metron are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -25,7 +25,9 @@ from hoardstuff.lookup import Words, again, asked_again, editions, find  # noqa:
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
+from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
+from hoardstuff.plugins.included.metron import Metron  # noqa: E402
 from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
 from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
 from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
@@ -51,6 +53,9 @@ QUESTIONS = [
     (Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
     (Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
     (Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
+    # It allows 30 requests an hour, and these take about seven.
+    (GrandComicsDatabase.search, [Words("Saga (2012) #1")], "saga", ["maker", "publisher", "series"], False),
+    (GrandComicsDatabase.by_identifier, ["76194134274000811", "comics"], "", ["publisher", "series"], False),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
@@ -62,6 +67,8 @@ if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
     QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
     QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
+    QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:

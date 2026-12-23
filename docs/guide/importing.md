@@ -9,6 +9,8 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | Goodreads | Books | On a computer: My Books, then Import and export, then Export Library |
 | StoryGraph | Books | Manage Account, then Export StoryGraph Library |
 | EPUB files | Books | Choose the .epub files themselves, up to 100 at once. The details and cover are kept, not the book |
+| CLZ Comics | Comics | In CLZ: Export to CSV or text. Take along as many columns as you like, at least Series and Issue |
+| Comic files | Comics | Choose the .cbz files themselves, up to 100 at once. They need the details that programs such as ComicTagger write in them. The details and the cover are kept, not the comic |
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
 | Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
 | BoardGameGeek | Board games | On your Collection page, signed in: Download board games |

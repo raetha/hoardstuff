@@ -12,6 +12,7 @@ from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
+from hoardstuff.plugins import comic_title, series_name
 
 PASSWORD = "look-around"
 
@@ -51,6 +52,15 @@ Watership Down|Richard Adams|1972|413|Hardcover|
 The Hobbit|J. R. R. Tolkien|1937|310|Hardcover|
 The Hobbit|J. R. R. Tolkien|2012|300|Ebook|
 The Hobbit|J.R.R. Tolkien|2020||Audiobook|
+"""
+# series | first number | how many | writer | year it started | year of the first | publisher | format
+COMICS = """
+Saga|1|9|Brian K. Vaughan|2012|2012|Image|Single issue
+Ms. Marvel|1|6|G. Willow Wilson|2014|2014|Marvel|Digital
+The Sandman|1|5|Neil Gaiman|1989|1989|DC Comics|Single issue
+Hawkeye|1|7|Matt Fraction|2012|2012|Marvel|Single issue
+Paper Girls|1|4|Brian K. Vaughan|2015|2016|Image|Paperback
+Bone|1|3|Jeff Smith|1991|1991|Cartoon Books|Single issue
 """
 COOKBOOKS = """
 Salt Fat Acid Heat|Samin Nosrat|2017|462|Hardcover|
@@ -244,6 +254,15 @@ class Command(BaseCommand):
                 played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
                 format=fmt, complete=complete, genre=genre, series=series,
             )  # fmt: skip
+        comics = shelf(robin, "Comics", "comics", "rose")
+        comics.memberships.create(user=alex, role="viewer")
+        for name, first, many, maker, began, year, publisher, fmt in rows(COMICS):
+            for number in range(int(first), int(first) + int(many)):
+                self._add(
+                    comics, robin, comic_title(name, str(number), fmt), maker, year, "Study > Long box",
+                    series=series_name(name, int(began)), number=str(number), publisher=publisher, format=fmt,
+                    file="Marvel Comics" if fmt == "Digital" else "",
+                )  # fmt: skip
         for shared in (films, music, games, played):
             shared.memberships.create(group=family, role="member")
             shared.joint = True
@@ -303,6 +322,7 @@ class Command(BaseCommand):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
         item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
+        item.series_number = data.pop("number", "")
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.data = {key: value for key, value in data.items() if value != ""}
         if "genre" in data:

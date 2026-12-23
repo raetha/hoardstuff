@@ -29,6 +29,8 @@ def first_maker(names: str) -> str:
 def ids_of(item: Item) -> dict[str, str]:
     """The numbers other services know a thing by, as far as its own source tells."""
     kind, _, number = item.source_id.partition("/")
+    if item.source == "metron" and item.source_id:
+        return {"metron": item.source_id.partition("@")[0]}  # whichever cover it has
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
 
 

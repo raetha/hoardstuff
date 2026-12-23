@@ -5,6 +5,7 @@
 | Books | Open Library, then Google Books | More Google Books requests |
 | Music | MusicBrainz and the Cover Art Archive | |
 | DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](https://www.themoviedb.org/settings/api): posters and more; free for personal use |
+| Comics | Grand Comics Database: facts, no covers, 30 requests an hour | [Metron](https://metron.cloud/accounts/tokens/): covers, variants, characters and full barcodes; free, see [below](#comics) |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](https://boardgamegeek.com/applications): box art, complexity, mechanics; it approves each application |
 | Video games | Wikidata: facts, no box art | [IGDB](https://dev.twitch.tv/console/apps): box art, series, summary; free for personal use, see [below](#video-games) |
 | Any barcode | UPCitemdb, 100 lookups a day | |
@@ -17,7 +18,22 @@ Whoever runs the server pastes keys under **Server settings → Looking things u
 
 You can also use a key of your own, for just what you look up, or give one to your whole family if you manage it: open **Your account → Your lookup keys**. Your own key is used first, then your family's, then the server's.
 
-If you collect films, the TMDB key is the one worth getting.
+If you collect films, the TMDB key is the one worth getting. For comics, it's the Metron token.
+
+## Comics
+
+Metron is a database that comic readers keep together. To use it:
+
+1. [Make an account](https://metron.cloud) there.
+2. Make a token on [your tokens page](https://metron.cloud/accounts/tokens/), and paste it here.
+
+Metron asks for an account for each person, and allows each 20 requests a minute and 5,000 a day. So if several of you collect comics, let everyone enter their own token under **Your lookup keys**.
+
+Without a token, HoardStuff asks the Grand Comics Database. It knows comics from all over the world and from every time, but gives other programs no lasting covers, and answers only 30 requests an hour. A search takes two to four of those. You can always [add your own picture](collections.md#add-pictures).
+
+A collected edition with an ISBN is looked up at Open Library too.
+
+What both databases say about comics is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). If you publish it yourself, name them and share it the same way. The pictures belong to the comics' publishers.
 
 ## Video games
 

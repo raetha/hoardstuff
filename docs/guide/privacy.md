@@ -38,7 +38,7 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
 
-**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
 Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
@@ -55,10 +55,11 @@ You approve HoardStuff at the service itself, and it never sees your password th
 | **Trakt** | Your username, the films in your collection, what you watched and when, and your ratings | If you leave that on for a collection, the films in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the date you got them and the kind of disc |
 | **Simkl** | Your name, your film lists, what you watched and when, and your ratings | Nothing |
 | **Hardcover** | Your username and your books with status, dates, progress, ratings, reviews and notes | If you leave that on for a collection, the books in it that you have said something about: ISBN, status, dates, progress and rating |
+| **Metron** | Your username and the comics in your collection with when you read them, your ratings, and their grade | If you leave that on for a collection, the comics in it that are yours or belong to everyone who shares it: the issue, how many copies, whether it is digital, the days you read it and your rating. Its barcode, or series and number, is asked for to find it there |
 
 The service gives your whole list, whichever collections sync, and never hears about the collections that don't.
 
-**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt or Hardcover you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
+**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt, Hardcover or Metron you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
 
 **To stop** for one collection, open it and choose **Sync**, then **Stop syncing**. To stop altogether, open **Your account → Linked accounts** and choose **Unlink**. The way in, your username there and any remembered lists are deleted straight away. Your dates, ratings and other changes to your own things stay, with the numbers those things have at the service, and what was sent there stays there. You can also take away HoardStuff's access in your account at the service, and remove things there.
 

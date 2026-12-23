@@ -58,6 +58,7 @@ class Migration(migrations.Migration):
                             ("music", "Music"),
                             ("boardgames", "Board games"),
                             ("videogames", "Video games"),
+                            ("comics", "Comics"),
                             ("barcode", "Any product with a barcode"),
                             ("none", "Nothing, I fill it in by hand"),
                         ],

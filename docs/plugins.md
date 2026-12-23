@@ -28,7 +28,7 @@ class Shelfie(Plugin):
     key = "shelfie"  # names it in the database, so never change it
     name = "Shelfie"
     about = "Your books, and what you paid."
-    kinds = ("books",)  # any of books, screen, music, boardgames, videogames, barcode, none
+    kinds = ("books",)  # any of books, screen, music, comics, boardgames, videogames, barcode, none
     file_help = "In Shelfie: Settings, then Export."
 
     def recognises(self, file):
@@ -93,11 +93,12 @@ class Shelfie(Plugin):
 
 - `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
-- Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
+- Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `sends = "both"` when it keeps a collection and also what someone made of the things in it; `whole_stars = True` when it rounds ratings, so that four and a half here isn't replaced by its four; `says_all = False` when something can be missing there because it has no room for it, such as being halfway, and not because someone took it out; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
 - `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
 - `icon` is what a collection that syncs shows: the `d` of one SVG path in a 24 by 24 box, drawn in the colour of the text. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use.
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
+- `ask` sends a POST when it gets `json`, and anything else with `method="PATCH"`.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
 
 [`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.
@@ -150,6 +151,7 @@ Every method is optional: fill in what the service can do.
 - `by_id` gives the same thing again, and keeps its details up to date.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
+- **Comics:** `comics_in(text)` gives what "Batman (2016) #50" can mean, as a name, a number and the year the series began, likeliest first. Name a series with `series_name(name, began)` and an issue with `comic_title`, so that the same comic is called the same whichever source it comes from. A comic's barcode has 14 or 17 digits with the small one beside it.
 - **Order:** plugins for the same kind are asked from the lowest `rank` to the highest, until one answers. The best source for each kind that comes with HoardStuff has 10, a second one 20, and Wikidata 90. Yours has 50 unless you say otherwise.
 - **Keys:** with `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
 - `fetch` keeps answers for a day and leaves `pace` seconds between requests. It gives nothing for a page that isn't there, and raises `SourceError` when the service can't answer. Raise that yourself for what only you can tell.

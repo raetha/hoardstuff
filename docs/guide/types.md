@@ -7,6 +7,7 @@ A type says what a collection holds and which details each thing has. Everything
 | Books | Format, edition, series, publisher, pages, language, subjects, summary. Ebooks: the file or app. Audiobooks: who reads it and how long it is |
 | DVDs & Blu-rays | Format, running time, cast, genre, studio, certificate, region, discs, summary |
 | Music | Format, label, catalogue number, country, genre, discs, tracks |
+| Comics | Format (single issue, paperback, hardcover, digital), cover or printing, art, publisher, date, pages, grade and who gave it, story arcs, characters, genre, age rating, language, summary. Digital ones: the file or app |
 | Board games | Kind, players, playing time, age, complexity, publisher, mechanics, summary |
 | Video games | Platform, format, what you have (sealed, complete, box without manual, game only), publisher, region, genre, ways to play, most players, age rating, summary |
 

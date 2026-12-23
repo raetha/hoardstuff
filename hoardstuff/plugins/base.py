@@ -67,8 +67,11 @@ class Plugin:
 
     # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
     # the thing, for a service that also tracks what people don't have. Then nobody can add all of its lists here.
+    # "both" is for a service that keeps a collection and what someone made of the things in it.
     sends = "progress"
     knows_owned = True  # whether it can say that someone has a thing
+    whole_stars = False  # whether it rounds ratings to whole stars
+    says_all = True  # whether nothing said there means nothing, and not that it has no room for it
     every_read = True  # whether it gives every time someone read or watched it, or only the last
 
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.

@@ -4,7 +4,7 @@ Known work for later, most useful first within each group.
 
 ## Next for home use
 
-- Check TMDB, BoardGameGeek, IGDB and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
+- Check TMDB, BoardGameGeek, IGDB, Metron and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
@@ -34,7 +34,7 @@ Known work for later, most useful first within each group.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.
 - Limits per account on storage and lookups.
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
-- Commercial agreements with TMDB, BoardGameGeek and IGDB.
+- Commercial agreements with TMDB, BoardGameGeek and IGDB. Metron allows commercial use of its facts, but covers of comics need a decision (`docs/integrations.md`, "Metron").
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## Set aside

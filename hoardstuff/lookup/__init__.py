@@ -28,6 +28,7 @@ ASKS = {
     "music": {"title": "Title", "maker": "Artist", "publisher": "Label", "year": "Year"},
     "boardgames": {"title": "Name", "maker": "Designer", "publisher": "Publisher", "year": "Year"},
     "videogames": {"title": "Title", "maker": "Developer", "publisher": "Publisher", "year": "Year"},
+    "comics": {"title": "Series and number", "publisher": "Publisher", "year": "Year"},
 }
 
 
@@ -180,6 +181,8 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) ->
         result.more = len(result.candidates) >= PAGE
         return result
     code = result.identifier
+    if kind == "comics" and not identifiers.is_isbn(code):
+        shops = False  # they only know the series, which has one barcode for all its issues
     found = _first(kind, result, "by_identifier", code, kind)
     result.candidates = found or (_by_product(kind, code, result) if shops else [])
     return result

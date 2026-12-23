@@ -41,6 +41,19 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute. OAuth 1.0a, or a key | Reads its file |
 | MusicBrainz collections, CLZ Music, Last.fm, Rate Your Music | | | Not checked |
 
+## Comics
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **Metron** | API | Both ways, see [below](#metron) | Used for details, with a token. Plugin for collections written, not yet tried with a real account. No OAuth |
+| **Grand Comics Database** | | Not yet: its [source](https://github.com/GrandComicsDatabase/gcd-django) has a place for collections in the API, still empty | Used for details, without a key: [its API](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) allows 30 requests an hour. Facts are CC BY-SA 4.0. Its covers aren't, and their addresses expire, so they are left out |
+| **Marvel Comics, Marvel Unlimited** | No | No | See [below](#marvel) |
+| **CLZ Comics** | CSV or text, with columns people choose | No | Reads its file, going by [a description of its columns](https://versedb.com/support/import-export/import-from-clz-comics) |
+| **CBZ files** | The files themselves, several at once | | Reads the `ComicInfo.xml` in them, and the first page as the cover. CBR files are RAR archives, which needs a program the image doesn't have |
+| **League of Comic Geeks** | A spreadsheet | No API found | Read as any spreadsheet. Its columns aren't checked |
+| **Comic Vine** | | | Another source of details, not used: [its API](https://comicvine.gamespot.com/api/) is for non-commercial use only |
+| Kindle and ComiXology, DC Universe Infinite, GlobalComix, Komga, Kavita, Key Collector | | | Not checked |
+
 ## Board games
 
 | Service | Bring in | Stay in step | Status |
@@ -66,7 +79,6 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **Magic: The Gathering** | Scryfall for details; Moxfield, Archidekt, ManaBox for collections | [Scryfall](https://scryfall.com/docs/api) documents an API. The others not checked |
 | **Pokémon and other card games** | Pokémon TCG API, TCGplayer | Not checked |
 | **Baseball and other sports cards** | Trading Card Database, SportsCardsPro, CollX, Beckett | [SportsCardsPro](https://sportscardspro.com/api-documentation) documents an API and CSV downloads. The others not checked |
-| **Comics** | Comic Vine, League of Comic Geeks, CLZ Comics | Not checked |
 
 ## Anything else
 
@@ -98,6 +110,22 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
 - **Not yet:** series and seasons. Films only.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
+
+## Metron
+
+- [Its data](https://metron-project.github.io/blog/commercial-api-use) is CC BY-SA 4.0, and commercial use is allowed: name Metron, link to it and the licence, and share changed data the same way. The footer does that.
+- **Covers aren't part of that licence.** Metron shows them as fair use. At home that is a picture beside a comic you own. A public or paid site has to decide for itself.
+- Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
+- **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
+- **From Metron:** the same, and the grade. Store, price and place are left where they are.
+
+## Marvel
+
+Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
+
+- Marvel Unlimited [stops at the end of December 2026](https://www.online-tech-tips.com/marvel-unlimited-shutting-down-webtoon-replacement/). The Marvel Comics app, which WEBTOON runs, [takes its place](https://comicsdeck.com/marvel-comics-app-webtoon-migration-guide/), and takes over a library once if its owner asks.
+- We found no API and no export for either. Reading the app's own traffic would need someone's password, which we don't ask for.
+- Marvel's old developer API only had facts about comics, never someone's library, and is reported to be gone.
 
 ## Order to build in
 

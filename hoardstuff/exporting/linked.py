@@ -66,6 +66,14 @@ KINDS = {
             "catalogue_number": "schema:catalogNumber",
         },
     ),
+    "comics": Kind(
+        ["schema:ComicIssue", "schema:Product"],
+        {
+            "maker": "schema:author", "artists": "schema:artist", "series_number": "schema:issueNumber",
+            "published": "schema:datePublished", "pages": "schema:numberOfPages", "language": "schema:inLanguage",
+            "edition": "schema:variantCover", "characters": "schema:character",
+        },
+    ),
     "boardgames": Kind(["schema:Game", "schema:Product"], {}),
     "videogames": Kind(
         ["schema:VideoGame", "schema:Product"],

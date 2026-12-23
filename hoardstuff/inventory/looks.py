@@ -65,7 +65,9 @@ def of(item) -> Look:
     seed = item.seed
     shape = item.collection.type.shape
     fmt = str(item.open_value("format") or "")
-    if shape == "book":
+    if item.collection.type.lookup == "comics" and fmt not in ("Paperback", "Hardcover"):
+        height, width = 176, 24  # they are all one size
+    elif shape == "book":
         small = 14 if fmt == "Paperback" else 0
         height = 166 - small + seed % 29
         width = min(56, max(24, round(_number(item.open_value("pages"), 250 + seed % 200) / 13)))
