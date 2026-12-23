@@ -11,7 +11,8 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.plugins import Account, Status
 from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.plugins.loading import loaded
-from hoardstuff.tracking import syncing
+from hoardstuff.plugins.signin import Pending, Tokens
+from hoardstuff.tracking import accounts, syncing
 from hoardstuff.tracking.accounts import LinkForm
 from hoardstuff.tracking.models import Link, Personal
 
@@ -135,10 +136,20 @@ def test_a_film_simkl_only_wants_is_not_watched(monkeypatch):
     assert record.status is not Status.READ and not record.reads
 
 
+def test_simkl_has_nothing_to_choose_and_starts_at_once(monkeypatch, client, people):
+    monkeypatch.setattr(accounts, "begin", lambda *_: Pending("ABCD", "https://simkl.com/pin", "device"))
+    monkeypatch.setattr(accounts, "finish", lambda *_: Tokens("access", "refresh", 0))
+    monkeypatch.setattr(simkl.Simkl, "check", lambda self, account: "robin")
+    client.force_login(people["robin"])
+    assert "ABCD" in client.post("/linked/simkl/", follow=True).text
+    seen = client.post("/linked/finish/", follow=True).text
+    assert Link.objects.get().next_at and "Simkl is linked. The first sync starts" in seen
+
+
 def test_what_people_can_choose(client, people, films):
     client.force_login(people["robin"])
     page = client.get("/linked/").text
-    assert "Trakt" not in page and "Simkl" not in page  # HoardStuff isn't registered there yet
+    assert "Simkl" in page and "Trakt" in page
     for service, offered in (("trakt", {"add", "collection", "send"}), ("simkl", set())):
         plugin = loaded().plugins[service]
         form = LinkForm(instance=linked(service, people["robin"]), plugin=plugin)

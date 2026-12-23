@@ -42,7 +42,6 @@ class Plugin:
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
     # and never for the password they use there.
     signin: DeviceSignIn | None = None
-    needs_app = False  # it signs in with a code, but HoardStuff isn't registered there yet, so nobody can
     key_help = ""  # what key to enter
     key_link = ""  # where to get it
 

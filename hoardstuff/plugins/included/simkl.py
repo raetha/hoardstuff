@@ -1,7 +1,8 @@
 from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError, Status, ask, day, rating
 
 ADDRESS = "https://api.simkl.com"
-CLIENT_ID = ""  # empty until the app is registered; nobody can link an account until then
+# HoardStuff at Simkl, as a device app. Those have no secret, and this isn't one.
+CLIENT_ID = "93a24b0567b08dbdddba1961a151c6643b368bd19b803f6679fd75135c144a15"
 SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://api.simkl.com/oauth2/device",
@@ -16,8 +17,7 @@ class Simkl(Plugin):
 
     key, name, kinds = "simkl", "Simkl", ("screen",)
     about = "Marks the films you have as watched. Nothing is changed at Simkl. Films only, not series."
-    signin = SIGNIN if CLIENT_ID else None
-    needs_app = not CLIENT_ID
+    signin = SIGNIN
     knows_owned, every_read = False, False
 
     def check(self, account):

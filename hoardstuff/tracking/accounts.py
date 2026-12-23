@@ -72,9 +72,7 @@ def _link(user, plugin: Plugin) -> Link | None:
 def linked(request):
     """Every service that can be linked, and how the linked ones are doing."""
     rows = []
-    for plugin in sorted(
-        (p for p in loaded().plugins.values() if p.pulls and not p.needs_app), key=lambda p: p.name.lower()
-    ):
+    for plugin in sorted((p for p in loaded().plugins.values() if p.pulls), key=lambda p: p.name.lower()):
         link = _link(request.user, plugin)
         form = LinkForm(instance=link, plugin=plugin, prefix=plugin.key) if link else None
         rows.append(
@@ -99,7 +97,11 @@ def _keep(request, plugin: Plugin, *, secret: str = "", tokens=None) -> None:
         link.collection = places_for(request.user, plugin).first()
         if plugin.sends == "owned" or not plugin.knows_owned:
             link.add = Link.Add.NONE
-        messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+        if LinkForm(instance=link, plugin=plugin).fields:
+            messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+        else:  # nothing to ask
+            link.next_at = timezone.now()
+            messages.success(request, f"{plugin.name} is linked. The first sync starts within a minute or two.")
     else:
         link.next_at = timezone.now()
         messages.success(request, f"{plugin.name} is linked again.")
