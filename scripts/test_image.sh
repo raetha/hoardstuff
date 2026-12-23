@@ -12,7 +12,7 @@ kind=${2:?usage: test_image.sh <image> sqlite|postgres|mariadb}
 name="hoardstuff-test-$kind-$$"
 work=$(mktemp -d)
 options=()
-rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true
+rights=(--read-only --tmpfs /tmp:size=512m,noexec,nosuid,nodev --pids-limit 200 --cap-drop ALL --security-opt no-new-privileges:true
     --cap-add CHOWN --cap-add DAC_READ_SEARCH --cap-add SETGID --cap-add SETUID)
 
 cleanup() {
@@ -68,6 +68,7 @@ sign_in() {
 
 start
 page "$address/" | grep -F "set this up" > /dev/null || fail "no setup page on first start"
+docker logs "$name" 2>&1 | grep -F "setup code" > /dev/null || fail "the log has no setup code"
 docker exec "$name" python3 entrypoint.py demo > /dev/null || fail "the sample collections could not be made"
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the shelves don't show"
@@ -112,7 +113,7 @@ if [ "$kind" = sqlite ]; then
 fi
 
 # As `user:` in Compose, with no rights at all
-rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --user 1000:1000)
+rights=(--read-only --tmpfs /tmp:size=512m,noexec,nosuid,nodev --pids-limit 200 --cap-drop ALL --security-opt no-new-privileges:true --user 1000:1000)
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections don't show when it starts as another user"

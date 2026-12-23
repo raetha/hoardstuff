@@ -70,7 +70,8 @@ class CollectionType(models.Model):
 
     @cached_property
     def filter_field(self) -> dict | None:
-        """The choice field a collection can be narrowed by. Everyone who looks sees it, so never a private one."""
+        """The choice field a collection can be narrowed by. Everyone who sees one is shown it, so never a private
+        field."""
         choices = [f for f in self.fields if f["kind"] == "choice" and not f.get("private")]
         return next((f for f in choices if f.get("filter")), choices[0] if choices else None)
 
@@ -201,10 +202,10 @@ class Place(models.Model):
     """Somewhere things are kept: a house, a room, a shelf, a box. Any of them can be inside another, and all
     that is inside one belongs to the same person or family. Ask places.Places what someone may see."""
 
-    LONGEST = 60
+    LONGEST, LONGEST_NOTE = 60, 300
 
     name = models.CharField(max_length=LONGEST)
-    note = models.CharField("address or note", max_length=300, blank=True)
+    note = models.CharField("address or note", max_length=LONGEST_NOTE, blank=True)
     parent = models.ForeignKey("self", models.CASCADE, null=True, blank=True, related_name="places")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="places")
     family = models.ForeignKey(Group, models.CASCADE, null=True, related_name="places")
@@ -415,6 +416,11 @@ class Item(models.Model):
         """The size for its own page. The largest is a link away."""
         return self.cover.replace(".jpg", "-m.jpg")
 
+    def open_value(self, key: str):
+        """One of the type's fields, for what is shown to everyone who sees the thing. Empty when it is private."""
+        hidden = any(field["key"] == key and field.get("private") for field in self.collection.type.fields)
+        return None if hidden else self.data.get(key)
+
     @property
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
@@ -424,7 +430,8 @@ class Item(models.Model):
     @property
     def which(self) -> str:
         """What sets it apart from other editions in the same format."""
-        return ", ".join(str(part) for part in (self.data.get("edition"), self.data.get("file"), self.year) if part)
+        parts = (self.open_value("edition"), self.open_value("file"), self.year)
+        return ", ".join(str(part) for part in parts if part)
 
     @property
     def details(self) -> list[dict]:

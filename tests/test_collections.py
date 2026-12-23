@@ -1,15 +1,21 @@
+from uuid import uuid4
+
 import pytest
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from hoardstuff.inventory import covers, identifiers, looks
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
+from hoardstuff.urls import urlpatterns
 
-THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "item_same", "picture_add")
+THING_ACTIONS = (
+    "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
+)  # fmt: skip
 
 
 def _pages(shelf, book):
-    """Every address about one collection: name, whether it changes something, who may use it."""
+    """Every address about one collection: name, whether it changes something, who may use it. A file or upload
+    that isn't there answers 404 to everyone who may ask for it."""
     c, i = [shelf.pk], [book.pk]
     return [
         (reverse("collection", args=c), "get", "viewer"),
@@ -17,12 +23,20 @@ def _pages(shelf, book):
         (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_find", args=c), "get", "member"),
         (reverse("item_new", args=c), "get", "member"),
+        (reverse("collection_export", args=c), "get", "viewer"),
+        (reverse("import", args=c), "get", "member"),
+        (reverse("import_check", args=[shelf.pk, uuid4()]), "missing", "member"),
+        (reverse("item_cover", args=[book.pk, "none.jpg"]), "missing", "viewer"),
+        (reverse("personal", args=i), "post", "viewer"),
+        (reverse("item_move", args=i), "post", "owner"),
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
         (reverse("item_delete", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
+        (reverse("sync", args=c), "get", "member"),
+        (reverse("sync_change", args=[shelf.pk, "hardcover"]), "post", "member"),
         (reverse("collection_settings", args=c), "get", "owner"),
         (reverse("collection_sharing", args=c), "post", "owner"),
         (reverse("collection_public", args=c), "post", "owner"),
@@ -40,9 +54,16 @@ def test_each_role_reaches_only_its_pages(client, people, shelf, book, role):
         allowed = role is not None and rank.index(role) >= rank.index(needs)
         if allowed and method == "post":
             continue  # these are tried for real elsewhere
-        status = getattr(client, method)(url).status_code
-        assert status == (200 if allowed else 403 if role else 404), url
+        status = (client.post if method == "post" else client.get)(url).status_code
+        expected = (404 if method == "missing" else 200) if allowed else 403 if role else 404
+        assert status == expected, url
     assert Item.objects.filter(pk=book.pk).exists()
+
+
+def test_no_address_is_left_out_of_these_checks(shelf, book):
+    checked = {resolve(url).url_name for url, *_ in _pages(shelf, book)}
+    about_one = {path.name for path in urlpatterns if str(path.pattern).startswith(("collections/<", "items/<"))}
+    assert about_one == checked
 
 
 def test_running_the_server_does_not_open_other_peoples_collections(client, people, shelf, book):
@@ -105,6 +126,17 @@ def test_filter_search_and_sort(client, people, shelf, book):
     assert titles(sort="new")[0] == "A Wizard of Earthsea"
     for view in ("shelf", "covers", "list"):
         assert "The Hobbit" in client.get(url, {"view": view}).text
+
+
+def test_a_search_of_a_thousand_words_is_answered(client, people, shelf, book):
+    """The database refuses that many conditions, and anyone may search a public collection."""
+    shelf.public_token = "open"
+    shelf.save()
+    words = "hobbit " * 1000
+    assert "The Hobbit" in client.get(reverse("public", args=["open"]), {"q": words}).text
+    client.force_login(people["robin"])
+    assert "The Hobbit" in client.get(reverse("collection", args=[shelf.pk]), {"q": words}).text
+    assert "The Hobbit" in client.get(reverse("search"), {"q": words}).text
 
 
 def test_search_finds_a_barcode_however_it_is_written(client, people, book):

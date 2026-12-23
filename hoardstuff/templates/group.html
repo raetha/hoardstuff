@@ -12,8 +12,9 @@
       {% if group.managed %}<select name="manager" aria-label="What {{ m.user }} does here" style="width:auto"><option value="0">Member</option><option value="1"{% if m.manager %} selected{% endif %}>Manager</option></select><noscript><button class="btn">Save</button></noscript>
       {% elif m.manager %}<span class="soft">Manager</span>{% endif %}
       {% if m.user == user %}<button class="btn" name="remove" value="1">Leave</button>{% elif group.managed %}<button class="btn" name="remove" value="1">Remove</button>{% endif %}</form>{% endfor %}
-    {% if group.managed and add.user.field.queryset.exists %}<form method="post" action="{% url 'group_person' group.pk %}">{% csrf_token %}{% include "_field.html" with field=add.user %}<button class="btn go">Add</button></form>
-    {% elif group.managed and user.is_staff %}<p>Everyone with an account is in it. <a href="{% url 'people' %}">Add an account</a> for someone new.</p>{% endif %}
+    {% for one in asked %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px">{% csrf_token %}<input type="hidden" name="asked" value="{{ one.pk }}"><span class="face">{{ one.user.initial }}</span><strong style="flex:1">{{ one.user }}</strong><span class="soft">Hasn't answered yet</span><button class="btn">Take back</button></form>{% endfor %}
+    {% if group.managed and add.user.field.queryset.exists %}<form method="post" action="{% url 'group_person' group.pk %}">{% csrf_token %}{% include "_field.html" with field=add.user %}<button class="btn go">{% if group.is_family %}Ask to join{% else %}Add{% endif %}</button></form>
+    {% elif group.managed and user.is_staff %}<p>Everyone with an account is in it{% if asked %} or asked{% endif %}. <a href="{% url 'people' %}">Add an account</a> for someone new.</p>{% endif %}
   </fieldset>
   {% if group.managed %}
   {% if group.is_family %}<p style="margin-top:20px"><a href="{% url 'keys' %}">Lookup keys for {{ group }}</a></p>{% endif %}

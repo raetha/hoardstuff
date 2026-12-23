@@ -14,7 +14,7 @@ from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts import two_step
-from hoardstuff.accounts.models import Passkey
+from hoardstuff.accounts.models import Passkey, User
 
 PASSWORD = {"username": "robin", "password": "a-long-secret"}
 HOME = {"HTTP_HOST": "localhost"}  # a name passkeys work at without https
@@ -261,6 +261,34 @@ def test_an_old_session_has_to_confirm_before_changing_anything(client, people, 
     assert "isn&#x27;t right" in client.post(reverse("confirm"), {"password": "wrong"}).text
     client.post(reverse("confirm"), {"password": "a-long-secret"})
     assert client.get(reverse("authenticator")).status_code == 200
+
+
+def test_an_old_session_has_to_confirm_before_changing_other_people(client, people, monkeypatch):
+    client.force_login(people["alex"])
+    later = time.time() + two_step.CONFIRMED_FOR + 1
+    monkeypatch.setattr(two_step.time, "time", lambda: later)
+    act = reverse("person_action", args=[people["robin"].pk])
+    assert client.post(act, {"action": "admin"}).url == reverse("confirm")
+    assert not User.objects.get(username="robin").is_staff
+    assert client.post(reverse("confirm"), {"password": "a-long-secret"}).url == reverse("people")
+    client.post(act, {"action": "admin"})
+    assert User.objects.get(username="robin").is_staff
+
+
+def test_guessing_the_old_password_is_stopped(client, people):
+    client.force_login(people["robin"])
+    new = {"form": "password", "new_password1": "another-secret", "new_password2": "another-secret"}
+    for _ in range(two_step.MAX_TRIES):
+        client.post(reverse("account"), {**new, "old_password": "wrong"})
+    client.post(reverse("account"), {**new, "old_password": "a-long-secret"})
+    assert User.objects.get(username="robin").check_password("a-long-secret")
+
+
+def test_what_is_kept_for_a_stranger_goes_soon(client, people, key):
+    client.post(reverse("passkey_options"))
+    assert client.session.get_expiry_age() <= two_step.PENDING_FOR
+    use_passkey(client, key)
+    assert signed_in(client) and client.session.get_expiry_age() > 24 * 3600
 
 
 def test_only_your_own_passkey_confirms_you(client, people, key, monkeypatch):

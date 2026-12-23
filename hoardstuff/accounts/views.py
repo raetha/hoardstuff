@@ -1,3 +1,5 @@
+import logging
+
 import segno
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
@@ -17,11 +19,13 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
 
-from . import devices, two_step
-from .access import admin_required, confirm_first
-from .forms import LoginForm, NewAccountForm, PersonForm, ProfileForm
+from . import devices, guesses, two_step
+from .access import admin_required, confirm_first, setup_code
+from .forms import FirstAccountForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .leaving import LeaveForm, only_admin
 from .models import User
+
+log = logging.getLogger("hoardstuff.setup")
 
 
 @method_decorator(login_not_required, name="dispatch")
@@ -51,7 +55,9 @@ def setup(request):
     """Makes the first account, which runs the server. Gone once any account exists."""
     if User.objects.exists():
         return redirect("home")
-    form = NewAccountForm(request.POST or None)
+    form = FirstAccountForm(request.POST or None)
+    if request.method == "GET":
+        log.warning("The first account runs this server. The setup code for it is %s", setup_code())
     if form.is_valid():
         with transaction.atomic():
             form.instance.is_staff = True
@@ -67,8 +73,10 @@ def signup(request):
         raise Http404
     form = NewAccountForm(request.POST or None)
     if form.is_valid():
-        login(request, form.save())
-        return redirect("home")
+        if guesses.may_sign_up(request):
+            login(request, form.save())
+            return redirect("home")
+        form.add_error(None, "Too many new accounts came from your address. Try again in 15 minutes.")
     return render(request, "signup.html", {"form": form})
 
 
@@ -105,7 +113,14 @@ def account(request):
     password = PasswordChangeForm(request.user)
     if request.method == "POST":
         if request.POST.get("form") == "password":
+            try:
+                two_step.count_try(request.user)
+            except two_step.Refused as refused:
+                messages.error(request, str(refused))
+                return redirect("account")
             password = PasswordChangeForm(request.user, request.POST)
+            if "old_password" not in password.errors:
+                two_step.clear_tries(request.user)
             if password.is_valid():
                 update_session_auth_hash(request, password.save())
                 devices.end_others(request)
@@ -153,6 +168,7 @@ def _password_link(request, user) -> str:
 
 
 @admin_required
+@confirm_first(back="people")
 def people(request):
     form = PersonForm(request.POST or None)
     link = person = None
@@ -169,6 +185,7 @@ def people(request):
 
 
 @admin_required
+@confirm_first(back="people")
 @require_POST
 def person_action(request, pk):
     person = get_object_or_404(User, pk=pk)

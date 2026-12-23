@@ -11,7 +11,8 @@ services:
     # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
     # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=512m,noexec,nosuid,nodev"]
+    pids_limit: 200
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]
