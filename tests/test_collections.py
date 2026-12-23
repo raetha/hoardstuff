@@ -2,7 +2,8 @@ import pytest
 from django.urls import reverse
 
 from hoardstuff.inventory import covers, identifiers, looks
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
+from hoardstuff.lookup import Candidate
 
 
 def _pages(shelf, book):
@@ -158,7 +159,7 @@ def test_custom_type_from_start_to_item(client, people):
         "field_kind": ["text", "choice"],
         "field_options": ["", "Sealed, Built"],
     }
-    basics = {"name": "Lego kits", "noun": "kit", "maker_label": "", "shape": "box", "lookup": "barcode"}
+    basics = {"name": "Lego kits", "noun": "kit", "maker_label": "", "shape": "box", "lookup": "none"}
     client.post(reverse("type_new"), basics | fields)
     kind = CollectionType.objects.get(slug="lego-kits")
     assert [f["key"] for f in kind.fields] == ["set_number", "state"]
@@ -194,3 +195,127 @@ def test_titles_are_escaped(client, people, shelf):
     client.force_login(people["robin"])
     for url in ("/", reverse("collection", args=[shelf.pk])):
         assert "<script>alert" not in client.get(url).text
+
+
+# ---- what someone collects
+
+
+def _kind(slug):
+    return CollectionType.objects.get(slug=slug)
+
+
+def _tick(client, mine=(), family=()):
+    ids = {name: [_kind(slug).pk for slug in slugs] for name, slugs in (("mine", mine), ("family", family))}
+    client.post(reverse("types"), ids)
+
+
+def _offered(client):
+    form = client.get(reverse("collection_new")).context["form"]
+    return [label for _, label in form.fields["type"].choices]
+
+
+def test_someone_new_is_offered_every_built_in_type(client, people):
+    client.force_login(people["sam"])
+    assert len(_offered(client)) == 4
+
+
+def test_only_types_someone_collects_are_offered(client, people, shelf):
+    client.force_login(people["robin"])
+    assert _offered(client) == ["Books"]
+    _tick(client, mine=["books", "music"])
+    assert _offered(client) == ["Books", "Music"]
+    asked = client.get(reverse("collection_new"), {"type": "dvds"})
+    assert asked.context["form"].initial["type"] == _kind("dvds")
+
+
+def test_turning_a_type_off_hides_its_shelves_and_deletes_nothing(client, people, shelf, book):
+    client.force_login(people["robin"])
+    _tick(client, mine=[])
+    home = client.get("/")
+    assert home.context["shelves"] == []
+    assert "is hidden" in home.text
+    assert not client.get(reverse("search"), {"q": "hobbit"}).context["page"].paginator.count
+    assert client.get(reverse("collection", args=[shelf.pk])).status_code == 200
+
+    client.post(reverse("collection_new"), {"name": "More books", "type": shelf.type_id, "wall": "moss"})
+    assert len(client.get("/").context["shelves"]) == 2
+
+
+def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people):
+    client.force_login(people["alex"])
+    _tick(client, family=["books", "music"])
+    assert _offered(client) == ["Books", "Music"]
+    client.force_login(people["sam"])
+    assert _offered(client) == ["Books", "Music"]
+    _tick(client, mine=["books"], family=["dvds"])  # Sam can't decide for the family
+    assert _offered(client) == ["Books"]
+    assert not _kind("dvds").family_on
+
+    client.force_login(people["alex"])
+    _tick(client, mine=["books", "music"], family=["books"])
+    assert _offered(client) == ["Books", "Music"]
+    client.force_login(people["robin"])
+    assert _offered(client) == ["Books"]
+
+
+def test_a_shared_collection_turns_its_type_on(client, people, shelf):
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    client.force_login(people["sam"])
+    assert _offered(client) == ["Books"]
+    _tick(client, mine=["books"])
+    assert not PersonalType.objects.filter(user=people["sam"], on=True).exists()
+
+
+def test_a_home_made_type_goes_straight_to_the_form(client, people):
+    kind = CollectionType.objects.create(slug="mugs", name="Mugs", noun="mug", created_by=people["sam"])
+    shelf = Collection.objects.create(owner=people["sam"], name="Mugs", type=kind)
+    client.force_login(people["sam"])
+    form = reverse("item_new", args=[shelf.pk])
+    assert client.get(reverse("item_find", args=[shelf.pk])).url == form
+    assert client.post(form, _form(title="")).status_code == 200
+    added = client.post(form, _form(title="Blue one", another="1"), follow=True)
+    assert added.redirect_chain[-1][0] == form
+    client.force_login(people["robin"])
+    assert "Mugs" not in _offered(client)
+
+
+def _own_fields(client, slug="books", label="Signed by", key="", kind="text", options=""):
+    row = {"field_key": key, "field_label": label, "field_kind": kind, "field_options": options}
+    return client.post(reverse("type_fields", args=[_kind(slug).pk]), row)
+
+
+def test_own_fields_on_a_built_in_type(client, people, shelf, book):
+    client.force_login(people["robin"])
+    _own_fields(client)
+    edit = reverse("item_edit", args=[book.pk])
+    client.post(edit, _form(title="The Hobbit") | {"data_my-signed_by": "Tolkien himself"})
+    book.refresh_from_db()
+    assert book.data["my-signed_by"] == "Tolkien himself"
+
+    # Whoever the collection is shared with sees them. Their own collections are unchanged.
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    client.force_login(people["sam"])
+    assert "Tolkien himself" in client.get(reverse("item", args=[book.pk])).text
+    other = Collection.objects.create(owner=people["sam"], name="Sam's", type=shelf.type)
+    assert "Signed by" not in client.get(reverse("item_new", args=[other.pk])).text
+
+    # A new name keeps the values.
+    client.force_login(people["robin"])
+    _own_fields(client, label="Autograph", key="my-signed_by")
+    page = client.get(reverse("item", args=[book.pk])).text
+    assert "Autograph" in page and "Tolkien himself" in page
+
+
+def test_a_lookup_never_fills_someones_own_field(client, people, shelf):
+    client.force_login(people["robin"])
+    _own_fields(client, label="Pages")
+    data = {"pages": 412, "my-pages": 1}
+    found = Candidate(title="Dune", maker="Frank Herbert", source="", source_id="", data=data)
+    client.post(reverse("item_quick_add", args=[shelf.pk]), {"candidate": found.signed})
+    assert shelf.items.get().data == {"pages": 412}
+
+
+def test_own_fields_need_choices_to_pick_from(client, people):
+    client.force_login(people["robin"])
+    assert "some choices" in _own_fields(client, kind="choice").text
+    assert not PersonalType.objects.exists()

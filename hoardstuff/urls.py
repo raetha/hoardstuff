@@ -23,6 +23,7 @@ urlpatterns = [
     path("types/", inventory.types, name="types"),
     path("types/new/", inventory.type_edit, name="type_new"),
     path("types/<int:pk>/", inventory.type_edit, name="type_edit"),
+    path("types/<int:pk>/fields/", inventory.type_fields, name="type_fields"),
     path("types/<int:pk>/delete/", inventory.type_delete, name="type_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),

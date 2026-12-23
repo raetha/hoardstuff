@@ -12,11 +12,12 @@
 </section>
 {% endfor %}
 <div class="wrap">
+  {% if hidden %}<p>{% for shelf in hidden %}{{ shelf.name }}{% if not forloop.last %}, {% endif %}{% endfor %} {{ hidden|length|pluralize:"is,are" }} hidden, because you turned that type off. <a href="{% url 'types' %}">Change what you collect</a>.</p>{% endif %}
   {% if shelves %}<a class="btn" href="{% url 'collection_new' %}">New collection</a>
   {% else %}
   <h2>Put up your first shelf</h2>
   <p>A collection holds one kind of thing. You decide who else can see it.</p>
-  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">Something else</a></div>
+  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name }}</a>{% endfor %}<a class="btn" href="{% url 'types' %}">Something else</a></div>
   {% endif %}
 </div>
 {% endblock %}

@@ -2,9 +2,19 @@
 {% block title %}Types · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><div><h1>Types of collection</h1><p style="margin-top:10px">A type decides which details each thing has. Make one for whatever else you hoard.</p></div><a class="btn go" href="{% url 'type_new' %}">New type</a></div>
-  <div class="table"><table><thead><tr><th>Type</th><th>Details it keeps</th><th class="hide-small">Used by</th></tr></thead><tbody>
-  {% for kind in types %}<tr><td>{% if kind.editable %}<a href="{% url 'type_edit' kind.pk %}">{{ kind.name }}</a>{% else %}<strong>{{ kind.name }}</strong>{% endif %}</td><td>{% for f in kind.fields %}{{ f.label }}{% if not forloop.last %}, {% endif %}{% empty %}Only the basics{% endfor %}</td><td class="hide-small">{{ kind.uses }} collection{{ kind.uses|pluralize }}</td></tr>{% endfor %}
+  <div class="head"><div><h1>What you collect</h1><p style="margin-top:10px">Untick what you don't collect, and it stays out of your way. Nothing is deleted.</p></div><a class="btn" href="{% url 'type_new' %}">Make a new type</a></div>
+  <form method="post">{% csrf_token %}
+  <div class="table"><table class="ticks"><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% if user.is_staff %}<th>Whole family</th>{% endif %}</tr></thead><tbody>
+  {% for kind in types %}<tr>
+    <td><a href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{{ kind.name }}</a>
+      {% if kind.personal.fields or not kind.editable %}<br><small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal.fields %}Your own fields: {{ kind.personal.fields|length }}{% else %}Add your own fields{% endif %}</a></small>{% endif %}</td>
+    <td class="hide-small">{% for f in kind.fields %}{{ f.label }}{% if not forloop.last %}, {% endif %}{% empty %}Only the basics{% endfor %}</td>
+    <td><input type="checkbox" name="mine" value="{{ kind.pk }}" aria-label="I collect {{ kind.name }}"{% if kind.on %} checked{% endif %}></td>
+    {% if user.is_staff %}<td><input type="checkbox" name="family" value="{{ kind.pk }}" aria-label="The whole family collects {{ kind.name }}"{% if kind.family_on %} checked{% endif %}></td>{% endif %}
+  </tr>{% endfor %}
   </tbody></table></div>
+  {% if user.is_staff %}<p style="margin-top:16px">“Whole family” turns a type on for everyone here. Anyone can still turn it off for themselves.</p>{% endif %}
+  <button class="btn go" style="margin-top:12px">Save</button>
+  </form>
 </div>
 {% endblock %}

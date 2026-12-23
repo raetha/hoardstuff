@@ -20,6 +20,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 - Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404.
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
+- Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; only `_fill` uses `collection.type.fields`.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
 

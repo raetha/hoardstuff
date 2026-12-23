@@ -24,16 +24,18 @@ class CollectionType(models.Model):
         MUSIC = "music", "Music"
         BOARDGAMES = "boardgames", "Board games"
         BARCODE = "barcode", "Any product with a barcode"
+        NONE = "none", "Nothing, I fill it in by hand"
 
     slug = models.SlugField(max_length=60, unique=True)
     name = models.CharField(max_length=60)
     noun = models.CharField("one of them is a", max_length=30)
     maker_label = models.CharField("who made it", max_length=30, blank=True)
     shape = models.CharField(max_length=10, choices=Shape, default=Shape.BOX)
-    lookup = models.CharField(max_length=12, choices=Lookup, default=Lookup.BARCODE)
+    lookup = models.CharField(max_length=12, choices=Lookup, default=Lookup.NONE)
     # [{key, label, kind: text|long|number|choice|date, options?, unit?, filter?}]
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
+    family_on = models.BooleanField("collected by the whole family", default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
 
     class Meta:
@@ -57,6 +59,19 @@ class CollectionType(models.Model):
         return next((f for f in choices if f.get("filter")), choices[0] if choices else None)
 
 
+class PersonalType(models.Model):
+    """What one person changed about a type for themselves."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="personal_types")
+    type = models.ForeignKey(CollectionType, models.CASCADE, related_name="personal_to")
+    on = models.BooleanField(null=True)  # empty follows the family: see collecting.types_for
+    # Fields added to the type for this person's own collections. Same shape as CollectionType.fields.
+    fields = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "type"], name="one_personal_type_each")]
+
+
 class CollectionQuerySet(models.QuerySet):
     def visible_to(self, user):
         """The collections *user* owns or has been given."""
@@ -78,6 +93,12 @@ class Collection(models.Model):
 
     def __str__(self):
         return self.name
+
+    @cached_property
+    def fields(self) -> list[dict]:
+        """The type's fields, then the ones the owner added for their own collections."""
+        extra = PersonalType.objects.filter(user=self.owner_id, type=self.type_id).first()
+        return [*self.type.fields, *(extra.fields if extra else [])]
 
     def role_of(self, user) -> str | None:
         """owner, editor, viewer, or None for someone who can't see it."""
@@ -112,7 +133,7 @@ class Item(models.Model):
     maker = models.CharField(max_length=300, blank=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
-    data = models.JSONField(default=dict, blank=True)  # the type's own fields, by key
+    data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key
 
     condition = models.CharField(max_length=8, choices=Condition, blank=True)
     location = models.CharField("where it is", max_length=120, blank=True)
@@ -173,9 +194,9 @@ class Item(models.Model):
 
     @property
     def details(self) -> list[dict]:
-        """The type's fields that have a value, ready to show."""
+        """The collection's fields that have a value, ready to show."""
         shown = []
-        for field in self.collection.type.fields:
+        for field in self.collection.fields:
             value = self.data.get(field["key"])
             if value not in (None, ""):
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})

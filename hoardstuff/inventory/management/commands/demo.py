@@ -188,7 +188,7 @@ class Command(BaseCommand):
 
         kits = CollectionType.objects.create(
             slug="building-kits", name="Building kits", noun="kit", maker_label="Brand", shape="box",
-            lookup="barcode", created_by=alex,
+            lookup="none", created_by=alex,
             fields=[
                 {"key": "state", "label": "State", "kind": "choice", "options": ["Sealed", "Built", "In pieces"]},
                 {"key": "pieces", "label": "Pieces", "kind": "number"},
