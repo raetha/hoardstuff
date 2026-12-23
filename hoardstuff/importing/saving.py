@@ -142,6 +142,7 @@ def _copy(record: Record) -> dict:
         "signed": record.signed, "signed_by": record.signed_by[:200],
         "acquired_on": record.acquired_on, "store": record.store[:120],
         "price": _money(record.price), "notes": record.notes,
+        "value": (value := _money(record.value)), "valued_on": record.valued_on if value is not None else None,
     }  # fmt: skip
 
 

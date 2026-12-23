@@ -1,5 +1,5 @@
-"""What only some of the people who see a thing may know: when and where it was bought, for how much, its notes,
-and the fields that someone marked as private.
+"""What only some of the people who see a thing may know: when and where it was bought, for how much, what it is
+worth, its notes, and the fields that someone marked as private.
 
 That is for whoever the thing belongs to and for those who manage the collection. Other people get the thing from
 withhold() without them, and search only finds it by them for those who may know. Where it is has a rule of its
@@ -9,7 +9,10 @@ from django.db.models import Q
 
 from .models import ADDS, CHANGES_ALL, Item
 
-BLANK = {"acquired_on": None, "store": "", "price": None, "notes": "", "gone_to": "", "gone_for": None}
+BLANK = {
+    "acquired_on": None, "store": "", "price": None, "value": None, "valued_on": None, "notes": "",
+    "gone_to": "", "gone_for": None,
+}  # fmt: skip
 
 
 def knows(item, user) -> bool:
@@ -40,7 +43,7 @@ def withhold(user, *items) -> None:
             setattr(item, name, blank)
         hidden = {field["key"] for field in item.collection.fields if field.get("private")}
         item.data = {key: value for key, value in item.data.items() if key not in hidden}
-        item.withheld = True
+        item.withheld, item.market = True, None
 
 
 def file_again(shelves) -> None:

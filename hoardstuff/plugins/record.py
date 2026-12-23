@@ -44,6 +44,8 @@ class Record:
     acquired_on: date | None = None
     store: str = ""
     price: Decimal | None = None  # for all copies
+    value: Decimal | None = None  # what it is worth now, for all copies
+    valued_on: date | None = None
     currency: str = ""
     notes: str = ""
     tags: list[str] = field(default_factory=list)

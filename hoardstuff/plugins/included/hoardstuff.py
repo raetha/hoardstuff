@@ -54,6 +54,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
         price=Decimal(str(thing["price"])) if "price" in thing else None,
         gone=gone.get("how", ""), gone_on=day(gone.get("on", "")), gone_to=gone.get("to", ""),
         gone_for=Decimal(str(gone["got"])) if "got" in gone else None,
+        value=Decimal(str(thing["value"])) if "value" in thing else None, valued_on=day(thing.get("valued_on", "")),
         status=Status(yours["status"]) if "status" in yours else None,
         reads=[Read(day(read.get("started", "")), day(read.get("finished", ""))) for read in yours.get("reads", [])],
         read_count=yours.get("times", 0), pages_read=yours.get("pages_read"), seconds_heard=yours.get("seconds_heard"),

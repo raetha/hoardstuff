@@ -23,9 +23,13 @@
       {% if item.acquired_on %}<dt>Got it on</dt><dd>{{ item.acquired_on|date:"j F Y" }}</dd>{% endif %}
       {% if item.store %}<dt>Bought from</dt><dd>{{ item.store }}</dd>{% endif %}
       {% if item.price is not None %}<dt>Paid</dt><dd>{{ currency }}{{ item.price }}</dd>{% endif %}
+      {% if item.value is not None %}<dt>Worth now</dt><dd>{{ currency }}{{ item.value }}{% if item.valued_on %} <span class="soft">as of {{ item.valued_on|date:"j F Y" }}</span>{% endif %}</dd>{% endif %}
+      {% if item.market %}<dt>{% if item.value is None %}Worth now{% else %}Market price{% endif %}</dt><dd>{% if item.value is None %}{{ currency }}{{ item.worth }}{% if item.copies > 1 %}, {{ currency }}{{ item.market.amount }} each{% endif %}{% else %}{{ currency }}{{ item.market.amount }}{% if item.copies > 1 %} each{% endif %}{% endif %}
+        <small class="soft">{% if item.market.about %}{{ item.market.about }}. {% endif %}{% if item.market.url %}<a href="{{ item.market.url }}" rel="noreferrer">{{ market_source }}</a>{% else %}{{ market_source }}{% endif %}, {{ item.market.asked_at|date:"j F Y" }}{% if item.market.holder_id %}. Only you see this price{% endif %}</small></dd>{% endif %}
       <dt>Added</dt><dd>{{ item.added_at|date:"j F Y" }}{% if item.added_by %} by {{ item.added_by }}{% endif %}</dd>
       {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
     </dl>
+    {% if can_price %}<form method="post" action="{% url 'item_price' item.pk %}" style="margin:14px 0 28px" data-once>{% csrf_token %}<button class="btn">Check the market price</button></form>{% endif %}
     {% include "_lending.html" %}
     {% endif %}
     {% if twins %}<h2>Other cop{{ twins|length|pluralize:"y,ies" }}</h2>

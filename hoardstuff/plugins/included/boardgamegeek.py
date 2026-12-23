@@ -159,6 +159,8 @@ def record_of(row: dict, line: int) -> Record:
         store=row.get("acquiredfrom", ""),
         price=amount(row.get("pricepaid", "")),
         currency=row.get("pp_currency", ""),
+        # In another currency than what was paid, it would be taken for that one.
+        value=amount(row.get("currvalue", "")) if row.get("cv_currency") == row.get("pp_currency") else None,
         notes="\n".join(plain(row[key]) for key in ("comment", "conditiontext", "privatecomment") if row.get(key)),
         rating=rating(row.get("rating", ""), out_of=10),
         source_id=row["objectid"],

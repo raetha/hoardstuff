@@ -12,7 +12,7 @@ Open a collection and choose **Export**, or choose **Export your collections** o
 | **YAML** | The same as JSON | Reading it yourself |
 | **Goodreads list** | Only your books, as Goodreads writes them | The StoryGraph, LibraryThing, Hardcover, BookWyrm and other book trackers |
 
-All of them have every detail, also the [fields you added yourself](types.md), when and where you got a thing, what you paid, and [where it is](places.md).
+All of them have every detail, also the [fields you added yourself](types.md), when and where you got a thing, what you paid, what it is [worth](values.md), and [where it is](places.md).
 
 Tick **Add what was sold, given away or lost** to have [those things](removing.md) in it too, with when they went, to whom and for how much. The box shows once there are any.
 

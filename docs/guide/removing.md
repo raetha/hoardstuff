@@ -31,6 +31,7 @@ Remove a collection under its **Sharing and settings**. It waits in the bin too,
 
 ## Good to know
 
+- What you removed no longer counts in [what your things are worth](values.md), nor in the insurance report, and no service is asked for its price.
 - Something you [lent out](lending.md) leaves the Loans page when you remove it, and is on it again when you put it back. While it is in the bin, whoever has it still sees it under what they borrowed.
 - [Syncing](linking.md) doesn't add something again that you removed or sold, also when the service still lists it. [Bringing in a list](importing.md) leaves out what is marked as sold, given away or lost, but adds what is only in the bin.
 - An [export](export.md) has what you let go if you tick that. It never has what is in the bin.

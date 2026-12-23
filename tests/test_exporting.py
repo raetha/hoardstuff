@@ -56,6 +56,7 @@ def full(shelf, book, people):
     book.owner, book.condition, book.copies = people["robin"], "fine", 2
     book.signed_by, book.acquired_on = "The author", date(2024, 5, 1)
     book.store, book.price, book.notes = "Blackwell's", Decimal("12.50"), "First line\nSecond, line"
+    book.value, book.valued_on = Decimal(4321), date(2025, 6, 7)
     book.place = places.from_text("Study > Shelf 2", people["robin"])
     book.source, book.source_id, book.source_url = "openlibrary", "OL1M", "https://openlibrary.org/books/OL1M"
     book.checked_at = datetime(2026, 1, 2, tzinfo=datetime.now().astimezone().tzinfo)
@@ -322,12 +323,14 @@ def test_others_get_only_the_basics(full, shelf, people, get, kind):
         with zipfile.ZipFile(io.BytesIO(content)) as whole:
             content = b"".join(whole.read(name) for name in whole.namelist())
     assert b"The Hobbit" in content
-    for secret in (b"Blackwell", b"12.5", b"2024-05-01", b"Second, line", b">45413<"):
+    for secret in (b"Blackwell", b"12.5", b"2024-05-01", b"4321", b"2025-06-07", b"Second, line", b">45413<"):
         assert secret not in content, secret
     if kind == "json":
         [found] = json.loads(content)["collections"]
         assert found["items"][0]["details"]["pages"] == 310 and "my-lent" not in found["items"][0]["details"]
-        assert set(found["left_out"]) == {"acquired_on", "store", "price", "notes", "details.my-lent"}
+        assert set(found["left_out"]) == {
+            "acquired_on", "store", "price", "value", "valued_on", "notes", "details.my-lent",
+        }  # fmt: skip
     if kind == "csv":
         assert "Paid" not in rows(content)[0] and "Lent to" not in rows(content)[0]
 
