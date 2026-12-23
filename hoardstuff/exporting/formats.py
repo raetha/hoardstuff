@@ -14,6 +14,7 @@ import yaml
 from django.core.files.storage import default_storage
 from django.utils.text import slugify
 
+from hoardstuff.inventory import details
 from hoardstuff.inventory.models import Item
 
 CONDITIONS = dict(Item.Condition.choices)
@@ -210,6 +211,68 @@ def _write(sheet, y: int, x: int, value, look) -> None:
         sheet.write_string(y, x, text if len(text) <= LONGEST_CELL else f"{text[: LONGEST_CELL - 1]}…")
 
 
+# ---- Goodreads' own list, which nearly every other book tracker takes in
+
+GOODREADS = (
+    "Book Id", "Title", "Author", "Author l-f", "Additional Authors", "ISBN", "ISBN13", "My Rating", "Average Rating",
+    "Publisher", "Binding", "Number of Pages", "Year Published", "Original Publication Year", "Date Read",
+    "Date Added", "Bookshelves", "Bookshelves with positions", "Exclusive Shelf", "My Review", "Spoiler",
+    "Private Notes", "Read Count", "Owned Copies",
+)  # fmt: skip
+SHELVES = {"read": "read", "reading": "currently-reading", "wanted": "to-read", "stopped": "did-not-finish"}
+BINDINGS = {"Ebook": "ebook", "Audiobook": "Audiobook"}
+
+
+def as_goodreads(export, name: str) -> list[tuple[str, bytes]]:
+    """The books of all the collections in one list, or nothing when there are none."""
+    books = [
+        thing
+        for shelf in export.document["collections"]
+        if shelf["type"].get("lookup") == "books"
+        for thing in shelf["items"]
+    ]
+    if not books:
+        return []
+    out = io.StringIO(newline="")
+    writer = csv.DictWriter(out, GOODREADS, restval="")
+    writer.writeheader()
+    for book in books:
+        # Its two numbers are written as a formula, as Goodreads does, so that Excel keeps every digit.
+        writer.writerow({key: value if key.startswith("ISBN") else _cell(value) for key, value in _goodreads(book)})
+    return [(f"{name}-goodreads.csv", out.getvalue().encode())]
+
+
+def _goodreads(book: dict):
+    own, yours = book.get("details", {}), book.get("yours", {})
+    title = book["title"]
+    if series := book.get("series"):
+        title += f" ({series}, #{book['series_number']})" if "series_number" in book else f" ({series})"
+    first, *others = details.split(book.get("maker", "")) or [""]
+    number = book.get("identifier", "")
+    printed = re.search(r"\d{4}", str(own.get("published", "")))
+    finished = yours.get("last", {}).get("finished", "")
+    yield from {
+        "Title": title,
+        "Author": first,
+        "Additional Authors": ", ".join(others),
+        "ISBN": f'="{number if re.fullmatch(r"[0-9]{9}[0-9X]", number) else ""}"',
+        "ISBN13": f'="{number if re.fullmatch(r"97[89][0-9]{10}", number) else ""}"',
+        "My Rating": round(yours.get("rating", 0)),
+        "Publisher": own.get("publisher", ""),
+        "Binding": BINDINGS.get(own.get("format"), own.get("format", "")),
+        "Number of Pages": own.get("pages", ""),
+        "Year Published": printed[0] if printed else "",
+        "Original Publication Year": book.get("year", ""),
+        "Date Read": finished.replace("-", "/"),
+        "Date Added": book["added_at"][:10].replace("-", "/"),
+        "Exclusive Shelf": SHELVES.get(yours.get("status"), "to-read"),
+        "My Review": yours.get("review", ""),
+        "Private Notes": book.get("notes", ""),
+        "Read Count": yours.get("times", 1 if finished else 0),
+        "Owned Copies": book["copies"],
+    }.items()
+
+
 # ---- one file to download
 
 
@@ -228,10 +291,14 @@ FORMATS = {
     ),
     "csv": Format("CSV", "The same rows as plain text, for any spreadsheet or tracker.", as_csv, "text/csv"),
     "json": Format(
-        "JSON", "Everything, also the history and what each source says. For other programs.", as_json,
-        "application/json",
+        "JSON", "Everything, also the history and what each source says. HoardStuff can read it back in.", as_json,
+        "application/ld+json",
     ),
     "yaml": Format("YAML", "The same as JSON, and easier to read yourself.", as_yaml, "application/yaml"),
+    "goodreads": Format(
+        "Goodreads list", "Only books, in the form that most book trackers take in: The StoryGraph, LibraryThing, "
+        "Hardcover, BookWyrm. A book without a reading status goes to “to-read”.", as_goodreads, "text/csv",
+    ),
 }  # fmt: skip
 
 

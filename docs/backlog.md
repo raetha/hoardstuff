@@ -7,9 +7,9 @@ Known work for later, most useful first within each group.
 - Check TMDB, BoardGameGeek, IGDB and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: who has it and since when, while its place stays where it goes back to; later, requests between accounts, sent to the thing's owner.
+- A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- The lookup sources as plugins too, so that others can add those.
-- Read a JSON export back in, with its history, own fields and pictures. A CSV export can already be read as a spreadsheet.
+- Bring the history and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
 - Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.

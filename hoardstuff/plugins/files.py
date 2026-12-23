@@ -174,8 +174,9 @@ def whole(value: str) -> int | None:
     return int(match[0]) if match else None
 
 
-def year(value: str) -> int | None:
-    match = re.search(r"\b(1\d{3}|20\d{2})\b", value)
+def year(value) -> int | None:
+    """The first year in a date or anything else."""
+    match = re.search(r"\b(1\d{3}|20\d{2})\b", str(value or ""))
     return int(match[1]) if match else None
 
 

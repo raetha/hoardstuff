@@ -61,7 +61,9 @@ class Candidate:
     def has_editions(self) -> bool:
         """Only the work is known, not the copy in hand: a book as Open Library's search finds it, or a game
         that came out for several platforms."""
-        return bool(self.platforms) or (self.source == "openlibrary" and self.source_id.endswith("W"))
+        from . import has_editions
+
+        return bool(self.platforms) or has_editions(self)
 
     def on(self, platform: str) -> Candidate:
         """This game on one platform. Its source_id says which, so a refresh finds that one again."""

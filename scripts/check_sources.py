@@ -21,38 +21,47 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import ASKED_AGAIN, Words, again, editions, find, sources  # noqa: E402
+from hoardstuff.lookup import Words, again, asked_again, editions, find  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
+from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
+from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
+from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
+from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
+from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
+from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
+from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
+from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
+from hoardstuff.plugins.loading import loaded  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
-    (sources.OpenLibrary.by_identifier, ["9780441013593"], "dune", ["publisher", "pages"], True),
-    (sources.OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
-    (sources.MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
-    (sources.MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
-    (sources.Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
-    (sources.Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
-    (sources.OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
-    (sources.OpenLibrary.search, [Words(title="dune", maker="herbert", year=1965)], "dune", [], True),
-    (sources.MusicBrainz.search, [Words(title="homogenic", maker="björk", year=1997)], "homogenic", ["format"], False),
-    (sources.MusicBrainz.search, [Words(publisher="4AD", maker="cocteau twins")], "", ["label"], False),
-    (sources.Wikidata.search, [Words(title="heat", maker="michael mann"), "screen"], "heat", ["runtime"], False),
-    (sources.Wikidata.search, [Words(title="heat", year=1995), "screen"], "heat", ["runtime"], False),
-    (sources.Wikidata.search, [Words(maker="klaus teuber"), "boardgames"], "", ["maker"], False),
-    (sources.Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
-    (sources.Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
-    (sources.Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
-    (sources.UpcItemDb.by_identifier, ["029877030712"], "", [], False),
+    (OpenLibrary.by_identifier, ["9780441013593"], "dune", ["publisher", "pages"], True),
+    (OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
+    (MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
+    (MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
+    (Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
+    (Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
+    (OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
+    (OpenLibrary.search, [Words(title="dune", maker="herbert", year=1965)], "dune", [], True),
+    (MusicBrainz.search, [Words(title="homogenic", maker="björk", year=1997)], "homogenic", ["format"], False),
+    (MusicBrainz.search, [Words(publisher="4AD", maker="cocteau twins")], "", ["label"], False),
+    (Wikidata.search, [Words(title="heat", maker="michael mann"), "screen"], "heat", ["runtime"], False),
+    (Wikidata.search, [Words(title="heat", year=1995), "screen"], "heat", ["runtime"], False),
+    (Wikidata.search, [Words(maker="klaus teuber"), "boardgames"], "", ["maker"], False),
+    (Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
+    (Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
+    (Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
+    (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
-    QUESTIONS.append((sources.GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
+    QUESTIONS.append((GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
-    QUESTIONS.append((sources.Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
+    QUESTIONS.append((Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
-    QUESTIONS.append((sources.BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
+    QUESTIONS.append((BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
-    QUESTIONS.append((sources.Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
-    QUESTIONS.append((sources.Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+    QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
+    QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -63,12 +72,11 @@ def problem(ask, words, title, details, cover) -> str:
     if not found:
         return "nothing found"
     first = found[0]
-    if more := getattr(ask.__self__, "enrich", None):
-        # Not lookup.enrich, which keeps quiet about a source that is busy.
-        try:
-            first = more(first)
-        except SourceError as error:
-            return f"looking closer: {error}"
+    # Not lookup.enrich, which keeps quiet about a source that is busy.
+    try:
+        first = loaded().plugins[first.source].enrich(first)
+    except SourceError as error:
+        return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
@@ -79,7 +87,7 @@ def problem(ask, words, title, details, cover) -> str:
         print(f"  cover: {picture.size} from {address}" if picture else "  no cover")
         if cover and not picture:
             return "the cover didn't load"
-    if first.source in ASKED_AGAIN:
+    if first.source in asked_again():
         try:
             now = again(first.source, first.source_id, words[-1])
         except SourceError as error:

@@ -45,7 +45,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
+| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
 | BG Stats | | | Not checked |
 
 ## Video games
@@ -92,6 +92,7 @@ Two-way sync isn't possible, and neither is reading progress.
 
 Both keep what someone has watched anywhere: at the cinema, with friends, or streamed. Bringing that in would make a collection look far bigger than it is.
 
+- **Trakt's client ID is a developer one,** which at most 16 people can sign in with. Before a release for everyone, ask Trakt for a production one, which is separate. It wants a privacy policy on the website, and to be named there.
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
@@ -101,5 +102,4 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 ## Order to build in
 
 1. BoardGameGeek, from there to here.
-2. A file for Goodreads to take in, along with export.
-3. Discogs, both ways.
+2. Discogs, both ways.

@@ -415,7 +415,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .chips input { position: absolute; opacity: 0; }
 .chips input:checked + i { outline: 4px solid var(--ink); outline-offset: 2px; }
 .chips input:focus-visible + i { outline: 4px solid var(--field); outline-offset: 2px; }
-.frow { display: grid; grid-template-columns: 1.3fr 1fr 1.6fr auto; gap: 10px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.frow { display: grid; grid-template-columns: 1.3fr 1fr 1.6fr 1.2fr auto; gap: 10px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .frow .f { margin: 0; }
 .frow[data-kind="choice"] .opts { visibility: visible; }
 .frow .opts { visibility: hidden; }

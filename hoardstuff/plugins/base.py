@@ -1,7 +1,12 @@
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from hoardstuff import connections
+from hoardstuff.lookup.candidate import Candidate
+from hoardstuff.lookup.words import Words
+
 from .files import File
+from .looking import LookupKey
 from .record import Record, Result
 from .signin import DeviceSignIn
 
@@ -25,7 +30,7 @@ class Plugin:
     key = ""  # names it in the database, so it can never change
     name = ""
     about = ""  # one line for the person choosing it
-    kinds: tuple[str, ...] = ()  # which collections it is for: books, screen, music, boardgames, videogames
+    kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
 
     # ---- a file someone took out of the service
 
@@ -65,6 +70,52 @@ class Plugin:
     knows_owned = True  # whether it can say that someone has a thing
     every_read = True  # whether it gives every time someone read or watched it, or only the last
 
+    # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
+
+    rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
+    lookup_key: LookupKey | None = None  # when the service wants one
+
+    def by_identifier(self, code: str, kind: str) -> list[Candidate]:
+        """What has this barcode or ISBN, with exact=True."""
+        raise NotImplementedError
+
+    def in_shops(self, barcode: str) -> list[Candidate]:
+        """What shops call the thing with this barcode. That name is then looked for."""
+        raise NotImplementedError
+
+    def search(self, words: Words, kind: str, page: int = 1) -> list[Candidate]:
+        """PAGE results at a time."""
+        raise NotImplementedError
+
+    def by_id(self, source_id: str, kind: str) -> Candidate | None:
+        """What it says now about something it found before. With this, details stay fresh."""
+        raise NotImplementedError
+
+    def enrich(self, found: Candidate) -> Candidate:
+        """Adds what the service only gives for one thing at a time, once someone picked it."""
+        return found
+
+    def has_editions(self, found: Candidate) -> bool:
+        """Whether this is a work, of which someone still has to pick the edition they have."""
+        return False
+
+    def editions(self, work: Candidate) -> tuple[list[Candidate], int]:
+        """The editions of a work, and how many there are in all."""
+        raise NotImplementedError
+
+    @classmethod
+    def lookup_login(cls) -> tuple[str, str]:
+        """The client id and the key to use for whoever is asking. Either can be empty."""
+        return connections.login(cls.key)
+
+    @classmethod
+    def ready(cls) -> bool:
+        """Whether it can be asked for whoever is asking."""
+        if not cls.lookup_key or not cls.lookup_key.needed:
+            return True
+        client, key = cls.lookup_login()
+        return bool(key and (client or not cls.lookup_key.has_id))
+
     # ---- what it can do
 
     def _fills_in(self, *names: str) -> bool:
@@ -77,6 +128,10 @@ class Plugin:
     @property
     def pulls(self) -> bool:
         return self._fills_in("check", "pull")
+
+    def can(self, name: str) -> bool:
+        """Whether it fills in this one way of looking things up."""
+        return self._fills_in(name)
 
     @property
     def pushes(self) -> bool:

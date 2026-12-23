@@ -1,38 +1,60 @@
 from django.contrib import messages
+from django.db.models import Count
 from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 
+from hoardstuff.inventory import private
+from hoardstuff.inventory.models import CHANGES_ALL, Item
 from hoardstuff.inventory.views import _collections, _open
 
 from .formats import FORMATS, zipped
 from .gather import Export
 
 
-def export(request, pk=None):
-    """Choosing what to take, and how. From a collection's page, that collection."""
+def export(request, pk=None, mine=False):
+    """Choosing what to take, and how: one collection, several, or only someone's own things from all of them."""
     one = _open(request.user, pk) if pk else None
     shelves = [one] if one else list(_collections(request.user))
+    own = Item.objects.filter(private.belonging_to(request.user), collection__in=shelves).order_by()
+    counts = dict(own.values_list("collection").annotate(Count("pk")))
     for shelf in shelves:
         shelf.role = shelf.role_of(request.user)
-    return render(request, "export.html", {"one": one, "shelves": shelves, "formats": FORMATS})
+        shelf.yours = counts.get(shelf.pk, 0)
+    if mine:
+        shelves = [shelf for shelf in shelves if shelf.yours]
+    context = {
+        "one": one, "mine": mine, "shelves": shelves, "formats": FORMATS,
+        "some_yours": one and 0 < one.yours < one.items.count(),
+        "partly": any(shelf.role not in CHANGES_ALL for shelf in shelves),
+    }  # fmt: skip
+    return render(request, "export.html", context)
 
 
 def export_file(request):
+    mine = "mine" in request.GET
+    back = "export_mine" if mine else "export"
     asked = {int(pk) for pk in request.GET.getlist("collection") if pk.isdecimal()}
     if not asked:
         messages.error(request, "Choose at least one collection.")
-        return redirect("export")
+        return redirect(back)
     shelves = list(_collections(request.user).filter(pk__in=asked))
     form = FORMATS.get(request.GET.get("format", ""))
     if len(shelves) != len(asked) or not form:
         raise Http404
-    made = Export(request.user, shelves, pictures="pictures" in request.GET)
+    made = Export(request.user, shelves, pictures="pictures" in request.GET, mine=mine)
     what = (slugify(shelves[0].name) or "collection") if len(shelves) == 1 else "collections"
+    what = f"my-things-{what}" if mine and len(shelves) == 1 else "my-things" if mine else what
     name = f"hoardstuff-{what}-{timezone.localdate():%Y-%m-%d}"
-    written = form.write(made, name)
+    written = form.write(made, name) if made.document["collections"] else []
+    if not written:
+        messages.error(
+            request,
+            "There are no books in that." if shelves and form is FORMATS["goodreads"] else "Nothing in there is yours.",
+        )
+        return redirect(back)
     if made.pictures or len(written) > 1:
         response = StreamingHttpResponse(zipped(written, made.files), content_type="application/zip")
         file = f"{name}.zip"

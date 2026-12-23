@@ -19,7 +19,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Link your Hardcover account:** how far you are in a book, when you read it and your ratings stay the same here and there. It never adds a book you don't own unless you ask for that.
 - **Link your Trakt or Simkl account:** the films you have are marked as watched, with the date and your rating. Films you watched but don't have are never added. Your films go into your collection at Trakt if you want that, and nothing is changed at Simkl.
 - **Privacy:** no trackers, and nothing is sent to HoardStuff's makers. A page in the guide lists what is kept and what goes to which service, and the footer links to it.
-- **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder.
+- **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder: to look things up, to read a list or to link an account.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
 - **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.
@@ -34,8 +34,9 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
+- **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
-- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures.
+- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.

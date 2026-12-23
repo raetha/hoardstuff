@@ -25,6 +25,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404. Changing an item goes through `_open_to_change`, and moving it asks `can_move`: the rules are in `docs/architecture.md`, "Who can do what".
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
+- Price, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.

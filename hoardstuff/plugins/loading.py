@@ -57,6 +57,8 @@ def _add(found: Found, module) -> None:
             raise ValueError(f"it is written for version {cls.api} of plugins, and this server has version {API}")
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,29}", cls.key) or not cls.name:
             raise ValueError("it needs a name, and a key of 2 to 30 small letters, digits and dashes")
+        if cls.lookup_key and cls().pulls:
+            raise ValueError("someone's account and a key for looking things up need a plugin each")
         if cls.key in found.plugins:
             raise ValueError(f"there already is a plugin with the key {cls.key}")
     for cls in classes:

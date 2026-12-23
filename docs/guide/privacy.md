@@ -27,7 +27,7 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Anyone with a public link** you make sees titles, makers, covers and the type's details, until you stop the link.
 - **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 

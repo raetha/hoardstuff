@@ -14,6 +14,7 @@ from django.utils import timezone
 from hoardstuff import jobs
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import Known, bring_in, ids_of
+from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, Collection
 from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
@@ -99,7 +100,7 @@ def settle(before: dict, here: dict, theirs: dict) -> dict:
     }
 
 
-def _record_of(item, said: dict, remote_id: str) -> Record:
+def _record_of(item, said: dict, remote_id: str, user) -> Record:
     def day(value):
         return date.fromisoformat(value) if value else None
 
@@ -110,7 +111,7 @@ def _record_of(item, said: dict, remote_id: str) -> Record:
         rating=Decimal(said["rating"]) if said["rating"] else None,
         reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
         pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
-        ids=ids_of(item), acquired_on=item.acquired_on,
+        ids=ids_of(item), acquired_on=item.acquired_on if private.knows(item, user) else None,
     )  # fmt: skip
 
 
@@ -232,7 +233,7 @@ class Turn:
     def _push(self, item, said: dict, remote_id: str) -> str:
         if time.monotonic() > self.until:
             raise OutOfTime
-        return self.plugin.push(self.account, _record_of(item, said, remote_id))[:80]
+        return self.plugin.push(self.account, _record_of(item, said, remote_id, self.user))[:80]
 
 
 def sync(link: Link) -> None:
