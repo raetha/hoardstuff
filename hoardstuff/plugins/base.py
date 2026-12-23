@@ -6,7 +6,7 @@ from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.words import Words
 
 from .files import File
-from .looking import LookupKey
+from .looking import LookupKey, Thing, Worth
 from .record import Record, Result
 from .signin import DeviceSignIn
 
@@ -104,6 +104,13 @@ class Plugin:
 
     def editions(self, work: Candidate) -> tuple[list[Candidate], int]:
         """The editions of a work, and how many there are in all."""
+        raise NotImplementedError
+
+    # ---- what things are worth
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        """What one copy like this sells for, or None when it can't tell. *currency* is the one it is shown in: give
+        the price in that when there is a choice. Any other is converted."""
         raise NotImplementedError
 
     @classmethod

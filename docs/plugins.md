@@ -1,6 +1,6 @@
 # Writing a plugin
 
-A plugin connects HoardStuff to one other service. It can look things up there, read a file that people take out of there, keep someone's account there in step, or several of these. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
+A plugin connects HoardStuff to one other service. It can look things up there, say what things are worth, read a file that people take out of there, keep someone's account there in step, or several of these. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 
 This is new, and can still change until the first release. Plugins that look things up are asked whenever someone scans or searches, those that read files show on the import page, and those that fetch from an account under **Sync** on a collection.
 
@@ -28,7 +28,9 @@ class Shelfie(Plugin):
     key = "shelfie"  # names it in the database, so never change it
     name = "Shelfie"
     about = "Your books, and what you paid."
-    kinds = ("books",)  # any of books, screen, music, boardgames, videogames, barcode, none
+    kinds = (
+        "books",
+    )  # any of books, screen, music, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
     file_help = "In Shelfie: Settings, then Export."
 
     def recognises(self, file):
@@ -151,10 +153,38 @@ Every method is optional: fill in what the service can do.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
 - **Order:** plugins for the same kind are asked from the lowest `rank` to the highest, until one answers. The best source for each kind that comes with HoardStuff has 10, a second one 20, and Wikidata 90. Yours has 50 unless you say otherwise.
+- **Sources of one card game** set `only = "Disney Lorcana"`, the name of the game. All of those are asked at once, and their results are mixed. Give the game as `maker`, the set as `series` and the number as `series_number`. `card_words(words)` tells a name from a number.
+- `words.number` is a set's or a card's number.
 - **Keys:** with `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
 - `fetch` keeps answers for a day and leaves `pace` seconds between requests. It gives nothing for a page that isn't there, and raises `SourceError` when the service can't answer. Raise that yourself for what only you can tell.
 
 [`musicbrainz.py`](../hoardstuff/plugins/included/musicbrainz.py) is a full example.
+
+## Saying what things are worth
+
+```python
+from decimal import Decimal
+
+from hoardstuff.plugins import LookupKey, Plugin, Thing, Worth, fetch, read_json
+
+
+class Shelfie(Plugin):
+    ...
+    lookup_key = LookupKey("What your books are worth.", "https://shelfie.example/keys", personal=True)
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        found = read_json(self.name, fetch(self.name, f"https://api.shelfie.example/prices/{thing.identifier}"))
+        return Worth(Decimal(found["price"]), "EUR", "Used", found["page"]) if found else None
+```
+
+- `worth` gets a `Thing`: what is known about someone's copy, with its condition, the details in `data`, and the plugin and number it was looked up with (`source`, `source_id`). Say what **one** copy sells for, or `None` when you can't tell. No price is better than that of something else.
+- Give the price in `currency` when the service has it. HoardStuff converts any other.
+- `about` says which price it is, such as "Used" or "Foil". `url` leads to it.
+- Return a `Decimal`, never a float.
+- Many services allow only a subscriber's own use of their prices. Set `personal=True` on the key then: only a person can enter one, it is only used for that person's things, nobody else sees the prices, and they are deleted with the key.
+- Each thing is asked about every seven days, or as Settings says, and again after it was changed. After a 429, the service is left alone for six hours.
+
+[`pricecharting.py`](../hoardstuff/plugins/included/pricecharting.py) is a full example.
 
 ## Versions
 

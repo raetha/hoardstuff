@@ -40,6 +40,8 @@ NAMES = {
         "bought from",
     ],
     "price": ["purchase price", "price paid", "paid", "price"],
+    "value": ["worth now", "current value", "market value", "estimated value", "value"],
+    "valued_on": ["valued on", "value date", "appraisal date"],
     "notes": ["notes", "comments", "comment", "private comment"],
     "tags": ["tags", "my lists"],
     "rating": ["my rating", "rating"],
@@ -78,7 +80,7 @@ def targets(kind: str) -> dict[str, list[str]]:
         return NAMES
     label = simple(known["maker_label"])
     found = {**NAMES, "maker": [label, f"{label}s", *NAMES["maker"]]}
-    if kind == "cards":
+    if kind in ("cards", "sportscards"):
         found["series"] = ["set", "set name", "edition name", "expansion", *NAMES["series"]]
         found["series_number"] = ["card number", "collector number", "number", *NAMES["series_number"]]
         found["title"] = ["card name", "card", *NAMES["title"]]
@@ -149,6 +151,8 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
                 acquired_on=day(value.get("acquired_on", ""), dates),
                 store=value.get("store", ""),
                 price=amount(value.get("price", "")),
+                value=amount(value.get("value", "")),
+                valued_on=day(value.get("valued_on", ""), dates),
                 notes=plain(value.get("notes", "")),
                 tags=[tag.strip() for tag in re.split(r"[,;|]", value.get("tags", "")) if tag.strip()],
                 rating=rating(value.get("rating", ""), out_of=5 if top <= 5 else 10),

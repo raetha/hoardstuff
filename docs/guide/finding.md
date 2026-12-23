@@ -21,6 +21,7 @@ The address of a search holds all of it, so you can bookmark one. **Put all of t
 **Statistics**, at the top of every page, shows your collections in numbers:
 
 - **What you paid**, by month or by year. This needs the price and the date you got something, which you fill in under **Edit**.
+- **What it's worth now**, and what is [worth the most](values.md)
 - **Where you buy**, with how many things came from each shop and what you spent there
 - **What you got each year**, and where it is kept
 - **For each type**, what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from
@@ -30,3 +31,7 @@ Click any bar or number to see the things it counts. **As a table**, under a cha
 It starts with what is yours, or belongs to everyone in a collection you share. **All you can see** adds what others share with you, and a collection's name shows only that one. What friends paid is never counted.
 
 [Look at it in the demo](https://raetha.github.io/hoardstuff/demo/statistics/).
+
+## What is lent out
+
+**Lending** narrows a search to what is [lent out](lending.md), or what should be back by now.

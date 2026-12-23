@@ -184,7 +184,7 @@ BUILTIN_TYPES = [
         "noun": "sports card",
         "maker_label": "Brand",
         "shape": "card",
-        "lookup": "none",
+        "lookup": "sportscards",
         "signable": True,
         "fields": [
             choice(
@@ -246,7 +246,7 @@ BUILTIN_TYPES = [
         "noun": "stamp",
         "maker_label": "Country",
         "shape": "card",
-        "lookup": "none",
+        "lookup": "stamps",
         "signable": False,
         "fields": [
             choice(

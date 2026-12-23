@@ -9,7 +9,10 @@ MOST = 100 * 1024 * 1024
 
 class HoardStuff(Plugin):
     key, name = "hoardstuff", "HoardStuff"
-    kinds = ("books", "screen", "music", "boardgames", "videogames", "lego", "cards", "coins", "barcode", "none")
+    kinds = (
+        "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
+        "barcode", "none",
+    )  # fmt: skip
     about = "An export from this server or another one, with the pictures when it is the zip file."
     file_help = "There: open the account page, then Export your collections. Choose JSON."
 
@@ -51,6 +54,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
         location=" > ".join(thing.get("place", [])), acquired_on=day(thing.get("acquired_on", "")),
         store=thing.get("store", ""), currency=currency, notes=thing.get("notes", ""),
         price=Decimal(str(thing["price"])) if "price" in thing else None,
+        value=Decimal(str(thing["value"])) if "value" in thing else None, valued_on=day(thing.get("valued_on", "")),
         status=Status(yours["status"]) if "status" in yours else None,
         reads=[Read(day(read.get("started", "")), day(read.get("finished", ""))) for read in yours.get("reads", [])],
         read_count=yours.get("times", 0), pages_read=yours.get("pages_read"), seconds_heard=yours.get("seconds_heard"),

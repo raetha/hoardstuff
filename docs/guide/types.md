@@ -9,6 +9,13 @@ A type says what a collection holds and which details each thing has. Everything
 | Music | Format, label, catalogue number, country, genre, discs, tracks |
 | Board games | Kind, players, playing time, age, complexity, publisher, mechanics, summary |
 | Video games | Platform, format, what you have (sealed, complete, box without manual, game only), publisher, region, genre, ways to play, most players, age rating, summary |
+| LEGO sets | Set number, what you have (sealed, complete, no box, parts missing), whether it's built, pieces, minifigures, theme, subtheme, age |
+| Collectible card games | Game, set and number, finish (such as foil), rarity, edition, language, kind of card, artist, who graded it and the grade, what it does. For Magic, Pokémon, Yu-Gi-Oh! and any other game |
+| Sports cards | Sport, team, brand, set and number, parallel or insert, rookie card, numbering such as 17/99, who graded it and the grade |
+| Coins & banknotes | Country, kind, face value, mint mark, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
+| Stamps | Country, state (such as mint, never hinged), format, face value, catalogue number, colour, perforation, watermark |
+
+Collections of cards, coins and stamps open as pictures instead of spines, until you pick another view.
 
 ## Only what you collect
 
@@ -26,7 +33,7 @@ Removing a field only hides what was entered in it.
 
 ## Your own types
 
-Choose **Make a new type** for anything else: kits, coins, records of the other kind. You decide:
+Choose **Make a new type** for anything else: pens, mugs, records of the other kind. You decide:
 
 - what one of them is called, so the buttons read right
 - who makes them, such as Mint, Artist or Brand
@@ -34,4 +41,4 @@ Choose **Make a new type** for anything else: kits, coins, records of the other 
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 
-[The demo has building kits](https://raetha.github.io/hoardstuff/demo/kits-in-the-attic/) as an example. Types you make can be used by everyone on your server.
+[The demo has fountain pens](https://raetha.github.io/hoardstuff/demo/pens-in-the-drawer/) as an example. Types you make can be used by everyone on your server.

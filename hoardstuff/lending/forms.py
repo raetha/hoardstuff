@@ -1,0 +1,87 @@
+from django import forms
+from django.utils import timezone
+
+from hoardstuff.accounts.models import User
+
+from .models import Loan
+
+DAY = {"widget": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+
+
+class LoanForm(forms.ModelForm):
+    """Who has a thing, and until when."""
+
+    class Meta:
+        model = Loan
+        fields = ["borrower", "name", "copies", "lent_on", "due_on", "returned_on", "note"]
+        labels = {
+            "borrower": "Who borrows it", "name": "Or someone without an account", "copies": "How many copies",
+            "lent_on": "Since", "due_on": "Back by", "returned_on": "Came back on", "note": "Note",
+        }  # fmt: skip
+        help_texts = {
+            "borrower": "Someone with an account sees it on their own Loans page.",
+            "due_on": "Leave it empty if there is no hurry.",
+            "returned_on": "Empty it if it is still out.",
+            "note": "The borrower doesn't see this.",
+        }
+        widgets = {
+            "name": forms.TextInput(attrs={"list": "borrowers", "autocomplete": "off"}),
+            **{name: DAY["widget"] for name in ("lent_on", "due_on", "returned_on")},
+        }
+
+    def __init__(self, *args, item, **kwargs):
+        super().__init__(*args, **kwargs)
+        people = User.objects.filter(is_active=True)
+        if self.instance.borrower_id:
+            people = people | User.objects.filter(pk=self.instance.borrower_id)
+        if item.belongs_to:
+            people = people.exclude(pk=item.belongs_to.pk)
+        self.fields["borrower"].queryset = people.order_by("name", "pk")
+        self.fields["borrower"].required = False
+        self.fields["borrower"].empty_label = "Someone without an account"
+        if not people.exists():
+            del self.fields["borrower"]
+            self.fields["name"].label = "Who borrows it"
+        if item.copies > 1 or self.instance.copies > 1:
+            self.fields["copies"].min_value = 1
+            self.fields["copies"].widget.attrs |= {"min": 1, "max": item.copies}
+        else:
+            del self.fields["copies"]
+        if not self.instance.returned_on:
+            del self.fields["returned_on"]
+
+    def clean_copies(self):
+        if self.cleaned_data["copies"] < 1:
+            raise forms.ValidationError("Lend at least one.")
+        return self.cleaned_data["copies"]
+
+    def clean(self):
+        found = super().clean()
+        found["name"] = " ".join(found.get("name", "").split())
+        if "borrower" in self.errors:
+            return found
+        if not found.get("borrower") and not found["name"]:
+            self.add_error("borrower" if "borrower" in self.fields else "name", "Say who borrows it.")
+        elif found.get("borrower") and found["name"]:
+            self.add_error("name", "Pick someone with an account or type a name, not both.")
+        since, today = found.get("lent_on"), timezone.localdate()
+        if since and since > today:
+            self.add_error("lent_on", "That day is still to come.")
+        if since and found.get("due_on") and found["due_on"] < since:
+            self.add_error("due_on", "That is before it was lent.")
+        if since and found.get("returned_on") and not since <= found["returned_on"] <= today:
+            self.add_error("returned_on", "Pick a day between when it was lent and today.")
+        return found
+
+
+class AnswerForm(forms.Form):
+    """What someone says to a request."""
+
+    due_on = forms.DateField(label="Back by", required=False, **DAY)
+    reply = forms.CharField(label="Message", required=False, max_length=300)
+
+    def clean_due_on(self):
+        due = self.cleaned_data["due_on"]
+        if due and due < timezone.localdate():
+            raise forms.ValidationError("That day is over.")
+        return due

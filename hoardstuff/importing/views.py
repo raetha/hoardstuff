@@ -24,7 +24,8 @@ NO_LIST = "No list"
 # What a column can be besides a detail of the thing itself.
 OTHER_COLUMNS = {
     "group": "List or shelf", "copies": "Copies", "location": "Where it is", "acquired_on": "Got it on",
-    "store": "Bought from", "price": "Paid", "notes": "Notes", "tags": "Tags", "rating": "Your rating",
+    "store": "Bought from", "price": "Paid", "value": "Worth now", "valued_on": "Valued on",
+    "notes": "Notes", "tags": "Tags", "rating": "Your rating",
     "review": "Your review",
 }  # fmt: skip
 

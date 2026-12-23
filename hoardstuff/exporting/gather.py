@@ -15,8 +15,9 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
-from hoardstuff.inventory import covers, details, places, private
+from hoardstuff.inventory import covers, details, places, private, values
 from hoardstuff.inventory.models import Collection
+from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import by_item
 from hoardstuff.tracking.models import Personal
 
@@ -70,12 +71,13 @@ class Export:
         items = items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
-        )
+        ).prefetch_related(Prefetch("loans", Loan.objects.select_related("borrower")))
         items = list(items)
         for item in items:
             item.collection = shelf
         self.places.tell(*items)
         private.withhold(self.user, *items)
+        values.tell(self.user, *items)
         withheld = [item for item in items if item.withheld]
         if items and len(withheld) == len(items):
             self.fields = [field for field in self.fields if not field.private]
@@ -120,10 +122,17 @@ class Export:
             found["details"] = own
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
+        if price := item.market:
+            found["market_price"] = _filled(
+                each=price.amount, currency=price.currency, source=lookup.source_name(price.source),
+                about=price.about, url=price.url, asked_at=price.asked_at,
+            )  # fmt: skip
         yours = self._yours(item, item.yours[0]) if item.yours else {}
         yours |= _filled(lists=[found.name for found in self.lists.get(item.pk, ())])
         if yours or item.yours:
             found["yours"] = yours
+        if private.knows(item, self.user) and (loans := [self._loan(loan) for loan in item.loans.all()]):
+            found["loans"] = loans
         found |= _filled(added_at=item.added_at, added_by=_person(item.added_by), changed_at=item.changed_at)
         can_change = item.can_change(self.user)
         if item.source:
@@ -139,6 +148,13 @@ class Export:
         if can_change and (history := self._history(item)):
             found["history"] = history
         return found
+
+    @staticmethod
+    def _loan(loan) -> dict:
+        return _filled(
+            to=loan.who, copies=loan.copies if loan.copies > 1 else None, lent_on=loan.lent_on, due_on=loan.due_on,
+            returned_on=loan.returned_on, note=loan.note,
+        )  # fmt: skip
 
     def _yours(self, item, personal) -> dict:
         personal.item = item

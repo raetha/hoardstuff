@@ -4,11 +4,13 @@ from datetime import date, timedelta
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 
 PASSWORD = "look-around"
@@ -164,13 +166,40 @@ Sonic the Hedgehog|Sonic Team|1991|Sega|Sega Genesis / Mega Drive|Cartridge|Comp
 """
 # Where things were bought, and roughly what they cost there.
 STORES = [("Corner Books", 9), ("The Record Exchange", 14), ("Online", 17), ("Flea market", 3), ("Game Haven", 32)]
-KITS = """
-Saturn V|10|1969|Built
-Typewriter|18|2079|Built
-Botanical Orchid|18|608|Built
-Lion Knights' Castle|18|4514|In pieces
-Tree House|16|3036|Sealed
+# name | set number | year | theme | pieces | what there is | whether it is built
+SETS = """
+NASA Apollo Saturn V|21309-1|2017|LEGO Ideas and CUUSOO|1969|Complete|Built
+Typewriter|21327-1|2021|LEGO Ideas and CUUSOO|2079|No box|Built
+Orchid|10311-1|2022|Icons|608|Complete|Built
+Lion Knights' Castle|10305-1|2022|Icons|4514|Complete|In pieces
+Tree House|21318-1|2019|LEGO Ideas and CUUSOO|3036|Sealed|
 """
+# name | game | year | set | number in it | rarity | finish | grade
+CARDS = """
+Lightning Bolt|Magic: The Gathering|1994|Revised Edition|162|Common|Regular|
+Lightning Bolt|Magic: The Gathering|2009|Magic 2010|146|Common|Foil|
+Counterspell|Magic: The Gathering|1997|Tempest|57|Common|Regular|
+Serra Angel|Magic: The Gathering|1994|Revised Edition|39|Uncommon|Regular|
+Llanowar Elves|Magic: The Gathering|1999|Urza's Legacy||Common|Regular|
+Pikachu|Pokémon|1999|Base Set|58|Common|Regular|
+Charizard|Pokémon|1999|Base Set|4|Rare|Foil|PSA 6
+Snorlax|Pokémon|1999|Jungle|11|Rare|Foil|
+Dark Magician|Yu-Gi-Oh!|2002|Legend of Blue Eyes White Dragon|LOB-005|Ultra Rare||
+"""
+# name | brand | nib | ink
+PENS = """
+Safari|Lamy|Medium|Blue
+Metropolitan|Pilot|Fine|Black
+2000|Lamy|Extra fine|Green
+Kaweco Sport|Kaweco|Broad|Violet
+"""
+
+
+# What some of them are worth now, by someone's own estimate.
+WORTH = {
+    "NASA Apollo Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
+    "Super Mario World": 28, "Metroid Prime": 24, "Final Fantasy VII": 45, "The Legend of Zelda: Ocarina of Time": 40,
+}  # fmt: skip
 
 
 def rows(block: str) -> list[list[str]]:
@@ -247,19 +276,40 @@ class Command(BaseCommand):
             shared.joint = True
             shared.save()
 
-        kits = CollectionType.objects.create(
-            slug="building-kits", name="Building kits", noun="kit", maker_label="Brand", shape="box",
+        attic = shelf(alex, "Kits in the attic", "lego", "moss")
+        for title, number, year, theme, pieces, state, built in rows(SETS):
+            self._add(
+                attic,
+                alex,
+                title,
+                theme,
+                year,
+                "Attic",
+                set_number=number,
+                pieces=int(pieces),
+                state=state,
+                built=built,
+            )
+        cards = shelf(robin, "Card binder", "card-games", "plum")
+        for title, game, year, its_set, number, rarity, finish, grade in rows(CARDS):
+            self._add(
+                cards, robin, title, game, year, "Study > Shelf over the desk", series=its_set, number=number,
+                rarity=rarity, finish=finish, grade=grade,
+            )  # fmt: skip
+        cards.memberships.create(user=alex, role="viewer")
+
+        pen = CollectionType.objects.create(
+            slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="box",
             lookup="none", created_by=alex,
             fields=[
-                {"key": "state", "label": "State", "kind": "choice", "options": ["Sealed", "Built", "In pieces"],
+                {"key": "nib", "label": "Nib", "kind": "choice", "options": ["Extra fine", "Fine", "Medium", "Broad"],
                  "column": True},
-                {"key": "pieces", "label": "Pieces", "kind": "number", "column": True},
-                {"key": "min_age", "label": "Age from", "kind": "number", "column": True},
+                {"key": "ink", "label": "Ink in it", "kind": "text", "column": True},
             ],
         )  # fmt: skip
-        attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")
-        for title, age, pieces, state in rows(KITS):
-            self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
+        pens = Collection.objects.create(owner=alex, name="Pens in the drawer", type=pen, wall="rose")
+        for title, brand, nib, ink in rows(PENS):
+            self._add(pens, alex, title, brand, "", "Study > Drawer", nib=nib, ink=ink)
 
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
@@ -272,6 +322,14 @@ class Command(BaseCommand):
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
         reading.memberships.create(group=family)
+        self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
+        self._lend("Neuromancer", alex, robin, 12)
+        self._lend("Jaws", alex, "Jo from work", 9, due=12)
+        self._lend("Everdell", alex, "Priya next door", 4, due=10)
+        self._lend("Clue", alex, "Priya next door", 90, back=70)
+        self._lend("Circe", robin, alex, 16, due=14)
+        catan = Item.objects.get(title="Catan")
+        BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
 
     def _list(self, person, name, titles):
@@ -279,11 +337,22 @@ class Command(BaseCommand):
         put(made, Item.objects.filter(title__in=titles).order_by("pk").values_list("pk", flat=True))
         return made
 
+    def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
+        today = date.today()
+        item = Item.objects.filter(title=title).filter(Q(added_by=owner) | Q(owner=owner)).get()
+        who = {"name": to} if isinstance(to, str) else {"borrower": to}
+        Loan.objects.create(
+            item=item, lent_on=today - timedelta(days=ago), note=note, **who,
+            due_on=None if due is None else today + timedelta(days=due),
+            returned_on=None if back is None else today - timedelta(days=back),
+        )  # fmt: skip
+
     def _add(self, shelf, person, title, maker, year, where, **data):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
         item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
+        item.series_number = data.pop("number", "")
         item.data = {key: value for key, value in data.items() if value != ""}
         if "genre" in data:
             item.data["genre"] = details.split(data["genre"])
@@ -303,4 +372,6 @@ class Command(BaseCommand):
                 "Library sale",
                 "Found at a library sale. Someone's margin notes in chapter 3.",
             )
+        if title in WORTH:
+            item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()

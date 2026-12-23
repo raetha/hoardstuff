@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek and IGDB are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB and Brickset are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -24,13 +24,18 @@ from hoardstuff.inventory import covers  # noqa: E402
 from hoardstuff.lookup import Words, again, asked_again, editions, find  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
+from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
 from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
 from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
+from hoardstuff.plugins.included.rebrickable import Rebrickable  # noqa: E402
+from hoardstuff.plugins.included.scryfall import Scryfall  # noqa: E402
+from hoardstuff.plugins.included.tcgdex import TcgDex  # noqa: E402
 from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
 from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
 from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
+from hoardstuff.plugins.included.ygoprodeck import YgoProDeck  # noqa: E402
 from hoardstuff.plugins.loading import loaded  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
@@ -51,12 +56,22 @@ QUESTIONS = [
     (Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
     (Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
     (Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
+    (Rebrickable.search, [Words("lego 10294")], "titanic", ["pieces", "maker", "year"], True),
+    (Rebrickable.search, [Words(title="falcon", maker="star wars", number="75192")], "falcon", ["minifigs"], True),
+    (Scryfall.search, [Words("lightning bolt")], "lightning bolt", ["kind", "rules"], True),
+    (Scryfall.search, [Words(publisher="alpha", number="161")], "", ["rarity", "artist", "series", "year"], True),
+    (TcgDex.search, [Words("Charizard 4/102")], "charizard", ["rarity", "artist", "series", "year"], True),
+    (TcgDex.search, [Words(publisher="jungle", number="11")], "snorlax", ["rarity", "finish"], True),
+    (YgoProDeck.search, [Words("dark magician")], "dark magician", ["kind", "rules"], True),
+    (YgoProDeck.search, [Words("LOB-005")], "dark magician", ["rarity", "series", "year"], True),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
     QUESTIONS.append((GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
     QUESTIONS.append((Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
+if os.environ.get("HOARDSTUFF_BRICKSET_KEY"):
+    QUESTIONS.append((Brickset.search, [Words("10294")], "titanic", ["pieces", "minifigs"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
     QUESTIONS.append((BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
@@ -126,6 +141,14 @@ def main() -> None:
     game = next((c for c in find("videogames", "Breath of the Wild").candidates if c.platforms), None)
     print("Platforms:", game and game.platforms)
     failed += not game or "Nintendo Switch" not in game.platforms
+    # A card in all three games, and its printings.
+    result = find("cards", "dragon")
+    print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)
+    failed += len({c.maker for c in result.candidates}) < 3
+    for source, name in ((Scryfall, "Lightning Bolt"), (YgoProDeck, "Dark Magician")):
+        prints = editions(source.search(Words(name))[0], Words())
+        print(f"Printings of {name}:", len(prints.candidates), prints.candidates[:2], prints.problems)
+        failed += not any(c.series and c.series_number and c.year for c in prints.candidates)
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))

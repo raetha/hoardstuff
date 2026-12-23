@@ -1,6 +1,8 @@
 from itertools import zip_longest
 
 from django import forms
+from django.core.validators import MinValueValidator
+from django.utils import timezone
 from django.utils.text import Truncator, slugify
 
 from hoardstuff import lookup
@@ -132,11 +134,13 @@ class ItemForm(forms.ModelForm):
         model = Item
         fields = [
             "title", "maker", "year", "identifier", "series", "series_number",
-            "owner", "condition", "copies", "acquired_on", "store", "price", "signed", "signed_by", "notes",
+            "owner", "condition", "copies", "acquired_on", "store", "price", "value", "valued_on",
+            "signed", "signed_by", "notes",
         ]  # fmt: skip
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
             "acquired_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "valued_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, shelf: Collection, seen: places.Places, owners=(), **kwargs):
@@ -152,6 +156,10 @@ class ItemForm(forms.ModelForm):
         if "signed_by" in self.fields:
             self.fields["signed"].label = "It's signed"
         self.fields["price"].help_text = "For all copies together."
+        self.fields["value"].help_text = "For all copies together. It counts before any market price."
+        self.fields["valued_on"].help_text = "Today, unless you say otherwise."
+        self.fields["value"].validators.append(MinValueValidator(0))
+        self.fields["value"].widget.attrs["min"] = 0
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
@@ -251,6 +259,10 @@ class ItemForm(forms.ModelForm):
             else:
                 data[spec["key"]] = value
         self.instance.data = data
+        if cleaned.get("value") is None:
+            cleaned["valued_on"] = None
+        elif not cleaned.get("valued_on") or "value" in self.changed_data and "valued_on" not in self.changed_data:
+            cleaned["valued_on"] = timezone.localdate()
         return cleaned
 
     def put(self) -> None:
@@ -402,10 +414,16 @@ class TypeForm(FieldRows, forms.ModelForm):
             "signable": "People collect signed ones",
         }
         help_texts = {
-            "name": "For example Lego kits.",
-            "noun": "For example kit. Used on buttons, as in “Add a kit”.",
+            "name": "For example Fountain pens.",
+            "noun": "For example pen. Used on buttons, as in “Add a pen”.",
             "maker_label": "For example Mint, Artist or Brand. Leave empty for “Made by”.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Those only name the fields of a built-in type.
+        offered = [(key, label) for key, label in self.fields["lookup"].choices if key not in CollectionType.BY_HAND]
+        self.fields["lookup"].choices = offered
 
     def save(self, commit=True):
         if not self.instance.slug:

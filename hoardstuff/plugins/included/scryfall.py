@@ -77,7 +77,7 @@ class Scryfall(Plugin):
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
         if source_id.startswith(WORK):
             asked = f"oracleid:{source_id.removeprefix(WORK)}"
-            card = next(iter(cls._get("cards/search", q=asked).get("data", [])), None)
+            card = next(iter(cls._get("cards/search", q=asked, unique="cards").get("data", [])), None)
             return cls._card(card, printing=False) if card else None
         card = cls._get(f"cards/{quote(source_id)}")
         return cls._card(card, printing=True) if card.get("id") else None

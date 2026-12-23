@@ -56,16 +56,55 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | RAWG, MobyGames | | | Other sources of details, not used. Both want a key and are free for non-commercial use. [RAWG](https://rawg.io/apidocs) asks for a link on every page that shows its data. [MobyGames](https://mobygames.com/info/api) has product codes, but no search by them |
 | Steam, PriceCharting, GameEye, Backloggd, CLZ Games | | | Not checked |
 
+## What things are worth
+
+What each service allows, read in its own terms on 2026-12-23. None has been asked for real yet.
+
+| For | Service | Used | What it allows |
+| --- | --- | --- | --- |
+| **Video games** | PriceCharting | With a person's own key | [Paid](https://www.pricecharting.com/api-documentation). Internal use only, and data has to go when the subscription ends. Showing prices to others needs a commercial licence. It has more than games, but its documentation doesn't say what its prices mean for LEGO or coins |
+| **LEGO** | BrickEconomy | With a person's own key | [Premium accounts](https://www.brickeconomy.com/api-reference), 100 requests a day. Its [terms](https://brickeconomy.com/legal-terms-of-service) give a personal licence. Brickset only has the price when new |
+| **Coins** | Numista | With a person's own key | [Free](https://en.numista.com/api/pricing.php) for 2,000 requests a month, so about 250 coins a week. Its [licence](https://en.numista.com/api/license.php) forbids keeping what it says, except in one person's private, non-commercial project that isn't shared |
+| **Magic cards** | Scryfall | Once the type is there | [Free](https://scryfall.com/docs/api), prices change once a day. Data can't be put behind a payment, but may need a free account |
+| **Pokémon cards** | TCGdex | Once the type is there | [Free, without a key](https://tcgdex.dev/markets-prices). Prices are from Cardmarket and TCGplayer. Whether a paid site may show them isn't clear |
+| **Music** | Discogs | No | [Its terms](https://support.discogs.com/hc/en-us/articles/360009334593) don't allow showing prices older than six hours, or using them commercially |
+| **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
+| **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |
+
+## LEGO sets
+
+| Service | Used for | What it allows |
+| --- | --- | --- |
+| **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
+| **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| BrickLink | | Not checked |
+
+## Card games
+
+| Service | Used for | What it allows |
+| --- | --- | --- |
+| **Scryfall** | Magic | [Free](https://scryfall.com/docs/api), but nobody may have to pay to see its data. Two searches a second. Has daily prices |
+| **TCGdex** | Pokémon | [Free](https://tcgdex.dev/faq), its database is open source. Nothing said about commercial use. Has prices |
+| **YGOPRODeck** | Yu-Gi-Oh! | [Free](https://ygoprodeck.com/api-guide/), 20 requests a second. Pictures have to be kept here. Nothing said about commercial use. Has prices |
+| OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
+| Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
+
+## Sports cards, coins and stamps
+
+None of these fits an app that keeps details and shows them to others.
+
+| Service | What it allows |
+| --- | --- |
+| **Numista** (coins) | [Its licence](https://en.numista.com/api/license.php) forbids storing its details, except in one person's private project that isn't shared. We only take prices, for whoever has a key |
+| **CardSight AI** (sports cards) | [Only a short cache](https://cardsight.ai/terms), and terms with every user. 750 requests a month are free |
+| **SportsCardsPro** (sports cards) | [A paid subscription](https://sportscardspro.com/api-documentation), and a commercial licence for use in an app |
+| **Colnect** (coins, stamps) | Approves each application. Its terms aren't checked |
+| Trading Card Database, Beckett, CollX, StampWorld | Not checked |
+
 ## Types we don't have yet
 
 | Type | Services | What we know |
 | --- | --- | --- |
-| **Lego kits** | Brickset, Rebrickable, BrickLink | [Brickset](https://brickset.com/article/52664/api-version-3-documentation) and [Rebrickable](https://rebrickable.com/api/v3/docs/) both let an account's sets be read and changed, with a key |
-| **Coins and banknotes** | Numista | Its API has let people [read and change their collection](https://pl.numista.com/forum/topic118560.html) since 2022 |
-| **Stamps** | Colnect, StampWorld | Not checked |
-| **Magic: The Gathering** | Scryfall for details; Moxfield, Archidekt, ManaBox for collections | [Scryfall](https://scryfall.com/docs/api) documents an API. The others not checked |
-| **Pokémon and other card games** | Pokémon TCG API, TCGplayer | Not checked |
-| **Baseball and other sports cards** | Trading Card Database, SportsCardsPro, CollX, Beckett | [SportsCardsPro](https://sportscardspro.com/api-documentation) documents an API and CSV downloads. The others not checked |
 | **Comics** | Comic Vine, League of Comic Geeks, CLZ Comics | Not checked |
 
 ## Anything else

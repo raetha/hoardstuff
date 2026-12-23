@@ -10,6 +10,7 @@ from hoardstuff.urls import urlpatterns
 
 THING_ACTIONS = (
     "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
+    "item_price",
 )  # fmt: skip
 
 
@@ -21,6 +22,8 @@ def _pages(shelf, book):
         (reverse("collection", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
         (reverse("item_lists", args=i), "post", "viewer"),
+        (reverse("item_ask", args=i), "post", "viewer"),
+        (reverse("item_lend", args=i), "get", "manager"),
         (reverse("item_find", args=c), "get", "member"),
         (reverse("item_new", args=c), "get", "member"),
         (reverse("collection_export", args=c), "get", "viewer"),
@@ -250,7 +253,7 @@ def _offered(client):
 
 def test_someone_new_is_offered_every_built_in_type(client, people):
     client.force_login(people["sam"])
-    assert len(_offered(client)) == 5
+    assert len(_offered(client)) == 10
 
 
 def test_only_types_someone_collects_are_offered(client, people, shelf):
@@ -285,7 +288,7 @@ def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people, f
     assert _offered(client) == ["Books"]
     assert not family.types.filter(slug="dvds").exists()
     client.force_login(people["robin"])  # not in it
-    assert len(_offered(client)) == 5
+    assert len(_offered(client)) == 10
 
     client.force_login(people["alex"])
     _tick(client, mine=["books", "music"], family=["books"], group=family)

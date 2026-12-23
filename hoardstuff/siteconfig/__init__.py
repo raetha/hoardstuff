@@ -30,6 +30,12 @@ OPTIONS = {
         Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
         Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
         Option(
+            "currency_code",
+            "Currency code",
+            "Three letters, such as USD or EUR. Market prices are converted to it. "
+            "Leave it empty for $, €, £ and ¥, which stand for USD, EUR, GBP and JPY then.",
+        ),
+        Option(
             "open_signup",
             "Let anyone who can open this page create an account",
             "Leave this off for a home server and add people yourself.",
@@ -99,6 +105,13 @@ OPTIONS = {
             "Each thing's source is asked again after this long. What someone filled in or changed "
             "themselves stays. 0 turns it off.",
             "30",
+            group="lookup",
+        ),
+        Option(
+            "price_days",
+            "Look for newer market prices every so many days",
+            "For types that have a source of prices. A value someone filled in themselves stays. 0 turns it off.",
+            "7",
             group="lookup",
         ),
         Option(

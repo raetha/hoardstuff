@@ -42,9 +42,14 @@ class CollectionType(models.Model):
         VIDEOGAMES = "videogames", "Video games"
         LEGO = "lego", "LEGO sets"
         CARDS = "cards", "Collectible card games"
-        COINS = "coins", "Coins, which I fill in by hand"
+        # Nothing looks these up. Their name says which fields a list can fill, and what may know their price.
+        SPORTSCARDS = "sportscards", "Sports cards, by hand"
+        COINS = "coins", "Coins and banknotes, by hand"
+        STAMPS = "stamps", "Stamps, by hand"
         BARCODE = "barcode", "Any product with a barcode"
         NONE = "none", "Nothing, I fill it in by hand"
+
+    BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS)
 
     slug = models.SlugField(max_length=60, unique=True)
     name = models.CharField(max_length=60)
@@ -77,7 +82,7 @@ class CollectionType(models.Model):
     @property
     def by_hand(self) -> bool:
         """Whether there is nowhere to look one up."""
-        return self.lookup in (self.Lookup.NONE, self.Lookup.COINS)
+        return self.lookup in (self.Lookup.NONE, *self.BY_HAND)
 
     def can_edit(self, user) -> bool:
         return not self.builtin and (user.is_staff or self.created_by_id == user.pk)
@@ -304,6 +309,9 @@ class Item(models.Model):
     acquired_on = models.DateField("got it on", null=True, blank=True)
     store = models.CharField("bought from", max_length=120, blank=True)
     price = models.DecimalField("paid", max_digits=10, decimal_places=2, null=True, blank=True)  # for all copies
+    # What someone says it is worth now, for all copies too. What a service says is a MarketPrice. Read worth.
+    value = models.DecimalField("worth now", max_digits=10, decimal_places=2, null=True, blank=True)
+    valued_on = models.DateField("valued on", null=True, blank=True)
     notes = models.TextField(blank=True)
 
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
@@ -324,10 +332,14 @@ class Item(models.Model):
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
     where = None
+    # That it is lent out, as far as the person looking may know: see lending.loans.tell().
+    lent = None
     # Set by lists.showing on a thing that the person looking only sees in a list: its page and cover are in there.
     door = None
     # Set by private.withhold() on one that lacks what the person looking may not know.
     withheld = False
+    # What the market pays, for the person looking. Stays empty until values.tell() says they may know.
+    market = None
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
     whose = ""
 
@@ -379,6 +391,13 @@ class Item(models.Model):
     def belongs_to(self):
         """Whose it is, or None when it belongs to everyone who shares the collection."""
         return self.owner or (None if self.collection.joint else self.collection.owner)
+
+    @property
+    def worth(self):
+        """What all copies are worth now: what someone said, or else the market price. None when nobody knows."""
+        if self.value is not None:
+            return self.value
+        return self.market.amount * self.copies if self.market else None
 
     def can_change(self, user) -> bool:
         whose, role = self.belongs_to, self.collection.role_of(user)
@@ -497,3 +516,21 @@ class ItemChange(models.Model):
 
     class Meta:
         ordering = ["-pk"]
+
+
+class MarketPrice(models.Model):
+    """What a service said one copy of a thing sells for. values.py asks, and says who may know."""
+
+    item = models.OneToOneField(Item, models.CASCADE, related_name="market_price")
+    amount = models.DecimalField(max_digits=10, decimal_places=2, null=True)  # empty when nobody had a price
+    currency = models.CharField(max_length=3)  # the server's at the time, which amount is in
+    source = models.CharField(max_length=30, blank=True)  # the key of a plugin
+    about = models.CharField(max_length=200, blank=True)  # which price it is, such as "Complete in its box"
+    url = models.URLField(max_length=500, blank=True)
+    # Whose key it was asked with, when the service lets only that person see the answer.
+    holder = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")
+    asked_at = models.DateTimeField()
+    retry_at = models.DateTimeField(null=True)  # not before this, after a service failed
+
+    class Meta:
+        indexes = [models.Index(fields=["asked_at"])]

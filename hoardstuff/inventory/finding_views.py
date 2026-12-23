@@ -25,6 +25,7 @@ SORTS = {
     "new": ("Newest here", lambda i: -i.added_at.timestamp()),
     "got": ("Last bought", lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
     "price": ("Most paid", lambda i: -(i.price if i.price is not None else -1)),
+    "worth": ("Worth the most", lambda i: -(i.worth if i.worth is not None else -1)),
 }
 
 
@@ -42,6 +43,7 @@ class Found(facets.Narrowed):
     """What a search comes to for one person. *asked* is its address, such as request.GET."""
 
     def __init__(self, user, asked):
+        from hoardstuff.lending.loans import out
         from hoardstuff.lists.keeping import by_item
 
         self.query = asked.get("q", "").strip()
@@ -52,11 +54,13 @@ class Found(facets.Narrowed):
             items = items.filter(identifier=identifier)
         else:
             items = _matching(items, self.query, places, self.shelves.values())
-        ways = facets.facets_of(self.shelves.values(), places, by_item(user))
-        super().__init__(facets.things(items, self.shelves, user), ways, facets.ranges_of(self.shelves.values()), asked)
+        things = facets.things(items, self.shelves, user)
+        ways = facets.facets_of(self.shelves.values(), places, by_item(user), out(user, things))
+        super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 
 
 def search(request):
+    from hoardstuff.lending import loans
     from hoardstuff.lists.models import ThingList
 
     found = Found(request.user, request.GET)
@@ -70,6 +74,7 @@ def search(request):
     for item in page.object_list:
         item.collection = mine[item.collection_id]
     copies.tell_whose(request.user, *page.object_list)
+    loans.tell(request.user, *page.object_list)
     # What the form keeps while its own boxes are changed.
     own = {"q", "sort", "page", *(f"{end}.{r.key}" for r in ranges for end in ("from", "to"))}
     context = {

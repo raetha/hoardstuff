@@ -386,6 +386,22 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .to-list form { padding: 10px 0 14px; }
 .to-list input[name="name"] { width: auto; flex: 1 1 200px; max-width: 320px; }
 
+/* ---- lending */
+.lent, .late { font-weight: 650; }
+.grid small.lent { color: var(--ink); }
+.late { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--bad); color: var(--on-bad); font-size: 15px; white-space: nowrap; }
+.loan { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
+.loan > div { flex: 1 1 260px; }
+.loans-part { margin-top: 40px; }
+.loans-part > h2 { margin-bottom: 12px; }
+.loans .do .row { flex-wrap: nowrap; justify-content: flex-end; }
+.loans .do { text-align: right; }
+.found .asking { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 440px); align-items: start; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.answers label { display: block; font-weight: 650; margin-bottom: 4px; }
+.news { padding-bottom: 0; }
+.news .plain { margin: 12px 0 16px; }
+
 .plain { list-style: none; margin: 0 0 28px; padding: 0; }
 .plain li { padding: 8px 0; border-top: 1px solid var(--line); }
 .tree { list-style: none; margin: 12px 0 28px; padding: 0; }
@@ -524,7 +540,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .bars a:hover .name { text-decoration: underline; }
 .track { display: flex; align-items: center; gap: 8px; padding-right: 34px; }
 .track i { flex: none; height: 16px; min-width: 3px; background: var(--mark); border-radius: 0 4px 4px 0; }
-.track b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.track b { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 .bars a:hover i { background: var(--hot); }
 .bars small { font-size: 15px; color: var(--soft); min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -605,6 +621,24 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   :focus-visible { outline-color: Highlight; }
 }
 
+/* ---- a ranked list of sums, and the insurance report */
+.sums { list-style: none; margin: 0; padding: 0; }
+.sums li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.sums li a { overflow-wrap: anywhere; }
+.sums li span { font-variant-numeric: tabular-nums; }
+.report .choices { align-items: end; }
+.report .tiles { margin-top: 38px; }
+.report .tiles dd:not(.note) { font-size: 30px; font-variant-numeric: tabular-nums; }
+.report .room h2 { font-size: 30px; margin-bottom: 4px; }
+.report td { vertical-align: top; }
+.report td small { display: block; color: var(--soft); font-size: 15px; }
+.report details { margin-bottom: 14px; }
+.report .nowrap, .report th { white-space: nowrap; }
+.report .photo { width: 64px; }
+.report .photo img { display: block; max-width: 50px; max-height: 70px; }
+@media screen and (max-width: 760px) { .report .nowrap, .report th { white-space: normal; } }
+.on-paper { display: none; }
+
 @media (max-width: 760px) {
   .bay { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
   .bay .plate { padding-bottom: 14px; }
@@ -649,6 +683,12 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .things .take:nth-child(n)::before { content: none; }
   .things .take { position: absolute; right: 0; top: 6px; }
   .things tr:has(.take) { padding-right: 44px; }
+  .loans .do { display: block; margin-top: 8px; text-align: left; }
+  .loans .do:nth-child(n)::before { content: none; }
+  .loans td[data-label="with"]:nth-child(n)::before { content: attr(data-label) " "; }
+  .loans .do .row { justify-content: flex-start; }
+  .found .asking { grid-template-columns: 44px minmax(0, 1fr); }
+  .found .asking form { grid-column: 1 / -1; }
   .people thead { display: none; }
   .people tr { display: block; border-bottom: 1px solid var(--line); padding: 10px 0; }
   .people td { display: block; border: 0; padding: 4px 0; }
@@ -658,4 +698,20 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 @media (max-width: 350px) {
   .bar nav > a { padding: 0 2px; font-size: 14px; }
   .menu summary::after { display: none; }
+}
+
+/* On paper: only what the page says, in black on white. */
+@media print {
+  :root { color-scheme: light; }
+  body { background: none; font-size: 11pt; }
+  .bar, footer, .skip, .notes, .off-paper { display: none !important; }
+  .on-paper { display: block; }
+  .wrap { padding: 0; }
+  a { color: inherit; text-decoration: none; }
+  .table { overflow: visible; }
+  thead { display: table-header-group; }
+  tr, .photo img { break-inside: avoid; }
+  .part { margin-top: 24px; padding-top: 12px; }
+  .part > h2, .room { break-after: avoid; }
+  .room { break-inside: avoid; }
 }

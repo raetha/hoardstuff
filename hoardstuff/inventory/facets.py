@@ -17,15 +17,16 @@ from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 
-from . import copies, details, private
+from . import copies, details, private, values
 from .models import Item, _plain
 
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
 COLUMNS = (
-    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "data", "owner", "place_id", "condition",
+    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "data", "owner",
+    "place_id", "condition",
     "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
-    "sort_title", "added_at",
+    "value", "sort_title", "added_at",
 )  # fmt: skip
 
 
@@ -149,11 +150,20 @@ def _list_reader(lists: dict):
     return read
 
 
-def facets_of(shelves, places=(), listed=None) -> list[Facet]:
+def _lent_reader(lent: dict):
+    def read(item):
+        found = lent.get(item.pk)
+        return [("out", "Lent out")] * bool(found) + [("late", "Should be back")] * bool(found and found.late)
+
+    return read
+
+
+def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
     *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
-    *listed* has the lists that person made, by the number of each thing in them."""
+    *listed* has the lists that person made, by the number of each thing in them, and *lent* what lending.loans.out()
+    says about the things that are lent out."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
@@ -186,6 +196,7 @@ def facets_of(shelves, places=(), listed=None) -> list[Facet]:
             chosen=True,
         ),
         Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
+        Facet("lent", "Lending", _lent_reader(lent or {}), chosen=True, some=True),
         Facet("again", "Had more than once", _again, chosen=True, some=True),
     ]  # fmt: skip
 
@@ -201,6 +212,7 @@ def ranges_of(shelves) -> list[Range]:
         Range("year", "Year", lambda i: i.year),
         *(Range(f"data.{key}", label, _number_reader(key, where), unit) for key, (label, unit, where) in found.items()),
         Range("price", "Paid", lambda i: i.price),
+        Range("worth", "Worth now", lambda i: i.worth),
         Range("got", "Got it on", lambda i: i.acquired_on, dates=True),
     ]  # fmt: skip
 
@@ -214,6 +226,7 @@ def things(items, shelves: dict, user) -> list[Item]:
         item.collection = shelves[item.collection_id]
         item.owner = owners.get(item.owner_id)
     private.withhold(user, *found)
+    values.tell(user, *found)
     copies.mark(found)
     return found
 
