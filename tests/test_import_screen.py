@@ -256,7 +256,7 @@ def test_the_rest_is_looked_up(shelf, people, monkeypatch):
         data={"pages": 658},
         exact=True,
     )
-    monkeypatch.setattr(lookup, "find", lambda *args, **kwargs: lookup.Result("", None, [found]))
+    monkeypatch.setattr(lookup, "find", lambda *args, **kwargs: lookup.Result("", candidates=[found]))
     monkeypatch.setattr(lookup, "enrich", lambda one: one)
     filling.fill_in()
     item.refresh_from_db()
@@ -271,7 +271,7 @@ def test_by_title_only_what_holds_for_every_edition(shelf, people, monkeypatch):
         data={"pages": 658, "summary": "Sand."},
     )  # fmt: skip
     other = lookup.Candidate("Dune", "openlibrary", "OL2M", maker="Someone Else", data={"summary": "No."})
-    monkeypatch.setattr(lookup, "find", lambda *args, **kwargs: lookup.Result("", None, [other, found]))
+    monkeypatch.setattr(lookup, "find", lambda *args, **kwargs: lookup.Result("", candidates=[other, found]))
     monkeypatch.setattr(lookup, "enrich", lambda one: one)
     filling.fill_in()
     item.refresh_from_db()
