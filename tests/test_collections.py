@@ -10,7 +10,7 @@ from hoardstuff.urls import urlpatterns
 
 THING_ACTIONS = (
     "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
-    "item_price",
+    "item_price", "item_out",
 )  # fmt: skip
 
 
@@ -34,10 +34,16 @@ def _pages(shelf, book):
         (reverse("item_move", args=i), "post", "owner"),
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
-        (reverse("item_delete", args=i), "post", "manager"),
+        (reverse("item_remove", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),
+        (reverse("item_contents", args=i), "get", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
+        (reverse("series", args=c), "missing", "viewer"),
+        (reverse("series_change", args=c), "post", "member"),
+        (reverse("file_add", args=i), "post", "manager"),
+        (reverse("file", args=[book.pk, 1, "pdf"]), "missing", "viewer"),
+        (reverse("file_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("sync", args=c), "get", "member"),
         (reverse("sync_change", args=[shelf.pk, "hardcover"]), "post", "member"),
         (reverse("collection_settings", args=c), "get", "owner"),
@@ -66,7 +72,9 @@ def test_each_role_reaches_only_its_pages(client, people, shelf, book, role):
 def test_no_address_is_left_out_of_these_checks(shelf, book):
     checked = {resolve(url).url_name for url, *_ in _pages(shelf, book)}
     about_one = {path.name for path in urlpatterns if str(path.pattern).startswith(("collections/<", "items/<"))}
-    assert about_one == checked
+    # These are about what was removed: test_removing.py tries them for each kind of person.
+    removed = {"item_put_back", "item_delete", "collection_put_back", "collection_erase"}
+    assert about_one == checked | removed
 
 
 def test_running_the_server_does_not_open_other_peoples_collections(client, people, shelf, book):
@@ -253,7 +261,7 @@ def _offered(client):
 
 def test_someone_new_is_offered_every_built_in_type(client, people):
     client.force_login(people["sam"])
-    assert len(_offered(client)) == 5
+    assert len(_offered(client)) == 11
 
 
 def test_only_types_someone_collects_are_offered(client, people, shelf):
@@ -288,7 +296,7 @@ def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people, f
     assert _offered(client) == ["Books"]
     assert not family.types.filter(slug="dvds").exists()
     client.force_login(people["robin"])  # not in it
-    assert len(_offered(client)) == 5
+    assert len(_offered(client)) == 11
 
     client.force_login(people["alex"])
     _tick(client, mine=["books", "music"], family=["books"], group=family)

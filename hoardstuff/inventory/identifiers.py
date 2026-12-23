@@ -23,8 +23,12 @@ def parse(value: str) -> str | None:
     """The identifier in *value*, or None when it isn't a valid barcode or ISBN.
 
     ISBN-10 becomes ISBN-13, and a UPC written as an EAN-13 loses its leading zero, so the same
-    thing scanned two ways is still found."""
+    thing scanned two ways is still found. The small barcode of two or five digits beside a comic's says
+    which issue it is, so it is kept. Beside an ISBN it is only a price."""
     compact = re.sub(r"[\s-]", "", value).upper()
+    if found := re.fullmatch(r"(\d{12,13}?)(\d{5}|\d{2})", compact):
+        if (main := parse(found[1])) and len(found[1]) in (12, 13):
+            return main if is_isbn(main) else main + found[2]
     if re.fullmatch(r"\d{9}[\dX]", compact):
         return _isbn10_to_13(compact)
     if re.fullmatch(r"\d{8}|\d{12}|\d{13}", compact) and _check_digit_ok(compact):

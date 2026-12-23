@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+import time
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from hoardstuff.inventory import details
 from hoardstuff.inventory.models import Item
 
 CONDITIONS = dict(Item.Condition.choices)
+PIECE = 1024 * 1024  # of a file, in memory at a time
 LONGEST_CELL = 32_767  # Excel's limit
 FIRST_DAY = date(1900, 3, 1)  # Excel has no earlier dates that every program agrees on
 
@@ -49,6 +51,8 @@ class Column:
                 return _parsed(datetime, found)
         if self.names == ("condition",):
             return CONDITIONS.get(found)
+        if self.names == ("gone", "how"):
+            return dict(Item.Gone.choices).get(found)
         return ", ".join(found) if isinstance(found, list) else found
 
 
@@ -69,11 +73,18 @@ YOURS = [  # what whoever exports it makes of a thing
     Column("My lists", "list", ("yours", "lists")),
     Column("Pages read", "number", ("yours", "pages_read")),
 ]
+GONE = [
+    Column("Sold, given away or lost", "text", ("gone", "how")),
+    Column("When it went", "date", ("gone", "on")),
+    Column("Who has it now", "text", ("gone", "to")),
+    Column("Got for it", "money", ("gone", "got")),
+]
 MARKET = [
     Column("Market price each", "money", ("market_price", "each")),
     Column("Market price from", "text", ("market_price", "source")),
 ]
 REST = [
+    Column("In the box set", "text", ("box", "title")),
     Column("Added", "time", ("added_at",)),
     Column("Added by", "text", ("added_by",)),
     Column("Last changed", "time", ("changed_at",)),
@@ -84,7 +95,7 @@ REST = [
 ]
 
 
-def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
+def columns_of(shelf: dict, *, pictures: bool, papers: bool) -> list[Column]:
     """A column for every field, people's own included, each with a heading of its own."""
     found = [
         Column(
@@ -98,11 +109,15 @@ def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
         found += MARKET
     if any("yours" in thing for thing in shelf["items"]):
         found += YOURS
+    if any("gone" in thing for thing in shelf["items"]):
+        found += GONE
     if any("loans" in thing for thing in shelf["items"]):
         found.append(Column("Lent to", "loans", ("loans",)))
     found += REST
     if pictures:
         found.append(Column("Pictures", "pictures", ("pictures",)))
+    if papers:
+        found.append(Column("Files", "pictures", ("files",)))
     # HoardStuff's own headings stay as they are, so that the file can be read back in.
     own = {field["name"] for field in shelf["fields"] if "added_by_owner" in field}
     taken = {column.heading.lower() for column in found if ".".join(column.names) not in own}
@@ -164,7 +179,7 @@ def as_csv(export, name: str) -> list[tuple[str, bytes]]:
     found, taken = [], set()
     shelves = export.document["collections"]
     for shelf in shelves:
-        columns = columns_of(shelf, pictures=export.pictures)
+        columns = columns_of(shelf, pictures=export.pictures, papers=export.papers)
         out = io.StringIO(newline="")
         writer = csv.writer(out)
         writer.writerow([_cell(column.heading) for column in columns])
@@ -193,7 +208,7 @@ def as_xlsx(export, name: str) -> list[tuple[str, bytes]]:
     taken: set[str] = set()
     for shelf in export.document["collections"]:
         sheet = book.add_worksheet(_sheet_name(shelf["name"], taken))
-        columns = columns_of(shelf, pictures=export.pictures)
+        columns = columns_of(shelf, pictures=export.pictures, papers=export.papers)
         for x, column in enumerate(columns):
             widest = len(column.heading)
             sheet.write_string(0, x, column.heading, heading)
@@ -259,7 +274,7 @@ def _counted(books: list[dict], user: str) -> list[dict]:
     everyone's, and none for a book that is only someone else's."""
     found = {}
     for book in books:
-        own = book["copies"] if book["owner"] in (user, None) else 0
+        own = book["copies"] if book["owner"] in (user, None) and "gone" not in book else 0
         number = book.get("identifier", "")
         key = number if re.fullmatch(r"97[89][0-9]{10}", number) else book["id"]
         if key not in found:
@@ -351,19 +366,21 @@ class _Pipe:
         return found
 
 
-def zipped(written: list[tuple[str, bytes]], stored: dict[str, str]) -> Iterator[bytes]:
+def zipped(written: list[tuple[str, bytes]], files: dict[str, str]) -> Iterator[bytes]:
     """A zip file, piece by piece: thousands of pictures don't fit in memory."""
     pipe = _Pipe()
     with zipfile.ZipFile(pipe, "w", zipfile.ZIP_DEFLATED) as whole:
         for name, content in written:
             whole.writestr(name, content)
             yield pipe.take()
-        for name, path in stored.items():
+        for name, path in files.items():
             try:
-                picture = default_storage.open(path)
+                stored = default_storage.open(path)
             except FileNotFoundError:  # removed since the export began
                 continue
-            with picture:
-                whole.writestr(name, picture.read(), zipfile.ZIP_STORED)
+            with stored, whole.open(zipfile.ZipInfo(name, time.localtime()[:6]), "w") as out:
+                while some := stored.read(PIECE):
+                    out.write(some)
+                    yield pipe.take()
             yield pipe.take()
     yield pipe.take()

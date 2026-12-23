@@ -131,9 +131,12 @@ def use_recovery_code(user, code: str) -> None:
 # ---- turning it on and off
 
 
-def must_add(user) -> bool:
-    """Whether this server asks two-step sign-in of someone who doesn't have it."""
-    who = siteconfig.get("require_two_step")
+def must_add(request) -> bool:
+    """Whether this server asks two-step sign-in of someone who doesn't have it. Coming from a service that is
+    trusted with the second step is enough, for as long as it is trusted."""
+    if request.session.get("sso_both_steps") and siteconfig.enabled("sso_both_steps"):
+        return False
+    user, who = request.user, siteconfig.get("require_two_step")
     return (who == "everyone" or who == "admins" and user.is_staff) and not user.two_step
 
 
@@ -194,6 +197,10 @@ def finish(request, user) -> None:
 
 def confirm(request) -> None:
     request.session["confirmed_at"] = time.time()
+
+
+def unconfirm(request) -> None:
+    request.session.pop("confirmed_at", None)
 
 
 def confirmed(request) -> bool:

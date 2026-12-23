@@ -40,7 +40,7 @@ def put(found: WishList, kind, records) -> int:
 def from_lookup(found: WishList, kind, candidate) -> Wish:
     """A thing that a lookup found."""
     wish = Wish(
-        list=found, type=kind, title=candidate.title[:300], maker=candidate.maker[:300], year=candidate.year,
+        list=found, type=kind, title=candidate.called[:300], maker=candidate.maker[:300], year=candidate.year,
         identifier=candidate.identifier[:60], found=asdict(candidate),
     )  # fmt: skip
     if fetched := covers.fetch(candidate.pictures):
@@ -85,7 +85,8 @@ def into(shelf, wish: Wish, person) -> Item:
         details.take(item, wish.candidate)
     before = details.snapshot(item)
     # Their own words for it win over the source's, as if they had typed them in the thing's form.
-    for path in ("title", "maker", "year", "identifier"):
+    same_name = wish.candidate and wish.title == wish.candidate.called[:300]  # which says the season as well
+    for path in ("title", "maker", "year", "identifier")[1 if same_name else 0 :]:
         details.write(item, path, getattr(wish, path) or None)
     details.save(item, before, by=person)
     if wish.cover:

@@ -4,7 +4,7 @@
 
 HoardStuff makes a backup of itself every night at 3:00 and keeps the last seven. **Server settings → Backups** has them all. There you change when they are made and how many are kept, make one straight away, and download one.
 
-A backup holds everything on the server: collections, history, pictures, files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file and `.env` aren't in it.
+A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file and `.env` aren't in it.
 
 - **Room:** pictures and files that didn't change are shared between the backups and the data folder, so each new backup takes about as much room as the database. HoardStuff leaves at least 200 MB of the disk free.
 - **When something is wrong:** whoever runs the server sees a warning on their first page when a backup failed, or when the last one is more than a day late. A failed one is tried again after three hours.
@@ -60,7 +60,7 @@ If anything doesn't fit, the command says what, and changes nothing. A backup fr
 
 ## Move to another database
 
-Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
+Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures, receipts and other files stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
 
 It isn't needed for speed at home. SQLite was the quickest in our tests, also with 10,000 things in one household. Move when many people use the server at once.
 

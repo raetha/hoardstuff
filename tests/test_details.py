@@ -359,7 +359,7 @@ def test_series_are_together_in_order(client, people, shelf):
     assert [i.title for i in client.get(url, {"view": "series"}).context["page"]] == ["Mort", "Sourcery", "Eric"]
     assert len(client.get(url, {"series": "discworld", "view": "list"}).context["page"].object_list) == 3
     page = client.get(reverse("item", args=[shelf.items.get(title="Eric").pk]))
-    assert [i.title for i in page.context["series"]] == ["Mort", "Sourcery", "Eric"]
+    assert [i.title for i in page.context["series"]] == ["3 missing", "Mort", "Sourcery", "4 missing", "Eric"]
     assert [i.title for i in page.context["others"]] == ["Dune"]
 
 

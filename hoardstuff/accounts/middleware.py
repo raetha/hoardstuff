@@ -54,7 +54,7 @@ class TwoStepMiddleware:
         for_anyone = not getattr(view, "login_required", True)
         if for_anyone or not request.user.is_authenticated or request.resolver_match.url_name in self.OPEN:
             return None
-        return redirect("two_step_needed") if two_step.must_add(request.user) else None
+        return redirect("two_step_needed") if two_step.must_add(request) else None
 
 
 class BodyLimitMiddleware:

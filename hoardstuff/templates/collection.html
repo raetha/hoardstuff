@@ -4,7 +4,7 @@
 <div class="wall top" style="{{ wall_style }}">
   <div>
     <h1>{{ shelf.name }}</h1>
-    <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" or shelf.public %}. You can look, but not change anything{% endif %}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
+    <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if inside %}, and {{ inside }} more inside box sets{% endif %}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" or shelf.public %}. You can look, but not change anything{% endif %}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
     {% if not shelf.public %}{% include "_signs.html" %}{% endif %}
   </div>
   <div class="row">
@@ -39,16 +39,15 @@
 {% if not page.object_list %}
 <div class="wrap">{% if total %}<h2>Nothing matches</h2><p><a href="?">Show everything</a></p>{% else %}<h2>An empty shelf. That won't last.</h2>{% if shelf.role and shelf.role != "viewer" %}<p>Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{% url 'import' shelf.pk %}">Bring it in</a>.</p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
-{% regroup page.object_list by series_key as sets %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
-  <div class="plate"><h2><a href="?series={{ set.grouper|urlencode:"" }}&amp;view=covers">{{ set.list.0.series }}</a></h2><p>{{ set.list|length }} {{ shelf.type.noun }}{{ set.list|length|pluralize }}</p></div>
-  <div class="books">{% for item in set.list %}{% include "_spine.html" %}{% endfor %}</div>
+  <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ set.items|length }} {{ shelf.type.noun }}{{ set.items|length|pluralize }}{% endif %}</p></div>
+  <div class="books">{% include "_in_series.html" with row=set.row key=set.key %}</div>
 </section>{% endfor %}
 {% include "_pages.html" %}
 {% elif view == "editions" %}
 {% regroup page.object_list by work_key as works %}
 <div class="wrap">{% for work in works %}<section class="work"><h2>{{ work.list.0.title }}</h2><p class="soft">{{ work.list.0.maker }}</p>
-  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:"Unknown format" }}</strong><small>{{ item.which }}</small>{% if item.collection.pk != shelf.pk %}<small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection }}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
+  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:"Not said" }}</strong><small>{{ item.which }}</small>{% if item.box_id %}<small>In {{ item.box }}</small>{% endif %}{% if item.collection.pk != shelf.pk %}<small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection }}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
 {% include "_pages.html" %}
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
@@ -56,7 +55,7 @@
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}
-<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small>{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></div>
+<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.inside %}<small>{{ item.inside }} in the box</small>{% elif item.box_id and not item.door %}<small>In {{ item.box }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></div>
 {% include "_pages.html" %}
 {% else %}
 {% include "_table.html" %}

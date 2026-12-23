@@ -1,6 +1,6 @@
 {% if keeps_loans %}
 <h2>Lending</h2>
-{% if item.lent.loans %}<ul class="plain">{% for loan in item.lent.loans %}<li class="loan"><div><strong>{{ loan.who }}</strong> has {% if item.copies > 1 and loan.copies == 1 %}one{% else %}it{% endif %} {% include "_loan_since.html" %}{% if loan.note %}<br><span class="soft">{{ loan.note }}</span>{% endif %}</div>
+{% if item.lent.loans %}<ul class="plain">{% for loan in item.lent.loans %}<li class="loan"><div><strong>{{ loan.who }}</strong> has {% if item.copies > 1 and loan.copies == 1 %}one{% else %}it{% endif %} {% include "_loan_since.html" %}{% if loan.item_id != item.pk %}, with the box set it is in{% endif %}{% if loan.note %}<br><span class="soft">{{ loan.note }}</span>{% endif %}</div>
   <form class="row" method="post" action="{% url 'loan_back' loan.pk %}" data-once>{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn">It's back</button><a class="btn" href="{% url 'loan' loan.pk %}">Change</a></form></li>{% endfor %}</ul>{% endif %}
 {% if can_lend %}<p><a class="btn" href="{% url 'item_lend' item.pk %}">{% if item.lent %}Lend another{% else %}Lend it to someone{% endif %}</a></p>{% endif %}
 {% if earlier_loans %}<details class="yours"><summary>Lent before</summary><ul class="plain">{% for loan in earlier_loans %}<li>{{ loan.who }}, <span class="soft">{{ loan.lent_on|date:"j F Y" }} to {{ loan.returned_on|date:"j F Y" }}</span> <a href="{% url 'loan' loan.pk %}" aria-label="Change the loan to {{ loan.who }}">Change</a></li>{% endfor %}</ul></details>{% endif %}
