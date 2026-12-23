@@ -1,0 +1,18 @@
+# Runs keep-in.sh each time Docker starts. To set it up:
+#   sudo install -m 755 keep-in.sh /usr/local/sbin/hoardstuff-keep-in
+#   sudo install -m 644 keep-in.service /etc/systemd/system/hoardstuff-keep-in.service
+#   sudo systemctl enable --now hoardstuff-keep-in
+[Unit]
+Description=Keep HoardStuff's containers away from the home network
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/hoardstuff-keep-in
+ExecStop=/usr/local/sbin/hoardstuff-keep-in off
+
+[Install]
+WantedBy=docker.service

@@ -1,0 +1,28 @@
+# Traefik's own settings. What it does for HoardStuff is in hoardstuff.yaml.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+entryPoints:
+  http:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint: {to: https, scheme: https}
+  https:
+    address: ":443"
+    # No forwardedHeaders here: what visitors say about where they come from is thrown away.
+    transport:
+      respondingTimeouts: {readTimeout: 300s, idleTimeout: 120s}
+
+providers:
+  file:
+    filename: /etc/traefik/hoardstuff.yaml
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      storage: /certificates/acme.json
+      httpChallenge: {entryPoint: http}
+
+accessLog: {}

@@ -1,0 +1,74 @@
+# DOMAIN comes from .env, through compose.yaml.
+
+# Docker's own name server. nginx asks it where Let's Encrypt is.
+resolver 127.0.0.11 ipv6=off;
+
+acme_issuer letsencrypt {
+    uri https://acme-v02.api.letsencrypt.org/directory;
+    state_path /certificates;
+    accept_terms_of_service;
+}
+
+# Slows down anyone guessing passwords, on top of HoardStuff's own limit.
+limit_req_zone $binary_remote_addr zone=sign_in:1m rate=30r/m;
+limit_req_status 429;
+
+# Nobody can keep HoardStuff busy with many requests at once. nginx also waits until a request is
+# whole before it passes it on.
+limit_conn_zone $binary_remote_addr zone=everyone:1m;
+limit_conn_status 429;
+
+# Nothing for visitors who don't know the name, such as those trying every address.
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+# nginx answers Let's Encrypt here by itself.
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    acme_certificate letsencrypt;
+    ssl_certificate $acme_certificate;
+    ssl_certificate_key $acme_certificate_key;
+    ssl_certificate_cache max=2;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
+    # Larger than any file HoardStuff takes. nginx's own limit of 1 MB is too small for pictures.
+    client_max_body_size 210m;
+    limit_conn everyone 64;
+    proxy_read_timeout 120s;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Only the address nginx saw, not what visitors say about where they come from.
+    proxy_set_header X-Forwarded-For $remote_addr;
+
+    location / {
+        proxy_pass http://hoardstuff:8000;
+    }
+
+    location ~ ^/(login|signup|welcome|account/confirm)/ {
+        limit_req zone=sign_in burst=20 nodelay;
+        proxy_pass http://hoardstuff:8000;
+    }
+
+    # Whoever makes the first account runs the server, so that can't be done from outside.
+    location /setup {
+        return 403;
+    }
+}

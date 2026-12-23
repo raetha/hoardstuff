@@ -43,6 +43,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Made for the open internet:** the first account needs a code from the container's log, guessing passwords is stopped even from many addresses, and strangers can't tie the server up with huge or half-sent requests.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
+- **Ready for the internet:** example setups for Traefik (its own or the one you have), nginx, Caddy and Cloudflare Tunnel, with a script that keeps them away from the rest of your home network, and a guide to opening HoardStuff to others safely.
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **Delete your account:** it takes everything that is yours along, also out of shared collections. In a family you can leave your things to someone instead, and what belongs to others always stays.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.

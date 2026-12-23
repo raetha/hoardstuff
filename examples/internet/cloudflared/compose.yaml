@@ -1,0 +1,52 @@
+# HoardStuff on the internet through a Cloudflare Tunnel, without opening a port on your router.
+# Read docs/guide/internet.md first: Cloudflare can read everything that passes, passwords included.
+#
+# Copy this file and ../.env.example (as .env) to a folder of their own, and set DOMAIN and
+# TUNNEL_TOKEN in .env. In Cloudflare's dashboard, lead the tunnel's name to http://hoardstuff:8000.
+
+services:
+  proxy:
+    image: cloudflare/cloudflared:2026.12.2
+    command: [tunnel, --no-autoupdate, run]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TUNNEL_TOKEN: "${TUNNEL_TOKEN:?Set TUNNEL_TOKEN in .env}"
+    networks:
+      hoard:
+        ipv4_address: 172.30.80.2
+    depends_on: [hoardstuff]
+
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=512m,noexec,nosuid,nodev"]
+    pids_limit: 200
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    # No ports here, so that nobody gets around the proxy.
+    volumes:
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "https://${DOMAIN}"
+      # Only the proxy is believed about who a request is from. This is its address below.
+      HOARDSTUFF_TRUSTED_PROXIES: 172.30.80.2
+      # The names it answers to. The last two are for the container's own health check.
+      HOARDSTUFF_ALLOWED_HOSTS: "${DOMAIN},localhost,127.0.0.1"
+    networks: [hoard]
+
+networks:
+  hoard:
+    # A fixed name, so that keep-in.sh can find it.
+    driver_opts:
+      com.docker.network.bridge.name: br-hoard
+    ipam:
+      config: [{subnet: 172.30.80.0/24, gateway: 172.30.80.1, ip_range: 172.30.80.128/25}]
