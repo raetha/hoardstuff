@@ -13,6 +13,7 @@
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Reading an uploaded list, by plugin or as a plain spreadsheet |
+| `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
