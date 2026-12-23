@@ -6,16 +6,17 @@ Known work for later, most useful first within each group.
 
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
-- Lending: who has it and since when; later, requests between accounts, sent to the thing's owner.
-- The import screen, then linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
+- Lending: who has it and since when, while its place stays where it goes back to; later, requests between accounts, sent to the thing's owner.
+- Linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - The lookup sources as plugins too, so that others can add those.
 - Export as CSV and other formats.
-- Move or change several things at once, and move things between types.
+- Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Built-in types for video games, Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
-- A wish list, kept apart from what you own.
+- A wish list, kept apart from what you own. Importing leaves wanted things out until then.
+- Tags. Imports drop them, and Goodreads' extra shelves, for now.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).

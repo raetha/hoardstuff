@@ -1,0 +1,151 @@
+"""Where things are kept, and who may know.
+
+Always reach a thing's place through Places(user): it holds only the places that person may see, so whatever
+it doesn't know stays unsaid. An item's own `place` says nothing about who is asking."""
+
+import re
+
+from django.db.models import Count, Q
+
+from hoardstuff.groups.models import Group, GroupMember
+
+from .models import Item, Place
+
+BETWEEN = " › "
+DEEPEST = 10
+
+
+class BadPlace(ValueError):
+    """Says what is wrong with a place someone typed."""
+
+
+def split(text: str) -> list[str]:
+    """The names in "House > Study > Shelf 2", from the outside in. A slash needs spaces: "TV/games room" is one."""
+    names = [" ".join(name.split()) for name in re.split(r"[>›\n]|\s/\s", text)]
+    names = [name for name in names if name]
+    if len(names) > DEEPEST:
+        raise BadPlace(f"That is more than {DEEPEST} places inside each other.")
+    if any(len(name) > Place.LONGEST for name in names):
+        raise BadPlace(f"Keep each name under {Place.LONGEST} letters.")
+    return names
+
+
+def from_text(text: str, holder, inside: Place | None = None) -> Place | None:
+    """The place a text names, made where it is missing. *holder*, a person or a family, only counts for one
+    that isn't inside another."""
+    found = inside
+    for name in split(text):
+        whose = found.whose if found else Place.held_by(holder)
+        same = Place.objects.filter(parent=found, name__iexact=name, **whose).first()
+        found = same or Place.objects.create(parent=found, name=name, **whose)
+    return found
+
+
+def usual_holder(user):
+    """Who a new place is for unless someone says otherwise: their family, when there is just one."""
+    families = list(Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)[:2])
+    return families[0] if len(families) == 1 else user
+
+
+class Places:
+    """The places one person may see: their own, and those of the families they are in."""
+
+    def __init__(self, user):
+        self.user = user
+        self._known = {place.pk: place for place in Place.objects.visible_to(user).select_related("family", "user")}
+        self._inside: dict[int | None, list[Place]] = {}
+        for place in self._known.values():
+            self._inside.setdefault(place.parent_id if place.parent_id in self._known else None, []).append(place)
+        self.all: list[Place] = []  # each one followed by what is inside it
+        self._lay_out(None, [])
+
+    def _lay_out(self, parent, trail):
+        for place in self._inside.get(parent, []):
+            place.trail = [*trail, place]
+            place.path = BETWEEN.join(step.name for step in place.trail)
+            self.all.append(place)
+            self._lay_out(place.pk, place.trail)
+
+    def __iter__(self):
+        return iter(self.all)
+
+    def __len__(self):
+        return len(self.all)
+
+    def get(self, pk) -> Place | None:
+        """The place with this number, which may come straight from a request."""
+        return self._known.get(int(pk)) if str(pk or "").isdecimal() else None
+
+    def within(self, place) -> list[Place]:
+        """The place and everything inside it."""
+        return [other for other in self.all if place in other.trail]
+
+    def inside(self, place) -> list[Place]:
+        """What is directly in it."""
+        return self._inside.get(place.pk, [])
+
+    def tell(self, *items) -> None:
+        """Gives each thing `where`: its place, or None when it has none this person may see."""
+        for item in items:
+            item.where = self._known.get(item.place_id)
+
+    def hides(self, item) -> bool:
+        return item.place_id is not None and item.place_id not in self._known
+
+    def can_put(self, item) -> bool:
+        """Whether this person may say where it is. Where someone else's family keeps it isn't theirs to replace,
+        unless the thing is."""
+        return item.can_change(self.user) and (not self.hides(item) or item.belongs_to == self.user)
+
+    def called(self, word: str) -> Q:
+        """Things in a place with this word in its name, or inside one."""
+        return Q(place__in=[place.pk for place in self.all if word in place.path.lower()])
+
+    def without(self) -> Q:
+        """Things with no place, as far as this person can tell."""
+        return Q(place=None) | ~Q(place__in=self._known)
+
+    def used_by(self, items) -> list[Place]:
+        """The places these things are in, and the ones around them."""
+        used = set(items.filter(place__in=self._known).order_by().values_list("place_id", flat=True).distinct())
+        around = {step.pk for place in self.all if place.pk in used for step in place.trail}
+        return [place for place in self.all if place.pk in around]
+
+    def count(self, items) -> None:
+        """Gives each place `total`: how many of these things are in it or inside it."""
+        for place in self.all:
+            place.total = 0
+        rows = items.filter(place__in=self._known).order_by().values_list("place_id").annotate(n=Count("pk"))
+        for pk, n in rows:
+            for step in self._known[pk].trail:
+                step.total += n
+
+    def manages(self, place) -> bool:
+        """Whether this person may take it away, or change who sees it."""
+        if not place.family_id:
+            return place.user_id == self.user.pk
+        return GroupMember.objects.filter(group=place.family_id, user=self.user, manager=True).exists()
+
+    def can_delete(self, place) -> bool:
+        """Anyone who sees a place may tidy it away once it is empty."""
+        return self.manages(place) or not (place.places.exists() or Item.objects.filter(place=place).exists())
+
+
+def move(place: Place, parent: Place | None, holder) -> None:
+    """Puts a place, with all that is inside it, in another one or on its own. The caller saves it."""
+    whose = parent.whose if parent else Place.held_by(holder)
+    place.parent = parent
+    if place.whose != whose:
+        place.user, place.family = whose["user"], whose["family"]
+        waiting = [place.pk] if place.pk else []
+        while waiting:
+            inside = Place.objects.filter(parent__in=waiting)
+            waiting = list(inside.values_list("pk", flat=True))
+            Place.objects.filter(pk__in=waiting).update(**whose)
+
+
+def take_away(place: Place) -> None:
+    """Deletes a place. What was in it is then in the one around it, or nowhere."""
+    place.places.update(parent=place.parent)
+    Item.objects.filter(place=place).update(place=place.parent)
+    place.delete()

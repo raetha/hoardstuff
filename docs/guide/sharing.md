@@ -13,6 +13,8 @@ A new collection is yours alone. Open it, choose **Sharing and settings**, and p
 
 Make families and groups of friends under **People**. Being in a group shows nobody your things until you share a collection with it.
 
+Only a family sees where its things are kept. Friends and single people you share with never do, whatever else they can do: see [Places](places.md).
+
 ## What people can do
 
 You choose this for each person or group. When someone gets in more than one way, the most counts.
@@ -33,6 +35,6 @@ Only its owner can move a thing to another collection, because that can take it 
 
 ## Public links
 
-**Make a public link** gives you an address that anyone can open. They see titles, makers, covers and the type's details. They don't see where things are, whose they are, what you paid, notes, barcodes or your own fields. [This is what a visitor sees](https://raetha.github.io/hoardstuff/demo/shared/film-night/).
+**Make a public link** gives you an address that anyone can open. They see titles, makers, covers and the type's details. They don't see [where things are](places.md), whose they are, what you paid, notes, barcodes or your own fields. [This is what a visitor sees](https://raetha.github.io/hoardstuff/demo/shared/film-night/).
 
 **Stop the link** ends it for good: the next one has a different address. Whoever runs the server can stop all of them at once in [Settings](settings.md).

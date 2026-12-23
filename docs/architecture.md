@@ -41,6 +41,17 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
 - The history shows only to people who can change the thing.
 
+## Where things are
+
+A **place** is a name inside another place, to any depth: Home › Study › Shelf 2. That is how museums record it. CIDOC's [guidelines on location](https://cidoc.ics.forth.gr/docs/guideloc.htm) ask for units from general to specific, and for keeping them from the public, against theft. They fix no set of levels, so there are none here either: a box can be in a room or on a shelf, and an address is a note on whichever place has one. The guidelines also tell where a thing is now from where it normally is. That waits for lending.
+
+- A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
+- A new place is the family's when someone is in just one, and otherwise only theirs.
+- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
+- Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
+- Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
+- `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
+
 ## Who can do what
 
 One set of rules covers one person, a family, friends and the public. A collection starts private, and is opened up in one of three ways.
@@ -93,6 +104,10 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 - Plugins only turn what a service has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
 - A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
+- `importing/saving.py` puts records into a collection. A thing already there is recognised by its number at that service (`OutsideId`), then its barcode, then its title and maker, and each one answers for one record, so two copies stay two. What a file says counts as the person's own word, so no lookup replaces it.
+- What one person made of a thing is a `Personal` row for that person and that thing. Nobody else ever sees it, not even who owns the thing, and anyone who can see the thing may keep one.
+- Uploaded files wait in the data folder until someone has chosen, and at most a day.
+- Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
 

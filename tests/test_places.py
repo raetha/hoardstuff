@@ -1,0 +1,263 @@
+"""Where things are kept, and that only its holder or their family ever finds out."""
+
+import re
+from pathlib import Path
+
+import pytest
+from django.urls import reverse
+
+from hoardstuff.groups.models import Group
+from hoardstuff.inventory import details, places
+from hoardstuff.inventory.models import Collection, Item, Place
+
+TEMPLATES = Path(__file__).resolve().parent.parent / "hoardstuff/templates"
+
+
+@pytest.fixture
+def den(family):
+    """A shelf in the family's house."""
+    return places.from_text("Willow Lane > Den > Top shelf", family)
+
+
+@pytest.fixture
+def kept(people, shelf, book, den, family):
+    """Alex's book, in the family's house. Alex and Sam are that family. Robin is a friend who manages the same
+    collection."""
+    shelf.owner = people["alex"]
+    shelf.save()
+    shelf.memberships.create(user=people["robin"], role="manager")
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    book.owner, book.place = people["alex"], den
+    book.save()
+    return book
+
+
+def _pages(item):
+    """Every page a thing shows on, and the ways to look for it."""
+    collection = reverse("collection", args=[item.collection_id])
+    return [
+        "/", collection, f"{collection}?view=list", f"{collection}?view=covers", reverse("item", args=[item.pk]),
+        f"{collection}?q=den&view=list", f"{reverse('search')}?q=willow", reverse("places"),
+        reverse("item_find", args=[item.collection_id]), reverse("item_new", args=[item.collection_id]),
+        reverse("item_edit", args=[item.pk]), reverse("item_history", args=[item.pk]),
+    ]  # fmt: skip
+
+
+def test_a_friend_never_learns_where_a_thing_is(client, people, kept, den):
+    client.force_login(people["robin"])
+    for page in _pages(kept):
+        answer = client.get(page)
+        assert answer.status_code == 200, page
+        for name in ("Willow Lane", "Den", "Top shelf"):
+            assert name not in answer.text, (page, name)
+    for name in ("place", "place_edit", "place_fill"):
+        assert client.get(reverse(name, args=[den.pk])).status_code == 404
+    assert client.post(reverse("place_delete", args=[den.pk])).status_code == 404
+
+
+@pytest.mark.parametrize("query", [{"q": "willow"}, {"q": "hobbit shelf"}])
+def test_searching_finds_a_place_only_for_who_may_know_it(client, people, kept, query):
+    collection = reverse("collection", args=[kept.collection_id])
+    for name, count in (("alex", 1), ("sam", 1), ("robin", 0)):
+        client.force_login(people[name])
+        for page in (reverse("search"), collection):
+            assert client.get(page, query).context["page"].paginator.count == count, (name, page)
+
+
+def test_filtering_does_not_tell_a_friend_there_is_a_place(client, people, kept, den):
+    collection = reverse("collection", args=[kept.collection_id])
+    client.force_login(people["robin"])
+    page = client.get(collection, {"where": den.pk})
+    assert page.context["page"].paginator.count == 1 and page.context["where"] == ""  # as if it wasn't asked
+    mine = places.from_text("My room", people["robin"])
+    Item.objects.create(collection=kept.collection, title="Dune", owner=people["robin"], place=mine)
+    unplaced = client.get(collection, {"where": "none"})
+    assert [item.title for item in unplaced.context["page"]] == ["The Hobbit"]  # looks like it has none
+
+    client.force_login(people["sam"])
+    house = Place.objects.get(name="Willow Lane")
+    assert [i.title for i in client.get(collection, {"where": house.pk}).context["page"]] == ["The Hobbit"]
+
+
+def test_the_family_sees_it_until_they_leave(client, people, kept, family):
+    client.force_login(people["sam"])
+    page = reverse("item", args=[kept.pk])
+    assert "Top shelf" in client.get(page).text
+    family.people.filter(user=people["sam"]).delete()
+    assert "Top shelf" not in client.get(page).text
+
+
+def test_a_public_page_never_says_where(client, people, kept, den):
+    Collection.objects.update(public_token="abc")
+    link = reverse("public", args=["abc"])
+    for person in (None, people["alex"]):  # not even to its owner, who may be showing it to someone
+        if person:
+            client.force_login(person)
+        for page in (f"{link}?view=list", f"{link}?where={den.pk}", reverse("public_item", args=["abc", kept.pk])):
+            assert "Top shelf" not in client.get(page).text
+        assert client.get(link, {"q": "willow"}).context["page"].paginator.count == 0
+        assert client.get(link, {"where": "none"}).context["page"].paginator.count == 1
+
+
+def test_a_friend_can_change_a_thing_without_losing_its_place(client, people, kept, den):
+    client.force_login(people["robin"])
+    edit = reverse("item_edit", args=[kept.pk])
+    assert "place" not in client.get(edit).context["form"].fields
+    mine = places.from_text("My room", people["robin"])
+    form = {"title": "The Hobbit!", "copies": "1", "owner": people["alex"].pk, "place": mine.pk, "place_new": "Attic"}
+    assert client.post(edit, form).status_code == 302
+    kept.refresh_from_db()
+    assert (kept.title, kept.place) == ("The Hobbit!", den)
+
+
+def test_an_owner_who_cannot_see_the_place_keeps_it_or_replaces_it(client, people, kept, den, family):
+    family.people.filter(user=people["alex"]).delete()
+    client.force_login(people["alex"])
+    edit, form = reverse("item_edit", args=[kept.pk]), {"title": "The Hobbit", "copies": "1", "owner": kept.owner_id}
+    page = client.get(edit).text
+    assert "somewhere you can" in page and "Top shelf" not in page
+    client.post(edit, form | {"place": "", "place_new": ""})
+    kept.refresh_from_db()
+    assert kept.place == den
+    client.post(edit, form | {"place": den.pk})
+    kept.refresh_from_db()
+    assert kept.place == den and client.post(edit, form | {"place": den.pk}).status_code == 200  # refused
+    client.post(edit, form | {"place": "", "place_new": "Attic > Box 3"})
+    kept.refresh_from_db()
+    assert kept.place.name == "Box 3" and kept.place.parent.user == people["alex"]
+
+
+def test_places_are_kept_out_of_what_exports_and_history_read(kept):
+    assert "place" not in {field.path for field in details.fields_of(kept.collection)}
+    assert "top shelf" not in kept.search_text
+    assert "place" not in details.snapshot(kept)
+
+
+def test_no_page_shows_a_things_place_without_asking_who_looks():
+    for template in TEMPLATES.glob("*.html"):
+        assert not re.search(r"\b(item|other|thing)\.place\b", template.read_text()), template.name
+
+
+# ---- places themselves
+
+
+def test_typing_a_place_makes_what_is_missing(family, people):
+    shelf = places.from_text("House > Study / Shelf 2", family)
+    assert [shelf.name, shelf.parent.name, shelf.parent.parent.name] == ["Shelf 2", "Study", "House"]
+    assert places.from_text("house › STUDY", family) == shelf.parent
+    assert places.from_text("Box", people["sam"], inside=shelf).family == family
+    assert places.from_text("TV/games room", family).name == "TV/games room"
+    assert places.from_text(" > ", family) is None
+    for wrong in ("x" * 61, " > ".join("abcdefghijk")):
+        with pytest.raises(places.BadPlace):
+            places.from_text(wrong, family)
+
+
+def _save(client, place, **changes):
+    form = {"name": place.name, "note": "", "parent": place.parent_id or "", "holder": "me"} | changes
+    answer = client.post(reverse("place_edit", args=[place.pk]), form)
+    place.refresh_from_db()
+    return answer
+
+
+def test_a_new_place_is_the_familys_unless_said_otherwise(client, people, family):
+    client.force_login(people["sam"])
+    page = client.get(reverse("places"))
+    assert page.context["form"].initial["holder"] == str(family.pk)
+    client.post(reverse("places"), {"name": "Safe", "note": "At the bank", "parent": "", "holder": "me"})
+    safe = Place.objects.get()
+    assert safe.user == people["sam"]
+    again = client.post(reverse("places"), {"name": "safe", "parent": "", "holder": "me"})
+    assert "already" in again.text and Place.objects.count() == 1
+    client.force_login(people["alex"])  # same family, and runs the server
+    assert "Safe" not in client.get(reverse("places")).text
+    assert client.get(reverse("place", args=[safe.pk])).status_code == 404
+
+
+def test_moving_a_place_takes_what_is_inside_along(client, people, kept, den):
+    client.force_login(people["sam"])
+    room = den.parent
+    cabin = places.from_text("Cabin", people["sam"])
+    assert _save(client, room, parent=cabin.pk).status_code == 200  # Sam doesn't manage the family
+    assert room.parent.name == "Willow Lane"
+    client.force_login(people["alex"])
+    assert _save(client, room, parent=cabin.pk).status_code == 200  # which Alex can't see
+    assert _save(client, room, parent=den.pk).status_code == 200  # not inside itself
+    _save(client, room, parent="", holder="me")
+    den.refresh_from_db()
+    assert (room.parent, room.user, den.user, den.family) == (None, people["alex"], people["alex"], None)
+    client.force_login(people["sam"])
+    assert "Top shelf" not in client.get(reverse("item", args=[kept.pk])).text
+
+
+def test_deleting_a_place_leaves_its_things_in_the_one_around_it(client, people, kept, den):
+    room = den.parent
+    client.force_login(people["sam"])
+    assert client.post(reverse("place_delete", args=[den.pk])).status_code == 403  # not empty, and Alex manages
+    client.force_login(people["alex"])
+    client.post(reverse("place_delete", args=[den.pk]))
+    kept.refresh_from_db()
+    assert kept.place == room
+    client.post(reverse("place_delete", args=[room.parent_id]))
+    room.refresh_from_db()
+    assert room.parent is None
+    client.post(reverse("place_delete", args=[room.pk]))
+    kept.refresh_from_db()
+    assert kept.place is None and not Place.objects.exists()
+
+
+def test_a_family_that_ends_leaves_its_places_with_whoever_ended_it(client, people, kept, den, family):
+    client.force_login(people["alex"])
+    form = {"name": "The family", "kind": "friends"}
+    assert client.post(reverse("group", args=[family.pk]), form).status_code == 200  # friends don't have places
+    assert Group.objects.get().is_family
+    client.post(reverse("group_delete", args=[family.pk]))
+    assert set(Place.objects.values_list("user", flat=True)) == {people["alex"].pk}
+    assert "Top shelf" in client.get(reverse("item", args=[kept.pk])).text
+
+
+# ---- putting things in them
+
+
+def test_putting_many_things_in_a_place_at_once(client, people, kept, den, family):
+    alex = people["alex"]
+    films = Collection.objects.create(owner=alex, name="Films", type=kept.collection.type)
+    first, second = (Item.objects.create(collection=films, title=title) for title in ("Alien", "Heat"))
+    Item.objects.create(collection=kept.collection, title="Dune", owner=people["robin"])
+    client.force_login(people["sam"])
+    fill = reverse("place_fill", args=[den.pk])
+    assert client.get(fill).context["total"] == 0  # Sam may only look
+
+    client.force_login(alex)
+    assert client.get(fill, {"find": "1", "in": films.pk}).context["total"] == 2
+    client.post(f"{fill}?find=1&q=alien", {"item": [first.pk, second.pk]})  # Heat isn't in that search
+    first.refresh_from_db(), second.refresh_from_db()
+    assert (first.place, second.place) == (den, None)
+    attic = places.from_text("Attic", family)
+    fill = reverse("place_fill", args=[attic.pk])
+    assert client.get(fill).context["total"] == 2  # what has no place yet: Heat and Dune
+    client.post(f"{fill}?find=1&in={films.pk}", {"all": "2"})
+    assert set(films.items.values_list("place", flat=True)) == {attic.pk}
+    page = client.get(reverse("place", args=[attic.pk]))
+    assert page.context["place"].total == 2 and "Alien" in page.text
+
+
+def test_a_place_does_not_uncover_things_in_collections_one_cannot_see(client, people, kept, den):
+    kept.collection.memberships.all().delete()
+    client.force_login(people["sam"])
+    for page in (reverse("place", args=[den.pk]), reverse("places")):
+        answer = client.get(page).text
+        assert "Hobbit" not in answer and "1 thing" not in answer
+
+
+def test_a_pile_is_added_to_one_place(client, people, shelf):
+    client.force_login(people["robin"])
+    study = places.from_text("Study", people["robin"])
+    client.get(reverse("item_find", args=[shelf.pk]), {"where": study.pk})
+    new = reverse("item_new", args=[shelf.pk])
+    assert client.get(new).context["form"].initial["place"] == study.pk
+    client.post(
+        new, {"save": "1", "another": "1", "title": "Dune", "copies": "1", "place": study.pk, "place_new": "Box"}
+    )
+    assert Item.objects.get().place.parent == study
+    assert client.get(new).context["form"].initial["place"] == Item.objects.get().place_id

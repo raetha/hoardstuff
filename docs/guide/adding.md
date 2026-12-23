@@ -16,7 +16,7 @@ Film and game databases don't know barcodes. For those, the barcode gives the pr
 
 Tick **Add it straight away when the barcode is a sure match**, then keep scanning. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.
 
-In a shared collection, set **These belong to** once, and it goes on everything you add next.
+In a shared collection, set **These belong to** once, and it goes on everything you add next. Once you have [places](places.md), **These go in** does the same for where you are putting the pile.
 
 ## Search by title
 
@@ -27,6 +27,10 @@ Type a title, or a title and a name. The first good results come from the [sourc
 Choose **Fill one in by hand**. Only the title is required. Things of a type you made yourself are always added this way, unless you chose a source for that type.
 
 You can add your own picture, up to 12 MB, here or later on the thing's own page.
+
+## Bring in a whole list
+
+If you keep a list in another app, [bring in its file](importing.md) instead of typing everything again.
 
 ## Different editions
 

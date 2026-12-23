@@ -161,9 +161,7 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Out
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
         if record.source_id:
-            OutsideId.objects.update_or_create(
-                item=item, service=source, defaults={"remote_id": record.source_id[:80]}
-            )
+            OutsideId.objects.update_or_create(item=item, service=source, defaults={"remote_id": record.source_id[:80]})
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):
             mine.save()

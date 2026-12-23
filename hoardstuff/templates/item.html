@@ -11,12 +11,12 @@
     <h1>{{ item.title }}</h1>
     <p class="by">{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
     {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">Edit</a><a class="btn" href="{% url 'item_history' item.pk %}">History</a></div>{% endif %}
-    {% if places %}<details style="margin-top:14px"><summary>Move it to another collection</summary><form class="row" method="post" action="{% url 'item_move' item.pk %}" style="margin-top:12px">{% csrf_token %}<select name="to" aria-label="Move to" style="width:auto">{% for place in places %}<option value="{{ place.pk }}">{{ place.name }}{% if place.shared_with %}, shared with {{ place.shared_with|join:", " }}{% else %}, only you{% endif %}</option>{% endfor %}</select><button class="btn">Move</button></form></details>{% endif %}
+    {% if targets %}<details style="margin-top:14px"><summary>Move it to another collection</summary><form class="row" method="post" action="{% url 'item_move' item.pk %}" style="margin-top:12px">{% csrf_token %}<select name="to" aria-label="Move to" style="width:auto">{% for place in targets %}<option value="{{ place.pk }}">{{ place.name }}{% if place.shared_with %}, shared with {{ place.shared_with|join:", " }}{% else %}, only you{% endif %}</option>{% endfor %}</select><button class="btn">Move</button></form></details>{% endif %}
     {% if not shelf.public %}
     <h2>{% if item.copies > 1 %}Your {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
     <dl>
       {% if several %}<dt>Whose it is</dt><dd>{{ item.belongs_to|default:"Everyone's" }}</dd>{% endif %}
-      {% if item.location %}<dt>Where it is</dt><dd>{{ item.location }}</dd>{% endif %}
+      {% if item.where %}<dt>Where it is</dt><dd>{% include "_where.html" with trail=item.where.trail %}</dd>{% endif %}
       {% if item.condition %}<dt>Condition</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
       {% if item.signed %}<dt>Signed</dt><dd>{% if item.signed_by %}By {{ item.signed_by }}{% else %}Yes{% endif %}</dd>{% endif %}
       {% if item.acquired_on %}<dt>Got it on</dt><dd>{{ item.acquired_on|date:"j F Y" }}</dd>{% endif %}

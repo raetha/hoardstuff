@@ -22,6 +22,7 @@ from hoardstuff.groups.models import Group
 from . import collecting, covers, details, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
+from .places import Places
 
 VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series"}
 SORTS = {
@@ -90,9 +91,10 @@ def _offered(user) -> list[CollectionType]:
     return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
 
 
-def _matching(items, query: str):
+def _matching(items, query: str, places: Places):
+    """The things with every word of the query in them, or in the name of a place that this person may see."""
     for word in query.lower().split():
-        items = items.filter(search_text__contains=word)
+        items = items.filter(Q(search_text__contains=word) | places.called(word))
     return items
 
 
@@ -106,7 +108,7 @@ def search(request):
         if identifier := identifiers.parse(query):
             found = found.filter(identifier=identifier)
         else:
-            found = _matching(found, query)
+            found = _matching(found, query, Places(request.user))
     page = Paginator(found.order_by("sort_title", "pk"), PER_PAGE).get_page(request.GET.get("page"))
     for item in page:
         item.collection = mine[item.collection_id]
@@ -135,7 +137,17 @@ def _collection_page(request, shelf):
     only = request.GET.get("only", "")
     whose = request.GET.get("whose", "")
 
-    items = (_seen_in_public if shelf.public else _matching)(shelf.items.all(), query)
+    where = request.GET.get("where", "")
+
+    places = None if shelf.public else Places(request.user)
+    items = _seen_in_public(shelf.items.all(), query) if shelf.public else _matching(shelf.items.all(), query, places)
+    used = places.used_by(shelf.items) if places else []
+    if used and where == "none":
+        items = items.filter(places.without())
+    elif places and (place := places.get(where)):
+        items = items.filter(place__in=places.within(place))
+    else:
+        where = ""
     if (field := shelf.type.filter_field) and only in field["options"]:
         items = items.filter(**{f"data__{field['key']}": only})
     else:
@@ -158,6 +170,8 @@ def _collection_page(request, shelf):
     page = Paginator(items.select_related("owner").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
     for item in page:
         item.collection = shelf
+    if places:
+        places.tell(*page)
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -170,7 +184,7 @@ def _collection_page(request, shelf):
             "views": {key: label for key, label in VIEWS.items() if key != "series" or has_series or view == key},
             "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
-            "total": shelf.items.count(), "whose": whose,
+            "total": shelf.items.count(), "whose": whose, "where": where, "used": used,
             "people": people if len(people) > 1 else [],
         },
     )  # fmt: skip
@@ -314,6 +328,14 @@ def _adding_for(request, shelf):
     return offered.get(request.session.get(key), None if shelf.joint else request.user)
 
 
+def _adding_to(request, shelf, places: Places):
+    """Where the things this person is adding go. Remembered like _adding_for."""
+    key = f"adding-to-{shelf.pk}"
+    if "where" in request.GET:
+        request.session[key] = request.GET["where"]
+    return places.get(request.session.get(key))
+
+
 def item_find(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     if shelf.type.lookup == CollectionType.Lookup.NONE:
@@ -328,6 +350,8 @@ def item_find(request, pk):
     context = {"shelf": shelf, "query": query, "result": result, "wall_style": looks.wall_style(shelf.wall)}
     owners = _owners(shelf, request.user)
     context |= {"whose": _adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
+    places = Places(request.user)
+    context |= {"where": _adding_to(request, shelf, places), "places": places}
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -356,6 +380,7 @@ def item_quick_add(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     found = _candidate(request)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
+    item.place = _adding_to(request, shelf, Places(request.user))
     details.take(item, found)
     item.save()
     _add_cover(item, found)
@@ -369,6 +394,8 @@ def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
     shelf = _open(request.user, pk, *ADDS)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
+    places = Places(request.user)
+    item.place = _adding_to(request, shelf, places)
     found = None
     if request.POST.get("candidate"):
         found = _candidate(request)
@@ -379,8 +406,10 @@ def item_new(request, pk):
         item.title = request.GET.get("title", "")[:300]
     owners = _owners(shelf, request.user)
     before = details.snapshot(item)
-    form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf, owners=owners)
+    given = (request.POST, request.FILES) if saving else ()
+    form = ItemForm(*given, instance=item, shelf=shelf, seen=places, owners=owners)
     if saving and form.is_valid():
+        form.put()
         details.save(item, before, by=request.user)
         if found:
             _add_cover(item, found)
@@ -389,6 +418,7 @@ def item_new(request, pk):
             item.save()
         if "another" in request.POST:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
+            request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         messages.success(request, f"{item.title} added.")
         return redirect("item_find", pk) if "another" in request.POST else redirect("item", item.pk)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": request.POST.get("candidate", "")}
@@ -412,6 +442,7 @@ def item(request, pk):
     for other in [*others, *series]:
         other.collection = thing.collection
     can_edit = thing.can_change(request.user)
+    Places(request.user).tell(thing)
     from hoardstuff.tracking import views as tracking
 
     from .item_views import own_values
@@ -422,7 +453,7 @@ def item(request, pk):
         "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
         "own_values": own_values(thing) if can_edit else [],
-        "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
+        "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
     return render(request, "item.html", context | tracking.shown(request.user, thing))
 
@@ -437,7 +468,7 @@ def _editions(user, thing) -> list[Item]:
     return found
 
 
-def _places(user, thing) -> list[Collection]:
+def _targets(user, thing) -> list[Collection]:
     """Where this person may move a thing: collections of the same type that they add to."""
     if not thing.can_move(user):
         return []
@@ -450,7 +481,7 @@ def item_move(request, pk):
     thing = _open_item(request.user, pk)
     if not thing.can_move(request.user):
         raise PermissionDenied
-    target = next((s for s in _places(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
+    target = next((s for s in _targets(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
     if target is None:
         messages.error(request, "Choose where to move it.")
         return redirect("item", pk)
@@ -468,8 +499,12 @@ def item_edit(request, pk):
     if thing.belongs_to not in owners:
         owners = []
     before = details.snapshot(thing)
-    form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection, owners=owners)
+    form = ItemForm(
+        request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection,
+        seen=Places(request.user), owners=owners,
+    )  # fmt: skip
     if request.method == "POST" and form.is_valid():
+        form.put()
         if form.cleaned_data["cover_file"]:
             covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
         elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):

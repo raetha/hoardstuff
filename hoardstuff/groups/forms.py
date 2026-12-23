@@ -11,6 +11,13 @@ class GroupForm(forms.ModelForm):
         fields = ["name", "kind"]
         labels = {"name": "Name", "kind": "Who they are"}
 
+    def clean_kind(self):
+        kind = self.cleaned_data["kind"]
+        if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
+            # Friends never see where things are, so nobody would see these any more.
+            raise forms.ValidationError("This family has places. Delete them, or make them yours, before it's friends.")
+        return kind
+
 
 class NewGroupForm(GroupForm):
     people = forms.ModelMultipleChoiceField(

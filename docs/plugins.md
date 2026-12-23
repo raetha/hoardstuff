@@ -2,7 +2,7 @@
 
 A plugin connects HoardStuff to one other service. It can read a file that people take out of there, keep someone's account there in step, or both. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 
-This is new, and can still change until the first release. HoardStuff has no screen that uses plugins yet: importing files comes first, then linking accounts.
+This is new, and can still change until the first release. Plugins that read files are used by the import page. Linking accounts comes next.
 
 ## Adding one to your server
 
