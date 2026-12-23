@@ -11,6 +11,7 @@ from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
+from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
@@ -64,6 +65,14 @@ urlpatterns = [
     path("types/<int:pk>/fields/", inventory.type_fields, name="type_fields"),
     path("types/<int:pk>/delete/", inventory.type_delete, name="type_delete"),
     path("items/<int:pk>/move/", inventory.item_move, name="item_move"),
+    path("items/<int:pk>/lend/", lending.item_lend, name="item_lend"),
+    path("items/<int:pk>/ask/", lending.item_ask, name="item_ask"),
+    path("loans/", lending.loans, name="loans"),
+    path("loans/past/", lending.past, name="loans_past"),
+    path("loans/<int:pk>/", lending.loan_edit, name="loan"),
+    path("loans/<int:pk>/back/", lending.loan_back, name="loan_back"),
+    path("loans/<int:pk>/delete/", lending.loan_delete, name="loan_delete"),
+    path("loans/requests/<int:pk>/", lending.request_answer, name="request_answer"),
     path("lists/", lists.lists, name="lists"),
     path("lists/<int:pk>/", lists.one, name="list"),
     path("lists/<int:pk>/settings/", lists.list_settings, name="list_settings"),

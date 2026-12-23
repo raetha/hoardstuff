@@ -386,6 +386,22 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .to-list form { padding: 10px 0 14px; }
 .to-list input[name="name"] { width: auto; flex: 1 1 200px; max-width: 320px; }
 
+/* ---- lending */
+.lent, .late { font-weight: 650; }
+.grid small.lent { color: var(--ink); }
+.late { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--bad); color: var(--on-bad); font-size: 15px; white-space: nowrap; }
+.loan { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
+.loan > div { flex: 1 1 260px; }
+.loans-part { margin-top: 40px; }
+.loans-part > h2 { margin-bottom: 12px; }
+.loans .do .row { flex-wrap: nowrap; justify-content: flex-end; }
+.loans .do { text-align: right; }
+.found .asking { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 440px); align-items: start; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.answers label { display: block; font-weight: 650; margin-bottom: 4px; }
+.news { padding-bottom: 0; }
+.news .plain { margin: 12px 0 16px; }
+
 .plain { list-style: none; margin: 0 0 28px; padding: 0; }
 .plain li { padding: 8px 0; border-top: 1px solid var(--line); }
 .tree { list-style: none; margin: 12px 0 28px; padding: 0; }
@@ -649,6 +665,12 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .things .take:nth-child(n)::before { content: none; }
   .things .take { position: absolute; right: 0; top: 6px; }
   .things tr:has(.take) { padding-right: 44px; }
+  .loans .do { display: block; margin-top: 8px; text-align: left; }
+  .loans .do:nth-child(n)::before { content: none; }
+  .loans td[data-label="with"]:nth-child(n)::before { content: attr(data-label) " "; }
+  .loans .do .row { justify-content: flex-start; }
+  .found .asking { grid-template-columns: 44px minmax(0, 1fr); }
+  .found .asking form { grid-column: 1 / -1; }
   .people thead { display: none; }
   .people tr { display: block; border-bottom: 1px solid var(--line); padding: 10px 0; }
   .people td { display: block; border: 0; padding: 4px 0; }

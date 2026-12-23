@@ -17,7 +17,7 @@
     <h2>{% if item.copies > 1 %}These {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
     <dl>
       {% if several %}<dt>Whose it is</dt><dd>{{ item.belongs_to|default:"Everyone's" }}</dd>{% endif %}
-      {% if item.where %}<dt>Where it is</dt><dd>{% include "_where.html" with trail=item.where.trail %}</dd>{% endif %}
+      {% if item.where %}<dt>{% if item.lent and not item.lent.free %}Goes back to{% else %}Where it is{% endif %}</dt><dd>{% include "_where.html" with trail=item.where.trail %}</dd>{% endif %}
       {% if item.condition %}<dt>Condition</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
       {% if item.signed %}<dt>Signed</dt><dd>{% if item.signed_by %}By {{ item.signed_by }}{% else %}Yes{% endif %}</dd>{% endif %}
       {% if item.acquired_on %}<dt>Got it on</dt><dd>{{ item.acquired_on|date:"j F Y" }}</dd>{% endif %}
@@ -26,9 +26,10 @@
       <dt>Added</dt><dd>{{ item.added_at|date:"j F Y" }}{% if item.added_by %} by {{ item.added_by }}{% endif %}</dd>
       {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
     </dl>
+    {% include "_lending.html" %}
     {% endif %}
     {% if twins %}<h2>Other cop{{ twins|length|pluralize:"y,ies" }}</h2>
-    <ul class="plain">{% for other in twins %}<li><a href="{{ other.href }}">{{ other.whose|default:"Yours" }}</a> <span class="soft">in {{ other.collection }}{% if other.copies > 1 %}, {{ other.copies }} copies{% endif %}{% if other.condition %}, {{ other.get_condition_display|lower }}{% endif %}{% if other.signed %}, signed{% endif %}{% if other.where %}, at {{ other.where.path }}{% endif %}{% if other.yours.status_name %}. You said: {{ other.yours.status_name|lower }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    <ul class="plain">{% for other in twins %}<li><a href="{{ other.href }}">{{ other.whose|default:"Yours" }}</a> <span class="soft">in {{ other.collection }}{% if other.copies > 1 %}, {{ other.copies }} copies{% endif %}{% if other.condition %}, {{ other.get_condition_display|lower }}{% endif %}{% if other.signed %}, signed{% endif %}{% if other.where %}, at {{ other.where.path }}{% endif %}{% if other.lent %}, {{ other.lent.says|lower }}{% endif %}{% if other.yours.status_name %}. You said: {{ other.yours.status_name|lower }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
     {% if can_edit or can_add %}<details class="yours"><summary>Another copy</summary><div class="row" style="margin-top:12px">
       {% if can_edit %}<form method="post" action="{% url 'item_one_more' item.pk %}" data-once>{% csrf_token %}<button class="btn">One more just like it</button></form>{% endif %}
       {% if can_add %}<a class="btn" href="{% url 'item_new' shelf.pk %}?copy_of={{ item.pk }}">Add one that differs</a>{% endif %}
