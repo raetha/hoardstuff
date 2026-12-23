@@ -7,6 +7,7 @@
     <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" or shelf.public %}. You can look, but not change anything{% endif %}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
   </div>
   <div class="row">
+    {% if total and not shelf.public %}<a class="btn" href="{% url 'statistics' %}?in={{ shelf.pk }}">Statistics</a>{% endif %}
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">Sharing and settings</a>{% endif %}
     {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">Export</a>{% endif %}
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">Add {{ shelf.type.one }}</a>{% endif %}
@@ -28,6 +29,7 @@
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label|lower }}</option>{% endfor %}</select>
     <noscript><button class="btn">Show</button></noscript>
   </form>
+  {% if not shelf.public %}<a class="btn" href="{% url 'search' %}?in={{ shelf.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">More filters</a>{% endif %}
   <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}

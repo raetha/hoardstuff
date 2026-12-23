@@ -9,6 +9,10 @@
     }
   });
 
+  // The ways to narrow a search are folded away only where there is no room beside the results.
+  const sieve = $("[data-sieve]");
+  if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;
+
   // Filters apply as soon as they are changed.
   for (const select of document.querySelectorAll("[data-autosubmit] select")) {
     select.addEventListener("change", () => select.form.requestSubmit());

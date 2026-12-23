@@ -11,7 +11,7 @@ A type says what a collection holds and which details each thing has. Everything
 
 ## Only what you collect
 
-Under **Types**, untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
+Open the menu under your initial and choose **Types**, then untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
 
 If you manage a family, its column turns types on for everyone in it. Each person can still turn one off for themselves.
 
