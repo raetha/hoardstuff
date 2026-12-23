@@ -45,9 +45,9 @@ def search(request):
     if identifier := identifiers.parse(query):
         items = items.filter(identifier=identifier)
     else:
-        items = _matching(items, query, places)
+        items = _matching(items, query, places, mine.values())
     ways, ranges = facets.facets_of(mine.values(), places), facets.ranges_of(mine.values())
-    found = facets.Narrowed(facets.things(items, mine), ways, ranges, request.GET)
+    found = facets.Narrowed(facets.things(items, mine, request.user), ways, ranges, request.GET)
     choices = found.choices()
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
@@ -97,7 +97,7 @@ def statistics_page(request):
         shelves = everything
     else:
         raise Http404
-    items = facets.things(Item.objects.filter(collection__in=shelves), shelves)
+    items = facets.things(Item.objects.filter(collection__in=shelves), shelves, request.user)
     others = not named.isdecimal() and any(item.belongs_to not in (None, request.user) for item in items)
     scope = [("in", named)] if named.isdecimal() else []
     if not named:

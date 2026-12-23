@@ -109,6 +109,7 @@ def _copy(record: Record) -> dict:
     price = record.price if record.price is not None and 0 <= record.price < MOST_MONEY else None
     return {
         "condition": record.condition if record.condition in Item.Condition.values else "",
+        "signed": record.signed, "signed_by": record.signed_by[:200],
         "acquired_on": record.acquired_on, "store": record.store[:120], "price": price, "notes": record.notes,
     }  # fmt: skip
 
@@ -148,7 +149,11 @@ def _fill_blanks(item: Item, record: Record, *, by, kept_in: _Places) -> bool:
     if not item.can_change(by):
         return False
     new = {**_described(details.fields_of(item.collection), record), **_copy(record)}
-    new = {path: value for path, value in new.items() if value not in (None, "") and details.read(item, path) is None}
+    new = {
+        path: value
+        for path, value in new.items()
+        if value not in (None, "", False) and details.read(item, path) is None
+    }
     place = kept_in.of(record.location) if record.location and not item.place_id else None
     if not new and not place:
         return False

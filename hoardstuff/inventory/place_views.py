@@ -98,7 +98,7 @@ def place_fill(request, pk):
     if loose:
         items = items.filter(place=None)
     found = []
-    for item in _matching(items, query, places).order_by("sort_title", "pk"):
+    for item in _matching(items, query, places, shelves.values()).order_by("sort_title", "pk"):
         item.collection = shelves[item.collection_id]
         if places.can_put(item):
             found.append(item)

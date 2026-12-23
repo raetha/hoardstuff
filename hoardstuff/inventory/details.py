@@ -27,6 +27,7 @@ class Field:
     part: str  # "thing" and "details" describe it, "own" was added by the collection's owner, "copy" is about yours
     options: tuple = ()
     unit: str = ""
+    private: bool = False  # only for its owner and the collection's managers: see private.py
 
     @property
     def key(self) -> str:
@@ -71,10 +72,10 @@ def _copy(kind) -> list[Field]:
         Field("condition", "Condition", "choice", "copy", tuple(Item.Condition.values)),
         Field("copies", "Copies", "number", "copy"),
         *(signed if kind.signable else []),
-        Field("acquired_on", "Got it on", "date", "copy"),
-        Field("store", "Bought from", "text", "copy"),
-        Field("price", "Paid", "money", "copy"),
-        Field("notes", "Notes", "long", "copy"),
+        Field("acquired_on", "Got it on", "date", "copy", private=True),
+        Field("store", "Bought from", "text", "copy", private=True),
+        Field("price", "Paid", "money", "copy", private=True),
+        Field("notes", "Notes", "long", "copy", private=True),
     ]
 
 
@@ -84,7 +85,7 @@ def fields_of(collection) -> list[Field]:
     details = [
         Field(
             f"data.{spec['key']}", spec["label"], spec["kind"], "details" if spec["key"] in theirs else "own",
-            tuple(spec.get("options", ())), spec.get("unit", ""),
+            tuple(spec.get("options", ())), spec.get("unit", ""), bool(spec.get("private")),
         )
         for spec in collection.fields
     ]  # fmt: skip

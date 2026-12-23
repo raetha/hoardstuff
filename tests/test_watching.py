@@ -101,6 +101,13 @@ def test_someone_elses_film_is_not_sent(on_trakt, heat, films, people):
     assert not on_trakt["sent"]
 
 
+def test_when_someone_else_got_it_is_not_sent(heat, films, people):
+    films.memberships.create(user=people["sam"], role="member")
+    said = {"status": "", "rating": None, "reads": [], "pages_read": None, "seconds_heard": None}
+    assert syncing._record_of(heat, said, "", people["robin"]).acquired_on == date(2020, 1, 2)
+    assert syncing._record_of(heat, said, "", people["sam"]).acquired_on is None
+
+
 def test_simkl_asks_only_for_what_changed(monkeypatch, heat, people):
     row = {
         "status": "completed", "last_watched_at": "2023-02-03T10:00:00Z", "user_rating": 8,

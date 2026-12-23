@@ -1,3 +1,5 @@
+from itertools import zip_longest
+
 from django import forms
 from django.utils.text import Truncator, slugify
 
@@ -5,7 +7,7 @@ from hoardstuff import lookup
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details, places
+from . import covers, details, places, private
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 
 YEARS = {"min_value": 1, "max_value": 2999}
@@ -198,7 +200,8 @@ class ItemForm(forms.ModelForm):
         """What was typed here before, so a store or series is written the same way every time."""
         found = {}
         for name in ("store", "series"):
-            used = shelf.items.exclude(**{name: ""}).order_by(name).values_list(name, flat=True).distinct()
+            items = shelf.items.filter(private.known_to(self.seen.user, [shelf])) if name == "store" else shelf.items
+            used = items.exclude(**{name: ""}).order_by(name).values_list(name, flat=True).distinct()
             if values := list(used[:200]):
                 found[name] = values
                 self.fields[name].widget.attrs["list"] = f"known-{name}"
@@ -330,10 +333,13 @@ class FieldRows:
         """The rows to show: what was typed, or what is saved."""
         if not self.is_bound:
             return [{**f, "options": ", ".join(f.get("options", []))} for f in self.instance.fields]
-        posted = zip(
-            *(self.data.getlist(f"field_{part}") for part in ("key", "label", "kind", "options")), strict=False
-        )
-        return [{"key": k, "label": lb, "kind": kd, "options": o} for k, lb, kd, o in posted if lb.strip()]
+        parts = ("key", "label", "kind", "options", "private")
+        posted = zip_longest(*(self.data.getlist(f"field_{part}") for part in parts), fillvalue="")
+        return [
+            {"key": k, "label": lb, "kind": kd, "options": o, "private": p == "1"}
+            for k, lb, kd, o, p in posted
+            if lb.strip()
+        ]
 
     def clean(self):
         cleaned = super().clean()
@@ -356,6 +362,8 @@ class FieldRows:
                 if not options:
                     self.add_error(None, f"Give “{label}” some choices, separated by commas.")
                 field["options"] = options
+            if row["private"]:
+                field["private"] = True
             fields.append(field)
         if len(fields) > self.MOST:
             self.add_error(None, f"You can add up to {self.MOST} fields.")
@@ -372,6 +380,11 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
     class Meta:
         model = PersonalType
         fields = []
+
+    def save(self, commit=True):
+        saved = super().save(commit)
+        private.file_again(Collection.objects.filter(owner=saved.user, type=saved.type).select_related("type"))
+        return saved
 
 
 class TypeForm(FieldRows, forms.ModelForm):
@@ -399,4 +412,6 @@ class TypeForm(FieldRows, forms.ModelForm):
             while CollectionType.objects.filter(slug=slug).exists():
                 slug, n = f"{base}-{n}", n + 1
             self.instance.slug = slug
-        return super().save(commit)
+        saved = super().save(commit)
+        private.file_again(saved.collections.select_related("type"))
+        return saved

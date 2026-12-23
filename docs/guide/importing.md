@@ -12,6 +12,7 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
 | Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
 | BoardGameGeek | Board games | On your Collection page, signed in: Download board games |
+| Another HoardStuff | Any collection | [Export](export.md) as JSON, with or without the pictures |
 | Anything else | Any collection | A spreadsheet saved as CSV, with one thing on each line and headings at the top |
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.

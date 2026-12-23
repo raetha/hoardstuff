@@ -196,7 +196,7 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
     person's spending. What *places* doesn't know stays unsaid."""
     page = Page(scope=scope, currency=currency)
     family = family_of(viewer)
-    ours = [item for item in items if item.belongs_to is None or item.belongs_to.pk in family]
+    ours = [item for item in items if not item.withheld and (item.belongs_to is None or item.belongs_to.pk in family)]
     priced = [item for item in ours if item.price is not None]
     if len(ours) < len(items):
         whose = [("whose", facets.EVERYONE), *(("whose", pk) for pk in sorted(family))]

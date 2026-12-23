@@ -12,7 +12,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Linking accounts](linking.md): keep your reading in step with Hardcover
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types
 - [Sharing](sharing.md): families, friends, single people and public links
-- [Export](export.md): take your collections with you, in Excel, CSV, JSON or YAML
+- [Export](export.md): take your collections with you, in Excel, CSV, JSON, YAML or as a Goodreads list
 - [Signing in](signing-in.md): authenticator apps, passkeys and recovery codes
 
 ## Running it

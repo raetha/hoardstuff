@@ -33,8 +33,9 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
+- **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
-- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures.
+- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.

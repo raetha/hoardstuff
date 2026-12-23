@@ -102,5 +102,4 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 ## Order to build in
 
 1. BoardGameGeek, from there to here.
-2. A file for Goodreads to take in, along with export.
-3. Discogs, both ways.
+2. Discogs, both ways.

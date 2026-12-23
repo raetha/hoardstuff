@@ -18,7 +18,7 @@ If you manage a family, its column turns types on for everyone in it. Each perso
 
 ## Your own fields
 
-To keep something a built-in type doesn't have, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with.
+To keep something a built-in type doesn't have, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with. Set **Who sees it** to **Owner, managers** for what isn't for everyone, such as what a thing is insured for.
 
 You fill these in yourself. Lookups never touch them.
 

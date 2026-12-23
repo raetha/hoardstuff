@@ -83,6 +83,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 - The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them.
 - Only its owner can move a thing that has one, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
+- What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it.
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
@@ -150,6 +151,9 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 - It goes through `details.fields_of`, so a new field is exported by itself. A new column on `Item` has to be exported or listed as left out: a test fails until it is.
 - Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page. What people make of a thing (`tracking.Personal`) is only ever that of whoever asks.
+- `Export(mine=True)` holds only what belongs to whoever asks, from every collection they see, so each person in a group can leave with complete records of their own.
+- No standard file format exists for lists of things people own. What comes closest is the vocabulary of [schema.org](https://schema.org/), which has books, films, music and games. So JSON and YAML are JSON-LD: `exporting/linked.py` says which of our names are schema.org's, and the rest get an address of their own. For books, the CSV file that Goodreads writes is what other trackers read, so that is a format too.
+- `plugins/included/hoardstuff.py` reads the JSON file, or the zip file with pictures, as one more list to bring in.
 - `format_version` in the file goes up when something in it changes its name or meaning.
 - Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
 - A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.
