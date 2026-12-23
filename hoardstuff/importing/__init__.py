@@ -8,7 +8,9 @@ import logging
 from hoardstuff.plugins import BadFile, File, Result
 from hoardstuff.plugins.loading import loaded
 
-from .spreadsheet import read_spreadsheet
+from .spreadsheet import NoTitle, read_spreadsheet
+
+__all__ = ["NoTitle", "read"]
 
 log = logging.getLogger(__name__)
 

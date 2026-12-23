@@ -26,6 +26,7 @@
       {% if item.notes %}<dt>Notes</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
     </dl>
     {% endif %}
+    {% if yours %}{% include "_yours.html" %}{% endif %}
     {% if item.details or item.series or item.identifier and not shelf.public %}
     <h2>Details</h2>
     <dl>

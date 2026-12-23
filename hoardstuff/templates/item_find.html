@@ -19,7 +19,7 @@
   </div>
 </div>
 <div class="wrap">
-  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}">fill one in by hand</a>.</p>{% endif %}</div>
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}">fill one in by hand</a>, or <a href="{% url 'import' shelf.pk %}">bring in a whole list</a> from another app.</p>{% endif %}</div>
 </div>
 <section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
   <div class="plate"><h2>Added today</h2></div>

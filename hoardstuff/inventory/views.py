@@ -412,6 +412,8 @@ def item(request, pk):
     for other in [*others, *series]:
         other.collection = thing.collection
     can_edit = thing.can_change(request.user)
+    from hoardstuff.tracking import views as tracking
+
     from .item_views import own_values
 
     context = {
@@ -422,7 +424,7 @@ def item(request, pk):
         "own_values": own_values(thing) if can_edit else [],
         "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
     }  # fmt: skip
-    return render(request, "item.html", context)
+    return render(request, "item.html", context | tracking.shown(request.user, thing))
 
 
 def _editions(user, thing) -> list[Item]:

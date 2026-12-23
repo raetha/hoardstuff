@@ -4,9 +4,11 @@ from django.urls import path
 from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
 from hoardstuff.groups import views as groups
+from hoardstuff.importing import views as importing
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import views as inventory
 from hoardstuff.siteconfig import views as siteconfig
+from hoardstuff.tracking import views as tracking
 
 urlpatterns = [
     path("", inventory.home, name="home"),
@@ -20,7 +22,10 @@ urlpatterns = [
     path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
     path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),
     path("collections/<int:pk>/add/form/", inventory.item_new, name="item_new"),
+    path("collections/<int:pk>/import/", importing.upload, name="import"),
+    path("collections/<int:pk>/import/<uuid:upload>/", importing.check, name="import_check"),
     path("items/<int:pk>/", inventory.item, name="item"),
+    path("items/<int:pk>/yours/", tracking.personal, name="personal"),
     path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", inventory.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", inventory.item_cover, name="item_cover"),

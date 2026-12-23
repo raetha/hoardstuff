@@ -43,6 +43,8 @@ INSTALLED_APPS = [
     "hoardstuff.inventory",
     "hoardstuff.connections",
     "hoardstuff.jobs",
+    "hoardstuff.tracking",
+    "hoardstuff.importing",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

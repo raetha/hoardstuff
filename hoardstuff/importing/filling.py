@@ -1,0 +1,100 @@
+"""Looks up covers and missing details for things that came from a list, bit by bit.
+
+What the list said stays: details.save() marked it as the person's own word."""
+
+import logging
+import time
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from hoardstuff import connections, jobs, lookup
+from hoardstuff.inventory import covers, details, identifiers
+from hoardstuff.inventory.models import Collection, Item
+
+from .models import Unfilled
+from .saving import first_maker, simple
+
+log = logging.getLogger(__name__)
+LONGEST = 40  # seconds for each turn, so that other work gets its own
+MOST_TRIES = 5
+# True of every edition. All else in a result that was found by title may be about another one.
+OF_THE_WORK = ("subjects", "genre", "summary", "cast")
+
+
+def _same_work(item: Item, found) -> bool:
+    if simple(item.title) != simple(found.title):
+        return False
+    if item.maker and found.maker:
+        return first_maker(item.maker) == first_maker(found.maker)
+    return bool(item.year and found.year and abs(item.year - found.year) <= 1)
+
+
+def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
+    """What a source has for this very thing, and whether it is about this edition. Raises lookup.SourceError."""
+    kind = item.collection.type.lookup
+    for known in item.outside_ids.filter(service__in=lookup.ASKED_AGAIN):
+        if lookup.ready(known.service):
+            return lookup.again(known.service, known.remote_id, kind), True
+    # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
+    if kind == "music" and item.identifier or identifiers.is_isbn(item.identifier):
+        found = lookup.find(kind, item.identifier, shops=False)
+        if found.certain:
+            return lookup.enrich(found.candidates[0]), True
+    else:
+        found = lookup.find(kind, item.title)
+    if not found.candidates and kind in ("books", "music"):
+        found = lookup.find(kind, f"{item.title} {item.maker.partition(',')[0]}".strip())
+    if found.problems and not found.candidates:
+        raise lookup.SourceError(found.problems[0])
+    match = next((one for one in found.candidates if _same_work(item, one)), None)
+    return match and lookup.enrich(match), kind not in ("books", "music")
+
+
+def fill(item: Item) -> None:
+    """Raises lookup.SourceError when a source can't answer now."""
+    found, this_edition = _look_up(item)
+    if not found:
+        return
+    fetched = covers.fetch(found.pictures)
+    # The source can take seconds, so only now is the thing read again and changed.
+    with transaction.atomic():
+        fresh = Item.objects.select_for_update().filter(pk=item.pk, source="").first()
+        if fresh is None:
+            return
+        fresh.collection = item.collection
+        with details.changing(fresh, source=found.source):
+            if this_edition:
+                details.take(fresh, found)
+            else:
+                known = {spec.path: spec for spec in details.fields_of(fresh.collection)}
+                for path in (f"data.{key}" for key in OF_THE_WORK if f"data.{key}" in known):
+                    if details.read(fresh, path) is None:
+                        details.write(fresh, path, details.tidy(known[path], found.data.get(known[path].key)))
+            covers.take(fresh, found.pictures, fetched)
+
+
+@jobs.every(minutes=1)
+def fill_in() -> None:
+    until, busy = time.monotonic() + LONGEST, set()
+    for waiting in Unfilled.objects.filter(not_before__lte=timezone.now()).select_related("user").order_by("pk")[:60]:
+        if time.monotonic() > until:
+            return
+        item = Item.objects.get(pk=waiting.item_id)
+        item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
+        kind = item.collection.type.lookup
+        if kind in busy:
+            continue
+        try:
+            with connections.asking_as(waiting.user):
+                fill(item)
+        except lookup.SourceError as exc:
+            log.info("%s not looked up: %s", item.pk, exc)
+            busy.add(kind)
+            waiting.tries += 1
+            waiting.not_before = timezone.now() + timedelta(hours=waiting.tries)
+            if waiting.tries < MOST_TRIES:
+                waiting.save()
+                continue
+        waiting.delete()

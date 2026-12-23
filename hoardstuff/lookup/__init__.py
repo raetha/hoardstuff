@@ -13,7 +13,8 @@ from .http import SourceError
 from .sources import ALL, BoardGameGeek, GoogleBooks, MusicBrainz, OpenLibrary, Tmdb, UpcItemDb, Wikidata
 
 __all__ = [
-    "ASKED_AGAIN", "BadCandidate", "Candidate", "Result", "SourceError", "again", "enrich", "find", "source_name",
+    "ASKED_AGAIN", "BadCandidate", "Candidate", "Result", "SourceError", "again", "enrich", "find", "ready",
+    "source_name",
 ]  # fmt: skip
 
 # The sources whose own record of a thing can be asked for again.
@@ -115,7 +116,13 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     return found
 
 
-def find(kind: str, query: str) -> Result:
+def ready(source: str) -> bool:
+    """Whether it can be asked: some need a key first."""
+    return getattr(ALL[source], "ready", lambda: True)()
+
+
+def find(kind: str, query: str, *, shops: bool = True) -> Result:
+    """Without *shops*, a barcode the sources don't know isn't looked for by the name shops give it."""
     result = Result(query, identifiers.parse(query))
     if not result.identifier:
         result.candidates = _by_title(kind, query, result)
@@ -125,7 +132,7 @@ def find(kind: str, query: str) -> Result:
         found = result.ask(OpenLibrary.by_identifier, code) or result.ask(GoogleBooks.by_identifier, code)
     elif kind == "music":
         found = result.ask(MusicBrainz.by_identifier, code)
-    result.candidates = found or _by_product(kind, code, result)
+    result.candidates = found or (_by_product(kind, code, result) if shops else [])
     return result
 
 

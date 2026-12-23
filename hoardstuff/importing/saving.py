@@ -1,0 +1,170 @@
+"""Puts records into a collection, and recognises what is there already."""
+
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+
+from django.db import transaction
+
+from hoardstuff.inventory import covers, details, places
+from hoardstuff.inventory.models import Item
+from hoardstuff.plugins import Record
+from hoardstuff.tracking.models import OutsideId, Personal
+
+MOST_MONEY = 10**8
+
+
+def simple(text: str) -> str:
+    """For comparing names that people and services write differently."""
+    text = re.sub(r"^(the|an?)\s+", "", text.lower().replace("&", "and"))
+    return re.sub(r"[\W_]+", "", text)
+
+
+def first_maker(names: str) -> str:
+    return simple(re.split(r"[,;]| and ", names)[0])
+
+
+class Known:
+    """What a collection has already. Each thing answers for one record, so two copies in a list stay two."""
+
+    def __init__(self, shelf):
+        self._by_id, self._by_number, self._by_title = defaultdict(list), defaultdict(list), defaultdict(list)
+        self._taken = set()
+        items = {item.pk: item for item in shelf.items.select_related("owner")}
+        for item in items.values():
+            item.collection = shelf
+            if item.identifier:
+                self._by_number[item.identifier].append(item)
+            self._by_title[simple(item.title)].append(item)
+        for found in OutsideId.objects.filter(item__collection=shelf):
+            self._by_id[found.service, found.remote_id].append(items[found.item_id])
+
+    def take(self, source: str, record: Record) -> Item | None:
+        found = [
+            *(self._by_id[source, record.source_id] if record.source_id else ()),
+            *(self._by_number[record.identifier] if record.identifier else ()),
+            *(item for item in self._by_title[simple(record.title)] if self._alike(item, record)),
+        ]
+        item = next((item for item in found if item.pk not in self._taken), None)
+        if item:
+            self._taken.add(item.pk)
+        return item
+
+    @staticmethod
+    def _alike(item: Item, record: Record) -> bool:
+        """The same title isn't enough: it may be another edition, or another film of that name."""
+        if item.identifier and record.identifier:
+            return False
+        one, other = item.data.get("format"), record.data.get("format")
+        if one and other and one != other:
+            return False
+        if item.maker and record.maker:
+            return first_maker(item.maker) == first_maker(record.maker)
+        return not item.year or not record.year or item.year == record.year
+
+
+@dataclass
+class Outcome:
+    added: list[Item] = field(default_factory=list)
+    known: int = 0
+    updated: int = 0  # how many of those had something filled in
+
+
+def _described(known: list, record: Record) -> dict:
+    """What a record says a thing is, by path. People's own fields are never filled in."""
+    found = {}
+    for spec in known:
+        if spec.part in ("thing", "details"):
+            value = record.data.get(spec.key) if spec.part == "details" else getattr(record, spec.path)
+            found[spec.path] = details.tidy(spec, value)
+    if not 0 < (found.get("year") or 0) < 3000:
+        found["year"] = None
+    return found
+
+
+def _copy(record: Record) -> dict:
+    """What it says about someone's own copy."""
+    price = record.price if record.price is not None and 0 <= record.price < MOST_MONEY else None
+    return {
+        "condition": record.condition if record.condition in Item.Condition.values else "",
+        "acquired_on": record.acquired_on, "store": record.store[:120], "price": price, "notes": record.notes,
+    }  # fmt: skip
+
+
+class _Places:
+    """Turns what a list says about where things are into places, making those that are missing."""
+
+    def __init__(self, person):
+        self.holder, self.found = places.usual_holder(person), {}
+
+    def of(self, text: str):
+        """The place, or None when the text can't be one."""
+        if text not in self.found:
+            try:
+                self.found[text] = places.from_text(text, self.holder)
+            except places.BadPlace:
+                self.found[text] = None
+        return self.found[text]
+
+
+def _add(shelf, record: Record, *, by, owner, kept_in: _Places) -> Item:
+    item = Item(collection=shelf, added_by=by, owner=owner, copies=max(1, min(record.copies, 9999)))
+    known = details.fields_of(shelf)
+    for path, value in {**_described(known, record), **_copy(record)}.items():
+        if value is not None:
+            details.write(item, path, value)
+    if record.location:
+        item.place = kept_in.of(record.location)
+        if not item.place:
+            item.notes = f"{item.notes}\nWhere it is: {record.location}".strip()
+    details.save(item, before={}, by=by)
+    return item
+
+
+def _fill_blanks(item: Item, record: Record, *, by, kept_in: _Places) -> bool:
+    """Adds what a thing doesn't have yet. What it has is never replaced."""
+    if not item.can_change(by):
+        return False
+    new = {**_described(details.fields_of(item.collection), record), **_copy(record)}
+    new = {path: value for path, value in new.items() if value not in (None, "") and details.read(item, path) is None}
+    place = kept_in.of(record.location) if record.location and not item.place_id else None
+    if not new and not place:
+        return False
+    with details.changing(item, by=by):
+        for path, value in new.items():
+            details.write(item, path, value)
+        item.place = place or item.place
+    return True
+
+
+def _add_cover(item: Item, raw: bytes, *, by) -> None:
+    try:
+        covers.choose(item, covers.add(item, covers.read(raw), by=by))
+    except covers.BadPicture:
+        return
+    item.save()
+
+
+@transaction.atomic
+def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Outcome:
+    """Adds the records that aren't in the collection yet, each with the key of the service it came from.
+
+    For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone."""
+    outcome, known, kept_in = Outcome(), Known(shelf), _Places(by)
+    for source, record in records:
+        if item := known.take(source, record):
+            outcome.known += 1
+            outcome.updated += _fill_blanks(item, record, by=by, kept_in=kept_in)
+        else:
+            item = _add(shelf, record, by=by, owner=owner, kept_in=kept_in)
+            outcome.added.append(item)
+        if record.cover and not item.cover and item.can_change(by):
+            _add_cover(item, record.cover, by=by)
+        if record.source_id:
+            OutsideId.objects.update_or_create(
+                item=item, service=source, defaults={"remote_id": record.source_id[:80]}
+            )
+        mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
+        if mine.take(record):
+            mine.save()
+    return outcome
