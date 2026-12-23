@@ -47,5 +47,5 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **Delete your account:** it takes everything that is yours along, also out of shared collections. In a family you can leave your things to someone instead, and what belongs to others always stays.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
-- **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
+- **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported, with a ready Compose setup for each database. Settings, people and lookup keys are managed in the browser.
 - **A locked-down image:** it holds Python and HoardStuff and no shell or installers, runs as an ordinary user without special rights, and with the example Compose file can write only to its data folder. Each month it is rebuilt with current security fixes, tested, and published again.

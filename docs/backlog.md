@@ -34,8 +34,9 @@ Known work for later, most useful first within each group.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, loan and borrow requests.
 - Limits per account on storage and lookups.
-- Full-text search in PostgreSQL. Searching, filters and statistics now read every thing someone can see, which is fine for thousands.
+- A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
 - Commercial agreements with TMDB, BoardGameGeek and IGDB.
+- Moving from SQLite to PostgreSQL or MariaDB, with everything in it.
 
 ## Set aside
 

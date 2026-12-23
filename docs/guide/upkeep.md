@@ -10,9 +10,31 @@ cp -a data "data-$(date +%F)"
 docker compose start
 ```
 
-If you use PostgreSQL or MariaDB, back that up as well, with its own tools.
-
 To restore, stop the container, put the copied folder back, and start it.
+
+### PostgreSQL or MariaDB
+
+Back up the database as well as the `data` folder. With the [ready setups](install.md#use-another-database), while everything runs:
+
+```sh
+# PostgreSQL
+docker compose exec -T db pg_dump -U hoardstuff -Fc hoardstuff > hoardstuff.dump
+# MariaDB
+docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u hoardstuff -p"$MARIADB_PASSWORD" hoardstuff' > hoardstuff.sql
+```
+
+To restore, stop HoardStuff but not the database, read the file back in, and start it again:
+
+```sh
+docker compose stop hoardstuff
+# PostgreSQL
+docker compose exec -T db pg_restore -U hoardstuff -d hoardstuff --clean --if-exists < hoardstuff.dump
+# MariaDB
+docker compose exec -T db sh -c 'mariadb -u hoardstuff -p"$MARIADB_PASSWORD" hoardstuff' < hoardstuff.sql
+docker compose start hoardstuff
+```
+
+A new major version of PostgreSQL, such as 19 after 18, can't read the old one's files. Make a backup, start the new version with an empty `db` folder, and restore into it.
 
 ## Update
 

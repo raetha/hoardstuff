@@ -77,10 +77,13 @@ def health(request):
 def home(request):
     from hoardstuff.tracking.accounts import signs
 
-    everything = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
+    everything = list(_collections(request.user))
+    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything]).order_by()
+    totals = dict(held.values_list("collection_id").annotate(total=Count("pk")))
     off = collecting.turned_off(request.user)
     shelves = [shelf for shelf in everything if shelf.type_id not in off]
     for shelf in shelves:
+        shelf.total = totals.get(shelf.pk, 0)
         shelf.role = shelf.role_of(request.user)
         shelf.wall_style = looks.wall_style(shelf.wall)
         shelf.shown = list(shelf.items.order_by("sort_title", "pk")[:ON_HOME])
@@ -203,7 +206,8 @@ def _alongside(user, shelf):
     """The things to compare editions with: of this type, in every collection someone sees. In public, only here."""
     if shelf.public:
         return shelf.items.all()
-    return Item.objects.filter(collection__in=Collection.objects.visible_to(user).filter(type=shelf.type_id))
+    shelves = Collection.objects.visible_to(user).filter(type=shelf.type_id).order_by()
+    return Item.objects.filter(collection__in=list(shelves.values_list("pk", flat=True)))
 
 
 def _in_editions(user, shelf):
