@@ -5,7 +5,6 @@ Known work for later, most useful first within each group.
 ## Next for home use
 
 - Check TMDB, BoardGameGeek, IGDB and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
-- Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
@@ -39,6 +38,10 @@ Known work for later, most useful first within each group.
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
 - Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all.
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
+
+## A mobile app
+
+Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could look things up at the sources by itself when there is internet but no way home. It needs an API here first, with a way to sign in an app and to settle two changes to one thing. Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
 
 ## Set aside
 

@@ -4,6 +4,8 @@
 
 The box at the top of every page searches all the collections you can see: titles, names, years, places, your notes, shops and barcodes. A thing has to have every word you type.
 
+The button beside the box [scans a barcode](phone.md) instead.
+
 The search page then helps you narrow it down. Beside the results it lists what they have in common, such as authors, genres, formats, decades, series, places, shops and your own fields, with how many things each has. On a phone, that list is under **Narrow it down**.
 
 - Pick a choice to see only those things. Pick another in the same list to see both: paperbacks **or** ebooks. Pick one in another list to need both: paperbacks **by** Terry Pratchett.

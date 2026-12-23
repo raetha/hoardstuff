@@ -1,4 +1,4 @@
-// Reads barcodes with a phone's camera, on the page where things are added. The picture stays on the phone.
+// Reads barcodes with a phone's camera. The picture stays on the phone.
 {
   const $ = (selector, root = document) => root.querySelector(selector);
   const finder = $("#finder");
@@ -194,7 +194,11 @@
     opener.hidden = false;
     if (!live) opener.textContent = "Scan with a photo";
   };
-  if (touch) show();
+  if (touch) {
+    show();
+    // The page for scanning from anywhere opens the camera by itself.
+    if (live && "start" in opener.dataset) open();
+  }
   else if (live) {
     // On a computer, only with a webcam.
     navigator.mediaDevices.enumerateDevices().then((all) => all.some((one) => one.kind === "videoinput") && show());

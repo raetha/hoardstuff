@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{% if asked %}{% if found %}Yes{% else %}Not here yet{% endif %} · {% endif %}Do we have this? · {% endblock %}
+{% block head %}<script src="{% static 'scan.js' %}" defer></script>
+{% endblock %}
+{% block main %}
+<div class="wrap">
+  <h1>Do we have this?</h1>
+  <form id="finder" class="scan" data-plain action="{% url 'scan' %}" style="margin-top:20px">
+    <label class="hide" for="scan">Barcode or ISBN</label>
+    <input id="scan" name="q" value="{{ asked }}" placeholder="Barcode or ISBN" autocomplete="off" autofocus>
+    <button class="btn{% if not asked %} go{% endif %}">Look</button>
+    <button class="btn{% if asked %} go{% endif %}" type="button" id="open-camera"{% if not asked %} data-start{% endif %} hidden>Scan with the camera</button>
+  </form>
+  {% include "_camera.html" %}
+  <div id="results" aria-live="polite">
+  {% if found %}
+    <h2>Yes, {% if found|length > 1 %}{{ found|length }} times{% else %}here it is{% endif %}</h2>
+    <ul class="found">{% for item in found %}<li>
+      {% include "_cover.html" with small=1 %}
+      <div><h3><a href="{% url 'item' item.pk %}">{{ item.title }}</a></h3>
+        <p>{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
+        <p class="soft">{% if item.kind_value %}{{ item.kind_value }}. {% endif %}{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection.name }}{% if item.where %}, {{ item.where.path }}{% endif %}{% if item.copies > 1 %}. {{ item.copies }} copies{% endif %}</p>
+        {% if item.lent %}<p class="lent">{{ item.lent.says }}</p>{% endif %}</div>
+    </li>{% endfor %}</ul>
+    {% if adding %}<details class="to-list" style="margin-top:22px"><summary>Add another</summary>{% include "_adding.html" %}</details>{% endif %}
+  {% elif asked %}
+    <h2>Nothing with the barcode {{ code }}</h2>
+    {% if adding %}<p>Look it up to see what it is and whether you have another edition, or to add it to:</p>{% include "_adding.html" %}
+    {% else %}<p>You have no collection to add it to. <a href="{% url 'collection_new' %}">Put one up</a>.</p>{% endif %}
+  {% else %}<p>Scan or type a barcode to see whether it is in any collection you can see.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

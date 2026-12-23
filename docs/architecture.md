@@ -224,7 +224,18 @@ A home server has little to spare, so what someone without an account can take i
 
 ## Scanning
 
-`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
+`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the pages that scan may run WebAssembly (`_scans` in `inventory/views.py`). That is why the button at the top of every page leads to a page of its own, `/scan/`, instead of opening the camera where you are. It answers from what is here, without asking a source, so that it is quick in a shop.
+
+## On a phone
+
+`hoardstuff/phone` makes the site installable and keeps a copy for when there is no connection.
+
+- **Only looking, never changing.** Changes made offline have to be merged later, which is work for an app of its own (`docs/backlog.md`).
+- **Off until someone asks**, on each device, since the copy can be read by whoever can open that browser. It isn't encrypted: the key would lie beside it. So it holds only what everyone who can open a collection sees, even when its owner may see more.
+- **No service worker without a copy.** `keep.js` registers `worker.js` when a copy is made and removes it with the copy. So it can't get in the way of anyone who doesn't use it.
+- The worker answers only when the server can't be reached. A home address asked from elsewhere stays silent for minutes, so after 2.5 seconds the worker asks `/health/`, and shows the copy if that doesn't answer in another 2.5. A page that is merely slow is waited for. A proxy's 502 to 504 and Cloudflare's 520 to 530 count as unreachable.
+- **Forgetting.** Whenever a request ends signed out, `DeviceMiddleware` sends `Clear-Site-Data`. As a second way, any page for someone who isn't signed in makes `keep.js` delete the copy. A device that was signed out from elsewhere can't know until it reaches the server, where the copy's address answers 401. One that hasn't reached it for 30 days deletes the copy when it is opened. A phone that never comes online and never opens HoardStuff keeps its copy, which is why so little is in it.
+- The copy is updated at most once an hour, by whichever page is open.
 
 ## Work that happens by itself
 

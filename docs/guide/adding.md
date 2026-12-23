@@ -1,6 +1,6 @@
 # Adding things
 
-Open a collection and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.
+To see whether you have something already, use the [scan button at the top of every page](phone.md). To add things, open a collection and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.
 
 ## Scan a barcode
 
