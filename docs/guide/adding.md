@@ -29,7 +29,7 @@ In a shared collection, set **These belong to** once, and it goes on everything 
 
 ## Search by what you know
 
-Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games, developer and publisher for video games. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
+Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games, developer and publisher for video games, set number and theme for LEGO sets, game, set and number for cards. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
 
 A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN.
 

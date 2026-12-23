@@ -302,7 +302,7 @@ def start(request):
 def add(request, pk):
     """Finding something to add: by barcode or name, by a link to a shop, or by hand."""
     found = _open_own(request.user, pk)
-    kinds = [kind for kind in _kinds(request.user) if kind.lookup != CollectionType.Lookup.NONE]
+    kinds = [kind for kind in _kinds(request.user) if not kind.by_hand]
     asked = request.POST.get("type") or request.GET.get("type") or request.session.get("wishing-for", "")
     kind = next((kind for kind in kinds if kind.slug == asked), None)
     if not kind and asked != ANYTHING:

@@ -74,6 +74,8 @@ class Plugin:
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
+    # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
+    only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
 
     def by_identifier(self, code: str, kind: str) -> list[Candidate]:

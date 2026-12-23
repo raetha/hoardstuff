@@ -434,10 +434,16 @@ class TypeForm(FieldRows, forms.ModelForm):
             "signable": "People collect signed ones",
         }
         help_texts = {
-            "name": "For example Lego kits.",
-            "noun": "For example kit. Used on buttons, as in “Add a kit”.",
+            "name": "For example Fountain pens.",
+            "noun": "For example pen. Used on buttons, as in “Add a pen”.",
             "maker_label": "For example Mint, Artist or Brand. Leave empty for “Made by”.",
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Those only name the fields of a built-in type.
+        offered = [(key, label) for key, label in self.fields["lookup"].choices if key not in CollectionType.BY_HAND]
+        self.fields["lookup"].choices = offered
 
     def save(self, commit=True):
         if not self.instance.slug:

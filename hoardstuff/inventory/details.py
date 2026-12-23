@@ -61,8 +61,8 @@ def _thing(kind) -> list[Field]:
         Field("maker", kind.maker_label or "Made by", "text", "thing"),
         Field("year", "Year", "number", "thing"),
         Field("identifier", "Barcode or number", "text", "thing"),
-        Field("series", "Series", "text", "thing"),
-        Field("series_number", "Number in series", "text", "thing"),
+        Field("series", kind.series_label, "text", "thing"),
+        Field("series_number", f"Number in {kind.series_label.lower()}", "text", "thing"),
     ]
 
 

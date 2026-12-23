@@ -9,7 +9,10 @@ MOST = 100 * 1024 * 1024
 
 class HoardStuff(Plugin):
     key, name = "hoardstuff", "HoardStuff"
-    kinds = ("books", "screen", "music", "boardgames", "videogames", "barcode", "none")
+    kinds = (
+        "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
+        "barcode", "none",
+    )  # fmt: skip
     about = "An export from this server or another one, with the pictures when it is the zip file."
     file_help = "There: open the account page, then Export your collections. Choose JSON."
 

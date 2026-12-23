@@ -26,9 +26,6 @@ class Cell:
     text: str
 
 
-SERIES = Column("series", "Series")
-
-
 def _columns(shelf) -> dict[Column, dict]:
     """What the List view shows of the things in this collection, with the field each column reads."""
     found = {}
@@ -61,12 +58,14 @@ def fill(items) -> list[Column]:
     It only reads fields that the thing's collection has for whoever looks, so what a public page leaves out stays
     out. Call private.withhold() first where some of it isn't for everyone who can open the collection."""
     shelves = {item.collection.pk: _columns(item.collection) for item in items}
+    called = {item.collection.type.series_label for item in items}
+    series = Column("series", called.pop() if len(called) == 1 else "Series")
     texts = []
     for item in items:
         found = {column: _text(item, field) for column, field in shelves[item.collection.pk].items()}
-        texts.append(found | {SERIES: f"{item.series} {item.series_number}".strip() if item.series else ""})
+        texts.append(found | {series: f"{item.series} {item.series_number}".strip() if item.series else ""})
     # In the order of their type, with what people added after that.
-    every = dict.fromkeys(column for columns in shelves.values() for column in columns) | {SERIES: None}
+    every = dict.fromkeys(column for columns in shelves.values() for column in columns) | {series: None}
     used = [column for column in every if any(found.get(column) for found in texts)]
     for item, found in zip(items, texts, strict=True):
         item.cells = [Cell(column, found.get(column, "")) for column in used]

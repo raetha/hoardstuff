@@ -7,6 +7,8 @@ seasons.py."""
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
 
+GRADERS = ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
+
 
 def text(key, label, **more):
     return {"key": key, "label": label, "kind": "text", **more}
@@ -141,6 +143,134 @@ BUILTIN_TYPES = [
             number("max_players", "Most players"),
             text("age_rating", "Age rating"),
             long("summary", "Summary", work=True),
+        ],
+    },
+    {
+        "slug": "lego",
+        "name": "LEGO sets",
+        "noun": "set",
+        "maker_label": "Theme",
+        "shape": "box",
+        "lookup": "lego",
+        "signable": True,
+        "fields": [
+            text("set_number", "Set number", column=True),
+            choice(
+                "state", "What you have", ["Sealed", "Complete", "No box", "Parts missing"], filter=True, column=True
+            ),
+            choice("built", "Built", ["Built", "In pieces"], column=True),
+            number("pieces", "Pieces", column=True),
+            number("minifigs", "Minifigures", column=True),
+            text("subtheme", "Subtheme"),
+            number("min_age", "Age from", unit="years"),
+        ],
+    },
+    {
+        # Who made a card is its game, so that the printings of one card are editions of it. The set is its series.
+        "slug": "card-games",
+        "name": "Collectible card games",
+        "noun": "card",
+        "maker_label": "Game",
+        "shape": "card",
+        "lookup": "cards",
+        "signable": True,
+        "fields": [
+            choice("finish", "Finish", ["Regular", "Foil", "Reverse holo", "Etched foil"], filter=True, column=True),
+            text("rarity", "Rarity", column=True),
+            text("edition", "Edition", hint="Such as 1st Edition or Unlimited."),
+            text("language", "Language"),
+            text("kind", "Kind of card", work=True, column="Kind"),
+            text("artist", "Artist"),
+            choice("graded_by", "Graded by", GRADERS),
+            text("grade", "Grade", column=True),
+            text("certificate_number", "Certificate number"),
+            long("rules", "What it does", work=True),
+        ],
+    },
+    {
+        "slug": "sports-cards",
+        "name": "Sports cards",
+        "noun": "sports card",
+        "maker_label": "Brand",
+        "shape": "card",
+        "lookup": "sportscards",
+        "signable": True,
+        "fields": [
+            choice(
+                "sport",
+                "Sport",
+                ["Baseball", "Basketball", "Football", "Hockey", "Soccer", "Racing", "Wrestling", "Other"],
+                filter=True,
+                column=True,
+            ),
+            text("team", "Team", column=True),
+            text("parallel", "Parallel or insert", hint="Such as Refractor."),
+            choice("rookie", "Rookie card", ["Yes", "No"]),
+            text("print_run", "Numbered", hint="Such as 17/99."),
+            choice("graded_by", "Graded by", GRADERS),
+            text("grade", "Grade", column=True),
+            text("certificate_number", "Certificate number"),
+        ],
+    },
+    {
+        "slug": "coins",
+        "name": "Coins & banknotes",
+        "noun": "coin",
+        "maker_label": "Country",
+        "shape": "card",
+        "lookup": "coins",
+        "signable": False,
+        "fields": [
+            choice("kind", "Kind", ["Coin", "Banknote", "Token", "Medal"], filter=True, column=True),
+            text("face_value", "Face value", column=True),
+            text("mint_mark", "Mint mark"),
+            text("catalogue_number", "Catalogue number", hint="Such as KM# 110 or Pick 35.", column=True),
+            text("numista", "Numista number", hint="Such as N# 1234, from numista.com."),
+            choice(
+                "grade",
+                "Grade",
+                [
+                    "Good",
+                    "Very good",
+                    "Fine",
+                    "Very fine",
+                    "Extremely fine",
+                    "About uncirculated",
+                    "Uncirculated",
+                    "Proof",
+                ],
+                column=True,
+            ),
+            choice("graded_by", "Graded by", ["PCGS", "NGC", "ANACS", "ICG", "PMG", "Other"]),
+            text("certificate_number", "Certificate number"),
+            text("material", "Material"),
+            number("weight", "Weight", unit="g"),
+            number("diameter", "Diameter", unit="mm"),
+            number("mintage", "How many were made"),
+        ],
+    },
+    {
+        "slug": "stamps",
+        "name": "Stamps",
+        "noun": "stamp",
+        "maker_label": "Country",
+        "shape": "card",
+        "lookup": "stamps",
+        "signable": False,
+        "fields": [
+            choice(
+                "state",
+                "State",
+                ["Mint, never hinged", "Mint, hinged", "No gum", "Used", "On cover"],
+                filter=True,
+                column=True,
+            ),
+            choice("format", "Format", ["Single", "Pair or strip", "Block", "Sheet", "Booklet", "First day cover"]),
+            text("face_value", "Face value", column=True),
+            text("catalogue_number", "Catalogue number", hint="Such as Scott 120 or Michel 45.", column=True),
+            text("colour", "Colour"),
+            text("perforation", "Perforation"),
+            text("watermark", "Watermark"),
         ],
     },
 ]

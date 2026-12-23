@@ -18,7 +18,7 @@ MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
 TELLING = (
     "format", "platform", "edition", "publisher", "label", "catalogue_number", "country", "region", "published", "file",
-    seasons.FIELD,
+    "language", "finish", "set_number", "parallel", "grade", "certificate_number", seasons.FIELD,
 )  # fmt: skip
 
 
@@ -26,7 +26,16 @@ def _traits(item) -> tuple:
     """Everything same() looks at."""
     data = (item.data.get(key) for key in TELLING)
     told = (str(value).strip().casefold() if value not in (None, "", []) else "" for value in data)
-    return item.identifier, item.source, item.source_id, item.work_key, item.year, _plain(item.sort_title), *told
+    return (
+        item.identifier,
+        item.source,
+        item.source_id,
+        item.work_key,
+        item.year,
+        _plain(item.sort_title),
+        item.series_number,
+        *told,
+    )
 
 
 def _alike(one: tuple, other: tuple) -> bool:

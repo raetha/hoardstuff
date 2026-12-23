@@ -150,11 +150,12 @@ def collection(request, pk):
 def _collection_page(request, shelf):
     from hoardstuff.lending import loans
 
-    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or "shelf"
+    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
+    views = VIEWS | {"series": "Sets" if shelf.type.series_label == "Set" else VIEWS["series"]}
     if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
-        view = "shelf"
+        view = shelf.usual_view
     if not shelf.public and "view" in request.GET and request.session.get("view") != view:
         request.session["view"] = view
     sort = request.GET.get("sort", "title")
@@ -226,7 +227,7 @@ def _collection_page(request, shelf):
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
-            "views": {key: label for key, label in VIEWS.items() if key == view or not missing.get(key)},
+            "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
             "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
@@ -395,9 +396,11 @@ def _page(request) -> int:
 
 def _words(request) -> lookup.Words:
     """What someone typed about a thing they are looking for."""
-    typed = {name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year")}
+    typed = {
+        name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year", "number")
+    }
     year = int(typed["year"]) if re.fullmatch(r"[12]\d{3}", typed["year"], re.ASCII) else None
-    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year)
+    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year, typed["number"])
 
 
 def _scans(view):
@@ -426,7 +429,7 @@ def _find_again(pk: int, box: Item | None):
 @_scans
 def item_find(request, pk):
     shelf = _open(request.user, pk, *ADDS)
-    if shelf.type.lookup == CollectionType.Lookup.NONE:
+    if shelf.type.by_hand:
         return redirect("item_new", pk)
     words, page, box = _words(request), _page(request), _box(request, shelf)
     # A barcode nothing was found for stays with the thing when it is then found by name.
