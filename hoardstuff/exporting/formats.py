@@ -64,6 +64,7 @@ YOURS = [  # what whoever exports it makes of a thing
     Column("My review", "long", ("yours", "review")),
     Column("Last started", "date", ("yours", "last", "started")),
     Column("Last finished", "date", ("yours", "last", "finished")),
+    Column("My lists", "list", ("yours", "lists")),
     Column("Pages read", "number", ("yours", "pages_read")),
 ]
 REST = [

@@ -13,7 +13,7 @@ The search page then helps you narrow it down. Beside the results it lists what 
 
 To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.
 
-The address of a search holds all of it, so you can bookmark one.
+The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md).
 
 ## Statistics
 

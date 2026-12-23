@@ -29,6 +29,7 @@ BRANCH = "dev" if (ROOT / "DRAFT").exists() else "main"
 
 DEMO_HOST = "hoard.example.org"
 PUBLIC = "film-night"  # the address of the collection the demo shares with everyone
+PUBLIC_LIST = "rainy-sunday"  # and of the list
 FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
 SKIPPED = ("/account/authenticator/",)  # makes a key for a real phone
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
@@ -77,7 +78,7 @@ class Demo:
         return parts.path.lstrip("/") + "".join(f"{key}-{value}/" for key, value in query) + "index.html"
 
     def save(self) -> None:
-        waiting = ["/", "/search/", f"/shared/{PUBLIC}/"]
+        waiting = ["/", "/search/", f"/shared/{PUBLIC}/", f"/shared/list/{PUBLIC_LIST}/"]
         while waiting:
             address = waiting.pop()
             if address in self.pages:
@@ -222,6 +223,7 @@ class Demo:
         from hoardstuff.inventory import facets, finding_views
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
+        from hoardstuff.lists.keeping import by_item
 
         shelves = {shelf.pk: shelf for shelf in finding_views._collections(self.person)}
         seen = Item.objects.filter(collection__in=shelves)
@@ -233,7 +235,8 @@ class Demo:
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
         texts, items = self.texts(seen), facets.things(seen, shelves, self.person)
-        ways, ranges = facets.facets_of(shelves.values(), Places(self.person)), facets.ranges_of(shelves.values())
+        ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person))
+        ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
         found = [
             {
@@ -252,9 +255,11 @@ def build_demo(out: Path) -> str:
     from django.core.management import call_command
 
     from hoardstuff.inventory.models import Collection
+    from hoardstuff.lists.models import ThingList
 
     call_command("demo", verbosity=0, stdout=open(os.devnull, "w"))
     Collection.objects.filter(name="Film night").update(public_token=PUBLIC)
+    ThingList.objects.filter(name="Rainy Sunday").update(public_token=PUBLIC_LIST)
     demo = Demo(out)
     demo.save()
     shutil.copytree(ROOT / "hoardstuff/static", out / "static")

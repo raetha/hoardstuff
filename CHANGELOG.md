@@ -36,6 +36,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
 - **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
+- **Favorites and lists:** mark what you love, and put things together under any name, across all your collections and types: the best of the year, or what to play on a rainy Sunday. Put everything a search finds in a list at once, and turn the tags of an imported file into lists.
+- **Share a list by itself:** show it to a person, a group or anyone with a link, without opening the collections behind it. Prices, places, notes and owners stay hidden, and things that others only showed to you aren't passed on.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
 - **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.

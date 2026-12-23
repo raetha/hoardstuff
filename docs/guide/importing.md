@@ -24,7 +24,7 @@ HoardStuff recognises the file by what is in it. For a spreadsheet of your own i
 - **What you have already** isn't added twice. It is recognised by its number at that service, its barcode or ISBN, or its title and maker. Anything that was empty is filled in, and nothing you have is replaced. You can bring in a newer file later the same way.
 - **What you paid** is kept as a number, without its currency.
 - **Where it is** becomes a [place](places.md). Write `Study > Shelf 2` for one place inside another.
-- **Tags and extra shelves** aren't kept yet.
+- **Tags and extra shelves** become [lists](lists.md) of your own, unless you untick that. A tag with the name of a list you have goes in that one, so others see it there if you shared that list.
 
 ## Covers and missing details
 

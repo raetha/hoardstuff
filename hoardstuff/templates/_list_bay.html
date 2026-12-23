@@ -1,0 +1,8 @@
+<section class="bay wall" style="{{ list.wall_style }}">
+  <div class="plate">
+    <h2><a href="{{ list.href }}">{{ list }}</a></h2>
+    <p>{{ list.total }} thing{{ list.total|pluralize }}{% if list.owner != user %}, from {{ list.owner }}{% elif list.shared_with %}, shared with {{ list.shared_with|join:", " }}{% endif %}{% if list.public_token and list.owner == user %}, has a public link{% endif %}</p>
+  </div>
+  {% if list.shown %}<div class="books">{% for item in list.shown %}{% include "_spine.html" %}{% endfor %}</div>
+  {% else %}<div class="none"><p>Nothing here yet.</p></div>{% endif %}
+</section>

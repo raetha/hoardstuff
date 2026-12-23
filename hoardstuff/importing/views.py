@@ -143,7 +143,7 @@ def check(request, pk, upload):
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames"),
-        "tagged": any(record.tags for _, record in found.records),
+        "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
 
@@ -168,7 +168,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
         owner = offered.get(request.POST["whose"], _adding_for(request, shelf))
     else:
         owner = _adding_for(request, shelf)
-    outcome = bring_in(shelf, records, by=request.user, owner=owner)
+    outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
     if "look_up" in request.POST and shelf.type.lookup not in (CollectionType.Lookup.NONE, "barcode"):
         Unfilled.objects.bulk_create([Unfilled(item=item, user=request.user) for item in outcome.added])
     waiting.discard()

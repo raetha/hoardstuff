@@ -37,17 +37,29 @@ def in_order(items, sort: str) -> list:
     return sorted(items, key=lambda i: (SORTS[sort][1](i), i.sort_title, i.pk))
 
 
+class Found(facets.Narrowed):
+    """What a search comes to for one person. *asked* is its address, such as request.GET."""
+
+    def __init__(self, user, asked):
+        from hoardstuff.lists.keeping import by_item
+
+        self.query = asked.get("q", "").strip()
+        self.shelves = _shelves(user, asked.getlist("in"))
+        places = Places(user)
+        items = Item.objects.filter(collection__in=self.shelves)
+        if identifier := identifiers.parse(self.query):
+            items = items.filter(identifier=identifier)
+        else:
+            items = _matching(items, self.query, places, self.shelves.values())
+        ways = facets.facets_of(self.shelves.values(), places, by_item(user))
+        super().__init__(facets.things(items, self.shelves, user), ways, facets.ranges_of(self.shelves.values()), asked)
+
+
 def search(request):
-    query = request.GET.get("q", "").strip()
-    mine = _shelves(request.user, request.GET.getlist("in"))
-    places = Places(request.user)
-    items = Item.objects.filter(collection__in=mine)
-    if identifier := identifiers.parse(query):
-        items = items.filter(identifier=identifier)
-    else:
-        items = _matching(items, query, places, mine.values())
-    ways, ranges = facets.facets_of(mine.values(), places), facets.ranges_of(mine.values())
-    found = facets.Narrowed(facets.things(items, mine, request.user), ways, ranges, request.GET)
+    from hoardstuff.lists.models import ThingList
+
+    found = Found(request.user, request.GET)
+    query, mine, ranges = found.query, found.shelves, found.ranges
     choices = found.choices()
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
@@ -72,6 +84,7 @@ def search(request):
         "between": bool(found.between),
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
+        "asked": request.GET.urlencode(), "your_lists": ThingList.objects.filter(owner=request.user),
     }  # fmt: skip
     return render(request, "search.html", context)
 

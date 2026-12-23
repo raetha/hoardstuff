@@ -41,7 +41,7 @@ NAMES = {
     ],
     "price": ["purchase price", "price paid", "paid", "price"],
     "notes": ["notes", "comments", "comment", "private comment"],
-    "tags": ["tags"],
+    "tags": ["tags", "my lists"],
     "rating": ["my rating", "rating"],
     "review": ["my review", "review"],
 }

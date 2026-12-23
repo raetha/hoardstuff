@@ -8,6 +8,7 @@ from django.db import transaction
 
 from hoardstuff.inventory import covers, details, places
 from hoardstuff.inventory.models import Item
+from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
 from hoardstuff.tracking.models import OutsideId, Personal
 
@@ -173,11 +174,13 @@ def _add_cover(item: Item, raw: bytes, *, by) -> None:
 
 
 @transaction.atomic
-def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Outcome:
+def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged=False) -> Outcome:
     """Adds the records that aren't in the collection yet, each with the key of the service it came from.
 
-    For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone."""
+    For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone.
+    When they want it *tagged*, its tags become lists of theirs."""
     outcome, known, kept_in = Outcome(), Known(shelf), _Places(by)
+    listed = {}
     for source, record in records:
         if item := known.take(source, record):
             outcome.known += 1
@@ -190,7 +193,13 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Out
         if record.source_id:
             number = {"remote_id": record.source_id[:80]}
             OutsideId.objects.update_or_create(item=item, service=source, user=by, defaults=number)
+        for tag in record.tags if tagged else ():
+            listed.setdefault(tag, []).append(item.pk)
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):
             mine.save()
+    lists = Lists(by)
+    for tag, items in listed.items():
+        if found := lists.named(tag):
+            put(found, items)
     return outcome
