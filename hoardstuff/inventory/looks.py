@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from hoardstuff.colors import text_on
 
+from . import seasons
+
 # name: (label, paint, darker paint for the board)
 WALLS = {
     "plum": ("Plum", "#5a2348", "#3f1732"),
@@ -65,7 +67,9 @@ def of(item) -> Look:
     seed = item.seed
     shape = item.collection.type.shape
     fmt = str(item.open_value("format") or "")
-    if shape == "book":
+    if item.collection.type.lookup == "comics" and fmt not in ("Paperback", "Hardcover"):
+        height, width = 176, 24  # they are all one size
+    elif shape == "book":
         small = 14 if fmt == "Paperback" else 0
         height = 166 - small + seed % 29
         width = min(56, max(24, round(_number(item.open_value("pages"), 250 + seed % 200) / 13)))
@@ -75,14 +79,18 @@ def of(item) -> Look:
         )
     elif shape == "sleeve":
         height, width = {"CD": (128, 25), "Cassette": (116, 27), '7" single': (136, 23)}.get(fmt, (194, 25))
+    elif shape == "card":
+        height, width = 122 + seed % 7, 22
     else:
         height, width = 136 + seed % 54, 44 + (seed >> 8) % 26
+    if shape != "box":  # a box set, or several seasons
+        width += min(6 * max(item.inside - 1, len(item.open_value(seasons.FIELD) or ()) - 1, 0), 42)
     color = item.cover_color or SPINES[seed % len(SPINES)]
     accent = SPINES[(seed // 16 + 5) % len(SPINES)]
     if accent == color:
         accent = SPINES[(seed + 3) % len(SPINES)]
     # Widths of the condensed letters at the sizes app.css gives them, measured on real titles.
-    room, title, maker = height - 34, len(item.title) * 6.7, len(item.maker) * 5.6
+    room, title, maker = height - 34, len(item.called) * 6.7, len(item.maker) * 5.6
     two_lines = shape != "box" and title > room and width >= 38
     fits = shape != "box" and bool(item.maker) and not two_lines and title + maker + 10 <= room
     digital = fmt in ("Digital", "Ebook", "Audiobook")

@@ -9,6 +9,8 @@ from PIL import Image
 from hoardstuff.accounts import two_step
 from hoardstuff.accounts.models import User
 from hoardstuff.connections.models import Connection
+from hoardstuff.files import keeping
+from hoardstuff.files.models import StoredFile
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import covers
@@ -58,16 +60,18 @@ def test_everything_of_theirs_goes(client, people, shelf, book, django_capture_o
     Link.objects.create(connection=Connection.objects.create(service="trakt", user=robin, secret="token"))
     upload = Upload.objects.create(user=robin, collection=shelf, names=["a.csv"])
     upload.keep([SimpleUploadedFile("a.csv", b"Title")])
-    assert default_storage.exists(covers.path(picture.name))
+    receipt = keeping.add(book, SimpleUploadedFile("a.pdf", b"%PDF-1.7"), by=robin, what="receipt").file
+    paper = keeping.path(receipt.name)
+    assert default_storage.exists(covers.path(picture.name)) and default_storage.exists(paper)
 
     with django_capture_on_commit_callbacks(execute=True):
         answer = _leave(client, robin)
     assert answer.url == reverse("login")
     assert _gone(robin)
-    for model in (Collection, Item, Place, Personal, OutsideId, Connection, Link, Upload):
+    for model in (Collection, Item, Place, Personal, OutsideId, Connection, Link, Upload, StoredFile):
         assert not model.objects.exists(), model
     assert not CollectionType.objects.filter(pk=kind.pk).exists()
-    assert not default_storage.exists(covers.path(picture.name))
+    assert not default_storage.exists(covers.path(picture.name)) and not default_storage.exists(paper)
     assert not upload.folder.exists()
     assert client.get(reverse("home")).status_code == 302
     assert "are deleted" in client.get(reverse("login")).text
@@ -260,3 +264,38 @@ def test_nothing_is_deleted_when_something_fails(client, people, shelf, book, mo
         _leave(client, people["robin"])
     assert not _gone(people["robin"])
     assert Item.objects.filter(pk=book.pk).exists()
+
+
+# ---- deleting someone else's account
+
+
+def _remove(client, by, person, **answers):
+    client.force_login(by)
+    return client.post(reverse("person_delete", args=[person.pk]), {"confirm": person.username, **answers})
+
+
+def test_who_runs_the_server_deletes_an_account_without_seeing_whats_in_it(client, people, shelf, book):
+    client.force_login(people["alex"])
+    page = client.get(reverse("person_delete", args=[people["robin"].pk])).text
+    assert "1 thing of theirs" in page and shelf.name not in page and book.title not in page
+    assert _remove(client, people["alex"], people["robin"], confirm="alex").status_code == 200
+    assert not _gone(people["robin"])
+    assert _remove(client, people["alex"], people["robin"]).url == reverse("people")
+    assert _gone(people["robin"]) and not Collection.objects.exists()
+
+
+@pytest.mark.parametrize(("things", "left"), [("keep", {"Alien", "Big"}), ("delete", {"Big"})])
+def test_a_family_keeps_the_things_or_not(client, people, films, things, left):
+    _put(films, "Alien", people["sam"])
+    _put(films, "Big", people["alex"])
+    assert _remove(client, people["alex"], people["sam"], things="").status_code == 200
+    _remove(client, people["alex"], people["sam"], things=things)
+    assert _gone(people["sam"])
+    films.refresh_from_db()
+    assert films.owner == people["alex"] and set(films.items.values_list("title", flat=True)) == left
+
+
+def test_only_who_runs_the_server_deletes_others_and_not_themselves(client, people):
+    assert _remove(client, people["sam"], people["robin"]).status_code == 403
+    assert _remove(client, people["alex"], people["alex"]).url == URL
+    assert not _gone(people["robin"]) and not _gone(people["alex"])

@@ -4,12 +4,15 @@
 
 The box at the top of every page searches all the collections you can see: titles, names, years, places, your notes, shops and barcodes. A thing has to have every word you type.
 
+The button beside the box [scans a barcode](phone.md) instead.
+
 The search page then helps you narrow it down. Beside the results it lists what they have in common, such as authors, genres, formats, decades, series, places, shops and your own fields, with how many things each has. On a phone, that list is under **Narrow it down**.
 
 - Pick a choice to see only those things. Pick another in the same list to see both: paperbacks **or** ebooks. Pick one in another list to need both: paperbacks **by** Terry Pratchett.
 - **Numbers and dates** takes a range: books under 300 pages, or what you got last spring.
 - For board games, **Players** finds the ones that work with that many people. With **Playing time** up to 60, that is tonight's game: [try it in the demo](https://raetha.github.io/hoardstuff/demo/search/?players=5&to.data.minutes=60).
 - **Had more than once** finds your doubles, and what someone who shares with you has too. Pick yourself under **Whose** as well to see only your own.
+- **Box sets** finds your boxes, or only what is in one. **Seasons** finds the series you don't have all of.
 - What you picked shows above the results. Click one to take it out again.
 
 To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.

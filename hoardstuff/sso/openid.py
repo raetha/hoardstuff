@@ -1,0 +1,266 @@
+"""OpenID Connect, as the side that asks: the authorization code flow with PKCE, a state and a nonce.
+
+The browser only carries a code. What says who someone is comes straight from the service, signed by it."""
+
+import base64
+import hashlib
+import hmac
+import logging
+import os
+import secrets
+import time
+from dataclasses import dataclass
+from urllib.parse import quote_plus, urlencode, urlsplit
+
+import jwt
+from django.core.cache import cache
+from django.urls import reverse
+
+from hoardstuff.plugins.web import ServiceError, send
+
+from . import WELL_KNOWN, Service
+
+log = logging.getLogger("hoardstuff.signing_in")
+
+UNDER_WAY = "sso"  # in the session
+ANSWER_WITHIN = 10 * 60
+JUST_NOW = 5 * 60
+KEEP = 60 * 60
+KEEP_FAILURE = 30  # so that a service that is down can't hold up every worker here
+TIMEOUT = (5, 10)
+# Only kinds with a public key. With the others the client secret signs, or nothing does.
+ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA")
+
+
+class Refused(Exception):
+    """Nobody gets in with this. The message is shown to the person."""
+
+
+@dataclass(frozen=True)
+class Somebody:
+    """Who a service says is there."""
+
+    issuer: str
+    subject: str
+    username: str = ""
+    name: str = ""
+    email: str = ""
+    email_checked: bool = False  # the service made sure that it is theirs
+    just_now: bool = False  # they proved it there a moment ago, not some day in a browser that is still open
+
+    @property
+    def label(self) -> str:
+        return (self.email or self.username or self.name)[:254]
+
+
+def _send(service: Service, url: str, **more):
+    trusted = os.environ.get("HOARDSTUFF_SSO_CA_FILE") or True
+    status, answer = send(service.name, url, timeout=TIMEOUT, verify=trusted, **more)
+    return status, answer if isinstance(answer, dict) else {}
+
+
+def _cached(service: Service, what: str, fetch, fresh: bool):
+    key = f"sso:{what}:{hashlib.sha256(service.issuer.encode()).hexdigest()}"
+    held = None if fresh else cache.get(key)
+    if held is None:
+        try:
+            held = {"found": fetch()}
+        except ServiceError as error:
+            held = {"error": str(error)}
+        cache.set(key, held, KEEP if "found" in held else KEEP_FAILURE)
+    if "error" in held:
+        raise ServiceError(held["error"])
+    return held["found"]
+
+
+def about(service: Service, *, fresh: bool = False) -> dict:
+    """What a service says about itself: its exact name and its addresses."""
+
+    if not service.issuer.startswith("https://"):
+        raise ServiceError(f"The address of {service.name} in Settings has to start with https://.")
+
+    def fetch():
+        status, found = _send(service, service.issuer.rstrip("/") + WELL_KNOWN)
+        if status != 200:
+            raise ServiceError(f"{service.name} has no sign-in service at {service.issuer} (it answered {status}).")
+        if str(found.get("issuer")).rstrip("/") != service.issuer.rstrip("/"):
+            raise ServiceError(
+                f"{service.name} calls itself {str(found.get('issuer'))[:200]}, which isn't the address in Settings."
+            )
+        for needed in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+            if not str(found.get(needed)).startswith("https://"):
+                raise ServiceError(f"{service.name} doesn't give an https address for its {needed}.")
+        offered = found.get("id_token_signing_alg_values_supported") or ["RS256"]
+        if not set(offered) & set(ALGORITHMS):
+            raise ServiceError(
+                f"{service.name} doesn't sign with a key of its own. "
+                "In Authentik, choose a signing key in the provider."
+            )
+        return found
+
+    return _cached(service, "about", fetch, fresh)
+
+
+def _keys(service: Service, *, fresh: bool = False) -> list[dict]:
+    def fetch():
+        status, found = _send(service, about(service)["jwks_uri"])
+        if status != 200 or not isinstance(found.get("keys"), list):
+            raise ServiceError(f"{service.name} didn't give the keys it signs with.")
+        return [key for key in found["keys"] if isinstance(key, dict) and key.get("use", "sig") == "sig"]
+
+    return _cached(service, "keys", fetch, fresh)
+
+
+# ---- going there
+
+
+def back_address(request, service: Service) -> str:
+    return request.build_absolute_uri(reverse("sso_back", args=[service.key]))
+
+
+def start(request, service: Service, after: str = "", again: bool = False) -> str:
+    """The address at the service to send someone to. With *again* they have to prove who they are even if they
+    are signed in there."""
+    known = about(service)
+    verifier = secrets.token_urlsafe(48)
+    held = {
+        "service": service.key,
+        "state": secrets.token_urlsafe(24),
+        "nonce": secrets.token_urlsafe(24),
+        "verifier": verifier,
+        "back": back_address(request, service),
+        "after": after,
+        "at": time.time(),
+    }
+    request.session[UNDER_WAY] = held
+    asked = {
+        "response_type": "code",
+        "client_id": service.client_id,
+        "redirect_uri": held["back"],
+        "scope": "openid profile email",
+        "state": held["state"],
+        "nonce": held["nonce"],
+        "code_challenge": base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("="),
+        "code_challenge_method": "S256",
+    }
+    if not service.asks_again:
+        asked["prompt"] = "select_account"
+    elif again:
+        asked |= {"prompt": "login", "max_age": "0"}
+    address = known["authorization_endpoint"]
+    return f"{address}{'&' if urlsplit(address).query else '?'}{urlencode(asked)}"
+
+
+# ---- coming back
+
+
+def finish(request, service: Service) -> tuple[Somebody, str]:
+    """Who came back from the service, and the page they were going to."""
+    # Each trip is good for one answer, right or wrong.
+    held = request.session.pop(UNDER_WAY, None)
+    given = request.GET.get("state", "")
+    if (
+        not held
+        or held["service"] != service.key
+        or time.time() - held["at"] > ANSWER_WITHIN
+        or not hmac.compare_digest(held["state"].encode(), given.encode())
+    ):
+        raise Refused("That took too long, or was started in another tab. Please try again.")
+    known = about(service)
+    if request.GET.get("iss", known["issuer"]) != known["issuer"]:  # RFC 9207
+        raise Refused(f"That answer didn't come from {service.name}. Please try again.")
+    if error := request.GET.get("error"):
+        log.warning("%s refused a sign-in: %r", service.name, error[:100])
+        if error == "access_denied":
+            raise Refused(f"{service.name} didn't let you in, or you said no there.")
+        raise Refused(f"{service.name} couldn't sign you in. The container's log says why.")
+    tokens = _tokens(service, known, request.GET.get("code", ""), held)
+    claims = _claims(service, known, tokens.get("id_token"), held["nonce"])
+    return _somebody(service, known, claims, tokens.get("access_token")), held["after"]
+
+
+def _tokens(service: Service, known: dict, code: str, held: dict) -> dict:
+    form = {
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": held["back"],
+        "code_verifier": held["verifier"],
+    }
+    headers = {}
+    if "client_secret_basic" in (known.get("token_endpoint_auth_methods_supported") or ["client_secret_basic"]):
+        login = f"{quote_plus(service.client_id)}:{quote_plus(service.client_secret)}"
+        headers["Authorization"] = f"Basic {base64.b64encode(login.encode()).decode()}"
+    else:
+        form |= {"client_id": service.client_id, "client_secret": service.client_secret}
+    status, answer = _send(service, known["token_endpoint"], form=form, headers=headers)
+    if status != 200:
+        problem = str(answer.get("error"))[:100]
+        log.warning("%s gave no token (%s, %r)", service.name, status, problem)
+        if problem in ("invalid_client", "unauthorized_client"):
+            raise Refused(f"{service.name} doesn't accept HoardStuff's client ID and secret. Check them in Settings.")
+        raise Refused(f"{service.name} couldn't finish signing you in. Please try again.")
+    return answer
+
+
+def _claims(service: Service, known: dict, token, nonce: str) -> dict:
+    """What the ID token says, once everything about it holds."""
+    try:
+        header = jwt.get_unverified_header(token)
+        algorithm = header.get("alg")
+        if algorithm not in ALGORITHMS:
+            log.warning("%s signs with %r, which needs a signing key instead", service.name, str(algorithm)[:20])
+            raise Refused(f"{service.name} doesn't sign with a key of its own. Whoever runs it has to choose one.")
+        key = _key(service, header.get("kid"))
+        claims = jwt.decode(
+            token,
+            jwt.PyJWK(key, algorithm=algorithm),
+            algorithms=[algorithm],
+            audience=service.client_id,
+            issuer=known["issuer"],
+            leeway=60,
+            options={"require": ["iss", "sub", "aud", "exp", "iat"]},
+        )
+        if not claims["sub"] or claims.get("azp", service.client_id) != service.client_id:
+            raise jwt.InvalidTokenError("it is for someone else")
+        if not hmac.compare_digest(str(claims.get("nonce")).encode(), nonce.encode()):
+            raise jwt.InvalidTokenError("it is for another sign-in")
+    except jwt.PyJWTError as error:
+        log.warning("What %s says can't be trusted: %s", service.name, error)
+        raise Refused(f"What {service.name} answered couldn't be checked, so you aren't signed in.") from error
+    return claims
+
+
+def _key(service: Service, name) -> dict:
+    for fresh in (False, True):  # it may have changed keys since
+        keys = _keys(service, fresh=fresh)
+        found = [key for key in keys if key.get("kid") == name] if name else keys
+        if len(found) == 1:
+            return found[0]
+    raise jwt.InvalidTokenError("it names no key that the service has")
+
+
+def _somebody(service: Service, known: dict, claims: dict, access) -> Somebody:
+    says = dict(claims)
+    where = str(known.get("userinfo_endpoint"))
+    if access and where.startswith("https://") and not (says.get("preferred_username") and says.get("email")):
+        # Some, such as Authelia, only say here what someone is called.
+        try:
+            status, more = _send(service, where, headers={"Authorization": f"Bearer {access}"})
+            if status == 200 and more.get("sub") == claims["sub"]:
+                says = {**more, **claims}
+        except ServiceError:
+            pass  # only names are missing then
+
+    def text(key: str) -> str:
+        return says[key].strip() if isinstance(says.get(key), str) else ""
+
+    proved = claims.get("auth_time")
+    return Somebody(
+        issuer=known["issuer"],
+        subject=claims["sub"],
+        username=text("preferred_username"),
+        name=text("name"),
+        email=text("email"),
+        email_checked=says.get("email_verified") is True,
+        just_now=service.asks_again and isinstance(proved, int | float) and abs(time.time() - proved) < JUST_NOW,
+    )

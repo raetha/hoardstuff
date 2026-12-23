@@ -345,3 +345,50 @@ def test_app_address_holds_the_server_name(people):
     siteconfig.save("site_name", "Home: shelves")
     address = two_step.totp_address("ABC", people["robin"], siteconfig.get("site_name"))
     assert address == "otpauth://totp/Home%20%20shelves%3Arobin?secret=ABC&issuer=Home%3A%20shelves"
+
+
+# ---- when the server asks for it
+
+
+@pytest.mark.parametrize(("who", "held"), [("nobody", set()), ("admins", {"alex"}), ("everyone", {"alex", "robin"})])
+def test_who_has_to_add_a_second_step(client, people, who, held):
+    siteconfig.save("require_two_step", who)
+    for name in ("alex", "robin"):
+        client.force_login(people[name])
+        answer = client.get(reverse("home"))
+        assert (answer.status_code == 302) is (name in held)
+        if name in held:
+            assert answer.url == reverse("two_step_needed")
+
+
+def test_adding_one_opens_the_rest(client, people, monkeypatch):
+    siteconfig.save("require_two_step", "everyone")
+    client.force_login(people["robin"])
+    assert "Add a second step first" in client.get(reverse("two_step_needed")).text
+    assert client.post(reverse("collection_new"), {"name": "Mine"}).url == reverse("two_step_needed")
+    client.get(reverse("authenticator"))
+    secret = client.session["new_totp"]
+    page = client.post(reverse("authenticator"), {"code": two_step.totp(secret, int(time.time()) // two_step.STEP)})
+    assert "Recovery codes" in page.text
+    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("two_step_needed")).url == reverse("home")
+    # Taking it off again, for a new phone say, leads back there.
+    client.post(reverse("authenticator_remove"))
+    assert client.get(reverse("home")).url == reverse("two_step_needed")
+
+
+def test_a_passkey_will_do_and_signing_out_always_works(client, people):
+    siteconfig.save("require_two_step", "everyone")
+    client.force_login(people["robin"])
+    add_passkey(client, Key())
+    assert client.get(reverse("home")).status_code == 200
+    client.force_login(people["sam"])
+    assert client.post(reverse("logout")).url == reverse("login")
+
+
+def test_only_known_answers_are_saved(client, people):
+    client.force_login(people["alex"])
+    client.post(reverse("settings"), {"require_two_step": "admin"})
+    assert siteconfig.get("require_two_step") == "nobody"
+    client.post(reverse("settings"), {"require_two_step": "everyone"})
+    assert siteconfig.get("require_two_step") == "everyone"

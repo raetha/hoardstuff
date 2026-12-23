@@ -30,7 +30,7 @@ SHOWN_CALLS = {"ValidationError", "add_error", "success", "error", "warning", "i
 LOGGERS = {"log", "logger", "logging"}
 # Started, but not finished: other work is changing them too. Empty this once they are done.
 UNFINISHED = {"accounts/forms.py", "siteconfig/__init__.py"}
-SENTENCE = re.compile(r"^[A-Z“].*[a-z]\W+[a-zA-Z]")
+SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
 
 
 def _letters(text: str) -> bool:
@@ -169,7 +169,7 @@ def in_script(source: str) -> list[tuple[int, str]]:
 KINDS = {
     ".html": (in_template, re.compile(r"{% (translate|blocktranslate)\b|\b_\([\"']")),
     ".txt": (in_template, re.compile(r"{% (translate|blocktranslate)\b")),
-    ".py": (in_code, re.compile(r"^from django\.utils\.translation import", re.MULTILINE)),
+    ".py": (in_code, re.compile(r"^from django\.utils\.translation import .*gettext", re.MULTILINE)),
     ".js": (in_script, re.compile(r"\bn?gettext\(\"")),
 }
 

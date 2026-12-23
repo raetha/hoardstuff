@@ -1,12 +1,14 @@
 """What plugins that look things up have in common."""
 
 import json
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from hoardstuff.lookup import PAGE  # noqa: F401, plugins get it from here
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.http import SourceError
+from hoardstuff.lookup.words import Words
 
 
 @dataclass(frozen=True)
@@ -45,6 +47,16 @@ class Worth:
     url: str = ""  # where that is shown
 
 
+def as_priced(card: Thing) -> bool:
+    """Whether the usual price of a card is that of this copy. Those are for English cards in good shape. One that
+    was graded sells for something else altogether."""
+    known = card.data.get
+    return not (
+        known("graded_by") or known("grade") or card.condition in ("worn", "damaged")
+        or (known("language") or "English").strip().casefold() not in ("english", "en")
+    )  # fmt: skip
+
+
 def read_json(name: str, body: bytes, kind: type = dict):
     """What fetch() gave, as a dict, or a list when that is the *kind* expected. Empty when there was nothing."""
     if not body:
@@ -63,6 +75,16 @@ def several(values, limit: int = 8) -> list[str]:
 
 def joined(values, limit: int = 6) -> str:
     return ", ".join(several(values, limit))
+
+
+def card_words(words: Words) -> tuple[str, str]:
+    """The name and the number of the card someone is after. People type both, as in "Charizard 4/102"."""
+    name, number = words.title or words.text, words.number
+    if not number and (
+        found := re.search(r"(?:^|\s)#?((?=\S*\d)[\w-]{1,8}/[\w-]{1,8}|[A-Z0-9]{2,5}-[A-Z]{0,2}\d{3})(?=\s|$)", name)
+    ):
+        name, number = f"{name[: found.start()]} {name[found.end() :]}".strip(), found[1]
+    return name, number.strip().lstrip("#").split("/")[0]
 
 
 def on_platforms(game: Candidate, years: dict[str, int | None]) -> Candidate:

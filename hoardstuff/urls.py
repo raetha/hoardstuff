@@ -3,8 +3,10 @@ from django.urls import path
 
 from hoardstuff import languages
 from hoardstuff.accounts import views as accounts
+from hoardstuff.backups import views as backups
 from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
+from hoardstuff.files import views as files
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
 from hoardstuff.importing import views as importing
@@ -13,23 +15,29 @@ from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
 from hoardstuff.inventory import report
+from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
+from hoardstuff.phone import views as phone
 from hoardstuff.siteconfig import views as siteconfig
+from hoardstuff.sso import views as sso
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
 from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
     path("", inventory.home, name="home"),
+    path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("report/", report.report, name="report"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
     path("collections/<int:pk>/", inventory.collection, name="collection"),
+    path("collections/<int:pk>/series/", series.series_page, name="series"),
+    path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
@@ -61,12 +69,17 @@ urlpatterns = [
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
     path("items/<int:pk>/same/", things.item_same, name="item_same"),
+    path("items/<int:pk>/contents/", things.item_contents, name="item_contents"),
+    path("items/<int:pk>/out/", things.item_out, name="item_out"),
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/price/", things.item_price, name="item_price"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
+    path("items/<int:pk>/files/", files.add, name="file_add"),
+    path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
+    path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
@@ -125,6 +138,7 @@ urlpatterns = [
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
+    path("people/<int:pk>/delete/", accounts.person_delete, name="person_delete"),
     path("keys/", connections.keys, name="keys"),
     path("linked/", links.linked, name="linked"),
     path("linked/finish/", links.link_finish, name="link_finish"),
@@ -133,13 +147,17 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
+    path("settings/backups/", backups.backups, name="backups"),
+    path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
     path("settings/email/", mail.edit, name="mail"),
     path("settings/https/", https.edit, name="https"),
+    path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),
     path("account/email/", accounts.account_email, name="account_email"),
     path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
+    path("account/two-step/", accounts.two_step_needed, name="two_step_needed"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
     path("account/authenticator/remove/", accounts.authenticator_remove, name="authenticator_remove"),
     path("account/passkeys/new/", accounts.passkey_new, name="passkey_new"),
@@ -153,10 +171,19 @@ urlpatterns = [
     path("login/check/", accounts.login_check, name="login_check"),
     path("login/passkey/", accounts.passkey_use, name="passkey_use"),
     path("login/passkey/options/", accounts.passkey_options, name="passkey_options"),
+    path("login/with/<slug:service>/", sso.start, name="sso_start"),
+    path("login/with/<slug:service>/back/", sso.back, name="sso_back"),
+    path("login/new/", sso.new, name="sso_new"),
+    path("account/link/", sso.link, name="sso_link"),
+    path("account/link/<int:pk>/remove/", sso.unlink, name="sso_unlink"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("setup/", accounts.setup, name="setup"),
     path("signup/", accounts.signup, name="signup"),
     path("welcome/<str:uid>/<str:token>/", accounts.welcome, name="welcome"),
     path("words/<str:language>.js", languages.words, name="words"),
+    path("offline/", phone.offline, name="offline"),
+    path("offline/copy/", phone.offline_copy, name="offline_copy"),
+    path("worker.js", phone.worker, name="worker"),
+    path("app.webmanifest", phone.manifest, name="manifest"),
     path("health/", inventory.health, name="health"),
 ]

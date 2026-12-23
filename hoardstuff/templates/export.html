@@ -20,8 +20,9 @@
       {% for key, format in formats.items %}<div class="f"><label class="tick"><input type="radio" name="format" value="{{ key }}"{% if forloop.first %} checked{% endif %}><span><strong>{{ format.name }}</strong><small>{{ format.about }}</small></span></label></div>{% endfor %}
     </fieldset>
     {% if let_go %}<div class="f"><label class="tick"><input type="checkbox" name="let_go" value="1"><span>Add what was sold, given away or lost<small>It has columns of its own for when it went, to whom and for how much.</small></span></label></div>{% endif %}
-    <fieldset><legend>Pictures</legend>
+    <fieldset><legend>Pictures and files</legend>
       <div class="f"><label class="tick"><input type="checkbox" name="pictures" value="1"><span>Add covers and pictures<small>You get a zip file, which can be large.</small></span></label></div>
+      <div class="f"><label class="tick"><input type="checkbox" name="papers" value="1"><span>Add receipts, rules and other files<small>Also in the zip file, as far as you can see them.</small></span></label></div>
     </fieldset>
     <button class="btn go">Download</button>
   </form>

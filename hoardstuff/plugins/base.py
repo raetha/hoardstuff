@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from hoardstuff import connections
 from hoardstuff.lookup.candidate import Candidate
+from hoardstuff.lookup.series import WholeSeries
 from hoardstuff.lookup.words import Words
 
 from .files import File
@@ -67,13 +68,18 @@ class Plugin:
 
     # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
     # the thing, for a service that also tracks what people don't have. Then nobody can add all of its lists here.
+    # "both" is for a service that keeps a collection and what someone made of the things in it.
     sends = "progress"
     knows_owned = True  # whether it can say that someone has a thing
+    whole_stars = False  # whether it rounds ratings to whole stars
+    says_all = True  # whether nothing said there means nothing, and not that it has no room for it
     every_read = True  # whether it gives every time someone read or watched it, or only the last
 
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
+    # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
+    only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
 
     def by_identifier(self, code: str, kind: str) -> list[Candidate]:
@@ -102,6 +108,18 @@ class Plugin:
 
     def editions(self, work: Candidate) -> tuple[list[Candidate], int]:
         """The editions of a work, and how many there are in all."""
+        raise NotImplementedError
+
+    series_kinds: tuple[str, ...] = ()  # which collections it can list series for, when that isn't the same as kinds
+
+    def whole_series(self, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
+        raise NotImplementedError
+
+    def seasons(self, show: Candidate) -> dict[int, int | None]:
+        """The seasons of a series that came out, each with its year. For a candidate with show=True.
+
+        Once someone picked one of them, its number stands after an @ in the source_id that enrich and by_id get."""
         raise NotImplementedError
 
     # ---- what things are worth

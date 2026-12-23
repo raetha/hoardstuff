@@ -108,6 +108,13 @@ def test_scripts_get_their_words(client, people, translated):
     assert client.get("/words/xx.js").status_code == 404
 
 
+def test_the_offline_copy_keeps_the_words_of_its_scripts(client, people, translated):
+    client.force_login(people["alex"])
+    assert not any("/words/" in name for name in client.get(reverse("offline_copy")).json()["files"])
+    siteconfig.save("language", "de")
+    assert "/words/de.js" in client.get(reverse("offline_copy")).json()["files"]
+
+
 def test_scripts_get_their_words_before_there_is_an_account(client, db, translated):
     assert client.get("/words/de.js").status_code == 200
 

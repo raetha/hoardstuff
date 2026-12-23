@@ -1,6 +1,6 @@
 # Collections
 
-A collection holds one kind of thing: books, films, music, board games, video games, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
+A collection holds one kind of thing: books, films, music, comics, board games, video games, LEGO sets, cards, coins, stamps, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
 
 ## Put up a shelf
 
@@ -14,11 +14,29 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 
 - **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline.
 - **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover.
-- **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, players and playing time for board games, platform and what you have for video games. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
-- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, or a run of Discworld books. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own.
+- **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
+- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series).
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
+A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
+
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
+
+## See what is missing from a series
+
+In the **Series** view, and under a thing that is in a series, a dotted outline stands where something is missing, and the text beside it counts: "4 of 6, 2 missing". Three or more in a row are one gap with a number on it. Choose the name of the series, or a gap, for its own page. That lists what is missing, and what isn't out yet.
+
+- **Add it** looks the thing up for you to add.
+- **Wish for it** puts it on one of your [wish lists](wishes.md).
+- **Leave it out** is for what you aren't after. It is no longer counted, and you can count it again further down the page.
+- **Don't show what is missing** stops this for the whole series.
+- **Look again** asks for the list anew. That also happens by itself, as often as details are [checked again](lookups.md).
+
+The list comes from TMDB or IGDB if you have [a key for them](lookups.md), and otherwise from Wikidata, which also knows many series of books. A series is found by its name and the things you have of it, so correct the name under **Edit** if nothing is found. Wikidata is written by volunteers, and for books it can lack some.
+
+When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**. A set of cards shows its gaps once you have at least half of the numbers, since few people want every card.
+
+Something you have in another of your collections isn't missing, and the page says where it is. When a friend who shares a collection with you has it, the page says so too, but it still counts as missing. Someone who can only look at your collection sees what you lack, which helps with presents. A public link never shows it.
 
 ## Find something
 
@@ -33,6 +51,16 @@ Open it and choose **Edit**. Besides its details, you can keep [where it is](pla
 ## Add pictures
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
+
+## Keep the receipt, the rules and other files
+
+**Add a receipt, rules or another file** on a thing's page keeps a paper with it: the receipt, the rules or manual, a warranty, an appraisal. A thing can have up to 20 files, each up to 50 MB.
+
+- **What you can add:** PDF, pictures, text, and Word, Excel and OpenDocument files without macros. The place a phone writes into a photo is left out.
+- **Who sees it:** in a collection you share, a file is private at first. Like the price, only the thing's owner and the collection's managers see it, or everyone who adds to the collection if the thing belongs to all of you. Tick **Show it to everyone who sees this**, or choose **Change who sees it** later, for something like the rules. Files are never on a public page or in a shared list.
+- **One receipt for several things:** add it to the first, then pick it for the others under **Or one you added before**. It takes up room once.
+
+Removing a thing removes its files, except those that another thing has too.
 
 ## See what changed
 

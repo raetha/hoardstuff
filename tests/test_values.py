@@ -92,7 +92,7 @@ def test_ones_own_value_counts_before_the_market(people, book):
 def test_a_value_is_as_private_as_a_price(client, people, shelf, book):
     book.value = Decimal(4321)
     book.save()
-    _market(book, Decimal("765.43"))
+    _market(book, Decimal("76543.21"))
     shelf.public_token = "open"
     shelf.save()
     share = shelf.memberships.create(user=people["sam"], role="member")
@@ -105,11 +105,12 @@ def test_a_value_is_as_private_as_a_price(client, people, shelf, book):
     for address in addresses:
         page = client.get(address)
         assert page.status_code == 200, address
-        assert b"4321" not in page.content and b"4,321" not in page.content and b"765" not in page.content, address
+        for amount in (b"4321", b"4,321", b"76543", b"76,543"):
+            assert amount not in page.content, address
     assert not client.get("/search/?from.worth=1").context["page"].paginator.count
     share.role = "manager"
     share.save()
-    assert "4321" in client.get(addresses[0]).text and "765.43" in client.get(addresses[0]).text
+    assert "4321" in client.get(addresses[0]).text and "76543.21" in client.get(addresses[0]).text
 
 
 def test_some_prices_are_only_for_whoever_has_the_key(client, people, shelf, book):
@@ -330,7 +331,7 @@ def test_statistics_say_what_it_is_worth(client, people, shelf, book):
     Item.objects.create(collection=shelf, title="Kim")
     client.force_login(people["robin"])
     page = client.get("/statistics/")
-    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["ours"]) == (2, 3)
+    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["valued_of"]) == (2, 3)
     assert [one["item"].title for one in page.context["dearest"]] == ["Dune", "The Hobbit"]
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["Dune", "The Hobbit"]
@@ -414,10 +415,10 @@ def test_the_report_takes_as_many_queries_for_more_things(client, people, home):
 
 
 def test_the_report_leaves_out_bare_numbers(client, people, home):
-    Item.objects.filter(pk=home["Old atlas"].pk).update(data={"format": "Hardcover", "pages": 417})
+    Item.objects.filter(pk=home["Old atlas"].pk).update(data={"format": "Hardcover", "pages": 41735})
     client.force_login(people["alex"])
     text = client.get("/report/?by=collection").text
-    assert "Hardcover" in text and "417" not in text
+    assert "Hardcover" in text and "41735" not in text
 
 
 # ---- what was removed
@@ -442,7 +443,7 @@ def test_removed_things_are_worth_nothing_in_statistics(client, people, book, re
     book.save()
     client.force_login(people["robin"])
     page = client.get("/statistics/")
-    assert page.context["worth"] == "$80" and (page.context["valued"], page.context["ours"]) == (1, 1)
+    assert page.context["worth"] == "$80" and (page.context["valued"], page.context["valued_of"]) == (1, 1)
     assert [one["item"].title for one in page.context["dearest"]] == ["The Hobbit"]
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["The Hobbit"]

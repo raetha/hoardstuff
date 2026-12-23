@@ -92,9 +92,15 @@ class Wish(models.Model):
 
     # What looks.py and the cover and spine templates read.
 
+    inside = 0
+
+    @property
+    def called(self) -> str:
+        return self.title
+
     @property
     def collection(self):
-        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box"))
+        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box", lookup=""))
 
     def open_value(self, key: str):
         return self.found.get("data", {}).get(key)

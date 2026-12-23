@@ -9,7 +9,10 @@ MOST = 100 * 1024 * 1024
 
 class HoardStuff(Plugin):
     key, name = "hoardstuff", "HoardStuff"
-    kinds = ("books", "screen", "music", "boardgames", "videogames", "barcode", "none")
+    kinds = (
+        "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
+        "barcode", "none",
+    )  # fmt: skip
     about = "An export from this server or another one, with the pictures when it is the zip file."
     file_help = "There: open the account page, then Export your collections. Choose JSON."
 
@@ -45,6 +48,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
     cover = next((picture["file"] for picture in thing.get("pictures", []) if {"cover", "file"} <= set(picture)), "")
     return Record(
         title=thing["title"], line=line, maker=thing.get("maker", ""), year=thing.get("year"),
+        key=str(thing.get("id", "")), box=str(thing.get("box", {}).get("id", "")),
         identifier=thing.get("identifier", ""), series=thing.get("series", ""),
         series_number=thing.get("series_number", ""), data=thing.get("details", {}),
         group=group, owned="how" not in gone, copies=thing.get("copies", 1), condition=thing.get("condition", ""),

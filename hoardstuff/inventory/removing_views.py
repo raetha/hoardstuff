@@ -33,9 +33,9 @@ def item_remove(request, pk):
     if form.is_valid():
         gone = form.save(by=request.user)
         if gone.binned_at:
-            messages.success(request, f"{gone.title} is in the bin for {removing.KEPT.days} days.")
+            messages.success(request, f"{gone.called} is in the bin for {removing.KEPT.days} days.")
         else:
-            messages.success(request, f"{gone.title} is marked as {gone.get_gone_display().lower()}.")
+            messages.success(request, f"{gone.called} is marked as {gone.get_gone_display().lower()}.")
         return (
             redirect("let_go") if form.initial["why"] != removing.BIN else redirect("collection", thing.collection_id)
         )
@@ -75,10 +75,10 @@ def item_put_back(request, pk):
     removing.put_back(thing)
     if thing.gone:
         messages.success(
-            request, f"{thing.title} is out of the bin, and still marked as {thing.get_gone_display().lower()}."
+            request, f"{thing.called} is out of the bin, and still marked as {thing.get_gone_display().lower()}."
         )
         return redirect("let_go")
-    messages.success(request, f"{thing.title} is back in {thing.collection}.")
+    messages.success(request, f"{thing.called} is back in {thing.collection}.")
     return redirect("item", pk)
 
 
@@ -89,7 +89,7 @@ def item_delete(request, pk):
     if not removing.may_delete(thing, request.user):
         raise PermissionDenied
     thing.delete()
-    messages.success(request, f"{thing.title} is deleted for good.")
+    messages.success(request, f"{thing.called} is deleted for good.")
     return redirect("bin")
 
 

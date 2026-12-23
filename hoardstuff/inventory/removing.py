@@ -8,13 +8,14 @@ from datetime import timedelta
 
 from django import forms
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.http import Http404
+from django.template.defaultfilters import pluralize
 from django.utils import timezone
 
 from hoardstuff import jobs
 
-from . import copies, private
+from . import boxes, copies, private
 from .models import Collection, Item
 
 log = logging.getLogger(__name__)
@@ -32,21 +33,44 @@ def _write(thing, **values) -> None:
         setattr(thing, name, value)
 
 
+def _in_it(thing):
+    """What is in a box set, also when it was removed. What is in the bin already stays there as it is."""
+    return Item.everything.filter(box=thing) if isinstance(thing, Item) else Item.objects.none()
+
+
+@transaction.atomic
 def put_in_bin(thing, *, by) -> None:
-    _write(thing, binned_at=timezone.now(), binned_by=by)
+    """What is in a box set goes along, at the very same time: that tells it from what was removed before."""
+    said = {"binned_at": timezone.now(), "binned_by": by}
+    _in_it(thing).filter(binned_at=None).update(**said)
+    _write(thing, **said)
 
 
+@transaction.atomic
 def let_go(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
-    """Marks it as sold, given away or lost."""
-    _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got)
+    """Marks it as sold, given away or lost. What is in a box set goes along, and something that goes by itself is no
+    longer in its box."""
+    _in_it(item).filter(binned_at=None).update(gone=how, gone_on=on, gone_to=to)
+    alone = {"box": None} if item.box_id else {}
+    _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got, **alone)
 
 
+@transaction.atomic
 def put_back(thing) -> None:
     """Out of the bin, as it was: something that was sold is then sold again. Or else someone has it again."""
-    if thing.binned_at:
-        _write(thing, binned_at=None, binned_by=None)
-    else:
+    if not thing.binned_at:
         let_go(thing, "")
+        return
+    here = {"binned_at": None, "binned_by": None}
+    _in_it(thing).filter(binned_at=thing.binned_at).update(**here)
+    _write(thing, **here)
+    if isinstance(thing, Item) and thing.box_id:
+        # The box may have gone somewhere else in the meantime, or be gone itself.
+        box = thing.box
+        if box.binned_at or box.gone != thing.gone:
+            _write(thing, box=None)
+        elif thing.follow(box):
+            thing.save()
 
 
 @jobs.every(minutes=60)
@@ -88,12 +112,13 @@ class Removed:
 
     def binned(self) -> list[Item]:
         found = Item.everything.filter(collection__in=list(self.shelves), binned_at__isnull=False)
+        found = found.exclude(box__binned_at=F("binned_at"))  # it went with its box
         found = found.select_related("owner", "binned_by").order_by("-binned_at", "sort_title", "pk")
         return [item for item in self._ready(found) if item.can_put_back]
 
     def let_go(self):
         found = Item.everything.filter(private.known_to(self.user, self.shelves.values()), binned_at=None)
-        found = found.filter(collection__in=list(self.shelves)).exclude(gone="").select_related("owner")
+        found = found.filter(collection__in=list(self.shelves), box=None).exclude(gone="").select_related("owner")
         return found.order_by("-gone_on", "sort_title", "pk")
 
     def shown(self, page) -> None:
@@ -146,6 +171,8 @@ class RemoveForm(forms.Form):
         required=False, min_value=0, max_digits=10, decimal_places=2, label="What you got for it",
     )  # fmt: skip
 
+    keep = forms.BooleanField(required=False, label="Keep what is in it, each on its own")
+
     def __init__(self, *args, item: Item, **kwargs):
         super().__init__(*args, **kwargs)
         self.item = item
@@ -153,7 +180,11 @@ class RemoveForm(forms.Form):
             "why": item.gone or BIN, "on": item.gone_on if item.gone else timezone.localdate(),
             "to": item.gone_to, "got": item.gone_for, "count": 1,
         }  # fmt: skip
-        if item.gone or item.copies < 2:
+        if item.gone or not (inside := item.contents.count()):
+            del self.fields["keep"]
+        else:
+            self.fields["keep"].help_text = f"{inside} thing{pluralize(inside)} in this box. Without this, they go too."
+        if item.gone or item.copies < 2 or item.box_id:
             del self.fields["count"]
         else:
             self.fields["count"].max_value = item.copies
@@ -184,6 +215,8 @@ class RemoveForm(forms.Form):
     def save(self, *, by) -> Item:
         """Returns what was removed, which is a thing of its own when some copies stay."""
         said, item = self.cleaned_data, self.item
+        if said.get("keep"):
+            boxes.empty(item)
         if said.get("count", item.copies) < item.copies:
             item = copies.set_apart(item, by=by, count=said["count"]) or item
         if said["why"] == BIN:

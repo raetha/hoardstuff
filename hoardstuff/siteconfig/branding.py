@@ -20,7 +20,7 @@ SITE = "site"  # stands beside the themes in User.Theme when the server has its 
 MAX_LOGO = 5 * 1024 * 1024
 MAX_PIXELS = 20_000_000
 LARGEST = (800, 256)
-KINDS = ("", "-icon", "-touch")  # as it is, for the browser's tab, and for a phone's home screen
+KINDS = ("", "-icon", "-touch", "-app")  # as it is, for the browser's tab, and for the home screens of phones
 
 
 class BadLook(ValueError):
@@ -87,6 +87,12 @@ def _colors(values: dict[str, str]) -> list[str]:
     return colors
 
 
+def bar_color(values: dict[str, str]) -> str:
+    """The dark top bar's, for the edge around the app on a phone."""
+    own = siteconfig.on(values["site_colors"])
+    return _colors(values)[len(PARTS) + PARTS.index("bar")] if own else siteconfig.OPTIONS["dark_bar"].default
+
+
 def style(values: dict[str, str]) -> str:
     """The server's colours, for a style attribute."""
     return _style(tuple(_colors(values)))
@@ -131,7 +137,11 @@ def save_logo(mode: str, picture: Image.Image | None) -> None:
         ground = Image.new("RGBA", square.size, PAPER if mode == "light" else INK)
         # A phone fills what is see-through with black.
         touch = Image.alpha_composite(ground, square).convert("RGB")
-        for kind, made in zip(KINDS, (picture, square, touch), strict=True):
+        # Android cuts this one into its own shape, and promises to leave the middle four fifths.
+        app = ground.resize((512, 512))
+        middle = ImageOps.pad(picture, (360, 360), color=(0, 0, 0, 0))
+        app.alpha_composite(middle, (76, 76))
+        for kind, made in zip(KINDS, (picture, square, touch, app.convert("RGB")), strict=True):
             default_storage.save(_path(name + kind), _png(made))
     siteconfig.save(f"{mode}_logo", name)
     if old:

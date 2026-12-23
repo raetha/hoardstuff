@@ -27,21 +27,29 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
 - The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them (`docs/architecture.md`, "Lists").
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
+- What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").
+- Show `item.called`, not `item.title`, where someone picks between things: it says which season.
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
 - Price, value, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
+- The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.
+- A file that `offline.html` loads goes in `FILES` there.
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth").
+- A thing's files (receipts, rules) are shown only as `files/keeping.seen_by` allows, and never on a public page or in a list. Content goes through `default_storage` (`docs/architecture.md`, "Files").
 - `Item.objects`, `collection.items` and `Collection.objects` leave out what is in the bin, sold, given away or lost. Use `everything` (`collection.items(manager="everything")`) where every row counts, such as deleting. A filter through another table (`item__…`) needs the conditions in `HERE` added. Only `inventory/removing.py` writes those columns (`docs/architecture.md`, "What was removed").
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - `User.email` is confirmed, and written only by `addresses.confirm` or emptied. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
+- Someone from another service gets an account only through its `Identity` (`hoardstuff/sso/`), never by name or email address. They may have no usable password: before removing a way in, ask `sso.ways_left`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
+- Backups hold everything in `/data`, and link files in `MEDIA_ROOT` instead of copying them. So a file there is written once and never changed: a new version gets a new name (`docs/architecture.md`, "Backups").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
+- What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is marked for translation in every new file, and in every file that has started (`docs/development.md`, "Translations"). Never put a value in it with an f-string.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
