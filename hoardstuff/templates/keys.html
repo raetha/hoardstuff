@@ -7,9 +7,9 @@
   {% for block in blocks %}<fieldset style="margin-top:28px"><legend>{% if block.mine %}Yours{% else %}{{ block.holder }}{% endif %}</legend>
     <p>{% if block.mine %}Only used for what you look up, and to keep your own collections up to date.{% else %}Used for everyone in {{ block.holder }}. You see this because you manage it.{% endif %}</p>
     {% for row in block.rows %}<form method="post" class="f" autocomplete="off">{% csrf_token %}<input type="hidden" name="holder" value="{{ block.key }}"><input type="hidden" name="service" value="{{ row.service.key }}">
-      {% if row.service.id_setting %}<label for="{{ block.key }}-{{ row.service.key }}-id">{{ row.service.name }} client ID</label>
+      {% if row.service.has_id %}<label for="{{ block.key }}-{{ row.service.key }}-id">{{ row.service.name }} client ID</label>
       <input id="{{ block.key }}-{{ row.service.key }}-id" name="id" value="{{ row.id }}" autocomplete="off" style="margin-bottom:12px">{% endif %}
-      <label for="{{ block.key }}-{{ row.service.key }}">{{ row.service.name }}{% if row.service.id_setting %} client secret{% endif %}</label>
+      <label for="{{ block.key }}-{{ row.service.key }}">{{ row.service.name }}{% if row.service.has_id %} client secret{% endif %}</label>
       <div class="copy"><input id="{{ block.key }}-{{ row.service.key }}" name="secret" type="password" autocomplete="new-password" placeholder="{% if row.saved %}Saved{% if row.tail %}, ends in {{ row.tail }}{% endif %}{% else %}Not set{% endif %}"><button class="btn">Save</button>{% if row.saved %}<button class="btn" name="forget" value="1">Forget</button>{% endif %}</div>
       <small>{{ row.service.help }} <a href="{{ row.service.link }}" rel="noreferrer">Get one</a>.{% if not row.saved and row.otherwise %} {{ row.otherwise }} has one, so this can stay empty.{% endif %}</small>
     </form>{% endfor %}

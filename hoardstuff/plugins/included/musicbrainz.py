@@ -1,0 +1,119 @@
+from urllib.parse import quote
+
+from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    Plugin,
+    Words,
+    fetch,
+    joined,
+    read_json,
+    terms,
+    year,
+)
+
+
+class MusicBrainz(Plugin):
+    key, name, kinds = "musicbrainz", "MusicBrainz", ("music",)
+    about = "Albums by barcode, title and artist, with their tracks."
+    rank = 10
+    ADDRESS = "https://musicbrainz.org/ws/2/release"
+
+    @classmethod
+    def by_identifier(cls, barcode: str, kind: str = "") -> list[Candidate]:
+        # A UPC is sometimes entered there with the leading zero of its EAN form.
+        either = f"barcode:{barcode} OR barcode:0{barcode}" if len(barcode) == 12 else f"barcode:{barcode}"
+        found = cls._ask(either, barcode)
+        # A download can share the barcode of the disc, but only the disc was scanned.
+        return sorted(found, key=lambda c: c.data["format"] == "Digital")
+
+    @classmethod
+    def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
+        anywhere = [
+            f"(release:{word} OR artist:{word} OR label:{word} OR catno:{word})" for word in cls._terms(words.text)
+        ]
+        asked = {"release": words.title, "artist": words.maker, "label": words.publisher}
+        named = [f"{field}:{word}" for field, text in asked.items() for word in cls._terms(text)]
+        year = [f"date:{words.year}*"] if words.year else []
+        if not (every := [*anywhere, *named, *year]):
+            return []
+        # With a word it doesn't know, whatever matches the others best is still worth seeing.
+        query = " AND ".join(every) if cls._ask(" AND ".join(every)) else " OR ".join(every)
+        return cls._ask(query, page=page)
+
+    @staticmethod
+    def _terms(text: str) -> list[str]:
+        """Each word, quoted so that none of it is taken for the search language."""
+        return [f'"{word}"' for word in terms(text)]
+
+    @classmethod
+    def _ask(cls, query: str, barcode: str = "", page: int = 1) -> list[Candidate]:
+        params = {"query": query, "limit": PAGE, "offset": (page - 1) * PAGE, "fmt": "json"}
+        body = fetch(cls.name, cls.ADDRESS, params, pace=1)
+        return [cls._release(r, barcode) for r in read_json(cls.name, body).get("releases", [])]
+
+    @classmethod
+    def by_id(cls, source_id: str, kind: str) -> Candidate | None:
+        release = cls._one(source_id)
+        return cls._release(release) if release else None
+
+    @classmethod
+    def _one(cls, source_id: str) -> dict:
+        params = {"inc": "artist-credits+labels+recordings", "fmt": "json"}
+        return read_json(cls.name, fetch(cls.name, f"{cls.ADDRESS}/{quote(source_id)}", params, pace=1))
+
+    @classmethod
+    def _release(cls, release: dict, barcode: str = "") -> Candidate:
+        media = release.get("media") or []
+        labels = release.get("label-info") or []
+        artist = "".join(
+            (c.get("name") or c.get("artist", {}).get("name", "")) + (c.get("joinphrase") or "")
+            for c in release.get("artist-credit") or []
+        )
+        return Candidate(
+            title=release.get("title", ""),
+            maker=artist,
+            year=year(release.get("date")),
+            identifier=barcode or release.get("barcode") or "",
+            data={
+                "format": cls._format(media[0].get("format") if media else ""),
+                "label": joined((entry.get("label") or {}).get("name") for entry in labels),
+                "catalogue_number": joined((entry.get("catalog-number") for entry in labels), 2),
+                "country": release.get("country", ""),
+                "discs": len(media) or None,
+                "tracks": cls._tracks(media),
+            },
+            cover_url=f"https://coverartarchive.org/release/{release['id']}/front-500",
+            cover_full=f"https://coverartarchive.org/release/{release['id']}/front-1200",
+            source=cls.key,
+            source_id=release["id"],
+            source_url=f"https://musicbrainz.org/release/{release['id']}",
+            exact=bool(barcode),
+        )
+
+    @staticmethod
+    def _format(medium: str | None) -> str:
+        medium = medium or ""
+        if "7" in medium and "Vinyl" in medium:
+            return '7" single'
+        for word, ours in (("Vinyl", "LP"), ("CD", "CD"), ("Cassette", "Cassette"), ("Digital", "Digital")):
+            if word in medium:
+                return ours
+        return ""
+
+    @staticmethod
+    def _tracks(media: list[dict]) -> str:
+        lines = []
+        for medium in media:
+            for track in medium.get("tracks") or []:
+                seconds = round((track.get("length") or 0) / 1000)
+                length = f" ({seconds // 60}:{seconds % 60:02})" if seconds else ""
+                lines.append(f"{track.get('number', '')}. {track.get('title', '')}{length}".lstrip(". "))
+        return "\n".join(lines)
+
+    @classmethod
+    def enrich(cls, found: Candidate) -> Candidate:
+        """Adds the track list, which search results leave out."""
+        if release := cls._one(found.source_id):
+            found.data["tracks"] = cls._tracks(release.get("media") or [])
+        return found

@@ -1,13 +1,25 @@
+import html
+import re
+from xml.etree import ElementTree
+
 from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    LookupKey,
     Plugin,
     Record,
+    SourceError,
+    Words,
     amount,
     day,
+    fetch,
     filled,
     identifier,
+    joined,
     plain,
     rating,
     read_rows,
+    several,
     whole,
     year,
 )  # fmt: skip
@@ -16,6 +28,10 @@ from hoardstuff.plugins import (
 class BoardGameGeek(Plugin):
     key, name, kinds = "bgg", "BoardGameGeek", ("boardgames",)
     about = "Your games, wish list, and what you paid."
+    rank = 10
+    lookup_key = LookupKey(
+        "Box art, player counts and complexity for board games.", "https://boardgamegeek.com/applications"
+    )
     file_help = "On your Collection page, signed in: Download board games. That includes your private notes and prices."
 
     def recognises(self, file):
@@ -23,6 +39,88 @@ class BoardGameGeek(Plugin):
 
     def read_file(self, file):
         return read_rows(self.key, file, record_of)
+
+    # ---- looking games up
+
+    @classmethod
+    def _get(cls, path: str, **params) -> ElementTree.Element:
+        headers = {"Authorization": f"Bearer {cls.lookup_login()[1]}"}
+        body = fetch(cls.name, f"https://boardgamegeek.com/xmlapi2/{path}", params, headers, pace=1)
+        # A document type could define entities that expand without end; these answers never have one.
+        if b"<!DOCTYPE" in body[:1000] or b"<!ENTITY" in body:
+            raise SourceError(f"{cls.name} sent something that can't be read.")
+        try:
+            return ElementTree.fromstring(body or b"<items/>")
+        except ElementTree.ParseError as exc:
+            raise SourceError(f"{cls.name} sent something that can't be read.") from exc
+
+    @classmethod
+    def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
+        """By name and year only: it can't be asked who made a game."""
+        text = words.title or words.text
+        if not text or words.maker or words.publisher:
+            return []
+        hits = cls._get("search", query=text, type="boardgame,boardgameexpansion").findall("item")
+        if words.year:
+            hits = [i for i in hits if i.find("yearpublished") is not None]
+            hits = [i for i in hits if i.find("yearpublished").get("value") == str(words.year)]
+        wanted = text.lower()
+        # Exact names first, then the shortest, which is rarely an expansion.
+        hits.sort(key=lambda i: (cls._name(i).lower() != wanted, len(cls._name(i))))
+        ids = list(dict.fromkeys(i.get("id", "") for i in hits))[(page - 1) * PAGE : page * PAGE]
+        if not ids:
+            return []
+        games = {g.get("id"): cls._game(g) for g in cls._get("thing", id=",".join(ids), stats=1).findall("item")}
+        return [games[i] for i in ids if i in games]
+
+    @classmethod
+    def by_id(cls, source_id: str, kind: str) -> Candidate | None:
+        if not cls.ready():
+            raise SourceError(f"{cls.name} needs a token.")
+        game = cls._get("thing", id=source_id, stats=1).find("item")
+        return cls._game(game) if game is not None else None
+
+    @staticmethod
+    def _name(item: ElementTree.Element) -> str:
+        names = item.findall("name")
+        best = next((n for n in names if n.get("type") == "primary"), names[0] if names else None)
+        return best.get("value", "") if best is not None else ""
+
+    @classmethod
+    def _game(cls, item: ElementTree.Element) -> Candidate:
+        def value(tag: str) -> str:
+            node = item.find(tag)
+            return node.get("value", "") if node is not None else ""
+
+        def whole(tag: str) -> int | None:
+            return int(value(tag)) if value(tag).isdigit() and int(value(tag)) else None
+
+        def links(kind: str, limit: int) -> str:
+            return joined((n.get("value") for n in item.findall("link") if n.get("type") == kind), limit)
+
+        weight = value("statistics/ratings/averageweight")
+        return Candidate(
+            title=cls._name(item),
+            maker=links("boardgamedesigner", 4),
+            year=year(value("yearpublished")),
+            data={
+                "format": "Expansion" if item.get("type") == "boardgameexpansion" else "Base game",
+                "min_players": whole("minplayers"),
+                "max_players": whole("maxplayers"),
+                "minutes": whole("playingtime"),
+                "min_age": whole("minage"),
+                "complexity": f"{float(weight):.1f}" if re.fullmatch(r"[1-9][\d.]*", weight) else "",
+                "publisher": links("boardgamepublisher", 1),
+                "mechanics": several(
+                    n.get("value") for n in item.findall("link") if n.get("type") == "boardgamemechanic"
+                ),
+                "summary": html.unescape(item.findtext("description") or "").strip(),
+            },
+            cover_url=item.findtext("image") or "",
+            source=cls.key,
+            source_id=item.get("id", ""),
+            source_url=f"https://boardgamegeek.com/boardgame/{item.get('id', '')}",
+        )
 
 
 def record_of(row: dict, line: int) -> Record:
