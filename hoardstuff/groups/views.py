@@ -34,7 +34,7 @@ def groups(request):
 
 def group(request, pk):
     found = _open(request.user, pk)
-    form = GroupForm(request.POST or None, instance=found)
+    form = GroupForm(request.POST or None, instance=found, user=request.user)
     if request.method == "POST":
         if not found.managed:
             raise PermissionDenied

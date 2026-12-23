@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Times the pages people wait for, with a collection of 5,000 books: .venv/bin/python scripts/measure.py [things]
+
+Uses a new SQLite database in a temporary folder. docs/audits.md has the figures of each review to compare with."""
+
+import os
+import sys
+import tempfile
+import time
+from datetime import date, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+os.environ["DJANGO_SETTINGS_MODULE"] = "tests.settings"
+folder = tempfile.TemporaryDirectory(prefix="hoardstuff-measure-")
+os.environ["HOARDSTUFF_DATA_DIR"] = folder.name
+os.environ.pop("HOARDSTUFF_DATABASE_URL", None)
+
+import django  # noqa: E402
+
+django.setup()
+
+from django.core.management import call_command  # noqa: E402
+from django.db import connection  # noqa: E402
+from django.test import Client  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from hoardstuff.accounts.models import User  # noqa: E402
+from hoardstuff.groups.models import Group  # noqa: E402
+from hoardstuff.importing.saving import bring_in  # noqa: E402
+from hoardstuff.inventory import places  # noqa: E402
+from hoardstuff.inventory.models import Collection, CollectionType, Item  # noqa: E402
+from hoardstuff.plugins import Record  # noqa: E402
+
+TIMES = 5
+SUBJECTS = ("Fantasy", "Crime", "History", "Travel", "Poetry", "Science", "Horror", "Cooking")
+
+
+def fill(total: int) -> tuple[User, Collection]:
+    """A household where one person has a very large collection, shared with the other."""
+    alex, sam = (User.objects.create_user(name, password="a-long-secret", name=name) for name in ("Alex", "Sam"))
+    family = Group.objects.create(name="Family")
+    for person in (alex, sam):
+        family.people.create(user=person, manager=person == alex)
+    shelf = Collection.objects.create(owner=alex, name="Books", type=CollectionType.objects.get(slug="books"))
+    shelf.memberships.create(group=family, role="member")
+    rooms = [places.from_text(f"Home > Room {n // 8} > Shelf {n % 8}", family) for n in range(40)]
+    items = []
+    for n in range(total):
+        item = Item(
+            collection=shelf, added_by=alex, title=f"Book {n * 7919 % total} of many", maker=f"Author {n % 900}",
+            year=1900 + n % 125, series=f"Series {n % 400}" if n % 3 else "", place=rooms[n % 40], price=n % 40,
+            acquired_on=date(2025, 1, 1) - timedelta(days=n % 4000), store=f"Shop {n % 30}",
+            data={
+                "format": ("Paperback", "Hardcover", "Ebook")[n % 3], "pages": 80 + n % 900,
+                "publisher": f"Publisher {n % 200}", "subjects": [SUBJECTS[n % 8], SUBJECTS[n // 8 % 8]],
+            },
+        )  # fmt: skip
+        item.save()
+        items.append(item)
+    return alex, shelf
+
+
+def timed(name: str, work) -> None:
+    work()  # the first time also loads templates
+    spent = []
+    for _ in range(TIMES):
+        begun = time.perf_counter()
+        work()
+        spent.append(time.perf_counter() - begun)
+    with CaptureQueriesContext(connection) as queries:
+        size = work()
+    print(f"{name:<34}{sorted(spent)[TIMES // 2] * 1000:>7.0f} ms {len(queries):>4} queries {size / 1024:>7.0f} KB")
+
+
+def main() -> None:
+    total = int(sys.argv[1]) if len(sys.argv) > 1 else 5000
+    call_command("migrate", verbosity=0)
+    alex, shelf = fill(total)
+    client = Client()
+    client.force_login(alex)
+
+    def page(address):
+        def get():
+            answer = client.get(address)
+            assert answer.status_code == 200, (address, answer.status_code)
+            return len(b"".join(answer.streaming_content) if answer.streaming else answer.content)
+
+        return get
+
+    here, thing = f"/collections/{shelf.pk}/", shelf.items.first().pk
+    pages = {
+        "Home": "/", "A collection": here, "A collection, as a list": f"{here}?view=list",
+        "A collection, as series": f"{here}?view=series", "A collection, as editions": f"{here}?view=editions",
+        "A collection, searched": f"{here}?q=book+42", "A thing": f"/items/{thing}/",
+        "Editing a thing": f"/items/{thing}/edit/",
+        "Search": "/search/?q=book+42", "Search, everything": "/search/", "Statistics": "/statistics/",
+        "Places": "/places/", "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
+        "Export, Excel": f"/export/file/?collection={shelf.pk}&format=xlsx",
+    }  # fmt: skip
+    print(f"With {total:,} things in one collection")
+    for name, address in pages.items():
+        timed(name, page(address))
+
+    records = [("goodreads", Record(title=f"New {n}", maker="Someone", source_id=str(n))) for n in range(1000)]
+    begun = time.perf_counter()
+    bring_in(shelf, records, by=alex)
+    print(f"{'Bringing in 1,000 more':<34}{(time.perf_counter() - begun) * 1000:>7.0f} ms")
+
+
+if __name__ == "__main__":
+    main()

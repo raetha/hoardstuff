@@ -132,10 +132,13 @@ def test_saying_what_the_columns_mean(robin, shelf):
     )  # fmt: skip
 
 
-def test_a_place_that_is_too_long_ends_up_in_the_notes(robin, shelf):
-    where = "x" * 90
-    robin.post(choose(robin, shelf, f"Title,Location\nEmma,{where}\n".encode()), {"save": 1})
-    assert where in shelf.items.get().notes and shelf.items.get().place is None
+@pytest.mark.parametrize("where", ["x" * 90, " > ".join("abcdefghijkl")])
+def test_a_place_that_cannot_be_one_stays_a_place(robin, shelf, where):
+    """People who may not know where a thing is can read its notes."""
+    robin.post(choose(robin, shelf, f"Title,Location\nEmma,{where}\nEmil,{where}\n".encode()), {"save": 1})
+    emma, emil = shelf.items.order_by("-title")
+    assert emma.place == emil.place and emma.place.note == where and len(emma.place.name) <= 60
+    assert emma.notes == ""
 
 
 def test_several_ebooks_and_one_that_is_none(robin, shelf, picture):
@@ -276,6 +279,23 @@ def test_by_title_only_what_holds_for_every_edition(shelf, people, monkeypatch):
     filling.fill_in()
     item.refresh_from_db()
     assert (item.data, item.identifier, item.source) == ({"summary": "Sand."}, "", "")
+
+
+def test_one_thing_that_goes_wrong_does_not_stop_the_rest(shelf, people, monkeypatch):
+    bad, good = (waiting(shelf, people, title=title, maker="Frank Herbert") for title in ("Dune", "Dune Messiah"))
+
+    def find(kind, words, **_):
+        if words.title == "Dune":
+            raise TypeError("a plugin's mistake")
+        found = lookup.Candidate(words.title, "openlibrary", "OL1M", maker=words.maker, data={"summary": "Sand."})
+        return lookup.Result("", candidates=[found])
+
+    monkeypatch.setattr(lookup, "find", find)
+    monkeypatch.setattr(lookup, "enrich", lambda one: one)
+    filling.fill_in()
+    good.refresh_from_db()
+    left = Unfilled.objects.get()
+    assert good.data == {"summary": "Sand."} and (left.item, left.tries) == (bad, 1)
 
 
 def test_a_source_that_is_down_is_asked_later(shelf, people):

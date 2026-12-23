@@ -276,7 +276,7 @@ def _stranded(shelf) -> str:
 def collection_sharing(request, pk):
     shelf = _open(request.user, pk, "owner")
     if member := request.POST.get("member"):
-        membership = get_object_or_404(shelf.memberships, pk=member)
+        membership = get_object_or_404(shelf.memberships, pk=member if member.isdecimal() else 0)
         if "remove" in request.POST:
             who = membership.group or membership.user
             membership.delete()
@@ -624,13 +624,15 @@ def item_cover(request, pk, name):
 
 
 def _cover(thing, name):
-    stem, size = re.fullmatch(r"(\w*)(-[sm])?\.jpg", name).groups() if name.endswith(".jpg") else ("", "")
-    whole = f"{stem}.jpg"
+    parts = re.fullmatch(r"(\w+)(-[sm])?\.jpg", name)
+    if not parts:
+        raise Http404
+    whole, size = f"{parts[1]}.jpg", parts[2] or ""
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
     try:
-        picture = default_storage.open(covers.path(whole, size or ""))
+        picture = default_storage.open(covers.path(whole, size))
     except FileNotFoundError as exc:
         raise Http404 from exc
     # A new picture gets a new name, so a browser can keep this one.

@@ -135,3 +135,34 @@ def test_values_of_a_field_that_is_not_there_are_not_found(client, told, shelf, 
     told.save()
     client.force_login(people["robin"])
     assert reverse("item", args=[told.pk]) not in client.get(reverse("search"), {"q": "leftover"}).text
+
+
+@pytest.fixture
+def kits(people):
+    """Robin's kits, of a type whose choices are private, with a public link."""
+    kind = CollectionType.objects.create(
+        slug="kits", name="Kits", noun="kit", created_by=people["robin"],
+        fields=[
+            {"key": "edition", "label": "Edition", "kind": "text", "private": True},
+            {"key": "state", "label": "State", "kind": "choice", "options": ["Stolen", "Bought"], "private": True},
+        ],
+    )  # fmt: skip
+    kits = Collection.objects.create(owner=people["robin"], name="Kits", type=kind, public_token="open")
+    for title in ("Castle", "Castle"):
+        kits.items.create(title=title, maker="Brix", data={"state": "Stolen", "edition": "Forged"})
+    return kits
+
+
+def test_a_private_choice_is_not_offered_or_shown(client, kits, people):
+    kits.memberships.create(user=people["sam"], role="member")
+    kit = kits.items.first()
+    public, own = reverse("public", args=["open"]), reverse("collection", args=[kits.pk])
+    item = reverse("item", args=[kit.pk])
+    addresses = [public, own, item, reverse("public_item", args=["open", kit.pk])]
+    addresses += [f"{start}?view={view}" for start in (public, own) for view in ("list", "editions", "covers")]
+    client.force_login(people["sam"])
+    for address in addresses:
+        page = client.get(address).text
+        assert "Castle" in page and "Stolen" not in page and "Forged" not in page, address
+    for start in (public, own):  # nor can it be found out by trying
+        assert client.get(start, {"only": "Bought"}).context["page"].paginator.count == 2

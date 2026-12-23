@@ -7,7 +7,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | Choice | Why | What it costs |
 | --- | --- | --- |
 | **Django**, server-rendered pages | Accounts, permissions, migrations, and SQLite, PostgreSQL and MariaDB from one set of models, all long-lived and well known | Highly interactive screens need more hand-written JavaScript |
-| **No front-end build** | One stylesheet and one small script. Nothing to compile, and pages stay fast on old phones | No component library |
+| **No front-end build** | One stylesheet and two small scripts. Nothing to compile, and pages stay fast on old phones | No component library |
 | **SQLite by default** | A household needs nothing else. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL |
 | **Redis or Valkey optional** | One worker keeps lookup answers and request pacing in memory. Several workers need to share them | Without it, those are forgotten on restart |
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
@@ -15,7 +15,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 
 ## Data
 
-- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The four built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
+- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
 - A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when a family they are in collects it (`Group.types`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
@@ -51,13 +51,13 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
-- `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
+- `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
 
 ## Finding and counting
 
 `inventory/facets.py` sorts things into piles by any detail: author, genre, decade, shop, place, or a field someone added. Search narrows by the piles and statistics count them, so both read a thing the same way, and each bar on the statistics page links to a search for exactly what it counted. The tests follow every one of those links.
 
-- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about half a second.
+- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes under a second.
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
@@ -81,9 +81,9 @@ One set of rules covers one person, a family, friends and the public. A collecti
 | Manager | yes | yes | everything | what they own, and everyone's things |
 | Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
 
-- The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them.
+- The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them. A group of friends can't be turned into a family while someone else shares a collection with it to add to, since that would lift its managers without the owner's say.
 - Only its owner can move a thing that has one, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
-- What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it.
+- What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it. A type's private field is never what a collection is narrowed by. Whatever is shown without `withhold`, such as a format on a list, is read with `item.open_value`.
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 

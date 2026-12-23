@@ -18,7 +18,7 @@
 | `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
-| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
+| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test, timing the pages |
 | `docs/guide/` | The guide for people who use or run HoardStuff, on the website and on GitHub |
 | `site/` | The website's own parts: its front page, page frame, styles and what makes the demo work |
 | `examples/` | Compose files for people who install a published image |

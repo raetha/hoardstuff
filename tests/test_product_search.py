@@ -9,6 +9,7 @@ from django.urls import reverse
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup import Words
+from hoardstuff.plugins.included.open_library import OpenLibrary
 
 from .conftest import Answer
 from .test_lookup import ISBN, TMDB_SEARCH, UPC, WIKIDATA_GAME
@@ -84,7 +85,7 @@ def test_a_maker_nobody_knows_finds_nothing_rather_than_everything(web):
     assert not lookup.find("screen", Words(maker="Nobody Atall")).candidates
 
 
-def test_choosing_an_edition(client, people, shelf, web):
+def test_choosing_an_edition(client, people, shelf, web, monkeypatch):
     web.answers["search.json"] = {"docs": [HOBBIT]}
     web.answers["works/OL27W/editions.json"] = EDITIONS
     client.force_login(people["robin"])
@@ -102,6 +103,12 @@ def test_choosing_an_edition(client, people, shelf, web):
     narrowed = client.get(url, {"editions": work.signed, "publisher": "allen", "year": "1937"})
     assert [c.source_id for c in narrowed.context["result"].candidates] == ["OL1M"]
     assert client.get(url, {"editions": "made:up"}).status_code == 404
+
+    def broken(*_):
+        raise KeyError("publisher")
+
+    monkeypatch.setattr(OpenLibrary, "editions", broken)
+    assert "sent something that can&#x27;t be read" in client.get(url, {"editions": work.signed}).text
 
 
 def test_a_barcode_nobody_knows_is_kept_when_the_thing_is_found_by_name(client, people, shelf, web):

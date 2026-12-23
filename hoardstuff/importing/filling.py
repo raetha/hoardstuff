@@ -82,7 +82,9 @@ def fill_in() -> None:
     for waiting in Unfilled.objects.filter(not_before__lte=timezone.now()).select_related("user").order_by("pk")[:60]:
         if time.monotonic() > until:
             return
-        item = Item.objects.get(pk=waiting.item_id)
+        item = Item.objects.filter(pk=waiting.item_id).first()
+        if item is None:  # deleted since
+            continue
         item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
         kind = item.collection.type.lookup
         if kind in busy:
@@ -90,12 +92,16 @@ def fill_in() -> None:
         try:
             with connections.asking_as(waiting.user):
                 fill(item)
+            waiting.delete()
+            continue
         except lookup.SourceError as exc:
             log.info("%s not looked up: %s", item.pk, exc)
             busy.add(kind)
-            waiting.tries += 1
-            waiting.not_before = timezone.now() + timedelta(hours=waiting.tries)
-            if waiting.tries < MOST_TRIES:
-                waiting.save()
-                continue
-        waiting.delete()
+        except Exception:  # one thing that can't be filled in doesn't keep the rest waiting
+            log.exception("%s could not be filled in", item.pk)
+        tries = waiting.tries + 1
+        if tries < MOST_TRIES:
+            later = timezone.now() + timedelta(hours=tries)
+            Unfilled.objects.filter(pk=waiting.pk).update(tries=tries, not_before=later)
+        else:
+            waiting.delete()

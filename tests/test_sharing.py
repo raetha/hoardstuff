@@ -258,3 +258,26 @@ def test_a_public_link_can_be_stopped(client, link, people, shelf):
     client.post(reverse("collection_public", args=[shelf.pk]), {"stop": "1"})
     client.logout()
     assert client.get(link).status_code == 404
+
+
+def test_friends_do_not_become_a_family_that_manages_what_was_shared(client, people, shelf):
+    club = Group.objects.create(name="Club", kind="friends")
+    club.people.create(user=people["alex"], manager=True)
+    share = shelf.memberships.create(group=club, role="member")
+    client.force_login(people["alex"])
+    page = reverse("group", args=[club.pk])
+    answer = client.post(page, {"name": "Club", "kind": "family"})
+    assert "Someone shared a collection" in answer.text
+    club.refresh_from_db()
+    assert club.kind == "friends"
+
+    share.delete()
+    client.post(page, {"name": "Club", "kind": "family"})
+    club.refresh_from_db()
+    assert club.kind == "family"
+
+
+def test_a_made_up_share_is_not_found(client, people, shelf):
+    client.force_login(people["robin"])
+    page = reverse("collection_sharing", args=[shelf.pk])
+    assert client.post(page, {"member": "x", "remove": "1"}).status_code == 404

@@ -84,7 +84,9 @@ def read(raw: bytes) -> Image.Image:
             if min(opened.size) < 20:
                 raise BadPicture("too small to be a cover")
             return ImageOps.exif_transpose(opened).convert("RGB")
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+    except BadPicture:
+        raise
+    except Exception as exc:  # each format's reader has errors of its own for a file that is damaged
         raise BadPicture("not a picture") from exc
 
 

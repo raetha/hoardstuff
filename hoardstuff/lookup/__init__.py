@@ -197,9 +197,13 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
     except SourceError as exc:
         result.problems.append(str(exc))
         return result
+    except Exception:
+        log.exception("%s failed", work.source)
+        result.problems.append(f"{source_name(work.source) or 'The source'} sent something that can't be read.")
+        return result
     result.total = total if total > len(found) else 0
     if words.publisher:
-        found = [c for c in found if words.publisher.lower() in c.data["publisher"].lower()]
+        found = [c for c in found if words.publisher.lower() in str(c.data.get("publisher") or "").lower()]
     if words.year:
         found = [c for c in found if c.year == words.year]
     found.sort(key=lambda c: (not c.cover_url, not c.identifier, -(c.year or 0)))

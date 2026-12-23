@@ -30,7 +30,7 @@ A place belongs to your family or only to you, and only they see it:
 | Friends, and single people you share with | yes | no |
 | Anyone with a public link | yes | no |
 
-Others aren't told that there is a place they can't see, and searching doesn't give it away. The one exception is the owner of a thing, who is told when it's somewhere they can't see. If you write where something is in its notes, though, everyone you share the collection with can read that.
+Others aren't told that there is a place they can't see, and searching doesn't give it away. The one exception is the owner of a thing, who is told when it's somewhere they can't see. If you write where something is in its notes, though, whoever [can read those](sharing.md#who-sees-what-you-paid) knows it too.
 
 If you live together but haven't made a family yet, do that under **People** first. When you are in one family, a new place is the family's unless you say otherwise. Everyone you add to the family sees its places.
 

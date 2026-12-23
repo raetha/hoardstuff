@@ -12,6 +12,7 @@ from hoardstuff.plugins import Record
 from hoardstuff.tracking.models import OutsideId, Personal
 
 MOST_MONEY = 10**8
+LONGEST_ID = OutsideId._meta.get_field("remote_id").max_length
 
 
 def simple(text: str) -> str:
@@ -53,7 +54,7 @@ class Known:
 
     def take(self, source: str, record: Record) -> Item | None:
         found = [
-            *(self._by_id[source, record.source_id[:80]] if record.source_id else ()),
+            *(self._by_id[source, record.source_id[:LONGEST_ID]] if record.source_id else ()),
             *(item for number in record.ids.items() for item in self._by_id[number]),
             *(self._by_number[record.identifier] if record.identifier else ()),
             *(item for item in self._by_title[simple(record.title)] if self._alike(item, record)),
@@ -121,12 +122,8 @@ class _Places:
         self.holder, self.found = places.usual_holder(person), {}
 
     def of(self, text: str):
-        """The place, or None when the text can't be one."""
         if text not in self.found:
-            try:
-                self.found[text] = places.from_text(text, self.holder)
-            except places.BadPlace:
-                self.found[text] = None
+            self.found[text] = places.from_a_list(text, self.holder)
         return self.found[text]
 
 
@@ -138,8 +135,6 @@ def _add(shelf, record: Record, *, by, owner, kept_in: _Places) -> Item:
             details.write(item, path, value)
     if record.location:
         item.place = kept_in.of(record.location)
-        if not item.place:
-            item.notes = f"{item.notes}\nWhere it is: {record.location}".strip()
     details.save(item, before={}, by=by)
     return item
 
@@ -188,7 +183,7 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Out
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
         if record.source_id:
-            number = {"remote_id": record.source_id[:80]}
+            number = {"remote_id": record.source_id[:LONGEST_ID]}
             OutsideId.objects.update_or_create(item=item, service=source, user=by, defaults=number)
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):

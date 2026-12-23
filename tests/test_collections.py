@@ -1,21 +1,31 @@
+from uuid import uuid4
+
 import pytest
-from django.urls import reverse
+from django.urls import resolve, reverse
 
 from hoardstuff.inventory import covers, identifiers, looks
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
+from hoardstuff.urls import urlpatterns
 
 THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "item_same", "picture_add")
 
 
 def _pages(shelf, book):
-    """Every address about one collection: name, whether it changes something, who may use it."""
+    """Every address about one collection: name, whether it changes something, who may use it. A file or upload
+    that isn't there answers 404 to everyone who may ask for it."""
     c, i = [shelf.pk], [book.pk]
     return [
         (reverse("collection", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
         (reverse("item_find", args=c), "get", "member"),
         (reverse("item_new", args=c), "get", "member"),
+        (reverse("collection_export", args=c), "get", "viewer"),
+        (reverse("import", args=c), "get", "member"),
+        (reverse("import_check", args=[shelf.pk, uuid4()]), "missing", "member"),
+        (reverse("item_cover", args=[book.pk, "none.jpg"]), "missing", "viewer"),
+        (reverse("personal", args=i), "post", "viewer"),
+        (reverse("item_move", args=i), "post", "owner"),
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
         (reverse("item_delete", args=i), "post", "manager"),
@@ -39,9 +49,16 @@ def test_each_role_reaches_only_its_pages(client, people, shelf, book, role):
         allowed = role is not None and rank.index(role) >= rank.index(needs)
         if allowed and method == "post":
             continue  # these are tried for real elsewhere
-        status = getattr(client, method)(url).status_code
-        assert status == (200 if allowed else 403 if role else 404), url
+        status = (client.post if method == "post" else client.get)(url).status_code
+        expected = (404 if method == "missing" else 200) if allowed else 403 if role else 404
+        assert status == expected, url
     assert Item.objects.filter(pk=book.pk).exists()
+
+
+def test_no_address_is_left_out_of_these_checks(shelf, book):
+    checked = {resolve(url).url_name for url, *_ in _pages(shelf, book)}
+    about_one = {path.name for path in urlpatterns if str(path.pattern).startswith(("collections/<", "items/<"))}
+    assert about_one == checked
 
 
 def test_running_the_server_does_not_open_other_peoples_collections(client, people, shelf, book):

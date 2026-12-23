@@ -11,8 +11,20 @@ class GroupForm(forms.ModelForm):
         fields = ["name", "kind"]
         labels = {"name": "Name", "kind": "Who they are"}
 
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
     def clean_kind(self):
         kind = self.cleaned_data["kind"]
+        if self.instance.pk and kind == Group.Kind.FAMILY != self.initial["kind"]:
+            # Whoever shared with friends didn't agree to a family's managers changing everything.
+            shared = self.instance.collections.filter(role="member").exclude(collection__owner=self.user)
+            if shared.exists():
+                raise forms.ValidationError(
+                    "Someone shared a collection with these friends, and in a family you could change everything in"
+                    " it. Make a new group for the family instead."
+                )
         if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
             # Friends never see where things are, so nobody would see these any more.
             raise forms.ValidationError("This family has places. Delete them, or make them yours, before it's friends.")
@@ -25,7 +37,7 @@ class NewGroupForm(GroupForm):
     )
 
     def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, user=user, **kwargs)
         self.fields["people"].queryset = User.objects.filter(is_active=True).exclude(pk=user.pk).order_by("name")
 
 
