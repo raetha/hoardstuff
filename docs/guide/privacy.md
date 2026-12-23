@@ -32,7 +32,9 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Answers from lookup sources | To not ask twice | A day |
 | What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 
-The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
+The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
+
+**Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
 
 Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. If you mark a gift on a public wish list without an account, a cookie remembers that it was you, so that you can take it back. None of them are for following you.
 
@@ -41,7 +43,7 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 - **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, what it is worth, where you got it, its notes, who borrowed it, whom it went to, and its receipt or other files show only to its owner and those who manage the collection, or to everyone who adds to it if the thing belongs to all of you. You can choose to show a file to everyone who sees the thing there. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Whoever you share a wish list with** sees everything on it, and what others marked as a gift, with their names. The person whose list it is isn't shown those marks. With a public link that is anyone who has the link.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list. They never see files.
-- **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
+- **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database and the files, and download backups. They can also delete your account. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
 ## What your server sends
 

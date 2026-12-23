@@ -61,7 +61,7 @@ You can link several accounts, and unlink them. Your last way in can't be remove
 
 ## Two-step sign-in
 
-Someone who has [two-step sign-in](signing-in.md#two-step-sign-in) here is asked for it too when they come from a service. If your service asks for a second step itself, turn on **Leave the second step to it**. That doesn't count for Google.
+Someone who has [two-step sign-in](signing-in.md#two-step-sign-in) here is asked for it too when they come from a service. If your service asks for a second step itself, turn on **Leave the second step to it**. Then someone who comes from there doesn't need one here either, also if [this server makes it a must](signing-in.md#two-step-sign-in). That doesn't count for Google.
 
 Changing how you sign in asks who you are if you signed in a while ago. Your own service can answer that by asking you again. Google can't, so use your password or passkey, unless you have neither here.
 

@@ -6,6 +6,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.views import LoginView
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,10 +25,11 @@ from hoardstuff.sso import views as sso
 from . import addresses, devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
 from .forms import AddressForm, FirstAccountForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
-from .leaving import LeaveForm, only_admin
+from .leaving import LeaveForm, RemoveForm, only_admin
 from .models import User
 
 log = logging.getLogger("hoardstuff.setup")
+signing_in = logging.getLogger("hoardstuff.signing_in")
 
 
 @method_decorator(login_not_required, name="dispatch")
@@ -349,6 +351,29 @@ def person_action(request, pk):
     return redirect("people")
 
 
+@never_cache
+@admin_required
+@confirm_first(back="people")
+def person_delete(request, pk):
+    """Deletes someone else's account, without telling what they had."""
+    person = get_object_or_404(User, pk=pk)
+    if person == request.user:
+        return redirect("account_delete")
+    with transaction.atomic():
+        # One at a time, so that two people who run the server can't delete each other.
+        running = User.objects.select_for_update().filter(is_staff=True).order_by("pk")
+        if request.user.pk not in [one.pk for one in running]:
+            raise PermissionDenied
+        form = RemoveForm(request.POST or None, person=person)
+        if gone := form.is_valid():
+            form.leave()
+    if gone:
+        signing_in.warning("%r deleted the account %r", request.user.username, person.username)
+        messages.success(request, f"{person}'s account is deleted.")
+        return redirect("people")
+    return render(request, "person_delete.html", {"form": form, "person": person})
+
+
 # ---- where someone is signed in
 
 
@@ -464,6 +489,12 @@ def _added(request, what: str):
         return render(request, "recovery_codes.html", {"codes": "\n".join(codes), "what": what})
     messages.success(request, f"{what} added.")
     return redirect("account")
+
+
+def two_step_needed(request):
+    if not two_step.must_add(request):
+        return redirect("home")
+    return render(request, "two_step_needed.html", {"passkeys_work": two_step.passkeys_work(request)})
 
 
 @never_cache

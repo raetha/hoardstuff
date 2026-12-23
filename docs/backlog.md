@@ -19,8 +19,8 @@ Known work for later, most useful first within each group.
 - Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
-- Let whoever runs the server delete someone else's account. People can delete their own; others can only be blocked.
-- A setting that makes two-step sign-in a must for everyone, or for those who run the server.
+- Put a backup back from the browser. It now takes a command, while HoardStuff is stopped.
+- Encrypt backups with a password, for keeping them with someone else.
 - Wish lists in exports.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.

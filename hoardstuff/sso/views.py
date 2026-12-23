@@ -89,7 +89,7 @@ def back(request, service):
 def _sign_in(request, service: Service, user, after: str = "", just_now: bool = False):
     if service.both_steps:
         two_step.finish(request, user)
-        request.session["sso_both_steps"] = True  # for whoever asks whether this session had a second step
+        request.session["sso_both_steps"] = True  # for two_step.must_add
     elif not two_step.start(request, user, after):
         return redirect("login_check")
     if not _proof_enough(user, just_now):
@@ -204,6 +204,8 @@ def new(request):
                 form.add_error(None, "Too many new accounts came from your address. Try again in 15 minutes.")
             elif user := _new_account(request, form, held):
                 login(request, user)
+                if service.both_steps:
+                    request.session["sso_both_steps"] = True
                 if user.new_email == held["email"].lower() and held["email_checked"]:
                     addresses.confirm(user, user.new_email)
                 elif user.new_email and mail.ready():

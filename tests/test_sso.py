@@ -230,6 +230,34 @@ def test_the_second_step_is_only_left_out_if_the_service_does_it(client, there, 
         assert client.post(reverse("login_check"), {"code": code}).url == "/types/"
 
 
+def test_a_must_for_two_steps_is_met_by_a_service_that_does_it(client, there, linked, people):
+    siteconfig.save("require_two_step", "everyone")
+    there.visit(client)
+    assert client.get(reverse("home")).url == reverse("two_step_needed")
+    client.post(reverse("logout"))
+    siteconfig.save("sso_both_steps", "true")
+    there.visit(client)
+    assert client.get(reverse("home")).status_code == 200
+    assert client.get(reverse("two_step_needed")).url == reverse("home")
+    # Only for as long as the service is trusted with it, and not for someone who came with a password.
+    siteconfig.save("sso_both_steps", "")
+    assert client.get(reverse("home")).url == reverse("two_step_needed")
+    siteconfig.save("sso_both_steps", "true")
+    client.post(reverse("logout"))
+    client.force_login(people["robin"])
+    assert client.get(reverse("home")).url == reverse("two_step_needed")
+
+
+def test_someone_new_from_such_a_service_needs_no_second_step(client, there, people):
+    siteconfig.save("require_two_step", "everyone")
+    siteconfig.save("sso_both_steps", "true")
+    siteconfig.save("sso_new_accounts", "true")
+    there.visit(client, sub="new-1")
+    client.post(reverse("sso_new"), {"name": "Kim", "username": "kim"})
+    assert who(client) == "kim"
+    assert client.get(reverse("home")).status_code == 200
+
+
 def test_an_open_browser_there_is_not_enough_to_change_how_you_sign_in(client, there, linked, people):
     there.visit(client, auth_time=int(time.time()) - 3600)
     assert client.get(reverse("authenticator")).url == reverse("confirm")

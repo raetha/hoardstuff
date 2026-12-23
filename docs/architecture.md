@@ -237,9 +237,25 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
 
+**Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
+
+## Backups
+
+`hoardstuff/backups` makes them, keeps the last few and puts one back.
+
+- **A backup is a folder that could be a data folder,** with a SQLite database in it whichever database the server uses. The image has no `pg_dump` or `mariadb-dump`, and theirs would only fit the same database again. SQLite makes its own copy while in use. From the others everything is read in one transaction that sees a single moment (`repeatable read`), with the code that `copy_database` uses.
+- **Everything in the data folder comes along,** except what is named in `making.LEFT_OUT`, so a new kind of file can't be forgotten.
+- **Files are hard links** to the same file in the backup before, or to the stored one itself, so a daily backup of many pictures costs next to nothing. That only holds because what is in `MEDIA_ROOT` is written once: a changed picture gets a new name. Everything outside that folder is copied when it changed. Files are copied before and after the database, so every file it names is there.
+- **The making runs in a process of its own,** the `backup` command. Reading a large database would slow every page down, and the copy needs Django to know a second database, which the process that serves pages shouldn't.
+- A backup counts once its folder has its final name, after its database was checked. Only then do old ones go, so a disk that fills up never costs the last good one.
+- How the last try went is in `backups.json` beside the database and not in it, because the database may be what is wrong.
+- **Putting one back needs HoardStuff to be stopped.** While it serves, it holds a lock on `/data/.running`, which works across containers. The backup is made ready beside the data first, updated to this version, and then moved in with renames. What was there is moved aside, so a broken database can be replaced too.
+- Whoever may download a backup can read everything in it. They could already get into any account with a password link, but not unseen, so a download asks who is there and is written to the log.
+
 ## Signing in
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
+- A server can ask it of everyone or of those who run it (`require_two_step`). `TwoStepMiddleware` then keeps whoever lacks it on the pages where they add it. They can still take it off, since a new phone needs that, and are led back to add it again. A session that came from a service trusted with the second step (`sso_both_steps`) is let through, but only while the server trusts it.
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
 - The first account needs a code from the container's log (`access.setup_code`), because addresses with a new certificate are found and tried within minutes. It comes from the secret key, so every worker has the same one and nothing has to be stored.
 - Wrong passwords are counted three ways (`accounts/guesses.py`): for a name from one address, for any name from one address, and for a name from anywhere. The last can't lock someone out where they are signed in already. An IPv6 address counts as its /64 network. While a proxy isn't trusted yet, everyone has its address, so the second count is left out then. The counts have a cache of their own, which lookups can't push them out of.

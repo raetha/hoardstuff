@@ -16,6 +16,7 @@
 | `hoardstuff/lookup/` | Finding a thing's details: what to ask which source, and the requests. The sources are plugins |
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
+| `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
