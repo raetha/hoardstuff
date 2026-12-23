@@ -81,6 +81,20 @@ def proof(token: str) -> str | None:
 # ---- asking
 
 
+class Network(client.ClientNetwork):
+    """Sends a request again when the service no longer takes its one-time number, which can happen at
+    any moment and says nothing about the request. The library itself only does so once."""
+
+    def post(self, *args, **kwargs):
+        for _ in range(4):
+            try:
+                return self._post_once(*args, **kwargs)
+            except messages.Error as error:
+                if error.code != "badNonce":
+                    raise
+        return super().post(*args, **kwargs)
+
+
 def _client() -> client.ClientV2:
     """Signed in to the service, with an account made on first use."""
     path = certificate.folder() / "account.json"
@@ -93,7 +107,7 @@ def _client() -> client.ClientV2:
         key = josepy.JWK.from_json(held["key"])
     else:
         key = josepy.JWKRSA(key=rsa.generate_private_key(public_exponent=65537, key_size=2048))
-    net = client.ClientNetwork(key, user_agent=f"HoardStuff/{VERSION}")
+    net = Network(key, user_agent=f"HoardStuff/{VERSION}")
     service = client.ClientV2(client.ClientV2.get_directory(directory(), net), net)
     if known:
         net.account = messages.RegistrationResource(uri=held["account"], body=messages.Registration())
@@ -173,7 +187,7 @@ def renew_at(details: certificate.Details) -> datetime:
         return _renew_at[2]
     moment = details.start + (details.end - details.start) * 2 / 3
     try:
-        net = client.ClientNetwork(user_agent=f"HoardStuff/{VERSION}")
+        net = Network(user_agent=f"HoardStuff/{VERSION}")
         service = client.ClientV2(client.ClientV2.get_directory(directory(), net), net)
         suggested, _ = service.renewal_time(certificate.saved().read_bytes())
         if suggested:
