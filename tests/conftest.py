@@ -3,7 +3,7 @@ import json
 
 import pytest
 import requests
-from django.core.cache import cache
+from django.core.cache import caches
 from PIL import Image
 
 from hoardstuff.accounts.models import User
@@ -15,7 +15,8 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item
 @pytest.fixture(autouse=True)
 def _alone(monkeypatch):
     """Every test starts with an empty cache and no way out to the network."""
-    cache.clear()
+    for name in ("default", "guesses"):
+        caches[name].clear()
 
     def refuse(*args, **kwargs):
         raise requests.ConnectionError("tests don't use the network")

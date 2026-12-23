@@ -24,7 +24,8 @@ services:
     image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
     restart: unless-stopped
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=512m,noexec,nosuid,nodev"]
+    pids_limit: 200
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]

@@ -4,6 +4,12 @@
 
 Whoever runs the server adds people under **People → Accounts on this server**, and sends each a link to choose their own password. The same kind of link helps someone who forgot theirs. It works once, for three days.
 
+## Wrong passwords
+
+HoardStuff makes whoever guesses wait 15 minutes: after 10 wrong passwords for one name, or 40 for any names, from one address. After 100 for one name from anywhere, that person can only sign in from an address where they are signed in already, or with a passkey.
+
+Changing how you sign in asks for your password or passkey again if you signed in more than 15 minutes ago. So does the page for accounts, for those who run the server.
+
 ## Two-step sign-in
 
 Under **Your account**, add an authenticator app, a passkey or both. From then on your password alone doesn't let anyone in.
@@ -27,7 +33,7 @@ You also get recovery codes. Each signs you in once, for when your phone is lost
 - **A family or group that only you manage** gets a new manager. With more than one other person in it, you choose who.
 - **What you added to other people's things**, such as a picture, stays without your name. So do types you made that someone else uses.
 
-If you are the only one who runs the server and others have accounts, let someone else run it first, under **People**. If nobody else has an account, whoever opens the server next can make the first one.
+If you are the only one who runs the server and others have accounts, let someone else run it first, under **People**. If nobody else has an account, whoever can read the setup code in the container's log can make the first one again.
 
 Backups keep what was in them: see [Updates and backups](upkeep.md). At services you linked, take away HoardStuff's access in your account there.
 

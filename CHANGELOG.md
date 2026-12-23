@@ -34,7 +34,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek, IGDB and Google Books can belong to one person, a family or the whole server.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
-- **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
+- **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
 - **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
 - **Favorites and lists:** mark what you love, and put things together under any name, across all your collections and types: the best of the year, or what to play on a rainy Sunday. Put everything a search finds in a list at once, and turn the tags of an imported file into lists.
@@ -43,6 +43,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
+- **Made for the open internet:** the first account needs a code from the container's log, guessing passwords is stopped even from many addresses, and strangers can't tie the server up with huge or half-sent requests.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
 - **Ready for the internet:** example setups for Traefik (its own or the one you have), nginx, Caddy and Cloudflare Tunnel, with a script that keeps them away from the rest of your home network, and a guide to opening HoardStuff to others safely.

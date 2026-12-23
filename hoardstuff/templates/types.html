@@ -4,7 +4,7 @@
 <div class="wrap">
   <div class="head"><div><h1>What you collect</h1><p style="margin-top:10px">Untick what you don't collect, and it stays out of your way. Nothing is deleted.</p></div><a class="btn" href="{% url 'type_new' %}">Make a new type</a></div>
   <form method="post">{% csrf_token %}
-  <div class="table"><table class="ticks"><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% for family in families %}<th>{{ family }}</th>{% endfor %}</tr></thead><tbody>
+  <div class="table"><table><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% for family in families %}<th>{{ family }}</th>{% endfor %}</tr></thead><tbody>
   {% for kind in types %}<tr>
     <td><a href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{{ kind.name }}</a>
       {% if kind.personal.fields or not kind.editable %}<br><small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal.fields %}Your own fields: {{ kind.personal.fields|length }}{% else %}Add your own fields{% endif %}</a></small>{% endif %}</td>

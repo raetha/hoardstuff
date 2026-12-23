@@ -2,36 +2,20 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
-from django.core.cache import cache
 
+from . import access, guesses
 from .models import User
-
-MAX_FAILURES = 10
-FAILURE_WINDOW = 15 * 60
 
 
 class LoginForm(AuthenticationForm):
-    """Refuses more tries for a name from one address after too many wrong passwords."""
-
-    def _throttle_key(self) -> str:
-        name = self.cleaned_data.get("username", "").lower()
-        address = self.request.META.get("REMOTE_ADDR", "")
-        return "login:" + "".join(c if c.isalnum() else f"_{ord(c)}" for c in f"{name}|{address}")[:180]
+    """Refuses more tries for a while after too many wrong passwords."""
 
     def clean(self):
-        key = self._throttle_key()
-        if (cache.get(key) or 0) >= MAX_FAILURES:
+        username = self.cleaned_data.get("username", "")
+        if not guesses.may_sign_in(self.request, username):
             raise forms.ValidationError("Too many wrong passwords. Try again in 15 minutes.")
-        try:
-            cleaned = super().clean()
-        except forms.ValidationError:
-            cache.add(key, 0, FAILURE_WINDOW)
-            try:
-                cache.incr(key)
-            except ValueError:  # it expired in between
-                pass
-            raise
-        cache.delete(key)
+        cleaned = super().clean()
+        guesses.signed_in(self.request, username)
         return cleaned
 
 
@@ -75,6 +59,19 @@ class NewAccountForm(PersonForm):
     def save(self, commit=True):
         self.instance.set_password(self.cleaned_data["password"])
         return super().save(commit)
+
+
+class FirstAccountForm(NewAccountForm):
+    code = forms.CharField(
+        label="Setup code",
+        help_text="It is in the container's log, which only you can read: docker compose logs hoardstuff",
+        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "off", "spellcheck": "false"}),
+    )
+
+    def clean_code(self):
+        if not access.is_setup_code(self.cleaned_data["code"]):
+            raise forms.ValidationError("That isn't the code. Look for the newest one in the log.")
+        return self.cleaned_data["code"]
 
 
 class ProfileForm(forms.ModelForm):

@@ -177,6 +177,14 @@ def test_a_source_that_fails_is_left_alone_for_a_day(dune, says):
     assert dune.data["pages"] == 412 and dune.retry_at > timezone.now()
 
 
+def test_one_thing_that_goes_wrong_does_not_stop_the_rest(dune, says):
+    _age(dune)
+    says(TypeError("a source's answer that nobody expected"))
+    refresh_details()
+    dune.refresh_from_db()
+    assert dune.retry_at > timezone.now()
+
+
 # ---- pictures
 
 
@@ -364,3 +372,22 @@ def test_other_editions_only_from_collections_one_can_see(client, people, shelf,
     third = Item.objects.create(collection=mine, title="The Hobbit", maker=book.maker)
     client.force_login(people["sam"])
     assert client.get(reverse("item", args=[third.pk])).context["editions"] == []
+
+
+@pytest.mark.parametrize("name", ["a-b.jpg", "-s.jpg", ".jpg", "a.png", "..jpg"])
+def test_names_no_picture_can_have(client, people, dune, name):
+    shelf = dune.collection
+    shelf.public_token = "open"
+    shelf.save()
+    assert client.get(f"/shared/open/{dune.pk}/cover/{name}").status_code == 404
+    client.force_login(people["robin"])
+    assert client.get(reverse("item_cover", args=[dune.pk, name])).status_code == 404
+
+
+def test_a_damaged_picture_is_only_a_bad_picture(monkeypatch, picture):
+    def broken(_):
+        raise EOFError
+
+    monkeypatch.setattr(covers.ImageOps, "exif_transpose", broken)
+    with pytest.raises(covers.BadPicture):
+        covers.read(picture())

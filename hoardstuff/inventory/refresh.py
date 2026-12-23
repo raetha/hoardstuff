@@ -64,4 +64,8 @@ def refresh_details() -> None:
         except lookup.SourceError as exc:
             log.info("details not refreshed: %s", exc)
             failed.add(item.source)
-            Item.objects.filter(pk=item.pk).update(retry_at=now + timedelta(days=1))
+        except Exception:  # one thing that can't be brought up to date doesn't keep the rest waiting
+            log.exception("%s could not be refreshed", item.pk)
+        else:
+            continue
+        Item.objects.filter(pk=item.pk).update(retry_at=now + timedelta(days=1))

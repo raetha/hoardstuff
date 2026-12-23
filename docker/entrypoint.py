@@ -61,13 +61,12 @@ def main() -> None:
 
     try:
         django.setup()
-        workers, threads = env.number("WORKERS", 1), env.number("THREADS", 8)
+        workers, threads = env.number("WORKERS", 1), env.number("THREADS", 16)
     except env.ConfigError as error:
         fail(str(error))
     print(f"HoardStuff {BUILD} starting", flush=True)
     wait_for_database()
     call_command("migrate", interactive=False, verbosity=0)
-    call_command("clearsessions")
     if workers > 1 and not env.get("REDIS_URL"):
         print(
             "HOARDSTUFF_WORKERS is above 1 without HOARDSTUFF_REDIS_URL: outside lookups may go too fast.", flush=True
@@ -75,7 +74,7 @@ def main() -> None:
     os.execvp(
         "gunicorn",
         ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
-         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--no-control-socket",
+         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--keep-alive", "5", "--no-control-socket",
          # https on its own port. FrontDoorMiddleware decides which proxies to believe, so gunicorn believes none.
          # Its shortcut for sending files writes past the encryption.
          "--bind", f"0.0.0.0:{https.PORT}", "--worker-class", "hoardstuff.https.worker.Worker",

@@ -1,0 +1,3 @@
+{% for one in invitations %}<div class="callout" style="margin-bottom:28px"><h2>Join {{ one.group }}?</h2>
+  <p style="margin-top:8px">{{ one.asked_by|default:"Someone" }} asks you to be in this family. All of you would see where things are kept in the family's places, and places you make from then on are the family's unless you say otherwise. Your collections stay yours until you share them.</p>
+  <form class="row" method="post" action="{% url 'group_answer' one.group_id %}">{% csrf_token %}<button class="btn go" name="yes" value="1">Join</button><button class="btn" name="no" value="1">No, thanks</button></form></div>{% endfor %}

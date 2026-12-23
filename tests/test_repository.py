@@ -93,7 +93,8 @@ def test_everything_uses_the_python_of_the_image():
 def test_every_compose_file_gives_the_container_the_same_few_rights():
     limits = {
         "read_only": True,
-        "tmpfs": ["/tmp"],
+        "tmpfs": ["/tmp:size=512m,noexec,nosuid,nodev"],
+        "pids_limit": 200,
         "cap_drop": ["ALL"],
         "cap_add": ["CHOWN", "DAC_READ_SEARCH", "SETGID", "SETUID"],
         "security_opt": ["no-new-privileges:true"],
@@ -102,6 +103,7 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
         service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
         assert {key: service.get(key) for key in limits} == limits, name
     smoke_test = (ROOT / "scripts/test_image.sh").read_text()
+    assert f"--tmpfs {limits['tmpfs'][0]} " in smoke_test
     assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
 
 
