@@ -30,6 +30,7 @@ An export holds what you can see yourself, and no more:
 
 - In a collection that someone shared with you, you get the basics: titles, makers, editions, condition and other details. What a thing cost, when and where it was bought, its notes, private files such as the receipt, and any [private fields](types.md) are there only when it's yours or you manage the collection. The pages [show the same](sharing.md). History is only there for things you can change.
 - Where a thing is shows only if it's your place or your family's. When you export a friend's collection, places are left out.
+- [Loans](lending.md), with who has or had a thing, are there for whoever sees them on its page. Excel and CSV have only who has it now.
 - How far you are, your rating, your review and the names of [your lists](lists.md) are in your own export only, never in someone else's.
 - People who only have a public link can't export.
 
@@ -40,7 +41,7 @@ So your own export can hold what you wouldn't tell everyone, such as where thing
 There is no file format that every collection program reads, so there are three ways out:
 
 - **Books:** the Goodreads list. Most book trackers read it, since most people come from there. It only knows "read", "currently reading" and "to-read", so a book you said nothing about counts as to-read. It has no places, prices or fields of your own.
-- **Another HoardStuff:** the JSON file, or the zip file with the pictures. Open the collection it should go in, then [bring in a whole list](importing.md). Your lists come along if you want. The history, receipts and other files, and values of fields you added yourself stay in the export for now.
+- **Another HoardStuff:** the JSON file, or the zip file with the pictures. Open the collection it should go in, then [bring in a whole list](importing.md). Your lists come along if you want. The history, loans, receipts and other files, and values of fields you added yourself stay in the export for now.
 - **Anything else:** CSV, which most programs can match to their own columns.
 
 For people who write programs: the JSON file is also [JSON-LD](https://json-ld.org/) and names what it can in the words of [schema.org](https://schema.org/), such as `isbn`, `author` and `numberOfPages`. YAML has the same names.

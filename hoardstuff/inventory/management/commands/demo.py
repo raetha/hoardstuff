@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.db.models import Q
 from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff.accounts.models import User
@@ -13,6 +14,7 @@ from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 
 PASSWORD = "look-around"
@@ -285,6 +287,14 @@ class Command(BaseCommand):
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
         reading.memberships.create(group=family)
+        self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
+        self._lend("Neuromancer", alex, robin, 12)
+        self._lend("Jaws", alex, "Jo from work", 9, due=12)
+        self._lend("Everdell", alex, "Priya next door", 4, due=10)
+        self._lend("Clue", alex, "Priya next door", 90, back=70)
+        self._lend("Circe", robin, alex, 16, due=14)
+        catan = Item.objects.get(title="Catan")
+        BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
 
     def _paper(self, person, title, what, name, *, text, shared):
@@ -298,6 +308,16 @@ class Command(BaseCommand):
         made = Lists(person).named(name)
         put(made, Item.objects.filter(title__in=titles).order_by("pk").values_list("pk", flat=True))
         return made
+
+    def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
+        today = date.today()
+        item = Item.objects.filter(title=title).filter(Q(added_by=owner) | Q(owner=owner)).get()
+        who = {"name": to} if isinstance(to, str) else {"borrower": to}
+        Loan.objects.create(
+            item=item, lent_on=today - timedelta(days=ago), note=note, **who,
+            due_on=None if due is None else today + timedelta(days=due),
+            returned_on=None if back is None else today - timedelta(days=back),
+        )  # fmt: skip
 
     def _add(self, shelf, person, title, maker, year, where, **data):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)

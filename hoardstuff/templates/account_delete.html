@@ -18,6 +18,7 @@
         {% for stake in form.passed_on %}{% if stake.mine %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>.</li>{% endif %}{% endfor %}
         {% for stake in form.taken_out %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>, which {{ stake.shelf.owner }} shares with you.</li>{% endfor %}
         <li>Your ratings, reviews and how far you are, on everything.</li>
+        <li>What you asked to borrow, and what you borrowed and gave back.</li>
         <li>Your favorites and lists, also for the people you share them with.</li>
         <li>Places that only you can see, your lookup keys, and the ways you sign in.</li>
         <li>Your linked accounts, here. What is at those services stays there, and you can take away HoardStuff's access in your account at each of them.</li>
@@ -28,6 +29,7 @@
       <ul class="plain">
         {% for stake in form.passed_on %}<li><strong>{{ stake.shelf.name }}</strong>, with what isn't only yours. It goes to {{ stake.next }}.</li>{% endfor %}
         {% for group, person in form.new_managers %}<li><strong>{{ group }}</strong>. {{ person }} manages it after you.</li>{% endfor %}
+        <li>Your name with what you have borrowed and not given back, so that its owner knows who has it.</li>
         <li>Details, pictures and files you added to other people's things, without your name.</li>
       </ul>
     </fieldset>{% endif %}
