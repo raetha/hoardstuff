@@ -6,6 +6,7 @@ import requests
 from django.core.cache import caches
 from PIL import Image
 
+from hoardstuff import mail, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import covers
@@ -22,6 +23,22 @@ def _alone(monkeypatch):
         raise requests.ConnectionError("tests don't use the network")
 
     monkeypatch.setattr(requests, "get", refuse)
+    monkeypatch.setattr(mail, "deliver", refuse)
+    monkeypatch.setattr(mail, "later", lambda work, *args, **more: work(*args, **more))
+
+
+@pytest.fixture
+def outbox(monkeypatch, db):
+    """A server that can send email, and what it sent."""
+    for key, value in (
+        ("mail_host", "smtp.example.org"),
+        ("mail_from", "hoard@example.org"),
+        ("url", "https://hoard.example.org"),
+    ):
+        siteconfig.save(key, value)
+    sent = []
+    monkeypatch.setattr(mail, "deliver", lambda message, current: sent.append(message))
+    return sent
 
 
 @pytest.fixture
