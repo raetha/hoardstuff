@@ -1,4 +1,5 @@
 import re
+import unicodedata
 import zlib
 
 from django.conf import settings
@@ -11,6 +12,12 @@ from django.utils.functional import cached_property
 from hoardstuff.groups.models import Group
 
 from . import identifiers, looks
+
+
+def _plain(text: str) -> str:
+    """Only its letters and digits, so "J. R. R." and "J.R.R." are one."""
+    text = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(letter for letter in text if letter.isalnum())
 
 
 def _without_article(name: str) -> str:
@@ -277,10 +284,15 @@ class Item(models.Model):
     added_at = models.DateTimeField(auto_now_add=True)
     changed_at = models.DateTimeField(auto_now=True)
 
+    # Set by someone who knows better than work_key's guess, for a thing that is or isn't the same work as another.
+    same_as = models.CharField(max_length=200, blank=True, editable=False)
+
     # Kept by save(), so sorting and searching work the same on every database.
     sort_title = models.CharField(max_length=300, editable=False)
     series_key = models.CharField(max_length=200, editable=False, blank=True)  # the same for every way of writing it
     series_place = models.FloatField(null=True, editable=False)
+    # The same for every edition and format of one work. Compared within a type only. Empty when it can't be told.
+    work_key = models.CharField(max_length=200, editable=False, blank=True)
     search_text = models.TextField(editable=False)  # never the place, since not everyone may find it by that
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
@@ -293,16 +305,22 @@ class Item(models.Model):
             models.Index(fields=["collection", "-added_at"]),
             models.Index(fields=["collection", "series_key", "series_place"]),
             models.Index(fields=["source", "checked_at"]),
+            models.Index(fields=["work_key"]),
         ]
 
     def __str__(self):
         return self.title
 
     def save(self, *args, **kwargs):
+        from . import details
+
         self.identifier = identifiers.tidy(self.identifier)
         self.signed = self.signed or bool(self.signed_by)
         self.sort_title = _without_article(self.title)[:300]
         self.series_key = _without_article(self.series)[:200]
+        makers = details.split(self.maker)
+        guess = f"{_plain(self.sort_title)[:120]}|{_plain(makers[0])[:70]}" if makers else ""
+        self.work_key = self.same_as or guess
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
         parts = [
@@ -374,6 +392,11 @@ class Item(models.Model):
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
         return self.data.get(field["key"], "") if field else ""
+
+    @property
+    def which(self) -> str:
+        """What sets it apart from other editions in the same format."""
+        return ", ".join(str(part) for part in (self.data.get("edition"), self.data.get("file"), self.year) if part)
 
     @property
     def details(self) -> list[dict]:
