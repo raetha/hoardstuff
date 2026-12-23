@@ -54,19 +54,23 @@ def record_of(row, line):
 
 - `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
 - `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
-- `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it.
+- `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it. For a zip file, `file.names` lists what is in it and `file.inside(name)` unpacks one.
 - Raise `BadFile` with a message for the person when a file can't be used.
 
 ## Keeping an account in step
 
 ```python
-from hoardstuff.plugins import Plugin, ask
+from hoardstuff.plugins import DeviceSignIn, Plugin, ask
 
 
 class Shelfie(Plugin):
     ...
-    account_help = "In Shelfie, under Developers, make a key."
-    account_link = "https://shelfie.example/developers"
+    signin = DeviceSignIn(
+        "your-client-id",
+        start="https://api.shelfie.example/oauth/device",
+        token="https://api.shelfie.example/oauth/token",
+        scope="library",
+    )
 
     def check(self, account):
         return self._ask(account, "me")["name"]
@@ -80,8 +84,12 @@ class Shelfie(Plugin):
         return record.source_id
 
     def _ask(self, account, what):
-        return ask(self.name, f"https://api.shelfie.example/{what}", headers={"Authorization": account.secret})
+        return ask(
+            self.name, f"https://api.shelfie.example/{what}", headers={"Authorization": f"Bearer {account.secret}"}
+        )
 ```
+
+- **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Never ask for the password they use there.
 
 - `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.

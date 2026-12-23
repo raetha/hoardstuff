@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from .files import File
 from .record import Record, Result
+from .signin import DeviceSignIn
 
 API = 1  # raised when a plugin written for the one before would stop working
 
@@ -11,7 +12,7 @@ API = 1  # raised when a plugin written for the one before would stop working
 class Account:
     """Someone's account at a service."""
 
-    secret: str = field(repr=False)
+    secret: str = field(repr=False)  # an access token, or the key someone entered
     state: dict = field(default_factory=dict)  # for the plugin to remember things in, as JSON
 
 
@@ -38,8 +39,11 @@ class Plugin:
 
     # ---- an account to stay in step with
 
-    account_help = ""  # what to enter
-    account_link = ""  # where to get it
+    # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
+    # and never for the password they use there.
+    signin: DeviceSignIn | None = None
+    key_help = ""  # what key to enter
+    key_link = ""  # where to get it
 
     def check(self, account: Account) -> str:
         """The account's name over there. Raises SignInNeeded when the secret is wrong."""
