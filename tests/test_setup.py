@@ -203,7 +203,7 @@ class TestAnother:
         assert path.stat().st_mode & 0o077 == 0
         made = env.database(path.read_text(), tmp_path)
         assert made["USER"] == made["NAME"] == "hoard_new" and made["PASSWORD"] != there_as["password"]
-        with databases._known_as("look", made) as new, new.cursor() as cursor:
+        with databases.known_as("look", made) as new, new.cursor() as cursor:
             cursor.execute("SELECT value FROM siteconfig_setting WHERE siteconfig_setting.key = 'site_name'")
             assert cursor.fetchone() == ("Attic",)
             cursor.execute("SELECT count(*) FROM inventory_collectiontype")
@@ -211,7 +211,7 @@ class TestAnother:
         # Again, with a name that is taken: what is there stays
         path.unlink()
         assert "Pick another name" in self._make(inside, there, there_as).text
-        with databases._known_as("look", made) as new:
+        with databases.known_as("look", made) as new:
             assert "accounts_user" in new.introspection.table_names()
 
     def test_nothing_is_left_when_it_fails(self, inside, server, tmp_path, monkeypatch):
@@ -242,7 +242,7 @@ class TestAnother:
 
         # On a later new server, that one has accounts.
         (tmp_path / "database_url").unlink()
-        with databases._known_as("look", env.database(address, tmp_path)):
+        with databases.known_as("look", env.database(address, tmp_path)):
             User.objects.using("look").create(username="robin", name="Robin")
         page = inside.post(self._page(there), {**given, "password": password}).text
         assert "accounts in that database already" in page and "Use it as it is" in page
@@ -254,12 +254,12 @@ class TestAnother:
         there, there_as, ask = server
         ask("CREATE DATABASE hoard_new")
         address = there.address("hoard_new", there_as["user"], there_as["password"])
-        with databases._known_as("look", env.database(address, tmp_path)) as new, new.cursor() as cursor:
+        with databases.known_as("look", env.database(address, tmp_path)) as new, new.cursor() as cursor:
             cursor.execute("CREATE TABLE wiki_page (title integer)")
         given = {"way": "have", "host": there.host, "port": there.port, "name": "hoard_new"}
         given |= {"user": there_as["user"], "password": there_as["password"]}
         assert "something else in that database" in inside.post(self._page(there), given).text
-        with databases._known_as("look", env.database(address, tmp_path)) as new:
+        with databases.known_as("look", env.database(address, tmp_path)) as new:
             assert new.introspection.table_names() == ["wiki_page"]
 
     def test_back_to_the_built_in_one(self, inside, tmp_path, monkeypatch):

@@ -1,48 +1,70 @@
 # Updates and backups
 
-## Back it up
+## Backups
 
-Everything is in the `data` folder next to your Compose file: the SQLite database, the covers, the secret key, and the https certificate if HoardStuff has one. Stop the container before copying it, so that the copy is whole:
+HoardStuff makes a backup of itself every night at 3:00 and keeps the last seven. **Server settings → Backups** has them all. There you change when they are made and how many are kept, make one straight away, and download one.
 
-```sh
-docker compose stop
-cp -a data "data-$(date +%F)"
-docker compose start
-```
+A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file, `.env` and [which database you chose](install.md#a-database-server-you-already-have) aren't in it, so a backup also fits a server with another database.
 
-To restore, stop the container, put the copied folder back, and start it.
+- **Room:** pictures and files that didn't change are shared between the backups and the data folder, so each new backup takes about as much room as the database. HoardStuff leaves at least 200 MB of the disk free.
+- **When something is wrong:** whoever runs the server sees a warning on their first page when a backup failed, or when the last one is more than a day late. A failed one is tried again after three hours.
+- **Before an update** that changes the database, HoardStuff makes one more by itself when it starts. It can only do that with SQLite. With PostgreSQL or MariaDB, press **Back up now** before you update.
+- **Who can get one:** a downloaded backup holds what people keep private, such as prices and notes, and what protects their accounts. So downloading asks for your password or passkey first, and the container's log says who did it.
 
-### PostgreSQL or MariaDB
-
-Back up the database as well as the `data` folder. With the [ready setups](install.md#use-another-database), while everything runs:
+To make one from the command line, for your own scripts:
 
 ```sh
-# PostgreSQL
-docker compose exec -T db pg_dump -U hoardstuff -Fc hoardstuff > hoardstuff.dump
-# MariaDB
-docker compose exec -T db sh -c 'mariadb-dump --single-transaction -u hoardstuff -p"$MARIADB_PASSWORD" hoardstuff' > hoardstuff.sql
+docker compose exec hoardstuff python3 entrypoint.py backup
 ```
 
-To restore, stop HoardStuff but not the database, read the file back in, and start it again:
+### Keep backups on another disk
 
-```sh
-docker compose stop hoardstuff
-# PostgreSQL
-docker compose exec -T db pg_restore -U hoardstuff -d hoardstuff --clean --if-exists < hoardstuff.dump
-# MariaDB
-docker compose exec -T db sh -c 'mariadb -u hoardstuff -p"$MARIADB_PASSWORD" hoardstuff' < hoardstuff.sql
-docker compose start hoardstuff
+The backups are in `data/backups`, on the same disk as everything else. That helps after a mistake or a bad update, but not when the disk breaks. Give them another disk or a network folder in your Compose file:
+
+```yaml
+    volumes:
+      - "./data:/data"
+      - "/mnt/other-disk/hoardstuff:/backups"
+    environment:
+      HOARDSTUFF_BACKUPS_DIR: /backups
 ```
 
-A new major version of PostgreSQL, such as 19 after 18, can't read the old one's files. Make a backup, start the new version with an empty `db` folder, and restore into it.
+The first backup there copies every picture, and later ones only the new pictures. Some network folders can't share files between backups, and then each one takes the full size: keep fewer there.
+
+You can also copy `data/backups` elsewhere with your own backup program. Each backup in it is a whole folder of plain files, so nothing has to be stopped. `rsync -aH` keeps the shared files shared.
+
+### Put a backup back
+
+This replaces everything on the server with what is in the backup.
+
+1. Stop HoardStuff. Leave the database running, if it has its own container.
+
+   ```sh
+   docker compose stop hoardstuff
+   ```
+
+2. See which backups there are, and put one back:
+
+   ```sh
+   docker compose run --rm hoardstuff restore
+   docker compose run --rm hoardstuff restore hoardstuff-2027-01-31-030000
+   ```
+
+3. Start it again with `docker compose up -d`, and sign in with the password you had then.
+
+What was there before isn't lost. The old files are in `data/before-restore-…`, with the SQLite database if you use that. With PostgreSQL or MariaDB, a backup of the old database is made first. Delete the folder once all is well. If the old database is broken and can't be backed up, add `--discard-present` to the command.
+
+If anything doesn't fit, the command says what, and changes nothing. A backup from an older version is brought up to date. For one from a newer version, update HoardStuff first.
+
+**On a new server:** put the downloaded zip in `data/backups` (or your own backup folder), and name it in the command, such as `restore hoardstuff-2027-01-31-030000.zip`. That also works with another database than the backup came from.
 
 ## Move to another database
 
-Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
+Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures, receipts and other files stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
 
 It isn't needed for speed at home. SQLite was the quickest in our tests, also with 10,000 things in one household. Move when many people use the server at once.
 
-1. Update HoardStuff and start it once, so that the old database is up to date. Then stop it with `docker compose down`, and [back up](#back-it-up) the `data` folder.
+1. Update HoardStuff and start it once, so that the old database is up to date. Then stop it with `docker compose down`, and keep a copy of the `data` folder.
 2. Get the [setup for the new database](install.md#use-another-database) ready in a folder of its own, but don't start it. Move your `data` folder there, next to `compose.yaml`, and copy over what you changed in your old `.env`.
 3. Copy everything. This starts the new database by itself:
 
@@ -66,9 +88,13 @@ docker compose run --rm -e HOARDSTUFF_DATABASE_URL= hoardstuff copy_database pos
 
 Then use the [Compose file without a database](../../examples/docker-compose.yml.example) again.
 
+## A new major version of PostgreSQL
+
+PostgreSQL 19 can't read the files of version 18. Make a [backup](#backups), stop everything, change the version, empty the `db` folder, and [put the backup back](#put-a-backup-back).
+
 ## Update
 
-Make a backup first, since an update can change the database. Until there is a release, updating means building the newest source:
+With PostgreSQL or MariaDB, make a [backup](#backups) first, since an update can change the database. With SQLite, HoardStuff does that by itself. Until there is a release, updating means building the newest source:
 
 ```sh
 git pull

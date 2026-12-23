@@ -14,6 +14,8 @@ pymysql.install_as_MySQLdb()
 PACKAGE = Path(__file__).resolve().parent
 BASE_DIR = PACKAGE.parent
 DATA_DIR = Path(env.get("DATA_DIR", str(BASE_DIR / "data")))
+# Best on another disk than the data folder, which it is in unless a place is named.
+BACKUPS_DIR = Path(env.get("BACKUPS_DIR", str(DATA_DIR / "backups")))
 # Other people's plugins. Apart from the data folder, so that nothing the app writes there is ever run.
 PLUGINS_DIR = Path(env.get("PLUGINS_DIR", "/plugins"))
 
@@ -30,14 +32,17 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "hoardstuff.accounts",
     "hoardstuff.siteconfig",
+    "hoardstuff.sso",
     "hoardstuff.https",
     "hoardstuff.groups",
     "hoardstuff.inventory",
+    "hoardstuff.files",
     "hoardstuff.lists",
     "hoardstuff.wishes",
     "hoardstuff.lending",
     "hoardstuff.connections",
     "hoardstuff.jobs",
+    "hoardstuff.backups",
     "hoardstuff.tracking",
     "hoardstuff.importing",
 ]
@@ -56,6 +61,7 @@ MIDDLEWARE = [
     "hoardstuff.accounts.middleware.BodyLimitMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
+    "hoardstuff.accounts.middleware.TwoStepMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

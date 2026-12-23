@@ -21,7 +21,7 @@ services:
       # Answers once HoardStuff has a certificate: Server settings, HTTPS and proxies.
       - "${HTTPS_PORT:-8443}:8443"
     volumes:
-      # Pictures and the secret key stay here, so back this up as well as the database.
+      # Pictures, the secret key and the backups, which hold the database too.
       - "${VOL_DATA:-./data}:/data"
     environment:
       TZ: "${TZ:-UTC}"

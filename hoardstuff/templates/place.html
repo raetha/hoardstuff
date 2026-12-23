@@ -6,7 +6,7 @@
   <div class="head"><div><h1>{{ place }}</h1><p style="margin-top:10px">{% if place.note %}{{ place.note }}<br>{% endif %}<span class="soft">{{ place.total }} thing{{ place.total|pluralize }}. {% if place.family %}Everyone in {{ place.family }} sees this place.{% else %}Only you see this place.{% endif %}</span></p></div>
     <div class="row"><a class="btn" href="{% url 'place_edit' place.pk %}">Edit</a><a class="btn go" href="{% url 'place_fill' place.pk %}">Put things here</a></div></div>
   {% if inside %}<ul class="tree">{% for other in inside %}<li><a href="{% url 'place' other.pk %}">{{ other }}</a> <span class="soft">{% if other.total %}{{ other.total }} thing{{ other.total|pluralize }}{% else %}Empty{% endif %}</span></li>{% endfor %}</ul>{% endif %}
-  {% if page.object_list %}<div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small>{% if item.where != place %}<small>{{ item.where }}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div>
+  {% if page.object_list %}<div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.where != place %}<small>{{ item.where }}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div>
   {% else %}<p>Nothing you can see is here yet.</p>{% endif %}
 </div>
 {% include "_pages.html" %}

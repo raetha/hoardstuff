@@ -1,6 +1,7 @@
 """Starts HoardStuff in its container: takes the data folder, waits for the database, brings it up
 to date and serves. With arguments it runs that manage.py command instead, as the same user."""
 
+import fcntl
 import os
 import sqlite3
 import sys
@@ -15,6 +16,12 @@ def fail(message: str) -> None:
     sys.exit(f"HoardStuff can't start: {message}")
 
 
+def hand_over(folder: Path, uid: int, gid: int) -> None:
+    if folder.stat().st_uid != uid or folder.stat().st_gid != gid:
+        for path in [folder, *folder.rglob("*")]:
+            os.chown(path, uid, gid, follow_symlinks=False)
+
+
 def step_down() -> None:
     """Gives up root for PUID and PGID, so files in the data folder belong to someone on the host.
     A container already started as another user (`user:` in Compose) stays that user."""
@@ -25,9 +32,12 @@ def step_down() -> None:
     except ValueError:
         fail("PUID and PGID must be numbers.")
     DATA.mkdir(parents=True, exist_ok=True)
-    if DATA.stat().st_uid != uid or DATA.stat().st_gid != gid:
-        for path in [DATA, *DATA.rglob("*")]:
-            os.chown(path, uid, gid, follow_symlinks=False)
+    hand_over(DATA, uid, gid)
+    if (backups := Path(os.environ.get("HOARDSTUFF_BACKUPS_DIR") or DATA)).is_dir() and backups != DATA:
+        try:
+            hand_over(backups, uid, gid)
+        except OSError:
+            pass  # a network folder may have its own idea of who owns it, and still take what is written
     os.setgroups([])
     os.setgid(gid)
     os.setuid(uid)
@@ -63,6 +73,19 @@ def left_behind() -> bool:
         return False
 
 
+def hold() -> None:
+    """Says that HoardStuff runs, for as long as it does, so that nobody puts a backup back under its feet.
+    Gunicorn takes the open file over."""
+    try:
+        lock = os.open(DATA / ".running", os.O_RDWR | os.O_CREAT, 0o600)
+        os.set_inheritable(lock, True)
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        fail("a backup is being put back. Start it again when that is done.")
+    except OSError:
+        pass  # not every disk has locks
+
+
 def main() -> None:
     step_down()
     if not os.access(DATA, os.W_OK):
@@ -81,8 +104,12 @@ def main() -> None:
         workers, threads = env.number("WORKERS", 1), env.number("THREADS", 16)
     except env.ConfigError as error:
         fail(str(error))
+    from hoardstuff.backups import making
+
     print(f"HoardStuff {BUILD} starting", flush=True)
+    hold()
     wait_for_database()
+    making.before_an_update()
     call_command("migrate", interactive=False, verbosity=0)
     if env.database_address(DATA) and left_behind():
         from hoardstuff.accounts.models import User

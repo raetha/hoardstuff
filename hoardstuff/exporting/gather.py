@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
+from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, values
 from hoardstuff.inventory.models import Collection
 from hoardstuff.lending.models import Loan
@@ -49,11 +50,12 @@ def _person(user) -> str:
 
 
 class Export:
-    """The *document* to write, and the *files* that go beside it, by name: where each picture is stored."""
+    """The *document* to write, and the *files* that go beside it, by name: where each picture or file is stored."""
 
-    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, mine: bool = False,
-                 let_go: bool = False):  # fmt: skip
-        self.user, self.shelves, self.pictures, self.mine, self.let_go = user, shelves, pictures, mine, let_go
+    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, papers: bool = False,
+                 mine: bool = False, let_go: bool = False):  # fmt: skip
+        self.user, self.shelves, self.pictures, self.papers = user, shelves, pictures, papers
+        self.mine, self.let_go = mine, let_go
         self.places, self.lists = places.Places(user), by_item(user)
         self.files: dict[str, str] = {}
         self.document = {
@@ -74,7 +76,9 @@ class Export:
             items = items.filter(Q(gone="") | private.known_to(self.user, [shelf]))
         if self.mine:
             items = items.filter(private.belonging_to(self.user))
-        items = items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
+        items = items.select_related("owner", "added_by", "box").prefetch_related(
+            "pictures__added_by", "changes__by", "attachments__file"
+        )
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
         ).prefetch_related(Prefetch("loans", Loan.objects.select_related("borrower")))
@@ -126,6 +130,8 @@ class Export:
         found["owner"] = _person(item.belongs_to) or None  # nobody's in particular: everyone's
         if own := _filled(**{path[5:]: v for path, v in values.items() if path.startswith("data.")}):
             found["details"] = own
+        if item.box:
+            found["box"] = {"id": item.box_id, "title": item.box.title}
         if item.gone:
             found["gone"] = _filled(how=item.gone, on=item.gone_on, to=item.gone_to, got=item.gone_for)
         if item.where:
@@ -151,6 +157,8 @@ class Export:
                 found["source"] |= self._source_says(item)
         if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
             found["pictures"] = pictures
+        if papers := [self._paper(item, one) for one in item.attachments.all() if one.shared or not item.withheld]:
+            found["files"] = papers
         if can_change:  # it can name something that only they may know of
             found |= _filled(same_as=item.same_as)
         if can_change and (history := self._history(item)):
@@ -191,6 +199,15 @@ class Export:
         if self.pictures and default_storage.exists(stored):
             name = "-".join(filter(None, [slugify(item.title)[:60], str(item.pk), str(number)]))
             found["file"] = f"pictures/{name}.jpg"
+            self.files[found["file"]] = stored
+        return found
+
+    def _paper(self, item, one) -> dict:
+        found = {"what": one.what, "name": one.title, "size": one.file.size, "shared": one.shared}
+        found |= _filled(added_at=one.added_at)
+        stored = keeping.path(one.file.name)
+        if self.papers and default_storage.exists(stored):
+            found["file"] = f"files/{slugify(item.title)[:60] or 'thing'}-{item.pk}-{one.pk}.{one.file.kind}"
             self.files[found["file"]] = stored
         return found
 

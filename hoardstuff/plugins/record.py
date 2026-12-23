@@ -33,6 +33,11 @@ class Record:
     series_number: str = ""
     data: dict = field(default_factory=dict)
 
+    # Which collections it is for, as in Plugin.kinds, when a file has more than one kind of thing in it.
+    kind: str = ""
+    key: str = ""  # its number in this file, when others say that they are in it
+    box: str = ""  # the key of the box set it is in
+
     # The list it was on over there, such as a shelf or folder. People pick which lists to bring in.
     group: str = ""
     owned: bool | None = None  # None when the tracker doesn't say

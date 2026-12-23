@@ -7,10 +7,11 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
 
-from . import copies, covers, details, values
+from . import boxes, copies, covers, details, values
 from .forms import PictureForm
+from .places import Places
 from .refresh import refresh
-from .views import _open_item, _open_to_change
+from .views import _matching, _open_item, _open_to_change
 
 
 def own_values(item) -> list[dict]:
@@ -132,10 +133,78 @@ def item_same(request, pk):
     return redirect("item", pk)
 
 
+TO_PICK = 100
+
+
+def _open_box(user, pk):
+    """A thing that others can go in."""
+    box = _open_to_change(user, pk)
+    if box.box_id:
+        raise Http404
+    return box
+
+
+def item_contents(request, pk):
+    """What is in a box set: look it up, type it, or put in what is here already."""
+    box = _open_box(request.user, pk)
+    shelf = box.collection
+    if request.method == "POST":
+        if out := request.POST.get("out"):
+            thing = get_object_or_404(box.contents, pk=out if out.isdecimal() else 0)
+            boxes.take_out(thing)
+            messages.success(request, f"{thing.called} is out of the box now.")
+        elif "titles" in request.POST:
+            from hoardstuff.importing.models import Unfilled
+
+            made = boxes.add_titles(box, request.POST["titles"], by=request.user)
+            if shelf.type.lookup not in ("none", "barcode"):
+                Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
+            _said(request, len(made), "added", "Type a title that isn't in there yet.")
+        else:
+            ticked = [int(pk) for pk in request.POST.getlist("item") if pk.isdecimal()]
+            things = list(shelf.items.filter(pk__in=ticked))
+            for thing in things:
+                thing.collection = shelf
+            _said(request, boxes.fill(box, things, by=request.user), "put in the box", "Tick what is in the box.")
+        return redirect("item_contents", pk)
+    contents = list(box.contents.order_by("series_place", "year", "sort_title", "pk"))
+    query = request.GET.get("q", "").strip()
+    others = _matching(shelf.items.filter(box=None).exclude(pk=pk), query, Places(request.user), [shelf])
+    found = []
+    for thing in others.select_related("owner").filter(contents=None).order_by("sort_title", "pk"):
+        thing.collection = shelf
+        if thing.belongs_to == box.belongs_to and thing.can_change(request.user):
+            found.append(thing)
+    context = {
+        "item": box, "shelf": shelf, "contents": contents, "found": found[:TO_PICK], "query": query,
+        "more": len(found) - TO_PICK, "can_look": shelf.type.lookup != shelf.type.Lookup.NONE,
+        "can_find": shelf.type.lookup not in ("none", "barcode"),
+    }  # fmt: skip
+    return render(request, "item_contents.html", context)
+
+
+def _said(request, count: int, what: str, nothing: str) -> None:
+    if count:
+        messages.success(request, f"{count} thing{'' if count == 1 else 's'} {what}.")
+    else:
+        messages.error(request, nothing)
+
+
+@require_POST
+def item_out(request, pk):
+    """Takes one thing out of the box it is in."""
+    thing = _open_to_change(request.user, pk)
+    boxes.take_out(thing)
+    messages.success(request, "It stands on its own now.")
+    return redirect("item", pk)
+
+
 @require_POST
 def item_one_more(request, pk):
     """Counts one more copy that is just like this one."""
     thing = _open_to_change(request.user, pk)
+    if thing.box_id:
+        raise Http404
     copies.count_one_more(thing)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": thing, "counted": True})

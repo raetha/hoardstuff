@@ -17,7 +17,7 @@ import psycopg
 import pymysql
 from django.conf import settings
 from django.core.management import call_command
-from django.db import DatabaseError, connections
+from django.db import DatabaseError
 from django.db.migrations.executor import MigrationExecutor
 from django.utils.translation import gettext as _
 from psycopg import sql
@@ -25,6 +25,7 @@ from psycopg import sql
 from hoardstuff import env
 from hoardstuff.accounts.models import User
 from hoardstuff.https.certificate import write
+from hoardstuff.siteconfig.copying import known_as
 from hoardstuff.siteconfig.models import Setting
 
 log = logging.getLogger("hoardstuff.setup")
@@ -158,17 +159,6 @@ def make(server: Server, admin: str, password: str, name: str) -> None:
 # ---- using one
 
 
-@contextmanager
-def _known_as(alias: str, config: dict):
-    """Lets Django use another database under this name for a while."""
-    connections.settings[alias] = connections.configure_settings({"default": {}, alias: config})[alias]
-    try:
-        yield connections[alias]
-    finally:
-        connections[alias].close()
-        del connections[alias], connections.settings[alias]
-
-
 def _look(there) -> bool:
     """Whether a database has accounts in it. Refuses one that is something else's, or too new."""
     tables = set(there.introspection.table_names())
@@ -194,7 +184,7 @@ def choose(address: str, server: Server | None = None, *, with_accounts: bool = 
         config["OPTIONS"]["connect_timeout"] = PATIENCE
     with _one_at_a_time:
         try:
-            with _known_as(ALIAS, config) as there:
+            with known_as(ALIAS, config) as there:
                 used = _look(there)
                 if used and not with_accounts:
                     raise HasAccounts(_("There are HoardStuff accounts in that database already."))

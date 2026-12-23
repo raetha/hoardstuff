@@ -11,6 +11,8 @@ Open it, choose **Edit**, and then **Remove** at the bottom. Say why:
 
 If you have several copies that are the same, say how many of them go.
 
+A [box set](adding.md#box-sets) takes what is in it along, and brings it back too. Tick **Keep what is in it** to remove only the box. Something you sell or give away out of a box is no longer in that box when you put it back.
+
 Either way it leaves the collection for everyone who sees it, and also your lists, search, statistics and public links.
 
 ## Get it back
@@ -24,6 +26,8 @@ Open the menu under your initial and choose **Removed**. It has two pages:
 
 - The bin shows a thing to those who can change it. They can put it back, but only its owner can delete it before the 30 days are over. For a thing that is everyone's, whoever can change it can.
 - What was sold, given away or lost shows only to a thing's owner and those who manage the collection, like what you paid for it.
+
+- A thing's [receipt and other files](collections.md#keep-the-receipt-the-rules-and-other-files) can't be opened while it is removed. They are there again when you put it back, and are deleted with it when it leaves the bin for good.
 
 ## Whole collections
 

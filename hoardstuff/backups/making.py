@@ -1,0 +1,225 @@
+"""Making a backup."""
+
+import json
+import logging
+import os
+import shutil
+import sqlite3
+import time
+from collections.abc import Iterator
+from contextlib import closing
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import call_command
+from django.db import DatabaseError, connection
+from django.db.migrations.executor import MigrationExecutor
+from django.utils import timezone
+from psycopg import IsolationLevel
+
+from hoardstuff import BUILD, env
+
+from . import ABOUT, DATABASE, STATE, Backup, Failed, alone, every, folder, name_for, note, read, schedule
+
+log = logging.getLogger(__name__)
+
+PART = ".making"
+SET_ASIDE = "before-restore-"
+RUNNING = ".running"
+LEFT_OUT = {
+    DATABASE,
+    f"{DATABASE}-wal",
+    f"{DATABASE}-shm",
+    f"{DATABASE}-journal",
+    STATE,
+    RUNNING,
+    "lost+found",
+    env.CHOSEN_DATABASE,
+}
+SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop HoardStuff itself
+
+
+def in_the_backup(name: str) -> bool:
+    """Whether something at the top of the data folder belongs in a backup. The database goes its own way."""
+    path = settings.DATA_DIR / name
+    mine = name in LEFT_OUT or name.startswith((SET_ASIDE, ".restoring"))
+    return not mine and not path.is_symlink() and path.resolve() != folder().resolve()
+
+
+def _refuse(error: OSError) -> None:
+    if not isinstance(error, FileNotFoundError):  # else it was deleted meanwhile
+        raise error
+
+
+def _files() -> Iterator[Path]:
+    """Everything in the data folder but the database, whatever it is, so that nothing new is forgotten."""
+    root = settings.DATA_DIR
+    for place, folders, names in root.walk(on_error=_refuse):
+        if place == root:
+            folders[:] = filter(in_the_backup, folders)
+            names = filter(in_the_backup, names)
+        yield from (path.relative_to(root) for name in names if not (path := place / name).is_symlink())
+
+
+def _same(one: Path, other: Path) -> bool:
+    a, b = one.stat(), other.stat()
+    return (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns)
+
+
+def _need(room: int, where: Path) -> None:
+    if shutil.disk_usage(where).free < room + SPARE:
+        raise Failed("There isn't enough room on the disk.")
+
+
+def put(source: Path, target: Path, *others: Path) -> None:
+    """A copy of a file that takes no room where one of the others is the same and on the same disk."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    for other in others:
+        try:
+            if _same(source, other):
+                os.link(other, target)
+                return
+        except OSError:
+            pass  # there is none, or this disk has no links
+    _need(source.stat().st_size, target.parent)
+    shutil.copyfile(source, target)
+    times = source.stat()
+    try:
+        os.utime(target, ns=(times.st_atime_ns, times.st_mtime_ns))
+        target.chmod(0o600)
+    except OSError:
+        pass  # a network folder may not allow it
+
+
+def _copy_files(into: Path, before: Backup | None) -> None:
+    for name in _files():
+        if (into / name).exists():
+            continue
+        source = settings.DATA_DIR / name
+        others = [before.path / name] if before else []
+        if source.is_relative_to(settings.MEDIA_ROOT):  # these are written once and never changed
+            others.append(source)
+        try:
+            put(source, into / name, *others)
+        except FileNotFoundError:
+            pass  # deleted meanwhile
+
+
+def _copy_database(into: Path) -> None:
+    if connection.vendor == "sqlite":
+        connection.ensure_connection()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()")
+            _need(cursor.fetchone()[0], into)
+        with closing(sqlite3.connect(into / DATABASE)) as copy:
+            connection.connection.backup(copy)
+    else:
+        from hoardstuff.siteconfig import copying
+
+        # Everything as it is at one moment, while people go on changing things.
+        still = {"postgresql": IsolationLevel.REPEATABLE_READ, "mysql": "repeatable read"}[connection.vendor]
+        now = connection.settings_dict
+        now = {**now, "OPTIONS": {**now["OPTIONS"], "isolation_level": still}}
+        with copying.known_as("still", now), copying.known_as("copy", env.database("", into)):
+            call_command("migrate", database="copy", interactive=False, verbosity=0)
+            copying.everything("still", "copy")
+    with closing(sqlite3.connect(into / DATABASE)) as copy:
+        copy.execute("PRAGMA journal_mode=DELETE")  # one file, that can be read where nothing may be written
+    (into / DATABASE).chmod(0o600)
+
+
+def check(database: Path) -> None:
+    try:
+        with closing(sqlite3.connect(database)) as copy:
+            if copy.execute("PRAGMA quick_check").fetchone()[0] == "ok":
+                return
+    except sqlite3.DatabaseError:
+        pass
+    raise Failed("The database is damaged.")
+
+
+def _count(database: Path, table: str) -> int:
+    with closing(sqlite3.connect(database)) as copy:
+        return copy.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def _make(why: str) -> Backup:
+    now = timezone.now()
+    earlier = every()
+    part = folder() / PART
+    shutil.rmtree(part, ignore_errors=True)  # of one that was cut off
+    part.mkdir(mode=0o700)
+    try:
+        # Files first and again after the database, so that every file it names is there.
+        before = earlier[0] if earlier else None
+        _copy_files(part, before)
+        _copy_database(part)
+        _copy_files(part, before)
+        check(part / DATABASE)
+        about = {
+            "made": now.isoformat(),
+            "why": why,
+            "version": BUILD,
+            "things": _count(part / DATABASE, "inventory_item"),
+            "people": _count(part / DATABASE, "accounts_user"),
+            "size": sum(path.stat().st_size for path in part.rglob("*") if path.is_file()),
+        }
+        with (part / ABOUT).open("w") as out:
+            json.dump(about, out, indent=2)
+        for name in (DATABASE, ABOUT):  # on the disk before it counts as a backup
+            with (part / name).open("rb") as file:
+                os.fsync(file.fileno())
+        done = part.rename(folder() / name_for(now))
+    except BaseException:
+        shutil.rmtree(part, ignore_errors=True)
+        raise
+    for old in every()[schedule.kept() :]:
+        shutil.rmtree(old.path, ignore_errors=True)
+    return read(done)
+
+
+def make(why: str) -> Backup | None:
+    """Makes a backup and forgets the oldest, or says why it can't. None when one is being made already."""
+    try:
+        folder().mkdir(mode=0o700, parents=True, exist_ok=True)
+        with alone() as free:
+            if not free:
+                return None
+            note(tried=time.time(), error="")
+            made = _make(why)
+            note(asked=0)
+            return made
+    except Exception as error:  # from the disk or the database: all are shown the same way
+        if isinstance(error, OSError):
+            reason = f"{error.strerror or error}: {error.filename}" if error.filename else str(error)
+        else:
+            reason = f"The database couldn't be read: {error}" if isinstance(error, DatabaseError) else str(error)
+        try:
+            note(asked=0, error=reason)
+        except OSError:
+            pass  # the log has it
+        raise Failed(reason) from error
+
+
+def before_an_update() -> None:
+    """Called when the container starts. Only for SQLite: this version can't read another database as it was."""
+    if connection.vendor != "sqlite":
+        return
+    executor = MigrationExecutor(connection)
+    old = executor.loader.applied_migrations
+    if not old or not executor.migration_plan(executor.loader.graph.leaf_nodes()):
+        return
+    try:
+        if schedule.days():
+            print("Making a backup before the update", flush=True)
+            make("before an update")
+    except (Failed, DatabaseError) as error:
+        log.warning("There is no backup from before this update: %s", error)
+
+
+def beside_the_data() -> bool:
+    """Whether one broken disk would take the backups along with the data."""
+    try:
+        return folder().stat().st_dev == settings.DATA_DIR.stat().st_dev
+    except OSError:
+        return folder().is_relative_to(settings.DATA_DIR)

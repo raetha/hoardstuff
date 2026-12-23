@@ -10,7 +10,7 @@ from django.urls import reverse
 
 from hoardstuff import siteconfig
 
-from . import collecting, copies, facets, identifiers, statistics
+from . import boxes, collecting, copies, facets, identifiers, statistics
 from .models import Item
 from .places import Places
 from .views import PER_PAGE, _collections, _matching
@@ -69,11 +69,12 @@ def search(request):
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
     page = Paginator(in_order(found.items, sort), PER_PAGE).get_page(request.GET.get("page"))
-    whole = Item.objects.in_bulk([item.pk for item in page])
+    whole = Item.objects.select_related("box").in_bulk([item.pk for item in page])
     page.object_list = [whole[item.pk] for item in page]
     for item in page.object_list:
         item.collection = mine[item.collection_id]
     copies.tell_whose(request.user, *page.object_list)
+    boxes.tell(*page.object_list)
     loans.tell(request.user, *page.object_list)
     # What the form keeps while its own boxes are changed.
     own = {"q", "sort", "page", *(f"{end}.{r.key}" for r in ranges for end in ("from", "to"))}

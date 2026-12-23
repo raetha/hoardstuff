@@ -3,12 +3,15 @@ import re
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Member,
     Plugin,
+    WholeSeries,
     Words,
     fetch,
     joined,
     on_platform,
     on_platforms,
+    plain_name,
     platform_name,
     read_json,
     several,
@@ -76,8 +79,17 @@ class Wikidata(Plugin):
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
-        number, _, platform = source_id.partition("@")
-        return on_platform(next(iter(cls._made([number], kind)), None), platform)
+        number, _, part = source_id.partition("@")
+        found = next(iter(cls._made([number], kind)), None)
+        if kind != "screen":
+            return on_platform(found, part)
+        if found:
+            found.source_id, found.show = source_id, False
+        return found
+
+    def seasons(self, show: Candidate) -> dict[int, int | None]:
+        """It says how many there are, and nothing about each."""
+        return dict.fromkeys(range(1, int(show.data.get("season_count") or 0) + 1))
 
     @classmethod
     def _made(cls, ids: list[str], kind: str) -> list[Candidate]:
@@ -100,10 +112,7 @@ class Wikidata(Plugin):
             )
             for q in cls._ids(entity, prop)[: 20 if prop == "P400" else 6]
         }
-        names = {}
-        for start in range(0, len(linked), 50):
-            for q, entity in cls._entities(sorted(linked)[start : start + 50], "labels").items():
-                names[q] = cls._label(entity)
+        names = cls._names(linked)
         make = {"screen": cls._film, "boardgames": cls._game, "videogames": cls._video_game}[kind]
         return [make(entities[q], names) for q in ids if q in entities and cls._label(entities[q])]
 
@@ -173,7 +182,10 @@ class Wikidata(Plugin):
             "genre": several(names.get(q) for q in cls._ids(entity, "P136")[:6]),
             "studio": named("P272", 2),
         }
-        return cls._base(entity, names, named("P57", 3), data)
+        found = cls._base(entity, names, named("P57", 3), data)
+        if "Q5398426" in cls._ids(entity, "P31"):  # a television series
+            found.show, found.data["season_count"] = True, cls._amount(entity, "P2437")
+        return found
 
     @classmethod
     def _game(cls, entity: dict, names: dict) -> Candidate:
@@ -211,3 +223,76 @@ class Wikidata(Plugin):
                 if when and ours in years:
                     years[ours] = min(when, years[ours] or when)
         return on_platforms(found, years)
+
+    # ---- what is in a series
+
+    series_kinds = (*kinds, "books")  # it has no editions of books, but it does know which ones belong together
+    # What counts as one thing: works, not their editions, chapters or episodes. Novels are literary works there.
+    WORKS = {**KINDS, "books": ["Q7725634", "Q47461344", "Q8261", "Q571", "Q149537"]}
+    IN_SERIES = ("P179", "P8345")  # part of the series; many films only name their media franchise
+    TRIED = 4  # series of one name
+    MANY = 200  # things in one series that are asked for
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        # Several can go by the name, such as a series, the films made from it and the world they are set in.
+        for series, called in cls._named_series(name, things, kind)[: cls.TRIED]:
+            whole = cls._listed(series, called, kind)
+            if len(whole.members) > 1 and whole.tidy().matches(things):
+                return whole
+        return None
+
+    @classmethod
+    def _listed(cls, series: str, called: str, kind: str) -> WholeSeries:
+        works = "|".join(f"P31={q}" for q in cls.WORKS[kind])
+        ids = cls._find("", "|".join(f"{prop}={series}" for prop in cls.IN_SERIES), works, limit=cls.MANY)
+        found = {}
+        for start in range(0, len(ids), 50):
+            found |= cls._entities(ids[start : start + 50], "labels|claims")
+        makers = {q for entity in found.values() for q in cls._made_by(entity, kind)}
+        names = cls._names(makers)
+        members = [cls._member(entity, series, kind, names) for entity in found.values() if cls._label(entity)]
+        address = f"https://www.wikidata.org/wiki/{series}"
+        return WholeSeries(called, members, source=cls.key, source_id=series, source_url=address)
+
+    @classmethod
+    def _named_series(cls, name: str, things: list[Candidate], kind: str) -> list[tuple[str, str]]:
+        """The series of this name that the things may be in there, the likeliest first."""
+        found = {}
+        for thing in things:
+            if thing.source == cls.key:
+                ids = [thing.source_id.partition("@")[0]]
+            else:
+                ids = cls._find(thing.title, "|".join(f"P31={q}" for q in cls.WORKS[kind]), limit=5)
+            works = cls._entities(ids, "claims").values() if ids else ()
+            series = [q for prop in cls.IN_SERIES for work in works for q in cls._ids(work, prop)]
+            names = cls._names(set(series))
+            found |= {q: names[q] for q in series if plain_name(names.get(q, "")) == plain_name(name)}
+            if found:
+                break
+        return list(found.items())
+
+    @classmethod
+    def _names(cls, ids) -> dict[str, str]:
+        names, ids = {}, sorted(ids)
+        for start in range(0, len(ids), 50):
+            names |= {q: cls._label(e) for q, e in cls._entities(ids[start : start + 50], "labels").items()}
+        return names
+
+    @classmethod
+    def _made_by(cls, entity: dict, kind: str) -> list[str]:
+        """Who made it, by the first statement that says so."""
+        props = {"screen": ("P57",), "books": ("P50",), "videogames": ("P178",)}.get(kind, cls.GAME_MAKERS)
+        return next((ids for prop in props if (ids := cls._ids(entity, prop)[:6])), [])
+
+    @classmethod
+    def _member(cls, entity: dict, series: str, kind: str, names: dict) -> Member:
+        parts = (c for c in cls._claims(entity, "P179") if c["mainsnak"]["datavalue"]["value"].get("id") == series)
+        claim = next(parts, {})  # a franchise doesn't number what is in it
+        number = next(iter(claim.get("qualifiers", {}).get("P1545", [])), {})
+        came_out = cls._first_year(entity)
+        return Member(
+            cls._label(entity), entity["id"], str(number.get("datavalue", {}).get("value", "")),
+            maker=joined(names.get(q) for q in cls._made_by(entity, kind)), date=str(came_out or ""),
+            source_url=f"https://www.wikidata.org/wiki/{entity['id']}",
+        )  # fmt: skip
