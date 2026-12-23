@@ -1,9 +1,8 @@
 """Certificates from Let's Encrypt, or another service that speaks ACME.
 
 Whether a certificate is wanted is looked at when the container starts, when someone asks, and twice
-an hour. A lock in the data folder leaves the work to one worker process.
-The proof that the name leads here is a file that
-Let's Encrypt fetches over plain http, from port 80 of the name.
+an hour. A lock in the data folder leaves the work to one worker process. The proof that the name
+leads here is a file that Let's Encrypt fetches over plain http, from port 80 of the name.
 """
 
 import fcntl
