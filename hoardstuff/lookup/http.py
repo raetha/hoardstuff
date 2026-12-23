@@ -12,6 +12,8 @@ from hoardstuff import VERSION, siteconfig
 log = logging.getLogger(__name__)
 KEEP = 24 * 60 * 60
 MAX_BYTES = 5 * 1024 * 1024
+# MusicBrainz answers 503 when it is asked a moment too soon, or is busy with others.
+BUSY_WAITS = (1.5, 3)
 
 
 class SourceError(Exception):
@@ -32,33 +34,44 @@ def _wait_turn(name: str, seconds: int) -> None:
         time.sleep(0.1)
 
 
+def _ask(name: str, asked: str, headers: dict, last: bool) -> bytes | None:
+    """One request. None when the source is only busy, unless this was the *last* try."""
+    try:
+        with requests.get(
+            asked, headers={"User-Agent": user_agent(), **headers}, timeout=(5, 12), stream=True
+        ) as answer:
+            if answer.status_code == 404:
+                return b""
+            if answer.status_code == 503 and not last:
+                return None
+            if answer.status_code in (401, 403):
+                raise SourceError(f"{name} refused the request. Check its key in Settings.")
+            if answer.status_code == 429:
+                raise SourceError(f"{name} has had too many requests for now. Try again later.")
+            if answer.status_code != 200:
+                raise SourceError(f"{name} answered with an error ({answer.status_code}).")
+            body = answer.raw.read(MAX_BYTES + 1, decode_content=True)
+    except requests.RequestException as exc:
+        # Only the kind of failure: the address can hold a key.
+        log.warning("%s could not be reached: %s", name, type(exc).__name__)
+        raise SourceError(f"{name} could not be reached.") from exc
+    if len(body) > MAX_BYTES:
+        raise SourceError(f"{name} sent more than expected.")
+    return body
+
+
 def fetch(name: str, url: str, params: dict | None = None, headers: dict | None = None, pace: int = 0) -> bytes:
     """The body of an answer from *name*, or b"" when it has nothing at that address."""
     asked = requests.Request("GET", url, params=params).prepare().url
     key = "lookup:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}".encode()).hexdigest()
     if (kept := cache.get(key)) is not None:
         return kept
-    if pace:
-        _wait_turn(name, pace)
-    try:
-        with requests.get(
-            asked, headers={"User-Agent": user_agent(), **(headers or {})}, timeout=(5, 12), stream=True
-        ) as answer:
-            if answer.status_code == 404:
-                body = b""
-            elif answer.status_code in (401, 403):
-                raise SourceError(f"{name} refused the request. Check its key in Settings.")
-            elif answer.status_code == 429:
-                raise SourceError(f"{name} has had too many requests for now. Try again later.")
-            elif answer.status_code != 200:
-                raise SourceError(f"{name} answered with an error ({answer.status_code}).")
-            else:
-                body = answer.raw.read(MAX_BYTES + 1, decode_content=True)
-                if len(body) > MAX_BYTES:
-                    raise SourceError(f"{name} sent more than expected.")
-    except requests.RequestException as exc:
-        # Only the kind of failure: the address can hold a key.
-        log.warning("%s could not be reached: %s", name, type(exc).__name__)
-        raise SourceError(f"{name} could not be reached.") from exc
+    for wait in (*BUSY_WAITS, None):
+        if pace:
+            _wait_turn(name, pace)
+        body = _ask(name, asked, headers or {}, last=wait is None)
+        if body is not None:
+            break
+        time.sleep(wait)
     cache.set(key, body, KEEP)
     return body

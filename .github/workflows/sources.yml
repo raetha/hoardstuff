@@ -1,0 +1,35 @@
+name: Check lookup sources
+# Asks the real Open Library, MusicBrainz and others a few questions (scripts/check_sources.py),
+# weekly and when the lookup code changes. Not part of `CI passed`: a source that is down for an
+# hour says nothing about this code.
+
+on:
+  schedule:
+    - cron: "41 9 * * 2"
+  pull_request:
+    paths:
+      - hoardstuff/lookup/**
+      - hoardstuff/inventory/covers.py
+      - scripts/check_sources.py
+      - .github/workflows/sources.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - run: pip install -r requirements.txt
+
+      - name: Ask each source
+        run: python3 scripts/check_sources.py

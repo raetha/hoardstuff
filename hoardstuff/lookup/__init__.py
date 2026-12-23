@@ -56,17 +56,34 @@ def _by_title(kind: str, text: str, result: Result) -> list[Candidate]:
 
 FORMATS = (("4k|ultra hd|uhd", "4K Ultra HD"), ("blu-?ray", "Blu-ray"), ("dvd", "DVD"))
 SHOP_WORDS = (
-    r"\b(4k|ultra ?hd|uhd|blu-?ray|dvd|digital (copy|code|hd)|widescreen|full ?screen|board games?|"
-    r"(special|collector'?s|anniversary|limited|deluxe) edition|\d+[- ]discs?( set)?|new|sealed)\b"
+    r"\b(4k|ultra ?hd|uhd|blu-?ray|dvd|digital (copy|code|hd)|widescreen|full ?screen|"
+    r"(special|collector'?s|anniversary|limited|deluxe|\d+(st|nd|rd|th)) edition|\d+[- ]discs?( set)?|new|sealed)\b"
 )
+GAME_WORDS = r"\b((family|strategy|party|classic|cooperative|adult) )*(board|card|tabletop|dice) games?\b"
+GAME_TAIL = r"\b(for (ages|kids|adults|families|\d)|ages \d|\d+\s*(-|to)\s*\d+ players).*"
 
 
-def product_title(shop_title: str) -> str:
+def product_title(shop_title: str, kind: str = "") -> str:
     """The name of the work in a shop's title, such as "Heat (Blu-ray + Digital) [1995]"."""
     text = re.sub(r"[(\[{].*?[)\]}]", " ", shop_title)
+    if kind == "boardgames":
+        text = re.sub(GAME_TAIL, " ", text, flags=re.IGNORECASE)
+        text = re.sub(GAME_WORDS, " ", text, flags=re.IGNORECASE)
     text = re.sub(SHOP_WORDS, " ", text, flags=re.IGNORECASE)
-    text = re.sub(r"\s[-|/+,:]+(?=\s|$)|[-|/+,:]+\s*$", " ", text)
-    return re.sub(r"\s+", " ", text).strip() or shop_title
+    text = re.sub(r"\s*[-|/+,:]+(?=\s*$)|\s[-|/+,:]+(?=\s)", " ", text)
+    return re.sub(r"\s+", " ", text).strip(" -:,") or shop_title
+
+
+def _by_shop_title(kind: str, shop_title: str, result: Result) -> list[Candidate]:
+    """Looks for the whole name, then for less of it: shops add words the sources don't have."""
+    name = product_title(shop_title, kind)
+    shorter = re.split(r"\s*[:|]\s|\s-\s", name)[0]
+    for attempt in dict.fromkeys((name, shorter, " ".join(shorter.split()[:2]))):
+        if found := _by_title(kind, attempt, result):
+            return found
+        if result.problems:
+            break
+    return []
 
 
 def _product_format(shop_title: str) -> str:
@@ -79,8 +96,10 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     if not products or kind == "barcode":
         return products
     shop_title = products[0].title
-    found = _by_title(kind, product_title(shop_title), result)
+    found = _by_shop_title(kind, shop_title, result)
     if not found:
+        # Only a shop's name for it, so worth a look before it is saved.
+        products[0].exact = False
         return products
     result.product = shop_title
     for candidate in found:
