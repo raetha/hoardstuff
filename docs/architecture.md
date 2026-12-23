@@ -248,6 +248,20 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
 
+## Signing in elsewhere
+
+`hoardstuff/sso/` lets people in with an account at a service that speaks OpenID Connect. There is room for one of the household's own and for Google. Both are settings, like everything else about the server, so a container can fix them.
+
+- An `Identity` ties a person to the issuer and the service's fixed number for them, and is only made when that person agrees, signed in to their account here. An address or a username never opens an account: at many services people can change those, and some call every address checked.
+- The number is looked up by a hash with the issuer, since MariaDB would take `A1` and `a1` for the same one.
+- It is the authorization code flow with PKCE, a state and a nonce, kept in the session and good for one answer. The ID token is fetched from the service and still checked in full. Only signatures with a public key count: a service that signs with the client secret is refused, with a hint about Authentik's signing key.
+- A service's word doesn't replace the second step, unless whoever runs the server says that the service does one. Google's never does.
+- Coming from a service only counts as "signed in just now", for changing how one signs in, if the service says that the person proved it a moment ago (`auth_time`). Otherwise a browser left open would be enough. Someone with neither a password nor a passkey has nothing better, so for them it counts.
+- Going there is a link and not a form, because the page policy keeps forms on this site, and browsers hold redirects after a form to that too. It changes nothing by itself: linking asks first, with a form.
+- An address that the service has checked is confirmed for a new account without an email. For an existing account nothing changes.
+- What a service says about itself is kept for an hour, and that it is down for half a minute, so that it can't hold up every worker. Trips there are counted per address too.
+- No token is kept, so nothing here can use the person's account there.
+
 ## Email
 
 Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.

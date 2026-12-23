@@ -29,7 +29,7 @@ class Busy(ServiceError):
 
 def send(
     name: str, url: str, *, json: dict | None = None, form: dict | None = None, headers: dict | None = None,
-    params: dict | None = None, method: str = "",
+    params: dict | None = None, method: str = "", timeout: tuple[int, int] = (5, 35), verify: bool | str = True,
 ):  # fmt: skip
     """The status and the JSON of what a service answers. With *json* or *form* this is a POST, unless *method* says
     otherwise. Redirects aren't followed, so a key only ever goes to the address it is meant for."""
@@ -39,8 +39,8 @@ def send(
     method = method or ("GET" if json is None and form is None else "POST")
     try:
         with requests.request(
-            method, url, json=json, data=form, params=params, headers=sent, timeout=(5, 35), stream=True,
-            allow_redirects=False,
+            method, url, json=json, data=form, params=params, headers=sent, timeout=timeout, stream=True,
+            allow_redirects=False, verify=verify,
         ) as answer:  # fmt: skip
             if answer.status_code == 429:
                 wait = answer.headers.get("Retry-After", "")

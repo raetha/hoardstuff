@@ -34,6 +34,7 @@ Known work for later, most useful first within each group.
 
 ## For a public site
 
+- Single sign-on: end sessions here when the service says someone signed out or was blocked (back-channel logout), let a group there decide who runs the server, hide the password form, and more than one service of your own.
 - Authenticator keys encrypted with a key kept apart from the database.
 - Email: signing in to the mail server with OAuth, which Microsoft is moving to, and trying again when the mail server is away. Emails about loans, requests to borrow and invitations to a group (`addresses` and `mail.later` are ready for them).
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.

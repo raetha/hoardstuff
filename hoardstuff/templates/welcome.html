@@ -4,4 +4,5 @@
 <h1>Hello, {{ person }}</h1>
 <p>Choose a password. You sign in as “{{ person.username }}”.</p>
 <form method="post">{% csrf_token %}{% for field in form %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}<button class="btn go">Save and go in</button></form>
+{% include "_sso.html" with words="Without a password: use" %}
 {% endblock %}

@@ -24,6 +24,10 @@ Without a confirmed address, ask whoever runs the server. Under **People → Acc
 
 A new password never turns off two-step sign-in. It does sign you out everywhere else.
 
+## Sign in with another account
+
+If whoever runs the server has set it up, you can sign in with your account at Authentik, a service like it, or Google. Link it under **Your account → Sign in with another account**. [Sign in with Authentik and others](single-sign-on.md) has the details.
+
 ## Wrong passwords
 
 HoardStuff makes whoever guesses wait 15 minutes: after 10 wrong passwords for one name, or 40 for any names, from one address. After 100 for one name from anywhere, that person can only sign in from an address where they are signed in already, or with a passkey.

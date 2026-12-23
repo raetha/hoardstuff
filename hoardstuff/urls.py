@@ -19,6 +19,7 @@ from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
 from hoardstuff.siteconfig import views as siteconfig
+from hoardstuff.sso import views as sso
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
 from hoardstuff.wishes import views as wishes
@@ -143,6 +144,7 @@ urlpatterns = [
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/email/", mail.edit, name="mail"),
     path("settings/https/", https.edit, name="https"),
+    path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),
     path("account/email/", accounts.account_email, name="account_email"),
     path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
@@ -161,6 +163,11 @@ urlpatterns = [
     path("login/check/", accounts.login_check, name="login_check"),
     path("login/passkey/", accounts.passkey_use, name="passkey_use"),
     path("login/passkey/options/", accounts.passkey_options, name="passkey_options"),
+    path("login/with/<slug:service>/", sso.start, name="sso_start"),
+    path("login/with/<slug:service>/back/", sso.back, name="sso_back"),
+    path("login/new/", sso.new, name="sso_new"),
+    path("account/link/", sso.link, name="sso_link"),
+    path("account/link/<int:pk>/remove/", sso.unlink, name="sso_unlink"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("setup/", accounts.setup, name="setup"),
     path("signup/", accounts.signup, name="signup"),

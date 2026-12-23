@@ -166,6 +166,33 @@ OPTIONS = {
         # The names of the uploaded files.
         Option("light_logo", "Logo on light pages", kind="file", group="look"),
         Option("dark_logo", "Logo on dark pages", kind="file", group="look"),
+        Option("sso_name", "What people call it", "On the button: “Sign in with Authentik”.", "Authentik", group="sso"),
+        Option(
+            "sso_issuer",
+            "Its address for HoardStuff",
+            "It calls this the issuer. In Authentik it is “OpenID Configuration Issuer” on the provider's page, "
+            "such as https://auth.example.org/application/o/hoardstuff/.",
+            group="sso",
+        ),
+        Option("sso_client_id", "Client ID", group="sso"),
+        Option("sso_client_secret", "Client secret", kind="secret", group="sso"),
+        Option(
+            "sso_new_accounts",
+            "Let people who sign in there make an account here",
+            "Without this, you add people yourself, and they link their account there.",
+            kind="switch",
+            group="sso",
+        ),
+        Option(
+            "sso_both_steps",
+            "Leave the second step to it",
+            "People with two-step sign-in here then don't get asked for it when they come from there. "
+            "Turn this on only if it asks for a second step itself.",
+            kind="switch",
+            group="sso",
+        ),
+        Option("google_client_id", "Google client ID", group="google"),
+        Option("google_client_secret", "Google client secret", kind="secret", group="google"),
         Option(
             "url",
             "Address people open",
