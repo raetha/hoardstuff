@@ -536,6 +536,7 @@ def item(request, pk):
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
     private.withhold(request.user, thing)
+    from hoardstuff.files import views as files
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
@@ -555,6 +556,7 @@ def item(request, pk):
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
         "can_add": thing.collection.role in ADDS,
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
+        **files.shown(request.user, thing, can_edit=can_edit),
     }  # fmt: skip
     return render(
         request, "item.html", context | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)

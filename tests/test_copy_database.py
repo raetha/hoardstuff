@@ -8,12 +8,15 @@ import pytest
 from django.apps import apps
 from django.conf import settings
 from django.core import serializers
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
 from django.db import connection, connections, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
 
 from hoardstuff import env
 from hoardstuff.accounts.models import User
+from hoardstuff.files import keeping
+from hoardstuff.files.models import StoredFile
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -51,6 +54,7 @@ def moved(tmp_path):
                 collection=shelf, title=f"Thing {n} 🫖", price=Decimal("12.50"), added_by=robin,
                 data={"subjects": ["Tea"], "pages": 3}, place=places.from_text("Home > Study", family),
             )  # fmt: skip
+    keeping.add(Item.objects.first(), SimpleUploadedFile("a.pdf", b"%PDF-1.7"), by=robin, what="receipt")
     models = apps.get_models()
     text = serializers.serialize("json", [thing for model in models for thing in model._base_manager.all()])
 
@@ -80,6 +84,15 @@ def test_everything_moves_as_it_was(moved, client):
     robin = User.objects.get()
     assert Item.objects.create(collection=Collection.objects.first(), title="New", added_by=robin).pk > 6
     assert client.get("/").status_code == 200
+
+
+def test_files_that_did_not_come_along_are_told(moved, capsys):
+    call_command("copy_database")
+    assert "1 of the files" not in capsys.readouterr().out
+    keeping.remove(StoredFile.objects.get().name)
+    call_command("flush", interactive=False, verbosity=0)
+    call_command("copy_database")
+    assert "1 of the files" in capsys.readouterr().out
 
 
 def test_it_never_writes_over_a_server_in_use(moved):

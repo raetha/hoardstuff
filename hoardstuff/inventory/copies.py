@@ -183,6 +183,8 @@ def set_apart(item, *, by) -> Item | None:
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
     if item.copies < 2:
         return None
+    from hoardstuff.files import keeping as files
+
     apart = Item(collection=item.collection, added_by=by)
     kept = {"id", "collection", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
     for field in Item._meta.concrete_fields:
@@ -195,6 +197,7 @@ def set_apart(item, *, by) -> Item | None:
     item.save()
     apart.save()
     copy_cover(apart, item)
+    files.copy_all(apart, item)  # the receipt was for all of them
     return apart
 
 

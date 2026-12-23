@@ -4,6 +4,7 @@ from django.urls import path
 from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
+from hoardstuff.files import views as files
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
 from hoardstuff.importing import views as importing
@@ -53,6 +54,9 @@ urlpatterns = [
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
+    path("items/<int:pk>/files/", files.add, name="file_add"),
+    path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
+    path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),

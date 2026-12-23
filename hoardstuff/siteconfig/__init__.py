@@ -43,6 +43,13 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "files_mb",
+            "Room for each person's files, in MB",
+            "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
+            "With 0, nobody can add any.",
+            "1000",
+        ),
+        Option(
             "tmdb_key",
             "TMDB key",
             "Posters, cast and running times for films and TV. Free for personal use. "

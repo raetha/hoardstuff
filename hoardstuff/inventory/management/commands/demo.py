@@ -1,11 +1,15 @@
 """Fills an empty server with two sample people and their collections, to look around in."""
 
+import io
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff.accounts.models import User
+from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -172,6 +176,12 @@ Lion Knights' Castle|18|4514|In pieces
 Tree House|16|3036|Sealed
 """
 
+# what | file name | whether the others see it | text
+PAPERS = [
+    ("rules", "House rules.pdf", True, "HOUSE RULES\n\nThe youngest starts.\nWhoever wins puts it away."),
+    ("receipt", "Game Haven.pdf", False, "GAME HAVEN\n\nTicket to Ride   38.50\nCard sleeves   4.00\n\nTotal   42.50"),
+]
+
 
 def rows(block: str) -> list[list[str]]:
     return [line.split("|") for line in block.strip().splitlines()]
@@ -261,6 +271,9 @@ class Command(BaseCommand):
         for title, age, pieces, state in rows(KITS):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
 
+        for what, name, shared, text in PAPERS:
+            self._paper(alex, "Ticket to Ride", what, name, text=text, shared=shared)
+
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
             alex, "Rainy Sunday",
@@ -273,6 +286,13 @@ class Command(BaseCommand):
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
         reading.memberships.create(group=family)
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _paper(self, person, title, what, name, *, text, shared):
+        page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()
+        ImageDraw.Draw(page).text((70, 80), text, "black", ImageFont.load_default(30), spacing=14)
+        page.save(out, "PDF")
+        item = Item.objects.get(title=title)
+        keeping.add(item, SimpleUploadedFile(name, out.getvalue()), by=person, what=what, shared=shared)
 
     def _list(self, person, name, titles):
         made = Lists(person).named(name)

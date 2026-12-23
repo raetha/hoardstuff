@@ -44,7 +44,8 @@ def export_file(request):
     form = FORMATS.get(request.GET.get("format", ""))
     if len(shelves) != len(asked) or not form:
         raise Http404
-    made = Export(request.user, shelves, pictures="pictures" in request.GET, mine=mine)
+    beside = {name: name in request.GET for name in ("pictures", "papers")}
+    made = Export(request.user, shelves, **beside, mine=mine)
     what = (slugify(shelves[0].name) or "collection") if len(shelves) == 1 else "collections"
     what = f"my-things-{what}" if mine and len(shelves) == 1 else "my-things" if mine else what
     name = f"hoardstuff-{what}-{timezone.localdate():%Y-%m-%d}"
@@ -55,7 +56,7 @@ def export_file(request):
             "There are no books in that." if shelves and form is FORMATS["goodreads"] else "Nothing in there is yours.",
         )
         return redirect(back)
-    if made.pictures or len(written) > 1:
+    if made.pictures or made.papers or len(written) > 1:
         response = StreamingHttpResponse(zipped(written, made.files), content_type="application/zip")
         file = f"{name}.zip"
     else:
