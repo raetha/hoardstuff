@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoardStuff: shelves for everything your household collects</title>
+<meta name="description" content="A self-hosted web app for a household's books, films, music, board games and anything else you collect. Scan things in, share them, and see them on a shelf.">
+<meta property="og:title" content="HoardStuff">
+<meta property="og:description" content="Self-hosted shelves for everything your household collects.">
+<meta property="og:image" content="{{ site }}images/home.png">
+<link rel="canonical" href="{{ url }}">
+<link rel="icon" href="demo/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="demo/static/app.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="./" aria-current="page">{% include "_logo.html" %}HoardStuff</a>
+  <nav aria-label="Main"><a href="guide/">Guide</a><a href="demo/">Demo</a><a href="{{ repo }}">GitHub</a></nav>
+</header>
+<main>
+<section class="hero wall">
+  <div>
+    <h1>Shelves for everything your household collects</h1>
+    <p>Books, films, music, board games, and whatever else you hoard. HoardStuff runs on your own server, and your collections stay there.</p>
+    <div class="row"><a class="btn go" href="demo/">Look around the demo</a><a class="btn" href="guide/install.html">Run your own</a></div>
+  </div>
+  <div class="shelf">{{ spines|safe }}</div>
+</section>
+<section class="wrap features prose">{{ features|safe }}</section>
+<section class="run"><div class="wrap prose"><h2>Run it</h2>{{ run|safe }}</div></section>
+<section class="wrap"><h2>The guide</h2>
+  <div class="contents">{% for part in menu %}<div><h3>{{ part.name }}</h3><ul>{% for p in part.pages %}<li><a href="guide/{{ p.file }}">{{ p.title }}</a></li>{% endfor %}</ul></div>{% endfor %}</div>
+</section>
+</main>
+<footer>HoardStuff is open source, under the <a href="{{ repo }}/blob/main/LICENSE">MIT licence</a>. The titles on these shelves are sample data.</footer>
+</body>
+</html>
