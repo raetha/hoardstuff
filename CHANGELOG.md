@@ -19,6 +19,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.
 - **Where it is:** keep your own places, such as a house, a room, a shelf or a box, as deep as you like. Put one thing or a whole collection in a place, see what is in it, search and filter by it, and move a bookcase with everything on it. Only you or your family see places, never friends you share a collection with, or a public page.
 - **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
+- **Ebooks and audiobooks** stand with your other books, with the file or app they are in, who reads them and how long they are. A book you own in several editions or formats shows them all in one place, whichever of your collections they are in.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek and Google Books can belong to one person, a family or the whole server.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.

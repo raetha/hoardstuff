@@ -38,6 +38,16 @@ Choose **Fill one in by hand**. Only the title is required. Things of a type you
 
 You can add your own picture, up to 12 MB, here or later on the thing's own page.
 
-## Different editions
+## Different editions and formats
 
-Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Each one's page lists the other editions you can see. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.
+Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.
+
+**Add another edition or format** on a thing's page starts a new one with the title, author and series filled in. Each thing's page lists its other editions, also those in other collections you can see.
+
+HoardStuff knows two things are the same work by their title and first author, artist or maker. When that isn't enough, such as for a translation, open **Editions that don't match up** and put the two together. The same place takes apart two that only share a name.
+
+## Ebooks and audiobooks
+
+They go in with your other books, with **Ebook** or **Audiobook** as the format. That way one search and one page show every way you own a book. An ebook has room for the kind of file or the app it is in, such as EPUB or Kindle. An audiobook also has who reads it and how long it is.
+
+To look at only your ebooks, choose the format at the top of the collection. If you would rather have them on a shelf of their own, make another collection of books for them: editions still find each other.

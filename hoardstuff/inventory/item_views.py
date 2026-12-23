@@ -10,7 +10,7 @@ from hoardstuff import lookup
 from . import covers, details
 from .forms import PictureForm
 from .refresh import refresh
-from .views import _open_to_change
+from .views import _open_item, _open_to_change
 
 
 def own_values(item) -> list[dict]:
@@ -89,6 +89,28 @@ def item_refresh(request, pk):
         messages.error(request, str(exc))
     else:
         messages.success(request, f"Updated from {name}." if changed else f"{name} has nothing new.")
+    return redirect("item", pk)
+
+
+@require_POST
+def item_same(request, pk):
+    """Says that a thing is another edition of something, or that it isn't what it was taken for."""
+    thing = _open_to_change(request.user, pk)
+    other = request.POST.get("other", "")
+    if "apart" in request.POST:
+        thing.same_as = f"apart|{thing.pk}"
+        messages.success(request, "It stands on its own now.")
+    else:
+        same = _open_item(request.user, int(other) if other.isdecimal() else 0)
+        if same.collection.type_id != thing.collection.type_id or not same.work_key:
+            raise Http404
+        thing.same_as = same.work_key
+        if same.can_change(request.user) and not same.same_as:
+            # So that they stay together when the other one's title changes.
+            same.same_as = same.work_key
+            same.save()
+        messages.success(request, f"Now an edition of {same.title}.")
+    thing.save()
     return redirect("item", pk)
 
 
