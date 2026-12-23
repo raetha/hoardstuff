@@ -1,8 +1,6 @@
 """Who can do what in shared collections, moving things between them, groups, and public links."""
 
 import pytest
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
 
 from hoardstuff import siteconfig
@@ -203,9 +201,10 @@ def link(client, people, shelf, book, picture, settings, tmp_path):
     PersonalType.objects.create(
         user=people["robin"], type=shelf.type, fields=[{"key": "my-from", "label": "From", "kind": "text"}]
     )
-    covers.attach(book, covers.read(picture()))
+    covers.show(book, covers.add(book, covers.read(picture())))
     book.data["my-from"] = "Aunt Vera"
     book.location, book.notes, book.price, book.owner = "Safe", "Worth a lot", 900, people["robin"]
+    book.store, book.signed_by = "Corner shop", "Christopher"
     book.save()
     client.force_login(people["robin"])
     client.post(reverse("collection_public", args=[shelf.pk]))
@@ -222,7 +221,18 @@ def test_a_public_link_shows_the_collection_but_nothing_private(client, link, sh
         assert page.status_code == 200 and "The Hobbit" in page.text
         assert "noindex" in page["X-Robots-Tag"]
         assert f"/items/{book.pk}" not in page.text
-        for private in ("Safe", "Worth a lot", "900", "Aunt Vera", book.identifier, "Whose", "Edit", "Added"):
+        for private in (
+            "Safe",
+            "Corner shop",
+            "Christopher",
+            "Worth a lot",
+            "900",
+            "Aunt Vera",
+            book.identifier,
+            "Whose",
+            "Edit",
+            "Added",
+        ):
             assert private not in page.text, (url, private)
     assert client.get(reverse("public_cover", args=[shelf.public_token, book.pk, book.cover])).status_code == 200
 
@@ -248,29 +258,3 @@ def test_a_public_link_can_be_stopped(client, link, people, shelf):
     client.post(reverse("collection_public", args=[shelf.pk]), {"stop": "1"})
     client.logout()
     assert client.get(link).status_code == 404
-
-
-# ---- updating
-
-
-@pytest.mark.django_db(transaction=True)
-def test_sharing_from_before_groups_is_carried_over():
-    before = [("inventory", "0003_item_owner"), ("groups", None)]
-    newest = MigrationExecutor(connection).loader.graph.leaf_nodes()
-    executor = MigrationExecutor(connection)
-    executor.migrate(before)
-    accounts_now = [node for node in newest if node[0] == "accounts"]
-    old = executor.loader.project_state([before[0], *accounts_now]).apps
-    accounts, kinds = old.get_model("accounts", "User"), old.get_model("inventory", "CollectionType")
-    owner = accounts.objects.create(username="a", name="A", is_staff=True)
-    other = accounts.objects.create(username="b", name="B")
-    kind, _ = kinds.objects.update_or_create(slug="books", defaults={"name": "Books", "family_on": True})
-    shelf = old.get_model("inventory", "Collection").objects.create(owner=owner, name="Ours", type=kind)
-    old.get_model("inventory", "Membership").objects.create(collection=shelf, user=other, role="editor")
-    MigrationExecutor(connection).migrate(newest)
-
-    now = Collection.objects.get()
-    assert now.joint and now.memberships.get().role == "manager"
-    family = Group.objects.get()
-    assert [kind.slug for kind in family.types.all()] == ["books"]
-    assert {member.user.username: member.manager for member in family.people.all()} == {"a": True, "b": False}

@@ -16,6 +16,7 @@
     {% elif group.managed and user.is_staff %}<p>Everyone with an account is in it. <a href="{% url 'people' %}">Add an account</a> for someone new.</p>{% endif %}
   </fieldset>
   {% if group.managed %}
+  {% if group.is_family %}<p style="margin-top:20px"><a href="{% url 'keys' %}">Lookup keys for {{ group }}</a></p>{% endif %}
   <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>The group</legend>{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">Save</button></fieldset></form>
   <form method="post" action="{% url 'group_delete' group.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">Delete this group</span></summary><p style="margin-top:14px">Collections shared with it stop being shared with it. Nothing in them is deleted.</p><button class="btn bad">Yes, delete it</button></details></form>
   {% endif %}
