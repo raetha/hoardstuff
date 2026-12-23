@@ -13,8 +13,8 @@ A collection keeps the type it started with. If what you collect isn't in the li
 Every collection can be seen in these views, and HoardStuff remembers the one you used last:
 
 - **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline.
-- **Covers** shows pictures. A thing without one gets a drawn cover.
-- **List** is a table, with where each thing is, if you keep [places](places.md).
+- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover.
+- **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, players and playing time for board games, platform and what you have for video games. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, or a run of Discworld books. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own.
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 

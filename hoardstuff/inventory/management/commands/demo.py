@@ -251,9 +251,10 @@ class Command(BaseCommand):
             slug="building-kits", name="Building kits", noun="kit", maker_label="Brand", shape="box",
             lookup="none", created_by=alex,
             fields=[
-                {"key": "state", "label": "State", "kind": "choice", "options": ["Sealed", "Built", "In pieces"]},
-                {"key": "pieces", "label": "Pieces", "kind": "number"},
-                {"key": "min_age", "label": "Age from", "kind": "number"},
+                {"key": "state", "label": "State", "kind": "choice", "options": ["Sealed", "Built", "In pieces"],
+                 "column": True},
+                {"key": "pieces", "label": "Pieces", "kind": "number", "column": True},
+                {"key": "min_age", "label": "Age from", "kind": "number", "column": True},
             ],
         )  # fmt: skip
         attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")

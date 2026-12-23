@@ -4,5 +4,6 @@
   <label class="f"><span class="label">Kind</span><select name="field_kind">{% for value, label in kinds %}<option value="{{ value }}"{% if value == row.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
   <label class="f opts"><span class="label">Choices, separated by commas</span><input name="field_options" value="{{ row.options }}" placeholder="Sealed, Built, In pieces"></label>
   <label class="f"><span class="label">Who sees it</span><select name="field_private"><option value="">Everyone</option><option value="1"{% if row.private %} selected{% endif %}>Owner, managers</option></select></label>
+  <label class="f in-list"><span class="label">List view</span><select name="field_column"><option value="1">Shown</option><option value=""{% if row and not row.column %} selected{% endif %}>Left out</option></select></label>
   <button type="button" class="btn" data-remove>Remove</button>
 </div>

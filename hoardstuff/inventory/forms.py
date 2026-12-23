@@ -333,11 +333,11 @@ class FieldRows:
         """The rows to show: what was typed, or what is saved."""
         if not self.is_bound:
             return [{**f, "options": ", ".join(f.get("options", []))} for f in self.instance.fields]
-        parts = ("key", "label", "kind", "options", "private")
+        parts = ("key", "label", "kind", "options", "private", "column")
         posted = zip_longest(*(self.data.getlist(f"field_{part}") for part in parts), fillvalue="")
         return [
-            {"key": k, "label": lb, "kind": kd, "options": o, "private": p == "1"}
-            for k, lb, kd, o, p in posted
+            {"key": k, "label": lb, "kind": kd, "options": o, "private": p == "1", "column": c == "1"}
+            for k, lb, kd, o, p, c in posted
             if lb.strip()
         ]
 
@@ -364,6 +364,8 @@ class FieldRows:
                 field["options"] = options
             if row["private"]:
                 field["private"] = True
+            if row["column"] and row["kind"] != "long":
+                field["column"] = True
             fields.append(field)
         if len(fields) > self.MOST:
             self.add_error(None, f"You can add up to {self.MOST} fields.")

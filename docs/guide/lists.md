@@ -15,7 +15,7 @@ Your lists are yours alone. You can put a thing in one even if you can only look
 
 ## Look at them
 
-**Lists**, at the top of every page, shows each one as a shelf, your favorites first. Open one to see it as spines, covers or a table, and to search, sort or show one type. **More filters** opens the full search for just that list, and in any search you can narrow by **Your lists**.
+**Lists**, at the top of every page, shows each one as a shelf, your favorites first. Open one to see it as spines, covers or a table, and to search, sort or show one type. With one type, the table has the same columns as a collection of that type. **More filters** opens the full search for just that list, and in any search you can narrow by **Your lists**.
 
 ## Share a list
 

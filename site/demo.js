@@ -50,6 +50,25 @@
     for (const [name, value] of asked) if (form.elements[name]) form.elements[name].value = value;
     if (asked.size) show();
     form.addEventListener("submit", show);
+    // The headings of the table sort it, like the choice in the form.
+    const headings = [...document.querySelectorAll("th [data-sort]")];
+    const mark = () => {
+      for (const { dataset, parentElement } of headings) {
+        if (dataset.sort === form.elements.sort.value) parentElement.setAttribute("aria-sort", "ascending");
+        else parentElement.removeAttribute("aria-sort");
+      }
+    };
+    mark();
+    form.addEventListener("submit", mark);
+    for (const heading of headings) {
+      heading.removeAttribute("data-off");
+      heading.addEventListener("click", (event) => {
+        event.preventDefault();
+        form.elements.sort.value = heading.dataset.sort;
+        show();
+        mark();
+      });
+    }
   }
 
   // The search page: the same rules as inventory/facets.py, over the things build_site.py wrote down.

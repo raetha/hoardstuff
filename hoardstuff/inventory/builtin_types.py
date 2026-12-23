@@ -1,7 +1,8 @@
 """The collection types every server starts with. Copied into the database after each migration.
 
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
-the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself."""
+the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
+The List view shows those with `column`: see columns.py."""
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
 
@@ -37,14 +38,14 @@ BUILTIN_TYPES = [
         "lookup": "books",
         "signable": True,
         "fields": [
-            choice("format", "Format", ["Hardcover", "Paperback", "Ebook", "Audiobook"], filter=True),
+            choice("format", "Format", ["Hardcover", "Paperback", "Ebook", "Audiobook"], filter=True, column=True),
             text("edition", "Edition"),
             text("file", "File or app", only=["Ebook", "Audiobook"], hint="Such as EPUB, Kindle or Audible."),
             text("narrator", "Read by", only=["Audiobook"]),
             number("length", "Length", unit="min", only=["Audiobook"]),
-            text("publisher", "Publisher"),
+            text("publisher", "Publisher", column=True),
             text("published", "Published"),
-            number("pages", "Pages"),
+            number("pages", "Pages", column=True),
             text("language", "Language"),
             several("subjects", "Subjects", work=True),
             long("summary", "Summary", work=True),
@@ -59,11 +60,11 @@ BUILTIN_TYPES = [
         "lookup": "screen",
         "signable": True,
         "fields": [
-            choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True),
+            choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True, column=True),
             text("edition", "Edition"),
-            number("runtime", "Running time", unit="min"),
+            number("runtime", "Running time", unit="min", column=True),
             several("cast", "Cast", work=True),
-            several("genre", "Genre", work=True),
+            several("genre", "Genre", work=True, column=True),
             text("studio", "Studio"),
             text("certificate", "Certificate"),
             text("region", "Region"),
@@ -80,12 +81,12 @@ BUILTIN_TYPES = [
         "lookup": "music",
         "signable": True,
         "fields": [
-            choice("format", "Format", ["CD", "LP", '7" single', "Cassette", "Digital"], filter=True),
+            choice("format", "Format", ["CD", "LP", '7" single', "Cassette", "Digital"], filter=True, column=True),
             text("edition", "Edition"),
-            text("label", "Label"),
+            text("label", "Label", column=True),
             text("catalogue_number", "Catalogue number"),
             text("country", "Country"),
-            several("genre", "Genre", work=True),
+            several("genre", "Genre", work=True, column=True),
             number("discs", "Discs"),
             long("tracks", "Tracks"),
         ],
@@ -99,13 +100,13 @@ BUILTIN_TYPES = [
         "lookup": "boardgames",
         "signable": True,
         "fields": [
-            choice("format", "Kind", ["Base game", "Expansion", "Accessory"], filter=True),
+            choice("format", "Kind", ["Base game", "Expansion", "Accessory"], filter=True, column=True),
             text("edition", "Edition"),
-            number("min_players", "Fewest players"),
+            number("min_players", "Fewest players", column="Players", upto="max_players"),
             number("max_players", "Most players"),
-            number("minutes", "Playing time", unit="min"),
-            number("min_age", "Age from", unit="years"),
-            text("complexity", "Complexity (1 to 5)"),
+            number("minutes", "Playing time", unit="min", column=True),
+            number("min_age", "Age from", unit="years", column=True),
+            text("complexity", "Complexity (1 to 5)", column="Complexity"),
             text("publisher", "Publisher"),
             several("mechanics", "Mechanics", work=True),
             long("summary", "Summary", work=True),
@@ -120,13 +121,13 @@ BUILTIN_TYPES = [
         "lookup": "videogames",
         "signable": True,
         "fields": [
-            choice("platform", "Platform", PLATFORMS, filter=True),
-            choice("format", "Format", ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"]),
-            choice("complete", "What you have", ["Sealed", "Complete", "Box, no manual", "Game only"]),
+            choice("platform", "Platform", PLATFORMS, filter=True, column=True),
+            choice("format", "Format", ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"], column=True),
+            choice("complete", "What you have", ["Sealed", "Complete", "Box, no manual", "Game only"], column=True),
             text("edition", "Edition"),
             text("publisher", "Publisher"),
             text("region", "Region"),
-            several("genre", "Genre", work=True),
+            several("genre", "Genre", work=True, column=True),
             several("modes", "Ways to play", work=True),
             number("max_players", "Most players"),
             text("age_rating", "Age rating"),

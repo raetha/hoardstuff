@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, copies, covers, details, identifiers, looks, private
+from . import collecting, columns, copies, covers, details, identifiers, looks, private
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -189,6 +189,12 @@ def _collection_page(request, shelf):
         places.tell(*page)
     if view == "editions" and not shelf.public:
         copies.tell_whose(request.user, *page)
+    table = {}
+    if view == "list":
+        if not shelf.public:
+            private.withhold(request.user, *page)
+        fixed = "" if series else sort
+        table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -202,7 +208,7 @@ def _collection_page(request, shelf):
             "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose, "where": where, "used": used,
-            "people": people if len(people) > 1 else [],
+            "people": people if len(people) > 1 else [], **table,
         },
     )  # fmt: skip
 

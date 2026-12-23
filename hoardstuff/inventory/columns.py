@@ -1,0 +1,81 @@
+"""The List view: a table with the details that say the most about each type of thing.
+
+A type says which of its fields those are, with `column` on the field: True, or a heading that is shorter than its
+label. One with `upto` shows a span, from its own value to that of the field it names. People choose it for the
+fields they add. A column that no thing on the page has a value for is left out."""
+
+from dataclasses import dataclass
+from urllib.parse import urlencode
+
+SEVERAL = 3  # values of a list to show, such as genres
+
+
+@dataclass(frozen=True)
+class Column:
+    key: str
+    label: str
+    number: bool = False
+    named: bool = False  # its values say little without the heading, which a phone has no room for
+
+
+@dataclass(frozen=True)
+class Cell:
+    column: Column
+    text: str
+
+
+SERIES = Column("series", "Series")
+
+
+def _columns(shelf) -> dict[Column, dict]:
+    """What the List view shows of the things in this collection, with the field each column reads."""
+    found = {}
+    for field in shelf.fields:
+        if not (heading := field.get("column")) or field["kind"] == "long":
+            continue
+        number, short = field["kind"] == "number", isinstance(heading, str)
+        label = heading if short else field["label"]
+        found[Column(field["key"], label, number, number or short or field["kind"] == "date")] = field
+    return found
+
+
+def _text(item, field: dict) -> str:
+    value = item.data.get(field["key"])
+    most = item.data.get(field["upto"]) if "upto" in field else None
+    if isinstance(value, list):
+        return ", ".join(value[:SEVERAL]) + (", …" if len(value) > SEVERAL else "")
+    if value in (None, ""):
+        return f"Up to {most}" if most else ""
+    if most and most != value:
+        value = f"{value}–{most}"
+    return f"{value} {field.get('unit', '')}".strip()
+
+
+def fill(items) -> list[Column]:
+    """Gives each thing its `cells`, and returns the columns they are in.
+
+    It only reads fields that the thing's collection has for whoever looks, so what a public page leaves out stays
+    out. Call private.withhold() first where some of it isn't for everyone who can open the collection."""
+    shelves = {item.collection.pk: _columns(item.collection) for item in items}
+    texts = []
+    for item in items:
+        found = {column: _text(item, field) for column, field in shelves[item.collection.pk].items()}
+        texts.append(found | {SERIES: f"{item.series} {item.series_number}".strip() if item.series else ""})
+    # In the order of their type, with what people added after that.
+    every = dict.fromkeys(column for columns in shelves.values() for column in columns) | {SERIES: None}
+    used = [column for column in every if any(found.get(column) for found in texts)]
+    for item, found in zip(items, texts, strict=True):
+        item.cells = [Cell(column, found.get(column, "")) for column in used]
+    return used
+
+
+def headings(request, maker: str, sort: str) -> list[dict]:
+    """The columns that everything has. Each sorts by itself, with an empty *sort* when the order is fixed."""
+    kept = [(key, value) for key, value in request.GET.items() if key not in ("sort", "view", "page")]
+    return [
+        {
+            "sort": key, "label": label, "number": key == "year", "on": key == sort,
+            "href": f"?{urlencode([*kept, ('sort', key), ('view', 'list')])}" if sort else "",
+        }
+        for key, label in (("title", "Title"), ("maker", maker or "Made by"), ("year", "Year"))
+    ]  # fmt: skip
