@@ -3,6 +3,7 @@
 What the list said stays: details.save() marked it as the person's own word."""
 
 import logging
+import re
 import time
 from datetime import timedelta
 
@@ -42,10 +43,8 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
         found = lookup.find(kind, item.identifier, shops=False)
         if found.certain:
             return lookup.enrich(found.candidates[0]), True
-    else:
-        found = lookup.find(kind, item.title)
-    if not found.candidates and kind in ("books", "music"):
-        found = lookup.find(kind, f"{item.title} {item.maker.partition(',')[0]}".strip())
+    maker = re.split(r"[,;]", item.maker)[0] if kind in ("books", "music") else ""
+    found = lookup.find(kind, lookup.Words(title=item.title, maker=maker))
     if found.problems and not found.candidates:
         raise lookup.SourceError(found.problems[0])
     match = next((one for one in found.candidates if _same_work(item, one)), None)

@@ -63,6 +63,9 @@
     }).catch(() => say("The search didn't load. Reload to try again."));
   }
 
+  const noLookups =
+    "Lookups ask Open Library, MusicBrainz and others through your own server, so they don't work in this demo.";
+
   // Before app.js sees them.
   document.addEventListener("submit", (event) => {
     if (event.target.matches("form.find")) return;
@@ -70,8 +73,14 @@
     if (event.target === form) return;
     event.stopImmediatePropagation();
     say(event.target.id === "finder"
-      ? "Lookups ask Open Library, MusicBrainz and others through your own server, so they don't work in this demo."
+      ? noLookups
       : "Nothing is saved in this demo. This works once you run your own.");
+  }, true);
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#open-camera")) return;
+    // Before scan.js asks for the camera.
+    event.stopImmediatePropagation();
+    say(noLookups);
   }, true);
   document.addEventListener("click", (event) => {
     if (!event.target.closest("[data-off]")) return;

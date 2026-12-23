@@ -12,6 +12,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself, filled in by hand with the fields you choose. You can add your own fields to the built-in types too.
 - **Only what you collect:** turn types on or off for yourself, or on for your whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
+- **Scan with your phone:** open the camera on the page where you add things and hold a barcode in front of it. Without https, where browsers don't allow that, take a photo of the barcode instead.
+- **Search by what you know:** a title, author, artist, director, actor, designer, publisher, label or year, with as many pages of results as there are. For a book, pick the edition you have. A barcode that nobody knows is kept when you then find the thing by name.
 - **Bring in a list:** from Goodreads, StoryGraph, DVD Profiler, BoardGameGeek, Discogs, your EPUB files or any spreadsheet. You see what is in it first, pick which lists to add, and nothing is added twice. Covers and missing details are looked up afterwards.
 - **You and this book:** keep how far you are, when you read it, your rating and your review. Each person has their own, and nobody else sees it. Films and board games have it too.
 - **Link your Hardcover account:** how far you are in a book, when you read it and your ratings stay the same here and there. It never adds a book you don't own unless you ask for that.
@@ -29,6 +31,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
+- **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
 - **A locked-down image:** it holds Python and HoardStuff and no shell or installers, runs as an ordinary user without special rights, and with the example Compose file can write only to its data folder. Each month it is rebuilt with current security fixes, tested, and published again.
