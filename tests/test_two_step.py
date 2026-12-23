@@ -257,7 +257,7 @@ def test_an_old_session_has_to_confirm_before_changing_anything(client, people, 
         ("passkey_remove", [passkey.pk]), ("recovery_codes", []),
     ]  # fmt: skip
     for name, args in protected:
-        assert client.post(reverse(name, args=args)).url == reverse("confirm") + "?next=/account/"
+        assert client.post(reverse(name, args=args)).url == reverse("confirm")
     assert "isn&#x27;t right" in client.post(reverse("confirm"), {"password": "wrong"}).text
     client.post(reverse("confirm"), {"password": "a-long-secret"})
     assert client.get(reverse("authenticator")).status_code == 200
@@ -268,11 +268,9 @@ def test_an_old_session_has_to_confirm_before_changing_other_people(client, peop
     later = time.time() + two_step.CONFIRMED_FOR + 1
     monkeypatch.setattr(two_step.time, "time", lambda: later)
     act = reverse("person_action", args=[people["robin"].pk])
-    assert client.post(act, {"action": "admin"}).url == reverse("confirm") + "?next=/people/"
+    assert client.post(act, {"action": "admin"}).url == reverse("confirm")
     assert not User.objects.get(username="robin").is_staff
-    elsewhere = {"password": "a-long-secret", "next": "https://evil.example/"}
-    assert client.post(reverse("confirm"), elsewhere).url == reverse("account")
-    assert client.post(reverse("confirm"), {**elsewhere, "next": "/people/"}).url == "/people/"
+    assert client.post(reverse("confirm"), {"password": "a-long-secret"}).url == reverse("people")
     client.post(act, {"action": "admin"})
     assert User.objects.get(username="robin").is_staff
 

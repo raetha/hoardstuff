@@ -91,10 +91,21 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
+- The first account needs a code from the container's log (`access.setup_code`), because addresses with a new certificate are found and tried within minutes. It comes from the secret key, so every worker has the same one and nothing has to be stored.
+- Wrong passwords are counted three ways (`accounts/guesses.py`): for a name from one address, for any name from one address, and for a name from anywhere. The last can't lock someone out where they are signed in already. An IPv6 address counts as its /64 network. While a proxy isn't trusted yet, everyone has its address, so the second count is left out then. The counts have a cache of their own, which lookups can't push them out of.
 - Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
-- Changing how you sign in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Changing how you or someone else signs in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
+## What strangers can use up
+
+A home server has little to spare, so what someone without an account can take is limited.
+
+- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `https/worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Many machines together can still fill the threads. That is a proxy's work.
+- `BodyLimitMiddleware` refuses more than 1 MB from someone who isn't signed in. Django puts uploads in `/tmp` before a view asks who sent them, and there that is memory. The Compose files also give `/tmp` a size.
+- A search looks for 30 words at most, since a public collection can be searched by anyone and SQLite refuses thousands of conditions.
+- Pictures are fetched only over https, on its usual port, from public addresses. The name could lead elsewhere a moment later, but then its certificate doesn't fit.
 
 ## HTTPS and proxies
 

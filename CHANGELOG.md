@@ -40,6 +40,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
+- **Made for the open internet:** the first account needs a code from the container's log, guessing passwords is stopped even from many addresses, and strangers can't tie the server up with huge or half-sent requests.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.

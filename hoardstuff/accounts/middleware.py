@@ -1,15 +1,11 @@
-import logging
-
 from django.conf import settings
 from django.contrib.auth import logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from . import access, devices
+from . import devices
 from .models import User
-
-log = logging.getLogger("hoardstuff.setup")
 
 
 class FirstRunMiddleware:
@@ -17,14 +13,11 @@ class FirstRunMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
-        self.ready = self.told = False
+        self.ready = False
 
     def __call__(self, request):
         if not self.ready:
             self.ready = User.objects.exists()
-        if not self.ready and not self.told and not request.path.startswith(reverse("health")):
-            self.told = True
-            log.warning("The first account runs this server. The setup code for it is %s", access.setup_code())
         allowed = (reverse("setup"), reverse("health"), f"/{settings.STATIC_URL.strip('/')}/")
         if not self.ready and not request.path.startswith(allowed):
             return redirect("setup")

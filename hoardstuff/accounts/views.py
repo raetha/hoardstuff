@@ -1,3 +1,5 @@
+import logging
+
 import segno
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
@@ -18,9 +20,11 @@ from django.views.decorators.http import require_POST
 from hoardstuff import siteconfig
 
 from . import devices, guesses, two_step
-from .access import admin_required, confirm_first
+from .access import admin_required, confirm_first, setup_code
 from .forms import FirstAccountForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .models import User
+
+log = logging.getLogger("hoardstuff.setup")
 
 
 @method_decorator(login_not_required, name="dispatch")
@@ -46,6 +50,8 @@ def setup(request):
     if User.objects.exists():
         return redirect("home")
     form = FirstAccountForm(request.POST or None)
+    if request.method == "GET":
+        log.warning("The first account runs this server. The setup code for it is %s", setup_code())
     if form.is_valid():
         with transaction.atomic():
             form.instance.is_staff = True
@@ -275,18 +281,13 @@ def passkey_use(request):
         return redirect(back)
     if request.user.is_authenticated:
         two_step.confirm(request)
-        return redirect(_wanted(request) or "account")
+        return redirect(request.session.pop("confirming", "account"))
     _, after = two_step.pending(request)
-    after = after or _wanted(request)
+    wanted = request.POST.get("next", "")
+    if url_has_allowed_host_and_scheme(wanted, {request.get_host()}, require_https=request.is_secure()):
+        after = after or wanted
     two_step.finish(request, user)
     return redirect(after or "home")
-
-
-def _wanted(request) -> str:
-    """The page someone was on their way to, if it is one of ours."""
-    wanted = request.POST.get("next") or request.GET.get("next") or ""
-    ours = url_has_allowed_host_and_scheme(wanted, {request.get_host()}, require_https=request.is_secure())
-    return wanted if ours else ""
 
 
 def confirm(request):
@@ -298,12 +299,12 @@ def confirm(request):
                 raise two_step.Refused("That password isn't right.")
             two_step.clear_tries(request.user)
             two_step.confirm(request)
-            return redirect(_wanted(request) or "account")
+            return redirect(request.session.pop("confirming", "account"))
         except two_step.Refused as refused:
             error = str(refused)
     works = two_step.passkeys_work(request)
     mine = works and request.user.passkeys.filter(site=two_step.site(request)).exists()
-    return render(request, "confirm.html", {"error": error, "passkeys": mine, "next": _wanted(request)})
+    return render(request, "confirm.html", {"error": error, "passkeys": mine})
 
 
 def _added(request, what: str):

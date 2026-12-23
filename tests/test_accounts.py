@@ -12,7 +12,7 @@ ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret"}
 
 @pytest.mark.django_db
 def test_first_visit_makes_the_account_that_runs_the_server(client, caplog):
-    assert client.get("/").url == reverse("setup")
+    assert client.get("/", follow=True).status_code == 200
     code = access.setup_code()
     assert code in caplog.text
     assert client.post(reverse("setup"), {**ACCOUNT, "code": code.upper().replace("-", " ")}).url == "/"

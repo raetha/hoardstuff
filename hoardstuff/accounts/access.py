@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 from functools import wraps
-from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
@@ -23,15 +22,16 @@ def admin_required(view):
 
 def confirm_first(view=None, *, back: str = "account"):
     """For pages that change how someone signs in. A session lasts for weeks, so an open browser
-    isn't proof enough: after a quarter of an hour they give their password or passkey again,
-    and go on to the page called *back*."""
+    isn't proof enough: after a quarter of an hour they give their password or passkey again."""
     if view is None:
         return lambda view: confirm_first(view, back=back)
 
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         if not two_step.confirmed(request):
-            return redirect(f"{reverse('confirm')}?{urlencode({'next': reverse(back)}, safe='/')}")
+            # Back to the page itself afterwards. A form has to be sent again, so from there it is *back*.
+            request.session["confirming"] = request.path if request.method == "GET" else reverse(back)
+            return redirect("confirm")
         return view(request, *args, **kwargs)
 
     return wrapped
