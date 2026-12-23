@@ -1,0 +1,15 @@
+{% autoescape off %}Your account on {{ server_name }}
+
+Hello {{ person }},
+
+Someone made an account for you on {{ server_name }}, where people here keep track of what they collect. Choose a password to go in:
+
+{{ link }}
+
+The link works once, for three days. After that you sign in as “{{ person.username }}”, or with this email address.
+
+If you don't know what this is about, you don't have to do anything.
+
+{{ server_name }}
+{{ site }}
+{% endautoescape %}

@@ -9,7 +9,7 @@ class CaseInsensitiveUserManager(UserManager):
 
     @classmethod
     def normalize_email(cls, email):
-        return super().normalize_email(email) or ""
+        return (email or "").strip().lower() or None
 
     def get_by_natural_key(self, username):
         return super().get_by_natural_key((username or "").lower())
@@ -34,6 +34,10 @@ class User(AbstractUser):
     name = models.CharField("name", max_length=80, help_text="What other people on this server see.")
     theme = models.CharField(max_length=12, choices=Theme, default=Theme.HOARDSTUFF)
     mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
+    # Only ever an address that proved to be theirs, since a password can be reset through it. It is written by
+    # addresses.confirm. One that still waits for that is in new_email, where several people can have the same.
+    email = models.EmailField("email address", unique=True, null=True, blank=True, editable=False)
+    new_email = models.EmailField(blank=True, default="", editable=False)
     # The authenticator app's key, and the time step of the last code used, since each works once.
     totp_secret = models.CharField(max_length=32, blank=True, default="", editable=False)
     totp_step = models.BigIntegerField(default=0, editable=False)
@@ -43,6 +47,7 @@ class User(AbstractUser):
 
     def save(self, *args, **kwargs):
         self.username = self.username.lower()
+        self.email = User.objects.normalize_email(self.email)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -57,6 +62,17 @@ class User(AbstractUser):
     @property
     def initial(self) -> str:
         return str(self)[:1].upper()
+
+    @property
+    def invited(self) -> bool:
+        """Whether someone made this account for them, and they haven't been in it yet."""
+        return self.last_login is None and not self.has_usable_password()
+
+    @property
+    def reachable_at(self) -> str:
+        """Where a link that opens this account may be sent, if anywhere. An address that someone typed for
+        themselves could have a mistake in it, and be a stranger's. An invitation has to start somewhere."""
+        return self.email or (self.new_email if self.invited else "")
 
     @property
     def two_step(self) -> bool:
