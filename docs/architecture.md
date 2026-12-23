@@ -85,6 +85,18 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
 
+## HTTPS and proxies
+
+`hoardstuff/https` serves https without a second program in the image, and works out who a request is from.
+
+- Gunicorn serves either http or https. `worker.py` adds https on port 8443 beside http on 8000, which a proxy, the health check and Let's Encrypt need. It reads the certificate again when the file changes, so a new one needs no restart.
+- The certificate and key are one file in `/data/tls`, only readable by the app's user, and replaced in one go. They aren't in the database, since a server that shares one has a proxy in front.
+- Let's Encrypt checks the name over http (HTTP-01), which works with any domain but needs port 80 open. It is looked after by a job (`hoardstuff/jobs`), and a lock lets one worker at a time do the work. It renews when Let's Encrypt suggests, or after two thirds of the certificate's life, because those lives are getting shorter.
+- `FrontDoorMiddleware` runs first and puts the real address in `REMOTE_ADDR`, so nothing else has to know about proxies. It reads `X-Forwarded-For` from the end, for as long as trusted proxies wrote it, and takes the headers away. No proxy is trusted by default, not even private addresses: Docker can make everyone seem to come from one.
+- `X-Forwarded-Proto` is also believed for the https address in Settings. Making that up only gets someone cookies that their own browser won't return.
+- Over https the session and form cookies have names starting `__Host-`, which browsers accept only over https. So http and https at one name don't get in each other's way, and nobody can plant a session over http.
+- There is no strict transport security header (HSTS): it would lock a household out for as long as a certificate is broken.
+
 ## Lookups
 
 `lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and board games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
@@ -114,6 +126,16 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
+
+## Export
+
+`exporting/gather.py` puts what one person can see of some collections into one document, and `exporting/formats.py` writes it. JSON and YAML are that document. CSV and XLSX are a table made from it, so no format can show something that another holds back.
+
+- It goes through `details.fields_of`, so a new field is exported by itself. A new column on `Item` has to be exported or listed as left out: a test fails until it is.
+- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page.
+- `format_version` in the file goes up when something in it changes its name or meaning.
+- Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
+- A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.
 
 ## Look
 

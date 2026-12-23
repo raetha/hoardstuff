@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Export · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  {% if one %}<p><a href="{% url 'collection' one.pk %}">{{ one.name }}</a></p>{% endif %}
+  <div class="head"><h1>{% if one %}Export {{ one.name }}{% else %}Export your collections{% endif %}</h1></div>
+  {% if shelves %}
+  <p style="margin-bottom:28px">Get a file with every thing and all its details, also the fields you added yourself. It holds what you can see here, so think before you pass it on: that can include where things are and what they cost.</p>
+  <form method="get" action="{% url 'export_file' %}">
+    {% if one %}<input type="hidden" name="collection" value="{{ one.pk }}">
+    {% else %}<fieldset><legend>Which ones</legend>
+      {% for shelf in shelves %}<div class="f"><label class="tick"><input type="checkbox" name="collection" value="{{ shelf.pk }}"{% if shelf.role == "owner" %} checked{% endif %}><span>{{ shelf.name }}{% if shelf.role != "owner" %} <span class="soft">from {{ shelf.owner }}</span>{% endif %}</span></label></div>{% endfor %}
+    </fieldset>{% endif %}
+    <fieldset><legend>What kind of file</legend>
+      {% for key, format in formats.items %}<div class="f"><label class="tick"><input type="radio" name="format" value="{{ key }}"{% if forloop.first %} checked{% endif %}><span><strong>{{ format.name }}</strong><small>{{ format.about }}</small></span></label></div>{% endfor %}
+    </fieldset>
+    <fieldset><legend>Pictures</legend>
+      <div class="f"><label class="tick"><input type="checkbox" name="pictures" value="1"><span>Add covers and pictures<small>You get a zip file, which can be large.</small></span></label></div>
+    </fieldset>
+    <button class="btn go">Download</button>
+  </form>
+  {% if one %}<p style="margin-top:28px"><a href="{% url 'export' %}">Export several collections at once</a></p>{% endif %}
+  {% else %}<p>You have no collections yet. <a href="{% url 'collection_new' %}">Put up your first shelf</a>.</p>{% endif %}
+</div>
+{% endblock %}

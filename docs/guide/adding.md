@@ -4,7 +4,7 @@ Open a collection and choose **Add**. There is one box for everything: scan a ba
 
 ## Scan a barcode
 
-**With a phone:** choose **Scan with the camera** and hold a barcode in the frame. The picture is read on the phone and isn't sent anywhere. Browsers only show a page the live camera when HoardStuff is open [over https](install.md), or at `localhost`. At a plain `http://` address the button says **Scan with a photo** instead: take a picture of the barcode, and it is read from that.
+**With a phone:** choose **Scan with the camera** and hold a barcode in the frame. The picture is read on the phone and isn't sent anywhere. Browsers only show a page the live camera when HoardStuff is open [over https](https.md), or at `localhost`. At a plain `http://` address the button says **Scan with a photo** instead: take a picture of the barcode, and it is read from that.
 
 **With a scanner:** a USB or Bluetooth scanner types the number and presses Enter, so it works in the box without any setup.
 

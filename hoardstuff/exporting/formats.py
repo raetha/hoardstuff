@@ -1,0 +1,261 @@
+"""Writing what gather.py found. JSON and YAML hold all of it. CSV and XLSX have a row for each thing."""
+
+import csv
+import io
+import json
+import re
+import zipfile
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import date, datetime
+
+import xlsxwriter
+import yaml
+from django.core.files.storage import default_storage
+from django.utils.text import slugify
+
+from hoardstuff.inventory.models import Item
+
+CONDITIONS = dict(Item.Condition.choices)
+LONGEST_CELL = 32_767  # Excel's limit
+FIRST_DAY = date(1900, 3, 1)  # Excel has no earlier dates that every program agrees on
+
+
+@dataclass(frozen=True)
+class Column:
+    heading: str
+    kind: str
+    names: tuple[str, ...]  # where its value is in a thing
+
+    def value(self, thing: dict):
+        found = thing
+        for name in self.names:
+            found = found.get(name) if isinstance(found, dict) else None
+        match self.kind:
+            case "person":
+                return found or "Everyone's"
+            case "tick":
+                return "Yes" if found else None
+            case "place":
+                return " > ".join(found) if found else None
+            case "pictures":
+                return ", ".join(picture["file"] for picture in found or [] if "file" in picture) or None
+            case "date":
+                return _parsed(date, found)
+            case "time":
+                return _parsed(datetime, found)
+        if self.names == ("condition",):
+            return CONDITIONS.get(found)
+        return ", ".join(found) if isinstance(found, list) else found
+
+
+def _parsed(kind, text):
+    """A field's date may be anything that was typed before it was one."""
+    try:
+        return kind.fromisoformat(text) if text else None
+    except ValueError:
+        return text
+
+
+REST = [
+    Column("Added", "time", ("added_at",)),
+    Column("Added by", "text", ("added_by",)),
+    Column("Last changed", "time", ("changed_at",)),
+    Column("Details from", "text", ("source", "name")),
+    Column("Number there", "text", ("source", "id")),
+    Column("Page there", "text", ("source", "url")),
+    Column("HoardStuff number", "number", ("id",)),
+]
+
+
+def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
+    """A column for every field, people's own included, each with a heading of its own."""
+    found = [
+        Column(
+            f"{field['label']} ({field['unit']})" if "unit" in field else field["label"],
+            field["kind"],
+            tuple(field["name"].split(".", 1)),
+        )
+        for field in shelf["fields"]
+    ]
+    found += REST
+    if pictures:
+        found.append(Column("Pictures", "pictures", ("pictures",)))
+    # HoardStuff's own headings stay as they are, so that the file can be read back in.
+    own = {field["name"] for field in shelf["fields"] if "added_by_owner" in field}
+    taken = {column.heading.lower() for column in found if ".".join(column.names) not in own}
+    named = []
+    for column in found:
+        if ".".join(column.names) in own:
+            heading = _unused(column.heading, taken)
+            column = Column(heading, column.kind, column.names)
+        named.append(column)
+    return named
+
+
+def _unused(name: str, taken: set[str], longest: int = 1000) -> str:
+    """The name, with a number after it if it is taken. Adds it to those *taken*."""
+    found, number = name[:longest], 1
+    while found.lower() in taken:
+        number += 1
+        after = f" ({number})"
+        found = name[: longest - len(after)] + after
+    taken.add(found.lower())
+    return found
+
+
+# ---- each format: a document as [(file name, content)]
+
+
+def as_json(export, name: str) -> list[tuple[str, bytes]]:
+    return [(f"{name}.json", json.dumps(export.document, ensure_ascii=False, indent=2).encode())]
+
+
+class _Dumper(getattr(yaml, "CSafeDumper", yaml.SafeDumper)):
+    def ignore_aliases(self, data):
+        return True
+
+
+def _text(dumper, text: str):
+    return dumper.represent_scalar("tag:yaml.org,2002:str", text, style="|" if "\n" in text else None)
+
+
+_Dumper.add_representer(str, _text)
+
+
+def as_yaml(export, name: str) -> list[tuple[str, bytes]]:
+    text = yaml.dump(export.document, Dumper=_Dumper, allow_unicode=True, sort_keys=False, width=1000)
+    return [(f"{name}.yaml", text.encode())]
+
+
+def _cell(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        return value.strftime("%Y-%m-%d %H:%M:%S")
+    text = str(value)
+    # A spreadsheet runs a cell that starts like this as a formula, and someone else may have typed it.
+    return f"'{text}" if isinstance(value, str) and text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
+def as_csv(export, name: str) -> list[tuple[str, bytes]]:
+    found, taken = [], set()
+    shelves = export.document["collections"]
+    for shelf in shelves:
+        columns = columns_of(shelf, pictures=export.pictures)
+        out = io.StringIO(newline="")
+        writer = csv.writer(out)
+        writer.writerow([_cell(column.heading) for column in columns])
+        writer.writerows([_cell(column.value(thing)) for column in columns] for thing in shelf["items"])
+        file = name if len(shelves) == 1 else _unused(slugify(shelf["name"]) or "collection", taken)
+        found.append((f"{file}.csv", out.getvalue().encode("utf-8-sig")))  # without its mark, Excel garbles accents
+    return found
+
+
+def _sheet_name(name: str, taken: set[str]) -> str:
+    """Excel allows 31 letters, some signs nowhere, and keeps "History" for itself."""
+    name = re.sub(r"[\[\]:*?/\\\x00-\x1f]", " ", name).strip(" '") or "Collection"
+    return _unused("History collection" if name.lower() == "history" else name, taken, 31).rstrip(" '")
+
+
+def as_xlsx(export, name: str) -> list[tuple[str, bytes]]:
+    out = io.BytesIO()
+    # Kept in memory, since /tmp in the container is memory too.
+    book = xlsxwriter.Workbook(out, {"in_memory": True})
+    heading = book.add_format({"bold": True, "bottom": 1})
+    looks = {
+        "date": book.add_format({"num_format": "yyyy-mm-dd"}),
+        "time": book.add_format({"num_format": "yyyy-mm-dd hh:mm"}),
+        "money": book.add_format({"num_format": "#,##0.00"}),
+    }
+    taken: set[str] = set()
+    for shelf in export.document["collections"]:
+        sheet = book.add_worksheet(_sheet_name(shelf["name"], taken))
+        columns = columns_of(shelf, pictures=export.pictures)
+        for x, column in enumerate(columns):
+            widest = len(column.heading)
+            sheet.write_string(0, x, column.heading, heading)
+            for y, thing in enumerate(shelf["items"], 1):
+                value = column.value(thing)
+                widest = max(widest, len(_cell(value)) if value is not None else 0)
+                _write(sheet, y, x, value, looks.get(column.kind))
+            sheet.set_column(x, x, min(widest + 2, 45))
+        sheet.freeze_panes(1, 1)
+        sheet.autofilter(0, 0, max(len(shelf["items"]), 1), len(columns) - 1)
+    book.close()
+    return [(f"{name}.xlsx", out.getvalue())]
+
+
+def _write(sheet, y: int, x: int, value, look) -> None:
+    if value is None:
+        return
+    if isinstance(value, datetime):
+        value = value.replace(tzinfo=None)  # Excel has no time zones. This is the server's own time.
+    if isinstance(value, date) and (value.date() if isinstance(value, datetime) else value) >= FIRST_DAY:
+        sheet.write_datetime(y, x, value, look)
+    elif isinstance(value, (int, float)):
+        sheet.write_number(y, x, value, look)
+    else:
+        text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", str(value))
+        sheet.write_string(y, x, text if len(text) <= LONGEST_CELL else f"{text[: LONGEST_CELL - 1]}…")
+
+
+# ---- one file to download
+
+
+@dataclass(frozen=True)
+class Format:
+    name: str
+    about: str
+    write: object
+    mime: str
+
+
+FORMATS = {
+    "xlsx": Format(
+        "Excel (XLSX)", "A sheet for each collection, with a row for each thing.", as_xlsx,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ),
+    "csv": Format("CSV", "The same rows as plain text, for any spreadsheet or tracker.", as_csv, "text/csv"),
+    "json": Format(
+        "JSON", "Everything, also the history and what each source says. For other programs.", as_json,
+        "application/json",
+    ),
+    "yaml": Format("YAML", "The same as JSON, and easier to read yourself.", as_yaml, "application/yaml"),
+}  # fmt: skip
+
+
+class _Pipe:
+    """Takes what a zip file writes, to send it on before the whole is there."""
+
+    def __init__(self):
+        self.waiting: list[bytes] = []
+
+    def write(self, data) -> int:
+        self.waiting.append(bytes(data))
+        return len(data)
+
+    def flush(self):
+        pass
+
+    def take(self) -> bytes:
+        found, self.waiting = b"".join(self.waiting), []
+        return found
+
+
+def zipped(written: list[tuple[str, bytes]], stored: dict[str, str]) -> Iterator[bytes]:
+    """A zip file, piece by piece: thousands of pictures don't fit in memory."""
+    pipe = _Pipe()
+    with zipfile.ZipFile(pipe, "w", zipfile.ZIP_DEFLATED) as whole:
+        for name, content in written:
+            whole.writestr(name, content)
+            yield pipe.take()
+        for name, path in stored.items():
+            try:
+                picture = default_storage.open(path)
+            except FileNotFoundError:  # removed since the export began
+                continue
+            with picture:
+                whole.writestr(name, picture.read(), zipfile.ZIP_STORED)
+            yield pipe.take()
+    yield pipe.take()

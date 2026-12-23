@@ -46,4 +46,4 @@ What you change stays, even when the source has something newer. **Changed here*
 
 ## Delete a collection
 
-Under **Sharing and settings**, type the collection's name to delete it. That removes everything in it, for everyone it is shared with, and can't be undone.
+Under **Sharing and settings**, type the collection's name to delete it. That removes everything in it, for everyone it is shared with, and can't be undone. [Export it](export.md) first if you want to keep a copy.
