@@ -11,7 +11,7 @@ RUN apk upgrade --no-cache \
     && apk add --no-cache tzdata \
     && pip3 install --no-cache-dir --only-binary :all: -r requirements.txt
 
-COPY manage.py docker/entrypoint.py /app/
+COPY manage.py docker/entrypoint.py LICENSE /app/
 COPY hoardstuff /app/hoardstuff
 
 # A throwaway key: collecting files needs one, and the real one is made on first start.

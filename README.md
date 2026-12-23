@@ -49,4 +49,10 @@ This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). HoardStuff is under the [MIT licence](LICENSE). Its typeface, Sofia Sans, is under the [SIL Open Font License](hoardstuff/static/fonts/OFL.txt).
+See [CONTRIBUTING.md](CONTRIBUTING.md). HoardStuff's source is available under the [Functional Source License](LICENSE) (FSL-1.1-ALv2):
+
+- Use it, change it and share it for free, at home or inside a company, and host it for others at no charge.
+- Don't sell it, or a paid service that does the same job.
+- Each version becomes available under Apache 2.0 two years after it comes out.
+
+The licence itself is what counts, not this summary. Its typeface, Sofia Sans, is under the [SIL Open Font License](hoardstuff/static/fonts/OFL.txt).

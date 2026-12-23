@@ -1,5 +1,6 @@
 *
 !requirements.txt
+!LICENSE
 !manage.py
 !docker/entrypoint.py
 !hoardstuff
