@@ -14,9 +14,9 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
 
-from . import covers, identifiers, looks
-from .forms import CollectionForm, ItemForm, ShareForm, TypeForm
-from .models import Collection, CollectionType, Item, Membership
+from . import collecting, covers, identifiers, looks
+from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
+from .models import Collection, CollectionType, Item, Membership, PersonalType
 
 VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List"}
 SORTS = {
@@ -59,14 +59,25 @@ def health(request):
 
 
 def home(request):
-    shelves = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
+    everything = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
+    off = collecting.turned_off(request.user)
+    shelves = [shelf for shelf in everything if shelf.type_id not in off]
     for shelf in shelves:
         shelf.role = shelf.role_of(request.user)
         shelf.wall_style = looks.wall_style(shelf.wall)
         shelf.shown = list(shelf.items.order_by("sort_title", "pk")[:ON_HOME])
         for item in shelf.shown:
             item.collection = shelf
-    return render(request, "home.html", {"shelves": shelves, "types": CollectionType.objects.filter(builtin=True)})
+    context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
+    if not shelves:
+        context["types"] = _offered(request.user)
+    return render(request, "home.html", context)
+
+
+def _offered(user) -> list[CollectionType]:
+    """The types to start a collection of: the ones they collect, or the built-in ones for someone new."""
+    kinds = collecting.types_for(user)
+    return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
 
 
 def _matching(items, query: str):
@@ -77,7 +88,8 @@ def _matching(items, query: str):
 
 def search(request):
     query = request.GET.get("q", "").strip()
-    mine = {c.pk: c for c in _collections(request.user)}
+    off = collecting.turned_off(request.user)
+    mine = {c.pk: c for c in _collections(request.user).exclude(type__in=off)}
     found = Item.objects.none()
     if query:
         found = Item.objects.filter(collection__in=mine)
@@ -133,12 +145,19 @@ def _next_wall(user) -> str:
 
 def collection_new(request):
     start = {"wall": _next_wall(request.user)}
-    if kind := CollectionType.objects.filter(slug=request.GET.get("type", "")).first():
+    kinds = _offered(request.user)
+    asked = Q(slug=request.GET.get("type", ""))
+    if request.POST.get("type", "").isdecimal():
+        asked = Q(pk=request.POST["type"])
+    if kind := CollectionType.objects.filter(asked).first():
         start |= {"type": kind, "name": kind.name}
-    form = CollectionForm(request.POST or None, initial=start)
+        if kind not in kinds:
+            kinds.append(kind)
+    form = CollectionForm(request.POST or None, initial=start, kinds=kinds)
     if form.is_valid():
         form.instance.owner = request.user
         shelf = form.save()
+        collecting.turn_on(request.user, shelf.type)
         return redirect("item_find", shelf.pk)
     return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS})
 
@@ -208,6 +227,8 @@ def _owned(shelf, candidates) -> None:
 
 def item_find(request, pk):
     shelf = _open(request.user, pk, *EDIT)
+    if shelf.type.lookup == CollectionType.Lookup.NONE:
+        return redirect("item_new", pk)
     query = request.GET.get("q", "").strip()[:200]
     result = None
     if query:
@@ -234,6 +255,7 @@ def _candidate(request) -> lookup.Candidate:
 
 
 def _fill(item: Item, found: lookup.Candidate) -> None:
+    # Only the type's own fields. The ones people added are theirs to fill in.
     allowed = {field["key"] for field in item.collection.type.fields}
     item.title, item.maker = found.title[:300], found.maker[:300]
     item.year, item.identifier = found.year, found.identifier
@@ -268,13 +290,13 @@ def item_new(request, pk):
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         item.title = request.GET.get("title", "")[:300]
-    form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, type=shelf.type)
+    form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf)
     if saving and form.is_valid():
         if found and found.cover_url and not form.cleaned_data["cover_file"]:
             covers.attach_from(item, found.cover_url)
         form.save()
         messages.success(request, f"{item.title} added.")
-        return redirect("item", item.pk)
+        return redirect("item_find", pk) if "another" in request.POST else redirect("item", item.pk)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": request.POST.get("candidate", "")}
     return render(request, "item_form.html", context)
 
@@ -299,7 +321,7 @@ def item(request, pk):
 
 def item_edit(request, pk):
     thing = _open_item(request.user, pk, *EDIT)
-    form = ItemForm(request.POST or None, request.FILES or None, instance=thing, type=thing.collection.type)
+    form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection)
     if request.method == "POST" and form.is_valid():
         if "cover_clear" in request.POST and not form.cleaned_data["cover_file"]:
             covers.remove(thing.cover)
@@ -338,10 +360,28 @@ def item_cover(request, pk, name):
 
 
 def types(request):
-    everything = list(CollectionType.objects.annotate(uses=Count("collections")))
+    if request.method == "POST":
+        family = set(request.POST.getlist("family")) if request.user.is_staff else None
+        collecting.choose(request.user, set(request.POST.getlist("mine")), family)
+        messages.success(request, "Saved.")
+        return redirect("types")
+    everything = collecting.types_for(request.user)
     for kind in everything:
         kind.editable = kind.can_edit(request.user)
     return render(request, "types.html", {"types": everything})
+
+
+def type_fields(request, pk):
+    """What a type keeps, and the fields this person adds to it for their own collections."""
+    kind = get_object_or_404(CollectionType, pk=pk)
+    personal = PersonalType.objects.filter(user=request.user, type=kind).first()
+    form = OwnFieldsForm(request.POST or None, instance=personal or PersonalType(user=request.user, type=kind))
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Your fields are saved.")
+        return redirect("types")
+    context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": form.KINDS}
+    return render(request, "type_fields.html", context)
 
 
 def type_edit(request, pk=None):

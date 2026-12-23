@@ -9,7 +9,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 ### Added
 
 - **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers and a plain list are one click away, in light and dark.
-- **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself with your own fields, for anything else.
+- **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself, filled in by hand with the fields you choose. You can add your own fields to the built-in types too.
+- **Only what you collect:** turn types on or off for yourself, or on for the whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with others to look at or to edit.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
