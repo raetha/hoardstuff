@@ -10,6 +10,7 @@ Known work for later, most useful first within each group.
 - Import and export as CSV, and import from BoardGameGeek and Discogs collections.
 - Move things between collections, and change several at once.
 - Built-in types for video games, Lego kits, coins and stamps, with their own sources.
+- A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
@@ -19,6 +20,7 @@ Known work for later, most useful first within each group.
 
 ## For a public site
 
+- Authenticator keys encrypted with a key kept apart from the database.
 - Email: confirming addresses and resetting passwords.
 - Sharing by username or link. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.

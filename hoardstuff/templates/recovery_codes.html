@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Recovery codes · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Keep these codes safe</h1></div>
+  <p>{% if what %}{{ what }} added, and two-step sign-in is on.{% else %}Your old codes no longer work.{% endif %} If you lose your phone or passkey, each of these signs you in once. Print them or put them in a password manager. They aren't shown again.</p>
+  <div class="f"><label for="codes">Recovery codes</label><textarea class="codes" id="codes" rows="10" readonly>{{ codes }}</textarea></div>
+  <div class="row"><button type="button" class="btn" data-copy="codes">Copy</button><a class="btn go" href="{% url 'account' %}">I've saved them</a></div>
+</div>
+{% endblock %}
