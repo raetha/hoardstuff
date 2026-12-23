@@ -47,6 +47,16 @@ class Worth:
     url: str = ""  # where that is shown
 
 
+def as_priced(card: Thing) -> bool:
+    """Whether the usual price of a card is that of this copy. Those are for English cards in good shape. One that
+    was graded sells for something else altogether."""
+    known = card.data.get
+    return not (
+        known("graded_by") or known("grade") or card.condition in ("worn", "damaged")
+        or (known("language") or "English").strip().casefold() not in ("english", "en")
+    )  # fmt: skip
+
+
 def read_json(name: str, body: bytes, kind: type = dict):
     """What fetch() gave, as a dict, or a list when that is the *kind* expected. Empty when there was nothing."""
     if not body:

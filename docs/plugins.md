@@ -184,6 +184,7 @@ class Shelfie(Plugin):
 ```
 
 - `worth` gets a `Thing`: what is known about someone's copy, with its condition, the details in `data`, and the plugin and number it was looked up with (`source`, `source_id`). Say what **one** copy sells for, or `None` when you can't tell. No price is better than that of something else.
+- For cards, `as_priced(thing)` says whether the usual price is that of this copy. It isn't for one that is graded, worn or in another language.
 - Give the price in `currency` when the service has it. HoardStuff converts any other.
 - `about` says which price it is, such as "Used" or "Foil". `url` leads to it.
 - Return a `Decimal`, never a float.

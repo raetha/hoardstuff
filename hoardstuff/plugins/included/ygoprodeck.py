@@ -1,6 +1,20 @@
 import re
+from decimal import Decimal, InvalidOperation
 
-from hoardstuff.plugins import PAGE, Candidate, Plugin, SourceError, Words, card_words, fetch, read_json, year
+from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    Plugin,
+    SourceError,
+    Thing,
+    Words,
+    Worth,
+    as_priced,
+    card_words,
+    fetch,
+    read_json,
+    year,
+)
 
 
 class YgoProDeck(Plugin):
@@ -70,12 +84,30 @@ class YgoProDeck(Plugin):
             return cls._card(card) if card else None
         return next((one for one in cls._printings(card) if one.source_id == source_id), None)
 
+    @staticmethod
+    def _printing_id(card: dict, its_set: dict) -> str:
+        return f"{card['id']}|{its_set.get('set_code') or ''}|{its_set.get('set_rarity') or ''}"[:80]
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        number, _, printing = thing.source_id.partition("|")
+        if thing.source != self.key or not printing or not as_priced(thing):
+            return None
+        for card in self._cards(id=number):
+            for its_set in card.get("card_sets") or []:
+                if self._printing_id(card, its_set) == thing.source_id:
+                    try:
+                        price = Decimal(str(its_set.get("set_price") or 0).replace(",", ""))
+                    except InvalidOperation:
+                        return None
+                    return Worth(price, "USD", its_set.get("set_rarity") or "", card.get("ygoprodeck_url") or "")
+        return None
+
     @classmethod
     def _printings(cls, card: dict) -> list[Candidate]:
         years, found = cls._years(), []
         for its_set in card.get("card_sets") or []:
             one, code, rarity = cls._card(card), its_set.get("set_code") or "", its_set.get("set_rarity") or ""
-            one.source_id = f"{card['id']}|{code}|{rarity}"[:80]
+            one.source_id = cls._printing_id(card, its_set)
             one.series, one.series_number = its_set.get("set_name") or "", code
             one.year = years.get(one.series)
             one.data |= {"release": f"{one.series} {code}", "rarity": rarity}

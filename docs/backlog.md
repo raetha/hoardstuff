@@ -25,7 +25,7 @@ Known work for later, most useful first within each group.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - What a collection was worth over time. Only the last value and market price are kept.
-- Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
+- Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).

@@ -73,15 +73,16 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 ## What things are worth
 
-What each service allows, read in its own terms on 2026-12-23. None has been asked for real yet.
+What each service allows, read in its own terms on 2026-12-23. Scryfall, TCGdex and YGOPRODeck have been asked for real, those that need a key not yet.
 
 | For | Service | Used | What it allows |
 | --- | --- | --- | --- |
 | **Video games** | PriceCharting | With a person's own key | [Paid](https://www.pricecharting.com/api-documentation). Internal use only, and data has to go when the subscription ends. Showing prices to others needs a commercial licence. It has more than games, but its documentation doesn't say what its prices mean for LEGO or coins |
 | **LEGO** | BrickEconomy | With a person's own key | [Premium accounts](https://www.brickeconomy.com/api-reference), 100 requests a day. Its [terms](https://brickeconomy.com/legal-terms-of-service) give a personal licence. Brickset only has the price when new |
 | **Coins** | Numista | With a person's own key | [Free](https://en.numista.com/api/pricing.php) for 2,000 requests a month, so about 250 coins a week. Its [licence](https://en.numista.com/api/license.php) forbids keeping what it says, except in one person's private, non-commercial project that isn't shared |
-| **Magic cards** | Scryfall | Once the type is there | [Free](https://scryfall.com/docs/api), prices change once a day. Data can't be put behind a payment, but may need a free account |
-| **Pokémon cards** | TCGdex | Once the type is there | [Free, without a key](https://tcgdex.dev/markets-prices). Prices are from Cardmarket and TCGplayer. Whether a paid site may show them isn't clear |
+| **Magic cards** | Scryfall | Yes | [Free](https://scryfall.com/docs/api), prices change once a day. Data can't be put behind a payment, but may need a free account |
+| **Pokémon cards** | TCGdex | Yes | [Free, without a key](https://tcgdex.dev/markets-prices). Prices are from Cardmarket and TCGplayer. Whether a paid site may show them isn't clear |
+| **Yu-Gi-Oh! cards** | YGOPRODeck | Yes | [Free, without a key](https://ygoprodeck.com/api-guide/). One price for each set and rarity. Nothing said about commercial use |
 | **Music** | Discogs | No | [Its terms](https://support.discogs.com/hc/en-us/articles/360009334593) don't allow showing prices older than six hours, or using them commercially |
 | **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
 | **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |

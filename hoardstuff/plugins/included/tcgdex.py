@@ -1,9 +1,29 @@
 import re
+from decimal import Decimal
 from urllib.parse import quote
 
-from hoardstuff.plugins import PAGE, Candidate, Plugin, Words, card_words, fetch, joined, read_json, year
+from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    Plugin,
+    Thing,
+    Words,
+    Worth,
+    as_priced,
+    card_words,
+    fetch,
+    joined,
+    read_json,
+    year,
+)
 
 FINISHES = {"normal": "Regular", "holo": "Foil", "reverse": "Reverse holo"}
+# What TCGplayer calls its prices, for a first edition and for any other.
+FIRST = {"Regular": ["1st-edition"], "Foil": ["1st-edition-holofoil"]}
+LATER = {
+    "Regular": ["normal", "unlimited"], "Foil": ["holofoil", "unlimited-holofoil"],
+    "Reverse holo": ["reverse-holofoil"],
+}  # fmt: skip
 
 
 def _plain(number: str) -> str:
@@ -91,6 +111,39 @@ class TcgDex(Plugin):
             "rules": card.get("effect") or "\n".join(attacks),
         }
         return found
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        if thing.source != self.key or not as_priced(thing):
+            return None
+        card = self._get(f"cards/{quote(thing.source_id)}")
+        there = card.get("variants") or {}
+        printed = [name for key, name in FINISHES.items() if there.get(key)]
+        # Without a word on the finish, the plainest it was printed in.
+        finish = thing.data.get("finish") or next(iter(printed), "")
+        first = bool(re.search(r"\b(1st|first)\b", str(thing.data.get("edition") or ""), re.IGNORECASE))
+        prices = card.get("pricing") or {}
+        found = [
+            (self._in_dollars(prices.get("tcgplayer") or {}, finish, first), "USD"),
+            # Cardmarket has one price for both editions, which would be far too low for a first one.
+            (None if first else self._in_euros(prices.get("cardmarket") or {}, finish, printed), "EUR"),
+        ]
+        if currency == "EUR":
+            found.reverse()
+        about = f"{finish}, 1st edition" if first else finish
+        return next((Worth(Decimal(str(price)), money, about) for price, money in found if price), None)
+
+    @staticmethod
+    def _in_dollars(prices: dict, finish: str, first: bool) -> float | None:
+        names = (FIRST if first else LATER).get(finish, [])
+        return next((price for name in names if (price := (prices.get(name) or {}).get("marketPrice"))), None)
+
+    @staticmethod
+    def _in_euros(prices: dict, finish: str, printed: list[str]) -> float | None:
+        """It has a price for the plainest finish of a card, and one for the shinier version of that."""
+        plainest = finish == "Regular" or (finish == "Foil" and "Regular" not in printed)
+        if finish not in FINISHES.values() or (not plainest and len(printed) == len(FINISHES)):
+            return None  # with three finishes, nothing says which shiny one it means
+        return prices.get("trend" if plainest else "trend-holo")
 
     @classmethod
     def _card(cls, card: dict, sets: dict) -> Candidate:

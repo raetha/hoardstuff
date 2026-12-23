@@ -24,6 +24,7 @@ from .looking import (
     LookupKey,
     Thing,
     Worth,
+    as_priced,
     card_words,
     joined,
     on_platform,
@@ -38,8 +39,8 @@ from .web import Busy, ServiceError, SignInNeeded, ask
 __all__ = [
     "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "Member",
     "PAGE", "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing",
-    "WholeSeries", "Words", "Worth", "amount", "ask", "ask_once", "book_format", "card_words", "comic_format",
-    "comic_title", "comics_in", "day", "day_form", "fetch", "filled", "identifier", "is_isbn", "joined", "language",
-    "listed", "number_comic", "on_platform", "on_platforms", "plain", "plain_name", "platform_name", "rating",
-    "read_json", "read_rows", "seasons_in", "series_name", "several", "terms", "whole", "year",
+    "WholeSeries", "Words", "Worth", "amount", "as_priced", "ask", "ask_once", "book_format", "card_words",
+    "comic_format", "comic_title", "comics_in", "day", "day_form", "fetch", "filled", "identifier", "is_isbn", "joined",
+    "language", "listed", "number_comic", "on_platform", "on_platforms", "plain", "plain_name", "platform_name",
+    "rating", "read_json", "read_rows", "seasons_in", "series_name", "several", "terms", "whole", "year",
 ]  # fmt: skip

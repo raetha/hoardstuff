@@ -1,9 +1,24 @@
+from decimal import Decimal
 from urllib.parse import quote
 
-from hoardstuff.plugins import PAGE, Candidate, Plugin, Words, card_words, fetch, read_json, terms, year
+from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    Plugin,
+    Thing,
+    Words,
+    Worth,
+    as_priced,
+    card_words,
+    fetch,
+    read_json,
+    terms,
+    year,
+)
 
 ITS_PAGE = 175
 FINISHES = {"nonfoil": "Regular", "foil": "Foil", "etched": "Etched foil"}
+PRICES = {"Regular": "", "Foil": "_foil", "Etched foil": "_etched"}  # how the names of its prices end
 WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
 
 
@@ -82,6 +97,19 @@ class Scryfall(Plugin):
             return cls._card(card, printing=False) if card else None
         card = cls._get(f"cards/{quote(source_id)}")
         return cls._card(card, printing=True) if card.get("id") else None
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):
+            return None
+        card = self._get(f"cards/{quote(thing.source_id)}")
+        prices, finish = card.get("prices") or {}, thing.data.get("finish")
+        # Without a word on the finish, the plainest it was printed in.
+        for name in [finish] if finish else PRICES:
+            for money in ("eur", "usd") if currency == "EUR" else ("usd", "eur"):
+                if name in PRICES and (price := prices.get(money + PRICES[name])):
+                    url = (card.get("scryfall_uri") or "").partition("?")[0]
+                    return Worth(Decimal(price), money.upper(), name, url)
+        return None
 
     @classmethod
     def _card(cls, card: dict, *, printing: bool) -> Candidate:
