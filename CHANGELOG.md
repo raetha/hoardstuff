@@ -14,6 +14,12 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
 - **Scan with your phone:** open the camera on the page where you add things and hold a barcode in front of it. Without https, where browsers don't allow that, take a photo of the barcode instead.
 - **Search by what you know:** a title, author, artist, director, actor, designer, publisher, label or year, with as many pages of results as there are. For a book, pick the edition you have. A barcode that nobody knows is kept when you then find the thing by name.
+- **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
+- **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
+- **Your copy:** when and where you bought it, what you paid, its condition and place, and whether it's signed and by whom.
+- **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
+- **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
+- **Your own lookup keys:** keys for TMDB, BoardGameGeek and Google Books can belong to one person, a family or the whole server.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.

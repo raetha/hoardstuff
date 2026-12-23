@@ -36,4 +36,8 @@ A book found by title can have hundreds of editions. Choose **Editions** to pick
 
 Choose **Fill one in by hand**. Only the title is required. Things of a type you made yourself are always added this way, unless you chose a source for that type.
 
-You can add your own picture, up to 12 MB, here or later under **Edit**.
+You can add your own picture, up to 12 MB, here or later on the thing's own page.
+
+## Different editions
+
+Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Each one's page lists the other editions you can see. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.

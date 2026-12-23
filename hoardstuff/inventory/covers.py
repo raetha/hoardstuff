@@ -1,4 +1,4 @@
-"""Cover pictures: fetched or uploaded, always re-encoded here before anyone sees them."""
+"""Pictures of things: fetched or uploaded, always re-encoded here before anyone sees them."""
 
 import io
 import ipaddress
@@ -16,7 +16,8 @@ log = logging.getLogger(__name__)
 
 MAX_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 50_000_000
-SIZES = {"": 900, "-s": 320}
+SIZES = {"": 2000, "-m": 900, "-s": 320}
+MOST = 12  # pictures of one thing
 
 
 class BadPicture(Exception):
@@ -87,40 +88,87 @@ def read(raw: bytes) -> Image.Image:
         raise BadPicture("not a picture") from exc
 
 
-def _store(picture: Image.Image) -> tuple[str, str]:
-    """Saves a picture in both sizes. Returns its name and spine colour."""
-    name = f"{uuid.uuid4().hex}.jpg"
-    for suffix, size in SIZES.items():
-        copy = picture.copy()
-        copy.thumbnail((size, size))
-        out = io.BytesIO()
-        copy.save(out, "JPEG", quality=84, progressive=True)
-        default_storage.save(path(name, suffix), ContentFile(out.getvalue()))
-    return name, _spine_color(picture)
-
-
 def path(name: str, suffix: str = "") -> str:
     stem = name.removesuffix(".jpg")
     return f"covers/{stem[:2]}/{stem}{suffix}.jpg"
 
 
 def remove(name: str) -> None:
-    for suffix in SIZES if name else ():
+    """Deletes a picture's files. Runs by itself when its Picture is deleted: see apps.py."""
+    for suffix in SIZES:
         default_storage.delete(path(name, suffix))
 
 
-def attach(item, picture: Image.Image) -> None:
-    """Gives an item a new cover in place of its old one. The caller saves the item."""
-    old = item.cover
-    item.cover, item.cover_color = _store(picture)
-    remove(old)
+def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: str = ""):
+    """Keeps a picture with a saved item, in every size. Only pixels are kept, so not where a photo was taken."""
+    name = f"{uuid.uuid4().hex}.jpg"
+    largest = picture
+    for suffix, size in SIZES.items():
+        copy = picture.copy()
+        copy.thumbnail((size, size))
+        largest = largest if suffix else copy
+        out = io.BytesIO()
+        copy.save(out, "JPEG", quality=86, progressive=True)
+        default_storage.save(path(name, suffix), ContentFile(out.getvalue()))
+    return item.pictures.create(
+        name=name, color=_spine_color(picture), width=largest.width, height=largest.height,
+        added_by=by, source_url=source_url[:500], caption=caption,
+    )  # fmt: skip
 
 
-def attach_from(item, url: str) -> bool:
-    """The same from an address a lookup gave. An item without its cover is still worth saving."""
-    try:
-        attach(item, read(download(url)))
-        return True
-    except (BadPicture, requests.RequestException) as exc:
-        log.info("no cover from %s: %s", urlsplit(url).hostname, exc)
-        return False
+def show(item, picture) -> None:
+    """Makes one of its pictures the cover, or none. The caller saves the item."""
+    item.cover, item.cover_color = (picture.name, picture.color) if picture else ("", "")
+
+
+def choose(item, picture) -> None:
+    """The same, as someone's own choice, which a refresh then leaves alone."""
+    show(item, picture)
+    if picture is not None and picture.source_url:
+        item.edited = [path for path in item.edited if path != "cover"]
+    else:
+        item.edited = sorted({*item.edited, "cover"})
+
+
+def the_sources(item):
+    return item.pictures.exclude(source_url="").last()
+
+
+def show_the_sources(item) -> None:
+    show(item, the_sources(item))
+
+
+def drop(item, picture) -> None:
+    """Takes a picture away. The source's is only put out of sight, since a refresh would fetch it again."""
+    if picture.source_url:
+        if item.cover == picture.name:
+            choose(item, None)
+        return
+    picture.delete()
+    if item.cover == picture.name:
+        show_the_sources(item)
+        item.edited = [path for path in item.edited if path != "cover"]
+
+
+def fetch(urls) -> tuple[str, Image.Image] | None:
+    """The first of these addresses that has a picture. A thing without its cover is still worth saving."""
+    for url in urls:
+        try:
+            return url, read(download(url))
+        except (BadPicture, requests.RequestException) as exc:
+            log.info("no cover from %s: %s", urlsplit(url).hostname, exc)
+    return None
+
+
+def take(item, urls, fetched) -> None:
+    """Keeps what fetch() got as the source's picture, in place of its last one. The caller saves the item."""
+    if not fetched:
+        return
+    old = list(item.pictures.exclude(source_url=""))
+    picture = add(item, fetched[1], source_url=fetched[0])
+    if "cover" not in item.edited:
+        show(item, picture)
+    for replaced in old:
+        replaced.delete()
+    # The address asked for first, so a refresh can tell when the source has another picture.
+    item.synced = {**item.synced, "cover": urls[0]}

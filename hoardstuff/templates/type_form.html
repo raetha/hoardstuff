@@ -6,7 +6,7 @@
   <form method="post">{% csrf_token %}{{ form.non_field_errors }}
     <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div>
     <fieldset><legend>Details to keep</legend>
-      <p>Everything already has a title, year, barcode, place, condition, price, notes and picture.{% if in_use %} Removing a field hides what people entered in it.{% endif %}</p>
+      <p>Everything already has a title, year, barcode, place, condition, store, price, notes and picture.{% if in_use %} Removing a field hides what people entered in it.{% endif %}</p>
       {% include "_type_rows.html" %}
     </fieldset>
     <button class="btn go">Save type</button>

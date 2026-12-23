@@ -19,7 +19,27 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when a family they are in collects it (`Group.types`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
-- An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. It can also name an `owner`, who a loan request will go to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
+- An **item** is one edition of a thing: a hardcover and a paperback of The Hobbit are two, each with its own ISBN. It has the columns everything shares and `data` for its collection's fields. Copies that differ in price, condition or signature are items of their own; `copies` counts the ones that don't, and `price` is what all of them cost together. `search_text`, `sort_title` and `series_key` are worked out on save, so searching and sorting behave the same on every database.
+- An item can name an `owner`, who a loan request will go to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things.
+- A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
+- A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
+
+## Whose word a detail is
+
+`inventory/details.py` gives every detail of a thing one name, its path: `title`, or `data.pages`. `fields_of(collection)` lists them all, people's own fields included, so forms, history, import and export agree on what there is.
+
+| On an item | Holds |
+| --- | --- |
+| The columns and `data` | What is shown, searched and sorted |
+| `synced` | What the source last said, by path |
+| `edited` | The paths where someone's own value stands |
+| `changes` | What changed, when, and by whom or which source |
+
+- Showing and searching read one place, and never need to combine two. The other option, keeping only the source's values and laying people's over them, would need that in every query on three databases.
+- A refresh (`details.take`) updates `synced`, and what is shown wherever nobody has their own value. A detail someone emptied stays empty. One the source stops giving stays as it was.
+- Going back copies the source's value over and takes the path out of `edited`.
+- Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
+- The history shows only to people who can change the thing.
 
 ## Who can do what
 
@@ -61,11 +81,17 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Answers are kept for a day, and each source's pace limit is respected.
 - Results are signed before they go to the browser, so what comes back to be saved is something the server really found.
 - Covers are only fetched from public https addresses, checked again at each redirect, and re-encoded before they are stored.
+- `lookup.again` asks a source for its own record of a thing it found before. A job does that for each thing every 30 days, or as Settings says, a few at a time and the longest unchecked first. UPCitemdb is left out: it only has shop names, and allows 100 requests a day.
+- **Keys and accounts** (`hoardstuff/connections/`) belong to a person, a family or the server, and the nearest one counts. Each service says which of those may hold one: a lookup key suits all three, an account with someone's own lists only the person. A request uses the keys of whoever makes it, a refresh those of the collection's owner.
 - To add a source: a class in `lookup/sources.py` that returns `Candidate`s, and its place in `lookup/__init__.py`.
 
 ## Scanning
 
 `static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
+
+## Work that happens by itself
+
+A function decorated with `@jobs.every(minutes=…)` runs in a thread of the web process, which looks for work once a minute. That needs no second process to start, watch and stop, and it shares the memory that paces outside requests. With several workers, the database lets one of them take each job.
 
 ## Other services
 
@@ -82,4 +108,4 @@ Controls are plain and the same everywhere: ink, white, and lime for the one mai
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, background lookups, and commercial terms with TMDB and BoardGameGeek, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB and BoardGameGeek, whose free access is for non-commercial use.

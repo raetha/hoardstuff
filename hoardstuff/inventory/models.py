@@ -11,6 +11,10 @@ from django.utils.functional import cached_property
 from . import identifiers, looks
 
 
+def _without_article(name: str) -> str:
+    return re.sub(r"^(the|an?)\s+(?=\S)", "", name.strip().lower())
+
+
 class CollectionType(models.Model):
     """What kind of thing a collection holds, and which details each thing has."""
 
@@ -34,7 +38,8 @@ class CollectionType(models.Model):
     maker_label = models.CharField("who made it", max_length=30, blank=True)
     shape = models.CharField(max_length=10, choices=Shape, default=Shape.BOX)
     lookup = models.CharField(max_length=12, choices=Lookup, default=Lookup.NONE)
-    # [{key, label, kind: text|long|number|choice|date, options?, unit?, filter?}]
+    signable = models.BooleanField("people collect signed ones", default=False)
+    # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, filter?}]
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
@@ -175,6 +180,9 @@ CHANGES_ALL = ("owner", "manager")
 
 
 class Item(models.Model):
+    """One thing: one edition of a book, one pressing of an album. Copies that differ in condition, price or
+    signature are items of their own."""
+
     class Condition(models.TextChoices):
         NEW = "new", "New"
         FINE = "fine", "Like new"
@@ -183,28 +191,40 @@ class Item(models.Model):
         DAMAGED = "damaged", "Damaged"
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="items")
+
+    # What it is. details.py reads and writes these, and knows whose word each one is.
     title = models.CharField(max_length=300)
     maker = models.CharField(max_length=300, blank=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
+    series = models.CharField(max_length=200, blank=True)
+    series_number = models.CharField("number in series", max_length=20, blank=True)
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key
+    cover = models.CharField(max_length=40, blank=True)  # the name of the Picture shown for it
+    cover_color = models.CharField(max_length=7, blank=True)
 
-    # Read belongs_to instead: what empty means depends on the collection.
+    # Where that came from.
+    source = models.CharField(max_length=30, blank=True)
+    source_id = models.CharField(max_length=80, blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
+    synced = models.JSONField(default=dict, blank=True)  # what the source last said, by path
+    edited = models.JSONField(default=list, blank=True)  # the paths where someone's own value stands
+    checked_at = models.DateTimeField(null=True, blank=True)  # when the source was last asked
+    retry_at = models.DateTimeField(null=True, blank=True)  # not before this, after it failed
+
+    # Your copy. Read belongs_to for whose it is: what an empty owner means depends on the collection.
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="owned_items"
     )
     condition = models.CharField(max_length=8, choices=Condition, blank=True)
     location = models.CharField("where it is", max_length=120, blank=True)
     copies = models.PositiveSmallIntegerField(default=1)
+    signed = models.BooleanField(default=False)
+    signed_by = models.CharField(max_length=200, blank=True)
     acquired_on = models.DateField("got it on", null=True, blank=True)
-    price = models.DecimalField("paid", max_digits=10, decimal_places=2, null=True, blank=True)
+    store = models.CharField("bought from", max_length=120, blank=True)
+    price = models.DecimalField("paid", max_digits=10, decimal_places=2, null=True, blank=True)  # for all copies
     notes = models.TextField(blank=True)
-
-    cover = models.CharField(max_length=100, blank=True)
-    cover_color = models.CharField(max_length=7, blank=True)
-    source = models.CharField(max_length=30, blank=True)
-    source_id = models.CharField(max_length=80, blank=True)
-    source_url = models.URLField(max_length=500, blank=True)
 
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     added_at = models.DateTimeField(auto_now_add=True)
@@ -212,6 +232,8 @@ class Item(models.Model):
 
     # Kept by save(), so sorting and searching work the same on every database.
     sort_title = models.CharField(max_length=300, editable=False)
+    series_key = models.CharField(max_length=200, editable=False, blank=True)  # the same for every way of writing it
+    series_place = models.FloatField(null=True, editable=False)
     search_text = models.TextField(editable=False)
 
     class Meta:
@@ -219,6 +241,8 @@ class Item(models.Model):
         indexes = [
             models.Index(fields=["collection", "sort_title"]),
             models.Index(fields=["collection", "-added_at"]),
+            models.Index(fields=["collection", "series_key", "series_place"]),
+            models.Index(fields=["source", "checked_at"]),
         ]
 
     def __str__(self):
@@ -226,9 +250,17 @@ class Item(models.Model):
 
     def save(self, *args, **kwargs):
         self.identifier = identifiers.tidy(self.identifier)
-        self.sort_title = re.sub(r"^(the|an?)\s+(?=\S)", "", self.title.strip().lower())[:300]
-        parts = [self.title, self.maker, self.year, self.identifier, self.location, self.notes, *self.data.values()]
-        self.search_text = "\n".join(str(p) for p in parts if p not in (None, "")).lower()
+        self.signed = self.signed or bool(self.signed_by)
+        self.sort_title = _without_article(self.title)[:300]
+        self.series_key = _without_article(self.series)[:200]
+        place = re.search(r"\d+(\.\d+)?", self.series_number)
+        self.series_place = float(place[0]) if place else None
+        parts = [
+            self.title, self.maker, self.year, self.identifier, self.series, self.location, self.store,
+            self.signed_by, self.notes, *self.data.values(),
+        ]  # fmt: skip
+        parts = [" ".join(p) if isinstance(p, list) else str(p) for p in parts if p not in (None, "")]
+        self.search_text = "\n".join(parts).lower()
         super().save(*args, **kwargs)
 
     @property
@@ -266,6 +298,10 @@ class Item(models.Model):
         return self._cover_href(self.small_cover)
 
     @property
+    def page_cover_href(self) -> str:
+        return self._cover_href(self.page_cover)
+
+    @property
     def seed(self) -> int:
         """A number that stays with this title, for the looks picked from it."""
         return zlib.crc32(f"{self.title}|{self.maker}".lower().encode())
@@ -279,6 +315,11 @@ class Item(models.Model):
         return self.cover.replace(".jpg", "-s.jpg")
 
     @property
+    def page_cover(self) -> str:
+        """The size for its own page. The largest is a link away."""
+        return self.cover.replace(".jpg", "-m.jpg")
+
+    @property
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
@@ -290,6 +331,41 @@ class Item(models.Model):
         shown = []
         for field in self.collection.fields:
             value = self.data.get(field["key"])
-            if value not in (None, ""):
+            if value not in (None, "", []):
+                value = ", ".join(value) if isinstance(value, list) else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown
+
+
+class Picture(models.Model):
+    """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
+
+    item = models.ForeignKey(Item, models.CASCADE, related_name="pictures")
+    name = models.CharField(max_length=40, unique=True)
+    source_url = models.URLField(max_length=500, blank=True)  # empty for one that someone added
+    caption = models.CharField(max_length=120, blank=True)
+    color = models.CharField(max_length=7)  # for the spine
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    @property
+    def small(self) -> str:
+        return self.name.replace(".jpg", "-s.jpg")
+
+
+class ItemChange(models.Model):
+    """What changed in what an item is, and who or which source changed it."""
+
+    item = models.ForeignKey(Item, models.CASCADE, related_name="changes")
+    at = models.DateTimeField(auto_now_add=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
+    source = models.CharField(max_length=30, blank=True)  # empty when a person did it
+    values = models.JSONField()  # {path: [old, new]}
+
+    class Meta:
+        ordering = ["-pk"]

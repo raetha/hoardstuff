@@ -12,7 +12,7 @@ from hoardstuff import VERSION, siteconfig
 log = logging.getLogger(__name__)
 KEEP = 24 * 60 * 60
 MAX_BYTES = 5 * 1024 * 1024
-# MusicBrainz answers 503 when it is asked a moment too soon, or is busy with others. The others mean much the same.
+# MusicBrainz answers 503 when it is asked a moment too soon, and 502 or 504 when it is busy with others.
 BUSY = (502, 503, 504)
 BUSY_WAITS = (1.5, 3)
 
@@ -46,7 +46,7 @@ def _ask(name: str, asked: str, headers: dict, last: bool) -> bytes | None:
             if answer.status_code in BUSY and not last:
                 return None
             if answer.status_code in (401, 403):
-                raise SourceError(f"{name} refused the request. Check its key in Settings.")
+                raise SourceError(f"{name} refused the request. Check its key.")
             if answer.status_code == 429:
                 raise SourceError(f"{name} has had too many requests for now. Try again later.")
             if answer.status_code != 200:

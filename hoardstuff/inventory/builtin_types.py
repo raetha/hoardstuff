@@ -19,6 +19,11 @@ def long(key, label, **more):
     return {"key": key, "label": label, "kind": "long", **more}
 
 
+def several(key, label, **more):
+    """A list of short values, typed with commas between them."""
+    return {"key": key, "label": label, "kind": "list", **more}
+
+
 BUILTIN_TYPES = [
     {
         "slug": "books",
@@ -27,15 +32,15 @@ BUILTIN_TYPES = [
         "maker_label": "Author",
         "shape": "book",
         "lookup": "books",
+        "signable": True,
         "fields": [
             choice("format", "Format", ["Hardcover", "Paperback", "Ebook", "Audiobook"], filter=True),
-            text("series", "Series"),
-            text("series_number", "Number in series"),
+            text("edition", "Edition"),
             text("publisher", "Publisher"),
             text("published", "Published"),
             number("pages", "Pages"),
             text("language", "Language"),
-            text("subjects", "Subjects"),
+            several("subjects", "Subjects"),
             long("summary", "Summary"),
         ],
     },
@@ -46,11 +51,13 @@ BUILTIN_TYPES = [
         "maker_label": "Director",
         "shape": "case",
         "lookup": "screen",
+        "signable": True,
         "fields": [
             choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True),
+            text("edition", "Edition"),
             number("runtime", "Running time", unit="min"),
-            text("cast", "Cast"),
-            text("genre", "Genre"),
+            several("cast", "Cast"),
+            several("genre", "Genre"),
             text("studio", "Studio"),
             text("certificate", "Certificate"),
             text("region", "Region"),
@@ -65,12 +72,14 @@ BUILTIN_TYPES = [
         "maker_label": "Artist",
         "shape": "sleeve",
         "lookup": "music",
+        "signable": True,
         "fields": [
             choice("format", "Format", ["CD", "LP", '7" single', "Cassette", "Digital"], filter=True),
+            text("edition", "Edition"),
             text("label", "Label"),
             text("catalogue_number", "Catalogue number"),
             text("country", "Country"),
-            text("genre", "Genre"),
+            several("genre", "Genre"),
             number("discs", "Discs"),
             long("tracks", "Tracks"),
         ],
@@ -82,15 +91,17 @@ BUILTIN_TYPES = [
         "maker_label": "Designer",
         "shape": "box",
         "lookup": "boardgames",
+        "signable": True,
         "fields": [
             choice("format", "Kind", ["Base game", "Expansion", "Accessory"], filter=True),
+            text("edition", "Edition"),
             number("min_players", "Fewest players"),
             number("max_players", "Most players"),
             number("minutes", "Playing time", unit="min"),
             number("min_age", "Age from", unit="years"),
             text("complexity", "Complexity (1 to 5)"),
             text("publisher", "Publisher"),
-            text("mechanics", "Mechanics"),
+            several("mechanics", "Mechanics"),
             long("summary", "Summary"),
         ],
     },
