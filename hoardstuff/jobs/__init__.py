@@ -34,8 +34,11 @@ def _claim(name: str, now) -> bool:
 def run_due() -> None:
     from django.utils import timezone
 
+    from hoardstuff import clock
+
     from .models import Job
 
+    clock.set_for(None)
     for name, (interval, work) in JOBS.items():
         if not _claim(name, timezone.now()):
             continue

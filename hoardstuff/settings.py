@@ -58,6 +58,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "hoardstuff.languages.LanguageMiddleware",
     "hoardstuff.accounts.middleware.DeviceMiddleware",
+    "hoardstuff.clock.ClockMiddleware",
     "hoardstuff.accounts.middleware.BodyLimitMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
@@ -82,12 +83,18 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "hoardstuff.siteconfig.context",
             ],
-            "builtins": ["django.templatetags.static", "django.templatetags.i18n", "hoardstuff.inventory.wording"],
+            "builtins": [
+                "django.templatetags.static",
+                "django.templatetags.i18n",
+                "hoardstuff.clock",
+                "hoardstuff.inventory.wording",
+            ],
         },
     }
 ]
 
-DATABASES = {"default": env.database(env.get("DATABASE_URL"), DATA_DIR)}
+DATABASE_ADDRESS = env.database_address(DATA_DIR)
+DATABASES = {"default": env.database(DATABASE_ADDRESS, DATA_DIR)}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # "default" holds lookup answers and the pace of outside requests, "guesses" the wrong passwords. Several workers
@@ -123,7 +130,8 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = languages.OURS
 LOCALE_PATHS = [PACKAGE / "locale"]
 LANGUAGES = languages.found(LOCALE_PATHS[0])
-TIME_ZONE = env.get("TZ") or os.environ.get("TZ") or "UTC"
+# Until someone picks another under Server settings, or for themselves (clock.py)
+TIME_ZONE = os.environ.get("TZ") or "UTC"
 USE_TZ = True
 
 STATIC_URL = "/static/"

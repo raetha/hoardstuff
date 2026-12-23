@@ -2,9 +2,10 @@
 # Smoke-test a built image: scripts/test_image.sh <image> sqlite|postgres|mariadb
 #
 # Starts it the way a new user would, makes sample collections, signs in, replaces the container
-# and checks that everything is still there, also after putting a backup back. It gets only the rights that the Compose examples
-# give it. postgres and mariadb also run it with Valkey. sqlite also has it get a certificate from
-# Pebble, Let's Encrypt's own test server, and serve https with it.
+# and checks that everything is still there, also after putting a backup back. It gets only the rights
+# that the Compose examples give it. postgres and mariadb also run it with Valkey, and go through the
+# setup steps of a new server. sqlite also has it get a certificate from Pebble, Let's Encrypt's own
+# test server, and serve https with it.
 set -euo pipefail
 
 image=${1:?usage: test_image.sh <image> sqlite|postgres|mariadb}
@@ -16,7 +17,7 @@ rights=(--read-only --tmpfs /tmp:size=512m,noexec,nosuid,nodev --pids-limit 200 
     --cap-add CHOWN --cap-add DAC_READ_SEARCH --cap-add SETGID --cap-add SETUID)
 
 cleanup() {
-    docker rm -fv "$name" "$name-db" "$name-cache" "$name-acme" > /dev/null 2>&1 || true
+    docker rm -fv "$name" "$name-new" "$name-db" "$name-cache" "$name-acme" > /dev/null 2>&1 || true
     docker network rm "$name" > /dev/null 2>&1 || true
     docker volume rm "$name" > /dev/null 2>&1 || true
     rm -rf "$work"
@@ -37,7 +38,7 @@ case $kind in
         options+=(-e "HOARDSTUFF_DATABASE_URL=postgres://hoard:p%40ss@$name-db/hoard") ;;
     mariadb)
         docker run -d --name "$name-db" --network "$name" -e MARIADB_USER=hoard -e MARIADB_PASSWORD=p@ss \
-            -e MARIADB_DATABASE=hoard -e MARIADB_RANDOM_ROOT_PASSWORD=1 docker.io/mariadb:11.8 > /dev/null
+            -e MARIADB_DATABASE=hoard -e MARIADB_ROOT_PASSWORD=r@ot docker.io/mariadb:11.8 > /dev/null
         options+=(-e "HOARDSTUFF_DATABASE_URL=mariadb://hoard:p%40ss@$name-db/hoard") ;;
     *) echo "unknown database: $kind" >&2; exit 1 ;;
 esac
@@ -101,6 +102,44 @@ restore > /dev/null || fail "the backup could not be put back"
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections didn't come back from the backup"
+
+# Another new server, whose setup steps make a database on the same database server.
+if [ "$kind" != sqlite ]; then
+    docker run -d --name "$name-new" --network "$name" -p 127.0.0.1::8000 -v /data "${rights[@]}" "$image" > /dev/null
+    address="http://$(docker port "$name-new" 8000/tcp | head -1)"
+    for _ in $(seq 60); do
+        if curl -fs "$address/health/" > /dev/null; then break; fi
+        sleep 1
+    done
+    rm -f "$work/jar"
+    answer() { # answer <page> <what to send>...: opens a step, waiting while HoardStuff starts again, and fills it in
+        local where=$1 token
+        shift
+        for _ in $(seq 60); do
+            page "$address$where" > "$work/step"
+            if ! grep -F 'http-equiv="refresh"' "$work/step" > /dev/null; then break; fi
+            sleep 1
+        done
+        token=$(sed -n 's/.*name="csrfmiddlewaretoken" value="\([^"]*\)".*/\1/p' "$work/step" | head -1)
+        page -d "csrfmiddlewaretoken=$token" "$@" "$address$where" > "$work/step"
+    }
+    page "$address/" > /dev/null
+    code=$(docker logs "$name-new" 2>&1 | sed -n 's/.*The setup code for it is //p' | tail -1)
+    case $kind in
+        postgres) admin=(-d port=5432 -d admin=hoard --data-urlencode admin_password=p@ss) ;;
+        mariadb) admin=(-d port=3306 -d admin=root --data-urlencode admin_password=r@ot) ;;
+    esac
+    answer /setup/ -d "code=$code"
+    answer "/setup/database/$kind/" -d way=make -d "host=$name-db" -d name=made_here "${admin[@]}"
+    answer /setup/server/ -d site_name=Attic -d time_zone=Asia/Tokyo -d hours=12
+    answer /setup/account/ -d name=Alex -d username=alex -d password=look-around
+    grep -F "HoardStuff is ready" "$work/step" > /dev/null || { docker logs "$name-new" >&2; fail "the setup steps don't work"; }
+    docker restart "$name-new" > /dev/null
+    docker exec "$name-new" python3 entrypoint.py shell -v0 -c \
+        'from django.db import connection as c; from hoardstuff.accounts.models import User; print(c.settings_dict["NAME"], User.objects.get())' \
+        > "$work/used"
+    grep -Fx "made_here Alex" "$work/used" > /dev/null || fail "the database that was chosen isn't used"
+fi
 
 if [ "$kind" = sqlite ]; then
     chmod 755 "$work"

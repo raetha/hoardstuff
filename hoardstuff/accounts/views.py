@@ -24,12 +24,11 @@ from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
 
 from . import addresses, devices, guesses, two_step
-from .access import admin_required, confirm_first, setup_code
-from .forms import AddressForm, FirstAccountForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
+from .access import admin_required, confirm_first
+from .forms import AddressForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .leaving import LeaveForm, RemoveForm, only_admin
 from .models import User
 
-log = logging.getLogger("hoardstuff.setup")
 signing_in = logging.getLogger("hoardstuff.signing_in")
 
 
@@ -57,23 +56,6 @@ class SignIn(LoginView):
             sso=list(services().values()),
             **kwargs,
         )
-
-
-@login_not_required
-def setup(request):
-    """Makes the first account, which runs the server. Gone once any account exists."""
-    if User.objects.exists():
-        return redirect("home")
-    form = FirstAccountForm(request.POST or None)
-    if request.method == "GET":
-        log.warning("The first account runs this server. The setup code for it is %s", setup_code())
-    if form.is_valid():
-        with transaction.atomic():
-            form.instance.is_staff = True
-            user = form.save()
-        login(request, user)
-        return redirect("home")
-    return render(request, "signup.html", {"form": form, "first": True})
 
 
 @login_not_required

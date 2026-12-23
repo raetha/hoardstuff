@@ -5,7 +5,7 @@
   <p><a href="{% url 'item' item.pk %}">{{ item.title }}</a></p>
   <div class="head"><h1>History</h1></div>
   {% for entry in changes %}<section class="change">
-    <h2>{{ entry.change.at|date:"j F Y, H:i" }}</h2>
+    <h2>{{ entry.change.at|moment }}</h2>
     <p class="soft">{% if entry.change.source %}New from {{ entry.source|default:"its source" }}{% elif entry.change.by %}Changed by {{ entry.change.by }}{% else %}Changed by someone who has left{% endif %}</p>
     {% for row in entry.rows %}<div class="was">
       <strong>{{ row.field.label }}</strong>

@@ -53,6 +53,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is marked for translation in every new file, and in every file that has started (`docs/development.md`, "Translations"). Never put a value in it with an f-string.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
+- A day with a time is shown with the filter `moment` (`clock.py`), which knows each person's time zone and 12 or 24 hour clock. In an email it gets the person: `clock.moment(when, person)`.
+- Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A form with `data-autosubmit` needs a button with `data-go`, for the keyboard.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
@@ -60,6 +62,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 ## Hard-won facts
 
 - On MariaDB, Django empties a nullable key before it deletes what it points to. Rows that a check constraint forbids to be without a holder (`Place`, `Connection`) have to be deleted before their person or family.
+- Gunicorn's main process must never load the settings, or a database chosen in the setup steps is never used. So `hoardstuff/__init__.py` and `hoardstuff/worker.py` import nothing that needs them.
 - PyMySQL stands in for mysqlclient (`settings.py`) and has to claim a version Django accepts. A Django update can raise the version it asks for.
 - `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
 - A Django template tag can't span lines: it is then shown as text, without an error.

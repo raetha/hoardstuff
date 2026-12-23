@@ -9,7 +9,7 @@
   {% for row in rows %}<fieldset style="margin-top:28px"><legend>{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
     {% if row.link %}
-    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}.{% if row.link.synced_at %} Last synced {{ row.link.synced_at|date:"j F Y, H:i" }}.{% endif %}</p>
+    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}.{% if row.link.synced_at %} Last synced {{ row.link.synced_at|moment }}.{% endif %}</p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
     {% if row.synced %}<p>Syncs {% for shelf in row.synced %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% endif %}

@@ -73,7 +73,7 @@ class FrontDoorMiddleware:
             return self.get_response(request)
 
         started = time.monotonic()
-        current = siteconfig.values()
+        current = request.siteconfig = siteconfig.values()
         peer = address(meta.get("REMOTE_ADDR", ""))
         try:
             trusted = https.networks(current["trusted_proxies"])

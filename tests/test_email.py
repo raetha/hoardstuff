@@ -209,7 +209,8 @@ def test_guesses_at_an_address_count_for_the_name(client, robin):
 
 def test_new_accounts_can_give_an_address(client, db, outbox):
     form = {"name": "Alex", "username": "alex", "password": "a-long-secret", "address": "alex@example.org"}
-    client.post(reverse("setup"), {**form, "code": access.setup_code()})
+    client.post(reverse("setup"), {"code": access.setup_code()})
+    client.post(reverse("setup_account"), form)
     client.logout()
     siteconfig.save("open_signup", "true")
     client.post(reverse("signup"), {**form, "username": "kim", "name": "Buy at evil.example"})

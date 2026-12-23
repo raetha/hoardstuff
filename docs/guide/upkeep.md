@@ -4,7 +4,7 @@
 
 HoardStuff makes a backup of itself every night at 3:00 and keeps the last seven. **Server settings → Backups** has them all. There you change when they are made and how many are kept, make one straight away, and download one.
 
-A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file and `.env` aren't in it.
+A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file, `.env` and [which database you chose](install.md#a-database-server-you-already-have) aren't in it, so a backup also fits a server with another database.
 
 - **Room:** pictures and files that didn't change are shared between the backups and the data folder, so each new backup takes about as much room as the database. HoardStuff leaves at least 200 MB of the disk free.
 - **When something is wrong:** whoever runs the server sees a warning on their first page when a backup failed, or when the last one is more than a day late. A failed one is tried again after three hours.
@@ -78,7 +78,7 @@ The old database, `data/hoardstuff.db`, isn't changed. Delete it once you're hap
 
 If anything doesn't fit, the command says what, and copies nothing. It also refuses a new database that already has accounts in it. If you started HoardStuff and made an account there first, stop it, empty the `db` folder and try again.
 
-To go back to SQLite, or to move from any other database, give the command the old one's address. The new database is always the one HoardStuff is set up with, and an empty `HOARDSTUFF_DATABASE_URL` means SQLite. An old `hoardstuff.db` has to be out of the way first:
+To go back to SQLite, or to move from any other database, give the command the old one's address. The new database is always the one HoardStuff is set up with, and without an address that is SQLite. An old `hoardstuff.db` has to be out of the way first, and so does `database_url` if you [chose the database when you set HoardStuff up](install.md#a-database-server-you-already-have):
 
 ```sh
 docker compose stop hoardstuff

@@ -14,7 +14,11 @@ def _of(group: str) -> dict:
 
 
 def save_rows(request, group: str) -> None:
-    for key, option in _of(group).items():
+    save_options(request, _of(group))
+
+
+def save_options(request, options: dict) -> None:
+    for key, option in options.items():
         if option.pinned:
             continue
         value = request.POST.get(key, "").strip()
@@ -31,6 +35,10 @@ def save_rows(request, group: str) -> None:
 
 
 def rows(group: str) -> list[dict]:
+    return option_rows(_of(group))
+
+
+def option_rows(options: dict) -> list[dict]:
     """What _setting.html shows for each option."""
     current = siteconfig.values()
     return [
@@ -41,7 +49,7 @@ def rows(group: str) -> list[dict]:
             "saved": bool(current[key]) and option.kind == "secret",
             "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
         }
-        for key, option in _of(group).items()
+        for key, option in options.items()
     ]
 
 
