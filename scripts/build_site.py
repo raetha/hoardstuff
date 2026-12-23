@@ -223,6 +223,7 @@ class Demo:
         from hoardstuff.inventory import facets, finding_views
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
+        from hoardstuff.lending.loans import out
         from hoardstuff.lists.keeping import by_item
 
         shelves = {shelf.pk: shelf for shelf in finding_views._collections(self.person)}
@@ -235,7 +236,8 @@ class Demo:
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
         texts, items = self.texts(seen), facets.things(seen, shelves, self.person)
-        ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person))
+        lent = out(self.person, items)
+        ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person), lent)
         ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
         found = [

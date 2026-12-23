@@ -16,6 +16,7 @@ from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, PersonalType, Place
+from hoardstuff.lending.loans import keep_name_of
 
 from .models import User
 
@@ -166,6 +167,7 @@ class LeaveForm(forms.Form):
             if not group.people.exclude(user=self.person).exists():
                 _delete_held(family=group)
                 group.delete()
+        keep_name_of(self.person)
         _delete_types(self.person)
         _delete_held(user=self.person)
         # The database takes everything else along: ways in, devices, places, keys, linked accounts, and what they

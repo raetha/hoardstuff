@@ -49,6 +49,8 @@ def everywhere(request):
 
 
 def place(request, pk):
+    from hoardstuff.lending import loans
+
     places, here = _open(request.user, pk)
     shelves = _shelves(request.user)
     seen = Item.objects.filter(collection__in=shelves)
@@ -58,6 +60,7 @@ def place(request, pk):
     for item in page:
         item.collection = shelves[item.collection_id]
     places.tell(*page)
+    loans.tell(request.user, *page)
     context = {"place": here, "around": here.trail[:-1], "inside": places.inside(here), "page": page}
     return render(request, "place.html", context)
 

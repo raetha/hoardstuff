@@ -31,6 +31,7 @@ You also get recovery codes. Each signs you in once, for when your phone is lost
 - **In a family**, you choose for each shared collection whether your things go too, or stay and become someone else's in the family. What you paid and your notes stay with them. Where a thing was is only kept if it is one of the family's places.
 - **A collection of yours that also holds other people's things**, or things that belong to all of you, isn't deleted. It goes to someone who has things in it or can add to it, and first of all to someone who can already change everything in it. The page says who.
 - **A family or group that only you manage** gets a new manager. With more than one other person in it, you choose who.
+- **What you have borrowed** and not given back stays on its owner's [Loans page](lending.md), with your name.
 - **What you added to other people's things**, such as a picture, stays without your name. So do types you made that someone else uses.
 
 If you are the only one who runs the server and others have accounts, let someone else run it first, under **People**. If nobody else has an account, whoever can read the setup code in the container's log can make the first one again.

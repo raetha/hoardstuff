@@ -15,6 +15,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.importing.saving import bring_in
 from hoardstuff.inventory import covers, places, refresh, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
+from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.plugins import Record
 from hoardstuff.tracking import syncing
@@ -180,6 +181,30 @@ def test_a_place_that_goes_takes_nothing_along(people, book):
     binned(book)
     places.take_away(Place.objects.get(name="Shelf 2"))
     assert Item.everything.get().place.name == "Study"
+
+
+def test_a_removed_thing_is_not_on_the_loans_page(client, people, shelf, book):
+    robin, sam = people["robin"], people["sam"]
+    shelf.memberships.create(user=sam, role="viewer")
+    dune = Item.objects.create(collection=shelf, title="Dune")
+    Loan.objects.create(item=book, borrower=sam)
+    Loan.objects.create(item=dune, name="A neighbour", returned_on=date(2026, 1, 2), lent_on=date(2026, 1, 1))
+    BorrowRequest.objects.create(item=dune, user=sam)
+
+    def page(person, name="loans"):
+        client.force_login(person)
+        return client.get(reverse(name)).text
+
+    assert "The Hobbit" in page(robin) and "Dune" in page(robin) and "Dune" in page(robin, "loans_past")
+    binned(book), removing.let_go(dune, "sold")
+    assert not any(title in page(robin, name) for title in ("The Hobbit", "Dune") for name in ("loans", "loans_past"))
+    assert "Dune" not in page(sam)
+    assert "The Hobbit" in page(sam)  # who still has it at home
+    assert reverse("item", args=[book.pk]) not in page(sam)
+    removing.put_back(book), removing.put_back(dune)
+    assert "The Hobbit" in page(robin) and "Dune" in page(robin)
+    removing.let_go(book, "lost")
+    assert "The Hobbit" not in page(sam)
 
 
 # ---- collections
