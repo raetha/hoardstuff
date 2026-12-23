@@ -53,6 +53,10 @@ Most things are set in the browser, under **Settings** and **People**. These are
 
 Everything on the Settings page can be fixed here too, and then can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_LOOKUP_CONTACT`. Add `_FILE` to any `HOARDSTUFF_` name to read it from a file, such as a Docker secret.
 
+**Security updates:** `latest` and `X.Y` (such as `0.1`) always point to a tested image with recent fixes: each month the latest release is rebuilt with current system packages. Update with `docker compose pull && docker compose up -d`. `X.Y.Z` stays exactly as released, and each rebuild also has a tag that never moves, such as `0.1.0.1`.
+
+**Locked down:** the image has no shell, and the Compose files make everything in it read-only except `/data`. It starts as root only to hand `/data` to `PUID` and `PGID`. To avoid even that, add `user: "1000:1000"`, remove `cap_add`, and give that user the data folder yourself.
+
 **Passkeys** need HoardStuff open at a name with https, such as `https://hoard.example.org`, or at `localhost`. Browsers don't allow them over plain http or at a bare IP address, and each passkey only works at the name it was made for. Authenticator apps work everywhere, but the server's clock has to be right.
 
 **Locked out?** Whoever runs the server can turn off two-step sign-in for someone under **People**. If that is you, run this, then sign in with your password:

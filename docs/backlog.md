@@ -18,8 +18,6 @@ Known work for later, most useful first within each group.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
-- A monthly rebuild of the released image, as in raetha/wyzesense2mqtt, once there is a release.
-- Python 3.15, once Django and every dependency support it.
 
 ## For a public site
 

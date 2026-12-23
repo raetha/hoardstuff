@@ -12,6 +12,7 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 4. **Performance:** time the home page, a collection and a search with 5,000 items in one collection, and count their queries. On a session machine at 0.1.0, with SQLite: home 37 ms, the others under 15 ms.
 5. **Interface:** every page at 390 and 1280 pixels, light and dark, with the longest titles.
 
-6. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
+6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
+7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 
 No full review has been done yet.
