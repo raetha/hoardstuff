@@ -11,6 +11,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - `VERSION` in `hoardstuff/__init__.py` holds the expected next version. Never date the changelog, remove `DRAFT` or open the release pull request unless asked.
 - Before the first release there is no compatibility to keep: until `DRAFT` is gone, migrations may be rewritten.
 
+- The licence is FSL-1.1-ALv2, chosen by the owner. Call HoardStuff "source available", never "open source". A new library must allow use in a paid service: no GPL or AGPL.
+
 ## Validate
 
 - `bash scripts/run_tests.sh`: ruff, the changelog check and pytest. Tests never use the network.
