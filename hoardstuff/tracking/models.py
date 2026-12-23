@@ -8,6 +8,7 @@ WORDS = {
     "books": {"wanted": "Want to read", "reading": "Reading", "read": "Read", "stopped": "Gave up"},
     "screen": {"wanted": "Want to watch", "reading": "Watching", "read": "Watched", "stopped": "Gave up"},
     "boardgames": {"wanted": "Want to play", "read": "Played"},
+    "videogames": {"wanted": "Want to play", "reading": "Playing", "read": "Played", "stopped": "Gave up"},
 }
 
 

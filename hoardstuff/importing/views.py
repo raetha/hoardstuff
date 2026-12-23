@@ -142,7 +142,7 @@ def check(request, pk, upload):
         "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
-        "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames"),
+        "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames"),
         "tagged": any(record.tags for _, record in found.records),
     }  # fmt: skip
     return render(request, "import_check.html", context)

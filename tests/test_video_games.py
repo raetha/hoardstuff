@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from hoardstuff import connections, lookup, siteconfig
 from hoardstuff.connections.models import Connection
+from hoardstuff.importing.filling import fill
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Words, platforms
@@ -214,3 +215,21 @@ def test_the_secret_is_never_in_what_is_logged_or_shown(igdb, caplog):
     igdb.twitch = Answer({"message": "invalid client secret"}, 400)
     result = lookup.find("videogames", "zelda")
     assert "hush" not in caplog.text + json.dumps(result.problems)
+
+
+def test_how_far_someone_is_with_a_game(client, people, games):
+    item = Item.objects.create(collection=games, title="Hades")
+    client.force_login(people["robin"])
+    page = client.get(reverse("item", args=[item.pk])).text
+    assert all(words in page for words in ("Want to play", "Playing", "Played", "Gave up"))
+    client.post(reverse("personal", args=[item.pk]), {"status": "reading"})
+    assert item.personal.get().status == "reading"
+
+
+def test_a_game_from_a_list_keeps_its_platform_when_it_is_looked_up(games, igdb):
+    item = Item.objects.create(collection=games, title="Breath of the Wild", data={"platform": "Nintendo Switch"})
+    item.maker = "Nintendo EPD"
+    item.save()
+    fill(item)
+    item.refresh_from_db()
+    assert (item.source_id, item.year, item.data["platform"]) == ("7346@Nintendo Switch", 2018, "Nintendo Switch")
