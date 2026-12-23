@@ -15,6 +15,10 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Export](export.md): take your collections with you, in Excel, CSV, JSON, YAML or as a Goodreads list
 - [Signing in](signing-in.md): authenticator apps, passkeys, recovery codes and deleting your account
 
+## Your data
+
+- [Privacy](privacy.md): what HoardStuff keeps, what it sends to others, and how to delete it
+
 ## Running it
 
 - [Install](install.md): start the container, and open it to the rest of the house

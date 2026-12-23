@@ -27,4 +27,6 @@ Trakt and Simkl know everything you ever watched, also what you don't have. A fi
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
 - Turn off **Also change things there** to only bring things in.
 
-Each person links their own account, and nobody else can use or see it. **Unlink** stops it and forgets the way in. Everything stays as it is on both sides.
+Each person links their own account, and nobody else can use or see it. **Unlink** stops it and forgets the way in. Everything stays as it is on both sides. [Privacy](privacy.md#accounts-you-link) lists exactly what is read, sent and kept.
+
+HoardStuff uses Trakt but is not endorsed or certified by Trakt.

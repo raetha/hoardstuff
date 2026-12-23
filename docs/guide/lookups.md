@@ -38,6 +38,6 @@ What you filled in or changed yourself is never overwritten. See [what you chang
 
 A lookup sends the source what you typed or scanned, and nothing about you. The one exception is the **contact address for lookups**, which is empty unless someone fills it in.
 
-Your server asks the sources, not your browser, except for the small covers in search results, which your browser loads from the source.
+Your server asks the sources, not your browser, except for the small covers in search results, which your browser loads from the source. [Privacy](privacy.md#what-your-server-sends) has the whole list.
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
