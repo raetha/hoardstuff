@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.db.models import Q
 
-from hoardstuff.inventory import covers, details, places, removing
+from hoardstuff.inventory import boxes, covers, details, places, removing, seasons
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -102,6 +102,8 @@ class Known:
         if item.identifier and record.identifier:
             return False
         if item.source == "tmdb" and record.ids.get("tmdb") and ids_of(item) != {"tmdb": record.ids["tmdb"]}:
+            return False
+        if seasons.read(item.data) != seasons.read(record.data):
             return False
         one, other = item.data.get("format"), record.data.get("format")
         if one and other and one != other:
@@ -211,7 +213,7 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
     For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone.
     When they want it *tagged*, its tags become lists of theirs."""
     outcome, known, kept_in = Outcome(), Known(shelf, whose=whose_in(shelf, owner)), _Places(by)
-    listed = {}
+    listed, made, boxed = {}, {}, {}
     past = Known(shelf, whose=whose_in(shelf, owner), among=LET_GO)
     for source, record in records:
         item = None if record.gone else known.take(source, record)
@@ -224,10 +226,14 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
         else:
             item = _add(shelf, record, by=by, owner=owner, kept_in=kept_in)
             outcome.added.append(item)
+            if record.box:
+                boxed.setdefault(record.box, []).append(item)
             if record.gone in Item.Gone.values:
                 removing.let_go(
                     item, record.gone, on=record.gone_on, to=record.gone_to[:120], got=_money(record.gone_for)
                 )
+        if record.key:
+            made[record.key] = item
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
         if record.source_id:
@@ -238,6 +244,9 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):
             mine.save()
+    for key, items in boxed.items():
+        if (box := made.get(key)) and box.can_change(by):
+            boxes.fill(box, items, by=by)
     lists = Lists(by)
     for tag, items in listed.items():
         if found := lists.named(tag):

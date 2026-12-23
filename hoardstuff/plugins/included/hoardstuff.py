@@ -45,6 +45,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
     cover = next((picture["file"] for picture in thing.get("pictures", []) if {"cover", "file"} <= set(picture)), "")
     return Record(
         title=thing["title"], line=line, maker=thing.get("maker", ""), year=thing.get("year"),
+        key=str(thing.get("id", "")), box=str(thing.get("box", {}).get("id", "")),
         identifier=thing.get("identifier", ""), series=thing.get("series", ""),
         series_number=thing.get("series_number", ""), data=thing.get("details", {}),
         group=group, owned="how" not in gone, copies=thing.get("copies", 1), condition=thing.get("condition", ""),

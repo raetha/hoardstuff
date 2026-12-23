@@ -11,7 +11,7 @@ from django.utils.functional import cached_property
 
 from hoardstuff.groups.models import Group, GroupMember
 
-from . import identifiers, looks
+from . import identifiers, looks, seasons
 
 
 def _plain(text: str) -> str:
@@ -270,12 +270,17 @@ class Item(models.Model):
         WORN = "worn", "Worn"
         DAMAGED = "damaged", "Damaged"
 
+    # What always goes with the box that a thing is in.
+    FOLLOWS = ("collection_id", "owner_id", "place_id", "copies", "added_by_id")
+
     class Gone(models.TextChoices):
         SOLD = "sold", "Sold"
         GIVEN = "given", "Given away"
         LOST = "lost", "Lost"
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="items")
+    # The box set it came in, which is never in another one. See boxes.py.
+    box = models.ForeignKey("self", models.CASCADE, null=True, blank=True, related_name="contents")
 
     # What it is. details.py reads and writes these, and knows whose word each one is.
     title = models.CharField(max_length=300)
@@ -351,6 +356,8 @@ class Item(models.Model):
     door = None
     # Set by private.withhold() on one that lacks what the person looking may not know.
     withheld = False
+    # How many things are in it. Set by boxes.tell().
+    inside = 0
     # What the market pays, for the person looking. Stays empty until values.tell() says they may know.
     market = None
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
@@ -374,17 +381,33 @@ class Item(models.Model):
 
         if self.withheld:
             raise ValueError("saving this would lose what was withheld from it")
+        if self.box_id:
+            self.follow(self.box)
         self.identifier = identifiers.tidy(self.identifier)
         self.signed = self.signed or bool(self.signed_by)
-        self.sort_title = _without_article(self.title)[:300]
+        plain_title = _without_article(self.title)
+        held = seasons.read(self.data)
+        self.sort_title = f"{plain_title[:290]} {int(held[0]):04d}" if held else plain_title[:300]
         self.series_key = _without_article(self.series)[:200]
         makers = details.split(self.maker)
-        guess = f"{_plain(self.sort_title)[:120]}|{_plain(makers[0])[:70]}" if makers else ""
+        guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if makers else ""
         self.work_key = self.same_as or guess
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
         self.file()
+        new = self._state.adding
         super().save(*args, **kwargs)
+        if not new and not self.box_id:
+            for thing in self.contents.all():
+                if thing.follow(self):
+                    thing.save()
+
+    def follow(self, box) -> bool:
+        """Takes over from its box what always goes with it, and says whether that changed anything."""
+        behind = [name for name in self.FOLLOWS if getattr(self, name) != getattr(box, name)]
+        for name in behind:
+            setattr(self, name, getattr(box, name))
+        return bool(behind)
 
     def file(self) -> None:
         """Works out what search finds it by. Values of fields that its collection doesn't have aren't shown, so
@@ -393,12 +416,17 @@ class Item(models.Model):
         for field in self.collection.fields:
             (private if field.get("private") else told).append(self.data.get(field["key"]))
         told += [
-            self.title, self.maker, self.year, self.identifier, self.series, self.signed_by,
+            self.called, self.maker, self.year, self.identifier, self.series, self.signed_by,
         ]  # fmt: skip
         self.search_text, self.private_text = (
             "\n".join(" ".join(p) if isinstance(p, list) else str(p) for p in parts if p not in (None, "")).lower()
             for parts in (told, private)
         )
+
+    @property
+    def called(self) -> str:
+        """Its title, with the seasons that are in it."""
+        return ", ".join(filter(None, (self.title, seasons.named(seasons.read(self.data)))))
 
     @property
     def belongs_to(self):
@@ -481,7 +509,7 @@ class Item(models.Model):
     @property
     def which(self) -> str:
         """What sets it apart from other editions in the same format."""
-        parts = (self.open_value("edition"), self.open_value("file"), self.year)
+        parts = (seasons.named(seasons.read(self.data)), self.open_value("edition"), self.open_value("file"), self.year)
         return ", ".join(str(part) for part in parts if part)
 
     @property
@@ -491,6 +519,8 @@ class Item(models.Model):
         for field in self.collection.fields:
             value = self.data.get(field["key"])
             if value not in (None, "", []):
+                if field.get("spans"):
+                    value = seasons.shown(seasons.read(self.data))
                 value = ", ".join(value) if isinstance(value, list) else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown

@@ -5,9 +5,9 @@
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div style="flex:1">
-    <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
-    <h1>Add {{ shelf.type.one }}</h1>
-    <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">
+    <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if box %} › <a href="{% url 'item_contents' box.pk %}">{{ box }}</a>{% endif %}</p>
+    <h1>{% if box %}Add what is in {{ box }}{% else %}Add {{ shelf.type.one }}{% endif %}</h1>
+    <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
       <label class="hide" for="scan">Barcode{% if shelf.type.lookup == "books" %} or ISBN{% endif %}{% if asks %}, title or name{% endif %}</label>
       <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if asks %}Barcode, title or name{% else %}Barcode{% endif %}" autocomplete="off" autofocus>
       <button class="btn go">Look it up</button>
@@ -16,7 +16,7 @@
     {% include "_camera.html" %}
     {% if asks %}<details class="narrow-by"{% if narrowed and not result.of %} open{% endif %}>
       <summary>Search by {% for name, label, value in asks %}{% if not forloop.first %}{% if forloop.last %} or {% else %}, {% endif %}{% endif %}{{ label|lower }}{% endfor %}</summary>
-      <form action="{% url 'item_find' shelf.pk %}#results" data-once>
+      <form action="{% url 'item_find' shelf.pk %}#results" data-once>{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
         {% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}
         {% for name, label, value in asks %}<div><label for="by-{{ name }}">{{ label }}</label><input id="by-{{ name }}" name="{{ name }}" value="{% if not result.of %}{{ value }}{% endif %}" autocomplete="off"{% if name == "year" %} inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"{% endif %}></div>{% endfor %}
         <button class="btn">Search</button>
@@ -33,10 +33,10 @@
   </div>
 </div>
 <div class="wrap">
-  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}">fill one in by hand</a>, or <a href="{% url 'import' shelf.pk %}">bring in a whole list</a> from another app.</p>{% endif %}</div>
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}{% if box %}?box={{ box.pk }}{% endif %}">fill one in by hand</a>{% if not box %}, or <a href="{% url 'import' shelf.pk %}">bring in a whole list</a> from another app{% endif %}.</p>{% endif %}</div>
 </div>
 <section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
-  <div class="plate"><h2>Added today</h2></div>
+  <div class="plate"><h2>{% if box %}In the box{% else %}Added today{% endif %}</h2></div>
   <div class="books" id="recent">{% for item in recent %}{% include "_spine.html" %}{% endfor %}</div>
 </section>
 {% endblock %}

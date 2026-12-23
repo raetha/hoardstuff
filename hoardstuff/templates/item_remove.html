@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Remove {{ item.title }} · {% endblock %}
+{% block title %}Remove {{ item.called }} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p>{% if item.gone %}<a href="{% url 'let_go' %}">Sold, given away or lost</a>{% else %}<a href="{% url 'item' item.pk %}">{{ item.title }}</a>{% endif %}</p>
-  <div class="head"><h1>{% if item.gone %}What happened to {{ item.title }}{% else %}Remove {{ item.title }}{% endif %}</h1></div>
+  <p>{% if item.gone %}<a href="{% url 'let_go' %}">Sold, given away or lost</a>{% else %}<a href="{% url 'item' item.pk %}">{{ item.called }}</a>{% endif %}</p>
+  <div class="head"><h1>{% if item.gone %}What happened to {{ item.called }}{% else %}Remove {{ item.called }}{% endif %}</h1></div>
   <p>It leaves {{ shelf.name }} for everyone who sees it, and isn't counted any more. You can put it back.</p>
   <form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
     <fieldset><legend>Why</legend>
       {% for reason in form.reasons %}<div class="f"><label class="tick"><input type="radio" name="why" value="{{ reason.value }}"{% if reason.on %} checked{% endif %} required><span>{{ reason.label }}{% if reason.about %}<small>{{ reason.about }}</small>{% endif %}</span></label></div>{% endfor %}
       {{ form.why.errors }}
+      {% if form.keep %}<div class="f"><label class="tick">{{ form.keep }}<span>{{ form.keep.label }}<small>{{ form.keep.help_text }}</small></span></label></div>{% endif %}
       {% if form.count %}{% include "_field.html" with field=form.count %}{% endif %}
     </fieldset>
     <fieldset><legend>If it's sold, given away or lost</legend>

@@ -330,7 +330,7 @@ def test_statistics_say_what_it_is_worth(client, people, shelf, book):
     Item.objects.create(collection=shelf, title="Kim")
     client.force_login(people["robin"])
     page = client.get("/statistics/")
-    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["ours"]) == (2, 3)
+    assert page.context["worth"] == "$280" and (page.context["valued"], page.context["valued_of"]) == (2, 3)
     assert [one["item"].title for one in page.context["dearest"]] == ["Dune", "The Hobbit"]
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["Dune", "The Hobbit"]
@@ -442,7 +442,7 @@ def test_removed_things_are_worth_nothing_in_statistics(client, people, book, re
     book.save()
     client.force_login(people["robin"])
     page = client.get("/statistics/")
-    assert page.context["worth"] == "$80" and (page.context["valued"], page.context["ours"]) == (1, 1)
+    assert page.context["worth"] == "$80" and (page.context["valued"], page.context["valued_of"]) == (1, 1)
     assert [one["item"].title for one in page.context["dearest"]] == ["The Hobbit"]
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["The Hobbit"]

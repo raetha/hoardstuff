@@ -22,11 +22,12 @@ from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import collecting, copies, looks
 from hoardstuff.inventory.models import ADDS, CollectionType
 from hoardstuff.inventory.views import (
-    _candidate,
     _collections,
     _page,
+    _picked,
     _picture,
     _scans,
+    _seasons,
     _unlisted,
     _unsigned,
     _words,
@@ -308,7 +309,7 @@ def add(request, pk):
         kind = kinds[0] if kinds else None
     if request.method == "POST":
         if "candidate" in request.POST:
-            wish = keeping.from_lookup(found, kind, _candidate(request))
+            wish = keeping.from_lookup(found, kind, lookup.enrich(_picked(request)))
             messages.success(request, f"{wish} is on {found}.{_seen_by(found)}")
             return redirect(f"{reverse('wish_add', args=[pk])}?{urlencode({'type': kind.slug if kind else ANYTHING})}")
         return _add_link(request, found)
@@ -322,8 +323,12 @@ def add(request, pk):
         request.session["wishing-for"] = kind.slug if kind else ANYTHING
     if result:
         copies.find_anywhere(request.user, _collections(request.user), result.candidates)
+        if result.seasons:
+            result.seasons = _seasons(result)
+            sets = [season["set"] for season in result.seasons]
+            copies.find_anywhere(request.user, _collections(request.user), sets)
         for one in result.candidates:
-            one.look = Wish(type=kind, title=one.title, maker=one.maker, found=asdict(one)).look
+            one.look = Wish(type=kind, title=one.called, maker=one.maker, found=asdict(one)).look
     kept = request.GET.copy()
     kept.pop("page", None)
     by_name = looks_for in lookup.ASKS

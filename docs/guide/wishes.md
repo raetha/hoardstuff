@@ -8,7 +8,7 @@ What you would like to have, for yourself or for others to give. Make as many as
 
 Open **Wishes** at the top of every page, start a list and choose **Add a wish**. There are three ways:
 
-- **Look it up** by barcode, title or name, as when you [add things](adding.md) to a collection. HoardStuff says so if you have it already, or if someone who shares a collection with you does. For a book or video game, pick the edition or platform you want.
+- **Look it up** by barcode, title or name, as when you [add things](adding.md) to a collection. HoardStuff says so if you have it already, or if someone who shares a collection with you does. For a book or video game, pick the edition or platform you want, and for a series the seasons.
 - **From any shop:** paste the address of the page that sells it. The name, picture and price are filled in if the page says them in a way that other programs can read. Many shops do. Amazon doesn't allow it, so there you fill in the name yourself, and the link stays.
 - **Fill it in by hand**, for anything at all. Only a name is needed.
 
