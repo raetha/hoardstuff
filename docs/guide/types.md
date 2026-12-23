@@ -4,7 +4,7 @@ A type says what a collection holds and which details each thing has. Everything
 
 | Built-in type | Also keeps |
 | --- | --- |
-| Books | Format, series, publisher, pages, language, subjects, summary |
+| Books | Format, edition, series, publisher, pages, language, subjects, summary. Ebooks: the file or app. Audiobooks: who reads it and how long it is |
 | DVDs & Blu-rays | Format, running time, cast, genre, studio, certificate, region, discs, summary |
 | Music | Format, label, catalogue number, country, genre, discs, tracks |
 | Board games | Kind, players, playing time, age, complexity, publisher, mechanics, summary |
@@ -12,7 +12,7 @@ A type says what a collection holds and which details each thing has. Everything
 
 ## Only what you collect
 
-Under **Types**, untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
+Open the menu under your initial and choose **Types**, then untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
 
 If you manage a family, its column turns types on for everyone in it. Each person can still turn one off for themselves.
 

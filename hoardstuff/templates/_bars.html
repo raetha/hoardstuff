@@ -1,0 +1,4 @@
+<section class="card"><h3>{{ chart.label }}</h3>
+{% if chart.rows %}<ul class="bars">{% for row in chart.rows %}<li><a href="{{ row.href }}"><span class="name">{{ row.name }}</span><span class="track"><i style="width:{{ row.wide }}%"></i><b>{{ row.total }}</b></span>{% if row.paid %}<small>{{ row.paid }}</small>{% endif %}</a></li>{% endfor %}</ul>
+{% if chart.more %}<p><a href="{{ chart.all }}#by-{{ chart.key }}">{{ chart.more }} more</a></p>{% endif %}
+{% else %}{% include "_columns.html" with chart=chart.chart label=chart.label counted=0 %}{% endif %}</section>

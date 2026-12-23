@@ -7,6 +7,7 @@
     <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" or shelf.public %}. You can look, but not change anything{% endif %}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
   </div>
   <div class="row">
+    {% if total and not shelf.public %}<a class="btn" href="{% url 'statistics' %}?in={{ shelf.pk }}">Statistics</a>{% endif %}
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">Sharing and settings</a>{% endif %}
     {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">Export</a>{% endif %}
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">Add {{ shelf.type.one }}</a>{% endif %}
@@ -28,6 +29,7 @@
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label|lower }}</option>{% endfor %}</select>
     <noscript><button class="btn">Show</button></noscript>
   </form>
+  {% if not shelf.public %}<a class="btn" href="{% url 'search' %}?in={{ shelf.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">More filters</a>{% endif %}
   <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
@@ -40,6 +42,11 @@
   <div class="plate"><h2><a href="?series={{ set.grouper|urlencode:"" }}&amp;view=covers">{{ set.list.0.series }}</a></h2><p>{{ set.list|length }} {{ shelf.type.noun }}{{ set.list|length|pluralize }}</p></div>
   <div class="books">{% for item in set.list %}{% include "_spine.html" %}{% endfor %}</div>
 </section>{% endfor %}
+{% include "_pages.html" %}
+{% elif view == "editions" %}
+{% regroup page.object_list by work_key as works %}
+<div class="wrap">{% for work in works %}<section class="work"><h2>{{ work.list.0.title }}</h2><p class="soft">{{ work.list.0.maker }}</p>
+  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:"Unknown format" }}</strong><small>{{ item.which }}</small>{% if item.collection.pk != shelf.pk %}<small>In {{ item.collection }}</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
 {% include "_pages.html" %}
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">

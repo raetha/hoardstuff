@@ -18,7 +18,10 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
 - **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.
 - **Where it is:** keep your own places, such as a house, a room, a shelf or a box, as deep as you like. Put one thing or a whole collection in a place, see what is in it, search and filter by it, and move a bookcase with everything on it. Only you or your family see places, never friends you share a collection with, or a public page.
+- **Find anything by what it is:** search every collection at once and narrow it by author, genre, format, decade, series, shop, place, number of players or any field you added, and by ranges such as games of up to an hour. Each choice says how many things it leaves. An author, genre or publisher on a thing's page leads to the rest like it.
+- **Statistics:** what you paid by month or year, where you buy the most, what you got each year, and your collections by author, genre, format, decade and more. Every bar opens the things it counts.
 - **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
+- **Ebooks and audiobooks** stand with your other books, with the file or app they are in, who reads them and how long they are. A book you own in several editions or formats shows them all in one place, whichever of your collections they are in.
 - **Video games by platform:** pick the platform your copy is for, from the Atari 2600 to the Switch 2, note whether it's sealed, complete or only the game, and look at one platform at a time.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek, IGDB and Google Books can belong to one person, a family or the whole server.

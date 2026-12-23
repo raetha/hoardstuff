@@ -9,6 +9,10 @@
     }
   });
 
+  // The ways to narrow a search are folded away only where there is no room beside the results.
+  const sieve = $("[data-sieve]");
+  if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;
+
   // Filters apply as soon as they are changed.
   for (const select of document.querySelectorAll("[data-autosubmit] select")) {
     select.addEventListener("change", () => select.form.requestSubmit());
@@ -77,6 +81,18 @@
           "The passkey didn't work. Check your connection and try again.";
       }
     });
+  }
+
+  // Details that only some formats have, such as who reads an audiobook.
+  const format = $("#id_data_format");
+  if (format) {
+    const fit = () => {
+      for (const field of document.querySelectorAll("[data-only]")) {
+        field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input", field).value;
+      }
+    };
+    format.addEventListener("change", fit);
+    fit();
   }
 
   const rows = $("#field-rows");

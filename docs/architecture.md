@@ -21,6 +21,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
 - An **item** is one edition of a thing: a hardcover and a paperback of The Hobbit are two, each with its own ISBN. It has the columns everything shares and `data` for its collection's fields. Copies that differ in price, condition or signature are items of their own; `copies` counts the ones that don't, and `price` is what all of them cost together. `search_text`, `sort_title` and `series_key` are worked out on save, so searching and sorting behave the same on every database.
 - An item can name an `owner`, who a loan request will go to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things.
+- A **work** isn't kept anywhere: things of one type with the same `work_key`, made from the plain title and first maker, are editions of one. It is worked out on save too. `same_as` holds what someone said instead, to join a translation or part two that only share a name. Ebooks and audiobooks are formats of a book rather than types of their own, so one search, one count and one page cover every way someone owns it, and the lookups are the same. A type's field can be marked `work` (the same for every edition, copied when adding another) or `only` (for some formats).
 - A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
 
@@ -51,6 +52,16 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
+
+## Finding and counting
+
+`inventory/facets.py` sorts things into piles by any detail: author, genre, decade, shop, place, or a field someone added. Search narrows by the piles and statistics count them, so both read a thing the same way, and each bar on the statistics page links to a search for exactly what it counted. The tests follow every one of those links.
+
+- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about half a second.
+- A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
+- A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
+- Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
+- Neither page has a public version.
 
 ## Who can do what
 

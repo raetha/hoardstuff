@@ -6,6 +6,7 @@ from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
+from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
@@ -13,7 +14,8 @@ from hoardstuff.siteconfig import views as siteconfig
 
 urlpatterns = [
     path("", inventory.home, name="home"),
-    path("search/", inventory.search, name="search"),
+    path("search/", finding.search, name="search"),
+    path("statistics/", finding.statistics_page, name="statistics"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
     path("collections/<int:pk>/", inventory.collection, name="collection"),
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
@@ -33,6 +35,7 @@ urlpatterns = [
     path("items/<int:pk>/history/", things.item_history, name="item_history"),
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
+    path("items/<int:pk>/same/", things.item_same, name="item_same"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),

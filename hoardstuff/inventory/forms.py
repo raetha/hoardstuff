@@ -166,6 +166,10 @@ class ItemForm(forms.ModelForm):
         for spec in self.specs:
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
+            if spec.get("hint"):
+                field.help_text = spec["hint"]
+            if spec.get("only") and not field.initial:
+                field.only = ",".join(spec["only"])  # app.js hides it for the other formats
             self.fields[f"data_{spec['key']}"] = field
         self._say_what_the_source_says()
         self.suggestions = self._suggest(shelf)

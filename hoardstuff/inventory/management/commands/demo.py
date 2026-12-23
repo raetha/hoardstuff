@@ -46,6 +46,8 @@ The Name of the Rose|Umberto Eco|1980|512|Hardcover|
 House of Leaves|Mark Z. Danielewski|2000|709|Paperback|
 Watership Down|Richard Adams|1972|413|Hardcover|
 The Hobbit|J. R. R. Tolkien|1937|310|Hardcover|
+The Hobbit|J. R. R. Tolkien|2012|300|Ebook|
+The Hobbit|J.R.R. Tolkien|2020||Audiobook|
 """
 COOKBOOKS = """
 Salt Fat Acid Heat|Samin Nosrat|2017|462|Hardcover|
@@ -199,7 +201,9 @@ class Command(BaseCommand):
         books = shelf(alex, "Alex's books", "books", "petrol")
         for i, (title, maker, year, pages, fmt, series) in enumerate(rows(BOOKS)):
             where = "Bedroom > Tall bookcase" if i % 3 else "Hallway > Bookcase"
-            self._add(books, alex, title, maker, year, where, format=fmt, pages=int(pages), series=series)
+            self._add(
+                books, alex, title, maker, year, where, format=fmt, pages=int(pages) if pages else "", series=series
+            )
         hers = shelf(robin, "Robin's books", "books", "rose")
         for title, maker, year, pages, fmt, _ in rows(COOKBOOKS):
             self._add(hers, robin, title, maker, year, "Study > Shelf over the desk", format=fmt, pages=int(pages))

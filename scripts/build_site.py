@@ -29,7 +29,7 @@ BRANCH = "dev" if (ROOT / "DRAFT").exists() else "main"
 
 DEMO_HOST = "hoard.example.org"
 PUBLIC = "film-night"  # the address of the collection the demo shares with everyone
-FOLLOWED = {"view", "type", "page"}  # link parameters that get a page of their own
+FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
 SKIPPED = ("/account/authenticator/",)  # makes a key for a real phone
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
 
@@ -68,6 +68,8 @@ class Demo:
     def file_for(address: str) -> str | None:
         parts = urlsplit(address)
         query = parse_qsl(parts.query)
+        if parts.path == "/search/":  # one page, which demo.js narrows by what the address asks for
+            return "search/index.html"
         if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= FOLLOWED:
             return None
         if not parts.path.endswith("/"):
@@ -81,7 +83,7 @@ class Demo:
             if address in self.pages:
                 continue
             self.pages[address] = file = self.file_for(address)
-            if not file:
+            if not file or address.startswith("/search/?"):
                 continue
             answer = self.get(address)
             if answer.status_code == 302:  # its links lead to where it sends people
@@ -192,7 +194,8 @@ class Demo:
             to = self.pages.get(target)
             if to is None:
                 return f'{name}="#" data-off'
-            to = (up + to.removesuffix("index.html") or "./") + (f"#{part}" if part else "")
+            asks = f"?{urlsplit(target).query}" if target.startswith("/search/?") else ""
+            to = (up + to.removesuffix("index.html") or "./") + asks + (f"#{part}" if part else "")
             return f'{name}="{html.escape(to)}"'
 
         page = ATTRIBUTE.sub(link, page)
@@ -210,19 +213,32 @@ class Demo:
         path.write_text(re.sub(r"(<body[^>]*>)", rf"\1\n{bar}", page, count=1))
 
     def shelve_search(self) -> None:
-        """Puts every thing on the search page. demo.js shows the ones that match."""
+        """Writes down every thing for the search page, with what demo.js needs to narrow and sort them."""
+        from hoardstuff.inventory import facets, finding_views
         from hoardstuff.inventory.models import Item
+        from hoardstuff.inventory.places import Places
 
+        shelves = {shelf.pk: shelf for shelf in finding_views._collections(self.person)}
+        seen = Item.objects.filter(collection__in=shelves)
         cards: dict[int, str] = {}
-        for letter in "aeiouy":  # between them, in every title
-            page = self.get(f"/search/?q={letter}").text
+        for number in range(1, seen.count() // finding_views.PER_PAGE + 2):
+            page = self.get(f"/search/?page={number}").text
             for card, pk in re.findall(r'(<a href="/items/(\d+)/">.*?</a>)', page, re.DOTALL):
                 cards[int(pk)] = card.replace('href="/items/', 'href="../items/')
-        seen = Item.objects.filter(collection__in=self.person.collections.all())
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
-        texts = self.texts(Item.objects.filter(pk__in=cards))
-        found = [{"text": texts[pk], "card": cards[pk]} for pk in cards]
+        texts, items = self.texts(seen), facets.things(seen, shelves)
+        ways, ranges = facets.facets_of(shelves.values(), Places(self.person)), facets.ranges_of(shelves.values())
+        orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
+        found = [
+            {
+                "text": texts[item.pk], "card": cards[item.pk],
+                "in": {way.key: values for way in ways if (values := dict(way.read(item)))},
+                "at": {r.key: str(value) for r in ranges if (value := r.read(item)) is not None},
+                "order": {sort: order.index(item.pk) for sort, order in orders.items()},
+            }
+            for item in items
+        ]  # fmt: skip
         (self.out / "search/things.json").write_text(json.dumps(found, separators=(",", ":")))
 
 

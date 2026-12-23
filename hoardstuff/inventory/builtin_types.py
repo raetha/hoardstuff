@@ -1,6 +1,7 @@
 """The collection types every server starts with. Copied into the database after each migration.
 
-A field's key names its value inside Item.data, so renaming one loses what people entered."""
+A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
+the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself."""
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
 
@@ -38,12 +39,15 @@ BUILTIN_TYPES = [
         "fields": [
             choice("format", "Format", ["Hardcover", "Paperback", "Ebook", "Audiobook"], filter=True),
             text("edition", "Edition"),
+            text("file", "File or app", only=["Ebook", "Audiobook"], hint="Such as EPUB, Kindle or Audible."),
+            text("narrator", "Read by", only=["Audiobook"]),
+            number("length", "Length", unit="min", only=["Audiobook"]),
             text("publisher", "Publisher"),
             text("published", "Published"),
             number("pages", "Pages"),
             text("language", "Language"),
-            several("subjects", "Subjects"),
-            long("summary", "Summary"),
+            several("subjects", "Subjects", work=True),
+            long("summary", "Summary", work=True),
         ],
     },
     {
@@ -58,13 +62,13 @@ BUILTIN_TYPES = [
             choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True),
             text("edition", "Edition"),
             number("runtime", "Running time", unit="min"),
-            several("cast", "Cast"),
-            several("genre", "Genre"),
+            several("cast", "Cast", work=True),
+            several("genre", "Genre", work=True),
             text("studio", "Studio"),
             text("certificate", "Certificate"),
             text("region", "Region"),
             number("discs", "Discs"),
-            long("summary", "Summary"),
+            long("summary", "Summary", work=True),
         ],
     },
     {
@@ -81,7 +85,7 @@ BUILTIN_TYPES = [
             text("label", "Label"),
             text("catalogue_number", "Catalogue number"),
             text("country", "Country"),
-            several("genre", "Genre"),
+            several("genre", "Genre", work=True),
             number("discs", "Discs"),
             long("tracks", "Tracks"),
         ],
@@ -103,8 +107,8 @@ BUILTIN_TYPES = [
             number("min_age", "Age from", unit="years"),
             text("complexity", "Complexity (1 to 5)"),
             text("publisher", "Publisher"),
-            several("mechanics", "Mechanics"),
-            long("summary", "Summary"),
+            several("mechanics", "Mechanics", work=True),
+            long("summary", "Summary", work=True),
         ],
     },
     {

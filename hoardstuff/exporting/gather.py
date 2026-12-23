@@ -106,6 +106,8 @@ class Export:
                 found["source"] |= self._source_says(item)
         if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
             found["pictures"] = pictures
+        if can_change:  # it can name something that only they may know of
+            found |= _filled(same_as=item.same_as)
         if can_change and (history := self._history(item)):
             found["history"] = history
         return found

@@ -5,6 +5,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 ## Using it
 
 - [Collections](collections.md): put up a shelf, find things on it, and move them
+- [Finding things and statistics](finding.md): narrow a search, and see your collections in numbers
 - [Adding things](adding.md): scan, search or type
 - [Places](places.md): keep track of where things are
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types

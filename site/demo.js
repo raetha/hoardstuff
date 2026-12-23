@@ -52,14 +52,72 @@
     form.addEventListener("submit", show);
   }
 
-  // The search page.
-  if (new URL($("form.find")?.action ?? "about:blank").pathname === location.pathname && asked.get("q")) {
-    const query = asked.get("q");
+  // The search page: the same rules as inventory/facets.py, over the things build_site.py wrote down.
+  const sieve = $("[data-sieve]");
+  if (sieve) {
+    const query = asked.get("q") ?? "";
     $("form.find input").value = query;
+    const facets = [...sieve.querySelectorAll("[data-facet]")];
+    const facetKeys = new Set(facets.map(({ dataset }) => dataset.facet));
+    for (const name of asked.keys()) if (!/^(q|sort|page|(from|to)\..*)$/.test(name)) facetKeys.add(name);
+    const picked = new Map([...facetKeys].map((key) => [key, asked.getAll(key).filter(Boolean)]));
+    const link = (without, more = []) => {
+      const left = [...asked].filter(([name, value]) => value && !without.some(([n, v]) => n === name && v === value));
+      return `?${new URLSearchParams([...left, ...more])}`;
+    };
+    for (const input of sieve.querySelectorAll("form [name]")) if (asked.has(input.name)) input.value = asked.get(input.name);
+    const between = ({ at }) => [...asked].every(([name, value]) => {
+      const [end, key] = [name.slice(0, name.indexOf(".")), name.slice(name.indexOf(".") + 1)];
+      if (!value || !["from", "to"].includes(end)) return true;
+      if (!(key in at)) return false;
+      const [mine, bound] = key === "got" ? [at[key], value] : [Number(at[key]), Number(value)];
+      return end === "from" ? mine >= bound : mine <= bound;
+    });
     fetch("things.json").then((answer) => answer.json()).then((all) => {
-      const found = all.filter(({ text }) => words(query).every((word) => text.includes(word)));
-      $("h1").textContent = found.length ? `${found.length} for “${query}”` : `No “${query}” yet`;
+      const fits = all.filter((thing) => words(query).every((word) => thing.text.includes(word)) && between(thing));
+      const has = (thing, key) => !picked.get(key).length || picked.get(key).some((value) => value in (thing.in[key] ?? {}));
+      const keys = [...picked.keys()];
+      const sort = asked.get("sort") in all[0].order ? asked.get("sort") : "title";
+      const found = fits.filter((thing) => keys.every((key) => has(thing, key)));
+      found.sort((a, b) => a.order[sort] - b.order[sort]);
+      $("h1").textContent = !found.length ? (query ? `No “${query}” yet` : "Nothing here")
+        : query ? `${found.length} for “${query}”` : `${found.length} thing${found.length === 1 ? "" : "s"}`;
       $(".grid").innerHTML = found.map(({ card }) => card).join("");
+      $(".pages")?.remove();
+
+      const chips = query ? [[`“${query}”`, link([["q", query]])]] : [];
+      for (const facet of facets) {
+        const key = facet.dataset.facet;
+        const pool = fits.filter((thing) => keys.every((other) => other === key || has(thing, other)));
+        for (const choice of facet.querySelectorAll("a")) {
+          const value = choice.dataset.key;
+          const total = pool.filter((thing) => value in (thing.in[key] ?? {})).length;
+          const on = picked.get(key).includes(value);
+          choice.parentElement.hidden = !total && !on;
+          choice.querySelector("small").textContent = total;
+          choice.href = on ? link([[key, value]]) : link([], [[key, value]]);
+          if (on) {
+            choice.setAttribute("aria-current", "true");
+            chips.push([`${facet.querySelector("h2").textContent}: ${choice.firstElementChild.textContent}`, choice.href]);
+          }
+        }
+        for (const more of facet.querySelectorAll("details")) more.hidden = !more.querySelector("li:not([hidden])");
+        facet.hidden = !facet.querySelector("li:not([hidden])");
+      }
+      for (const [name, value] of asked) {
+        const input = value && /^(from|to)\./.test(name) && sieve.querySelector(`[name="${CSS.escape(name)}"]`);
+        if (input) chips.push([`${input.getAttribute("aria-label")} ${value}`, link([[name, value]])]);
+      }
+      const list = document.createElement("ul");
+      list.className = "narrowed";
+      for (const [text, href] of chips) {
+        const chip = document.createElement("a");
+        chip.href = href;
+        chip.textContent = `${text} ×`;
+        list.append(document.createElement("li"));
+        list.lastChild.append(chip);
+      }
+      if (chips.length) $(".sift").before(list);
     }).catch(() => say("The search didn't load. Reload to try again."));
   }
 
@@ -68,7 +126,7 @@
 
   // Before app.js sees them.
   document.addEventListener("submit", (event) => {
-    if (event.target.matches("form.find")) return;
+    if (event.target.matches("form.find, [data-sieve] form")) return;
     event.preventDefault();
     if (event.target === form) return;
     event.stopImmediatePropagation();
