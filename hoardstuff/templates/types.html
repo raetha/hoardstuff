@@ -4,16 +4,16 @@
 <div class="wrap">
   <div class="head"><div><h1>What you collect</h1><p style="margin-top:10px">Untick what you don't collect, and it stays out of your way. Nothing is deleted.</p></div><a class="btn" href="{% url 'type_new' %}">Make a new type</a></div>
   <form method="post">{% csrf_token %}
-  <div class="table"><table class="ticks"><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% if user.is_staff %}<th>Whole family</th>{% endif %}</tr></thead><tbody>
+  <div class="table"><table class="ticks"><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% for family in families %}<th>{{ family }}</th>{% endfor %}</tr></thead><tbody>
   {% for kind in types %}<tr>
     <td><a href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{{ kind.name }}</a>
       {% if kind.personal.fields or not kind.editable %}<br><small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal.fields %}Your own fields: {{ kind.personal.fields|length }}{% else %}Add your own fields{% endif %}</a></small>{% endif %}</td>
     <td class="hide-small">{% for f in kind.fields %}{{ f.label }}{% if not forloop.last %}, {% endif %}{% empty %}Only the basics{% endfor %}</td>
     <td><input type="checkbox" name="mine" value="{{ kind.pk }}" aria-label="I collect {{ kind.name }}"{% if kind.on %} checked{% endif %}></td>
-    {% if user.is_staff %}<td><input type="checkbox" name="family" value="{{ kind.pk }}" aria-label="The whole family collects {{ kind.name }}"{% if kind.family_on %} checked{% endif %}></td>{% endif %}
+    {% for family, on in kind.families %}<td><input type="checkbox" name="family-{{ family.pk }}" value="{{ kind.pk }}" aria-label="{{ family }} collects {{ kind.name }}"{% if on %} checked{% endif %}></td>{% endfor %}
   </tr>{% endfor %}
   </tbody></table></div>
-  {% if user.is_staff %}<p style="margin-top:16px">“Whole family” turns a type on for everyone here. Anyone can still turn it off for themselves.</p>{% endif %}
+  {% if families %}<p style="margin-top:16px">A tick for {{ families|join:" or " }} turns a type on for everyone in it. Anyone can still turn it off for themselves.</p>{% endif %}
   <button class="btn go" style="margin-top:12px">Save</button>
   </form>
 </div>

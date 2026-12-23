@@ -7,18 +7,28 @@
   {% if shelf %}
   <fieldset><legend>Who can see it</legend>
     {% for m in shelf.memberships.all %}<form class="row" method="post" action="{% url 'collection_sharing' shelf.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
-      <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>
-      <select name="role" aria-label="What {{ m.user }} can do" style="width:auto">{% for value, label in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <span class="face">{% if m.group %}{{ m.group.name|slice:":1"|upper }}{% else %}{{ m.user.initial }}{% endif %}</span><strong style="flex:1">{% if m.group %}{{ m.group }}<br><span class="soft">{% for p in m.group.people.all %}{{ p.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% else %}{{ m.user }}{% endif %}</strong>
+      <select name="role" aria-label="What {{ m.group|default:m.user }} can do" style="width:auto">{% for value, label in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       <button class="btn" name="remove" value="1">Remove</button></form>
     {% empty %}<p>Only you, for now.</p>{% endfor %}
-    {% if share.user.field.queryset.exists %}<form method="post" action="{% url 'collection_sharing' shelf.pk %}">{% csrf_token %}<div class="pair">{% include "_field.html" with field=share.user %}{% include "_field.html" with field=share.role %}</div><button class="btn go">Share</button></form>
+    {% if share.found %}<form method="post" action="{% url 'collection_sharing' shelf.pk %}">{% csrf_token %}<div class="pair">{% include "_field.html" with field=share.who %}{% include "_field.html" with field=share.role %}</div><button class="btn go">Share</button></form>
     {% elif user.is_staff %}<p><a href="{% url 'people' %}">Add someone to this server</a> to share with them.</p>{% endif %}
+    <p class="soft" style="margin-top:14px">A thing's owner can always change it, and only they can move it elsewhere. Sharing with several people? <a href="{% url 'groups' %}">Make a group</a>.</p>
   </fieldset>
+  {% if public_allowed %}<fieldset><legend>Public link</legend>
+    <form method="post" action="{% url 'collection_public' shelf.pk %}">{% csrf_token %}
+    {% if public_link %}<p>Anyone with this link can look, without an account. They see titles, makers, covers and the type's details. They don't see where things are, whose they are, what you paid, notes, barcodes or your own fields.</p>
+    <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="Public link"><button type="button" class="btn go" data-copy="link">Copy</button></div>
+    <p style="margin-top:14px"><button class="btn" name="stop" value="1">Stop the link</button></p>
+    {% else %}<p>Let anyone with a link look, without an account. Where things are, whose they are, what you paid, notes, barcodes and your own fields stay hidden.</p><button class="btn">Make a public link</button>{% endif %}</form>
+  </fieldset>{% endif %}
   {% endif %}
   <form method="post">{% csrf_token %}
     <fieldset>{% if shelf %}<legend>The collection</legend>{% endif %}
     {% if form.type %}{% include "_field.html" with field=form.type %}{% endif %}
     {% include "_field.html" with field=form.name %}
+    {% if form.group %}{% include "_field.html" with field=form.group %}{% endif %}
+    {% if form.joint %}<div class="f"><label class="tick">{{ form.joint }}<span>{{ form.joint.label }}</span></label><small>{{ form.joint.help_text }}</small></div>{% endif %}
     <div class="f"><span class="label">Wall colour</span><div class="chips">
       {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
     </div>{{ form.wall.errors }}</div>
@@ -27,7 +37,7 @@
   </form>
   {% if not shelf %}<p>Collecting something else? <a href="{% url 'types' %}">Turn on another type</a>, or <a href="{% url 'type_new' %}">make your own</a>.</p>{% endif %}
   {% if shelf %}<fieldset style="margin-top:36px"><legend>Delete it</legend>
-    <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>This removes {{ shelf.name }} and its {{ total }} {{ shelf.type.noun }}{{ total|pluralize }} for everyone, and can't be undone.</p>
+    <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>This removes {{ shelf.name }} and its {{ total }} {{ shelf.type.noun }}{{ total|pluralize }} for everyone{% if others %}, including {{ others }} that belong{{ others|pluralize:'s,' }} to someone else{% endif %}, and can't be undone.</p>
     <div class="f"><label for="confirm">Type “{{ shelf.name }}” to confirm</label><input id="confirm" name="confirm" autocomplete="off" required></div><button class="btn bad">Delete this collection</button></form></fieldset>{% endif %}
 </div>
 {% endblock %}

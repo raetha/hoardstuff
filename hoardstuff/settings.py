@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "hoardstuff.accounts",
     "hoardstuff.siteconfig",
+    "hoardstuff.groups",
     "hoardstuff.inventory",
 ]
 MIDDLEWARE = [

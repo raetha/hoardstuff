@@ -6,6 +6,7 @@ from django.core.cache import cache
 from PIL import Image
 
 from hoardstuff.accounts.models import User
+from hoardstuff.groups.models import Group
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 
 
@@ -26,6 +27,15 @@ def people(db):
     for name, staff in (("alex", True), ("robin", False), ("sam", False)):
         made[name] = User.objects.create_user(name, password="a-long-secret", name=name.title(), is_staff=staff)
     return made
+
+
+@pytest.fixture
+def family(people):
+    """Alex, who manages it, and Sam."""
+    group = Group.objects.create(name="The family")
+    group.people.create(user=people["alex"], manager=True)
+    group.people.create(user=people["sam"])
+    return group
 
 
 @pytest.fixture

@@ -36,6 +36,13 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "public_links",
+            "Let people make a public link to a collection",
+            "Anyone with such a link can look without an account. Turning this off stops every link at once.",
+            "true",
+            kind="switch",
+        ),
+        Option(
             "tmdb_key",
             "TMDB key",
             "Posters, cast and running times for films and TV. Free for personal use. "

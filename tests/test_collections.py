@@ -12,23 +12,24 @@ def _pages(shelf, book):
     return [
         (reverse("collection", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
-        (reverse("item_find", args=c), "get", "editor"),
-        (reverse("item_new", args=c), "get", "editor"),
-        (reverse("item_edit", args=i), "get", "editor"),
-        (reverse("item_quick_add", args=c), "post", "editor"),
-        (reverse("item_delete", args=i), "post", "editor"),
+        (reverse("item_find", args=c), "get", "member"),
+        (reverse("item_new", args=c), "get", "member"),
+        (reverse("item_edit", args=i), "get", "manager"),
+        (reverse("item_quick_add", args=c), "post", "member"),
+        (reverse("item_delete", args=i), "post", "manager"),
         (reverse("collection_settings", args=c), "get", "owner"),
         (reverse("collection_sharing", args=c), "post", "owner"),
+        (reverse("collection_public", args=c), "post", "owner"),
         (reverse("collection_delete", args=c), "post", "owner"),
     ]
 
 
-@pytest.mark.parametrize("role", [None, "viewer", "editor"])
+@pytest.mark.parametrize("role", [None, "viewer", "member", "manager"])
 def test_each_role_reaches_only_its_pages(client, people, shelf, book, role):
     if role:
         shelf.memberships.create(user=people["sam"], role=role)
     client.force_login(people["sam"])
-    rank = ["viewer", "editor", "owner"]
+    rank = ["viewer", "member", "manager", "owner"]
     for url, method, needs in _pages(shelf, book):
         allowed = role is not None and rank.index(role) >= rank.index(needs)
         if allowed and method == "post":
@@ -48,9 +49,9 @@ def test_running_the_server_does_not_open_other_peoples_collections(client, peop
 def test_sharing_and_taking_it_back(client, people, shelf):
     client.force_login(people["robin"])
     url = reverse("collection_sharing", args=[shelf.pk])
-    client.post(url, {"user": people["sam"].pk, "role": "editor"})
+    client.post(url, {"who": f"u{people['sam'].pk}", "role": "manager"})
     member = shelf.memberships.get()
-    assert (member.user, member.role) == (people["sam"], "editor")
+    assert (member.user, member.role) == (people["sam"], "manager")
     client.post(url, {"member": member.pk, "role": "viewer"})
     assert shelf.memberships.get().role == "viewer"
     client.post(url, {"member": member.pk, "remove": "1"})
@@ -204,9 +205,11 @@ def _kind(slug):
     return CollectionType.objects.get(slug=slug)
 
 
-def _tick(client, mine=(), family=()):
-    ids = {name: [_kind(slug).pk for slug in slugs] for name, slugs in (("mine", mine), ("family", family))}
-    client.post(reverse("types"), ids)
+def _tick(client, mine=(), family=(), group=None):
+    ticks = {"mine": [_kind(slug).pk for slug in mine]}
+    if group:
+        ticks[f"family-{group.pk}"] = [_kind(slug).pk for slug in family]
+    client.post(reverse("types"), ticks)
 
 
 def _offered(client):
@@ -241,21 +244,21 @@ def test_turning_a_type_off_hides_its_shelves_and_deletes_nothing(client, people
     assert len(client.get("/").context["shelves"]) == 2
 
 
-def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people):
+def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people, family):
     client.force_login(people["alex"])
-    _tick(client, family=["books", "music"])
+    _tick(client, family=["books", "music"], group=family)
     assert _offered(client) == ["Books", "Music"]
     client.force_login(people["sam"])
     assert _offered(client) == ["Books", "Music"]
-    _tick(client, mine=["books"], family=["dvds"])  # Sam can't decide for the family
+    _tick(client, mine=["books"], family=["dvds"], group=family)  # Sam doesn't manage the family
     assert _offered(client) == ["Books"]
-    assert not _kind("dvds").family_on
+    assert not family.types.filter(slug="dvds").exists()
+    client.force_login(people["robin"])  # not in it
+    assert len(_offered(client)) == 4
 
     client.force_login(people["alex"])
-    _tick(client, mine=["books", "music"], family=["books"])
+    _tick(client, mine=["books", "music"], family=["books"], group=family)
     assert _offered(client) == ["Books", "Music"]
-    client.force_login(people["robin"])
-    assert _offered(client) == ["Books"]
 
 
 def test_a_shared_collection_turns_its_type_on(client, people, shelf):
@@ -335,7 +338,8 @@ def test_a_collection_of_ones_own_does_not_ask_whose(client, people, shelf, book
 
 
 def test_things_in_a_shared_collection_have_an_owner(client, people, shelf, book):
-    shelf.memberships.create(user=people["sam"], role="editor")
+    shelf.memberships.create(user=people["sam"], role="manager")
+    Collection.objects.update(joint=True)
     client.force_login(people["sam"])
     edit = reverse("item_edit", args=[book.pk])
     client.post(edit, _form(title="The Hobbit", owner=people["sam"].pk))
@@ -359,7 +363,7 @@ def test_things_in_a_shared_collection_have_an_owner(client, people, shelf, book
 
 
 def test_a_pile_is_added_for_the_person_picked(client, people, shelf):
-    shelf.memberships.create(user=people["sam"], role="editor")
+    shelf.memberships.create(user=people["sam"], role="manager")
     client.force_login(people["robin"])
     client.get(reverse("item_find", args=[shelf.pk]), {"whose": people["sam"].pk})
     found = Candidate(title="Dune", source="", source_id="")

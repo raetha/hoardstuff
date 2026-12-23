@@ -6,6 +6,7 @@
 | --- | --- |
 | `hoardstuff/accounts/` | People, signing in, first-run setup |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
+| `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
