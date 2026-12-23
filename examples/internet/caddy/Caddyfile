@@ -1,0 +1,29 @@
+{
+	# Nobody can change Caddy's settings while it runs.
+	admin off
+	persist_config off
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 5m
+		}
+	}
+}
+
+{$DOMAIN} {
+	log
+	header Strict-Transport-Security max-age=31536000
+
+	# Whoever makes the first account runs the server, so that can't be done from outside.
+	respond /setup* 403
+
+	# Larger than any file HoardStuff takes.
+	request_body {
+		max_size 210MB
+	}
+
+	reverse_proxy hoardstuff:8000 {
+		# Wait for the first megabyte, so that requests that never end don't keep HoardStuff busy.
+		request_buffers 1MB
+	}
+}
