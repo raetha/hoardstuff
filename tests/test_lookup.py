@@ -110,6 +110,7 @@ def web(monkeypatch):
 
     monkeypatch.setattr(requests, "get", get)
     monkeypatch.setattr("hoardstuff.lookup.http._wait_turn", lambda *_: None)
+    monkeypatch.setattr("hoardstuff.lookup.http.BUSY_WAITS", (0, 0))
     monkeypatch.setattr(covers, "_public_address", lambda url: url.startswith("https://"))
     get.answers, get.asked = answers, asked
     return get
@@ -144,6 +145,26 @@ def test_album_by_barcode_gets_its_tracks_when_picked(web):
     assert (album.title, album.maker, album.year) == ("Homogenic", "Björk", 1997)
     assert (album.data["format"], album.data["catalogue_number"]) == ("CD", "TPLP71CD")
     assert lookup.enrich(album).data["tracks"] == "1. Hunter (4:15)\n2. Jóga"
+
+
+def test_the_disc_comes_before_a_download_with_its_barcode(web):
+    disc = MUSICBRAINZ["releases"][0]
+    download = {**disc, "id": "a-download", "media": [{"format": "Digital Media"}]}
+    web.answers["ws/2/release"] = {"releases": [download, disc]}
+    assert [c.data["format"] for c in lookup.find("music", UPC).candidates] == ["CD", "Digital"]
+
+
+def test_a_busy_source_is_asked_again(web, monkeypatch):
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        web.answers["ws/2/release"] = MUSICBRAINZ
+
+    monkeypatch.setattr("hoardstuff.lookup.http.time.sleep", sleep)
+    web.answers["ws/2/release"] = Answer(b"", 503)
+    assert lookup.find("music", UPC).candidates[0].title == "Homogenic"
+    assert len(waits) == 1
 
 
 def test_film_barcode_goes_through_the_shop_title(web):
@@ -181,6 +202,8 @@ def test_board_games_without_a_token_come_from_wikidata(web):
 @pytest.mark.parametrize(
     ("shop", "title"),
     [
+        ("Catan Family Strategy Board Game: 5th Edition for Ages 10 and up  from Asmodee", "Catan"),
+        ("Ticket to Ride - Board Game", "Ticket to Ride"),
         ("Heat (Blu-ray + Digital) [1995] - Widescreen", "Heat"),
         ("Catan Board Game", "Catan"),
         ("Mad Max: Fury Road 4K Ultra HD", "Mad Max: Fury Road"),
@@ -188,7 +211,18 @@ def test_board_games_without_a_token_come_from_wikidata(web):
     ],
 )
 def test_shop_titles(shop, title):
-    assert lookup.product_title(shop) == title
+    assert lookup.product_title(shop, "boardgames") == title
+
+
+def test_shop_titles_of_films_keep_words_that_games_lose():
+    assert lookup.product_title("The Family Stone (DVD)", "screen") == "The Family Stone"
+
+
+def test_a_shop_title_is_never_added_unseen_where_a_better_source_exists(web):
+    web.answers["upcitemdb.com"] = SHOP
+    result = lookup.find("screen", UPC)
+    assert result.candidates[0].source == "upcitemdb" and not result.certain
+    assert lookup.find("barcode", UPC).certain
 
 
 def test_source_that_cannot_be_reached_is_named_not_raised():

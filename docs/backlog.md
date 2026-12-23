@@ -4,7 +4,7 @@ Known work for later, most useful first within each group.
 
 ## Next for home use
 
-- Check every lookup source against its live service. The first version was written where they couldn't be reached, from their documentation.
+- Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
 - Lending: who has it and since when; later, requests between accounts.
 - Import and export as CSV, and import from BoardGameGeek and Discogs collections.

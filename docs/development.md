@@ -65,3 +65,5 @@ For the owner, once:
 ### What CI does
 
 `.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.
+
+`.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
