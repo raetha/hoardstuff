@@ -92,7 +92,7 @@ def test_ones_own_value_counts_before_the_market(people, book):
 def test_a_value_is_as_private_as_a_price(client, people, shelf, book):
     book.value = Decimal(4321)
     book.save()
-    _market(book, Decimal("765.43"))
+    _market(book, Decimal("76543.21"))
     shelf.public_token = "open"
     shelf.save()
     share = shelf.memberships.create(user=people["sam"], role="member")
@@ -105,11 +105,12 @@ def test_a_value_is_as_private_as_a_price(client, people, shelf, book):
     for address in addresses:
         page = client.get(address)
         assert page.status_code == 200, address
-        assert b"4321" not in page.content and b"4,321" not in page.content and b"765" not in page.content, address
+        for amount in (b"4321", b"4,321", b"76543", b"76,543"):
+            assert amount not in page.content, address
     assert not client.get("/search/?from.worth=1").context["page"].paginator.count
     share.role = "manager"
     share.save()
-    assert "4321" in client.get(addresses[0]).text and "765.43" in client.get(addresses[0]).text
+    assert "4321" in client.get(addresses[0]).text and "76543.21" in client.get(addresses[0]).text
 
 
 def test_some_prices_are_only_for_whoever_has_the_key(client, people, shelf, book):
@@ -414,7 +415,7 @@ def test_the_report_takes_as_many_queries_for_more_things(client, people, home):
 
 
 def test_the_report_leaves_out_bare_numbers(client, people, home):
-    Item.objects.filter(pk=home["Old atlas"].pk).update(data={"format": "Hardcover", "pages": 417})
+    Item.objects.filter(pk=home["Old atlas"].pk).update(data={"format": "Hardcover", "pages": 41735})
     client.force_login(people["alex"])
     text = client.get("/report/?by=collection").text
-    assert "Hardcover" in text and "417" not in text
+    assert "Hardcover" in text and "41735" not in text
