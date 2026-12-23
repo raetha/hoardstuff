@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if asked %}{% if found %}Yes{% else %}Not here yet{% endif %} · {% endif %}Do we have this? · {% endblock %}
+{% block title %}{% if asked %}{% if issues %}Which issue?{% elif found %}Yes{% else %}Not here yet{% endif %} · {% endif %}Do we have this? · {% endblock %}
 {% block head %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}
@@ -14,12 +14,15 @@
   {% include "_camera.html" %}
   <div id="results" aria-live="polite">
   {% if found %}
-    <h2>Yes, {% if found|length > 1 %}{{ found|length }} times{% else %}here it is{% endif %}</h2>
+    {% if issues %}<h2>{{ found|length }} issue{{ found|length|pluralize }} with this barcode</h2>
+    <p>The small barcode beside it says which issue it is. Scan both together to see whether you have that one.</p>
+    {% else %}<h2>Yes, {% if found|length > 1 %}{{ found|length }} times{% else %}here it is{% endif %}</h2>{% endif %}
     <ul class="found">{% for item in found %}<li>
       {% include "_cover.html" with small=1 %}
-      <div><h3><a href="{% url 'item' item.pk %}">{{ item.title }}</a></h3>
+      <div><h3><a href="{% url 'item' item.pk %}">{{ item.called }}</a></h3>
         <p>{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
         <p class="soft">{% if item.kind_value %}{{ item.kind_value }}. {% endif %}{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection.name }}{% if item.where %}, {{ item.where.path }}{% endif %}{% if item.copies > 1 %}. {{ item.copies }} copies{% endif %}</p>
+        {% if item.inside %}<p class="soft">{{ item.inside }} in the box</p>{% elif item.box_id %}<p class="soft">In {{ item.box }}</p>{% endif %}
         {% if item.lent %}<p class="lent">{{ item.lent.says }}</p>{% endif %}</div>
     </li>{% endfor %}</ul>
     {% if adding %}<details class="to-list" style="margin-top:22px"><summary>Add another</summary>{% include "_adding.html" %}</details>{% endif %}

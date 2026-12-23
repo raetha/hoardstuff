@@ -160,12 +160,12 @@ def test_lists_of_one_type_have_its_columns(client, people, kits):
 def test_people_choose_the_columns_of_their_types(client, people):
     client.force_login(people["alex"])
     client.post(reverse("type_new"), {
-        "name": "Stamps", "noun": "stamp", "shape": "box", "lookup": "none",
+        "name": "Postcards", "noun": "postcard", "shape": "box", "lookup": "none",
         "field_key": ["", "", ""], "field_label": ["Country", "Perforation", "Story"],
         "field_kind": ["text", "number", "long"], "field_options": ["", "", ""], "field_private": ["", "", ""],
         "field_column": ["1", "", "1"],
     })  # fmt: skip
-    kind = CollectionType.objects.get(name="Stamps")
+    kind = CollectionType.objects.get(name="Postcards")
     assert [field["label"] for field in kind.fields if field.get("column")] == ["Country"]
     page = client.get(reverse("type_edit", args=[kind.pk])).text
     assert page.count('<option value="" selected>Left out') == 2

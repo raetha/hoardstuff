@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% if let_go %}Sold, given away or lost{% else %}The bin{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <div class="head"><h1>Removed</h1></div>
+  <div class="pick" role="group" aria-label="What to show" style="margin-bottom:28px"><a href="{% url 'bin' %}"{% if not let_go %} aria-current="true"{% endif %}>In the bin</a><a href="{% url 'let_go' %}"{% if let_go %} aria-current="true"{% endif %}>Sold, given away or lost</a></div>
+  {% if let_go %}<p>These aren't on your shelves, in search or in your statistics any more. Only a thing's owner and those who manage its collection see them here.{% if got %} What was sold brought in {{ got }}.{% endif %}</p>
+  {% else %}<p>What you remove waits here for {{ days }} days, and is then deleted for good.</p>{% endif %}
+  {% if shelves %}<h2>Collections</h2>
+  <ul class="plain removed">{% for shelf in shelves %}<li><div><strong>{{ shelf }}</strong> <span class="soft">{{ shelf.total }} {{ shelf.type.noun }}{{ shelf.total|pluralize }}. Deleted for good on {{ shelf.until|date:"j F Y" }}.</span></div>
+    <form method="post" action="{% url 'collection_put_back' shelf.pk %}">{% csrf_token %}<button class="btn" aria-label="Put {{ shelf }} back">Put back</button></form>
+    <details><summary aria-label="Delete {{ shelf }} now">Delete now</summary><form method="post" action="{% url 'collection_erase' shelf.pk %}">{% csrf_token %}<p>This deletes the collection and everything in it, also what others have in it. It can't be undone.</p><button class="btn bad">Delete for good</button></form></details></li>{% endfor %}</ul>
+  {% if page.object_list %}<h2>Things</h2>{% endif %}{% endif %}
+  {% if page.object_list %}<ul class="plain removed">{% for item in page %}<li><span class="thumb">{% include "_cover.html" with small=1 %}</span>
+    <div><strong>{{ item.called }}</strong>{% if item.maker %} <span class="soft">{{ item.maker }}</span>{% endif %}{% if item.copies > 1 %} <span class="soft">{{ item.copies }} copies</span>{% endif %}<br>
+      <span class="soft">{% if let_go %}{{ item.get_gone_display }}{% if item.gone_to %} to {{ item.gone_to }}{% endif %}{% if item.gone_on %} on {{ item.gone_on|date:"j F Y" }}{% endif %}{% if item.gone_for is not None %} for {{ currency }}{{ item.gone_for }}{% endif %}.{% if item.price is not None %} Paid {{ currency }}{{ item.price }}.{% endif %} Was {% else %}Removed{% if item.binned_by %} by {{ item.binned_by }}{% endif %} on {{ item.binned_at|date:"j F Y" }}{% if item.gone %}, marked as {{ item.get_gone_display|lower }}{% endif %}. Deleted for good on {{ item.until|date:"j F Y" }}. Was {% endif %}in {{ item.collection }}{% if item.whose %}, {{ item.whose|lower }}{% endif %}.</span></div>
+    {% if item.can_put_back %}{% if let_go %}<a class="btn" href="{% url 'item_remove' item.pk %}" aria-label="Change what happened to {{ item.called }}">Change</a>{% endif %}<form method="post" action="{% url 'item_put_back' item.pk %}">{% csrf_token %}<button class="btn" aria-label="Put {{ item.called }} back">Put back</button></form>{% endif %}
+    {% if item.can_delete %}<details><summary aria-label="Delete {{ item.called }} now">Delete now</summary><form method="post" action="{% url 'item_delete' item.pk %}">{% csrf_token %}<p>This can't be undone.</p><button class="btn bad">Delete for good</button></form></details>{% endif %}</li>{% endfor %}</ul>
+  {% include "_pages.html" %}
+  {% elif not shelves %}<p><strong>{% if let_go %}Nothing yet.</strong> Open a thing, choose <strong>Edit</strong> and then <strong>Remove</strong> to say that you sold it, gave it away or lost it.{% else %}The bin is empty.</strong>{% endif %}</p>{% endif %}
+</div>
+{% endblock %}

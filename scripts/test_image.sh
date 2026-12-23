@@ -2,7 +2,7 @@
 # Smoke-test a built image: scripts/test_image.sh <image> sqlite|postgres|mariadb
 #
 # Starts it the way a new user would, makes sample collections, signs in, replaces the container
-# and checks that everything is still there. It gets only the rights that the Compose examples
+# and checks that everything is still there, also after putting a backup back. It gets only the rights that the Compose examples
 # give it. postgres and mariadb also run it with Valkey. sqlite also has it get a certificate from
 # Pebble, Let's Encrypt's own test server, and serve https with it.
 set -euo pipefail
@@ -88,6 +88,19 @@ done
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections were gone after a restart"
+
+docker exec "$name" python3 entrypoint.py backup > "$work/made" || fail "no backup could be made"
+backup=$(sed -n 's/^Made \([^,]*\),.*/\1/p' "$work/made")
+restore() {
+    docker run --rm --network "$name" -v "$name:/data" "${rights[@]}" ${options[@]+"${options[@]}"} "$image" restore "$backup"
+}
+if restore > /dev/null 2>&1; then fail "a backup was put back while HoardStuff ran"; fi
+docker exec "$name" python3 entrypoint.py flush --no-input > /dev/null
+docker stop "$name" > /dev/null
+restore > /dev/null || fail "the backup could not be put back"
+start
+sign_in
+grep -F "Our music" "$work/home" > /dev/null || fail "the collections didn't come back from the backup"
 
 if [ "$kind" = sqlite ]; then
     chmod 755 "$work"

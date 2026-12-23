@@ -90,7 +90,7 @@ def _loan_page(request, loan: Loan):
             free = lending.free_of(item, but=None if new else loan)
             form.add_error(None, f"Only {free} of them {'is' if free == 1 else 'are'} here." if free else NO_COPY)
         else:
-            messages.success(request, f"{item.title} is lent to {loan.who}." if new else "Saved.")
+            messages.success(request, f"{item.called} is lent to {loan.who}." if new else "Saved.")
             return redirect("item", item.pk)
     earlier = {loan.name for loan in lending.lent_by(request.user, _shelves(request.user))}
     earlier |= {loan.name for loan in lending.lent_by(request.user, _shelves(request.user), back=True)}
@@ -118,7 +118,7 @@ def loan_back(request, pk):
         loan.returned_on = max(loan.lent_on, timezone.localdate())
         loan.save(update_fields=["returned_on"])
     where = f" It goes in {place.path}." if (place := _place_of(request.user, loan.item)) else ""
-    messages.success(request, f"{loan.item.title} is back.{where}")
+    messages.success(request, f"{loan.item.called} is back.{where}")
     return _back(request, loan)
 
 
@@ -174,9 +174,9 @@ def request_answer(request, pk):
         loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
         lending.lend(loan, by=request.user, reply=reply)
     except lending.NotFree:
-        messages.error(request, f"{item.title} is lent out already. Say yes once it is back.")
+        messages.error(request, f"{item.called} is lent out already. Say yes once it is back.")
     else:
-        messages.success(request, f"{item.title} is lent to {asked.user}.")
+        messages.success(request, f"{item.called} is lent to {asked.user}.")
     return redirect("loans")
 
 
@@ -201,14 +201,14 @@ def of_item(user, item) -> dict:
 def news(user, shelves) -> list[str]:
     """What someone should know on their first page: who asks for something, what the answer was, and what is late."""
     shelves = {shelf.pk: shelf for shelf in shelves}
-    said = [f"{one.user} would like to borrow {one.item.title}." for one in lending.waiting_for(user, shelves)]
+    said = [f"{one.user} would like to borrow {one.item.called}." for one in lending.waiting_for(user, shelves)]
     for one in lending.asked_by(user, shelves):
         if one.answer:
-            said.append(f"{one.answered_by or 'Its owner'} said {one.answer} to lending you {one.item.title}.")
+            said.append(f"{one.answered_by or 'Its owner'} said {one.answer} to lending you {one.item.called}.")
     said += [
-        f"{late.item.title} should be back from {late.who}." for late in lending.lent_by(user, shelves) if late.late
+        f"{late.item.called} should be back from {late.who}." for late in lending.lent_by(user, shelves) if late.late
     ]
     said += [
-        f"{late.item.title} should go back to its owner." for late in lending.borrowed_by(user, shelves) if late.late
+        f"{late.item.called} should go back to its owner." for late in lending.borrowed_by(user, shelves) if late.late
     ]
     return said

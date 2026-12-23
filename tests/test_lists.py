@@ -256,7 +256,7 @@ def test_a_list_follows_a_thing_that_moves_and_loses_one_that_is_deleted(client,
     client.force_login(people["robin"])
     client.post(reverse("item_move", args=[book.pk]), {"to": other.pk})
     assert _titles(client, best) == ["The Hobbit"]
-    client.post(reverse("item_delete", args=[book.pk]))
+    client.post(reverse("item_remove", args=[book.pk]), {"why": "bin"})
     assert _titles(client, best) == []
 
 

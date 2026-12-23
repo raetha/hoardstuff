@@ -12,6 +12,7 @@ The search page then helps you narrow it down. Beside the results it lists what 
 - **Numbers and dates** takes a range: books under 300 pages, or what you got last spring.
 - For board games, **Players** finds the ones that work with that many people. With **Playing time** up to 60, that is tonight's game: [try it in the demo](https://raetha.github.io/hoardstuff/demo/search/?players=5&to.data.minutes=60).
 - **Had more than once** finds your doubles, and what someone who shares with you has too. Pick yourself under **Whose** as well to see only your own.
+- **Box sets** finds your boxes, or only what is in one. **Seasons** finds the series you don't have all of.
 - What you picked shows above the results. Click one to take it out again.
 
 To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.

@@ -9,6 +9,9 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | Goodreads | Books | On a computer: My Books, then Import and export, then Export Library |
 | StoryGraph | Books | Manage Account, then Export StoryGraph Library |
 | EPUB files | Books | Choose the .epub files themselves, up to 100 at once. The details and cover are kept, not the book |
+| CLZ Comics | Comics | In CLZ: Export to CSV or text. Take along as many columns as you like, at least Series and Issue |
+| Kindle and ComiXology | Comics, books | Amazon has no export, but a script makes a list in your browser, see [below](#kindle-and-comixology) |
+| Comic files | Comics | Choose the .cbz files themselves, up to 100 at once. They need the details that programs such as ComicTagger write in them. The details and the cover are kept, not the comic |
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
 | Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
 | BoardGameGeek | Board games | On your Collection page, signed in: Download board games |
@@ -17,12 +20,27 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.
 
+## Kindle and ComiXology
+
+ComiXology's app went into Kindle in 2023, and the comics bought there are now among your Kindle books. Amazon gives no other program access to them, so the list takes a few steps, on a computer:
+
+1. Open [this page by Responsive Muse](https://responsive-muse.com/amazon-tools/export-kindle-library/) and follow it to add its bookmark to your browser. It is made by others, runs where you are signed in to Amazon, and can break when Amazon changes something.
+2. Sign in to Kindle's web reader, choose the bookmark, and save the list as CSV.
+3. Bring that file in, once in a collection of comics and once in one of books, if you want both.
+
+HoardStuff ticks only what you bought and what fits the collection. What you borrowed, such as with Kindle Unlimited, is there to tick too. The list says how far you read, and HoardStuff takes the series and number out of names such as "Batman (2016-) #50". It has no dates or prices.
+
+Lists that other browser extensions make can be read as a spreadsheet.
+
 ## What gets added
 
 - **Lists:** tick the shelves or folders you want. Lists of things you only want to have start unticked. You can put those on a [wish list](wishes.md) instead.
 - **A friend's copy isn't yours.** In a shared collection, a thing your list says you own is added even when someone else has it there. A book you only read is matched with theirs.
 - **Goodreads doesn't know what you own.** Its shelves say what you have read. If you filled in how many copies you own, you can add only those.
 - **What you have already** isn't added twice. It is recognised by its number at that service, its barcode or ISBN, or its title and maker. Anything that was empty is filled in, and nothing you have is replaced. You can bring in a newer file later the same way.
+- **Box sets** in a file from HoardStuff or DVD Profiler come in as boxes, with what is in them inside.
+- **Seasons** are read from titles such as "The Wire: Season 2" in a DVD Profiler file.
+- **What you sold, gave away or lost** here is left out, so an old list doesn't bring it back.
 - **What you paid** is kept as a number, without its currency.
 - **Where it is** becomes a [place](places.md). Write `Study > Shelf 2` for one place inside another. A text that is too long for a name stands whole in the note of its place.
 - **Tags and extra shelves** become [lists](lists.md) of your own, unless you untick that. A tag with the name of a list you have goes in that one, so others see it there if you shared that list.

@@ -8,6 +8,8 @@ The button beside the search box, on every page, opens the camera. Hold a barcod
 
 If it isn't there, choose one of your collections. That looks the barcode up, shows whether you have another edition, and lets you add it.
 
+A comic has a small barcode beside the big one that says which issue it is. Keep both in the frame. With only the big one, you see every issue of that series that is here.
+
 You can type the barcode too, or use a USB or Bluetooth scanner. The live camera needs HoardStuff open [over https](https.md) or at `localhost`. Otherwise you take a photo of the barcode.
 
 ## Put it on your home screen
@@ -24,7 +26,7 @@ Choose **Your account → On your phone → Keep a copy on this device**. When y
 
 On an iPhone or iPad, put HoardStuff on the home screen first and make the copy in there: the app and Safari each have their own, and Safari deletes what you don't use for a week.
 
-- **What is in it:** titles, makers, years, series, formats, barcodes, how many copies you have, the collections they are in and whose they are, for everything you can see.
+- **What is in it:** titles, makers, years, series, formats, barcodes, how many copies you have, which box set something is in, the collections they are in and whose they are, for everything you can see.
 - **What isn't:** pictures, places, prices, notes, loans and your own fields. A phone can get lost.
 - **It is for looking only.** To add or change something, you need the connection.
 - **It stays up to date** while you use HoardStuff, about once an hour. The page says how old the copy is, and **Update it now** fetches a new one.

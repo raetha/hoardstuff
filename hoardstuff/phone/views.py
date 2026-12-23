@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.contrib.auth.decorators import login_not_required
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
@@ -9,7 +10,8 @@ from django.utils.http import urlencode
 from django.views.decorators.cache import never_cache
 
 from hoardstuff import siteconfig
-from hoardstuff.inventory import copies, finding_views, identifiers, looks
+from hoardstuff.accounts import two_step
+from hoardstuff.inventory import boxes, copies, finding_views, identifiers, looks
 from hoardstuff.inventory.models import ADDS, CollectionType, Item
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.views import _collections, _scans
@@ -25,33 +27,50 @@ WORKER = Path(__file__).with_name("worker.js")
 def scan(request):
     """Whether a barcode is on any shelf, and if not, which collections it could go in."""
     asked = request.GET.get("q", "").strip()[:200]
-    if not asked:
-        return render(request, "scan.html")
-    code = identifiers.parse(asked)
     shelves = {shelf.pk: shelf for shelf in _collections(request.user)}
-    things = Item.objects.filter(collection__in=shelves, identifier=code or asked).select_related("owner")
-    found = list(things.order_by("sort_title", "pk")[: finding_views.MOST])
+    small = _has_comics(shelves.values())
+    if not asked:
+        return render(request, "scan.html", {"small": small})
+    code = identifiers.parse(asked)
+    things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
+    found = list(things.filter(identifier=code or asked)[: finding_views.MOST])
+    issues = False
+    if not found and small and code and len(code) in (12, 13) and not identifiers.is_isbn(code):
+        # Without the small barcode it says which comic it is, but not which issue.
+        with_small = Q(identifier__regex=rf"^{code}([0-9]{{2}}|[0-9]{{5}})$")
+        found = list(things.filter(with_small)[: finding_views.MOST])
+        issues = bool(found)
     if not found and not code:  # a title, most likely
         return redirect(f"{reverse('search')}?{urlencode({'q': asked})}")
     for item in found:
         item.collection = shelves[item.collection_id]
     Places(request.user).tell(*found)
     copies.tell_whose(request.user, *found)
+    boxes.tell(*found)
     loans.tell(request.user, *found)
-    context = {"asked": asked, "code": code, "found": found, "adding": _could_hold(request.user, code) if code else []}
+    adding = _could_hold(request.user, code) if code else []
+    context = {"asked": asked, "code": code, "found": found, "issues": issues, "adding": adding, "small": small}
     return render(request, "scan.html", context)
 
 
+def _has_comics(shelves) -> bool:
+    """Whether the camera should look for the small barcode of a comic too. That takes a moment longer."""
+    return any(shelf.type.lookup == CollectionType.Lookup.COMICS for shelf in shelves)
+
+
 def _could_hold(user, code: str) -> list:
-    """The collections this person may add it to, the likely ones first: books for an ISBN, and the others for
-    anything else."""
-    isbn = identifiers.is_isbn(code)
+    """The collections this person may add it to, the likely ones first: books for an ISBN, comics for a
+    barcode with a small one beside it, and the others for anything else."""
     fitting = [shelf for shelf in finding_views._shelves(user).values() if shelf.role_of(user) in ADDS]
     for shelf in fitting:
         by_hand = shelf.type.lookup == CollectionType.Lookup.NONE
         address, name = ("item_new", "identifier") if by_hand else ("item_find", "q")
         shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode({name: code})}"
-    return sorted(fitting, key=lambda shelf: (shelf.type.lookup == CollectionType.Lookup.BOOKS) != isbn)
+    Lookup = CollectionType.Lookup
+    if len(code) > 13:
+        return sorted(fitting, key=lambda shelf: shelf.type.lookup != Lookup.COMICS)
+    isbn = identifiers.is_isbn(code)
+    return sorted(fitting, key=lambda shelf: (shelf.type.lookup == Lookup.BOOKS) != isbn)
 
 
 # ---- installing it
@@ -101,7 +120,7 @@ def worker(request):
 @_scans
 def offline(request):
     """Turns the copy on and off, and is what shows the copy: the browser keeps this page with it."""
-    return render(request, "offline.html")
+    return render(request, "offline.html", {"small": _has_comics(_collections(request.user))})
 
 
 @login_not_required
@@ -114,12 +133,14 @@ def offline_copy(request):
     else may answer with one."""
     if not request.user.is_authenticated:
         return JsonResponse({"signed_in": False}, status=401)
+    if two_step.must_add(request):  # TwoStepMiddleware lets every page through that is for anyone
+        return JsonResponse({"signed_in": True}, status=403)
     shelves = finding_views._shelves(request.user)
-    things = Item.objects.filter(collection__in=shelves).select_related("owner").order_by("sort_title", "pk")
+    things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
     things = list(
         things.only(
             "collection_id", "title", "maker", "year", "series", "series_number", "identifier", "data", "copies",
-            "cover_color", "owner",
+            "cover_color", "owner", "box__title",
         )
     )  # fmt: skip
     for item in things:
@@ -133,10 +154,11 @@ def offline_copy(request):
             "shelves": [shelf.name for shelf in shelves.values()],
             "things": [
                 {
-                    "title": item.title, "maker": item.maker, "year": item.year, "kind": item.kind_value,
+                    "title": item.called, "maker": item.maker, "year": item.year, "kind": item.kind_value,
                     "series": f"{item.series} {item.series_number}".strip() if item.series else "",
                     "code": item.identifier, "in": numbers[item.collection_id], "whose": item.whose,
-                    "copies": item.copies, "color": item.cover_color or looks.SPINES[item.seed % len(looks.SPINES)],
+                    "copies": item.copies, "box": item.box.title if item.box_id else "",
+                    "color": item.cover_color or looks.SPINES[item.seed % len(looks.SPINES)],
                 }
                 for item in things
             ],

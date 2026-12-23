@@ -24,6 +24,10 @@ Without a confirmed address, ask whoever runs the server. Under **People → Acc
 
 A new password never turns off two-step sign-in. It does sign you out everywhere else.
 
+## Sign in with another account
+
+If whoever runs the server has set it up, you can sign in with your account at Authentik, a service like it, or Google. Link it under **Your account → Sign in with another account**. [Sign in with Authentik and others](single-sign-on.md) has the details.
+
 ## Wrong passwords
 
 HoardStuff makes whoever guesses wait 15 minutes: after 10 wrong passwords for one name, or 40 for any names, from one address. After 100 for one name from anywhere, that person can only sign in from an address where they are signed in already, or with a passkey.
@@ -39,6 +43,8 @@ Under **Your account**, add an authenticator app, a passkey or both. From then o
 
 You also get recovery codes. Each signs you in once, for when your phone is lost. Print them or keep them in a password manager, because they are shown only once.
 
+Whoever runs the server can make it a must, for everyone or for those who help run it, under **Server settings → Who has to use two-step sign-in**. People without it are then asked to add an authenticator app or a passkey before they can go on. The exception is who comes from [a service that asks for the second step itself](single-sign-on.md#two-step-sign-in).
+
 ## Where you're signed in
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
@@ -49,12 +55,12 @@ Signing out also deletes the [offline copy](phone.md) in that browser. A device 
 
 **Your account → Delete your account** removes you and everything that is yours, straight away and for good. If you signed in more than a quarter of an hour ago, it asks for your password or passkey first. [Export your things](export.md) before you start if you want to keep them.
 
-- **Your own collections** go, with their pictures, and so do your things in other people's collections, your ratings and reviews, the places only you can see, your lookup keys and your linked accounts.
+- **Your own collections** go, with their pictures and files, and so do your things in other people's collections, your ratings and reviews, the places only you can see, your lookup keys and your linked accounts. What you have in [the bin](removing.md), and what you sold, gave away or lost, goes at once too.
 - **In a family**, you choose for each shared collection whether your things go too, or stay and become someone else's in the family. What you paid and your notes stay with them. Where a thing was is only kept if it is one of the family's places.
 - **A collection of yours that also holds other people's things**, or things that belong to all of you, isn't deleted. It goes to someone who has things in it or can add to it, and first of all to someone who can already change everything in it. The page says who.
 - **A family or group that only you manage** gets a new manager. With more than one other person in it, you choose who.
 - **What you have borrowed** and not given back stays on its owner's [Loans page](lending.md), with your name.
-- **What you added to other people's things**, such as a picture, stays without your name. So do types you made that someone else uses.
+- **What you added to other people's things**, such as a picture or a file, stays without your name. So do types you made that someone else uses.
 
 If you are the only one who runs the server and others have accounts, let someone else run it first, under **People**. If nobody else has an account, whoever can read the setup code in the container's log can make the first one again.
 

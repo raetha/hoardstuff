@@ -1,14 +1,18 @@
 import re
+from datetime import date
 
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
     LookupKey,
+    Member,
     Plugin,
     SourceError,
+    WholeSeries,
     Words,
     fetch,
     joined,
+    plain_name,
     read_json,
     several,
     year,
@@ -77,11 +81,28 @@ class Tmdb(Plugin):
         if not cls.ready():
             raise SourceError(f"{cls.name} needs a key.")
         info = cls._one(source_id)
-        return cls._title(info, source_id) if info.get("id") else None
+        if not info.get("id"):
+            return None
+        found = cls._title(info, source_id)
+        found.show = False
+        return found
 
     @classmethod
     def _one(cls, source_id: str) -> dict:
-        return cls._get(source_id, append_to_response="credits")
+        return cls._get(source_id.partition("@")[0], append_to_response="credits")
+
+    @classmethod
+    def seasons(cls, show: Candidate) -> dict[int, int | None]:
+        return {number: year(season.get("air_date")) for number, season in cls._aired(cls._one(show.source_id)).items()}
+
+    @staticmethod
+    def _aired(info: dict) -> dict[int, dict]:
+        """The seasons that came out, by number. It also lists ones that are only announced."""
+        today = date.today().isoformat()
+        known = {season["season_number"]: season for season in info.get("seasons") or [] if "season_number" in season}
+        return {
+            number: known[number] for number in sorted(known) if "" < (known[number].get("air_date") or "") <= today
+        }
 
     @classmethod
     def _title(cls, info: dict, source_id: str) -> Candidate:
@@ -94,16 +115,23 @@ class Tmdb(Plugin):
             cover_full=f"https://image.tmdb.org/t/p/original{poster}" if poster else "",
             source=cls.key,
             source_id=source_id,
-            source_url=f"https://www.themoviedb.org/{source_id}",
+            source_url=f"https://www.themoviedb.org/{source_id.replace('@', '/season/')}",
+            show=source_id.startswith("tv/"),
         )
 
     @classmethod
     def enrich(cls, found: Candidate) -> Candidate:
         info = cls._one(found.source_id)
-        # TMDB says "Ghostbusters Collection". Here a collection is what someone owns.
-        found.series = re.sub(
-            r"\s+collection$", "", (info.get("belongs_to_collection") or {}).get("name") or "", flags=re.IGNORECASE
-        )
+        found.series = cls._series_name(info.get("belongs_to_collection") or {})
+        aired, (_, _, season) = cls._aired(info), found.source_id.partition("@")
+        if numbered := [number for number in aired if number]:
+            found.data["season_count"] = max(numbered)
+        if season.isdecimal() and (one := aired.get(int(season))):
+            found.year = year(one["air_date"])
+            found.source_url = f"https://www.themoviedb.org/{found.source_id.replace('@', '/season/')}"
+            if poster := one.get("poster_path"):
+                found.cover_url = f"https://image.tmdb.org/t/p/w500{poster}"
+                found.cover_full = f"https://image.tmdb.org/t/p/original{poster}"
         credits = info.get("credits", {})
         directors = [p["name"] for p in credits.get("crew", []) if p.get("job") == "Director"]
         found.maker = joined(directors or (p.get("name") for p in info.get("created_by", [])))
@@ -114,3 +142,41 @@ class Tmdb(Plugin):
             "studio": joined((c.get("name") for c in info.get("production_companies", [])), 2),
         }
         return found
+
+    @staticmethod
+    def _series_name(collection: dict) -> str:
+        """TMDB says "Ghostbusters Collection". Here a collection is what someone owns."""
+        return re.sub(r"\s+collection$", "", collection.get("name") or "", flags=re.IGNORECASE)
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        for number in cls._collections(name, things):
+            found = cls._get(f"collection/{number}")
+            if found.get("parts"):
+                return WholeSeries(
+                    cls._series_name(found),
+                    [cls._part(film) for film in found["parts"]],
+                    source_id=str(number),
+                    source_url=f"https://www.themoviedb.org/collection/{number}",
+                )
+        return None
+
+    @classmethod
+    def _collections(cls, name: str, things: list[Candidate]):
+        """The numbers of what TMDB calls collections: the one its own films are in, or else one of this name."""
+        for thing in things:
+            if thing.source == cls.key and thing.source_id.startswith("movie/"):
+                if number := (cls._one(thing.source_id).get("belongs_to_collection") or {}).get("id"):
+                    yield int(number)
+                    return
+        for found in cls._get("search/collection", query=name).get("results", []):
+            if plain_name(found.get("name") or "") == plain_name(name):
+                yield int(found["id"])
+
+    @classmethod
+    def _part(cls, film: dict) -> Member:
+        found = cls._title(film, f"movie/{film['id']}")
+        return Member(
+            found.title, found.source_id, date=film.get("release_date") or "",
+            announced=not film.get("release_date"), cover_url=found.cover_url, source_url=found.source_url,
+        )  # fmt: skip

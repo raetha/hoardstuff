@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek and IGDB are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -21,16 +21,23 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import Words, again, asked_again, editions, find  # noqa: E402
+from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
+from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
+from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
+from hoardstuff.plugins.included.metron import Metron  # noqa: E402
 from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
 from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
+from hoardstuff.plugins.included.rebrickable import Rebrickable  # noqa: E402
+from hoardstuff.plugins.included.scryfall import Scryfall  # noqa: E402
+from hoardstuff.plugins.included.tcgdex import TcgDex  # noqa: E402
 from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
 from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
 from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
+from hoardstuff.plugins.included.ygoprodeck import YgoProDeck  # noqa: E402
 from hoardstuff.plugins.loading import loaded  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
@@ -51,17 +58,32 @@ QUESTIONS = [
     (Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
     (Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
     (Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
+    # It allows 30 requests an hour, and these take about seven.
+    (GrandComicsDatabase.search, [Words("Saga (2012) #1")], "saga", ["maker", "publisher", "series"], False),
+    (GrandComicsDatabase.by_identifier, ["76194134274000811", "comics"], "", ["publisher", "series"], False),
+    (Rebrickable.search, [Words("lego 10294")], "titanic", ["pieces", "maker", "year"], True),
+    (Rebrickable.search, [Words(title="falcon", maker="star wars", number="75192")], "falcon", ["minifigs"], True),
+    (Scryfall.search, [Words("lightning bolt")], "lightning bolt", ["kind", "rules"], True),
+    (Scryfall.search, [Words(publisher="alpha", number="161")], "", ["rarity", "artist", "series", "year"], True),
+    (TcgDex.search, [Words("Charizard 4/102")], "charizard", ["rarity", "artist", "series", "year"], True),
+    (TcgDex.search, [Words(publisher="jungle", number="11")], "snorlax", ["rarity", "artist"], True),
+    (YgoProDeck.search, [Words("dark magician")], "dark magician", ["kind", "rules"], True),
+    (YgoProDeck.search, [Words("LOB-005")], "dark magician", ["rarity", "series", "year"], True),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
     QUESTIONS.append((GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
     QUESTIONS.append((Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
+if os.environ.get("HOARDSTUFF_BRICKSET_KEY"):
+    QUESTIONS.append((Brickset.search, [Words("10294")], "titanic", ["pieces", "minifigs"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
     QUESTIONS.append((BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
     QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
     QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
+    QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -97,6 +119,48 @@ def problem(ask, words, title, details, cover) -> str:
     return ""
 
 
+# The name of a series, one thing in it, the kind, how many things it has at least, and one of them
+SERIES = [
+    ("Discworld", Candidate("Small Gods", "", series="Discworld", maker="Terry Pratchett"), "books", 30, "mort"),
+    (
+        "Earthsea",
+        Candidate("A Wizard of Earthsea", "", series="Earthsea", maker="Ursula K. Le Guin"),
+        "books",
+        4,
+        "tehanu",
+    ),
+    ("Dune", Candidate("Dune Messiah", "", series="Dune", maker="Frank Herbert"), "books", 5, "children of dune"),
+    (
+        "Ghostbusters",
+        Candidate("Ghostbusters", "", series="Ghostbusters", maker="Ivan Reitman", year=1984),
+        "screen",
+        3,
+        "ghostbusters ii",
+    ),
+    ("Portal", Candidate("Portal 2", "", series="Portal", maker="Valve", year=2011), "videogames", 2, "portal"),
+]
+
+
+def check_series() -> int:
+    """How many of the series aren't listed as they should be."""
+    failed = 0
+    for name, thing, kind, least, one in SERIES:
+        try:
+            whole = whole_series(name, [thing], kind)
+        except SourceError as error:
+            print(f"::warning title=Series::{name}: {error}")
+            continue
+        members = whole.members if whole else []
+        print(f"Series {name}, {len(members)} from {whole and whole.source}:")
+        for member in members[:60]:
+            print(f"  {member.number or '-'} {member.title} ({member.date}) {member.maker}{' *' * member.beside}")
+        counted = [member.title.lower() for member in members if not member.beside]
+        if len(counted) < least or one not in counted:
+            failed += 1
+            print(f"::error title=Series::{name} has {len(counted)} counted things, or lacks {one!r}")
+    return failed
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
@@ -126,11 +190,25 @@ def main() -> None:
     game = next((c for c in find("videogames", "Breath of the Wild").candidates if c.platforms), None)
     print("Platforms:", game and game.platforms)
     failed += not game or "Nintendo Switch" not in game.platforms
+    # A card in all three games, and its printings.
+    result = find("cards", "dragon")
+    print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)
+    failed += len({c.maker for c in result.candidates}) < 3
+    for source, name in ((Scryfall, "Lightning Bolt"), (YgoProDeck, "Dark Magician")):
+        first = source.search(Words(name))[0]
+        failed += first.title != name  # and not a card with a longer name
+        prints = editions(first, Words())
+        print(f"Printings of {name}:", len(prints.candidates), prints.candidates[:2], prints.problems)
+        failed += not any(c.series and c.series_number and c.year for c in prints.candidates)
+    first = TcgDex.search(Words("Charizard 4/102"))[0]
+    print("Charizard 4/102 is from", first.series)
+    failed += first.series != "Base Set"
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))
     print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
     failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
+    failed += check_series()
     sys.exit(1 if failed else 0)
 
 

@@ -6,6 +6,8 @@ Keep track of what is lent out, who has it and when it should be back.
 
 Open the thing and choose **Lend it to someone**. Pick a person with an account, or type the name of someone without one. **Back by** is optional, and so is a note, which the borrower doesn't see. If you have several copies, say how many go.
 
+Lending a [box set](adding.md#box-sets) lends everything in it, and each thing's page says so. You can also lend one thing out of a box.
+
 The thing stays in its collection and keeps its [place](places.md), which its page now calls **Goes back to**. When it returns, choose **It's back**.
 
 ## See who has what

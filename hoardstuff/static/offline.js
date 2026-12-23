@@ -28,7 +28,8 @@
 
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
-  // The same barcode written in another way, as identifiers.py has it: ISBN-13, and a UPC without its extra zero.
+  // The same barcode written in another way, as identifiers.py has it: ISBN-13 without the price
+  // beside it, and a UPC without its extra zero.
   const barcode = (text) => {
     const code = text.replace(/[\s-]/g, "").toUpperCase();
     if (/^\d{9}[\dX]$/.test(code)) {
@@ -36,7 +37,9 @@
       const total = [...start].reduce((sum, digit, i) => sum + digit * (i % 2 ? 3 : 1), 0);
       return start + ((10 - (total % 10)) % 10);
     }
-    return /^0\d{12}$/.test(code) ? code.slice(1) : code;
+    const isbn = /^(97[89]\d{10})(\d{2}|\d{5})$/.exec(code);
+    if (isbn) return isbn[1];
+    return /^0\d{12}(\d{2}|\d{5})?$/.test(code) ? code.slice(1) : code;
   };
 
   const element = (name, text, className = "") => {
@@ -52,7 +55,8 @@
     line.append(element("strong", thing.title));
     const by = [thing.maker, thing.year].filter(Boolean).join(", ");
     if (by) line.append(element("span", by));
-    const about = [thing.series, thing.kind, thing.copies > 1 && `${thing.copies} copies`].filter(Boolean).join(", ");
+    const about = [thing.series, thing.kind, thing.copies > 1 && `${thing.copies} copies`, thing.box && `in ${thing.box}`]
+      .filter(Boolean).join(", ");
     const where = `${thing.whose ? `${thing.whose}, in` : "In"} ${copy.shelves[thing.in]}`;
     line.append(element("small", about ? `${about}. ${where}` : where, "soft"));
     return line;
@@ -82,7 +86,8 @@
     copy = await offlineCopy.things();
     if (!copy || !offlineCopy.about()) return false;
     for (const thing of copy.things) {
-      thing.text = plain([thing.title, thing.maker, thing.year, thing.series, thing.kind, thing.code].join("\n"));
+      thing.text = plain([thing.title, thing.maker, thing.year, thing.series, thing.kind, thing.box, thing.code]
+        .join("\n"));
     }
     show("on");
     search();

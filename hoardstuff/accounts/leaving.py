@@ -15,7 +15,7 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, Collection, CollectionType, Membership, PersonalType, Place
+from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, PersonalType, Place
 from hoardstuff.lending.loans import keep_name_of
 
 from .models import User
@@ -38,8 +38,11 @@ class Stake:
         mine = Q(owner=person)
         if self.runs and not (shelf.joint and adding):  # else what has no owner is everyone's
             mine |= Q(owner=None)
-        self.things = shelf.items.filter(mine)
-        self.mine, self.left = self.things.count(), shelf.items.exclude(mine).count()
+        # Also what was let go or is in the bin: nothing of theirs stays, and nothing of someone else's goes.
+        everything = shelf.items(manager="everything")
+        self.things = everything.filter(mine)
+        self.mine = 0 if shelf.binned_at else shelf.items.filter(mine).count()
+        self.removed, self.left = self.things.count() - self.mine, everything.exclude(mine).count()
         self.families = [
             share.group
             for share in shelf.memberships.all()
@@ -62,6 +65,14 @@ class Stake:
     @property
     def yours(self) -> str:
         return f"your {self.mine} {self.shelf.type.noun}{pluralize(self.mine)}"
+
+    @property
+    def all_yours(self) -> str:
+        """The same, with what is in the bin, sold, given away or lost, which nobody can be left."""
+        removed = f"{self.removed} {self.shelf.type.noun}{pluralize(self.removed)} that you removed"
+        if not self.mine:
+            return removed
+        return f"{self.yours} and {removed}" if self.removed else self.yours
 
     def field(self) -> forms.ChoiceField:
         them = self.yours.replace("your", "my", 1)
@@ -92,12 +103,23 @@ def _unmanaged(person) -> dict:
 class LeaveForm(forms.Form):
     """Asks only what can't be worked out, then deletes the account."""
 
+    confirm_label = "Type your username, “{}”, to confirm"
+    whose = "your"
+
     def __init__(self, *args, person, **kwargs):
         super().__init__(*args, **kwargs)
         self.person = person
-        shelves = Collection.objects.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
+        shelves = Collection.everything.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
         self.stakes = [Stake(shelf, person) for shelf in shelves]
         self.groups = _unmanaged(person)
+        self.ask()
+        self.questions = [self[name] for name in self.fields]
+        self.fields["confirm"] = forms.CharField(
+            label=self.confirm_label.format(person.username),
+            widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
+        )
+
+    def ask(self) -> None:
         for stake in self.stakes:
             if stake.heirs:
                 self.fields[f"things-{stake.shelf.pk}"] = stake.field()
@@ -107,17 +129,22 @@ class LeaveForm(forms.Form):
                     label=f"Who manages {group} after you?",
                     choices=[("", "Choose…"), *((str(member.pk), str(member.user)) for member in members)],
                 )
-        self.questions = [self[name] for name in self.fields]
-        self.fields["confirm"] = forms.CharField(
-            label=f"Type your username, “{person.username}”, to confirm",
-            widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
-        )
+
+    def heir(self, stake: Stake):
+        """Who gets what is theirs in this collection, or None when it is deleted."""
+        chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
+        return None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen)
 
     # What happens without asking, for the page.
 
     @property
     def deleted(self) -> list[Stake]:
         return [stake for stake in self.stakes if stake.runs and not stake.heirs and not stake.left]
+
+    @property
+    def leaves_removed(self) -> bool:
+        """Whether something goes that no question mentions."""
+        return any(stake.heirs and stake.removed for stake in self.stakes)
 
     @property
     def passed_on(self) -> list[Stake]:
@@ -133,7 +160,7 @@ class LeaveForm(forms.Form):
 
     def clean_confirm(self):
         if self.cleaned_data["confirm"].strip().lower() != self.person.username:
-            raise forms.ValidationError("That isn't your username.")
+            raise forms.ValidationError(f"That isn't {self.whose} username.")
         return self.cleaned_data["confirm"]
 
     @transaction.atomic
@@ -141,8 +168,7 @@ class LeaveForm(forms.Form):
         folders = [upload.folder for upload in Upload.objects.filter(user=self.person)]
         transaction.on_commit(lambda: [shutil.rmtree(folder, ignore_errors=True) for folder in folders])
         for stake in self.stakes:
-            chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
-            _settle(stake, None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen))
+            _settle(stake, self.heir(stake))
         for group, members in self.groups.items():
             chosen = self.cleaned_data.get(f"manager-{group.pk}", str(members[0].pk))
             group.people.filter(pk=chosen).update(manager=True)
@@ -159,11 +185,38 @@ class LeaveForm(forms.Form):
         User.objects.get(pk=self.person.pk).delete()
 
 
+class RemoveForm(LeaveForm):
+    """For whoever runs the server, about someone else. Running the server opens nobody's collections, so this
+    names none of them, and asks one thing about all that is shared in a family."""
+
+    confirm_label = "Type their username, “{}”, to confirm"
+    whose = "their"
+    KEEP = "keep"
+
+    def ask(self) -> None:
+        if any(stake.heirs for stake in self.stakes):
+            self.fields["things"] = forms.ChoiceField(
+                label="Their things in collections they share with their family",
+                choices=[
+                    ("", "Choose…"), (self.KEEP, "Leave them to whoever manages the family"), (DELETE, "Delete them")
+                ],
+            )  # fmt: skip
+
+    def heir(self, stake: Stake):
+        if not stake.heirs or self.cleaned_data["things"] == DELETE:
+            return None
+        managing = {member.user for group in stake.families for member in group.people.all() if member.manager}
+        return next((one for one in stake.heirs if one in managing), stake.heirs[0])
+
+    @property
+    def total(self) -> int:
+        return sum(stake.mine for stake in self.stakes)
+
+
 def _settle(stake: Stake, heir) -> None:
     if heir:
-        stake.things.update(owner=heir)
-    else:
-        stake.things.delete()
+        stake.things.filter(**HERE).update(owner=heir)
+    stake.things.delete()  # all of them, or what an heir didn't get: what they had removed or sold
     if not stake.runs:
         return
     if heir or stake.left:
@@ -175,7 +228,7 @@ def _settle(stake: Stake, heir) -> None:
 def _pass_on(shelf: Collection, to) -> None:
     """Makes a collection someone else's. Its things keep the fields that its owner had added for them."""
     before = PersonalType.objects.filter(user=shelf.owner_id, type=shelf.type_id).first()
-    filled = {key for data in shelf.items.values_list("data", flat=True) for key in data}
+    filled = {key for data in shelf.items(manager="everything").values_list("data", flat=True) for key in data}
     if brought := [field for field in (before.fields if before else []) if field["key"] in filled]:
         personal, _ = PersonalType.objects.get_or_create(user=to, type=shelf.type)
         theirs = {field["key"]: field for field in personal.fields}
@@ -186,8 +239,8 @@ def _pass_on(shelf: Collection, to) -> None:
         personal.fields = list(theirs.values())
         personal.save()
     shelf.memberships.filter(user=to).delete()
-    Collection.objects.filter(pk=shelf.pk).update(owner=to)
-    private.file_again(Collection.objects.filter(owner=to, type=shelf.type_id).select_related("type"))
+    Collection.everything.filter(pk=shelf.pk).update(owner=to)
+    private.file_again(Collection.everything.filter(owner=to, type=shelf.type_id).select_related("type"))
 
 
 def _delete_held(**holder) -> None:
@@ -201,6 +254,6 @@ def _delete_types(person) -> None:
     """The types they made, except those that someone else uses."""
     for kind in CollectionType.objects.filter(created_by=person, builtin=False):
         others = kind.personal_to.exclude(user=person)
-        used = kind.collections.exists() or Group.objects.filter(types=kind).exists()
+        used = kind.collections(manager="everything").exists() or Group.objects.filter(types=kind).exists()
         if not used and not any(one.on or one.fields for one in others):
             kind.delete()

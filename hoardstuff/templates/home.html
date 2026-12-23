@@ -3,6 +3,7 @@
 <h1 class="hide">Your shelves</h1>
 {% if invitations %}<div class="wrap narrow">{% include "_invitations.html" %}</div>{% endif %}
 {% if loan_news %}<div class="wrap narrow news"><div class="callout"><h2>Loans</h2><ul class="plain">{% for line in loan_news|slice:":5" %}<li>{{ line }}</li>{% endfor %}{% if loan_news|length > 5 %}<li>And more.</li>{% endif %}</ul><a class="btn go" href="{% url 'loans' %}">Open Loans</a></div></div>{% endif %}
+{% if backup_worry %}<div class="wrap narrow news">{% include "_backup_worry.html" %}</div>{% endif %}
 {% for shelf in shelves %}
 <section class="bay wall" style="{{ shelf.wall_style }}">
   <div class="plate">

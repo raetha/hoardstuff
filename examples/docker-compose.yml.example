@@ -22,12 +22,15 @@ services:
       - "${HTTPS_PORT:-8443}:8443"
     volumes:
       - "${VOL_DATA:-./data}:/data"
+      # Backups on another disk: see "Updates and backups" in the guide. Needs HOARDSTUFF_BACKUPS_DIR below too.
+      # - "/mnt/other-disk/hoardstuff:/backups"
       # Plugins from others, for more services. They can do anything HoardStuff can: only add ones you trust.
       # - "./plugins:/plugins:ro"
     environment:
       TZ: "${TZ:-UTC}"
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
+      # HOARDSTUFF_BACKUPS_DIR: /backups
       HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"

@@ -160,11 +160,12 @@ def _priced() -> Q:
 
 
 def due(age: timedelta, now):
-    """The things to ask about: never asked, asked long ago, or changed since."""
+    """The things to ask about: never asked, asked long ago, or changed since. Nothing that was removed."""
     old = Q(market_price__asked_at__lt=now - age) | Q(market_price__asked_at__lt=F("changed_at"))
     old |= ~Q(market_price__currency=rates.ours())
     waiting = Q(market_price__retry_at__gt=now)
-    found = Item.objects.filter(_priced()).filter(Q(market_price=None) | old).exclude(waiting)
+    found = Item.objects.filter(_priced(), collection__binned_at=None)
+    found = found.filter(Q(market_price=None) | old).exclude(waiting)
     return found.order_by(F("market_price__asked_at").asc(nulls_first=True), "pk")
 
 
@@ -194,5 +195,5 @@ def key_changed(service: str, holder) -> None:
     if holder is None or service not in {plugin.key for plugin in _plugins()}:
         return
     MarketPrice.objects.filter(source=service, holder=holder).delete()
-    theirs = Item.objects.filter(Q(owner=holder) | Q(owner=None, collection__owner=holder))
+    theirs = Item.everything.filter(Q(owner=holder) | Q(owner=None, collection__owner=holder))
     MarketPrice.objects.filter(item__in=theirs, amount=None).delete()

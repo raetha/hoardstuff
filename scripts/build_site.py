@@ -72,7 +72,8 @@ class Demo:
         query = parse_qsl(parts.query)
         if parts.path == "/search/":  # one page, which demo.js narrows by what the address asks for
             return "search/index.html"
-        if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= FOLLOWED:
+        followed = {"series"} if parts.path.endswith("/series/") else FOLLOWED
+        if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= followed:
             return None
         if not parts.path.endswith("/"):
             return parts.path.lstrip("/")

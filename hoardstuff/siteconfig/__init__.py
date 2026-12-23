@@ -50,6 +50,25 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "require_two_step",
+            "Who has to use two-step sign-in",
+            "Whoever has to and doesn't yet is asked to add an authenticator app or a passkey before going on.",
+            "nobody",
+            kind="choice",
+            choices=(
+                ("nobody", "Nobody: it is up to each person"),
+                ("admins", "Everyone who runs this server"),
+                ("everyone", "Everyone"),
+            ),
+        ),
+        Option(
+            "files_mb",
+            "Room for each person's files, in MB",
+            "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
+            "With 0, nobody can add any.",
+            "1000",
+        ),
+        Option(
             "amazon_site",
             "Amazon site",
             "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
@@ -89,6 +108,24 @@ OPTIONS = {
             "Made on the same page, with New Secret.",
             kind="secret",
             group="lookup",
+        ),
+        Option(
+            "metron_token",
+            "Metron token",
+            "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
+            "Without it, comics come from the Grand Comics Database, without covers and only a few an hour.",
+            kind="secret",
+            group="lookup",
+            link="https://metron.cloud/accounts/tokens/",
+        ),
+        Option(
+            "brickset_key",
+            "Brickset key",
+            "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
+            "Without it, sets come from Rebrickable.",
+            kind="secret",
+            group="lookup",
+            link="https://brickset.com/tools/webservices/requestkey",
         ),
         Option(
             "google_books_key",
@@ -141,6 +178,33 @@ OPTIONS = {
         # The names of the uploaded files.
         Option("light_logo", "Logo on light pages", kind="file", group="look"),
         Option("dark_logo", "Logo on dark pages", kind="file", group="look"),
+        Option("sso_name", "What people call it", "On the button: “Sign in with Authentik”.", "Authentik", group="sso"),
+        Option(
+            "sso_issuer",
+            "Its address for HoardStuff",
+            "It calls this the issuer. In Authentik it is “OpenID Configuration Issuer” on the provider's page, "
+            "such as https://auth.example.org/application/o/hoardstuff/.",
+            group="sso",
+        ),
+        Option("sso_client_id", "Client ID", group="sso"),
+        Option("sso_client_secret", "Client secret", kind="secret", group="sso"),
+        Option(
+            "sso_new_accounts",
+            "Let people who sign in there make an account here",
+            "Without this, you add people yourself, and they link their account there.",
+            kind="switch",
+            group="sso",
+        ),
+        Option(
+            "sso_both_steps",
+            "Leave the second step to it",
+            "People with two-step sign-in here then don't get asked for it when they come from there. "
+            "Turn this on only if it asks for a second step itself.",
+            kind="switch",
+            group="sso",
+        ),
+        Option("google_client_id", "Google client ID", group="google"),
+        Option("google_client_secret", "Google client secret", kind="secret", group="google"),
         Option(
             "url",
             "Address people open",
@@ -173,6 +237,30 @@ OPTIONS = {
             "With the address it came from, the person and the page. Signing in is always written there.",
             kind="switch",
             group="https",
+        ),
+        Option(
+            "backup_every",
+            "Make a backup",
+            default="day",
+            kind="choice",
+            group="backups",
+            choices=(("day", "Every day"), ("week", "Every week"), ("never", "Never by itself")),
+        ),
+        Option(
+            "backup_hour",
+            "At",
+            "If the server is off at that time, the backup is made once it is on again.",
+            "3",
+            kind="choice",
+            group="backups",
+            choices=tuple((str(hour), f"{hour}:00") for hour in range(24)),
+        ),
+        Option(
+            "backup_keep",
+            "How many to keep",
+            "The oldest goes when there is a new one.",
+            "7",
+            group="backups",
         ),
         Option(
             "mail_host",

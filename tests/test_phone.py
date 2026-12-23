@@ -8,6 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
+from hoardstuff import siteconfig
 from hoardstuff.accounts.models import Device
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType, Place
 
@@ -204,3 +205,64 @@ def test_the_worker_looks_after_every_page(client, db):
     User.objects.create_user("someone")
     answer = client.get("/worker.js")
     assert answer["Content-Type"].startswith("text/javascript") and answer["Cache-Control"] == "no-cache"
+
+
+# ---- comics, box sets and people who still have to add a second step
+
+
+@pytest.fixture
+def comics(people):
+    kind = CollectionType.objects.get(slug="comics")
+    shelf = Collection.objects.create(owner=people["robin"], name="Long box", type=kind)
+    for number in ("1", "2"):
+        code = f"7619412001250{number}111"
+        Item.objects.create(collection=shelf, title=f"Saga {number}", identifier=code)
+    return shelf
+
+
+def test_the_small_barcode_says_which_issue_it_is(client, people, comics):
+    client.force_login(people["robin"])
+    page = _scan(client, "76194120012501111")
+    assert "Yes, here it is" in page.text and [item.title for item in page.context["found"]] == ["Saga 1"]
+    page = _scan(client, "761941200125")
+    assert "2 issues with this barcode" in page.text and "Yes" not in page.text
+    page = _scan(client, "76194120012503111")
+    assert "Nothing with the barcode" in page.text
+    assert page.context["adding"][0].name == "Long box"
+
+
+def test_the_camera_waits_for_the_small_barcode_only_where_there_are_comics(client, people, shelf, request):
+    client.force_login(people["robin"])
+    for name in ("scan", "offline"):
+        assert "data-small" not in client.get(reverse(name)).text
+    request.getfixturevalue("comics")
+    for name in ("scan", "offline"):
+        assert "data-small" in client.get(reverse(name)).text
+
+
+def test_what_is_in_a_box_set_says_so(client, people, shelf, book):
+    box = Item.objects.create(collection=shelf, title="Tolkien in a box")
+    book.box = box
+    book.save()
+    client.force_login(people["robin"])
+    assert "In Tolkien in a box" in _scan(client, "9780261102217").text
+    hobbit, whole = _copy(client).json()["things"]
+    assert (hobbit["box"], whole["box"]) == ("Tolkien in a box", "")
+
+
+def test_the_copy_asks_the_database_little_however_much_there_is(client, people, shelf, django_assert_max_num_queries):
+    box = Item.objects.create(collection=shelf, title="Box")
+    for number in range(20):
+        Item.objects.create(collection=shelf, title=f"Book {number}", box=box)
+    client.force_login(people["robin"])
+    with django_assert_max_num_queries(15):
+        assert len(_copy(client).json()["things"]) == 21
+
+
+def test_no_copy_for_someone_who_still_has_to_add_a_second_step(client, people, book):
+    """And no 401 either, which would delete the one they have."""
+    siteconfig.save("require_two_step", "everyone")
+    client.force_login(people["robin"])
+    answer = _copy(client)
+    assert answer.status_code == 403 and "Hobbit" not in answer.text
+    assert client.get(reverse("manifest")).status_code == client.get(reverse("worker")).status_code == 200
