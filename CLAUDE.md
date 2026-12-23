@@ -30,6 +30,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
+- A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
@@ -40,6 +41,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 ## Hard-won facts
 
+- On MariaDB, Django empties a nullable key before it deletes what it points to. Rows that a check constraint forbids to be without a holder (`Place`, `Connection`) have to be deleted before their person or family.
 - PyMySQL stands in for mysqlclient (`settings.py`) and has to claim a version Django accepts. A Django update can raise the version it asks for.
 - `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
 - A Django template tag can't span lines: it is then shown as text, without an error.

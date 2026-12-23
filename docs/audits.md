@@ -17,7 +17,7 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 
 ## 2026-12-23, everything built so far, before 0.1.0
 
-At the owner's request, the whole project with every step of the general checklist, and security first: HoardStuff as a server that is open to the internet from someone's home. Reviewed at `7a8c423`, with the changes of pull request 32 (deleting an account) read ahead of its merge.
+At the owner's request, the whole project with every step of the general checklist, and security first: HoardStuff as a server that is open to the internet from someone's home. Reviewed at `7a8c423`, and later with account deletion (`f85d246`).
 
 1. **Pull requests and versions:** every Python package, action, scanner library and base image is the newest. Each action's commit is the tag it claims.
 2. **Security:** fixed. Nobody got in. As a stranger it was possible to:

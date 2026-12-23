@@ -166,3 +166,58 @@ def test_what_people_can_choose(client, people, films):
         assert set(form.fields) == offered
         if "add" in offered:
             assert "lists" not in dict(form.fields["add"].choices)
+
+
+@pytest.fixture
+def on_simkl(monkeypatch):
+    rows = []
+    monkeypatch.setattr(simkl.Simkl, "_ask", lambda self, account, what, **more: {"movies": list(rows)}
+                        if "all-items" in what else {"all": str(len(rows)), "movies": {}})  # fmt: skip
+    return rows
+
+
+def simkl_row(status, seen=None, rating=None):
+    film = {"title": "Heat", "year": 1995, "ids": {"simkl": 7, "tmdb": "949"}}
+    return {"status": status, "last_watched_at": seen, "user_rating": rating, "movie": film}
+
+
+def both(people):
+    links = [linked("trakt", people["robin"]), linked("simkl", people["robin"])]
+    links[0].synced.update(add="owned")
+    return links
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_one_collection_with_both(on_trakt, on_simkl, heat, films, people, first):
+    on_trakt["collection"] = [{"movie": HEAT}, {"movie": DUNE}]
+    on_trakt["watched"] = [{"plays": 1, "last_watched_at": "2024-05-06T20:00:00.000Z", "movie": HEAT}]
+    on_simkl.append(simkl_row("completed", "2025-02-03T10:00:00Z", 8))
+    links = both(people)
+    for link in (links[first], links[1 - first]) * 3:
+        syncing.sync(link)
+        assert not link.problem
+    assert sorted(item.title for item in films.items.all()) == ["Dune", "Heat"]
+    mine = heat.personal.get()
+    assert (mine.status, mine.rating) == ("read", Decimal(4))
+    assert [read["finished"] for read in mine.reads] == ["2024-05-06", "2025-02-03"]
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_wanting_to_see_it_does_not_undo_that_someone_did(on_trakt, on_simkl, heat, people, first):
+    on_trakt["watched"] = [{"plays": 1, "last_watched_at": "2024-05-06T20:00:00.000Z", "movie": HEAT}]
+    on_simkl.append(simkl_row("plantowatch"))
+    links = both(people)
+    for link in (links[first], links[1 - first]) * 3:
+        syncing.sync(link)
+    assert heat.personal.get().status == "read"
+
+
+def test_a_collection_for_each_service(on_trakt, on_simkl, heat, films, people):
+    """What is in the one for Simkl doesn't keep Trakt from filling its own. One that doesn't sync does."""
+    kept = Collection.objects.create(owner=people["robin"], name="From Trakt", type=films.type)
+    on_trakt["collection"] = [{"movie": HEAT}]
+    linked("simkl", people["robin"])
+    link = linked("trakt", people["robin"])
+    link.synced.update(collection=kept, add="owned")
+    syncing.sync(link)
+    assert [item.title for item in kept.items.all()] == ["Heat"] and films.items.count() == 1

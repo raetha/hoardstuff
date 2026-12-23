@@ -72,3 +72,10 @@ def test_people_keep_their_own_keys_and_managers_the_familys(client, people, fam
     assert Connection.objects.get().family == family
     client.force_login(people["sam"])
     assert "The family has one" in client.get(url).text
+
+
+def test_a_familys_keys_go_with_it(client, people, family):
+    Connection.objects.create(service="tmdb", family=family, secret="family")
+    client.force_login(people["alex"])
+    client.post(reverse("group_delete", args=[family.pk]))
+    assert not type(family).objects.exists() and not Connection.objects.exists()

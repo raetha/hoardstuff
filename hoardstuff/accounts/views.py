@@ -22,6 +22,7 @@ from hoardstuff import siteconfig
 from . import devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
 from .forms import FirstAccountForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
+from .leaving import LeaveForm, only_admin
 from .models import User
 
 log = logging.getLogger("hoardstuff.setup")
@@ -32,6 +33,11 @@ class SignIn(LoginView):
     template_name = "login.html"
     authentication_form = LoginForm
     redirect_authenticated_user = True
+
+    def dispatch(self, request, *args, **kwargs):
+        if not User.objects.exists():  # the last one deleted their account
+            return redirect("setup")
+        return super().dispatch(request, *args, **kwargs)
 
     def form_valid(self, form):
         if two_step.start(self.request, form.get_user(), self.get_redirect_url()):
@@ -131,6 +137,25 @@ def account(request):
     # Django puts the cursor here, which would scroll past everything above it.
     password.fields["old_password"].widget.attrs.pop("autofocus", None)
     return render(request, "account.html", {"profile": profile, "password": password, **_ways_in(request)})
+
+
+@never_cache
+@confirm_first
+def account_delete(request):
+    with transaction.atomic():
+        # One at a time, so that two people who run the server can't both leave it to the other.
+        list(User.objects.select_for_update().filter(is_staff=True).order_by("pk"))
+        needed = only_admin(request.user)
+        form = LeaveForm(request.POST or None, person=request.user)
+        gone = not needed and form.is_valid()
+        if gone:
+            form.leave()
+    if gone:
+        logout(request)
+        messages.success(request, "Your account and everything that was yours are deleted.")
+        return redirect("login")
+    alone = not User.objects.exclude(pk=request.user.pk).exists()
+    return render(request, "account_delete.html", {"form": form, "only_admin": needed, "alone": alone})
 
 
 def _everyone():

@@ -21,8 +21,8 @@ def admin_required(view):
 
 
 def confirm_first(view=None, *, back: str = "account"):
-    """For pages that change how someone signs in. A session lasts for weeks, so an open browser
-    isn't proof enough: after a quarter of an hour they give their password or passkey again."""
+    """For pages that change how someone signs in, or delete their account. A session lasts for weeks, so an
+    open browser isn't proof enough: after a quarter of an hour they give their password or passkey again."""
     if view is None:
         return lambda view: confirm_first(view, back=back)
 
