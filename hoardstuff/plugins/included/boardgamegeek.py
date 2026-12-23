@@ -136,7 +136,7 @@ def record_of(row: dict, line: int) -> Record:
     kinds = {"standalone": "Base game", "expansion": "Expansion", "accessory": "Accessory"}
     weight = rating(row.get("avgweight", ""))
     return Record(
-        title=row["objectname"],
+        title=" ".join(row["objectname"].split()),
         line=line,
         year=year(row.get("version_yearpublished", "")) or year(row.get("yearpublished", "")),
         identifier=identifier(row.get("barcode", "")) or "",
@@ -147,6 +147,9 @@ def record_of(row: dict, line: int) -> Record:
             minutes=whole(row.get("playingtime", "")) or None,
             min_age=whole(row.get("bggrecagerange", "")) or None,
             complexity=f"{weight:.1f}" if weight else "",
+            # Only filled in for a game of which someone picked the version they have.
+            edition=row.get("version_nickname", ""),
+            publisher=row.get("version_publishers", ""),
         ),
         group=next((name for key, name in lists if row.get(key) == "1"), "Other"),
         owned=row.get("own") == "1",
