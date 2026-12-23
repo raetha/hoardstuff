@@ -47,6 +47,8 @@ class Field:
 
 # Not among fields_of(), since it is a picture. It has a history all the same.
 COVER = Field("cover", "Cover", "picture", "thing")
+# Not among them either: only some of the people who see a thing may know where it is. See places.py.
+PLACE = Field("place", "Where it is", "place", "copy")
 
 
 def _thing(kind) -> list[Field]:
@@ -66,7 +68,6 @@ def _copy(kind) -> list[Field]:
     signed = [Field("signed", "Signed", "tick", "copy"), Field("signed_by", "Signed by", "text", "copy")]
     return [
         Field("owner", "Whose it is", "person", "copy"),
-        Field("location", "Where it is", "text", "copy"),
         Field("condition", "Condition", "choice", "copy", tuple(Item.Condition.values)),
         Field("copies", "Copies", "number", "copy"),
         *(signed if kind.signable else []),

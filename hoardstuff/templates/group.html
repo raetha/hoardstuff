@@ -5,7 +5,7 @@
   <p><a href="{% url 'groups' %}">Your people</a></p>
   <div class="head"><h1>{{ group }}</h1></div>
   <fieldset><legend>Who's in it</legend>
-    {% if group.is_family %}<p>A manager can change everything in the collections the family adds to, and picks what the family collects in <a href="{% url 'types' %}">Types</a>. Everyone else changes only what is theirs.</p>
+    {% if group.is_family %}<p>A manager can change everything in the collections the family adds to, and picks what the family collects in <a href="{% url 'types' %}">Types</a>. Everyone else changes only what is theirs. All of them see where things are kept in the family's <a href="{% url 'places' %}">places</a>.</p>
     {% else %}<p>A manager decides who is in the group. What each person can do with a collection is set where it is shared.</p>{% endif %}
     {% for m in people %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
       <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>
@@ -18,7 +18,7 @@
   {% if group.managed %}
   {% if group.is_family %}<p style="margin-top:20px"><a href="{% url 'keys' %}">Lookup keys for {{ group }}</a></p>{% endif %}
   <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>The group</legend>{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">Save</button></fieldset></form>
-  <form method="post" action="{% url 'group_delete' group.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">Delete this group</span></summary><p style="margin-top:14px">Collections shared with it stop being shared with it. Nothing in them is deleted.</p><button class="btn bad">Yes, delete it</button></details></form>
+  <form method="post" action="{% url 'group_delete' group.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">Delete this group</span></summary><p style="margin-top:14px">Collections shared with it stop being shared with it. Nothing in them is deleted.{% if group.is_family %} Its places become yours, and only you will see them.{% endif %}</p><button class="btn bad">Yes, delete it</button></details></form>
   {% endif %}
 </div>
 {% endblock %}

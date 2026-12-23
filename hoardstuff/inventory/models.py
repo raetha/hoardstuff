@@ -9,6 +9,8 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.functional import cached_property
 
+from hoardstuff.groups.models import Group
+
 from . import identifiers, looks
 
 
@@ -182,6 +184,50 @@ class Membership(models.Model):
         return [(m.user, self.Role.MANAGER if lifts and m.manager else self.role) for m in self.group.people.all()]
 
 
+class PlaceQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """Someone's own places, and those of the families they are in now. Nobody else's, whatever is shared."""
+        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
+        return self.filter(Q(user=user) | Q(family__in=families))
+
+
+class Place(models.Model):
+    """Somewhere things are kept: a house, a room, a shelf, a box. Any of them can be inside another, and all
+    that is inside one belongs to the same person or family. Ask places.Places what someone may see."""
+
+    LONGEST = 60
+
+    name = models.CharField(max_length=LONGEST)
+    note = models.CharField("address or note", max_length=300, blank=True)
+    parent = models.ForeignKey("self", models.CASCADE, null=True, blank=True, related_name="places")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="places")
+    family = models.ForeignKey(Group, models.CASCADE, null=True, related_name="places")
+
+    objects = PlaceQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(user__isnull=False, family__isnull=True) | Q(user__isnull=True, family__isnull=False),
+                name="place_has_one_holder",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    @staticmethod
+    def held_by(holder) -> dict:
+        """The columns that make it this person's or this family's."""
+        family = isinstance(holder, Group)
+        return {"user": None if family else holder, "family": holder if family else None}
+
+    @property
+    def whose(self) -> dict:
+        return {"user": self.user, "family": self.family}
+
+
 ADDS = ("owner", "manager", "member")
 CHANGES_ALL = ("owner", "manager")
 
@@ -224,7 +270,8 @@ class Item(models.Model):
         settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="owned_items"
     )
     condition = models.CharField(max_length=8, choices=Condition, blank=True)
-    location = models.CharField("where it is", max_length=120, blank=True)
+    # Not everyone who sees the thing may know this. Pages show `where`, which places.Places fills in.
+    place = models.ForeignKey(Place, models.SET_NULL, null=True, blank=True, related_name="items")
     copies = models.PositiveSmallIntegerField(default=1)
     signed = models.BooleanField(default=False)
     signed_by = models.CharField(max_length=200, blank=True)
@@ -246,7 +293,10 @@ class Item(models.Model):
     series_place = models.FloatField(null=True, editable=False)
     # The same for every edition and format of one work. Compared within a type only. Empty when it can't be told.
     work_key = models.CharField(max_length=200, editable=False, blank=True)
-    search_text = models.TextField(editable=False)
+    search_text = models.TextField(editable=False)  # never the place, since not everyone may find it by that
+
+    # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
+    where = None
 
     class Meta:
         ordering = ["sort_title", "pk"]
@@ -274,8 +324,8 @@ class Item(models.Model):
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
         parts = [
-            self.title, self.maker, self.year, self.identifier, self.series, self.location, self.store,
-            self.signed_by, self.notes, *self.data.values(),
+            self.title, self.maker, self.year, self.identifier, self.series, self.store, self.signed_by,
+            self.notes, *self.data.values(),
         ]  # fmt: skip
         parts = [" ".join(p) if isinstance(p, list) else str(p) for p in parts if p not in (None, "")]
         self.search_text = "\n".join(parts).lower()

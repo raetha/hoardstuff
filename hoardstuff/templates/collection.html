@@ -21,6 +21,8 @@
     <select id="only" name="only"><option value="">{{ field.label }}: any</option>{% for o in field.options %}<option{% if o == only %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>{% endif %}
     {% if people %}<label class="hide" for="whose">Whose</label>
     <select id="whose" name="whose"><option value="">Whose: any</option>{% if shelf.joint %}<option value="everyone"{% if whose == "everyone" %} selected{% endif %}>Everyone's</option>{% endif %}{% for person in people %}<option value="{{ person.pk }}"{% if whose == person.pk|stringformat:"s" %} selected{% endif %}>{{ person }}</option>{% endfor %}</select>{% endif %}
+    {% if used %}<label class="hide" for="where">Where</label>
+    <select id="where" name="where"><option value="">Where: any</option>{% for place in used %}<option value="{{ place.pk }}"{% if where == place.pk|stringformat:"s" %} selected{% endif %}>{{ place.path }}</option>{% endfor %}<option value="none"{% if where == "none" %} selected{% endif %}>No place yet</option></select>{% endif %}
     <label class="hide" for="sort">Sort by</label>
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label|lower }}</option>{% endfor %}</select>
     <noscript><button class="btn">Show</button></noscript>
@@ -53,8 +55,8 @@
 {% include "_pages.html" %}
 {% else %}
 <div class="wrap"><div class="table"><table>
-<thead><tr><th class="hide-small"></th><th>Title</th><th>{{ shelf.type.maker_label|default:"Made by" }}</th><th>Year</th>{% if field %}<th class="hide-small">{{ field.label }}</th>{% endif %}{% if people %}<th class="hide-small">Whose</th>{% endif %}{% if not shelf.public %}<th class="hide-small">Where</th>{% endif %}</tr></thead>
-<tbody>{% for item in page %}<tr><td class="thumb hide-small">{% include "_cover.html" with small=1 %}</td><td><a href="{{ item.href }}">{{ item.title }}</a></td><td>{{ item.maker }}</td><td>{{ item.year|default:"" }}</td>{% if field %}<td class="hide-small">{{ item.kind_value }}</td>{% endif %}{% if people %}<td class="hide-small">{{ item.belongs_to|default:"Everyone's" }}</td>{% endif %}{% if not shelf.public %}<td class="hide-small">{{ item.location }}</td>{% endif %}</tr>{% endfor %}</tbody>
+<thead><tr><th class="hide-small"></th><th>Title</th><th>{{ shelf.type.maker_label|default:"Made by" }}</th><th>Year</th>{% if field %}<th class="hide-small">{{ field.label }}</th>{% endif %}{% if people %}<th class="hide-small">Whose</th>{% endif %}{% if used %}<th class="hide-small">Where</th>{% endif %}</tr></thead>
+<tbody>{% for item in page %}<tr><td class="thumb hide-small">{% include "_cover.html" with small=1 %}</td><td><a href="{{ item.href }}">{{ item.title }}</a></td><td>{{ item.maker }}</td><td>{{ item.year|default:"" }}</td>{% if field %}<td class="hide-small">{{ item.kind_value }}</td>{% endif %}{% if people %}<td class="hide-small">{{ item.belongs_to|default:"Everyone's" }}</td>{% endif %}{% if used %}<td class="hide-small">{{ item.where.path|default:"" }}</td>{% endif %}</tr>{% endfor %}</tbody>
 </table></div></div>
 {% include "_pages.html" %}
 {% endif %}

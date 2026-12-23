@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ place }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Edit {{ place }}</h1></div>
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}
+    <p class="soft">Moving it takes along everything that is in it.</p>
+    <div class="row"><button class="btn go">Save</button><a class="btn" href="{% url 'place' place.pk %}">Cancel</a></div></form>
+  {% if can_delete %}<form method="post" action="{% url 'place_delete' place.pk %}" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">Delete this place</span></summary><p style="margin-top:14px">{% if around %}What is in it will be in {{ around }}.{% else %}What is in it will have no place. Places inside it will stand on their own.{% endif %} Nothing you collect is deleted.</p><button class="btn bad">Yes, delete it</button></details></form>
+  {% else %}<p class="soft" style="margin-top:48px">Only someone who manages {{ place.family }} can delete a place that isn't empty.</p>{% endif %}
+</div>
+{% endblock %}

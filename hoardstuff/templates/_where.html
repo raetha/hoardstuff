@@ -1,0 +1,1 @@
+{% for step in trail %}<a href="{% url 'place' step.pk %}">{{ step }}</a>{% if not forloop.last %} › {% endif %}{% endfor %}

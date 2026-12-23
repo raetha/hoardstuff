@@ -5,15 +5,22 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 - **Bring in** is a file or an API. **Stay in step** needs an API that the service lets others use, and belongs to one person, not to the server.
 - *Raetha uses it* puts a service first. *Reads its file* means that the plugin is written and waits for the import screen. *Not checked* means that nobody has looked at what it allows.
 
+## Rules for every service
+
+- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better, and never someone's password.
+- **What someone owns stays what they own.** Many services also track what people watched, read or played without having it. Syncing with those sends what is owned, and takes back only what happened to those same things. It never adds a thing here.
+
 ## Books
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
 | **Goodreads** | CSV | No, see [below](#goodreads) | Raetha uses it. Reads its file |
-| **Hardcover** | API | Both ways, with progress | Raetha chose it for syncing. Plugin written, not yet tried with a real account |
+| **Hardcover** | API | Both ways, with progress | Raetha chose it for syncing. Plugin written, not yet tried with a real account. Signs in with a code once HoardStuff is registered there, and with a key until then |
 | **StoryGraph** | CSV | No. An API is [marked long-term](https://roadmap.thestorygraph.com/features/posts/an-api) | Reads its file |
 | **LibraryThing** | Tab-separated file | No. Its [API](https://www.librarything.it/developer/documentation/bookjson) is for showing books in a browser | Read as any spreadsheet |
 | **Open Library** | API, [three public lists](https://openlibrary.org/dev/docs/api/mybooks) | From there only, without progress | |
+| **EPUB files** | The files themselves, several at once | | Raetha has some. Reads them: details and cover, not the text |
+| **Kindle** | A spreadsheet, from [a script or browser extension](https://responsive-muse.com/amazon-tools/export-kindle-library/) that others made | No API found | Raetha uses it. Read as any spreadsheet. Whether Amazon's own data download has the list isn't checked |
 | Literal, BookWyrm, Libib, CLZ Books, Calibre, Audiobookshelf, Kavita | | | Not checked |
 
 ## DVDs and Blu-rays
@@ -23,20 +30,22 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
-| Trakt, My Movies, Blu-ray.com, Simkl, Plex, Jellyfin | | | Not checked |
+| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth) |
+| **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Signs in with a code. [Free](https://api.simkl.org/api-rules) for non-commercial use |
+| My Movies, Blu-ray.com, Plex, Jellyfin | | | Not checked |
 
 ## Music
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute | Reads its file |
+| **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute. OAuth 1.0a, or a key | Reads its file |
 | MusicBrainz collections, CLZ Music, Last.fm, Rate Your Music | | | Not checked |
 
 ## Board games
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
+| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
 | BG Stats | | | Not checked |
 
 ## Types we don't have yet
@@ -72,10 +81,20 @@ Two-way sync isn't possible, and neither is reading progress.
 - Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), which a public hoardstuff.com would need.
 - Progress is in pages, or in seconds for audiobooks.
 
+## Trakt and Simkl
+
+Both keep what someone has watched anywhere: at the cinema, with friends, or streamed. Bringing that in would make a collection look far bigger than it is.
+
+- **To Trakt:** what is owned goes into its collection list, which is meant for that.
+- **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
+- **From both:** whether and when an owned film was watched, matched by its TMDB or IMDb number. Anything not owned is ignored.
+- Needed first: a "watched" detail for films, as reading status is for books.
+
 ## Order to build in
 
 1. The import screen, for every file that can be read.
 2. Linking a Hardcover account, both ways with progress.
-3. BoardGameGeek, from there to here.
-4. A file for Goodreads to take in, along with export.
-5. Discogs, both ways.
+3. Trakt and Simkl, for owned films only.
+4. BoardGameGeek, from there to here.
+5. A file for Goodreads to take in, along with export.
+6. Discogs, both ways.

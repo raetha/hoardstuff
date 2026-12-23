@@ -5,8 +5,8 @@ from hoardstuff import lookup
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details
-from .models import Collection, CollectionType, Item, Membership, PersonalType
+from . import covers, details, places
+from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 
 YEARS = {"min_value": 1, "max_value": 2999}
 
@@ -79,6 +79,29 @@ class ListField(forms.CharField):
         return details.split(super().to_python(value))
 
 
+class PlaceField(forms.TypedChoiceField):
+    """One of the places someone sees, or none."""
+
+    def __init__(self, seen: places.Places, *, empty: str, but=(), **kwargs):
+        offered = [("", empty), *((place.pk, place.path) for place in seen if place not in but)]
+        super().__init__(choices=offered, coerce=seen.get, empty_value=None, required=False, **kwargs)
+
+
+class NewPlaceField(forms.CharField):
+    """A place typed out: "Study > Shelf 2"."""
+
+    def __init__(self, **kwargs):
+        super().__init__(required=False, max_length=300, **kwargs)
+
+    def clean(self, value):
+        value = super().clean(value)
+        try:
+            places.split(value)
+        except places.BadPlace as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        return value
+
+
 def _read_picture(upload):
     if upload.size > covers.MAX_BYTES:
         raise forms.ValidationError("That picture is larger than 12 MB.")
@@ -107,15 +130,16 @@ class ItemForm(forms.ModelForm):
         model = Item
         fields = [
             "title", "maker", "year", "identifier", "series", "series_number",
-            "owner", "location", "condition", "copies", "acquired_on", "store", "price", "signed", "signed_by", "notes",
+            "owner", "condition", "copies", "acquired_on", "store", "price", "signed", "signed_by", "notes",
         ]  # fmt: skip
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
             "acquired_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
-    def __init__(self, *args, shelf: Collection, owners=(), **kwargs):
-        """*owners* are the people it may be given to, None for everyone. Fewer than two leaves nothing to ask."""
+    def __init__(self, *args, shelf: Collection, seen: places.Places, owners=(), **kwargs):
+        """*seen* are the places to pick from, and *owners* the people it may be given to, None for everyone.
+        Fewer than two owners leaves nothing to ask."""
         super().__init__(*args, **kwargs)
         self.specs = shelf.fields
         self.known = {field.path: field for field in details.fields_of(shelf)}
@@ -136,6 +160,9 @@ class ItemForm(forms.ModelForm):
             self.initial["owner"] = getattr(self.instance.belongs_to, "pk", None)
         else:
             del self.fields["owner"]
+        self.seen = seen
+        if seen.can_put(self.instance):
+            self._ask_where()
         for spec in self.specs:
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
@@ -147,6 +174,19 @@ class ItemForm(forms.ModelForm):
         self._say_what_the_source_says()
         self.suggestions = self._suggest(shelf)
 
+    def _ask_where(self):
+        self.fields["place"] = PlaceField(self.seen, label=details.PLACE.label, empty="Not said")
+        here = self.seen.get(self.instance.place_id)
+        self.initial["place"] = here.pk if here else ""
+        if self.seen.hides(self.instance):
+            self.fields["place"].help_text = "It's somewhere you can't see. That stays, unless you choose a place."
+        holder = places.usual_holder(self.seen.user)
+        who = "Only you see it" if holder == self.seen.user else f"Everyone in {holder} sees it"
+        self.fields["place_new"] = NewPlaceField(
+            label="A new place in there",
+            help_text=f"Such as Study > Shelf 2. {who}, unless you chose a place above: then it's whoever sees that.",
+        )
+
     def _say_what_the_source_says(self):
         source = lookup.source_name(self.instance.source)
         for path in set(self.instance.edited) & set(self.instance.synced) & set(self.known):
@@ -155,9 +195,9 @@ class ItemForm(forms.ModelForm):
             field.help_text = f"{field.help_text} {source} says: {says}".strip()
 
     def _suggest(self, shelf) -> dict[str, list[str]]:
-        """What was typed here before, so a store or place is written the same way every time."""
+        """What was typed here before, so a store or series is written the same way every time."""
         found = {}
-        for name in ("store", "location", "series"):
+        for name in ("store", "series"):
             used = shelf.items.exclude(**{name: ""}).order_by(name).values_list(name, flat=True).distinct()
             if values := list(used[:200]):
                 found[name] = values
@@ -190,7 +230,8 @@ class ItemForm(forms.ModelForm):
         return [self[name] for name in self.fields if name.startswith("data_")]
 
     def mine(self):
-        return [self[path] for path, field in self.known.items() if field.part == "copy" and path in self.fields]
+        names = [path for path, field in self.known.items() if field.part == "copy" and path in self.fields]
+        return [self[name] for name in ("place", "place_new", *names) if name in self.fields]
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]
@@ -208,6 +249,67 @@ class ItemForm(forms.ModelForm):
                 data[spec["key"]] = value
         self.instance.data = data
         return cleaned
+
+    def put(self) -> None:
+        """Puts the thing where the form says, making a new place if it names one. The caller saves it."""
+        if "place" not in self.fields:
+            return
+        place, new = self.cleaned_data["place"], self.cleaned_data["place_new"]
+        if new:
+            place = places.from_text(new, places.usual_holder(self.seen.user), inside=place)
+        if place or not self.seen.hides(self.instance):
+            self.instance.place = place
+
+
+class PlaceForm(forms.ModelForm):
+    """A place: what it's called, what it's inside, and who sees it."""
+
+    class Meta:
+        model = Place
+        fields = ["name", "note"]
+        labels = {"name": "Name", "note": "Address or note"}
+        help_texts = {"note": "If it helps you find it. Only people who see the place see this."}
+
+    def __init__(self, *args, seen: places.Places, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.seen, user, here = seen, seen.user, self.instance
+        within = set(seen.within(here)) if here.pk else set()
+        self.fields["parent"] = PlaceField(seen, label="Inside", empty="Nothing, it stands on its own", but=within)
+        self.initial.setdefault("parent", here.parent_id or "")
+        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
+        self.holders = {str(family.pk): family for family in families} | {"me": user}
+        names = [(key, f"Everyone in {who}" if key != "me" else "Only me") for key, who in self.holders.items()]
+        self.fields["holder"] = forms.ChoiceField(
+            label="Who sees it", choices=names, help_text="Inside another place, it's whoever sees that one."
+        )
+        holder = (here.family or here.user) if here.pk else places.usual_holder(user)
+        self.initial["holder"] = "me" if holder == user else str(holder.pk)
+
+    def clean_name(self):
+        try:
+            names = places.split(self.cleaned_data["name"])
+        except places.BadPlace as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        if len(names) != 1:
+            raise forms.ValidationError("Give one name, and choose what it's inside below.")
+        return names[0]
+
+    def clean(self):
+        cleaned = super().clean()
+        if self.errors:
+            return cleaned
+        parent, holder = cleaned["parent"], self.holders[cleaned["holder"]]
+        whose = parent.whose if parent else Place.held_by(holder)
+        if self.instance.pk and self.instance.whose != whose and not self.seen.manages(self.instance):
+            raise forms.ValidationError("Only someone who manages the family can change who sees this place.")
+        same = Place.objects.filter(parent=parent, name__iexact=cleaned["name"], **whose).exclude(pk=self.instance.pk)
+        if same.exists():
+            self.add_error("name", f"There is already a {cleaned['name']} there.")
+        return cleaned
+
+    def save(self, commit=True):
+        places.move(self.instance, self.cleaned_data["parent"], self.holders[self.cleaned_data["holder"]])
+        return super().save(commit)
 
 
 class FieldRows:
