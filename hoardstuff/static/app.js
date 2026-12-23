@@ -116,6 +116,8 @@
     const results = $("#results");
     const auto = $("#auto-add");
     const recent = $("#recent");
+    // Set by scan.js for a barcode the camera read.
+    const scanned = () => "scanned" in finder.dataset;
     let turn = 0;
 
     auto.checked = localStorage.getItem("auto-add") === "yes";
@@ -138,6 +140,7 @@
       try {
         const markup = await ask(form.action, { method: "POST", body: new FormData(form) });
         results.innerHTML = markup;
+        finder.dispatchEvent(new CustomEvent("added", { detail: $(".added a", results)?.textContent }));
         const spine = $("template", results)?.content.firstElementChild;
         if (spine) recent.prepend(spine);
         $("#recent-area").hidden = false;
@@ -145,7 +148,9 @@
         say("That couldn't be added. Check your connection and try again.");
       }
       input.value = "";
-      input.focus();
+      history.replaceState(null, "", finder.action);
+      // On a phone the keyboard would cover what was added, so not after the camera.
+      if (!scanned()) input.focus();
     };
 
     finder.addEventListener("submit", async (event) => {
@@ -155,15 +160,19 @@
       const mine = ++turn;
       say("Looking…");
       try {
-        const markup = await ask(`${finder.action}?q=${encodeURIComponent(query)}`);
+        const address = `${finder.action}?q=${encodeURIComponent(query)}`;
+        const markup = await ask(address);
         if (mine !== turn) return;
         results.innerHTML = markup;
-        input.select();
+        // So that the back button returns to these results.
+        history.replaceState(null, "", address);
+        if (!scanned()) input.select();
         const certain = $("[data-certain] form[data-quick]", results);
-        if (auto.checked && certain) await add(certain);
+        if (auto.checked && certain) return await add(certain);
       } catch {
         if (mine === turn) say("The search didn't work. Check your connection and try again.");
       }
+      if (mine === turn) finder.dispatchEvent(new Event("choose"));
     });
 
     results.addEventListener("submit", (event) => {

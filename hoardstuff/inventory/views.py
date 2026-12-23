@@ -1,7 +1,9 @@
 import re
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
@@ -14,6 +16,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.csp import CSP
+from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
@@ -338,18 +342,58 @@ def _adding_for(request, shelf):
     return offered.get(request.session.get(key), None if shelf.joint else request.user)
 
 
+def _page(request) -> int:
+    asked = request.GET.get("page", "")
+    return max(1, min(int(asked), 50)) if re.fullmatch(r"\d{1,3}", asked, re.ASCII) else 1
+
+
+def _words(request) -> lookup.Words:
+    """What someone typed about a thing they are looking for."""
+    typed = {name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year")}
+    year = int(typed["year"]) if re.fullmatch(r"[12]\d{3}", typed["year"], re.ASCII) else None
+    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year)
+
+
+def _scans(view):
+    """Lets the page run the barcode reader, which is WebAssembly, and nothing else that isn't allowed already."""
+    return csp_override(settings.SECURE_CSP | {"script-src": [CSP.SELF, CSP.WASM_UNSAFE_EVAL]})(view)
+
+
+@_scans
 def item_find(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     if shelf.type.lookup == CollectionType.Lookup.NONE:
         return redirect("item_new", pk)
-    query = request.GET.get("q", "").strip()[:200]
+    words, page = _words(request), _page(request)
+    # A barcode nothing was found for stays with the thing when it is then found by name.
+    code = identifiers.parse(request.GET.get("code", ""))
     result = None
-    if query:
-        result = lookup.find(shelf.type.lookup, query)
+    if "editions" in request.GET:
+        result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
+    elif words:
+        result = lookup.find(shelf.type.lookup, words, page)
+    if result:
+        for found in result.candidates if code else []:
+            found.identifier = found.identifier or code
         _owned(shelf, result.candidates)
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
-    context = {"shelf": shelf, "query": query, "result": result, "wall_style": looks.wall_style(shelf.wall)}
+    asks = lookup.ASKS.get(shelf.type.lookup, {})
+    context = {
+        "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
+        "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
+        "narrowed": any(getattr(words, name) for name in asks),
+    }  # fmt: skip
+    if result:
+        kept = request.GET.copy()
+        kept.pop("page", None)
+        context["kept"] = kept.urlencode()
+        by_hand = {"identifier": result.identifier or code, "title": words.title or words.text, "maker": words.maker}
+        if result.identifier:
+            by_hand.pop("title")
+        elif result.of:
+            by_hand |= {"title": result.of.title, "maker": result.of.maker}
+        context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = _owners(shelf, request.user)
     context |= {"whose": _adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
     if request.headers.get("X-Fragment"):
@@ -363,8 +407,12 @@ def item_find(request, pk):
 
 def _candidate(request) -> lookup.Candidate:
     """The result someone picked. It is signed, so it is one this server found."""
+    return lookup.enrich(_unsigned(request.POST.get("candidate", "")))
+
+
+def _unsigned(value: str) -> lookup.Candidate:
     try:
-        return lookup.enrich(lookup.Candidate.unsign(request.POST.get("candidate", "")))
+        return lookup.Candidate.unsign(value)
     except lookup.BadCandidate as exc:
         raise Http404("This result is too old. Search again.") from exc
 
@@ -410,7 +458,7 @@ def item_new(request, pk):
     saving = request.method == "POST" and "save" in request.POST
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
-        item.title = request.GET.get("title", "")[:300]
+        item.title, item.maker = request.GET.get("title", "")[:300], request.GET.get("maker", "")[:300]
         if request.GET.get("like", "").isdecimal():
             _start_like(item, _open_item(request.user, int(request.GET["like"])))
     owners = _owners(shelf, request.user)
