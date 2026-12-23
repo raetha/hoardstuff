@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Insurance report · {% endblock %}
+{% block main %}
+<div class="wrap report">
+  <div class="head"><h1>Insurance report</h1></div>
+  <p class="on-paper">{{ user }}, {{ today|date:"j F Y" }}</p>
+  <form method="get" class="off-paper">
+    <p>What you have, what you paid and what it is worth now, for your insurer. Choose <strong>Print</strong>, and save it as a PDF there if you like. Keep a copy somewhere else than at home.</p>
+    <div class="row choices">
+      <div class="f"><label for="by">Grouped by</label><select id="by" name="by"><option value="room">Room</option><option value="collection"{% if by == "collection" %} selected{% endif %}>Collection</option></select></div>
+      <div class="f"><label for="least">Only name what is worth at least ({{ currency }})</label><input id="least" name="least" type="number" min="0" step="any" inputmode="decimal" value="{{ least }}"></div>
+    </div>
+    <div class="f"><label class="tick"><input type="checkbox" name="plain" value="1"{% if not photos %} checked{% endif %}><span>Without pictures</span></label></div>
+    {% if has_family %}<div class="f"><label class="tick"><input type="checkbox" name="family" value="1"{% if family %} checked{% endif %}><span>Also what belongs to others in your family<small>As far as you may see what it cost.</small></span></label></div>{% endif %}
+    {% if shelves|length > 1 %}<details{% if named %} open{% endif %}><summary>Only some collections</summary>{% for shelf in shelves %}<div class="f"><label class="tick"><input type="checkbox" name="in" value="{{ shelf.pk }}"{% if shelf.pk in named %} checked{% endif %}><span>{{ shelf.name }}</span></label></div>{% endfor %}</details>{% endif %}
+    <div class="row"><button class="btn">Show</button><button class="btn go" type="button" data-print hidden>Print</button></div>
+  </form>
+  {% if not total %}<h2>Nothing to report yet</h2><p>Only things that are yours or everyone's are in here.</p>{% else %}
+  <dl class="tiles">
+    <div><dt>In all</dt><dd>{{ currency }}{{ sum|floatformat:"2g" }}</dd><dd class="note">{{ total }} thing{{ total|pluralize }}</dd></div>
+    {% if worth_of %}<div><dt>Worth now</dt><dd>{{ currency }}{{ worth|floatformat:"2g" }}</dd><dd class="note">for {{ worth_of }}</dd></div>{% endif %}
+    {% if paid_of %}<div><dt>Paid, where the worth isn't known</dt><dd>{{ currency }}{{ paid|floatformat:"2g" }}</dd><dd class="note">for {{ paid_of }}</dd></div>{% endif %}
+    {% if unknown %}<div><dt>Without any price</dt><dd>{{ unknown }}</dd><dd class="note">not in the sum</dd></div>{% endif %}
+  </dl>
+  {% for room in rooms %}<section class="part">
+    <div class="room"><h2>{% if room.name %}{{ room.name }}{% elif by == "room" %}No place filled in{% endif %}</h2>
+    <p>{{ currency }}{{ room.total|floatformat:"2g" }} in all</p></div>
+    {% if room.lines %}<div class="table"><table>
+      <thead><tr>{% if photos %}<th><span class="hide">Picture</span></th>{% endif %}<th>What</th><th>Bought</th><th class="num">Paid</th><th class="num">Worth now</th></tr></thead>
+      <tbody>{% for line in room.lines %}<tr>{% if photos %}<td class="photo">{% if line.item.cover %}<img src="{{ line.item.small_cover_href }}" alt="">{% endif %}</td>{% endif %}
+        <td><a href="{{ line.item.href }}">{{ line.item.title }}</a>{% if line.item.copies > 1 %}, {{ line.item.copies }} copies{% endif %}<small>{{ line.about|join:". " }}</small>{% if line.spot or several %}<small>{{ line.spot }}{% if line.spot and several %} · {% endif %}{% if several %}{{ line.item.belongs_to|default:"Everyone's" }}{% endif %}</small>{% endif %}</td>
+        <td>{% if line.item.acquired_on %}{{ line.item.acquired_on|date:"j M Y" }}{% endif %}{% if line.item.store %}<small>{{ line.item.store }}</small>{% endif %}</td>
+        <td class="num">{% if line.item.price is not None %}{{ currency }}{{ line.item.price|floatformat:"2g" }}{% endif %}</td>
+        <td class="num">{% if line.item.worth is not None %}{{ currency }}{{ line.item.worth|floatformat:"2g" }}<small>{{ line.basis }}</small>{% else %}<span class="soft nowrap">Not known</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>{% endif %}
+    {% if room.small %}<p>{% if room.lines %}And {% endif %}{{ room.small|length }} thing{{ room.small|length|pluralize }} under {{ currency }}{{ limit|floatformat:"-2g" }} each, {{ currency }}{{ room.small_total|floatformat:"2g" }} together.</p>{% endif %}
+  </section>{% endfor %}
+  <p class="soft" style="margin-top:38px">Market prices are what others paid lately for something like it, and say nothing about this very copy. For what is rare or signed, ask an appraiser and fill in the value yourself.</p>
+  {% endif %}
+</div>
+{% endblock %}

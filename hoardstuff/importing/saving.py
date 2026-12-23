@@ -125,11 +125,12 @@ def _described(known: list, record: Record) -> dict:
 
 def _copy(record: Record) -> dict:
     """What it says about someone's own copy."""
-    price = record.price if record.price is not None and 0 <= record.price < MOST_MONEY else None
+    price, value = (n if n is not None and 0 <= n < MOST_MONEY else None for n in (record.price, record.value))
     return {
         "condition": record.condition if record.condition in Item.Condition.values else "",
         "signed": record.signed, "signed_by": record.signed_by[:200],
         "acquired_on": record.acquired_on, "store": record.store[:120], "price": price, "notes": record.notes,
+        "value": value, "valued_on": record.valued_on if value is not None else None,
     }  # fmt: skip
 
 

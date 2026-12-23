@@ -37,10 +37,13 @@ def services() -> dict[str, Service]:
     from hoardstuff.plugins.loading import loaded
 
     return {
-        plugin.key: Service(plugin.key, plugin.name, wants.help, wants.link, wants.has_id)
+        plugin.key: Service(
+            plugin.key, plugin.name, wants.help, wants.link, wants.has_id,
+            (PERSON,) if wants.personal else (PERSON, FAMILY, SERVER),
+        )
         for plugin in loaded().plugins.values()
         if (wants := plugin.lookup_key)
-    }
+    }  # fmt: skip
 
 
 def of_server(service: str) -> tuple[str, str]:
@@ -83,7 +86,7 @@ def login(service: str) -> tuple[str, str]:
         families = mine.filter(family__kind="family", family__people__user=user).order_by("family_id")
         if FAMILY in known.levels and (shared := families.first()):
             return shared.settings.get("id", ""), shared.secret
-    return of_server(service)
+    return of_server(service) if SERVER in known.levels else ("", "")
 
 
 def key(service: str) -> str:
