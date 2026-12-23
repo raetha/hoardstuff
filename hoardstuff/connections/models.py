@@ -6,7 +6,7 @@ from django.db.models import Q
 class Connection(models.Model):
     """One person's or one family's key or account for a service. The server's own are in siteconfig."""
 
-    service = models.CharField(max_length=30)  # a key of connections.SERVICES
+    service = models.CharField(max_length=30)  # the key of a plugin
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="connections")
     family = models.ForeignKey("groups.Group", models.CASCADE, null=True, related_name="connections")
     # Kept as it is, like an authenticator's key: see "Signing in" in docs/architecture.md. Never shown again.

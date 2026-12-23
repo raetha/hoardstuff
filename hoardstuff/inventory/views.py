@@ -530,7 +530,7 @@ def item(request, pk):
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
         "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
-        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
+        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
         "can_add": thing.collection.role in ADDS,

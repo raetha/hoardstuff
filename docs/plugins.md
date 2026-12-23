@@ -1,8 +1,8 @@
 # Writing a plugin
 
-A plugin connects HoardStuff to one other service. It can read a file that people take out of there, keep someone's account there in step, or both. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
+A plugin connects HoardStuff to one other service. It can look things up there, read a file that people take out of there, keep someone's account there in step, or several of these. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 
-This is new, and can still change until the first release. Plugins that read files show on the import page, and those that fetch from an account under Linked accounts.
+This is new, and can still change until the first release. Plugins that look things up are asked whenever someone scans or searches, those that read files show on the import page, and those that fetch from an account under Linked accounts.
 
 ## Adding one to your server
 
@@ -99,6 +99,60 @@ class Shelfie(Plugin):
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
 
 [`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.
+
+## Looking things up
+
+```python
+from hoardstuff.plugins import Candidate, LookupKey, Plugin, fetch, read_json
+
+
+class Shelfie(Plugin):
+    key, name, kinds = "shelfie", "Shelfie", ("books",)
+    about = "Old and rare books."
+    rank = 30
+    lookup_key = LookupKey("Books from before there were ISBNs.", "https://shelfie.example/keys")
+
+    def search(self, words, kind, page=1):
+        return [self._candidate(book) for book in self._ask("search", q=str(words), page=page).get("books", [])]
+
+    def by_identifier(self, code, kind):
+        return [self._candidate(book, exact=True) for book in self._ask("isbn", code=code).get("books", [])]
+
+    def by_id(self, source_id, kind):
+        book = self._ask(f"books/{source_id}")
+        return self._candidate(book) if book else None
+
+    def _ask(self, what, **params):
+        headers = {"Authorization": f"Bearer {self.lookup_login()[1]}"}
+        return read_json(self.name, fetch(self.name, f"https://api.shelfie.example/{what}", params, headers, pace=1))
+
+    def _candidate(self, book, exact=False):
+        return Candidate(
+            title=book["title"],
+            maker=book.get("writer", ""),
+            year=book.get("year"),
+            identifier=book.get("isbn", ""),
+            data={"pages": book.get("pages"), "publisher": book.get("publisher", "")},
+            cover_url=book.get("cover", ""),
+            source=self.key,
+            source_id=str(book["id"]),
+            exact=exact,
+        )
+```
+
+Every method is optional: fill in what the service can do.
+
+- `search` gets the `Words` someone typed: `text` for anything, or `title`, `maker`, `publisher` and `year`. Give `PAGE` results at a time, best first.
+- `by_identifier` gets a barcode or ISBN without spaces or dashes. Set `exact=True`, so that a single result can be added without asking.
+- `in_shops` is for a service that only knows what shops call a thing. HoardStuff then looks for that name.
+- `by_id` gives the same thing again, and keeps its details up to date.
+- `enrich` adds what the service only gives for one thing at a time, once someone picked it.
+- `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
+- **Order:** plugins for the same kind are asked from the lowest `rank` to the highest, until one answers. The best source for each kind that comes with HoardStuff has 10, a second one 20, and Wikidata 90. Yours has 50 unless you say otherwise.
+- **Keys:** with `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
+- `fetch` keeps answers for a day and leaves `pace` seconds between requests. It gives nothing for a page that isn't there, and raises `SourceError` when the service can't answer. Raise that yourself for what only you can tell.
+
+[`musicbrainz.py`](../hoardstuff/plugins/included/musicbrainz.py) is a full example.
 
 ## Versions
 

@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - hoardstuff/lookup/**
+      - hoardstuff/plugins/looking.py
+      - hoardstuff/plugins/included/**
       - hoardstuff/inventory/covers.py
       - scripts/check_sources.py
       - .github/workflows/sources.yml

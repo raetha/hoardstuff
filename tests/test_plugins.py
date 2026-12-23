@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from django.conf import settings
 
-from hoardstuff import plugins
+from hoardstuff import lookup, plugins
 from hoardstuff.importing import read
 from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
 from hoardstuff.plugins.included import hardcover
@@ -34,9 +34,50 @@ def test_included_plugins(tmp_path):
     assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub", "hoardstuff"}
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {"hardcover", "trakt"}
     for plugin in found.plugins.values():
-        assert plugin.about and plugin.kinds
+        assert plugin.about and (plugin.kinds or plugin.can("in_shops"))
         assert plugin.file_help or not plugin.reads_files
         assert plugin.signin or plugin.key_help or not plugin.pulls
+
+
+LOOKS_UP = """
+from hoardstuff.plugins import Candidate, LookupKey, Plugin
+
+class Filmery(Plugin):
+    key, name, kinds, rank = "film-ery", "Filmery", ("screen",), 5
+    lookup_key = LookupKey("Every film.", "https://filmery.example/keys")
+
+    def by_identifier(self, code, kind):
+        return [Candidate(f"Film {code} for {self.lookup_login()[1]}", "someone else", "7", exact=True)]
+
+    def search(self, words, kind, page=1):
+        raise KeyError("changed")
+
+    def by_id(self, source_id, kind):
+        return Candidate("Again", self.key, source_id)
+"""
+
+
+@pytest.mark.django_db
+def test_someone_elses_plugin_looks_things_up(tmp_path, monkeypatch, client, people, web):
+    (tmp_path / "filmery.py").write_text(LOOKS_UP)
+    (tmp_path / "both.py").write_text(
+        LOOKS_UP.replace("film-ery", "both") + "    check = pull = lambda self, account: ''\n"
+    )
+    found = find(tmp_path)
+    assert set(found.problems) == {"both.py"}
+    monkeypatch.setattr("hoardstuff.plugins.loading.loaded", lambda: found)
+    client.force_login(people["robin"])
+    assert "Every film." in client.get("/keys/").text
+    code = "0025192354328"
+    assert not lookup.ready("film-ery") and not lookup.find("screen", code, shops=False).candidates
+    monkeypatch.setenv("HOARDSTUFF_PLUGIN_FILM_ERY_KEY", "the-servers")
+    assert "This server has one" in client.get("/keys/").text
+    result = lookup.find("screen", code, shops=False)
+    assert result.certain and result.candidates[0].title.endswith("for the-servers")
+    assert result.candidates[0].source == "film-ery" and result.candidates[0].source_name == "Filmery"
+    assert not lookup.find("books", code, shops=False).candidates
+    assert lookup.find("screen", "Heat").problems[0] == "Filmery sent something that can't be read."
+    assert "film-ery" in lookup.asked_again() and lookup.again("film-ery", "7", "screen").title == "Again"
 
 
 def test_the_servers_own_plugins(tmp_path):

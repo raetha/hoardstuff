@@ -8,6 +8,7 @@ from django.urls import reverse
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
+from hoardstuff.plugins.included import open_library
 
 from .conftest import Answer
 
@@ -252,7 +253,7 @@ def test_an_edition_says_more_than_its_search_result(web):
     ],
 )  # fmt: skip
 def test_series_statements(text, expected):
-    assert lookup.sources._series(text) == expected
+    assert open_library._series(text) == expected
 
 
 def test_each_source_can_be_asked_again(web):
@@ -279,7 +280,7 @@ def test_each_source_can_be_asked_again(web):
     assert film.pictures[0].endswith("/original/heat.jpg")
     assert lookup.again("bgg", "13", "boardgames").title == "CATAN"
     assert lookup.again("wikidata", "Q17271", "boardgames").title == "Catan"
-    assert "upcitemdb" not in lookup.ASKED_AGAIN
+    assert "upcitemdb" not in lookup.asked_again()
     web.answers.clear()
     lookup.http.cache.clear()
     assert lookup.again("musicbrainz", "gone", "music") is None
