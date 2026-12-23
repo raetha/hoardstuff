@@ -21,6 +21,12 @@ A book's own barcode starts with 978 or 979. Older paperbacks often have a shop'
 
 If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick.
 
+### A comic's barcode
+
+A comic has a small barcode beside the big one. The big one only says which series it is. The small one says which issue, which cover and which printing. A phone reads both, so keep both in the frame. A USB scanner may have to be told to read the small one: look for "add-on" or "supplemental" in its manual. When you type the number, type all 17 digits.
+
+With only the 12 digits of the big one, you get a list of the series' issues to pick from. That needs [a Metron token](lookups.md#comics).
+
 ## Scan a whole stack
 
 Tick **Add it straight away when the barcode is a sure match**, then keep scanning. A phone's camera stays open for the next one. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.
@@ -31,7 +37,11 @@ In a shared collection, set **These belong to** once, and it goes on everything 
 
 Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games, developer and publisher for video games, set number and theme for LEGO sets, game, set and number for cards. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
 
+For comics, type the series and the number, such as `Saga 12` or `Batman (2016) #50`. The year says which run you mean when a name was used more than once.
+
 A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN.
+
+A comic found by name can have several covers. Choose **Covers** and pick yours.
 
 A video game that came out for several platforms has a **Platforms** button. Choose it and pick the one your copy is for, so that the year is right and you can look at one platform at a time. A scanned game gets its platform by itself when the shop's title names one.
 
@@ -87,6 +97,16 @@ A copy that is signed, in another condition or in another place is best kept as 
 **Other copies** on a thing's page lists every copy you can see: yours, and those of people who share a collection with you, with whose each one is. What someone else paid, their notes and where they keep it stay [hidden](sharing.md), and you never hear of a copy in a collection you can't open.
 
 HoardStuff takes two things for copies of each other by their ISBN, barcode or number at the source. Without those, title and maker have to be the same, and nothing else may differ, such as the format or the publisher.
+
+## Comics
+
+Each issue is a thing of its own, and so is each cover you have of it. A collected edition is one thing, with **Paperback** or **Hardcover** as the format.
+
+The series carries the year it began, such as **Batman (2016)**, so that two runs with one name stay apart. The **Series** view shows each in order.
+
+For a digital comic, choose **Digital** and say which file or app it is in. If you have an issue both on paper and digital, add both: each one's page shows the other. Comics in an app such as Marvel's have to be added by name, since [it lets no other program in](linking.md).
+
+A graded comic has room for the grade, who gave it and the number on its case.
 
 ## Ebooks and audiobooks
 

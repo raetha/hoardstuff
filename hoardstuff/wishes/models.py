@@ -100,7 +100,7 @@ class Wish(models.Model):
 
     @property
     def collection(self):
-        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box"))
+        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box", lookup=""))
 
     def open_value(self, key: str):
         return self.found.get("data", {}).get(key)

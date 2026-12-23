@@ -5,6 +5,7 @@ What the list said stays: details.save() marked it as the person's own word."""
 import logging
 import re
 import time
+from dataclasses import replace
 from datetime import timedelta
 
 from django.db import transaction
@@ -38,6 +39,8 @@ def _words(item: Item, kind: str) -> lookup.Words:
         return lookup.Words(title=item.title, maker=item.maker, publisher=item.series, number=item.series_number)
     if kind == "lego" and (number := item.data.get("set_number")):
         return lookup.Words(number=number)
+    if kind == "comics" and item.series and "#" in item.title:
+        return lookup.Words(title=item.series, number=item.series_number)
     maker = re.split(r"[,;]", item.maker)[0] if kind in ("books", "music") else ""
     return lookup.Words(title=item.title, maker=maker)
 
@@ -47,6 +50,11 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
     if kind == "lego" and (number := item.data.get("set_number")):
         # Its number says it all, and a list may call it something else. Without a dash it is the usual version.
         return next((one for one in candidates if one.source_id in (number, f"{number}-1")), None), True
+    if kind == "comics":
+        # The series says it when it has its year in it. Without one, only a single run may have this issue.
+        named = [one for one in candidates if simple(one.title) == simple(item.title)]
+        sure = [one for one in named if one.series == item.series or _same_work(item, one)]
+        return next(iter(sure or (named if len(named) == 1 else [])), None), True
     same = [one for one in candidates if _same_work(item, one)]
     if kind == "cards":
         # A card is one of many printings, so what was said about its set has to leave only one.
@@ -64,7 +72,7 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
         if lookup.ready(known.service):
             return lookup.again(known.service, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
-    if kind == "music" and item.identifier or identifiers.is_isbn(item.identifier):
+    if kind in ("music", "comics") and item.identifier or identifiers.is_isbn(item.identifier):
         found = lookup.find(kind, item.identifier, shops=False)
         if found.certain:
             return lookup.enrich(found.candidates[0]), True
@@ -84,6 +92,8 @@ def fill(item: Item) -> None:
     found, this_edition = _look_up(item)
     if not found:
         return
+    if item.collection.type.lookup == "comics" and item.data.get("format") == "Digital":
+        found = replace(found, identifier="")  # the barcode is on the paper one
     fetched = covers.fetch(found.pictures)
     # The source can take seconds, so only now is the thing read again and changed.
     with transaction.atomic():

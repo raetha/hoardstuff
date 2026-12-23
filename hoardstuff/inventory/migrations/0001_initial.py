@@ -59,6 +59,7 @@ class Migration(migrations.Migration):
                             ("music", "Music"),
                             ("boardgames", "Board games"),
                             ("videogames", "Video games"),
+                            ("comics", "Comics"),
                             ("lego", "LEGO sets"),
                             ("cards", "Collectible card games"),
                             ("sportscards", "Sports cards, by hand"),

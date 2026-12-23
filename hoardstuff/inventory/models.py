@@ -40,6 +40,7 @@ class CollectionType(models.Model):
         MUSIC = "music", "Music"
         BOARDGAMES = "boardgames", "Board games"
         VIDEOGAMES = "videogames", "Video games"
+        COMICS = "comics", "Comics"
         LEGO = "lego", "LEGO sets"
         CARDS = "cards", "Collectible card games"
         # Nothing looks these up. Their name says which fields a list can fill, and what may know their price.

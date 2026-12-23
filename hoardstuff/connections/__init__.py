@@ -27,6 +27,7 @@ SETTINGS = {
     "tmdb": ("", "tmdb_key"),
     "bgg": ("", "bgg_token"),
     "googlebooks": ("", "google_books_key"),
+    "metron": ("", "metron_token"),
     "brickset": ("", "brickset_key"),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
 }
