@@ -1,0 +1,232 @@
+"""The numbers on the statistics page. Every one links to a search for the things it counts."""
+
+import math
+from datetime import date
+from decimal import Decimal
+from urllib.parse import urlencode
+
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+
+from hoardstuff.accounts.models import User
+from hoardstuff.groups.models import Group
+
+from . import facets
+from .places import BETWEEN
+
+ROWS = 7  # bars in a list before the rest is only a number
+YEARS = 15  # the most years in one chart
+LABELS = 8  # what fits under a small chart
+# Details that mean something added up, by key: what the sum is called, and what the largest one is.
+SUMS = {"pages": ("pages in all", "The longest"), "runtime": ("hours in all", "The longest")}
+# Shown for the whole page, so not again under each type.
+OVERALL = ("in", "type", "whose", "place", "store", "got")
+# Only shown for a type when there is room, which is when it is the only one.
+ALONE = ("condition", "signed")
+
+
+def money(amount, currency: str) -> str:
+    """Whole amounts from a hundred up, since the cents stop mattering there."""
+    if amount == int(amount) or amount >= 100:
+        return f"{currency}{amount:,.0f}"
+    return f"{currency}{amount:,.2f}"
+
+
+def family_of(user) -> set[int]:
+    """This person and everyone in a family with them, by number."""
+    families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
+    return {user.pk, *User.objects.filter(group_memberships__group__in=families).values_list("pk", flat=True)}
+
+
+def ticks(highest) -> list:
+    """Round numbers for an axis, from the first above zero to one that is no lower than the highest value."""
+    rough = float(highest) / 4
+    size = 10 ** math.floor(math.log10(rough)) if rough > 0 else 1
+    # Steps of 2.5 would make whole things look like fractions of one.
+    step = max(1, next(size * n for n in ((1, 2, 2.5, 5, 10) if size >= 10 else (1, 2, 5, 10)) if size * n >= rough))
+    return [step * n for n in range(1, math.ceil(float(highest) / step) + 1)]
+
+
+def _month(day: date, back: int) -> date:
+    """The first of the month, so many months back."""
+    months = day.year * 12 + day.month - 1 - back
+    return date(months // 12, months % 12 + 1, 1)
+
+
+class Page:
+    def __init__(self, *, scope, currency: str):
+        self.scope, self.currency = scope, currency
+        self.today = timezone.localdate()
+
+    def href(self, *pairs) -> str:
+        return f"{reverse('search')}?{urlencode([*self.scope, *pairs])}"
+
+    def spent(self, items) -> Decimal:
+        return sum((item.price for item in items if item.price is not None), Decimal(0))
+
+    def money(self, amount) -> str:
+        return money(amount, self.currency)
+
+    # ---- columns over time
+
+    def columns(self, periods, value, shown) -> dict | None:
+        """A chart of (label, full name, things, address) periods, or None when they are all empty."""
+        periods = list(periods)
+        values = [value(things) for _, _, things, _ in periods]
+        if not any(values):
+            return None
+        marks = ticks(max(values))
+        top = Decimal(str(marks[-1]))
+        apart = math.ceil(len(values) / LABELS)
+        columns = [
+            {
+                "label": label, "name": name, "total": len(things), "href": href, "shown": shown(amount),
+                "tall": f"{float(amount / top * 100):.1f}", "empty": not amount, "peak": n == values.index(max(values)),
+                "spare": (len(values) - 1 - n) % apart > 0,
+            }
+            for n, ((label, name, things, href), amount) in enumerate(zip(periods, values, strict=True))
+        ]  # fmt: skip
+        marks = [
+            {"shown": shown(Decimal(str(mark))), "at": f"{float(Decimal(str(mark)) / top * 100):.1f}"} for mark in marks
+        ]
+        return {"columns": columns, "ticks": marks}
+
+    def months(self, items, count: int, back: int = 0):
+        """The things got in each of the last months, the oldest first."""
+        for n in reversed(range(back, back + count)):
+            first, end = _month(self.today, n), _month(self.today, n - 1)
+            got = [item for item in items if item.acquired_on and first <= item.acquired_on < end]
+            last = date.fromordinal(end.toordinal() - 1)
+            href = self.href(("from.got", first), ("to.got", last), ("from.price", 0))
+            yield date_format(first, "M"), date_format(first, "F Y"), got, href
+
+    def years(self, items, *more):
+        """The things got in each year, with the empty ones in between."""
+        known = {item.acquired_on.year for item in items if item.acquired_on}
+        if not known:
+            return
+        for year in range(max(min(known), max(known) - YEARS + 1), max(known) + 1):
+            got = [item for item in items if item.acquired_on and item.acquired_on.year == year]
+            yield str(year), str(year), got, self.href(("got", year), *more)
+
+    # ---- bars
+
+    def bars(self, items, facet, *, scope=(), paid=()) -> dict | None:
+        """A ranked list, or columns for what has an order of its own."""
+        found, alone = facets.piles(items, facet), []
+        if facet.key == "place":
+            found = self.places(found, len(items))
+        elif not facet.chosen and not facet.ordered:
+            alone = [pile for pile in found if pile.total == 1]  # a row of ones says little
+            found = [pile for pile in found if pile.total > 1]
+        if not found or len(found) < 2 and not facet.ordered:
+            return None
+        chart = {"label": facet.label, "key": facet.key, "all": self.href(*scope)}
+        if facet.ordered:
+            known = {int(pile.key): pile for pile in found}
+            step = 10 if facet.key == "decade" else 1
+            steps = range(min(known), max(known) + 1, step)[-YEARS:]  # with the empty ones in between
+            found = [known.get(n) or facets.Pile(str(n), f"{n}s" if step == 10 else str(n)) for n in steps]
+            periods = [(p.name, p.name, p.items, self.href(*scope, (facet.key, p.key))) for p in found]
+            return chart | {"chart": self.columns(periods, lambda things: Decimal(len(things)), lambda n: f"{n:,.0f}")}
+        rows = [
+            {
+                "name": pile.name, "total": pile.total, "wide": f"{pile.total / found[0].total * 100:.1f}",
+                "href": self.href(*scope, (facet.key, pile.key)),
+                "paid": self.money(self.spent(pile.items)) if self.spent(i for i in pile.items if i in paid) else "",
+            }
+            for pile in found[:ROWS]
+        ]  # fmt: skip
+        return chart | {"rows": rows, "more": len(found) + len(alone) - len(rows)}
+
+    @staticmethod
+    def places(found, total: int) -> list:
+        """Without the ones that say no more than a place inside them, or than how many things there are."""
+        within = [(pile.name, pile.total) for pile in found]
+        return [
+            pile
+            for pile in found
+            if not any(name.startswith(f"{pile.name}{BETWEEN}") and n in (pile.total, total) for name, n in within)
+            and (pile.total < total or len(found) == 1)
+        ]
+
+    # ---- one type
+
+    def section(self, kind, shelves, items, alone: bool) -> dict:
+        scope = [("type", kind.slug)] if not alone else []
+        charts = []
+        for facet in facets.facets_of(shelves):
+            if facet.key in OVERALL or (facet.key in ALONE and not alone):
+                continue
+            if chart := self.bars(items, facet, scope=scope):
+                charts.append(chart)
+        return {
+            "kind": kind, "total": len(items), "href": self.href(*scope), "facts": self.facts(items),
+            "charts": charts if alone else charts[:6],
+        }  # fmt: skip
+
+    def facts(self, items) -> list[dict]:
+        """A few things worth knowing, as (label, item, what about it)."""
+        found = []
+        works = len({item.work_key for item in items if item.work_key}) + sum(1 for item in items if not item.work_key)
+        if works < len(items):
+            found.append({"label": "Different works", "says": f"{works:,}"})
+        for key, (called, largest) in SUMS.items():
+            known = [item for item in items if isinstance(item.data.get(key), int | float)]
+            if len(known) < 2:
+                continue
+            total = sum(item.data[key] for item in known)
+            most = max(known, key=lambda item: item.data[key])
+            unit = "pages" if key == "pages" else "minutes"
+            total = total if key == "pages" else total / 60
+            found.append({"label": called.capitalize(), "says": f"{total:,.0f}"})
+            found.append({"label": largest, "item": most, "says": f"{most.data[key]:,.0f} {unit}"})
+        dated = [item for item in items if item.year]
+        if len(dated) > 1:
+            oldest = min(dated, key=lambda item: (item.year, item.sort_title))
+            found.append({"label": "The oldest", "item": oldest, "says": str(oldest.year)})
+        return found
+
+
+def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: bool) -> dict:
+    """Everything the page shows about these things.
+
+    *scope* is what a search needs to find the same ones. What friends paid is left out: it isn't this
+    person's spending. What *places* doesn't know stays unsaid."""
+    page = Page(scope=scope, currency=currency)
+    family = family_of(viewer)
+    ours = [item for item in items if item.belongs_to is None or item.belongs_to.pk in family]
+    priced = [item for item in ours if item.price is not None]
+    if len(ours) < len(items):
+        whose = [("whose", facets.EVERYONE), *(("whose", pk) for pk in sorted(family))]
+        page_ours = Page(scope=[*scope, *whose], currency=currency)
+    else:
+        page_ours = page
+    year = [item for _, _, got, _ in page.months(ours, 12) for item in got]
+    before = [item for _, _, got, _ in page.months(ours, 12, back=12) for item in got]
+    spent, spent_before = page.spent(year), page.spent(before)
+
+    periods = page_ours.years(priced, ("from.price", 0)) if by_year else page_ours.months(priced, 12)
+    ways = {facet.key: facet for facet in facets.facets_of(shelves, places)}
+    overall = [page_ours.bars(ours, ways["store"], paid=set(priced)), page.bars(items, ways["place"])]
+    got = page_ours.columns(page_ours.years(ours), lambda things: Decimal(len(things)), lambda n: f"{n:,.0f}")
+
+    kinds = {}
+    for item in items:
+        kinds.setdefault(item.collection.type, []).append(item)
+    sections = [
+        page.section(kind, [s for s in shelves if s.type_id == kind.pk], found, alone=len(kinds) == 1)
+        for kind, found in sorted(kinds.items(), key=lambda pair: -len(pair[1]))
+    ]
+    return {
+        "total": len(items), "copies": sum(item.copies for item in items), "all": page.href(),
+        "year": len(year), "year_since": _month(page.today, 11),
+        "spent": page.money(spent), "spent_before": page.money(spent_before) if spent_before else "",
+        "paid": page.money(page.spent(priced)), "priced": len(priced), "ours": len(ours),
+        "chart": page.columns(periods, page.spent, page.money), "by_year": by_year,
+        "dated": any(item.acquired_on for item in priced),
+        "overall": [chart for chart in overall if chart], "got": got,
+        "undated": sum(1 for item in ours if not item.acquired_on), "others_money": len(ours) < len(items),
+        "sections": sections,
+    }  # fmt: skip

@@ -17,6 +17,7 @@ Known work for later, most useful first within each group.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
+- Keep a search under a name, and see it as a shelf.
 - A wish list, kept apart from what you own. Importing leaves wanted things out until then.
 - Tags. Imports drop them, and Goodreads' extra shelves, for now.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
@@ -32,7 +33,7 @@ Known work for later, most useful first within each group.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, loan and borrow requests.
 - Limits per account on storage and lookups.
-- Full-text search in PostgreSQL. Searching now reads each item's text, which is fine for thousands.
+- Full-text search in PostgreSQL. Searching, filters and statistics now read every thing someone can see, which is fine for thousands.
 - Commercial agreements with TMDB and BoardGameGeek.
 
 ## Set aside

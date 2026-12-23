@@ -103,23 +103,6 @@ def _matching(items, query: str, places: Places):
     return items
 
 
-def search(request):
-    query = request.GET.get("q", "").strip()
-    off = collecting.turned_off(request.user)
-    mine = {c.pk: c for c in _collections(request.user).exclude(type__in=off)}
-    found = Item.objects.none()
-    if query:
-        found = Item.objects.filter(collection__in=mine)
-        if identifier := identifiers.parse(query):
-            found = found.filter(identifier=identifier)
-        else:
-            found = _matching(found, query, Places(request.user))
-    page = Paginator(found.order_by("sort_title", "pk"), PER_PAGE).get_page(request.GET.get("page"))
-    for item in page:
-        item.collection = mine[item.collection_id]
-    return render(request, "search.html", {"query": query, "page": page})
-
-
 def _seen_in_public(items, query: str):
     """Like _matching, but only in what a public page shows, so searching can't uncover the rest."""
     for word in query.split():
@@ -529,10 +512,15 @@ def item(request, pk):
     Places(request.user).tell(thing)
     from hoardstuff.tracking import views as tracking
 
+    from .finding_views import linked
     from .item_views import own_values
+
+    links = linked(thing)
 
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
+        "makers": links["maker"],
+        "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
         "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
@@ -671,7 +659,7 @@ def public_item(request, token, pk):
     thing = _open_public_item(token, pk)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "source_name": lookup.source_name(thing.source),
+        "source_name": lookup.source_name(thing.source), "facts": thing.details,
     }  # fmt: skip
     return _unlisted(render(request, "item.html", context))
 

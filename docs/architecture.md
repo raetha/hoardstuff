@@ -53,6 +53,16 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
 
+## Finding and counting
+
+`inventory/facets.py` sorts things into piles by any detail: author, genre, decade, shop, place, or a field someone added. Search narrows by the piles and statistics count them, so both read a thing the same way, and each bar on the statistics page links to a search for exactly what it counted. The tests follow every one of those links.
+
+- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about half a second.
+- A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
+- A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
+- Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
+- Neither page has a public version.
+
 ## Who can do what
 
 One set of rules covers one person, a family, friends and the public. A collection starts private, and is opened up in one of three ways.

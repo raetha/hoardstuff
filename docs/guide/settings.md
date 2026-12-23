@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Settings**, with [certificates and proxies](https.md) behind the **HTTPS and proxies** button there: the server's name, the currency symbol, whether anyone can make an account, whether people may make public links, how often details are checked again, and the [keys for lookups](lookups.md).
+Whoever runs the server finds these under **Settings**, in the menu under their initial, with [certificates and proxies](https.md) behind the **HTTPS and proxies** button there: the server's name, the currency symbol, whether anyone can make an account, whether people may make public links, how often details are checked again, and the [keys for lookups](lookups.md).
 
 Accounts are under **People → Accounts on this server**.
 
