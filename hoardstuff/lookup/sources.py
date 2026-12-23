@@ -7,11 +7,26 @@ from urllib.parse import quote
 from xml.etree import ElementTree
 
 from hoardstuff import siteconfig
+from hoardstuff.inventory import identifiers
 
 from .candidate import Candidate
 from .http import SourceError, fetch
+from .words import Words, plain
 
-FEW = 8
+FEW = 10  # results to a page
+MANY_EDITIONS = 500
+BINDINGS = (
+    ("audio|cassette|cd|mp3", "Audiobook"),
+    ("e-?book|electronic|kindle|epub", "Ebook"),
+    ("paper|softcover|mass market", "Paperback"),
+    ("hard|cloth|library binding|leather", "Hardcover"),
+)
+LANGUAGES = {
+    "ara": "Arabic", "chi": "Chinese", "cze": "Czech", "dan": "Danish", "dut": "Dutch", "eng": "English",
+    "fin": "Finnish", "fre": "French", "ger": "German", "gre": "Greek", "heb": "Hebrew", "hun": "Hungarian",
+    "ita": "Italian", "jpn": "Japanese", "kor": "Korean", "lat": "Latin", "nor": "Norwegian", "pol": "Polish",
+    "por": "Portuguese", "rus": "Russian", "spa": "Spanish", "swe": "Swedish", "tur": "Turkish", "ukr": "Ukrainian",
+}  # fmt: skip
 
 
 def _json(name: str, body: bytes) -> dict:
@@ -69,12 +84,19 @@ class OpenLibrary:
             exact=True,
         )
 
+    @staticmethod
+    def _query(words: Words) -> str:
+        asked = {"title": words.title, "author": words.maker, "publisher": words.publisher}
+        parts = [f"{field}:({' '.join(plain(text))})" for field, text in asked.items() if plain(text)]
+        if words.year:
+            parts.append(f"publish_year:{words.year}")
+        return " ".join([words.text, *parts]).strip()
+
     @classmethod
-    def search(cls, text: str) -> list[Candidate]:
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
         fields = "key,title,author_name,first_publish_year,cover_i,number_of_pages_median,publisher"
-        body = fetch(
-            cls.name, "https://openlibrary.org/search.json", {"q": text, "limit": FEW, "fields": fields}, pace=1
-        )
+        params = {"q": cls._query(words), "limit": FEW, "page": page, "fields": fields}
+        body = fetch(cls.name, "https://openlibrary.org/search.json", params, pace=1)
         return [
             Candidate(
                 title=book["title"],
@@ -92,6 +114,54 @@ class OpenLibrary:
             if book.get("title")
         ]
 
+    @classmethod
+    def editions(cls, work: Candidate) -> tuple[list[Candidate], int]:
+        """The editions of a book that search() found, and how many there are in all."""
+        body = fetch(
+            cls.name,
+            f"https://openlibrary.org/works/{quote(work.source_id)}/editions.json",
+            {"limit": MANY_EDITIONS},
+            pace=1,
+        )
+        answer = _json(cls.name, body)
+        found = [cls._one_of(work, book) for book in answer.get("entries", []) if book.get("key")]
+        return found, answer.get("size") or len(found)
+
+    @classmethod
+    def _one_of(cls, work: Candidate, book: dict) -> Candidate:
+        title = book.get("title") or work.title
+        if book.get("subtitle"):
+            title += f": {book['subtitle']}"
+        isbns = [identifiers.parse(str(code)) for code in (*book.get("isbn_13", []), *book.get("isbn_10", []))]
+        # A cover number can be -1 or empty, for one that was taken away.
+        covers = [number for number in book.get("covers") or [] if isinstance(number, int) and number > 0]
+        languages = [(entry.get("key") or "").rsplit("/", 1)[-1] for entry in book.get("languages") or []]
+        return Candidate(
+            title=title,
+            maker=work.maker,
+            year=_year(book.get("publish_date")),
+            identifier=next((isbn for isbn in isbns if isbn), ""),
+            data={
+                "format": cls._binding(book.get("physical_format")),
+                "publisher": _joined(book.get("publishers", []), 2),
+                "published": book.get("publish_date", ""),
+                "pages": book.get("number_of_pages"),
+                "language": _joined(LANGUAGES.get(code, code) for code in languages),
+            },
+            cover_url=f"https://covers.openlibrary.org/b/id/{covers[0]}-L.jpg" if covers else "",
+            source=cls.key,
+            source_id=book["key"].rsplit("/", 1)[-1],
+            source_url=f"https://openlibrary.org{book['key']}",
+        )
+
+    @staticmethod
+    def _binding(described: str | None) -> str:
+        described = (described or "").lower()
+        for words, ours in BINDINGS:
+            if re.search(words, described):
+                return ours
+        return ""
+
 
 class GoogleBooks:
     key, name = "googlebooks", "Google Books"
@@ -101,12 +171,16 @@ class GoogleBooks:
         return cls._ask(f"isbn:{isbn}", isbn)[:1]
 
     @classmethod
-    def search(cls, text: str) -> list[Candidate]:
-        return cls._ask(text)
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
+        asked = {"intitle": words.title, "inauthor": words.maker, "inpublisher": words.publisher}
+        parts = [f'{field}:"{" ".join(plain(text))}"' for field, text in asked.items() if plain(text)]
+        # It has no way to ask for a year, so that only narrows what came back.
+        found = cls._ask(" ".join([words.text, *parts]).strip() or str(words.year), page=page)
+        return [book for book in found if not words.year or book.year == words.year]
 
     @classmethod
-    def _ask(cls, query: str, isbn: str = "") -> list[Candidate]:
-        params = {"q": query, "maxResults": FEW, "printType": "books"}
+    def _ask(cls, query: str, isbn: str = "", page: int = 1) -> list[Candidate]:
+        params = {"q": query, "maxResults": FEW, "startIndex": (page - 1) * FEW, "printType": "books"}
         if key := siteconfig.get("google_books_key"):
             params["key"] = key
         body = fetch(cls.name, "https://www.googleapis.com/books/v1/volumes", params)
@@ -153,13 +227,28 @@ class MusicBrainz:
         return sorted(found, key=lambda c: c.data["format"] == "Digital")
 
     @classmethod
-    def search(cls, text: str) -> list[Candidate]:
-        # Lucene's own characters would change what is searched for.
-        return cls._ask(re.sub(r'([+\-&|!(){}\[\]^"~*?:\\/])', r"\\\1", text))
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
+        anywhere = [
+            f"(release:{word} OR artist:{word} OR label:{word} OR catno:{word})" for word in cls._terms(words.text)
+        ]
+        asked = {"release": words.title, "artist": words.maker, "label": words.publisher}
+        named = [f"{field}:{word}" for field, text in asked.items() for word in cls._terms(text)]
+        year = [f"date:{words.year}*"] if words.year else []
+        if not (every := [*anywhere, *named, *year]):
+            return []
+        # With a word it doesn't know, whatever matches the others best is still worth seeing.
+        query = " AND ".join(every) if cls._ask(" AND ".join(every)) else " OR ".join(every)
+        return cls._ask(query, page=page)
+
+    @staticmethod
+    def _terms(text: str) -> list[str]:
+        """Each word, quoted so that none of it is taken for the search language."""
+        return [f'"{word}"' for word in plain(text)]
 
     @classmethod
-    def _ask(cls, query: str, barcode: str = "") -> list[Candidate]:
-        body = fetch(cls.name, cls.API, {"query": query, "limit": FEW, "fmt": "json"}, pace=1)
+    def _ask(cls, query: str, barcode: str = "", page: int = 1) -> list[Candidate]:
+        params = {"query": query, "limit": FEW, "offset": (page - 1) * FEW, "fmt": "json"}
+        body = fetch(cls.name, cls.API, params, pace=1)
         return [cls._release(r, barcode) for r in _json(cls.name, body).get("releases", [])]
 
     @classmethod
@@ -237,9 +326,43 @@ class Tmdb:
         return _json(cls.name, fetch(cls.name, f"https://api.themoviedb.org/3/{path}", params, headers))
 
     @classmethod
-    def search(cls, text: str) -> list[Candidate]:
-        found = [r for r in cls._get("search/multi", query=text).get("results", []) if r.get("media_type") != "person"]
-        return [
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
+        title = words.title or words.text
+        if words.maker:
+            found = cls._made_by(words.maker, title)
+        elif title:
+            found = cls._get("search/multi", query=title, page=(page + 1) // 2).get("results", [])
+            people = [r for r in found if r.get("media_type") == "person"]
+            named = [r for r in people if (r.get("name") or "").lower() == title.lower()]
+            if named or len(people) == len(found) > 0:
+                # A name was typed, so what that person made is what they are after.
+                found = cls._credits((named or people)[0]["id"])
+            else:
+                # Each of its pages holds two of ours.
+                found = found[FEW:] if page % 2 == 0 else found[:FEW]
+                return cls._candidates(found, words.year)
+        else:
+            return []
+        return cls._candidates(found, words.year)[(page - 1) * FEW : page * FEW]
+
+    @classmethod
+    def _made_by(cls, name: str, title: str) -> list[dict]:
+        people = cls._get("search/person", query=name).get("results", [])
+        wanted = title.lower()
+        found = cls._credits(people[0]["id"]) if people else []
+        return [r for r in found if wanted in (r.get("title") or r.get("name") or "").lower()]
+
+    @classmethod
+    def _credits(cls, person: int) -> list[dict]:
+        """What someone directed, created or acted in, best known first."""
+        answer = cls._get(f"person/{int(person)}/combined_credits")
+        made = [r for r in answer.get("crew", []) if r.get("job") in ("Director", "Creator")]
+        by_id = {(r.get("media_type"), r["id"]): r for r in (*answer.get("cast", []), *made)}
+        return sorted(by_id.values(), key=lambda r: -(r.get("vote_count") or 0))
+
+    @classmethod
+    def _candidates(cls, found: list[dict], year: int | None) -> list[Candidate]:
+        made = [
             Candidate(
                 title=r.get("title") or r.get("name", ""),
                 year=_year(r.get("release_date") or r.get("first_air_date")),
@@ -249,8 +372,10 @@ class Tmdb:
                 source_id=f"{r['media_type']}/{r['id']}",
                 source_url=f"https://www.themoviedb.org/{r['media_type']}/{r['id']}",
             )
-            for r in found[:FEW]
+            for r in found
+            if r.get("media_type") in ("movie", "tv")
         ]
+        return [c for c in made if not year or c.year == year]
 
     @classmethod
     def enrich(cls, found: Candidate) -> Candidate:
@@ -287,12 +412,19 @@ class BoardGameGeek:
             raise SourceError(f"{cls.name} sent something that can't be read.") from exc
 
     @classmethod
-    def search(cls, text: str) -> list[Candidate]:
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
+        """By name and year only: it can't be asked who made a game."""
+        text = words.title or words.text
+        if not text or words.maker or words.publisher:
+            return []
         hits = cls._get("search", query=text, type="boardgame,boardgameexpansion").findall("item")
+        if words.year:
+            hits = [i for i in hits if i.find("yearpublished") is not None]
+            hits = [i for i in hits if i.find("yearpublished").get("value") == str(words.year)]
         wanted = text.lower()
         # Exact names first, then the shortest, which is rarely an expansion.
         hits.sort(key=lambda i: (cls._name(i).lower() != wanted, len(cls._name(i))))
-        ids = list(dict.fromkeys(i.get("id", "") for i in hits))[:FEW]
+        ids = list(dict.fromkeys(i.get("id", "") for i in hits))[(page - 1) * FEW : page * FEW]
         if not ids:
             return []
         games = {g.get("id"): cls._game(g) for g in cls._get("thing", id=",".join(ids), stats=1).findall("item")}
@@ -355,13 +487,35 @@ class Wikidata:
         return _json(cls.name, fetch(cls.name, cls.API, {"format": "json", **params}))
 
     @classmethod
-    def search(cls, text: str, kind: str) -> list[Candidate]:
-        only = "|".join(f"P31={q}" for q in cls.KINDS[kind])
-        words = re.sub(r"[^\w\s'&.,-]", " ", text)
+    def _find(cls, text: str, *having: str, limit: int = FEW, page: int = 1) -> list[str]:
+        """The things described by these words that have one of each group of statements."""
+        asked = " ".join([*plain(text), *(f"haswbstatement:{group}" for group in having)])
         hits = cls._get(
-            action="query", list="search", srsearch=f"{words} haswbstatement:{only}", srlimit=FEW, srnamespace=0
+            action="query", list="search", srsearch=asked, srlimit=limit, sroffset=(page - 1) * limit, srnamespace=0
         )
-        ids = [hit["title"] for hit in hits.get("query", {}).get("search", [])]
+        return [hit["title"] for hit in hits.get("query", {}).get("search", [])]
+
+    @classmethod
+    def _linked_to(cls, name: str, props: tuple, *having: str) -> str:
+        """The statement group for "made by *name*", or nothing when nobody is called that."""
+        who = cls._find(name, *having, limit=3)
+        return "|".join(f"{prop}={q}" for prop in props for q in who)
+
+    @classmethod
+    def search(cls, words: Words, kind: str, page: int = 1) -> list[Candidate]:
+        only = "|".join(f"P31={q}" for q in cls.KINDS[kind])
+        makers = ("P57", "P161") if kind == "screen" else cls.GAME_MAKERS
+        having = [only]
+        for name, props, people in ((words.maker, makers, ["P31=Q5"]), (words.publisher, ("P123",), [])):
+            if name:
+                if not (group := cls._linked_to(name, props, *people)):
+                    return []
+                having.append(group)
+        # Descriptions hold the year, as in "1995 film by Michael Mann".
+        text = " ".join(str(part) for part in (words.text, words.title, words.year) if part)
+        ids = cls._find(text, *having, page=page)
+        if not ids and words.text and (group := cls._linked_to(words.text, makers, "P31=Q5")):
+            ids = cls._find("", only, group, page=page)
         if not ids:
             return []
         entities = cls._entities(ids, "labels|claims")

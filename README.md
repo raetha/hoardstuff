@@ -4,7 +4,7 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 
 ![The home page: each collection is a painted shelf of spines](docs/images/home.png)
 
-- **Scan it in.** A barcode, ISBN or title fills in the details and the cover.
+- **Scan it in.** Point your phone at a barcode, or type a title, author or publisher, and the details and the cover are filled in.
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
 - **Yours, ours or public.** Share with a family, friends or one person. Everyone looks after their own things, and a public link lets others look.
@@ -52,6 +52,8 @@ Most things are set in the browser, under **Settings** and **People**. These are
 | `TZ` | `UTC` | Time zone for dates. |
 
 Everything on the Settings page can be fixed here too, and then can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_LOOKUP_CONTACT`. Add `_FILE` to any `HOARDSTUFF_` name to read it from a file, such as a Docker secret.
+
+**Scanning with a phone** works best over https: browsers only show a page the live camera there, or at `localhost`. At a plain `http://` address the same button takes a photo of the barcode instead. Either way the picture is read on the phone and isn't sent anywhere.
 
 **Passkeys** need HoardStuff open at a name with https, such as `https://hoard.example.org`, or at `localhost`. Browsers don't allow them over plain http or at a bare IP address, and each passkey only works at the name it was made for. Authenticator apps work everywhere, but the server's clock has to be right.
 

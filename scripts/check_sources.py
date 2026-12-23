@@ -20,25 +20,33 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import enrich, find, sources  # noqa: E402
+from hoardstuff.lookup import Words, editions, enrich, find, sources  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
     (sources.OpenLibrary.by_identifier, ["9780441013593"], "dune", ["publisher", "pages"], True),
-    (sources.OpenLibrary.search, ["The Left Hand of Darkness"], "darkness", [], True),
+    (sources.OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
     (sources.MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
-    (sources.MusicBrainz.search, ["Homogenic Björk"], "homogenic", ["format", "tracks"], False),
-    (sources.Wikidata.search, ["Blade Runner", "screen"], "blade runner", ["runtime", "cast"], False),
-    (sources.Wikidata.search, ["Catan", "boardgames"], "catan", ["max_players", "maker"], False),
+    (sources.MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
+    (sources.Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
+    (sources.Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
+    (sources.OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
+    (sources.OpenLibrary.search, [Words(title="dune", maker="herbert", year=1965)], "dune", [], True),
+    (sources.MusicBrainz.search, [Words(title="homogenic", maker="björk", year=1997)], "homogenic", ["format"], False),
+    (sources.MusicBrainz.search, [Words(publisher="4AD", maker="cocteau twins")], "", ["label"], False),
+    (sources.Wikidata.search, [Words(title="heat", maker="michael mann"), "screen"], "heat", ["runtime"], False),
+    (sources.Wikidata.search, [Words(title="heat", year=1995), "screen"], "heat", ["runtime"], False),
+    (sources.Wikidata.search, [Words(maker="klaus teuber"), "boardgames"], "", ["maker"], False),
+    (sources.Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
     (sources.UpcItemDb.by_identifier, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
     QUESTIONS.append((sources.GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
-    QUESTIONS.append((sources.Tmdb.search, ["Blade Runner"], "blade runner", ["runtime", "cast"], True))
+    QUESTIONS.append((sources.Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
-    QUESTIONS.append((sources.BoardGameGeek.search, ["Catan"], "catan", ["max_players", "complexity"], True))
+    QUESTIONS.append((sources.BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -68,18 +76,23 @@ def main() -> None:
     call_command("migrate", verbosity=0)
     failed = 0
     for ask, words, *expected in QUESTIONS:
-        print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(words)}")
+        print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")
         if wrong := problem(ask, words, *expected):
             # MusicBrainz often turns away the shared addresses GitHub's machines have.
             if "(503)" in wrong:
                 print(f"::warning title={ask.__self__.name}::{wrong}")
                 continue
             failed += 1
-            print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(words)}): {wrong}")
+            print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
     failed += not result.product
+    # From a book's title to the copy in hand.
+    work = find("books", "The Hobbit Tolkien").candidates[0]
+    copies = editions(work, Words(publisher="Houghton"))
+    print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
+    failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
     sys.exit(1 if failed else 0)
 
 

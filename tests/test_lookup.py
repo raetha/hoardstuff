@@ -1,16 +1,15 @@
 """The sources' answers here follow their documentation, cut down to what is read from them."""
 
-import io
-import json
 import socket
 
 import pytest
-import requests
 from django.urls import reverse
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
+
+from .conftest import Answer
 
 ISBN, UPC = "9780441013593", "036000291452"
 
@@ -73,47 +72,6 @@ WIKIDATA_GAME = {"id": "Q17271", "labels": {"en": {"value": "Catan"}}, "claims":
     "P1873": [_claim({"amount": "+9", "unit": "1"}, rank="deprecated"), _claim({"amount": "+4", "unit": "1"})],
     "P577": [_claim({"time": "+1995-00-00T00:00:00Z"}), {"mainsnak": {"snaktype": "somevalue"}, "rank": "normal"}],
 }}  # fmt: skip
-
-
-class Answer:
-    def __init__(self, body, status=200, headers=None):
-        self.body = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.status_code, self.headers = status, headers or {}
-        self.raw = self
-        self.is_redirect = status in (301, 302, 307)
-
-    def read(self, size, decode_content=True):
-        return self.body[:size]
-
-    def iter_content(self, size):
-        body = io.BytesIO(self.body)
-        yield from iter(lambda: body.read(size), b"")
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        pass
-
-
-@pytest.fixture
-def web(monkeypatch):
-    """Answers by the start of the address. Notes every request."""
-    answers, asked = {}, []
-
-    def get(url, headers=None, **_):
-        asked.append((url, headers))
-        for start, answer in answers.items():
-            if start in url:
-                return answer if isinstance(answer, Answer) else Answer(answer)
-        return Answer(b"", 404)
-
-    monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr("hoardstuff.lookup.http._wait_turn", lambda *_: None)
-    monkeypatch.setattr("hoardstuff.lookup.http.BUSY_WAITS", (0, 0))
-    monkeypatch.setattr(covers, "_public_address", lambda url: url.startswith("https://"))
-    get.answers, get.asked = answers, asked
-    return get
 
 
 pytestmark = pytest.mark.django_db

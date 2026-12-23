@@ -7,7 +7,7 @@
 <link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
 <link rel="stylesheet" href="{% static 'app.css' %}">
 <script src="{% static 'app.js' %}" defer></script>
-</head>
+{% block head %}{% endblock %}</head>
 <body>
 {% block frame %}
 {% with here=request.resolver_match.url_name %}
