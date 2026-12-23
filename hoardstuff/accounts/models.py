@@ -36,6 +36,9 @@ class User(AbstractUser):
     mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
     # Empty is the server's. languages.of says what someone sees.
     language = models.CharField(max_length=20, blank=True, default="")
+    # Empty means the server's own (clock.py).
+    time_zone = models.CharField(max_length=60, blank=True, default="")
+    hours = models.CharField(max_length=2, blank=True, default="")
     # Only ever an address that proved to be theirs, since a password can be reset through it. It is written by
     # addresses.confirm. One that still waits for that is in new_email, where several people can have the same.
     email = models.EmailField("email address", unique=True, null=True, blank=True, editable=False)

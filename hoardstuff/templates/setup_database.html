@@ -1,0 +1,13 @@
+{% extends "_setup.html" %}
+{% block step %}
+<h1>{% translate "Where to keep everything" %}</h1>
+<form method="post" data-once>{% csrf_token %}
+  <div class="f" role="radiogroup" aria-label="{% translate "Database" %}">
+    <label class="tick way"><input type="radio" name="kind" value=""{% if not now %} checked{% endif %}><span><strong>{% translate "The built-in database" %}</strong><br>{% translate "Best for a household. It is the quickest, needs no care, and is one file in the data folder." %}</span></label>
+    {% for kind in kinds %}<label class="tick way"><input type="radio" name="kind" value="{{ kind.key }}"{% if kind.key == now %} checked{% endif %}><span><strong>{{ kind.name }}</strong>{% if kind.key == now %} ({% translate "in use" %}){% endif %}<br>{% if kind.key == "postgres" %}{% translate "For many people at the same time, or a public site. You run it yourself." %}{% else %}{% translate "If you already run it for other things." %}{% endif %}</span></label>{% endfor %}
+  </div>
+  <button class="btn go">{% translate "Continue" %}</button>
+</form>
+{% if now %}<form method="post" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="kind" value="{{ now }}"><button class="btn" name="another">{% translate "Change its address" %}</button></form>{% endif %}
+<p class="soft" style="margin-top:24px">{% translate "You can move to another one later, but choosing now saves you that." %}</p>
+{% endblock %}

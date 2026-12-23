@@ -1,0 +1,6 @@
+{% extends "_door.html" %}
+{% block title %}{% translate "Set up" %} · {% endblock %}
+{% block door %}
+<p class="soft">{% blocktranslate %}Step {{ number }} of {{ of }}{% endblocktranslate %}{% if back %} · <a href="{% url back %}">{% translate "Back" %}</a>{% endif %}</p>
+{% block step %}{% endblock %}
+{% endblock %}

@@ -21,6 +21,7 @@ from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
 from hoardstuff.phone import views as phone
+from hoardstuff.setup import views as setup
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.sso import views as sso
 from hoardstuff.tracking import accounts as links
@@ -177,7 +178,12 @@ urlpatterns = [
     path("account/link/", sso.link, name="sso_link"),
     path("account/link/<int:pk>/remove/", sso.unlink, name="sso_unlink"),
     path("logout/", LogoutView.as_view(), name="logout"),
-    path("setup/", accounts.setup, name="setup"),
+    path("setup/", setup.start, name="setup"),
+    path("setup/database/", setup.database, name="setup_database"),
+    path("setup/database/<slug:kind>/", setup.other_database, name="setup_other_database"),
+    path("setup/server/", setup.server, name="setup_server"),
+    path("setup/account/", setup.account, name="setup_account"),
+    path("setup/ready/", setup.ready, name="setup_ready"),
     path("signup/", accounts.signup, name="signup"),
     path("welcome/<str:uid>/<str:token>/", accounts.welcome, name="welcome"),
     path("words/<str:language>.js", languages.words, name="words"),

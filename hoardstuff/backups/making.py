@@ -26,7 +26,16 @@ log = logging.getLogger(__name__)
 PART = ".making"
 SET_ASIDE = "before-restore-"
 RUNNING = ".running"
-LEFT_OUT = {DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", f"{DATABASE}-journal", STATE, RUNNING, "lost+found"}
+LEFT_OUT = {
+    DATABASE,
+    f"{DATABASE}-wal",
+    f"{DATABASE}-shm",
+    f"{DATABASE}-journal",
+    STATE,
+    RUNNING,
+    "lost+found",
+    env.CHOSEN_DATABASE,
+}
 SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop HoardStuff itself
 
 

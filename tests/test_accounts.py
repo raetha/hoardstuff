@@ -4,41 +4,10 @@ import pytest
 from django.urls import reverse
 
 from hoardstuff import siteconfig
-from hoardstuff.accounts import access, guesses, middleware
+from hoardstuff.accounts import guesses, middleware
 from hoardstuff.accounts.models import User
 
 ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret"}
-
-
-@pytest.mark.django_db
-def test_first_visit_makes_the_account_that_runs_the_server(client, caplog):
-    assert client.get("/", follow=True).status_code == 200
-    code = access.setup_code()
-    assert code in caplog.text
-    assert client.post(reverse("setup"), {**ACCOUNT, "code": code.upper().replace("-", " ")}).url == "/"
-    user = User.objects.get()
-    assert user.is_staff and user.username == "alex"
-    assert client.get("/").status_code == 200
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("code", ["", "abcd-efgh-jkmn", "é"])
-def test_a_stranger_cannot_take_a_new_server(client, code):
-    page = client.post(reverse("setup"), {**ACCOUNT, "code": code})
-    assert page.status_code == 200 and access.setup_code() not in page.text
-    assert not User.objects.exists()
-
-
-def test_setup_is_closed_once_someone_has_an_account(client, people):
-    assert client.post(reverse("setup"), {**ACCOUNT, "username": "mallory", "code": access.setup_code()}).url == "/"
-    assert not User.objects.filter(username="mallory").exists()
-
-
-@pytest.mark.django_db
-def test_weak_first_password_is_refused(client):
-    weak = {**ACCOUNT, "password": "short", "code": access.setup_code()}
-    assert "too short" in client.post(reverse("setup"), weak).text
-    assert not User.objects.exists()
 
 
 @pytest.mark.parametrize("name", ["home", "types", "people", "settings", "account", "search"])

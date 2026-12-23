@@ -1,6 +1,7 @@
 """Copies everything from one database to another, through the models, so any two kinds will do.
 
-It changes which databases this process knows, so only commands use it, never the process that serves pages."""
+It changes which databases this process knows, so the process that serves pages only
+does it while a new server is being set up (hoardstuff/setup), and otherwise leaves it to commands."""
 
 from collections.abc import Callable
 from contextlib import contextmanager

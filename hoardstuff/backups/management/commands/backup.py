@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
+from hoardstuff import clock
 from hoardstuff.backups import Failed, making
 
 
@@ -10,6 +11,7 @@ class Command(BaseCommand):
         parser.add_argument("--scheduled", action="store_true", help="Say that it was made by the schedule.")
 
     def handle(self, *args, scheduled, **options):
+        clock.set_for(None)  # its name has the time in it
         try:
             made = making.make("by the schedule" if scheduled else "when asked")
         except Failed as error:

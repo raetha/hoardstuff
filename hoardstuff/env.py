@@ -53,6 +53,20 @@ def secret_key(data_dir: Path) -> str:
     return path.read_text().strip()
 
 
+CHOSEN_DATABASE = "database_url"
+
+
+def database_address(data_dir: Path) -> str:
+    """Where the database is: what the container says, or else what was chosen when HoardStuff was set up.
+    Nothing means SQLite. The choice is a file in the data folder, since it can't be in the database itself."""
+    if address := get("DATABASE_URL"):
+        return address
+    try:
+        return (data_dir / CHOSEN_DATABASE).read_text().strip()
+    except FileNotFoundError:
+        return ""
+
+
 def database(url: str, data_dir: Path) -> dict:
     """Django's settings for a database address such as postgres://user:password@host:5432/name."""
     if not url:

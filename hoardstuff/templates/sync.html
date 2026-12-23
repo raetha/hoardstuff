@@ -9,7 +9,7 @@
   {% for row in rows %}<fieldset style="margin-top:28px"><legend>{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
     {% if row.link %}
-    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}. {% if not row.synced %}This collection doesn't sync yet.{% elif row.link.synced_at %}Last synced {{ row.link.synced_at|date:"j F Y, H:i" }}.{% elif row.link.next_at %}The first sync starts within a minute.{% endif %} <a href="{% url 'linked' %}">Linked accounts</a></p>
+    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}. {% if not row.synced %}This collection doesn't sync yet.{% elif row.link.synced_at %}Last synced {{ row.link.synced_at|moment }}.{% elif row.link.next_at %}The first sync starts within a minute.{% endif %} <a href="{% url 'linked' %}">Linked accounts</a></p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
     {% endif %}
     {% if not row.link or row.link.stopped %}{% include "_link.html" %}{% endif %}

@@ -37,6 +37,7 @@ def data(settings, tmp_path, monkeypatch, django_db_blocker):
     (settings.MEDIA_ROOT / "covers").mkdir(parents=True)
     (settings.MEDIA_ROOT / "covers/one.webp").write_bytes(b"picture")
     (settings.DATA_DIR / "secret_key").write_text("key")
+    (settings.DATA_DIR / "database_url").write_text("postgres://a:b@db/hoard")  # never in a backup
     (settings.DATA_DIR / "tls").mkdir()
     (settings.DATA_DIR / "tls/certificate.pem").write_text("certificate")
     return settings.DATA_DIR

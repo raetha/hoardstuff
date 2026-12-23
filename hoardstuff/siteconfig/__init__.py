@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import env, languages
+from hoardstuff import clock, env, languages
 
 
 @dataclass(frozen=True)
@@ -24,6 +24,11 @@ class Option:
         return f"{env.PREFIX}{self.key.upper()}"
 
     @property
+    def areas(self) -> list[tuple[str, list]]:
+        """The choices, in the groups the page shows them in. Only time zones have a name for those."""
+        return clock.by_area(self.choices) if self.key == "time_zone" else [("", list(self.choices))]
+
+    @property
     def pinned(self) -> str:
         return "" if self.kind == "file" else env.get(self.key.upper())
 
@@ -39,6 +44,22 @@ OPTIONS = {
             languages.OURS,
             kind="choice",
             choices=tuple(settings.LANGUAGES),
+        ),
+        Option(
+            "time_zone",
+            _("Time zone"),
+            _("Decides which day it is. People can pick another for themselves."),
+            clock.DEFAULT_ZONE,
+            kind="choice",
+            choices=clock.ZONES,
+        ),
+        Option(
+            "hours",
+            _("Clock"),
+            _("People can pick the other for themselves."),
+            "24",
+            kind="choice",
+            choices=clock.HOURS,
         ),
         Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
         Option(
@@ -315,11 +336,15 @@ OPTIONS = {
 }
 
 
-def values() -> dict[str, str]:
+def saved() -> dict[str, str]:
     from .models import Setting
 
-    saved = dict(Setting.objects.values_list("key", "value"))
-    return {key: option.pinned or saved.get(key, option.default) for key, option in OPTIONS.items()}
+    return dict(Setting.objects.values_list("key", "value"))
+
+
+def values() -> dict[str, str]:
+    found = saved()
+    return {key: option.pinned or found.get(key, option.default) for key, option in OPTIONS.items()}
 
 
 def get(key: str) -> str:
