@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 
-from . import copies, details, private
+from . import copies, details, private, values
 from .models import Item, _plain
 
 EVERYONE = "everyone"
@@ -25,7 +25,7 @@ EVERYONE = "everyone"
 COLUMNS = (
     "collection_id", "title", "maker", "year", "series", "series_key", "data", "owner", "place_id", "condition",
     "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
-    "sort_title", "added_at",
+    "value",     "sort_title", "added_at",
 )  # fmt: skip
 
 
@@ -211,6 +211,7 @@ def ranges_of(shelves) -> list[Range]:
         Range("year", "Year", lambda i: i.year),
         *(Range(f"data.{key}", label, _number_reader(key, where), unit) for key, (label, unit, where) in found.items()),
         Range("price", "Paid", lambda i: i.price),
+        Range("worth", "Worth now", lambda i: i.worth),
         Range("got", "Got it on", lambda i: i.acquired_on, dates=True),
     ]  # fmt: skip
 
@@ -224,6 +225,7 @@ def things(items, shelves: dict, user) -> list[Item]:
         item.collection = shelves[item.collection_id]
         item.owner = owners.get(item.owner_id)
     private.withhold(user, *found)
+    values.tell(user, *found)
     copies.mark(found)
     return found
 

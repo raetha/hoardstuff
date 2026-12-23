@@ -21,6 +21,8 @@ Known work for later, most useful first within each group.
 - A wish list, kept apart from what you own. Importing leaves wanted things out until then.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
+- What a collection was worth over time. Only the last value and market price are kept.
+- Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from more kinds of series: BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
@@ -34,7 +36,7 @@ Known work for later, most useful first within each group.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.
 - Limits per account on storage and lookups.
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
-- Commercial agreements with TMDB, BoardGameGeek and IGDB.
+- Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all.
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## Set aside

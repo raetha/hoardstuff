@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("inventory", "0004_private_text"),
+        ("inventory", "0005_values"),
     ]
 
     operations = [

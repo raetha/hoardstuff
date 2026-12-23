@@ -23,7 +23,7 @@ class InventoryConfig(AppConfig):
     name = "hoardstuff.inventory"
 
     def ready(self):
-        from . import refresh, series  # noqa: F401, they register their jobs
+        from . import refresh, series, values  # noqa: F401, they register their jobs
 
         post_migrate.connect(sync_builtin_types, sender=self)
         post_delete.connect(remove_files, sender=self.get_model("Picture"))

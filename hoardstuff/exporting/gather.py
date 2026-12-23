@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
-from hoardstuff.inventory import covers, details, places, private
+from hoardstuff.inventory import covers, details, places, private, values
 from hoardstuff.inventory.models import Collection
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import by_item
@@ -77,6 +77,7 @@ class Export:
             item.collection = shelf
         self.places.tell(*items)
         private.withhold(self.user, *items)
+        values.tell(self.user, *items)
         withheld = [item for item in items if item.withheld]
         if items and len(withheld) == len(items):
             self.fields = [field for field in self.fields if not field.private]
@@ -121,6 +122,11 @@ class Export:
             found["details"] = own
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
+        if price := item.market:
+            found["market_price"] = _filled(
+                each=price.amount, currency=price.currency, source=lookup.source_name(price.source),
+                about=price.about, url=price.url, asked_at=price.asked_at,
+            )  # fmt: skip
         yours = self._yours(item, item.yours[0]) if item.yours else {}
         yours |= _filled(lists=[found.name for found in self.lists.get(item.pk, ())])
         if yours or item.yours:

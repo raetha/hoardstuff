@@ -31,7 +31,7 @@ You can also change the collection's settings, share it and delete it.
 
 ## Who sees what you paid
 
-Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, when and where it was bought, and its notes. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
+Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, what it is worth, when and where it was bought, and its notes. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
 
 For things that belong to all of you, that is everyone who can add to the collection. A [field of your own](types.md) can be private in the same way.
 

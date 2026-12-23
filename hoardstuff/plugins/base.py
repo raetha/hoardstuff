@@ -7,7 +7,7 @@ from hoardstuff.lookup.series import WholeSeries
 from hoardstuff.lookup.words import Words
 
 from .files import File
-from .looking import LookupKey
+from .looking import LookupKey, Thing, Worth
 from .record import Record, Result
 from .signin import DeviceSignIn
 
@@ -109,6 +109,13 @@ class Plugin:
 
     def whole_series(self, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
         """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
+        raise NotImplementedError
+
+    # ---- what things are worth
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        """What one copy like this sells for, or None when it can't tell. *currency* is the one it is shown in: give
+        the price in that when there is a choice. Any other is converted."""
         raise NotImplementedError
 
     @classmethod

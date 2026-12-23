@@ -10,6 +10,7 @@ from hoardstuff.urls import urlpatterns
 
 THING_ACTIONS = (
     "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
+    "item_price",
 )  # fmt: skip
 
 
