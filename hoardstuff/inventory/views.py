@@ -351,10 +351,12 @@ def collection_public(request, pk):
 def collection_delete(request, pk):
     shelf = _open(request.user, pk, "owner")
     if request.POST.get("confirm", "").strip() != shelf.name:
-        messages.error(request, "Type the collection's name to delete it.")
+        messages.error(request, "Type the collection's name to remove it.")
         return redirect("collection_settings", pk)
-    shelf.delete()
-    messages.success(request, f"{shelf.name} deleted.")
+    from . import removing
+
+    removing.put_in_bin(shelf, by=request.user)
+    messages.success(request, f"{shelf.name} is in the bin for {removing.KEPT.days} days.")
     return redirect("home")
 
 
@@ -746,21 +748,14 @@ def item_edit(request, pk):
         messages.success(request, "Saved.")
         return redirect("item", pk)
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": _box_of(thing)}
-    return render(request, "item_form.html", context | {"inside": thing.contents.count()})
-
-
-@require_POST
-def item_delete(request, pk):
-    thing = _open_to_change(request.user, pk)
-    if "keep" in request.POST:
-        boxes.empty(thing)
-    thing.delete()
-    messages.success(request, f"{thing.title} removed.")
-    return redirect("collection", thing.collection_id)
+    return render(request, "item_form.html", context)
 
 
 def item_cover(request, pk, name):
-    return _cover(_open_item(request.user, pk), name)
+    from .removing import open_removed
+
+    here = Item.objects.filter(pk=pk).exists()
+    return _cover(_open_item(request.user, pk) if here else open_removed(request.user, pk), name)
 
 
 def _cover(thing, name):
@@ -872,7 +867,7 @@ def type_edit(request, pk=None):
         messages.success(request, f"{kind.name} saved.")
         return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": TypeForm.KINDS}
-    context["in_use"] = bool(pk) and kind.collections.exists()
+    context["in_use"] = bool(pk) and kind.collections(manager="everything").exists()
     return render(request, "type_form.html", context)
 
 
@@ -881,8 +876,8 @@ def type_delete(request, pk):
     kind = get_object_or_404(CollectionType, pk=pk)
     if not kind.can_edit(request.user):
         raise PermissionDenied
-    if kind.collections.exists():
-        messages.error(request, f"{kind.name} is used by a collection, so it can't be deleted.")
+    if kind.collections(manager="everything").exists():
+        messages.error(request, f"{kind.name} is used by a collection, perhaps one in the bin, so it can't be deleted.")
         return redirect("type_edit", pk)
     kind.delete()
     messages.success(request, f"{kind.name} deleted.")

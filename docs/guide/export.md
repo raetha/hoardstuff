@@ -16,6 +16,8 @@ All of them have every detail, also the [fields you added yourself](types.md), w
 
 What is in a [box set](adding.md#box-sets) has a row of its own, which names the box.
 
+Tick **Add what was sold, given away or lost** to have [those things](removing.md) in it too, with when they went, to whom and for how much. The box shows once there are any.
+
 Tick **Add covers and pictures** to get them too, in their largest size. The export is then a zip file with a `pictures` folder, and says which picture belongs to which thing.
 
 ## Only your own things

@@ -49,6 +49,8 @@ class Column:
                 return _parsed(datetime, found)
         if self.names == ("condition",):
             return CONDITIONS.get(found)
+        if self.names == ("gone", "how"):
+            return dict(Item.Gone.choices).get(found)
         return ", ".join(found) if isinstance(found, list) else found
 
 
@@ -68,6 +70,12 @@ YOURS = [  # what whoever exports it makes of a thing
     Column("Last finished", "date", ("yours", "last", "finished")),
     Column("My lists", "list", ("yours", "lists")),
     Column("Pages read", "number", ("yours", "pages_read")),
+]
+GONE = [
+    Column("Sold, given away or lost", "text", ("gone", "how")),
+    Column("When it went", "date", ("gone", "on")),
+    Column("Who has it now", "text", ("gone", "to")),
+    Column("Got for it", "money", ("gone", "got")),
 ]
 MARKET = [
     Column("Market price each", "money", ("market_price", "each")),
@@ -99,6 +107,8 @@ def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
         found += MARKET
     if any("yours" in thing for thing in shelf["items"]):
         found += YOURS
+    if any("gone" in thing for thing in shelf["items"]):
+        found += GONE
     if any("loans" in thing for thing in shelf["items"]):
         found.append(Column("Lent to", "loans", ("loans",)))
     found += REST
@@ -260,7 +270,7 @@ def _counted(books: list[dict], user: str) -> list[dict]:
     everyone's, and none for a book that is only someone else's."""
     found = {}
     for book in books:
-        own = book["copies"] if book["owner"] in (user, None) else 0
+        own = book["copies"] if book["owner"] in (user, None) and "gone" not in book else 0
         number = book.get("identifier", "")
         key = number if re.fullmatch(r"97[89][0-9]{10}", number) else book["id"]
         if key not in found:

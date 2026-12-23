@@ -5,8 +5,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from django.db import transaction
+from django.db.models import Q
 
-from hoardstuff.inventory import boxes, covers, details, places, seasons
+from hoardstuff.inventory import boxes, covers, details, places, removing, seasons
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -32,19 +33,26 @@ def ids_of(item: Item) -> dict[str, str]:
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
 
 
+LET_GO = ~Q(gone="") & Q(binned_at=None)
+REMOVED = ~Q(gone="") | Q(binned_at__isnull=False)
+
+
 class Known:
     """What collections have already. Each thing answers for one record, so two copies in a list stay two.
 
     *whose* is the person the records are for, None for everyone. When a record says they have a thing, someone
-    else's copy of it doesn't answer: theirs is another one."""
+    else's copy of it doesn't answer: theirs is another one.
 
-    def __init__(self, *shelves, whose=None):
+    *among* is a filter for what to look through instead of what people have now, such as REMOVED or LET_GO."""
+
+    def __init__(self, *shelves, whose=None, among=None):
         self.whose = whose
         self._by_id, self._by_number, self._by_title = defaultdict(list), defaultdict(list), defaultdict(list)
         self._taken = set()
         items = {}
         for shelf in shelves:
-            for item in shelf.items.select_related("owner"):
+            there = shelf.items if among is None else shelf.items(manager="everything").filter(among)
+            for item in there.select_related("owner"):
                 item.collection = shelf
                 items[item.pk] = item
         self.items = list(items.values())
@@ -55,7 +63,8 @@ class Known:
             for service, number in ids_of(item).items():
                 self._by_id[service, number].append(item)
         for found in OutsideId.objects.filter(item__collection__in=shelves).exclude(remote_id=""):
-            self._by_id[found.service, found.remote_id].append(items[found.item_id])
+            if found.item_id in items:
+                self._by_id[found.service, found.remote_id].append(items[found.item_id])
 
     def theirs(self, item: Item) -> bool:
         """Whether it may be the copy that a list of theirs is about."""
@@ -109,6 +118,7 @@ class Outcome:
     added: list[Item] = field(default_factory=list)
     known: int = 0
     updated: int = 0  # how many of those had something filled in
+    gone: int = 0  # left out, since they were sold, given away or lost here
 
 
 def _described(known: list, record: Record) -> dict:
@@ -123,14 +133,18 @@ def _described(known: list, record: Record) -> dict:
     return found
 
 
+def _money(amount):
+    return amount if amount is not None and 0 <= amount < MOST_MONEY else None
+
+
 def _copy(record: Record) -> dict:
     """What it says about someone's own copy."""
-    price, value = (n if n is not None and 0 <= n < MOST_MONEY else None for n in (record.price, record.value))
     return {
         "condition": record.condition if record.condition in Item.Condition.values else "",
         "signed": record.signed, "signed_by": record.signed_by[:200],
-        "acquired_on": record.acquired_on, "store": record.store[:120], "price": price, "notes": record.notes,
-        "value": value, "valued_on": record.valued_on if value is not None else None,
+        "acquired_on": record.acquired_on, "store": record.store[:120],
+        "price": _money(record.price), "notes": record.notes,
+        "value": (value := _money(record.value)), "valued_on": record.valued_on if value is not None else None,
     }  # fmt: skip
 
 
@@ -200,8 +214,13 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
     When they want it *tagged*, its tags become lists of theirs."""
     outcome, known, kept_in = Outcome(), Known(shelf, whose=whose_in(shelf, owner)), _Places(by)
     listed, made, boxed = {}, {}, {}
+    past = Known(shelf, whose=whose_in(shelf, owner), among=LET_GO)
     for source, record in records:
-        if item := known.take(source, record):
+        item = None if record.gone else known.take(source, record)
+        if not item and past.take(source, record):
+            outcome.gone += 1
+            continue
+        if item:
             outcome.known += 1
             outcome.updated += _fill_blanks(item, record, by=by, kept_in=kept_in, theirs=known.theirs(item))
         else:
@@ -209,6 +228,10 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
             outcome.added.append(item)
             if record.box:
                 boxed.setdefault(record.box, []).append(item)
+            if record.gone in Item.Gone.values:
+                removing.let_go(
+                    item, record.gone, on=record.gone_on, to=record.gone_to[:120], got=_money(record.gone_for)
+                )
         if record.key:
             made[record.key] = item
         if record.cover and not item.cover and item.can_change(by):

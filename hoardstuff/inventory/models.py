@@ -107,6 +107,13 @@ class CollectionQuerySet(models.QuerySet):
         )
 
 
+class ShelvesManager(models.Manager.from_queryset(CollectionQuerySet)):
+    """The collections that aren't in the bin."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(binned_at=None)
+
+
 class Collection(models.Model):
     name = models.CharField(max_length=80)
     type = models.ForeignKey(CollectionType, models.PROTECT, related_name="collections")
@@ -117,8 +124,11 @@ class Collection(models.Model):
     # Whoever has this may look without an account. Empty when there is no public link.
     public_token = models.CharField(max_length=43, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    binned_at = models.DateTimeField(null=True, blank=True, db_index=True)  # empty unless it is in the bin
+    binned_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="+")
 
-    objects = CollectionQuerySet.as_manager()
+    objects = ShelvesManager()
+    everything = CollectionQuerySet.as_manager()  # also what is in the bin: see removing.py
     # Set on a collection opened through its public link.
     public = False
 
@@ -235,6 +245,16 @@ class Place(models.Model):
         return {"user": self.user, "family": self.family}
 
 
+HERE = {"binned_at": None, "gone": ""}  # what the columns of a thing say that someone has now
+
+
+class HereManager(models.Manager):
+    """The things people have now. What a collection's `items` gives goes through this too."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(**HERE)
+
+
 ADDS = ("owner", "manager", "member")
 CHANGES_ALL = ("owner", "manager")
 
@@ -252,6 +272,11 @@ class Item(models.Model):
 
     # What always goes with the box that a thing is in.
     FOLLOWS = ("collection_id", "owner_id", "place_id", "copies", "added_by_id")
+
+    class Gone(models.TextChoices):
+        SOLD = "sold", "Sold"
+        GIVEN = "given", "Given away"
+        LOST = "lost", "Lost"
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="items")
     # The box set it came in, which is never in another one. See boxes.py.
@@ -298,6 +323,18 @@ class Item(models.Model):
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     added_at = models.DateTimeField(auto_now_add=True)
     changed_at = models.DateTimeField(auto_now=True)
+
+    # Once it was let go. These and the bin are only written by removing.py.
+    gone = models.CharField(max_length=5, choices=Gone, blank=True)  # empty while someone has it
+    gone_on = models.DateField("when it went", null=True, blank=True)
+    gone_to = models.CharField("who has it now", max_length=120, blank=True)
+    gone_for = models.DecimalField("got for it", max_digits=10, decimal_places=2, null=True, blank=True)
+    binned_at = models.DateTimeField(null=True, blank=True, db_index=True)  # empty unless it is in the bin
+    binned_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="+")
+
+    objects = HereManager()
+    # Also what was let go or is in the bin. For what has to reach every row, such as deleting an account.
+    everything = models.Manager()
 
     # Set by someone who knows better than work_key's guess, for a thing that is or isn't the same work as another.
     same_as = models.CharField(max_length=200, blank=True, editable=False)

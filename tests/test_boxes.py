@@ -11,7 +11,7 @@ from hoardstuff.exporting.gather import Export
 from hoardstuff.importing.filling import fill
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import bring_in
-from hoardstuff.inventory import boxes, copies, seasons
+from hoardstuff.inventory import boxes, copies, removing, seasons
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
 from hoardstuff.inventory.refresh import refresh
 from hoardstuff.lending import loans as lending
@@ -195,11 +195,72 @@ def test_copies_of_a_box(client, box, films, people):
     assert Item.objects.get(pk=made.url.strip("/").split("/")[-1]).contents.count() == 2
 
 
-@pytest.mark.parametrize(("keep", "left"), [({}, []), ({"keep": "on"}, ["Alien", "Aliens"])])
-def test_removing_a_box(client, box, films, people, keep, left):
+def remove(client, item, why="bin", **said):
+    return client.post(reverse("item_remove", args=[item.pk]), {"why": why, "count": item.copies, **said})
+
+
+def test_a_box_goes_to_the_bin_and_comes_back(client, box, films, people):
     client.force_login(people["robin"])
-    client.post(reverse("item_delete", args=[box.pk]), keep)
-    assert titles(films.items.all()) == left
+    alien, aliens = box.contents.order_by("pk")
+    remove(client, alien)
+    remove(client, box)
+    assert not films.items.exists()
+    assert titles(client.get(reverse("bin")).context["page"]) == ["Alien Quadrilogy", "Alien"]
+    client.post(reverse("item_put_back", args=[box.pk]))
+    # Alien was removed before, and stays there.
+    assert titles(films.items.all()) == ["Alien Quadrilogy", "Aliens"]
+    box.refresh_from_db()
+    box.copies = 5
+    box.save()
+    client.post(reverse("item_put_back", args=[alien.pk]))
+    alien.refresh_from_db()
+    assert (alien.box, alien.copies) == (box, 5)
+
+
+def test_a_box_that_is_sold(client, box, films, people):
+    client.force_login(people["robin"])
+    alien, aliens = box.contents.order_by("pk")
+    remove(client, alien, "sold", got="4")
+    alien = Item.everything.get(pk=alien.pk)
+    assert alien.box is None and alien.gone == "sold"
+    remove(client, aliens)
+    remove(client, box, "sold", got="30", on="2026-12-01")
+    page = client.get(reverse("let_go")).context
+    assert sorted(titles(page["page"])) == ["Alien", "Alien Quadrilogy"] and "34" in page["got"]
+    # Its box is gone now, so it comes back by itself.
+    client.post(reverse("item_put_back", args=[aliens.pk]))
+    aliens.refresh_from_db()
+    assert aliens.box is None and titles(films.items.all()) == ["Aliens"]
+    client.post(reverse("item_put_back", args=[box.pk]))
+    assert titles(films.items.all()) == ["Alien Quadrilogy", "Aliens"]
+
+
+def test_selling_one_of_two_boxes(client, box, films, people):
+    client.force_login(people["robin"])
+    client.post(reverse("item_remove", args=[box.pk]), {"why": "sold", "count": 1})
+    assert [(item.title, item.copies) for item in films.items.all()] == [
+        ("Alien", 1), ("Alien Quadrilogy", 1), ("Aliens", 1),
+    ]  # fmt: skip
+    assert Item.everything.filter(gone="sold").count() == 3
+
+
+def test_keeping_what_is_in_a_box(client, box, films, people):
+    client.force_login(people["robin"])
+    assert "2 things in this box" in client.get(reverse("item_remove", args=[box.pk])).text
+    remove(client, box, keep="on")
+    assert titles(films.items.all()) == ["Alien", "Aliens"] and not films.items.exclude(box=None).exists()
+
+
+def test_a_sold_box_leaves_and_comes_back(box, films, people):
+    removing.let_go(box, "sold", got=30)
+    document = json.loads(json.dumps(Export(people["robin"], [films], let_go=True).document))
+    things = document["collections"][0]["items"]
+    there = Collection.objects.create(owner=people["alex"], name="There", type=films.type)
+    records = [("hoardstuff", record_of(thing, "Films", 1, "$", None)) for thing in things]
+    bring_in(there, records, by=people["alex"])
+    assert not there.items.exists()
+    sold = Item.everything.get(collection=there, title="Alien Quadrilogy")
+    assert Item.everything.filter(box=sold, gone="sold").count() == 2
 
 
 def test_lending_a_box_lends_what_is_in_it(client, box, films, people):

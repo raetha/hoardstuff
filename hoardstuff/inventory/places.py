@@ -160,5 +160,5 @@ def move(place: Place, parent: Place | None, holder) -> None:
 def take_away(place: Place) -> None:
     """Deletes a place. What was in it is then in the one around it, or nowhere."""
     place.places.update(parent=place.parent)
-    Item.objects.filter(place=place).update(place=place.parent)
+    Item.everything.filter(place=place).update(place=place.parent)
     place.delete()

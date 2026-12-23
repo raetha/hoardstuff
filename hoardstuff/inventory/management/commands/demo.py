@@ -8,7 +8,7 @@ from django.db.models import Q
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, details, places
+from hoardstuff.inventory import boxes, copies, details, places, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -306,6 +306,15 @@ class Command(BaseCommand):
         attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")
         for title, age, pieces, state in rows(KITS):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
+
+        for title, how, days, to, got in (
+            ("Ticket to Ride", "sold", 40, "A neighbour", 15), ("The Hobbit", "given", 200, "Robin's sister", None),
+        ):  # fmt: skip
+            again = Item.objects.filter(title=title).order_by("pk").first()
+            old = copies.set_apart(again, by=alex) if again.copies > 1 else None
+            old = old or self._add(again.collection, alex, title, again.maker, again.year, "Attic")
+            removing.let_go(old, how, on=date.today() - timedelta(days=days), to=to, got=got)
+        removing.put_in_bin(self._add(films, alex, "Untitled disc", "", "", "Attic", format="DVD"), by=alex)
 
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(

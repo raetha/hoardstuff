@@ -46,6 +46,10 @@ What you change stays, even when the source has something newer. **Changed here*
 
 **Move it to another collection** appears under a thing you own when there is another collection of the same type that you can add to.
 
-## Delete a collection
+## Remove a thing
 
-Under **Sharing and settings**, type the collection's name to delete it. That removes everything in it, for everyone it is shared with, and can't be undone. [Export it](export.md) first if you want to keep a copy.
+Open it, choose **Edit** and then **Remove** at the bottom. You can say that you sold it, gave it away or lost it, and change your mind later: see [Removing things](removing.md).
+
+## Remove a collection
+
+Under **Sharing and settings**, type the collection's name to remove it, with everything in it, for everyone it is shared with. It waits in [the bin](removing.md) for 30 days.

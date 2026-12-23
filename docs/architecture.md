@@ -42,10 +42,23 @@ What is in a box is an item of its own that points to the box (`Item.box`), one 
 
 - Whose it is, where it is, its collection and the number of copies are the box's: `Item.FOLLOWS`. Saving a box copies them to what is in it, and saving something in a box takes them from it, so every rule about access and places works without knowing about boxes. A bulk `.update()` of one of these columns has to include what is inside (`Q(pk__in=...) | Q(box__in=...)`).
 - Pages that show a shelf as it stands ask for `box=None`. Search, statistics, series and editions look at everything, since they are about what someone has rather than what stands there. Price is on the box, or on each thing in it for who knows it, and never worked out from the other.
-- All changes to what is in a box go through `inventory/boxes.py`.
+- All changes to what is in a box go through `inventory/boxes.py`. Removing a box and bringing it back is in `inventory/removing.py`: what is in it goes to the bin at the very same time as the box, which tells it from what was removed before.
 - Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
 
 A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
+
+## What was removed
+
+`inventory/removing.py` puts things and collections in the bin (`binned_at`), marks things as sold, given away or lost (`Item.gone`), and brings both back. A job deletes what has been in the bin for 30 days.
+
+- `Item.objects`, a collection's `items` and `Collection.objects` give only what is there now. Every page, count, search, list and share is built on those, so a removed thing can't turn up in one that forgot about it. A new query is safe by default, and one that needs the rest says so with `everything`.
+- **Two traps.** Following a key the other way, such as `Personal.item`, or filtering another table through `item__…`, does reach removed things: add the conditions in `HERE`. And whatever has to reach every row, such as deleting an account, a type or a place, needs `everything`.
+- A thing in a collection that is in the bin isn't marked itself, so that putting the collection back restores exactly what was in it. Nobody reaches it meanwhile, since pages start from the collections someone can see.
+- A thing that was sold and then removed is in the bin as sold, and is sold again when it is put back.
+- Anyone who may change a thing may put it in the bin and bring it back. Deleting it for good before its time follows `can_move`, since a manager shouldn't be able to destroy what is someone else's.
+- What was sold, for how much and to whom follows `private.knows`, like what was paid. A total only adds up what is one's own or everyone's.
+- Some copies out of a count become a thing of their own first (`copies.set_apart`), with their share of the price.
+- Syncing remembers what someone removed here as something not to add again (`Link.added`), so that it stays away after the bin is emptied.
 
 ## Which database
 
@@ -178,6 +191,7 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 
 `accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.
 
+- What is in the bin, and what was sold, given away or lost, is deleted with the account, straight away. An heir only gets what is there. What others have in the bin outlives the account of the collection's owner, also when the whole collection was in the bin.
 - Only a family is asked whether things stay. Friends each look after their own things, so there they always go.
 - A collection's owner can't take other people's things along. The collection then goes to whoever can already do most in it among those who add to it or have things in it, so that nobody gets to see prices and notes who didn't have to. Splitting it into one collection for each person was the other way, and would break up a club's library because one person left.
 - The fields that its owner had added go to the new owner's type, if a thing left in it uses them.
@@ -195,6 +209,20 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Changing how you or someone else signs in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
+## Email
+
+Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
+
+- `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
+- Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
+- Each kind of link has its own token (`accounts/addresses.py`), worked out from the account as it is, so nothing is stored and using one ends it. An hour for a reset, which anyone can ask for, and three days for what someone who runs the server sends. A reset doesn't skip the second step.
+- A confirmation only works for whoever is signed in to the account it is for. Otherwise a stranger could type someone's address, and that person's click would tie it to the stranger's account.
+- An emailed invitation confirms the address it went to. The same link shown on the People page proves nothing about an address, so it has a token of another kind.
+- "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
+- The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
+- Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up
 
@@ -292,4 +320,4 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.

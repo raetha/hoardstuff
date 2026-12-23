@@ -34,7 +34,7 @@ def _pages(shelf, book):
         (reverse("item_move", args=i), "post", "owner"),
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
-        (reverse("item_delete", args=i), "post", "manager"),
+        (reverse("item_remove", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),
         (reverse("item_contents", args=i), "get", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
@@ -67,7 +67,9 @@ def test_each_role_reaches_only_its_pages(client, people, shelf, book, role):
 def test_no_address_is_left_out_of_these_checks(shelf, book):
     checked = {resolve(url).url_name for url, *_ in _pages(shelf, book)}
     about_one = {path.name for path in urlpatterns if str(path.pattern).startswith(("collections/<", "items/<"))}
-    assert about_one == checked
+    # These are about what was removed: test_removing.py tries them for each kind of person.
+    removed = {"item_put_back", "item_delete", "collection_put_back", "collection_erase"}
+    assert about_one == checked | removed
 
 
 def test_running_the_server_does_not_open_other_peoples_collections(client, people, shelf, book):

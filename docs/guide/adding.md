@@ -53,7 +53,7 @@ One box with several films, albums, books or games is one thing on your shelf, w
 
 Each of them has its own page, with your rating and how far you are, and can stand on your [lists](lists.md). Search, series and editions find it by itself, and say which box it is in. The shelf, the covers and the list show just the box.
 
-Whose it is, where it is and how many you have go for the whole box. **Take it out of the box** makes something a thing of its own again. When you delete a box, what is in it goes too, unless you tick **Keep what is in it**.
+Whose it is, where it is and how many you have go for the whole box. **Take it out of the box** makes something a thing of its own again. When you [remove](removing.md) a box, what is in it goes too, unless you tick **Keep what is in it**.
 
 A box with all the seasons of one series needs none of this: tick its seasons instead.
 
