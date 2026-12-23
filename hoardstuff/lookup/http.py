@@ -45,7 +45,7 @@ def _ask(name: str, asked: str, headers: dict, last: bool) -> bytes | None:
             if answer.status_code == 503 and not last:
                 return None
             if answer.status_code in (401, 403):
-                raise SourceError(f"{name} refused the request. Check its key in Settings.")
+                raise SourceError(f"{name} refused the request. Check its key.")
             if answer.status_code == 429:
                 raise SourceError(f"{name} has had too many requests for now. Try again later.")
             if answer.status_code != 200:

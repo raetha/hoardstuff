@@ -20,7 +20,7 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import enrich, find, sources  # noqa: E402
+from hoardstuff.lookup import ASKED_AGAIN, again, enrich, find, sources  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
@@ -54,13 +54,18 @@ def problem(ask, words, title, details, cover) -> str:
         return f"unexpected title {first.title!r}"
     if missing := [key for key in details if not (first.data.get(key) or getattr(first, key, ""))]:
         return f"missing {', '.join(missing)}"
-    if cover or first.cover_url:
+    if first.pictures:
+        address, picture = covers.fetch(first.pictures) or ("", None)
+        print(f"  cover: {picture.size} from {address}" if picture else "  no cover")
+        if cover and not picture:
+            return "the cover didn't load"
+    if first.source in ASKED_AGAIN:
         try:
-            print("  cover:", covers.read(covers.download(first.cover_url)).size)
-        except (covers.BadPicture, OSError) as error:
-            print(f"  no cover: {error}")
-            if cover:
-                return "the cover didn't load"
+            now = again(first.source, first.source_id, words[-1])
+        except SourceError as error:
+            return f"asked again: {error}"
+        if not now or title not in now.title.lower():
+            return f"asked again for {first.source_id}, it gave {now}"
     return ""
 
 

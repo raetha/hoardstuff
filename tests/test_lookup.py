@@ -48,7 +48,9 @@ TMDB_SEARCH = {"results": [
      "poster_path": "/heat.jpg"},
 ]}  # fmt: skip
 TMDB_MOVIE = {
-    "id": 949, "runtime": 170, "genres": [{"id": 80, "name": "Crime"}], "production_companies": [{"name": "Regency"}],
+    "id": 949, "title": "Heat", "release_date": "1995-12-15", "poster_path": "/heat.jpg",
+    "belongs_to_collection": {"id": 1, "name": "Heat Collection"}, "runtime": 170,
+    "genres": [{"id": 80, "name": "Crime"}], "production_companies": [{"name": "Regency"}],
     "credits": {"cast": [{"name": "Al Pacino"}, {"name": "Robert De Niro"}],
                 "crew": [{"job": "Director", "name": "Michael Mann"}, {"job": "Editor", "name": "Someone"}]},
 }  # fmt: skip
@@ -262,6 +264,66 @@ def test_checking_first_fills_the_form(client, people, shelf, web):
     client.post(url, {"candidate": signed, "save": "1", "title": "Dune!", "copies": "1", "data_pages": "5"})
     item = shelf.items.get()
     assert (item.title, item.source, item.data) == ("Dune!", "openlibrary", {"pages": 5})
+
+
+def test_an_edition_says_more_than_its_search_result(web):
+    web.answers |= {
+        "openlibrary.org/api/books": OPEN_LIBRARY,
+        "openlibrary.org/books/OL1M.json": {
+            "physical_format": "Mass Market Paperback", "edition_name": "40th anniversary", "series": ["Dune ; bk. 1"],
+            "languages": [{"key": "/languages/eng"}], "works": [{"key": "/works/OL2W"}],
+        },
+        "openlibrary.org/works/OL2W.json": {"description": {"type": "/type/text", "value": "Sand."}},
+    }  # fmt: skip
+    found = lookup.enrich(lookup.find("books", ISBN).candidates[0])
+    assert (found.series, found.series_number, found.data["edition"]) == ("Dune", "1", "40th anniversary")
+    assert (found.data["format"], found.data["language"], found.data["summary"]) == ("Paperback", "English", "Sand.")
+    assert found.pictures[:2] == [
+        "https://covers.example/L.jpg",
+        f"https://covers.openlibrary.org/b/isbn/{ISBN}-L.jpg?default=false",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Discworld ; 8", ("Discworld", "8")), ("Discworld (Book 8)", ("Discworld", "8")),
+        ("Discworld, #8.5", ("Discworld", "8.5")), ("Discworld vol. 8", ("Discworld", "8")),
+        ("Penguin 60s", ("Penguin 60s", "")), ("Area 51", ("Area 51", "")), ("", ("", "")),
+    ],
+)  # fmt: skip
+def test_series_statements(text, expected):
+    assert lookup.sources._series(text) == expected
+
+
+def test_each_source_can_be_asked_again(web):
+    siteconfig.save("tmdb_key", "k")
+    siteconfig.save("bgg_token", "t")
+    volume = {"id": "g1", "volumeInfo": {
+        "title": "Dune", "description": "<p>Sand &amp; worms</p>", "language": "en",
+        "imageLinks": {"thumbnail": "http://b.example/t", "large": "http://b.example/l"},
+    }}  # fmt: skip
+    web.answers |= {
+        "openlibrary.org/api/books": {"OLID:OL1M": OPEN_LIBRARY[f"ISBN:{ISBN}"]},
+        "books/v1/volumes/g1": volume,
+        "ws/2/release/b84": MUSICBRAINZ_ONE,
+        "api.themoviedb.org/3/movie/949": TMDB_MOVIE,
+        "xmlapi2/thing": BGG_THING,
+        "action=wbgetentities": {"entities": {"Q17271": WIKIDATA_GAME}},
+    }
+    assert lookup.again("openlibrary", "OL1M", "books").title == "Dune"
+    book = lookup.again("googlebooks", "g1", "books")
+    assert (book.data["summary"], book.pictures) == ("Sand & worms", ["https://b.example/l", "https://b.example/t"])
+    assert "Hunter" in lookup.again("musicbrainz", MUSICBRAINZ_ONE["id"], "music").data["tracks"]
+    film = lookup.again("tmdb", "movie/949", "screen")
+    assert (film.title, film.maker, film.series) == ("Heat", "Michael Mann", "Heat")
+    assert film.pictures[0].endswith("/original/heat.jpg")
+    assert lookup.again("bgg", "13", "boardgames").title == "CATAN"
+    assert lookup.again("wikidata", "Q17271", "boardgames").title == "Catan"
+    assert "upcitemdb" not in lookup.ASKED_AGAIN
+    web.answers.clear()
+    lookup.http.cache.clear()
+    assert lookup.again("musicbrainz", "gone", "music") is None
 
 
 def test_a_made_up_result_is_refused(client, people, shelf):

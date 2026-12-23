@@ -1,3 +1,4 @@
+import re
 import secrets
 from datetime import timedelta
 
@@ -18,7 +19,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, covers, identifiers, looks
+from . import collecting, covers, details, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 
@@ -269,10 +270,7 @@ def collection_delete(request, pk):
     if request.POST.get("confirm", "").strip() != shelf.name:
         messages.error(request, "Type the collection's name to delete it.")
         return redirect("collection_settings", pk)
-    pictures = list(shelf.items.exclude(cover="").values_list("cover", flat=True))
     shelf.delete()
-    for name in pictures:
-        covers.remove(name)
     messages.success(request, f"{shelf.name} deleted.")
     return redirect("home")
 
@@ -339,13 +337,10 @@ def _candidate(request) -> lookup.Candidate:
         raise Http404("This result is too old. Search again.") from exc
 
 
-def _fill(item: Item, found: lookup.Candidate) -> None:
-    # Only the type's own fields. The ones people added are theirs to fill in.
-    allowed = {field["key"] for field in item.collection.type.fields}
-    item.title, item.maker = found.title[:300], found.maker[:300]
-    item.year, item.identifier = found.year, found.identifier
-    item.data = {key: value for key, value in found.data.items() if key in allowed and value not in (None, "")}
-    item.source, item.source_id, item.source_url = found.source, found.source_id, found.source_url
+def _add_cover(item: Item, found: lookup.Candidate) -> None:
+    if fetched := covers.fetch(found.pictures):
+        covers.take(item, found.pictures, fetched)
+        item.save()
 
 
 @require_POST
@@ -353,10 +348,9 @@ def item_quick_add(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     found = _candidate(request)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
-    _fill(item, found)
-    if found.cover_url:
-        covers.attach_from(item, found.cover_url)
+    details.take(item, found)
     item.save()
+    _add_cover(item, found)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": item})
     messages.success(request, f"{item.title} added.")
@@ -370,17 +364,21 @@ def item_new(request, pk):
     found = None
     if request.POST.get("candidate"):
         found = _candidate(request)
-        _fill(item, found)
+        details.take(item, found)
     saving = request.method == "POST" and "save" in request.POST
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         item.title = request.GET.get("title", "")[:300]
     owners = _owners(shelf, request.user)
+    before = details.snapshot(item)
     form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf, owners=owners)
     if saving and form.is_valid():
-        if found and found.cover_url and not form.cleaned_data["cover_file"]:
-            covers.attach_from(item, found.cover_url)
-        form.save()
+        details.save(item, before, by=request.user)
+        if found:
+            _add_cover(item, found)
+        if form.cleaned_data["cover_file"]:
+            covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
+            item.save()
         if "another" in request.POST:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
         messages.success(request, f"{item.title} added.")
@@ -438,12 +436,14 @@ def item_edit(request, pk):
     owners = _owners(thing.collection, request.user)
     if thing.belongs_to not in owners:
         owners = []
+    before = details.snapshot(thing)
     form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection, owners=owners)
     if request.method == "POST" and form.is_valid():
-        if "cover_clear" in request.POST and not form.cleaned_data["cover_file"]:
-            covers.remove(thing.cover)
-            thing.cover = thing.cover_color = ""
-        form.save()
+        if form.cleaned_data["cover_file"]:
+            covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
+        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
+            covers.drop(thing, shown)
+        details.save(thing, before, by=request.user)
         messages.success(request, "Saved.")
         return redirect("item", pk)
     return render(request, "item_form.html", {"form": form, "shelf": thing.collection, "item": thing})
@@ -453,7 +453,6 @@ def item_edit(request, pk):
 def item_delete(request, pk):
     thing = _open_to_change(request.user, pk)
     thing.delete()
-    covers.remove(thing.cover)
     messages.success(request, f"{thing.title} removed.")
     return redirect("collection", thing.collection_id)
 
@@ -463,11 +462,13 @@ def item_cover(request, pk, name):
 
 
 def _cover(thing, name):
-    small = name.endswith("-s.jpg")
-    if not thing.cover or name.replace("-s.jpg", ".jpg") != thing.cover:
+    stem, size = re.fullmatch(r"(\w*)(-[sm])?\.jpg", name).groups() if name.endswith(".jpg") else ("", "")
+    whole = f"{stem}.jpg"
+    # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
+    if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
     try:
-        picture = default_storage.open(covers.path(thing.cover, "-s" if small else ""))
+        picture = default_storage.open(covers.path(whole, size or ""))
     except FileNotFoundError as exc:
         raise Http404 from exc
     # A new picture gets a new name, so a browser can keep this one.

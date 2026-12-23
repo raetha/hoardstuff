@@ -1,0 +1,229 @@
+"""Every detail of a thing under one name, and whose word it is.
+
+A detail's path is a column ("title") or a value the collection's fields add ("data.pages"). Forms,
+history, import and export all use the list fields_of() gives.
+
+An item's columns and data hold what is shown. Beside them, `synced` holds what its source last said, and
+`edited` names the paths where someone's own value stands instead. A refresh changes the first and never
+the second, and going back copies the source's value over."""
+
+import re
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+from django.db import transaction
+from django.utils import timezone
+
+from . import identifiers
+
+LONGEST_TEXT = 500
+
+
+@dataclass(frozen=True)
+class Field:
+    path: str
+    label: str
+    kind: str  # text, long, number, choice, date, list, money, tick or person
+    part: str  # "thing" and "details" describe it, "own" was added by the collection's owner, "copy" is about yours
+    options: tuple = ()
+    unit: str = ""
+
+    @property
+    def key(self) -> str:
+        return self.path.removeprefix("data.")
+
+    @property
+    def described(self) -> bool:
+        """Whether it says what the thing is. These have a history; what is noted about a copy doesn't."""
+        return self.part != "copy"
+
+
+def _thing(kind) -> list[Field]:
+    return [
+        Field("title", "Title", "text", "thing"),
+        Field("maker", kind.maker_label or "Made by", "text", "thing"),
+        Field("year", "Year", "number", "thing"),
+        Field("identifier", "Barcode or number", "text", "thing"),
+        Field("series", "Series", "text", "thing"),
+        Field("series_number", "Number in series", "text", "thing"),
+    ]
+
+
+def _copy(kind) -> list[Field]:
+    from .models import Item
+
+    signed = [Field("signed", "Signed", "tick", "copy"), Field("signed_by", "Signed by", "text", "copy")]
+    return [
+        Field("owner", "Whose it is", "person", "copy"),
+        Field("location", "Where it is", "text", "copy"),
+        Field("condition", "Condition", "choice", "copy", tuple(Item.Condition.values)),
+        Field("copies", "Copies", "number", "copy"),
+        *(signed if kind.signable else []),
+        Field("acquired_on", "Got it on", "date", "copy"),
+        Field("store", "Bought from", "text", "copy"),
+        Field("price", "Paid", "money", "copy"),
+        Field("notes", "Notes", "long", "copy"),
+    ]
+
+
+def fields_of(collection) -> list[Field]:
+    """Every detail a thing in this collection can have, in the order to show them."""
+    theirs = {spec["key"] for spec in collection.type.fields}
+    details = [
+        Field(
+            f"data.{spec['key']}", spec["label"], spec["kind"], "details" if spec["key"] in theirs else "own",
+            tuple(spec.get("options", ())), spec.get("unit", ""),
+        )
+        for spec in collection.fields
+    ]  # fmt: skip
+    return [*_thing(collection.type), *details, *_copy(collection.type)]
+
+
+# ---- values
+
+
+def read(item, path: str):
+    """The value, or None when there is none."""
+    value = item.data.get(path[5:]) if path.startswith("data.") else getattr(item, path)
+    return None if value in ("", []) else value
+
+
+def write(item, path: str, value) -> None:
+    if path.startswith("data."):
+        item.data = {key: old for key, old in item.data.items() if key != path[5:]}
+        if value not in (None, "", []):
+            item.data[path[5:]] = value
+    elif value is None and not item._meta.get_field(path).null:
+        setattr(item, path, item._meta.get_field(path).get_default())
+    else:
+        setattr(item, path, value)
+
+
+def split(text: str) -> list[str]:
+    """The values in a text with commas between them. "King, Jr." stays one."""
+    parts = re.split(r"\s*[,;\n](?!\s*(?:Jr|Sr|II|III|IV|PhD|MD)\b)\s*", text)
+    return list(dict.fromkeys(part.strip() for part in parts if part.strip()))
+
+
+def tidy(field: Field, value):
+    """The value in the form it is kept in, or None when the field can't hold it."""
+    if value in (None, "", []):
+        return None
+    match field.kind:
+        case "number":
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                return None
+            return int(number) if number.is_integer() else number
+        case "choice":
+            return value if value in field.options else None
+        case "list":
+            values = split(value) if isinstance(value, str) else [str(v).strip() for v in value]
+            return list(dict.fromkeys(v for v in values if v)) or None
+        case "long":
+            return str(value).replace("\r\n", "\n").strip() or None
+    text = str(value).strip()
+    if field.path == "identifier":
+        return identifiers.tidy(text)[:60] or None
+    longest = {"title": 300, "maker": 300, "series": 200, "series_number": 20}.get(field.path, LONGEST_TEXT)
+    return text[:longest].strip() or None
+
+
+# ---- what a source says
+
+
+def said_by(item, found) -> dict:
+    """What a lookup result says, by path. Only for the type's own fields: people's added ones are theirs."""
+    said = {}
+    for field in fields_of(item.collection):
+        if field.part not in ("thing", "details"):
+            continue
+        value = tidy(field, found.data.get(field.key) if field.part == "details" else getattr(found, field.path))
+        if value is not None:
+            said[field.path] = value
+    return said
+
+
+def take(item, found) -> None:
+    """Fills a thing in from a lookup result, except where someone's own value stands.
+
+    A detail the source has stopped giving stays as it was. The caller saves the item."""
+    said = said_by(item, found)
+    if (item.source, item.source_id) != (found.source, found.source_id):
+        # Another source: what only the old one said goes with it.
+        for path in set(item.synced) - set(said) - set(item.edited) - {"cover"}:
+            write(item, path, None)
+        item.synced = {}
+    elif item.identifier:
+        # The number scanned from this very thing is surer than another one for the same work.
+        said.pop("identifier", None)
+    item.synced = {**item.synced, **said}
+    for path, value in said.items():
+        if path not in item.edited:
+            write(item, path, value)
+    item.source, item.source_id, item.source_url = found.source, found.source_id, found.source_url[:500]
+    item.checked_at = timezone.now()
+
+
+# ---- changing things, with a history
+
+
+def snapshot(item) -> dict:
+    """What describes the thing now, by path."""
+    paths = [field.path for field in fields_of(item.collection) if field.described]
+    found = {path: read(item, path) for path in [*paths, "cover"]}
+    return {path: value for path, value in found.items() if value is not None}
+
+
+def differences(before: dict, after: dict) -> dict:
+    """{path: [old, new]} for what changed."""
+    paths = [*after, *(path for path in before if path not in after)]
+    return {path: [before.get(path), after.get(path)] for path in paths if before.get(path) != after.get(path)}
+
+
+def keep_own(item, changed) -> None:
+    """Marks what someone changed as their own, unless it is what the source says anyway."""
+    edited = set(item.edited)
+    for path in set(changed) - {"cover"}:
+        if read(item, path) == item.synced.get(path):
+            edited.discard(path)
+        else:
+            edited.add(path)
+    item.edited = sorted(edited)
+
+
+def save(item, before: dict, *, by=None, source: str = "") -> None:
+    """Saves a thing that was like *before*. See changing(). Being added isn't a change."""
+    item.identifier = identifiers.tidy(item.identifier)
+    changed, existed = differences(before, snapshot(item)), item.pk is not None
+    if by:
+        keep_own(item, changed)
+    with transaction.atomic():
+        item.save()
+        if changed and existed:
+            item.changes.create(by=by, source=source, values=changed)
+
+
+@contextmanager
+def changing(item, *, by=None, source: str = ""):
+    """Saves a thing after the block, with what changed in its history.
+
+    With *by*, what changed is that person's own word. Without, it came from the *source*."""
+    before = snapshot(item)
+    with transaction.atomic():
+        yield item
+        save(item, before, by=by, source=source)
+
+
+def go_back(item, paths, *, by) -> None:
+    """Drops someone's own values for what the source says."""
+    from . import covers
+
+    with changing(item, by=by):
+        for path in set(paths) & set(item.edited) & {*item.synced, "cover"}:
+            if path == "cover":
+                covers.show_the_sources(item)
+            else:
+                write(item, path, item.synced[path])
+            item.edited = [kept for kept in item.edited if kept != path]

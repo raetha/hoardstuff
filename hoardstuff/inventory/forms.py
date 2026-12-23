@@ -4,7 +4,7 @@ from django.utils.text import slugify
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers
+from . import covers, details
 from .models import Collection, CollectionType, Item, Membership, PersonalType
 
 YEARS = {"min_value": 1, "max_value": 2999}
@@ -68,6 +68,16 @@ class ShareForm(forms.Form):
         return str(who)
 
 
+class ListField(forms.CharField):
+    """Several short values, typed with commas between them."""
+
+    def prepare_value(self, value):
+        return ", ".join(value) if isinstance(value, list) else value
+
+    def to_python(self, value):
+        return details.split(super().to_python(value))
+
+
 class ItemForm(forms.ModelForm):
     """The fields every item has, plus the ones its collection adds."""
 
@@ -78,8 +88,8 @@ class ItemForm(forms.ModelForm):
     class Meta:
         model = Item
         fields = [
-            "title", "maker", "year", "identifier",
-            "owner", "location", "condition", "copies", "acquired_on", "price", "notes",
+            "title", "maker", "year", "identifier", "series", "series_number",
+            "owner", "location", "condition", "copies", "acquired_on", "store", "price", "signed", "signed_by", "notes",
         ]  # fmt: skip
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -90,7 +100,14 @@ class ItemForm(forms.ModelForm):
         """*owners* are the people it may be given to, None for everyone. Fewer than two leaves nothing to ask."""
         super().__init__(*args, **kwargs)
         self.specs = shelf.fields
-        self.fields["maker"].label = shelf.type.maker_label or "Made by"
+        self.known = {field.path: field for field in details.fields_of(shelf)}
+        for name in [name for name in self.Meta.fields if name not in self.known]:
+            del self.fields[name]
+        for name, field in self.fields.items():
+            field.label = self.known[name].label if name in self.known else field.label
+        if "signed_by" in self.fields:
+            self.fields["signed"].label = "It's signed"
+        self.fields["price"].help_text = "For all copies together."
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
@@ -118,20 +135,21 @@ class ItemForm(forms.ModelForm):
                 )
             case "date":
                 return forms.DateField(label=label, required=False, widget=forms.DateInput(attrs={"type": "date"}))
+            case "list":
+                return ListField(label=label, required=False, max_length=2000, help_text="Commas between them.")
             case "long":
                 return forms.CharField(label=label, required=False, widget=forms.Textarea(attrs={"rows": 5}))
             case _:
                 return forms.CharField(label=label, required=False, max_length=500)
 
     def common(self):
-        return [self[name] for name in ("title", "maker", "year", "identifier")]
+        return [self[name] for name in ("title", "maker", "year", "identifier", "series", "series_number")]
 
     def specific(self):
         return [self[name] for name in self.fields if name.startswith("data_")]
 
     def mine(self):
-        names = ("owner", "location", "condition", "copies", "acquired_on", "price", "notes")
-        return [self[name] for name in names if name in self.fields]
+        return [self[path] for path, field in self.known.items() if field.part == "copy" and path in self.fields]
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]
@@ -149,23 +167,13 @@ class ItemForm(forms.ModelForm):
         # Values of fields that were removed are kept, in case the field comes back.
         data = dict(self.instance.data or {})
         for spec in self.specs:
-            value = cleaned.get(f"data_{spec['key']}")
-            if isinstance(value, float) and value.is_integer():
-                value = int(value)
-            elif hasattr(value, "isoformat"):
-                value = value.isoformat()
-            if value in (None, ""):
+            value = details.tidy(self.known[f"data.{spec['key']}"], cleaned.get(f"data_{spec['key']}"))
+            if value is None:
                 data.pop(spec["key"], None)
             else:
                 data[spec["key"]] = value
         self.instance.data = data
         return cleaned
-
-    def save(self, commit=True):
-        # Only now, so a form with a mistake in it leaves the old cover alone.
-        if picture := self.cleaned_data.get("cover_file"):
-            covers.attach(self.instance, picture)
-        return super().save(commit)
 
 
 class FieldRows:
@@ -175,6 +183,7 @@ class FieldRows:
         ("text", "Text"),
         ("number", "Number"),
         ("choice", "Pick from a list"),
+        ("list", "Several, with commas"),
         ("date", "Date"),
         ("long", "Long text"),
     ]
@@ -232,13 +241,14 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
 class TypeForm(FieldRows, forms.ModelForm):
     class Meta:
         model = CollectionType
-        fields = ["name", "noun", "maker_label", "shape", "lookup"]
+        fields = ["name", "noun", "maker_label", "shape", "lookup", "signable"]
         labels = {
             "name": "Name",
             "noun": "One of them is a…",
             "maker_label": "Who made it",
             "shape": "On the shelf",
             "lookup": "Fill details in from",
+            "signable": "People collect signed ones",
         }
         help_texts = {
             "name": "For example Lego kits.",

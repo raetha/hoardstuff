@@ -9,6 +9,8 @@
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
+| `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
+| `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the image smoke test |

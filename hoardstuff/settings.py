@@ -39,6 +39,8 @@ INSTALLED_APPS = [
     "hoardstuff.siteconfig",
     "hoardstuff.groups",
     "hoardstuff.inventory",
+    "hoardstuff.connections",
+    "hoardstuff.jobs",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -49,6 +51,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
+    "hoardstuff.connections.middleware.AskerMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

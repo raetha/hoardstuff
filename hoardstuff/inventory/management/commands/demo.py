@@ -1,12 +1,13 @@
 """Fills an empty server with two sample people and their collections, to look around in."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
+from hoardstuff.inventory import details
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 
 PASSWORD = "look-around"
@@ -66,6 +67,9 @@ Middlemarch|George Eliot|1871|880|Paperback|
 FILMS = """
 Alien|Ridley Scott|1979|117|4K Ultra HD|Science fiction
 Blade Runner|Ridley Scott|1982|117|Blu-ray|Science fiction
+Ghostbusters|Ivan Reitman|1984|105|4K Ultra HD|Comedy, Fantasy
+Ghostbusters II|Ivan Reitman|1989|108|Blu-ray|Comedy, Fantasy
+Ghostbusters: Afterlife|Jason Reitman|2021|124|Blu-ray|Comedy, Fantasy
 The Thing|John Carpenter|1982|109|Blu-ray|Horror
 Spirited Away|Hayao Miyazaki|2001|125|Blu-ray|Animation
 My Neighbor Totoro|Hayao Miyazaki|1988|86|DVD|Animation
@@ -134,6 +138,8 @@ Everdell|James A. Wilson|2018|1|4|80|13|Base game
 Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
 Hive|John Yianni|2001|2|2|20|9|Base game
 """
+# Where things were bought, and roughly what they cost there.
+STORES = [("Corner Books", 9), ("The Record Exchange", 14), ("Online", 17), ("Flea market", 3), ("Game Haven", 32)]
 KITS = """
 Saturn V|10|1969|Built
 Typewriter|18|2079|Built
@@ -212,9 +218,20 @@ class Command(BaseCommand):
     def _add(shelf, person, title, maker, year, where, **data):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker, location=where)
         item.year = int(year) if year else None
+        item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.data = {key: value for key, value in data.items() if value != ""}
+        if "genre" in data:
+            item.data["genre"] = details.split(data["genre"])
+        if item.seed % 5:
+            item.store, usual = STORES[item.seed % len(STORES)]
+            item.price = usual + item.seed % 7 + 0.5
+            item.acquired_on = date.today() - timedelta(days=item.seed % 1500)
         if title == "Dune":
             item.identifier, item.condition, item.acquired_on = "9780441013593", "worn", date(2009, 6, 14)
-            item.price, item.notes = 4, "Found at a library sale. Someone's margin notes in chapter 3."
+            item.price, item.store, item.notes = (
+                4,
+                "Library sale",
+                "Found at a library sale. Someone's margin notes in chapter 3.",
+            )
             item.data |= {"publisher": "Ace", "language": "English"}
         item.save()

@@ -22,7 +22,9 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
-- Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; only `_fill` uses `collection.type.fields`.
+- Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
+- Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
+- Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
 
