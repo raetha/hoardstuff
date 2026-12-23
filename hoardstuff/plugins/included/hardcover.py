@@ -1,0 +1,204 @@
+from datetime import date
+from decimal import Decimal
+
+from hoardstuff.plugins import (
+    Plugin,
+    Read,
+    Record,
+    ServiceError,
+    SignInNeeded,
+    Status,
+    ask,
+    book_format,
+    day,
+    filled,
+    identifier,
+    plain,
+    rating,
+)  # fmt: skip
+
+ADDRESS = "https://api.hardcover.app/v1/graphql"
+PAGE = 100
+STATUSES = {1: Status.WANTED, 2: Status.READING, 3: Status.READ, 4: Status.READING, 5: Status.STOPPED}
+NUMBERS = {Status.WANTED: 1, Status.READING: 2, Status.READ: 3, Status.STOPPED: 5}
+GROUPS = {1: "Want to read", 2: "Currently reading", 3: "Read", 4: "Paused", 5: "Did not finish"}
+
+READS = "user_book_reads(order_by: {id: asc}) { id started_at finished_at progress_pages progress_seconds }"
+LIBRARY = f"""query Library($user: Int!, $from: Int!, $limit: Int!) {{
+  user_books(where: {{user_id: {{_eq: $user}}}}, order_by: {{id: asc}}, limit: $limit, offset: $from) {{
+    id status_id rating owned owned_copies read_count review_raw private_notes
+    book {{ title release_year contributions {{ author {{ name }} }} }}
+    edition {{ isbn_13 isbn_10 pages edition_format publisher {{ name }} }}
+    {READS}
+  }}
+}}"""
+ONE = f"""query One($id: Int!) {{
+  user_books(where: {{id: {{_eq: $id}}}}, limit: 1) {{ id status_id rating {READS} }}
+}}"""
+BY_ISBN = """query ByIsbn($isbn: String!) { editions(where: {isbn_13: {_eq: $isbn}}, limit: 1) { id book_id } }"""
+BY_BOOK = """query ByBook($user: Int!, $book: Int!) {
+  user_books(where: {user_id: {_eq: $user}, book_id: {_eq: $book}}, limit: 1) { id }
+}"""
+ADD = "mutation Add($new: UserBookCreateInput!) { done: insert_user_book(object: $new) { id error } }"
+CHANGE = """mutation Change($id: Int!, $new: UserBookUpdateInput!) {
+  done: update_user_book(id: $id, object: $new) { error }
+}"""
+ADD_READ = """mutation AddRead($book: Int!, $new: DatesReadInput!) {
+  done: insert_user_book_read(user_book_id: $book, user_book_read: $new) { error }
+}"""
+CHANGE_READ = """mutation ChangeRead($id: Int!, $new: DatesReadInput!) {
+  done: update_user_book_read(id: $id, object: $new) { error }
+}"""
+
+
+class Hardcover(Plugin):
+    key, name, kinds = "hardcover", "Hardcover", ("books",)
+    about = "Keeps your books, reading dates, ratings and progress the same here and there."
+    account_help = "In your Hardcover settings, under Hardcover API, make a key that may read and write your library."
+    account_link = "https://hardcover.app/account/api"
+
+    def check(self, account):
+        found = _ask(account, "query Me { me { id username } }")["me"]
+        me = found[0] if isinstance(found, list) and found else found
+        if not me:
+            raise SignInNeeded("Hardcover doesn't say whose key this is. Make a new one there and enter it here.")
+        account.state["user"] = me["id"]
+        return me["username"]
+
+    def pull(self, account):
+        start = 0
+        while True:
+            books = _ask(account, LIBRARY, user=self._user(account), limit=PAGE, **{"from": start})["user_books"]
+            yield from (record_of(book) for book in books if book["status_id"] in STATUSES)
+            if len(books) < PAGE:
+                return
+            start += PAGE
+
+    def push(self, account, record):
+        if record.status is None:
+            return record.source_id  # Hardcover has no place for a book that isn't on a list
+        where = int(record.source_id) if record.source_id else self._place(account, record)
+        if not where:
+            return ""
+        books = _ask(account, ONE, id=where)["user_books"]
+        if not books:
+            return ""
+        there = books[0]
+        changed = {}
+        moved = STATUSES.get(there["status_id"]) != record.status
+        if moved:
+            changed["status_id"] = NUMBERS[record.status]
+        # It keeps half stars.
+        stars = float(round(record.rating * 2) / Decimal(2)) if record.rating else None
+        if stars and stars != there["rating"]:
+            changed["rating"] = stars
+        if changed:
+            _do(account, CHANGE, id=where, new=changed)
+        if moved:
+            # Moving a book to another list starts or finishes a read over there, dated today.
+            there = _ask(account, ONE, id=where)["user_books"][0]
+        self._push_reads(account, record, where, there["user_book_reads"], moved)
+        return str(where)
+
+    def _user(self, account) -> int:
+        if "user" not in account.state:
+            self.check(account)
+        return account.state["user"]
+
+    def _place(self, account, record) -> int | None:
+        """Where a book is in the library, after adding it if need be. None when Hardcover doesn't know it."""
+        isbn = identifier(record.identifier) or ""
+        editions = _ask(account, BY_ISBN, isbn=isbn)["editions"] if len(isbn) == 13 else []
+        if not editions:
+            return None
+        book, edition = editions[0]["book_id"], editions[0]["id"]
+        if there := _ask(account, BY_BOOK, user=self._user(account), book=book)["user_books"]:
+            return there[0]["id"]
+        new = {"book_id": book, "edition_id": edition, "status_id": NUMBERS[Status.WANTED]}
+        return _do(account, ADD, new=new)["id"]
+
+    def _push_reads(self, account, record, where: int, there: list[dict], moved: bool) -> None:
+        finished = [read for read in record.reads if read.finished]
+        now = next((read for read in reversed(there) if not read["finished_at"]), None)
+        if record.status == Status.READING:
+            started = next(
+                (read.started for read in reversed(record.reads) if read.started and not read.finished), None
+            )
+            new = filled(
+                progress_pages=record.pages_read,
+                progress_seconds=record.seconds_heard,
+                started_at=started and started.isoformat(),
+            )
+            if now is None:
+                _do(account, ADD_READ, book=where, new=new)
+            elif new := {key: value for key, value in new.items() if now[key] != value}:
+                _do(account, CHANGE_READ, id=now["id"], new=new)
+        elif moved and record.status == Status.READ and there:
+            # Our own last date, or none, in place of today's.
+            last = finished.pop() if finished else Read()
+            _do(account, CHANGE_READ, id=there[-1]["id"], new=_dates(last, there[-1]))
+        known = {read["finished_at"] for read in there}
+        for read in finished:
+            if read.finished.isoformat() not in known:
+                _do(account, ADD_READ, book=where, new=_dates(read, {}))
+
+
+def _dates(read: Read, there: dict) -> dict:
+    started = read.started.isoformat() if read.started else there.get("started_at")
+    end = read.finished.isoformat() if read.finished else None
+    if started and end and started > end:
+        started = None
+    return {"started_at": started, "finished_at": end}
+
+
+def _ask(account, query: str, **variables) -> dict:
+    # What Hardcover shows people to copy starts with "Bearer" already.
+    secret = account.secret.strip().removeprefix("Bearer ").strip()
+    headers = {"Authorization": f"Bearer {secret}"}
+    answer = ask("Hardcover", ADDRESS, json={"query": query, "variables": variables}, headers=headers)
+    if not isinstance(answer, dict) or answer.get("errors") or not isinstance(answer.get("data"), dict):
+        errors = answer.get("errors") if isinstance(answer, dict) else None
+        said = errors[0].get("message", "") if isinstance(errors, list) and errors else ""
+        raise ServiceError(f"Hardcover couldn't do that{f': {said[:200]}' if said else '.'}")
+    return answer["data"]
+
+
+def _do(account, mutation: str, **variables) -> dict:
+    done = _ask(account, mutation, **variables)["done"] or {}
+    if done.get("error"):
+        raise ServiceError(f"Hardcover couldn't do that: {str(done['error'])[:200]}")
+    return done
+
+
+def record_of(there: dict) -> Record:
+    book, edition = there["book"], there["edition"] or {}
+    reads = [Read(_day(read["started_at"]), _day(read["finished_at"])) for read in there["user_book_reads"]]
+    now = next((read for read in reversed(there["user_book_reads"]) if not read["finished_at"]), {})
+    reading = there["status_id"] in (2, 4)
+    return Record(
+        title=book["title"],
+        maker=", ".join(dict.fromkeys(part["author"]["name"] for part in book["contributions"] if part["author"])),
+        year=book["release_year"],
+        identifier=identifier(edition.get("isbn_13") or edition.get("isbn_10") or "") or "",
+        data=filled(
+            format=book_format(edition.get("edition_format") or ""),
+            pages=edition.get("pages"),
+            publisher=(edition.get("publisher") or {}).get("name"),
+        ),
+        group=GROUPS[there["status_id"]],
+        owned=True if there["owned"] else None,
+        copies=there["owned_copies"] or 1,
+        notes=there["private_notes"] or "",
+        status=STATUSES[there["status_id"]],
+        reads=[read for read in reads if read.started or read.finished],
+        read_count=there["read_count"] or 0,
+        pages_read=now.get("progress_pages") if reading else None,
+        seconds_heard=now.get("progress_seconds") if reading else None,
+        rating=rating(str(there["rating"] or 0)),
+        review=plain(there["review_raw"] or ""),
+        source_id=str(there["id"]),
+    )
+
+
+def _day(value: str | None) -> date | None:
+    return day(value or "")

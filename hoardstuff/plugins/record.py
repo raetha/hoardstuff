@@ -25,7 +25,7 @@ class Record:
     """One thing in a file. data uses the field keys of the built-in type it is for."""
 
     title: str
-    line: int  # where it is in the file, for telling people about it
+    line: int = 0  # where it is in the file, for telling people about it
     maker: str = ""
     year: int | None = None
     identifier: str = ""
@@ -50,6 +50,8 @@ class Record:
     status: Status | None = None
     reads: list[Read] = field(default_factory=list)
     read_count: int = 0
+    pages_read: int | None = None  # how far they are now
+    seconds_heard: int | None = None  # the same, for an audiobook
     rating: Decimal | None = None  # out of 5
     review: str = ""
 
@@ -58,7 +60,7 @@ class Record:
 
 @dataclass
 class Result:
-    source: str  # goodreads, storygraph, dvd-profiler, discogs, bgg or spreadsheet
+    source: str  # the key of the plugin that read it, or spreadsheet
     records: list[Record] = field(default_factory=list)
     skipped: list[int] = field(default_factory=list)  # lines without a title
     columns: dict[str, str] = field(default_factory=dict)  # what a spreadsheet's columns were taken for

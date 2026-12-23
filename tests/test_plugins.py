@@ -1,0 +1,274 @@
+"""Hardcover's answers here follow its documentation. It has not been asked for real."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from django.conf import settings
+
+from hoardstuff import plugins
+from hoardstuff.importing import read
+from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
+from hoardstuff.plugins.included import hardcover
+from hoardstuff.plugins.loading import Found, find, loaded
+
+WORKING = """
+from hoardstuff.plugins import Plugin, Record, read_rows
+
+class Shelfie(Plugin):
+    key, name, kinds = "shelfie", "Shelfie", ("books",)
+
+    def recognises(self, file):
+        return file.has("Shelfie title")
+
+    def read_file(self, file):
+        return read_rows(self.key, file, lambda row, line: Record(title=row["Shelfie title"], line=line))
+"""
+
+
+def test_included_plugins(tmp_path):
+    found = find(tmp_path / "missing")
+    assert found.problems == {}
+    reading = {key for key, plugin in found.plugins.items() if plugin.reads_files}
+    assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg"}
+    assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {"hardcover"}
+    for plugin in found.plugins.values():
+        assert plugin.about and plugin.kinds
+        assert plugin.file_help or not plugin.reads_files
+        assert plugin.account_help or not plugin.pulls
+
+
+def test_the_servers_own_plugins(tmp_path):
+    (tmp_path / "shelfie.py").write_text(WORKING)
+    (tmp_path / "folder").mkdir()
+    (tmp_path / "folder" / "helper.py").write_text("KEY = 'boxed'")
+    (tmp_path / "folder" / "__init__.py").write_text(
+        "from hoardstuff.plugins import Plugin\nfrom .helper import KEY\n"
+        "class Boxed(Plugin):\n    key, name = KEY, 'B'\n"
+    )
+    (tmp_path / "broken.py").write_text("import nothing_like_this")
+    (tmp_path / "empty.py").write_text("")
+    (tmp_path / "newer.py").write_text(
+        WORKING.replace("key, name", "api = 2\n    key, name").replace("shelfie", "newer")
+    )
+    (tmp_path / "again.py").write_text(WORKING.replace('"shelfie"', '"goodreads"'))
+    (tmp_path / "badkey.py").write_text(WORKING.replace('"shelfie"', '"Bad key"'))
+    (tmp_path / "notes.txt").write_text("not a plugin")
+    (tmp_path / "_draft.py").write_text("1 / 0")
+    found = find(tmp_path)
+    assert {"shelfie", "boxed", "goodreads"} <= set(found.plugins)
+    assert set(found.problems) == {"broken.py", "empty.py", "newer.py", "again.py", "badkey.py"}
+    assert type(found.plugins["goodreads"]).__module__.startswith("hoardstuff.")
+
+
+@pytest.fixture
+def shelfie(tmp_path, monkeypatch):
+    def install(code):
+        (tmp_path / "shelfie.py").write_text(code)
+        found = find(tmp_path)
+        monkeypatch.setattr("hoardstuff.importing.loaded", lambda: Found({"shelfie": found.plugins["shelfie"]}))
+
+    return install
+
+
+def test_a_file_goes_to_the_plugin_that_knows_it(shelfie):
+    shelfie(WORKING)
+    result = read(b"Shelfie title\nDune\n", "books")
+    assert (result.source, result.records) == ("shelfie", [Record(title="Dune", line=2)])
+
+
+def test_a_plugin_that_fails_says_so(shelfie):
+    shelfie(WORKING.replace('row["Shelfie title"]', 'row["Oops"]'))
+    with pytest.raises(plugins.BadFile, match="Shelfie plugin"):
+        read(b"Shelfie title\nDune\n", "books")
+
+
+def test_what_is_offered_to_plugins_exists():
+    assert [name for name in plugins.__all__ if not hasattr(plugins, name)] == []
+
+
+# ---- talking to a service
+
+
+class Answer:
+    def __init__(self, status=200, body=b"{}", headers=None):
+        self.status_code, self.body, self.headers, self.raw = status, body, headers or {}, self
+
+    def read(self, limit, decode_content):
+        return self.body[:limit]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        (Answer(401), SignInNeeded),
+        (Answer(429, headers={"Retry-After": "90"}), Busy),
+        (Answer(302), ServiceError),
+        (Answer(body=b"<html>"), ServiceError),
+        (web.requests.ConnectionError("secret in here"), ServiceError),
+    ],
+)
+def test_services_that_do_not_answer(monkeypatch, db, answer, problem):
+    def request(method, url, **sent):
+        assert sent["allow_redirects"] is False
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(web.requests, "request", request)
+    with pytest.raises(problem) as caught:
+        web.ask("Shelfie", "https://shelfie.example/", headers={"Authorization": "x"})
+    assert "secret" not in str(caught.value)
+    if problem is Busy:
+        assert caught.value.wait == 90
+
+
+def test_only_https():
+    with pytest.raises(ValueError, match="https"):
+        web.ask("Shelfie", "http://shelfie.example/")
+
+
+# ---- Hardcover
+
+
+def on_hardcover(**more):
+    return {
+        "id": 7, "status_id": 2, "rating": 4.5, "owned": True, "owned_copies": 1, "read_count": 1, "review_raw": None,
+        "private_notes": None,
+        "book": {"title": "Dune", "release_year": 1965, "contributions": [{"author": {"name": "Frank Herbert"}}]},
+        "edition": {
+            "isbn_13": "9780441013593", "isbn_10": None, "pages": 658, "edition_format": "Paperback",
+            "publisher": {"name": "Ace"},
+        },
+        "user_book_reads": [
+            {"id": 1, "started_at": "2020-05-01", "finished_at": "2020-05-05", "progress_pages": 658,
+             "progress_seconds": None},
+            {"id": 2, "started_at": "2026-12-01", "finished_at": None, "progress_pages": 120, "progress_seconds": None},
+        ],
+        **more,
+    }  # fmt: skip
+
+
+@pytest.fixture
+def service(monkeypatch):
+    """A Hardcover with one book in it, which remembers what it was told to do."""
+
+    class Service:
+        book = on_hardcover()
+        editions = [{"id": 70, "book_id": 700}]
+        told = []
+        error = None
+
+        def ask(self, name, url, *, json, headers):
+            assert (url, headers) == (hardcover.ADDRESS, {"Authorization": "Bearer abc"})
+            operation, given = json["query"].split()[1].partition("(")[0], json["variables"]
+            books = [self.book] if self.book else []
+            match operation:
+                case "Me":
+                    data = {"me": [{"id": 3, "username": "sam"}]}
+                case "Library":
+                    data = {"user_books": books if given["from"] == 0 else []}
+                case "One" | "ByBook":
+                    data = {"user_books": books}
+                case "ByIsbn":
+                    data = {"editions": self.editions}
+                case _:
+                    self.told.append((operation, given))
+                    data = {"done": {"id": 7, "error": self.error}}
+                    if operation == "Add":
+                        self.book = on_hardcover(status_id=1, user_book_reads=[], rating=None)
+                    if operation == "Change" and given["new"].get("status_id") == 3:
+                        reads = [{**self.book["user_book_reads"][-1], "finished_at": "2026-12-23"}]
+                        self.book = {**self.book, "status_id": 3, "user_book_reads": reads}
+            return {"data": data}
+
+    fake = Service()
+    fake.told = []
+    monkeypatch.setattr(hardcover, "ask", fake.ask)
+    return fake
+
+
+@pytest.fixture
+def plugin():
+    return loaded().plugins["hardcover"]
+
+
+@pytest.fixture
+def account():
+    return Account("Bearer abc")
+
+
+def test_hardcover_pull(service, plugin, account):
+    assert plugin.check(account) == "sam"
+    [dune] = plugin.pull(account)
+    assert (dune.title, dune.maker, dune.year, dune.identifier) == ("Dune", "Frank Herbert", 1965, "9780441013593")
+    assert dune.data == {"format": "Paperback", "pages": 658, "publisher": "Ace"}
+    assert (dune.status, dune.pages_read, dune.rating, dune.owned) == (Status.READING, 120, Decimal("4.50"), True)
+    assert dune.reads == [Read(date(2020, 5, 1), date(2020, 5, 5)), Read(date(2026, 12, 1), None)]
+    assert dune.source_id == "7"
+
+
+def test_what_came_from_hardcover_goes_back_without_a_change(service, plugin, account):
+    [dune] = plugin.pull(account)
+    assert plugin.push(account, dune) == "7"
+    assert service.told == []
+
+
+def test_hardcover_progress(service, plugin, account):
+    [dune] = plugin.pull(account)
+    dune.pages_read = 200
+    plugin.push(account, dune)
+    assert service.told == [("ChangeRead", {"id": 2, "new": {"progress_pages": 200}})]
+
+
+@pytest.mark.parametrize(("finished", "sent"), [(date(2026, 12, 20), "2026-12-20"), (None, None)])
+def test_finishing_a_book_keeps_our_date(service, plugin, account, finished, sent):
+    [dune] = plugin.pull(account)
+    dune.status, dune.reads = Status.READ, [Read(date(2026, 12, 1), finished)]
+    plugin.push(account, dune)
+    assert service.told == [
+        ("Change", {"id": 7, "new": {"status_id": 3}}),
+        ("ChangeRead", {"id": 2, "new": {"started_at": "2026-12-01", "finished_at": sent}}),
+    ]
+
+
+def test_a_book_that_is_new_to_hardcover(service, plugin, account):
+    service.book = None
+    new = Record(title="Dune", identifier="9780441013593", status=Status.WANTED, rating=Decimal("4.25"))
+    assert plugin.push(account, new) == "7"
+    assert service.told == [
+        ("Add", {"new": {"book_id": 700, "edition_id": 70, "status_id": 1}}),
+        ("Change", {"id": 7, "new": {"rating": 4.0}}),
+    ]
+
+
+def test_books_hardcover_can_not_take(service, plugin, account):
+    service.editions = []
+    assert plugin.push(account, Record(title="Zine", identifier="9780441013593", status=Status.READ)) == ""
+    assert plugin.push(account, Record(title="Zine", status=Status.READ)) == ""
+    assert plugin.push(account, Record(title="Zine")) == ""
+    assert service.told == []
+
+
+def test_hardcover_says_no(service, plugin, account, monkeypatch):
+    [dune] = plugin.pull(account)
+    dune.pages_read, service.error = 200, "not yours"
+    with pytest.raises(ServiceError, match="not yours"):
+        plugin.push(account, dune)
+    monkeypatch.setattr(hardcover, "ask", lambda *args, **more: {"errors": [{"message": "field not found"}]})
+    with pytest.raises(ServiceError, match="field not found"):
+        plugin.check(account)
+
+
+def test_the_guides_example(shelfie):
+    guide = (settings.BASE_DIR / "docs" / "plugins.md").read_text()
+    shelfie(guide.split("## Reading a file")[1].split("```python\n")[1].split("```")[0])
+    content = b"Shelfie ID,Book,Writer,ISBN,Pages,Bought,Paid\n9,Dune,Frank Herbert,0441013597,658,2024-01-02,$9.99\n"
+    [dune] = read(content, "books").records
+    assert (dune.identifier, dune.data, dune.price) == ("9780441013593", {"pages": 658}, Decimal("9.99"))

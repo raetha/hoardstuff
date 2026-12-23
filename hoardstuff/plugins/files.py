@@ -1,4 +1,4 @@
-"""Opening files people upload, and reading the values in them."""
+"""The files people upload, and reading the values in them."""
 
 import csv
 import html
@@ -7,9 +7,13 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from functools import cached_property
+from xml.etree import ElementTree
 
 LONGEST_VALUE = 2_000_000  # Python's own limit of 131,072 is shorter than some book reviews
 TAGS = re.compile(r"</?(?:a|b|blockquote|div|em|i|li|ol|p|s|span|strong|u|ul)(?:\s[^<>]*)?>", re.IGNORECASE)
+
+DAMAGED = "This XML file is damaged. Try exporting it again."
 
 
 class BadFile(Exception):
@@ -20,6 +24,55 @@ class BadFile(Exception):
 class Table:
     headings: list[str]
     rows: list[tuple[int, dict[str, str]]]  # each with its line in the file
+
+
+class File:
+    """An uploaded file. Whether it is a table or XML shows from what is in it, not from its name."""
+
+    def __init__(self, content: bytes):
+        self.content = content
+
+    @cached_property
+    def root(self) -> str:
+        """The name of the outermost element, or nothing when this isn't XML."""
+        start = self.content.lstrip(b"\xef\xbb\xbf \t\r\n")[:4]
+        if not start.startswith(b"<") and start not in (b"\xff\xfe<\0", b"\xfe\xff\0<"):
+            return ""
+        try:
+            return next(self._parsed())[1].tag
+        except (ElementTree.ParseError, LookupError, ValueError) as exc:
+            raise BadFile(DAMAGED) from exc
+
+    @cached_property
+    def table(self) -> Table:
+        """The rows of a CSV or tab-separated file. Raises BadFile when it isn't one."""
+        return open_table(self.content)
+
+    def has(self, *headings: str) -> bool:
+        """Whether this is a table with all of these headings."""
+        return not self.root and set(headings) <= set(self.table.headings)
+
+    def elements(self, tag: str):
+        """Each *tag* right below the outermost element, or that one itself. An element is emptied once the
+        next is asked for, since a big collection's file is far bigger than what is kept of it.
+
+        Python's parser never fetches what a file refers to, and stops at text that grows out of proportion."""
+        depth = 0
+        wanted = 0 if self.root == tag else 1
+        try:
+            for event, element in self._parsed():
+                if event == "start":
+                    depth += 1
+                    continue
+                depth -= 1
+                if depth == wanted and element.tag == tag:
+                    yield element
+                    element.clear()
+        except (ElementTree.ParseError, LookupError, ValueError) as exc:
+            raise BadFile(DAMAGED) from exc
+
+    def _parsed(self):
+        return ElementTree.iterparse(io.BytesIO(self.content), events=("start", "end"))
 
 
 def decode(content: bytes) -> str:
@@ -72,6 +125,14 @@ def plain(value: str) -> str:
     value = re.sub(r"<br\s*/?>|</p>", "\n", value, flags=re.IGNORECASE)
     value = TAGS.sub("", value)
     return re.sub(r"\n{3,}", "\n\n", html.unescape(value)).strip()
+
+
+def filled(**data) -> dict:
+    return {key: value for key, value in data.items() if value not in (None, "", [])}
+
+
+def listed(value: str) -> list[str]:
+    return [part.strip() for part in value.split(",") if part.strip()]
 
 
 def whole(value: str) -> int | None:

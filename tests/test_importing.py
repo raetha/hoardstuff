@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from hoardstuff.importing import BadFile, Read, Status, read
+from hoardstuff.importing import read
+from hoardstuff.plugins import BadFile, Read, Status
 
 GOODREADS = """\
 Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Binding,\
@@ -47,7 +48,7 @@ def test_goodreads():
     ],
 )
 def test_goodreads_series(title, expected):
-    from hoardstuff.importing.trackers import split_series
+    from hoardstuff.plugins.included.goodreads import split_series
 
     assert split_series(title) == expected
 
@@ -129,7 +130,7 @@ def test_dvd_profiler():
     assert (result.source, result.skipped) == ("dvd-profiler", [3])
     assert (amelie.title, amelie.maker, amelie.year) == ("Amélie", "Jean-Pierre Jeunet", 2001)
     assert amelie.data == {
-        "format": "Blu-ray", "runtime": 122, "cast": "Audrey Tautou", "genre": "Comedy, Romance", "studio": "UGC",
+        "format": "Blu-ray", "runtime": 122, "cast": ["Audrey Tautou"], "genre": ["Comedy", "Romance"], "studio": "UGC",
         "certificate": "R", "region": "1", "discs": 2, "summary": "Sweet.",
     }  # fmt: skip
     assert (amelie.price, amelie.currency, amelie.store) == (Decimal("9.99"), "USD", "Best Buy")
