@@ -18,8 +18,9 @@ from django.core.mail.backends.smtp import EmailBackend
 from django.db import connection
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import translation
 
-from hoardstuff import https, siteconfig
+from hoardstuff import https, languages, siteconfig
 
 log = logging.getLogger(__name__)
 
@@ -96,15 +97,19 @@ def _reason(error: Exception, current: dict[str, str]) -> str:
     return "The mail server couldn't be used. The container's log says more."
 
 
-def send(to: str, template: str, **about) -> None:
+def send(to: str, template: str, language: str = "", **about) -> None:
     """Sends one email now, or raises Unsent. While someone waits for a page, only do this if they need to
-    know whether it worked."""
+    know whether it worked.
+
+    It is in the language of the *person* it is about, unless another is given: whoever causes an email may speak
+    another one, and mail.later runs where no page has set any."""
     current = siteconfig.values()
     if lacks := missing(current):
         raise Unsent(f"Email isn't set up: {', '.join(siteconfig.OPTIONS[key].label for key in lacks)}.")
     site = https.web_address(current["url"])
     about = {**about, "server_name": current["site_name"], "site": site}
-    subject, _, body = render_to_string(f"mail/{template}.txt", about).strip().partition("\n")
+    with translation.override(language or languages.of(about.get("person"))):
+        subject, _, body = render_to_string(f"mail/{template}.txt", about).strip().partition("\n")
     message = EmailMessage(
         " ".join(subject.split()),
         body.strip() + "\n",

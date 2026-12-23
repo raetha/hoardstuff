@@ -26,7 +26,7 @@ Known work for later, most useful first within each group.
 - Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
-- Interface translations. All text is in the templates and Python code, not yet marked for translation.
+- Mark the rest of the text for translation (`python3 scripts/check_words.py --all` lists it), then translate it. How is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site
 

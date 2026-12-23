@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
-from hoardstuff import env
+from django.conf import settings
+from django.utils.translation import gettext_lazy as _
+
+from hoardstuff import env, languages
 
 
 @dataclass(frozen=True)
@@ -29,6 +32,14 @@ OPTIONS = {
     option.key: option
     for option in (
         Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
+        Option(
+            "language",
+            _("Language"),
+            _("For everyone who hasn't picked their own, and for pages that people open without an account."),
+            languages.OURS,
+            kind="choice",
+            choices=tuple(settings.LANGUAGES),
+        ),
         Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
         Option(
             "currency_code",

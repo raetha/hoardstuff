@@ -10,13 +10,14 @@ from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import translation
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils.safestring import mark_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import mail, siteconfig
+from hoardstuff import languages, mail, siteconfig
 from hoardstuff.siteconfig import branding
 
 from . import addresses, devices, guesses, two_step
@@ -218,6 +219,7 @@ def account(request):
             profile = ProfileForm(request.POST, instance=request.user)
             if profile.is_valid():
                 profile.save()
+                translation.activate(languages.of(request.user))
                 messages.success(request, "Saved.")
                 return redirect("account")
             request.user.refresh_from_db()

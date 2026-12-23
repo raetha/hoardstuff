@@ -14,6 +14,12 @@ RUN apk upgrade --no-cache \
 COPY manage.py docker/entrypoint.py LICENSE.md /app/
 COPY hoardstuff /app/hoardstuff
 
+# Translations are kept as text, and compiled here. This refuses one that lost a placeholder.
+RUN apk add --no-cache --virtual compiler gettext \
+    && HOARDSTUFF_SECRET_KEY=build HOARDSTUFF_DATA_DIR=/tmp PYTHONDONTWRITEBYTECODE=1 \
+        python3 manage.py compilemessages -v0 \
+    && apk del compiler
+
 # A throwaway key: collecting files needs one, and the real one is made on first start.
 RUN HOARDSTUFF_SECRET_KEY=build HOARDSTUFF_DATA_DIR=/tmp HOARDSTUFF_STATIC_ROOT=/app/staticfiles \
     PYTHONDONTWRITEBYTECODE=1 python3 manage.py collectstatic --noinput -v0

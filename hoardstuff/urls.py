@@ -1,6 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path
 
+from hoardstuff import languages
 from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
@@ -156,5 +157,6 @@ urlpatterns = [
     path("setup/", accounts.setup, name="setup"),
     path("signup/", accounts.signup, name="signup"),
     path("welcome/<str:uid>/<str:token>/", accounts.welcome, name="welcome"),
+    path("words/<str:language>.js", languages.words, name="words"),
     path("health/", inventory.health, name="health"),
 ]
