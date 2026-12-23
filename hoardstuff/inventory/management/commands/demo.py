@@ -1,14 +1,18 @@
 """Fills an empty server with two sample people and their collections, to look around in."""
 
+import io
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
+from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff.accounts.models import User
+from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import details, places
+from hoardstuff.inventory import boxes, copies, details, places, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -99,6 +103,19 @@ Paddington 2|Paul King|2017|103|Blu-ray|Family
 The Iron Giant|Brad Bird|1999|87|DVD|Animation
 Clue|Jonathan Lynn|1985|94|DVD|Comedy
 Everything Everywhere All at Once|Daniel Kwan and Daniel Scheinert|2022|139|4K Ultra HD|Science fiction
+"""
+# title | director | year | minutes, in one box
+IN_A_BOX = """
+The Fellowship of the Ring|Peter Jackson|2001|228
+The Two Towers|Peter Jackson|2002|235
+The Return of the King|Peter Jackson|2003|263
+"""
+# title | creator | year | season | how many there are
+SERIES = """
+The Wire|David Simon|2002|1|5
+The Wire|David Simon|2003|2|5
+The Wire|David Simon|2006|4|5
+Twin Peaks|David Lynch and Mark Frost|1990|1|3
 """
 # title | artist | year | label | format | genre
 ALBUMS = """
@@ -196,6 +213,11 @@ Kaweco Sport|Kaweco|Broad|Violet
 """
 
 
+# what | file name | whether the others see it | text
+PAPERS = [
+    ("rules", "House rules.pdf", True, "HOUSE RULES\n\nThe youngest starts.\nWhoever wins puts it away."),
+    ("receipt", "Game Haven.pdf", False, "GAME HAVEN\n\nTicket to Ride   38.50\nCard sleeves   4.00\n\nTotal   42.50"),
+]
 # type, or nothing | title | maker | year | how many | note | one of the most wanted | shop and price
 CHRISTMAS = """
 |Wool socks|||3|Size 42, any colour but grey||Corner Knits, 12.50
@@ -269,6 +291,16 @@ class Command(BaseCommand):
                 runtime=int(minutes),
                 genre=genre,
             )
+        cabinet = "Living room > TV cabinet"
+        box = self._add(films, alex, "The Lord of the Rings: The Trilogy", "Peter Jackson", 2003, cabinet, format="DVD")
+        for number, (title, maker, year, minutes) in enumerate(rows(IN_A_BOX), 1):
+            film = boxes.start(box, by=alex)
+            film.title, film.maker, film.year = title, maker, int(year)
+            film.series, film.series_number = "The Lord of the Rings", str(number)
+            film.data |= {"runtime": int(minutes), "genre": ["Fantasy", "Adventure"]}
+            film.save()
+        for title, maker, year, season, count in rows(SERIES):
+            self._add(films, alex, title, maker, year, cabinet, format="DVD", seasons=[season], season_count=int(count))
         music = shelf(robin, "Our music", "music", "mustard")
         for title, maker, year, label, fmt, genre in rows(ALBUMS):
             self._add(
@@ -326,6 +358,17 @@ class Command(BaseCommand):
         for title, brand, nib, ink in rows(PENS):
             self._add(pens, alex, title, brand, "", "Study > Drawer", nib=nib, ink=ink)
 
+        for what, name, shared, text in PAPERS:
+            self._paper(alex, "Ticket to Ride", what, name, text=text, shared=shared)
+        for title, how, days, to, got in (
+            ("Ticket to Ride", "sold", 40, "A neighbour", 15), ("The Hobbit", "given", 200, "Robin's sister", None),
+        ):  # fmt: skip
+            again = Item.objects.filter(title=title).order_by("pk").first()
+            old = copies.set_apart(again, by=alex) if again.copies > 1 else None
+            old = old or self._add(again.collection, alex, title, again.maker, again.year, "Attic")
+            removing.let_go(old, how, on=date.today() - timedelta(days=days), to=to, got=got)
+        removing.put_in_bin(self._add(films, alex, "Untitled disc", "", "", "Attic", format="DVD"), by=alex)
+
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
             alex, "Rainy Sunday",
@@ -355,6 +398,13 @@ class Command(BaseCommand):
         catan = Item.objects.get(title="Catan")
         BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _paper(self, person, title, what, name, *, text, shared):
+        page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()
+        ImageDraw.Draw(page).text((70, 80), text, "black", ImageFont.load_default(30), spacing=14)
+        page.save(out, "PDF")
+        item = Item.objects.get(title=title)
+        keeping.add(item, SimpleUploadedFile(name, out.getvalue()), by=person, what=what, shared=shared)
 
     def _list(self, person, name, titles):
         made = Lists(person).named(name)
@@ -411,3 +461,4 @@ class Command(BaseCommand):
         if title in WORTH:
             item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
+        return item

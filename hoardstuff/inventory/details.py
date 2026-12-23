@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from django.db import transaction
 from django.utils import timezone
 
-from . import identifiers
+from . import identifiers, seasons
 
 LONGEST_TEXT = 500
 
@@ -27,6 +27,7 @@ class Field:
     part: str  # "thing" and "details" describe it, "own" was added by the collection's owner, "copy" is about yours
     options: tuple = ()
     unit: str = ""
+    spans: bool = False  # the seasons of a series: see seasons.py
     private: bool = False  # only for its owner and the collection's managers: see private.py
 
     @property
@@ -37,6 +38,8 @@ class Field:
         """A value as text."""
         if value in (None, "", []):
             return ""
+        if self.spans:
+            return seasons.shown(value)
         text = ", ".join(value) if isinstance(value, list) else str(value)
         return f"{text} {self.unit}".strip()
 
@@ -87,7 +90,8 @@ def fields_of(collection) -> list[Field]:
     details = [
         Field(
             f"data.{spec['key']}", spec["label"], spec["kind"], "details" if spec["key"] in theirs else "own",
-            tuple(spec.get("options", ())), spec.get("unit", ""), bool(spec.get("private")),
+            tuple(spec.get("options", ())), spec.get("unit", ""), bool(spec.get("spans")),
+            bool(spec.get("private")),
         )
         for spec in collection.fields
     ]  # fmt: skip
@@ -124,6 +128,11 @@ def tidy(field: Field, value):
     """The value in the form it is kept in, or None when the field can't hold it."""
     if value in (None, "", []):
         return None
+    if field.spans:
+        try:
+            return seasons.parse(value) or None
+        except seasons.BadSeasons:
+            return None
     match field.kind:
         case "number":
             try:

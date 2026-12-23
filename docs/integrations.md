@@ -27,7 +27,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
+| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280). How it marks what is in a box set is a guess that no real file has confirmed |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
 | **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
@@ -135,7 +135,8 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
-- **Not yet:** series and seasons. Films only.
+- **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
+- **Not yet:** series and seasons. Films only. HoardStuff knows which seasons a set has, so a set could be marked as watched when all its seasons are. Trakt says which episodes someone saw with `extended=progress`; Simkl with `extended=full` and `include_all_episodes`, under `tv_shows` in its activities. How many episodes a season has must come from there too, and how Trakt says that hasn't been checked with a real account.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Order to build in

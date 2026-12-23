@@ -106,6 +106,12 @@ class Plugin:
         """The editions of a work, and how many there are in all."""
         raise NotImplementedError
 
+    def seasons(self, show: Candidate) -> dict[int, int | None]:
+        """The seasons of a series that came out, each with its year. For a candidate with show=True.
+
+        Once someone picked one of them, its number stands after an @ in the source_id that enrich and by_id get."""
+        raise NotImplementedError
+
     # ---- what things are worth
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:

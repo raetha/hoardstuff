@@ -2,7 +2,8 @@
 
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
-The List view shows those with `column`: see columns.py."""
+The List view shows those with `column`: see columns.py. One with `spans` holds the seasons of a series: see
+seasons.py."""
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
 
@@ -64,6 +65,14 @@ BUILTIN_TYPES = [
         "fields": [
             choice("format", "Format", ["DVD", "Blu-ray", "4K Ultra HD", "Digital"], filter=True, column=True),
             text("edition", "Edition"),
+            several(
+                "seasons",
+                "Seasons in it",
+                spans=True,
+                column="Seasons",
+                hint="For a series, such as 1-3, 5. Specials are 0.",
+            ),
+            number("season_count", "Seasons in all", work=True, hint="How many the series has so far."),
             number("runtime", "Running time", unit="min", column=True),
             several("cast", "Cast", work=True),
             several("genre", "Genre", work=True, column=True),

@@ -50,6 +50,13 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "files_mb",
+            "Room for each person's files, in MB",
+            "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
+            "With 0, nobody can add any.",
+            "1000",
+        ),
+        Option(
             "amazon_site",
             "Amazon site",
             "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "

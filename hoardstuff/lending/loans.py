@@ -4,18 +4,22 @@
   and for everyone's things whoever adds to the collection. They see who has it, and since when.
 - The person who has it sees that too, also when they can't open its collection. They hold it, after all.
 - Everyone else who sees the thing only learns that it is lent out. A public page says nothing.
-- A request to borrow goes to whoever the thing belongs to, and only they answer it."""
+- A request to borrow goes to whoever the thing belongs to, and only they answer it.
+- Lending a box set lends what is in it. The other way round the box is still at home, just not complete."""
 
 from dataclasses import dataclass, field
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, Item
+from hoardstuff.inventory.models import ADDS, HERE, Item
 
 from .models import BorrowRequest, Loan
+
+# Not what is in the bin, sold, given away or lost. Its loans are kept, and show again when it is put back.
+THERE = {f"item__{name}": value for name, value in HERE.items()}
 
 
 class NotFree(ValueError):
@@ -58,25 +62,27 @@ class Out:
     @property
     def says(self) -> str:
         if self.copies > 1:
-            return f"{self.out} of {self.copies} lent out"
+            return f"{min(self.out, self.copies)} of {self.copies} lent out"
         return f"Lent to {self.loans[0].who}" if self.loans else "Lent out"
 
 
 def out(user, items) -> dict[int, Out]:
     """The things among these that are lent out, by number. Each has to have its collection already. For things that
     this person can open, never for a public page."""
-    known = {item.pk: item for item in items}
+    known = {}  # what each loan is about: the thing itself, and what is in it
+    for item in items:
+        for pk in {item.pk, item.box_id} - {None}:
+            known.setdefault(pk, []).append(item)
     # Few things are out at a time, so all of them are read rather than asking for thousands by number.
     asked = Loan.objects.filter(returned_on=None)
     asked = asked.filter(item__in=list(known)) if len(known) <= 200 else asked
     found = {}
     for loan in asked.select_related("borrower").order_by("lent_on", "pk"):
-        if (item := known.get(loan.item_id)) is None:
-            continue
-        lent = found.setdefault(item.pk, Out(item.copies))
-        lent.out += loan.copies
-        if loan.borrower_id == user.pk or private.knows(item, user):
-            lent.loans.append(loan)
+        for item in known.get(loan.item_id, ()):
+            lent = found.setdefault(item.pk, Out(item.copies))
+            lent.out += loan.copies
+            if loan.borrower_id == user.pk or private.knows(item, user):
+                lent.loans.append(loan)
     return found
 
 
@@ -105,15 +111,16 @@ def _opened(rows, shelves: dict) -> list:
 
 def lent_by(user, shelves: dict, *, back: bool = False) -> list[Loan]:
     """The loans this person keeps track of: what is out now, or what came *back*."""
-    loans = Loan.objects.filter(returned_on__isnull=not back, item__collection__in=list(shelves))
+    loans = Loan.objects.filter(returned_on__isnull=not back, item__collection__in=list(shelves), **THERE)
     return [loan for loan in _opened(_with_things(loans), shelves) if private.knows(loan.item, user)]
 
 
 def borrowed_by(user, shelves: dict) -> list[Loan]:
-    """What this person has from others now. `seen` says whether they can open its page."""
-    found = list(_with_things(Loan.objects.filter(borrower=user, returned_on=None)))
+    """What this person has from others now, also when its owner put it in the bin: they still hold it. `seen` says
+    whether they can open its page."""
+    found = list(_with_things(Loan.objects.filter(borrower=user, returned_on=None, item__gone="")))
     for loan in found:
-        loan.seen = loan.item.collection_id in shelves
+        loan.seen = loan.item.collection_id in shelves and not loan.item.binned_at
         if loan.seen:
             loan.item.collection = shelves[loan.item.collection_id]
     return sorted(found, key=lambda loan: (loan.due_on is None, loan.due_on or loan.lent_on, loan.pk))
@@ -121,7 +128,7 @@ def borrowed_by(user, shelves: dict) -> list[Loan]:
 
 def waiting_for(user, shelves: dict) -> list[BorrowRequest]:
     """What others ask this person for."""
-    asked = BorrowRequest.objects.filter(answer="", item__collection__in=list(shelves)).exclude(user=user)
+    asked = BorrowRequest.objects.filter(answer="", item__collection__in=list(shelves), **THERE).exclude(user=user)
     asked = _opened(asked.select_related("user", "item__owner"), shelves)
     # Someone who can't see the thing any more isn't asking for it either.
     return [one for one in asked if is_theirs(one.item, user) and one.item.collection.role_of(one.user)]
@@ -129,7 +136,7 @@ def waiting_for(user, shelves: dict) -> list[BorrowRequest]:
 
 def asked_by(user, shelves: dict) -> list[BorrowRequest]:
     """What this person asked for, with the answers they haven't put away yet."""
-    asked = BorrowRequest.objects.filter(user=user, item__collection__in=list(shelves))
+    asked = BorrowRequest.objects.filter(user=user, item__collection__in=list(shelves), **THERE)
     return _opened(asked.select_related("answered_by", "item__owner"), shelves)
 
 
@@ -138,7 +145,8 @@ def asked_by(user, shelves: dict) -> list[BorrowRequest]:
 
 def free_of(item, *, but: Loan | None = None) -> int:
     """How many copies are at home, not counting one loan that is being changed."""
-    lent = item.loans.filter(returned_on=None).exclude(pk=but.pk if but else None)
+    lent = Loan.objects.filter(Q(item=item) | Q(item__contents=item), returned_on=None)
+    lent = lent.exclude(pk=but.pk if but else None)
     return max(0, item.copies - (lent.aggregate(n=Sum("copies"))["n"] or 0))
 
 

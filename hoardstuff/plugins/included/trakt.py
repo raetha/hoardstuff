@@ -10,6 +10,8 @@ SIGNIN = DeviceSignIn(
     token="https://auth.trakt.tv/oauth/device/token",
     refresh="https://auth.trakt.tv/oauth/token",
 )
+MOST, LEAST = 250, 100  # films on a page: what is asked for, and what it gives when it won't go that far
+PAGES = 200  # more than anyone has, so that a list without an end stops somewhere
 PAUSE = 1  # second between changes, which is all it allows
 MEDIA = {"DVD": "dvd", "Blu-ray": "bluray", "4K Ultra HD": "bluray", "Digital": "digital"}
 ICON = (  # from Simple Icons, CC0
@@ -36,7 +38,7 @@ class Trakt(Plugin):
     def pull(self, account):
         found = {}
         for where in ("collection", "watched", "ratings"):
-            for row in self._ask(account, f"sync/{where}/movies"):
+            for row in self._list(account, f"sync/{where}/movies"):
                 film = row["movie"]
                 number = str(film["ids"]["trakt"])
                 record = found.setdefault(number, record_of(film["title"], film["year"], film["ids"], number))
@@ -68,11 +70,22 @@ class Trakt(Plugin):
         # It doesn't say its own number for the film. The next pull does.
         return "" if missing else (record.source_id or next(iter(record.ids.values())))
 
-    def _ask(self, account, what: str, json=None):
+    def _list(self, account, what: str):
+        """Every row of a list. Since July 2026 it comes in pages, and without asking only the first 100 do."""
+        met = set()
+        for page in range(1, PAGES + 1):
+            rows = self._ask(account, what, params={"page": page, "limit": MOST})
+            new = [row for row in rows if row["movie"]["ids"]["trakt"] not in met]
+            yield from new
+            met.update(row["movie"]["ids"]["trakt"] for row in new)
+            if len(rows) < LEAST or not new:  # a list that isn't in pages says the same again
+                return
+
+    def _ask(self, account, what: str, json=None, params=None):
         headers = {
             "Authorization": f"Bearer {account.secret}", "trakt-api-version": "2", "trakt-api-key": CLIENT_ID,
         }  # fmt: skip
-        answer = ask(self.name, f"{ADDRESS}/{what}", json=json, headers=headers, statuses=(200, 201))
+        answer = ask(self.name, f"{ADDRESS}/{what}", json=json, headers=headers, params=params, statuses=(200, 201))
         if not isinstance(answer, dict | list):
             raise ServiceError("Trakt sent something that can't be read.")
         return answer

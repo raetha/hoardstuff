@@ -6,10 +6,10 @@ stops at the first that answers. A source that fails is named in the result, nev
 import logging
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
-from hoardstuff.inventory import identifiers
+from hoardstuff.inventory import identifiers, seasons
 
 from . import platforms
 from .candidate import BadCandidate, Candidate
@@ -45,6 +45,7 @@ class Result:
     product: str = ""  # what a shop calls the scanned thing, when that is all the barcode gave
     more: bool = False  # another page of results is likely
     of: Candidate | None = None  # the book or game these are editions of
+    seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
@@ -89,6 +90,8 @@ def source_name(key: str) -> str:
 
 def has_editions(found: Candidate) -> bool:
     plugin = _plugins().get(found.source)
+    if found.show:
+        return bool(plugin and plugin.can("seasons"))
     return bool(plugin and plugin.can("editions") and plugin.has_editions(found))
 
 
@@ -178,7 +181,8 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     if not products or kind == "barcode":
         return products
     shop_title = products[0].title
-    found = _by_shop_title(kind, shop_title, result)
+    name, held, whole = seasons.from_shop(shop_title) if kind == "screen" else (shop_title, [], False)
+    found = _by_shop_title(kind, name, result)
     if not found:
         # Only a shop's name for it, so worth a look before it is saved.
         products[0].exact = False
@@ -187,6 +191,9 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     if kind == "videogames" and (platform := platforms.from_shop(shop_title)[1]):
         # A game that is known not to be on it is another one of the same name.
         found = [c.on(platform) for c in found if platform in c.platforms] or found
+    if held or whole:  # so it isn't a film of that name
+        shows = [c for c in found if c.show]
+        found = [replace(c, whole=True, show=False) if whole else c.with_seasons(held) for c in shows] or found
     for candidate in found:
         candidate.identifier = barcode
         candidate.exact = False
@@ -218,12 +225,15 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) ->
 
 def editions(work: Candidate, words: Words, page: int = 1) -> Result:
     """What someone may have of a work: the editions of a book, narrowed by publisher and year with the easiest
-    to recognise first, or a game on each of its platforms."""
+    to recognise first, a game on each of its platforms, or the seasons of a series."""
     result = Result(work.title, page, of=work)
     if work.platforms:
         result.candidates = [work.on(platform) for platform in work.platforms]
         return result
     try:
+        if work.show:
+            result.seasons = _plugins()[work.source].seasons(work)
+            return result
         found, total = _plugins()[work.source].editions(work)
     except SourceError as exc:
         result.problems.append(str(exc))
@@ -249,11 +259,14 @@ def enrich(found: Candidate) -> Candidate:
     plugin = _plugins().get(found.source)
     if plugin:
         try:
-            return plugin.enrich(found)
+            found = plugin.enrich(found)
         except SourceError:
             pass
         except Exception:
             log.exception("%s failed", plugin.name)
+    # Only when it is added. A season that comes out later isn't in the box.
+    if found.whole and (last := seasons.count(found.data)):
+        found.data[seasons.FIELD] = [str(number) for number in range(1, last + 1)]
     return found
 
 

@@ -1,2 +1,2 @@
-<p class="added"><span>{% if counted %}That makes {{ item.copies }} copies of <a href="{% url 'item' item.pk %}">{{ item.title }}</a>.{% else %}<a href="{% url 'item' item.pk %}">{{ item.title }}</a> added.{% endif %}</span></p>
+<p class="added"><span>{% if counted %}That makes {{ item.copies }} copies of <a href="{% url 'item' item.pk %}">{{ item.called }}</a>.{% else %}<a href="{% url 'item' item.pk %}">{{ item.called }}</a> added.{% endif %}</span></p>
 {% if not counted %}<template>{% include "_spine.html" %}</template>{% endif %}

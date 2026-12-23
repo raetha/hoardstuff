@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ item.title }} · {% endblock %}
+{% block title %}{{ item.called }} · {% endblock %}
 {% block main %}
 <div class="thing">
   <div class="stage wall" style="{{ wall_style }}">{% if item.cover %}<a href="{{ item.cover_href }}" aria-label="The whole picture">{% include "_cover.html" %}</a>{% else %}{% include "_cover.html" %}{% endif %}
@@ -8,11 +8,19 @@
     {% if can_edit %}<details class="addpic"><summary>Add a picture</summary><form method="post" action="{% url 'picture_add' item.pk %}" enctype="multipart/form-data" data-once>{% csrf_token %}<input type="file" name="picture" accept="image/*" required aria-label="Picture"><input name="caption" maxlength="120" placeholder="What it shows, such as the signature" aria-label="What it shows"><button class="btn">Add</button></form></details>{% endif %}</div>
   <div class="facts">
     <p>{% if item.door %}<a href="{{ item.door.href }}">{{ item.door }}</a>{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">{{ shelf.name }}</a>{% endif %}</p>
-    <h1>{{ item.title }}</h1>
+    <h1>{{ item.called }}</h1>
+    {% if box %}<p>In the box set <a href="{{ box.href }}">{{ box }}</a></p>{% endif %}
     <p class="by">{% if makers %}{% for m in makers %}<a href="{{ m.href }}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.maker }}{% endif %}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
     {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">Edit</a><a class="btn" href="{% url 'item_history' item.pk %}">History</a></div>{% endif %}
     {% if not shelf.public %}{% include "_lists.html" %}{% endif %}
     {% if targets %}<details style="margin-top:14px"><summary>Move it to another collection</summary><form class="row" method="post" action="{% url 'item_move' item.pk %}" style="margin-top:12px">{% csrf_token %}<select name="to" aria-label="Move to" style="width:auto">{% for place in targets %}<option value="{{ place.pk }}">{{ place.name }}{% if place.shared_with %}, shared with {{ place.shared_with|join:", " }}{% else %}, only you{% endif %}</option>{% endfor %}</select><button class="btn">Move</button></form></details>{% endif %}
+    {% if box and can_edit %}<form method="post" action="{% url 'item_out' item.pk %}" style="margin-top:14px" data-once>{% csrf_token %}<button class="btn">Take it out of the box</button></form>{% endif %}
+    {% if contents %}<h2>In this box</h2>
+    <ul class="plain">{% for one in contents %}<li><a href="{{ one.href }}">{{ one.called }}</a> <span class="soft">{% if one.maker and one.maker != item.maker %}{{ one.maker }}{% if one.year %}, {% endif %}{% endif %}{{ one.year|default:"" }}{% if one.yours.status_name %}. {{ one.yours.status_name }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    {% if can_edit and not box %}<p{% if not contents %} style="margin-top:14px"{% endif %}><a class="btn" href="{% url 'item_contents' item.pk %}">{% if contents %}Change what is in it{% else %}It's a box set{% endif %}</a></p>{% endif %}
+    {% if series_sets %}<h2>Seasons</h2>
+    {% if series_sets.rows %}<ul class="seasons">{% for row in series_sets.rows %}<li{% if not row.holder %} class="gone"{% endif %}>{% if row.holder and row.holder != item %}<a href="{{ row.holder.href }}" aria-label="Season {{ row.number }}, in another set">{{ row.number }}</a>{% else %}<span{% if row.holder %} class="here"{% endif %}><span class="hide">Season </span>{% if row.number == "0" %}Specials{% else %}{{ row.number }}{% endif %}{% if not row.holder %}<span class="hide">, missing</span>{% endif %}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    <p>{% if series_sets.here %}This set has {{ series_sets.here }}.{% else %}Which seasons are in this set isn't said yet.{% if can_edit %} <a href="{% url 'item_edit' item.pk %}">Fill in Seasons in it</a>.{% endif %}{% endif %}{% if series_sets.elsewhere %} The underlined ones are in other sets.{% endif %}{% if series_sets.missing %} Missing: {{ series_sets.missing }}.{% elif series_sets.complete %} That's all of them.{% endif %}</p>{% endif %}
     {% if not shelf.public %}
     <h2>{% if item.copies > 1 %}These {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
     <dl>
@@ -32,12 +40,13 @@
     {% if can_price %}<form method="post" action="{% url 'item_price' item.pk %}" style="margin:14px 0 28px" data-once>{% csrf_token %}<button class="btn">Check the market price</button></form>{% endif %}
     {% include "_lending.html" %}
     {% endif %}
+    {% include "_files.html" %}
     {% if twins %}<h2>Other cop{{ twins|length|pluralize:"y,ies" }}</h2>
-    <ul class="plain">{% for other in twins %}<li><a href="{{ other.href }}">{{ other.whose|default:"Yours" }}</a> <span class="soft">in {{ other.collection }}{% if other.copies > 1 %}, {{ other.copies }} copies{% endif %}{% if other.condition %}, {{ other.get_condition_display|lower }}{% endif %}{% if other.signed %}, signed{% endif %}{% if other.where %}, at {{ other.where.path }}{% endif %}{% if other.lent %}, {{ other.lent.says|lower }}{% endif %}{% if other.yours.status_name %}. You said: {{ other.yours.status_name|lower }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
-    {% if can_edit or can_add %}<details class="yours"><summary>Another copy</summary><div class="row" style="margin-top:12px">
-      {% if can_edit %}<form method="post" action="{% url 'item_one_more' item.pk %}" data-once>{% csrf_token %}<button class="btn">One more just like it</button></form>{% endif %}
+    <ul class="plain">{% for other in twins %}<li><a href="{{ other.href }}">{{ other.whose|default:"Yours" }}</a> <span class="soft">in {{ other.collection }}{% if other.box_id %}, in the box set {{ other.box }}{% endif %}{% if other.copies > 1 %}, {{ other.copies }} copies{% endif %}{% if other.condition %}, {{ other.get_condition_display|lower }}{% endif %}{% if other.signed %}, signed{% endif %}{% if other.where %}, at {{ other.where.path }}{% endif %}{% if other.lent %}, {{ other.lent.says|lower }}{% endif %}{% if other.yours.status_name %}. You said: {{ other.yours.status_name|lower }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    {% if can_edit and not box or can_add %}<details class="yours"><summary>Another copy</summary><div class="row" style="margin-top:12px">
+      {% if can_edit and not box %}<form method="post" action="{% url 'item_one_more' item.pk %}" data-once>{% csrf_token %}<button class="btn">One more just like it</button></form>{% endif %}
       {% if can_add %}<a class="btn" href="{% url 'item_new' shelf.pk %}?copy_of={{ item.pk }}">Add one that differs</a>{% endif %}
-      {% if can_edit and item.copies > 1 %}<form method="post" action="{% url 'item_apart' item.pk %}" data-once>{% csrf_token %}<button class="btn">One of these {{ item.copies }} differs</button></form>{% endif %}</div>
+      {% if can_edit and item.copies > 1 and not box %}<form method="post" action="{% url 'item_apart' item.pk %}" data-once>{% csrf_token %}<button class="btn">One of these {{ item.copies }} differs</button></form>{% endif %}</div>
       <p class="soft" style="margin-top:12px">Copies that are the same are counted. One that is signed, in another condition or somewhere else is kept as a thing of its own.</p></details>{% endif %}
     {% if yours %}{% include "_yours.html" %}{% endif %}
     {% if facts or item.series or item.identifier and not shelf.public %}
@@ -50,7 +59,7 @@
     {% for d in facts %}{% if d.kind == "long" %}<h2>{{ d.label }}</h2>{% if d.key == "tracks" %}<ul class="tracks">{% for line in d.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}{{ d.value|linebreaks }}{% endif %}{% endif %}{% endfor %}
     {% endif %}
     {% if editions or can_add or could_be_same %}<h2>{% if editions %}Other editions and formats{% else %}Another edition?{% endif %}</h2>
-    {% if editions %}<ul class="plain">{% for other in editions %}<li><a href="{{ other.href }}">{{ other.kind_value|default:other.title }}</a> <span class="soft">{% if other.which %}{{ other.which }}, {% endif %}{% if other.whose %}{{ other.whose }}, {% endif %}in {{ other.collection }}{% if other.title != item.title %}, as {{ other.title }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+    {% if editions %}<ul class="plain">{% for other in editions %}<li><a href="{{ other.href }}">{{ other.kind_value|default:other.title }}</a> <span class="soft">{% if other.which %}{{ other.which }}, {% endif %}{% if other.whose %}{{ other.whose }}, {% endif %}in {{ other.collection }}{% if other.box_id %}, in the box set {{ other.box }}{% endif %}{% if other.title != item.title %}, as {{ other.title }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
     {% if can_add %}<p><a class="btn" href="{% url 'item_new' shelf.pk %}?like={{ item.pk }}">Add another edition or format</a></p>{% endif %}
     {% if could_be_same or editions and can_edit %}<details style="margin-bottom:28px"><summary>Editions that don't match up</summary><form class="row" method="post" action="{% url 'item_same' item.pk %}" style="margin-top:12px">{% csrf_token %}{% if could_be_same %}<label for="other">This is the same as</label><select id="other" name="other" style="width:auto;max-width:100%">{% for other in could_be_same %}<option value="{{ other.pk }}">{{ other.title }}, in {{ other.collection }}</option>{% endfor %}</select><button class="btn">Put together</button>{% endif %}{% if editions %}<button class="btn" name="apart" value="1">Not the same as these</button>{% endif %}</form></details>{% endif %}{% endif %}
     {% if own_values %}<h2>Changed here</h2>

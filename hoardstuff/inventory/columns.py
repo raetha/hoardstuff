@@ -7,6 +7,8 @@ fields they add. A column that no thing on the page has a value for is left out.
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
+from . import seasons
+
 SEVERAL = 3  # values of a list to show, such as genres
 
 
@@ -39,6 +41,8 @@ def _columns(shelf) -> dict[Column, dict]:
 def _text(item, field: dict) -> str:
     value = item.data.get(field["key"])
     most = item.data.get(field["upto"]) if "upto" in field else None
+    if field.get("spans"):
+        return seasons.shown(seasons.read(item.data))
     if isinstance(value, list):
         return ", ".join(value[:SEVERAL]) + (", …" if len(value) > SEVERAL else "")
     if value in (None, ""):

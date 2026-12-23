@@ -18,6 +18,8 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, or a run of Discworld books. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own.
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
+A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
+
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
 
 ## Find something
@@ -34,6 +36,16 @@ Open it and choose **Edit**. Besides its details, you can keep [where it is](pla
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
 
+## Keep the receipt, the rules and other files
+
+**Add a receipt, rules or another file** on a thing's page keeps a paper with it: the receipt, the rules or manual, a warranty, an appraisal. A thing can have up to 20 files, each up to 50 MB.
+
+- **What you can add:** PDF, pictures, text, and Word, Excel and OpenDocument files without macros. The place a phone writes into a photo is left out.
+- **Who sees it:** in a collection you share, a file is private at first. Like the price, only the thing's owner and the collection's managers see it, or everyone who adds to the collection if the thing belongs to all of you. Tick **Show it to everyone who sees this**, or choose **Change who sees it** later, for something like the rules. Files are never on a public page or in a shared list.
+- **One receipt for several things:** add it to the first, then pick it for the others under **Or one you added before**. It takes up room once.
+
+Removing a thing removes its files, except those that another thing has too.
+
 ## See what changed
 
 What you change stays, even when the source has something newer. **Changed here** on a thing's page shows your value beside the source's, and **Use theirs** goes back to that.
@@ -44,6 +56,10 @@ What you change stays, even when the source has something newer. **Changed here*
 
 **Move it to another collection** appears under a thing you own when there is another collection of the same type that you can add to.
 
-## Delete a collection
+## Remove a thing
 
-Under **Sharing and settings**, type the collection's name to delete it. That removes everything in it, for everyone it is shared with, and can't be undone. [Export it](export.md) first if you want to keep a copy.
+Open it, choose **Edit** and then **Remove** at the bottom. You can say that you sold it, gave it away or lost it, and change your mind later: see [Removing things](removing.md).
+
+## Remove a collection
+
+Under **Sharing and settings**, type the collection's name to remove it, with everything in it, for everyone it is shared with. It waits in [the bin](removing.md) for 30 days.

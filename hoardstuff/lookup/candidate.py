@@ -2,7 +2,7 @@ from dataclasses import asdict, dataclass, field, replace
 
 from django.core import signing
 
-from hoardstuff.inventory import identifiers
+from hoardstuff.inventory import identifiers, seasons
 
 SALT = "hoardstuff.lookup"
 MAX_AGE = 24 * 60 * 60
@@ -31,6 +31,8 @@ class Candidate:
     exact: bool = False  # found by its own barcode or ISBN, not by title
     # A game that came out for several, before anyone said which they have: {platform: year or None}.
     platforms: dict = field(default_factory=dict)
+    show: bool = False  # a series, before anyone said which seasons they have
+    whole: bool = False  # a set with every season there is
 
     @property
     def signed(self) -> str:
@@ -64,6 +66,18 @@ class Candidate:
         from . import has_editions
 
         return bool(self.platforms) or has_editions(self)
+
+    @property
+    def called(self) -> str:
+        return ", ".join(filter(None, (self.title, seasons.named(self.data.get(seasons.FIELD)))))
+
+    def with_seasons(self, numbers: list[str]) -> Candidate:
+        """A set with these seasons of the series. For a single one its source_id says which, so that a refresh
+        finds that season's picture and year again."""
+        only = f"@{numbers[0]}" if len(numbers) == 1 else ""
+        return replace(
+            self, source_id=f"{self.source_id}{only}", data={**self.data, seasons.FIELD: numbers}, show=False,
+        )  # fmt: skip
 
     def on(self, platform: str) -> Candidate:
         """This game on one platform. Its source_id says which, so a refresh finds that one again."""
