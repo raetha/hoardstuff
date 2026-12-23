@@ -16,9 +16,11 @@ from typing import NamedTuple
 from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
+from django.utils.translation import gettext as _
 
 from . import copies, details, private, seasons, values
 from .models import Item, _plain
+from .wording import said
 
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
@@ -87,11 +89,11 @@ def _makers(text: str) -> list[tuple[str, str]]:
 
 def _whose(item):
     whose = item.belongs_to
-    return [(str(whose.pk), str(whose)) if whose else (EVERYONE, "Everyone's")]
+    return [(str(whose.pk), str(whose)) if whose else (EVERYONE, _("Everyone's"))]
 
 
 def _decade(item):
-    return [(str(item.year // 10 * 10), f"{item.year // 10 * 10}s")] if item.year else []
+    return [(str(item.year // 10 * 10), _("%(year)ss") % {"year": item.year // 10 * 10})] if item.year else []
 
 
 def _players(item):
@@ -105,21 +107,24 @@ def _players(item):
 
 def _again(item):
     """Whether there are more copies: see copies.mark()."""
-    return [("own", "By the same owner")] * item.again + [("others", "By someone else too")] * item.elsewhere
+    return [("own", _("By the same owner"))] * item.again + [("others", _("By someone else too"))] * item.elsewhere
 
 
 def _boxed(item):
     """Whether it is a box set, or in one. things() finds out."""
-    return [("set", "Box sets")] if item.inside else [("in", "In a box set")] if item.box_id else []
+    return [("set", _("Box sets"))] if item.inside else [("in", _("In a box set"))] if item.box_id else []
 
 
-def _data_reader(key: str, having: set[int]):
-    """Reads one of the fields, in the collections that still have it."""
+def _data_reader(key: str, having: set[int], chosen: bool):
+    """Reads one of the fields, in the collections that still have it. What was *chosen* from a list is shown
+    translated, and known by its own words."""
 
     def read(item):
         value = item.data.get(key) if item.collection_id in having else None
         if not value:
             return []
+        if chosen:
+            return [(plain(str(value)), said(str(value)))]
         return _names([str(v) for v in value] if isinstance(value, list) else [str(value)])
 
     return read
@@ -145,7 +150,7 @@ def _place_reader(places):
 
 def maker_label(shelves) -> str:
     labels = {shelf.type.maker_label for shelf in shelves}
-    return labels.pop() if len(labels) == 1 and "" not in labels else "Made by"
+    return said(labels.pop()) if len(labels) == 1 and "" not in labels else _("Made by")
 
 
 def _list_reader(lists: dict):
@@ -158,7 +163,7 @@ def _list_reader(lists: dict):
 def _lent_reader(lent: dict):
     def read(item):
         found = lent.get(item.pk)
-        return [("out", "Lent out")] * bool(found) + [("late", "Should be back")] * bool(found and found.late)
+        return [("out", _("Lent out"))] * bool(found) + [("late", _("Should be back"))] * bool(found and found.late)
 
     return read
 
@@ -174,38 +179,38 @@ def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
     for shelf in shelves:
         for spec in shelf.fields:
             if spec["kind"] in ("text", "choice", "list") and not spec.get("spans"):
-                found.setdefault(spec["key"], (spec["label"], spec["kind"], set()))[2].add(shelf.pk)
+                found.setdefault(spec["key"], (said(spec["label"]), spec["kind"], set()))[2].add(shelf.pk)
     fields = {
-        key: Facet(f"data.{key}", label, _data_reader(key, having), chosen=kind == "choice")
+        key: Facet(f"data.{key}", label, _data_reader(key, having, kind == "choice"), chosen=kind == "choice")
         for key, (label, kind, having) in found.items()
     }
     kinds = [key for key, (_, kind, _) in found.items() if kind == "choice"]
     lists = [key for key, (_, kind, _) in found.items() if kind == "list"]
     return [
-        Facet("in", "Collection", lambda i: [(str(i.collection_id), i.collection.name)], chosen=True),
-        Facet("type", "Type", lambda i: [(i.collection.type.slug, i.collection.type.name)], chosen=True),
-        Facet("whose", "Whose", _whose, chosen=True),
-        Facet("list", "Your lists", _list_reader(listed or {}), chosen=True),
+        Facet("in", _("Collection"), lambda i: [(str(i.collection_id), i.collection.name)], chosen=True),
+        Facet("type", _("Type"), lambda i: [(i.collection.type.slug, said(i.collection.type.name))], chosen=True),
+        Facet("whose", _("Whose"), _whose, chosen=True),
+        Facet("list", _("Your lists"), _list_reader(listed or {}), chosen=True),
         *(fields.pop(key) for key in kinds),
         Facet("maker", maker_label(shelves), lambda i: _makers(i.maker)),
         *(fields.pop(key) for key in lists),
-        Facet("series", "Series", lambda i: [(i.series_key, i.series)] if i.series_key else []),
-        Facet("decade", "Decade", _decade, ordered="down"),
-        Facet("players", "Players", _players, ordered="up"),
+        Facet("series", _("Series"), lambda i: [(i.series_key, i.series)] if i.series_key else []),
+        Facet("decade", _("Decade"), _decade, ordered="down"),
+        Facet("players", _("Players"), _players, ordered="up"),
         *fields.values(),
-        Facet("place", "Where", _place_reader(places), chosen=True),
-        Facet("store", "Bought from", lambda i: _names([i.store])),
-        Facet("got", "Got in", lambda i: [(str(i.acquired_on.year),) * 2] if i.acquired_on else [], ordered="down"),
+        Facet("place", _("Where"), _place_reader(places), chosen=True),
+        Facet("store", _("Bought from"), lambda i: _names([i.store])),
+        Facet("got", _("Got in"), lambda i: [(str(i.acquired_on.year),) * 2] if i.acquired_on else [], ordered="down"),
         Facet(
-            "condition", "Condition", lambda i: [(i.condition, i.get_condition_display())] if i.condition else [],
+            "condition", _("Condition"), lambda i: [(i.condition, i.get_condition_display())] if i.condition else [],
             chosen=True,
         ),
-        Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
-        Facet("lent", "Lending", _lent_reader(lent or {}), chosen=True, some=True),
-        Facet("again", "Had more than once", _again, chosen=True, some=True),
-        Facet("box", "Box sets", _boxed, chosen=True, some=True),
+        Facet("signed", _("Signed"), lambda i: [("yes", _("Signed"))] if i.signed else [], chosen=True, some=True),
+        Facet("lent", _("Lending"), _lent_reader(lent or {}), chosen=True, some=True),
+        Facet("again", _("Had more than once"), _again, chosen=True, some=True),
+        Facet("box", _("Box sets"), _boxed, chosen=True, some=True),
         Facet(
-            "seasons", "Seasons", lambda i: [("missing", "Some are missing")] if i.seasons_missing else [],
+            "seasons", _("Seasons"), lambda i: [("missing", _("Some are missing"))] if i.seasons_missing else [],
             chosen=True, some=True,
         ),
     ]  # fmt: skip
@@ -216,14 +221,14 @@ def ranges_of(shelves) -> list[Range]:
     for shelf in shelves:
         for spec in shelf.fields:
             if spec["kind"] == "number":
-                known = found.setdefault(spec["key"], (spec["label"], spec.get("unit", ""), set()))
+                known = found.setdefault(spec["key"], (said(spec["label"]), said(spec.get("unit", "")), set()))
                 known[2].add(shelf.pk)
     return [
-        Range("year", "Year", lambda i: i.year),
+        Range("year", _("Year"), lambda i: i.year),
         *(Range(f"data.{key}", label, _number_reader(key, where), unit) for key, (label, unit, where) in found.items()),
-        Range("price", "Paid", lambda i: i.price),
-        Range("worth", "Worth now", lambda i: i.worth),
-        Range("got", "Got it on", lambda i: i.acquired_on, dates=True),
+        Range("price", _("Paid"), lambda i: i.price),
+        Range("worth", _("Worth now"), lambda i: i.worth),
+        Range("got", _("Got it on"), lambda i: i.acquired_on, dates=True),
     ]  # fmt: skip
 
 
@@ -383,8 +388,11 @@ class Narrowed:
             if r.key not in self.between:
                 continue
             low, high = self.between[r.key]
-            says = f"{low} to {high}" if low is not None and high is not None else ""
-            says = says or (f"from {low}" if low is not None else f"up to {high}")
+            if low is None:
+                says = _("up to %(high)s")
+            else:
+                says = _("from %(low)s") if high is None else _("%(low)s to %(high)s")
+            says %= {"low": low, "high": high}
             ends = [(f"{end}.{r.key}", self.asked.get(f"{end}.{r.key}", "")) for end in ("from", "to")]
             shown.append((f"{r.label}: {says} {r.unit}".strip(), self.address(without=ends)))
         return shown

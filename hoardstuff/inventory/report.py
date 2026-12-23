@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff import lookup, siteconfig
 
@@ -54,19 +55,19 @@ def _about(item) -> list[str]:
     short = [str(value) for value in own if value and not isinstance(value, list) and value != item.maker]
     found = [", ".join(str(part) for part in (item.maker, item.year, *short) if part)]
     if item.identifier:
-        found.append(f"Number {item.identifier}")
+        found.append(_("Number %(identifier)s") % {"identifier": item.identifier})
     if item.signed:
-        found.append(f"Signed by {item.signed_by}" if item.signed_by else "Signed")
+        found.append(_("Signed by %(people)s") % {"people": item.signed_by} if item.signed_by else _("Signed"))
     if item.condition:
         found.append(item.get_condition_display())
     if item.holds:
-        found.append(f"In it: {', '.join(item.holds)}")
+        found.append(_("In it: %(titles)s") % {"titles": ", ".join(item.holds)})
     return [text for text in found if text]
 
 
 def _basis(item, day: Callable[[object], str]) -> str:
     if item.value is not None:
-        return f"Own estimate, {day(item.valued_on)}" if item.valued_on else "Own estimate"
+        return _("Own estimate, %(day)s") % {"day": day(item.valued_on)} if item.valued_on else _("Own estimate")
     if item.market:
         return f"{lookup.source_name(item.market.source)}, {day(item.market.asked_at)}"
     return ""

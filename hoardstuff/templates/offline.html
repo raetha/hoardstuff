@@ -1,40 +1,40 @@
 {% extends "base.html" %}
-{% block title %}Offline copy · {% endblock %}
+{% block title %}{% translate "Offline copy" %} · {% endblock %}
 {% block head %}<script src="{% static 'scan.js' %}" defer></script>
 <script src="{% static 'offline.js' %}" defer></script>
 {% endblock %}
 {% block frame %}
-<a class="skip" href="#main">Skip to the page</a>
+<a class="skip" href="#main">{% translate "Skip to the page" %}</a>
 <header class="bar"><a class="logo" href="{% url 'home' %}">{% include "_brand.html" %}{{ server_name }}</a></header>
 <main id="main" tabindex="-1">
 <div class="wrap" id="offline">
-  <div class="head"><h1>Offline copy</h1></div>
-  <p class="row"><span id="offline-state" role="status"></span> <button class="btn" type="button" id="offline-again" hidden>Try again</button></p>
+  <div class="head"><h1>{% translate "Offline copy" %}</h1></div>
+  <p class="row"><span id="offline-state" role="status"></span> <button class="btn" type="button" id="offline-again" hidden>{% translate "Try again" %}</button></p>
   <p class="errorlist" id="offline-problem" role="alert"></p>
   <section id="offline-cannot">
-    <p>A copy needs JavaScript, and HoardStuff open at an address with https or at localhost. You have it open at {{ request.scheme }}://{{ request.get_host }}.</p>
+    <p>{% blocktranslate trimmed with scheme=request.scheme get_host=request.get_host %}A copy needs JavaScript, and HoardStuff open at an address with https or at localhost. You have it open at {{ scheme }}://{{ get_host }}.{% endblocktranslate %}</p>
   </section>
   <section id="offline-off" class="narrow-text" hidden>
-    <p>Keep a list of everything you can see here on this device, to look things up in a shop or on the road when there is no connection.</p>
-    <p>It has titles, makers, series, formats, barcodes, box sets and whose things are. It has no pictures, places, prices, notes or loans. Whoever can open this browser can read it, so only do this on a device of your own. Signing out deletes it.</p>
-    <button class="btn go" type="button" id="offline-start">Keep a copy on this device</button>
+    <p>{% translate "Keep a list of everything you can see here on this device, to look things up in a shop or on the road when there is no connection." %}</p>
+    <p>{% translate "It has titles, makers, series, formats, barcodes, box sets and whose things are. It has no pictures, places, prices, notes or loans. Whoever can open this browser can read it, so only do this on a device of your own. Signing out deletes it." %}</p>
+    <button class="btn go" type="button" id="offline-start">{% translate "Keep a copy on this device" %}</button>
   </section>
   <section id="offline-on" hidden>
     <form id="finder" class="scan" data-plain action="{% url 'offline' %}">
-      <label class="hide" for="scan">Search the copy</label>
-      <input id="scan" type="search" name="q" placeholder="Title, name or barcode" autocomplete="off">
-      <button class="btn go">Search</button>
-      <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
+      <label class="hide" for="scan">{% translate "Search the copy" %}</label>
+      <input id="scan" type="search" name="q" placeholder="{% translate "Title, name or barcode" %}" autocomplete="off">
+      <button class="btn go">{% translate "Search" %}</button>
+      <button class="btn" type="button" id="open-camera" hidden>{% translate "Scan with the camera" %}</button>
     </form>
     {% include "_camera.html" %}
     <div id="results" aria-live="polite"></div>
-    <p><button class="btn" type="button" id="offline-more" hidden>Show more</button></p>
-    <p class="soft" style="margin-top:36px">You can look here, but not change anything. The copy is updated when you use HoardStuff, about once an hour.</p>
-    <p class="row"><button class="btn" type="button" id="offline-update">Update it now</button><button class="btn" type="button" id="offline-stop">Delete it from this device</button></p>
+    <p><button class="btn" type="button" id="offline-more" hidden>{% translate "Show more" %}</button></p>
+    <p class="soft" style="margin-top:36px">{% translate "You can look here, but not change anything. The copy is updated when you use HoardStuff, about once an hour." %}</p>
+    <p class="row"><button class="btn" type="button" id="offline-update">{% translate "Update it now" %}</button><button class="btn" type="button" id="offline-stop">{% translate "Delete it from this device" %}</button></p>
   </section>
-  <section class="ways narrow-text" id="install" hidden><h2>Put HoardStuff on your home screen</h2>
-    <p>It then opens like an app. In your browser's menu, choose <strong>Install</strong> or <strong>Add to Home Screen</strong>. On an iPhone or iPad, do this first: the app there has a copy of its own.</p>
-    <button class="btn" type="button" hidden>Install</button>
+  <section class="ways narrow-text" id="install" hidden><h2>{% translate "Put HoardStuff on your home screen" %}</h2>
+    <p>{% blocktranslate trimmed %}It then opens like an app. In your browser's menu, choose <strong>Install</strong> or <strong>Add to Home Screen</strong>. On an iPhone or iPad, do this first: the app there has a copy of its own.{% endblocktranslate %}</p>
+    <button class="btn" type="button" hidden>{% translate "Install" %}</button>
   </section>
 </div>
 </main>

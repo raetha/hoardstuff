@@ -9,13 +9,15 @@ import shutil
 from django import forms
 from django.db import transaction
 from django.db.models import Q
-from django.template.defaultfilters import pluralize
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, PersonalType, Place
+from hoardstuff.inventory.wording import counted
 from hoardstuff.lending.loans import keep_name_of
 
 from .models import User
@@ -63,29 +65,34 @@ class Stake:
         )
 
     @property
-    def yours(self) -> str:
-        return f"your {self.mine} {self.shelf.type.noun}{pluralize(self.mine)}"
+    def _things(self) -> str:
+        return counted(self.shelf.type, self.mine)
 
     @property
     def all_yours(self) -> str:
-        """The same, with what is in the bin, sold, given away or lost, which nobody can be left."""
-        removed = f"{self.removed} {self.shelf.type.noun}{pluralize(self.removed)} that you removed"
+        """What is this person's, also what is in the bin, sold, given away or lost, which nobody can be left."""
+        about = {"things": self._things, "removed": counted(self.shelf.type, self.removed)}
         if not self.mine:
-            return removed
-        return f"{self.yours} and {removed}" if self.removed else self.yours
+            return _("%(removed)s that you removed") % about
+        if self.removed:
+            return _("your %(things)s and %(removed)s that you removed") % about
+        return _("your %(things)s") % about
 
     def field(self) -> forms.ChoiceField:
-        them = self.yours.replace("your", "my", 1)
+        about = {"things": self._things, "next": self.next}
         if self.runs and not self.left:
-            delete, leave = f"Delete it, with {them}", "Leave it to {}"
+            delete, leave = _("Delete it, with my %(things)s"), _("Leave it to %(person)s")
         elif self.runs:
-            delete, leave = f"Delete {them}, and leave the rest to {self.next}", "Leave all of it to {}"
+            delete = _("Delete my %(things)s, and leave the rest to %(next)s")
+            leave = _("Leave all of it to %(person)s")
         else:
-            delete, leave = f"Delete {them}", f"Leave {them} to {{}}"
+            delete, leave = _("Delete my %(things)s"), _("Leave my %(things)s to %(person)s")
+        groups = _(" and ").join(str(group) for group in self.families)
         return forms.ChoiceField(
-            label=f"{self.shelf.name}, shared with {' and '.join(str(group) for group in self.families)}",
+            label=_("%(name)s, shared with %(groups)s") % {"name": self.shelf.name, "groups": groups},
             choices=[
-                ("", "Choose…"), (DELETE, delete), *((str(one.pk), leave.format(one)) for one in self.heirs)
+                ("", _("Choose…")), (DELETE, delete % about),
+                *((str(one.pk), leave % {**about, "person": one}) for one in self.heirs),
             ],
         )  # fmt: skip
 
@@ -103,8 +110,8 @@ def _unmanaged(person) -> dict:
 class LeaveForm(forms.Form):
     """Asks only what can't be worked out, then deletes the account."""
 
-    confirm_label = "Type your username, “{}”, to confirm"
-    whose = "your"
+    confirm_label = gettext_lazy("Type your username, “%(username)s”, to confirm")
+    not_it = gettext_lazy("That isn't your username.")
 
     def __init__(self, *args, person, **kwargs):
         super().__init__(*args, **kwargs)
@@ -115,7 +122,7 @@ class LeaveForm(forms.Form):
         self.ask()
         self.questions = [self[name] for name in self.fields]
         self.fields["confirm"] = forms.CharField(
-            label=self.confirm_label.format(person.username),
+            label=self.confirm_label % {"username": person.username},
             widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
         )
 
@@ -126,8 +133,8 @@ class LeaveForm(forms.Form):
         for group, members in self.groups.items():
             if len(members) > 1:
                 self.fields[f"manager-{group.pk}"] = forms.ChoiceField(
-                    label=f"Who manages {group} after you?",
-                    choices=[("", "Choose…"), *((str(member.pk), str(member.user)) for member in members)],
+                    label=_("Who manages %(group)s after you?") % {"group": group},
+                    choices=[("", _("Choose…")), *((str(member.pk), str(member.user)) for member in members)],
                 )
 
     def heir(self, stake: Stake):
@@ -160,7 +167,7 @@ class LeaveForm(forms.Form):
 
     def clean_confirm(self):
         if self.cleaned_data["confirm"].strip().lower() != self.person.username:
-            raise forms.ValidationError(f"That isn't {self.whose} username.")
+            raise forms.ValidationError(self.not_it)
         return self.cleaned_data["confirm"]
 
     @transaction.atomic
@@ -189,16 +196,17 @@ class RemoveForm(LeaveForm):
     """For whoever runs the server, about someone else. Running the server opens nobody's collections, so this
     names none of them, and asks one thing about all that is shared in a family."""
 
-    confirm_label = "Type their username, “{}”, to confirm"
-    whose = "their"
+    confirm_label = gettext_lazy("Type their username, “%(username)s”, to confirm")
+    not_it = gettext_lazy("That isn't their username.")
     KEEP = "keep"
 
     def ask(self) -> None:
         if any(stake.heirs for stake in self.stakes):
             self.fields["things"] = forms.ChoiceField(
-                label="Their things in collections they share with their family",
+                label=_("Their things in collections they share with their family"),
                 choices=[
-                    ("", "Choose…"), (self.KEEP, "Leave them to whoever manages the family"), (DELETE, "Delete them")
+                    ("", _("Choose…")), (self.KEEP, _("Leave them to whoever manages the family")),
+                    (DELETE, _("Delete them")),
                 ],
             )  # fmt: skip
 
@@ -230,7 +238,7 @@ def _pass_on(shelf: Collection, to) -> None:
     before = PersonalType.objects.filter(user=shelf.owner_id, type=shelf.type_id).first()
     filled = {key for data in shelf.items(manager="everything").values_list("data", flat=True) for key in data}
     if brought := [field for field in (before.fields if before else []) if field["key"] in filled]:
-        personal, _ = PersonalType.objects.get_or_create(user=to, type=shelf.type)
+        personal, _made = PersonalType.objects.get_or_create(user=to, type=shelf.type)
         theirs = {field["key"]: field for field in personal.fields}
         for field in brought:
             kept = theirs.setdefault(field["key"], field)

@@ -1,42 +1,42 @@
 {% extends "base.html" %}
-{% block title %}Add to {{ shelf.name }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed with name=shelf.name %}Add to {{ name }}{% endblocktranslate %} · {% endblock %}
 {% block head %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div style="flex:1">
     <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if box %} › <a href="{% url 'item_contents' box.pk %}">{{ box }}</a>{% endif %}</p>
-    <h1>{% if box %}Add what is in {{ box }}{% else %}Add {{ shelf.type.one }}{% endif %}</h1>
+    <h1>{% if box %}{% blocktranslate trimmed %}Add what is in {{ box }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}{% endif %}</h1>
     <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
-      <label class="hide" for="scan">Barcode{% if shelf.type.lookup == "books" %} or ISBN{% endif %}{% if asks %}, title or name{% endif %}</label>
-      <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if asks %}Barcode, title or name{% else %}Barcode{% endif %}" autocomplete="off" autofocus>
-      <button class="btn go">Look it up</button>
-      <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
+      <label class="hide" for="scan">{% if shelf.type.lookup == "books" %}{% if asks %}{% translate "Barcode or ISBN, title or name" %}{% else %}{% translate "Barcode or ISBN" %}{% endif %}{% elif asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}</label>
+      <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}" autocomplete="off" autofocus>
+      <button class="btn go">{% translate "Look it up" %}</button>
+      <button class="btn" type="button" id="open-camera" hidden>{% translate "Scan with the camera" %}</button>
     </form>
     {% include "_camera.html" with kind=shelf.type %}
     {% if asks %}<details class="narrow-by"{% if narrowed and not result.of %} open{% endif %}>
-      <summary>Search by {% for name, label, value in asks %}{% if not forloop.first %}{% if forloop.last %} or {% else %}, {% endif %}{% endif %}{{ label|lower }}{% endfor %}</summary>
+      <summary>{% translate "Search by" %} {% for name, label, value in asks %}{% if not forloop.first %}{% if forloop.last %} {% translate "or" %} {% else %}, {% endif %}{% endif %}{{ label|lower }}{% endfor %}</summary>
       <form action="{% url 'item_find' shelf.pk %}#results" data-once>{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
         {% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}
-        {% for name, label, value in asks %}<div><label for="by-{{ name }}">{{ label }}</label><input id="by-{{ name }}" name="{{ name }}" value="{% if not result.of %}{{ value }}{% endif %}" autocomplete="off"{% if name == "year" %} inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"{% endif %}></div>{% endfor %}
-        <button class="btn">Search</button>
+        {% for name, label, value in asks %}<div><label for="by-{{ name }}">{{ label }}</label><input id="by-{{ name }}" name="{{ name }}" value="{% if not result.of %}{{ value }}{% endif %}" autocomplete="off"{% if name == "year" %} inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="{% translate "A year, such as 1995" %}"{% endif %}></div>{% endfor %}
+        <button class="btn">{% translate "Search" %}</button>
       </form>
     </details>{% endif %}
     {% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>
-      {% if owners %}<label for="whose">These belong to</label>
-      <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select>{% endif %}
-      {% if places %}<label for="where">{% if owners %}and go in{% else %}These go in{% endif %}</label>
-      <select id="where" name="where" style="width:auto"><option value="">no place yet</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
-      <button class="btn" data-go>Set</button>
+      {% if owners %}<label for="whose">{% translate "These belong to" %}</label>
+      <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select>{% endif %}
+      {% if places %}<label for="where">{% if owners %}{% translate "and go in" %}{% else %}{% translate "These go in" %}{% endif %}</label>
+      <select id="where" name="where" style="width:auto"><option value="">{% translate "no place yet" %}</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
+      <button class="btn" data-go>{% translate "Set" %}</button>
     </form>{% endif %}
-    <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>Add it straight away when the barcode is a sure match. Good for scanning a whole stack.</span></label></p>
+    <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>{% translate "Add it straight away when the barcode is a sure match. Good for scanning a whole stack." %}</span></label></p>
   </div>
 </div>
 <div class="wrap">
-  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>Or <a href="{% url 'item_new' shelf.pk %}{% if box %}?box={{ box.pk }}{% endif %}">fill one in by hand</a>{% if not box %}, or <a href="{% url 'import' shelf.pk %}">bring in a whole list</a> from another app{% endif %}.</p>{% endif %}</div>
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>{% url 'item_new' shelf.pk as new_url %}{% if box %}{% blocktranslate trimmed with box=box.pk %}Or <a href="{{ new_url }}?box={{ box }}">fill one in by hand</a>.{% endblocktranslate %}{% else %}{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Or <a href="{{ new_url }}">fill one in by hand</a>, or <a href="{{ import_url }}">bring in a whole list</a> from another app.{% endblocktranslate %}{% endif %}</p>{% endif %}</div>
 </div>
 <section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
-  <div class="plate"><h2>{% if box %}In the box{% else %}Added today{% endif %}</h2></div>
+  <div class="plate"><h2>{% if box %}{% translate "In the box" %}{% else %}{% translate "Added today" %}{% endif %}</h2></div>
   <div class="books" id="recent">{% for item in recent %}{% include "_spine.html" %}{% endfor %}</div>
 </section>
 {% endblock %}

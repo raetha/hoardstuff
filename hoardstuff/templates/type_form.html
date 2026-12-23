@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}{{ kind.name|default:"New type" }} · {% endblock %}
+{% block title %}{{ kind.name|said|default:_("New type") }} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <div class="head"><h1>{% if kind.pk %}{{ kind.name }}{% else %}New type{% endif %}</h1></div>
+  <div class="head"><h1>{% if kind.pk %}{{ kind.name|said }}{% else %}{% translate "New type" %}{% endif %}</h1></div>
   <form method="post">{% csrf_token %}{{ form.non_field_errors }}
     <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div>
-    <fieldset><legend>Details to keep</legend>
-      <p>Everything already has a title, year, barcode, place, condition, store, price, notes and picture.{% if in_use %} Removing a field hides what people entered in it.{% endif %}</p>
+    <fieldset><legend>{% translate "Details to keep" %}</legend>
+      <p>{% translate "Everything already has a title, year, barcode, place, condition, store, price, notes and picture." %}{% if in_use %} {% translate "Removing a field hides what people entered in it." %}{% endif %}</p>
       {% include "_type_rows.html" %}
     </fieldset>
-    <button class="btn go">Save type</button>
+    <button class="btn go">{% translate "Save type" %}</button>
   </form>
-  {% if kind.pk and not in_use %}<form method="post" action="{% url 'type_delete' kind.pk %}" style="margin-top:36px">{% csrf_token %}<button class="btn bad">Delete this type</button></form>{% endif %}
+  {% if kind.pk and not in_use %}<form method="post" action="{% url 'type_delete' kind.pk %}" style="margin-top:36px">{% csrf_token %}<button class="btn bad">{% translate "Delete this type" %}</button></form>{% endif %}
 </div>
 {% endblock %}

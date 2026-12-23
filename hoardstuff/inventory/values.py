@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.core.cache import cache
 from django.db.models import F, Q
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff import connections, jobs, lookup, siteconfig
 from hoardstuff.connections.models import Connection
@@ -84,13 +85,17 @@ def _worth(plugin, thing: Thing, currency: str) -> Worth | None:
         raise
     except Exception as exc:
         log.exception("%s failed", plugin.name)
-        raise lookup.SourceError(f"{plugin.name} sent something that can't be read.") from exc
+        raise lookup.SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
     if found is None or not 0 < found.amount < MOST:
         return None
     amount = rates.convert(found.amount, found.currency, currency).quantize(Decimal("0.01"))
     about = found.about
     if found.currency != currency:
-        about = f"{about}, converted from {found.currency}" if about else f"Converted from {found.currency}"
+        about = (
+            _("%(about)s, converted from %(currency)s") % {"about": about, "currency": found.currency}
+            if about
+            else _("Converted from %(currency)s") % {"currency": found.currency}
+        )
     return Worth(amount, currency, about, found.url) if amount < MOST else None
 
 
@@ -109,7 +114,9 @@ def ask(item) -> MarketPrice:
             holder = asker if _personal(plugin) else None
             resting = f"prices-rest:{plugin.key}:{holder.pk if holder else ''}"
             if cache.get(resting):
-                problem = lookup.SourceError(f"{plugin.name} has had too many requests for now. Try again later.", 429)
+                problem = lookup.SourceError(
+                    _("%(name)s has had too many requests for now. Try again later.") % {"name": plugin.name}, 429
+                )
                 continue
             try:
                 found = _worth(plugin, thing, currency)

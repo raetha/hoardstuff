@@ -1,38 +1,38 @@
 {% extends "base.html" %}
-{% block title %}{{ list }} settings · {% endblock %}
+{% block title %}{% blocktranslate trimmed %}{{ list }} settings{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <p><a href="{{ list.href }}">{{ list }}</a></p>
-  <div class="head"><h1>Sharing and settings</h1></div>
-  <fieldset><legend>Who can see it</legend>
+  <div class="head"><h1>{% translate "Sharing and settings" %}</h1></div>
+  <fieldset><legend>{% translate "Who can see it" %}</legend>
     {% for m in list.memberships.all %}<form class="row" method="post" action="{% url 'wish_list_sharing' list.pk %}" style="margin-bottom:12px">{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
       <span class="face">{% if m.group %}{{ m.group.name|slice:":1"|upper }}{% else %}{{ m.user.initial }}{% endif %}</span><strong style="flex:1">{{ m.group|default:m.user }}</strong>
-      <button class="btn">Remove</button></form>
-    {% empty %}<p>Only you, for now.</p>{% endfor %}
-    {% if share.found %}<form method="post" action="{% url 'wish_list_sharing' list.pk %}">{% csrf_token %}{% include "_field.html" with field=share.who %}<button class="btn go">Share</button></form>
-    {% elif user.is_staff %}<p><a href="{% url 'people' %}">Add someone to this server</a> to share with them.</p>{% endif %}
-    <p class="soft" style="margin-top:14px">They can look and mark gifts, and not change anything.</p>
+      <button class="btn">{% translate "Remove" %}</button></form>
+    {% empty %}<p>{% translate "Only you, for now." %}</p>{% endfor %}
+    {% if share.found %}<form method="post" action="{% url 'wish_list_sharing' list.pk %}">{% csrf_token %}{% include "_field.html" with field=share.who %}<button class="btn go">{% translate "Share" %}</button></form>
+    {% elif user.is_staff %}<p>{% url 'people' as people_url %}{% blocktranslate trimmed %}<a href="{{ people_url }}">Add someone to this server</a> to share with them.{% endblocktranslate %}</p>{% endif %}
+    <p class="soft" style="margin-top:14px">{% translate "They can look and mark gifts, and not change anything." %}</p>
   </fieldset>
-  {% if public_allowed %}<fieldset><legend>Public link</legend>
+  {% if public_allowed %}<fieldset><legend>{% translate "Public link" %}</legend>
     <form method="post" action="{% url 'wish_list_public' list.pk %}">{% csrf_token %}
-    {% if public_link %}<p>Anyone with this link can look, without an account. They see your name and everything on the list, your notes and links included.</p>
-    <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="Public link"><button type="button" class="btn go" data-copy="link">Copy</button></div>
-    {% if list.gifts %}<p style="margin-top:14px">Don't open it yourself in a browser where you aren't signed in: there it shows what is marked as a gift.</p>{% endif %}
-    <p style="margin-top:14px"><button class="btn" name="stop" value="1">Stop the link</button></p>
-    {% else %}<p>Send one link to the whole family for Christmas. Anyone who has it can look without an account, and sees your name and everything on the list, your notes and links included.</p><button class="btn">Make a public link</button>{% endif %}</form>
+    {% if public_link %}<p>{% translate "Anyone with this link can look, without an account. They see your name and everything on the list, your notes and links included." %}</p>
+    <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="{% translate "Public link" %}"><button type="button" class="btn go" data-copy="link">{% translate "Copy" %}</button></div>
+    {% if list.gifts %}<p style="margin-top:14px">{% translate "Don't open it yourself in a browser where you aren't signed in: there it shows what is marked as a gift." %}</p>{% endif %}
+    <p style="margin-top:14px"><button class="btn" name="stop" value="1">{% translate "Stop the link" %}</button></p>
+    {% else %}<p>{% translate "Send one link to the whole family for Christmas. Anyone who has it can look without an account, and sees your name and everything on the list, your notes and links included." %}</p><button class="btn">{% translate "Make a public link" %}</button>{% endif %}</form>
   </fieldset>{% endif %}
   <form method="post">{% csrf_token %}
-    <fieldset><legend>The list</legend>
+    <fieldset><legend>{% translate "The list" %}</legend>
     {% include "_field.html" with field=form.name %}
     {% include "_field.html" with field=form.note %}
     {% include "_field.html" with field=form.gifts %}
-    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">Wall colour</span><div class="chips">
+    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">{% translate "Wall colour" %}</span><div class="chips">
       {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
     </div>{{ form.wall.errors }}</div>
-    <button class="btn go">Save</button>
+    <button class="btn go">{% translate "Save" %}</button>
     </fieldset>
   </form>
-  <fieldset style="margin-top:36px"><legend>Delete it</legend>
-    <form method="post" action="{% url 'wish_list_delete' list.pk %}"><details>{% csrf_token %}<summary><span class="btn bad">Delete this wish list</span></summary><p style="margin-top:14px">Everything on it goes too, for everyone you share it with. This can't be undone.</p><button class="btn bad">Yes, delete it</button></details></form></fieldset>
+  <fieldset style="margin-top:36px"><legend>{% translate "Delete it" %}</legend>
+    <form method="post" action="{% url 'wish_list_delete' list.pk %}"><details>{% csrf_token %}<summary><span class="btn bad">{% translate "Delete this wish list" %}</span></summary><p style="margin-top:14px">{% translate "Everything on it goes too, for everyone you share it with. This can't be undone." %}</p><button class="btn bad">{% translate "Yes, delete it" %}</button></details></form></fieldset>
 </div>
 {% endblock %}

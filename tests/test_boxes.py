@@ -277,7 +277,7 @@ def test_lending_a_box_lends_what_is_in_it(client, box, films, people):
     assert "Jo from work</strong> has it" in page and "with the box set it is in" in page
     assert "2 of 2 lent out" not in page
     assert "with the box set" not in client.get(box.href).text
-    assert "2 things lent to 2 people" in client.get(reverse("loans")).text
+    assert "2 things are lent out. 2 people have something of yours." in client.get(reverse("loans")).text
     found = client.get(reverse("search"), {"lent": "out"}).context["page"]
     assert titles(found) == ["Alien", "Alien Quadrilogy", "Aliens"]
     client.force_login(people["sam"])

@@ -3,6 +3,7 @@ from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.csp import CSP
+from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
@@ -55,11 +56,11 @@ def add(request, pk):
         elif one := next((one for one in _recent(request.user, thing) if str(one.pk) == earlier), None):
             keeping.put(thing, one.file, title=one.title, **said)
         else:
-            raise BadFile("Choose a file.")
+            raise BadFile(_("Choose a file."))
     except BadFile as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, "File added.")
+        messages.success(request, _("File added."))
     return redirect("item", pk)
 
 
@@ -70,11 +71,11 @@ def change(request, pk, file):
     one = get_object_or_404(thing.attachments, pk=file)
     if "remove" in request.POST:
         one.delete()
-        messages.success(request, "File removed.")
+        messages.success(request, _("File removed."))
     else:
         one.shared = request.POST.get("shared") == "1"
         one.save(update_fields=["shared"])
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
     return redirect("item", pk)
 
 

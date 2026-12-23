@@ -10,6 +10,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from hoardstuff import VERSION
@@ -41,7 +42,7 @@ def _public_address(url: str) -> bool:
 def download(url: str) -> bytes:
     # Without the contact address in Settings: that is for the sources, and a picture can be anywhere.
     agent = f"HoardStuff/{VERSION} (+https://github.com/raetha/hoardstuff)"
-    for _ in range(5):
+    for _hop in range(5):
         if not _public_address(url):
             raise BadPicture(f"not a public https address: {urlsplit(url).hostname}")
         with requests.get(
@@ -58,9 +59,9 @@ def download(url: str) -> bytes:
             for chunk in answer.iter_content(65536):
                 body += chunk
                 if len(body) > MAX_BYTES:
-                    raise BadPicture("larger than 12 MB")
+                    raise BadPicture(_("larger than 12 MB"))
             return bytes(body)
-    raise BadPicture("too many redirects")
+    raise BadPicture(_("too many redirects"))
 
 
 def spine_color(picture: Image.Image) -> str:
@@ -81,15 +82,15 @@ def read(raw: bytes) -> Image.Image:
     try:
         with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP", "GIF"]) as opened:
             if opened.width * opened.height > MAX_PIXELS:
-                raise BadPicture("too many pixels")
+                raise BadPicture(_("too many pixels"))
             # Some sources answer with a 1x1 dot when they have no cover.
             if min(opened.size) < 20:
-                raise BadPicture("too small to be a cover")
+                raise BadPicture(_("too small to be a cover"))
             return ImageOps.exif_transpose(opened).convert("RGB")
     except BadPicture:
         raise
     except Exception as exc:  # each format's reader has errors of its own for a file that is damaged
-        raise BadPicture("not a picture") from exc
+        raise BadPicture(_("not a picture")) from exc
 
 
 def path(name: str, suffix: str = "") -> str:

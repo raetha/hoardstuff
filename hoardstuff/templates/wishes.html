@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Wish lists · {% endblock %}
+{% block title %}{% translate "Wish lists" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><h1>Wish lists</h1>
-    <form class="row" method="post">{% csrf_token %}<input name="name" maxlength="60" required autocomplete="off" aria-label="Name of the new wish list" placeholder="Christmas" style="flex:1 1 200px;width:auto"><button class="btn go">Start a wish list</button></form></div>
-  <p>What you would like to have: books, games, a new kettle. Nothing on a wish list counts as yours yet, so it stays out of your collections, search and statistics.</p>
-  {% if not yours %}<p>Make as many as you like, such as one for Christmas and one for yourself, and share each with family, friends or anyone with a link.</p>{% endif %}
+  <div class="head"><h1>{% translate "Wish lists" %}</h1>
+    <form class="row" method="post">{% csrf_token %}<input name="name" maxlength="60" required autocomplete="off" aria-label="{% translate "Name of the new wish list" %}" placeholder="{% translate "Christmas" %}" style="flex:1 1 200px;width:auto"><button class="btn go">{% translate "Start a wish list" %}</button></form></div>
+  <p>{% translate "What you would like to have: books, games, a new kettle. Nothing on a wish list counts as yours yet, so it stays out of your collections, search and statistics." %}</p>
+  {% if not yours %}<p>{% translate "Make as many as you like, such as one for Christmas and one for yourself, and share each with family, friends or anyone with a link." %}</p>{% endif %}
 </div>
 {% for list in yours %}{% include "_list_bay.html" %}{% endfor %}
-{% if given %}<div class="wrap" style="padding-block:44px 24px"><h2>Shared with you</h2></div>
+{% if given %}<div class="wrap" style="padding-block:44px 24px"><h2>{% translate "Shared with you" %}</h2></div>
 {% for list in given %}{% include "_list_bay.html" %}{% endfor %}{% endif %}
 {% endblock %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Places · {% endblock %}
+{% block title %}{% translate "Places" %} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <div class="head"><div><h1>Places</h1><p style="margin-top:10px">Where you keep things: a house, a room, a shelf, a box, as far down as you like. Only you or your family see them, also when you share a collection with others.</p></div></div>
+  <div class="head"><div><h1>{% translate "Places" %}</h1><p style="margin-top:10px">{% translate "Where you keep things: a house, a room, a shelf, a box, as far down as you like. Only you or your family see them, also when you share a collection with others." %}</p></div></div>
   {% for block in blocks %}<h2>{{ block.name }}</h2>
-  <ul class="tree">{% for place in block.places %}<li style="--deep:{{ place.trail|length }}"><a href="{% url 'place' place.pk %}">{{ place }}</a> <span class="soft">{% if place.total %}{{ place.total }} thing{{ place.total|pluralize }}{% else %}Empty{% endif %}</span></li>{% endfor %}</ul>{% endfor %}
-  <form method="post" style="margin-top:36px;max-width:640px">{% csrf_token %}<fieldset><legend>{% if blocks %}Add a place{% else %}Add your first place{% endif %}</legend>{{ form.non_field_errors }}
-    <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div><button class="btn go">Add it</button></fieldset></form>
+  <ul class="tree">{% for place in block.places %}<li style="--deep:{{ place.trail|length }}"><a href="{% url 'place' place.pk %}">{{ place }}</a> <span class="soft">{% if place.total %}{% blocktranslate trimmed count total=place.total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% else %}{% translate "Empty" %}{% endif %}</span></li>{% endfor %}</ul>{% endfor %}
+  <form method="post" style="margin-top:36px;max-width:640px">{% csrf_token %}<fieldset><legend>{% if blocks %}{% translate "Add a place" %}{% else %}{% translate "Add your first place" %}{% endif %}</legend>{{ form.non_field_errors }}
+    <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div><button class="btn go">{% translate "Add it" %}</button></fieldset></form>
 </div>
 {% endblock %}

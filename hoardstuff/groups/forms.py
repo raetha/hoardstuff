@@ -1,4 +1,6 @@
 from django import forms
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.accounts.models import User
 
@@ -9,7 +11,7 @@ class GroupForm(forms.ModelForm):
     class Meta:
         model = Group
         fields = ["name", "kind"]
-        labels = {"name": "Name", "kind": "Who they are"}
+        labels = {"name": gettext_lazy("Name"), "kind": gettext_lazy("Who they are")}
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
@@ -22,18 +24,25 @@ class GroupForm(forms.ModelForm):
             others = self.instance.people.exclude(user=self.user)
             if others.exists() or self.instance.collections.exclude(collection__owner=self.user).exists():
                 raise forms.ValidationError(
-                    "Others joined or shared with these friends, and people are asked before they are in a family."
-                    " Make a new group for the family instead."
+                    _(
+                        "Others joined or shared with these friends, and people are asked before they are in a family."
+                        " Make a new group for the family instead."
+                    )
                 )
         if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
             # Friends never see where things are, so nobody would see these any more.
-            raise forms.ValidationError("This family has places. Delete them, or make them yours, before it's friends.")
+            raise forms.ValidationError(
+                _("This family has places. Delete them, or make them yours, before it's friends.")
+            )
         return kind
 
 
 class NewGroupForm(GroupForm):
     people = forms.ModelMultipleChoiceField(
-        User.objects.none(), label="Who's in it, besides you", required=False, widget=forms.CheckboxSelectMultiple
+        User.objects.none(),
+        label=gettext_lazy("Who's in it, besides you"),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
     )
 
     def __init__(self, *args, user, **kwargs):
@@ -42,7 +51,9 @@ class NewGroupForm(GroupForm):
 
 
 class AddPersonForm(forms.Form):
-    user = forms.ModelChoiceField(User.objects.none(), label="Person", empty_label="Choose someone")
+    user = forms.ModelChoiceField(
+        User.objects.none(), label=gettext_lazy("Person"), empty_label=gettext_lazy("Choose someone")
+    )
 
     def __init__(self, *args, group, **kwargs):
         super().__init__(*args, **kwargs)

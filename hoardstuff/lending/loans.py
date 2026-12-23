@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Item
@@ -62,8 +63,8 @@ class Out:
     @property
     def says(self) -> str:
         if self.copies > 1:
-            return f"{min(self.out, self.copies)} of {self.copies} lent out"
-        return f"Lent to {self.loans[0].who}" if self.loans else "Lent out"
+            return _("%(out)s of %(copies)s lent out") % {"out": min(self.out, self.copies), "copies": self.copies}
+        return _("Lent to %(who)s") % {"who": self.loans[0].who} if self.loans else _("Lent out")
 
 
 def out(user, items) -> dict[int, Out]:

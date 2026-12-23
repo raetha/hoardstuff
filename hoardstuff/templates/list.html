@@ -4,29 +4,29 @@
 <div class="wall top" style="{{ wall_style }}">
   <div>
     <h1>{{ list }}</h1>
-    <p>{{ total }} thing{{ total|pluralize }}{% if not mine %}, from {{ list.owner }}{% elif list.shared_with %}, shared with {{ list.shared_with|join:", " }}{% endif %}{% if list.public_token and list.owner == user %}, has a public link{% endif %}</p>
+    <p>{% blocktranslate trimmed count total=total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% if not mine %}{% blocktranslate trimmed with owner=list.owner %}, from {{ owner }}{% endblocktranslate %}{% elif list.shared_with %}{% blocktranslate trimmed with shared_with=list.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}{% if list.public_token and list.owner == user %}{% translate ", has a public link" %}{% endif %}</p>
     {% if list.note %}<p>{{ list.note|linebreaksbr }}</p>{% endif %}
   </div>
-  {% if mine %}<div class="row"><a class="btn" href="{% url 'list_settings' list.pk %}">Sharing and settings</a></div>{% endif %}
+  {% if mine %}<div class="row"><a class="btn" href="{% url 'list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
 </div>
 {% if total %}
 <div class="wall tools" style="{{ wall_style }}">
-  <form data-autosubmit role="search" aria-label="This list">
+  <form data-autosubmit role="search" aria-label="{% translate "This list" %}">
     {% if list.public %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
-    <label class="hide" for="q">Search this list</label>
-    <input id="q" type="search" name="q" value="{{ query }}" placeholder="Search {{ list }}">
-    {% if kinds %}<label class="hide" for="type">Type</label>
-    <select id="type" name="type"><option value="">Type: any</option>{% for kind in kinds %}<option value="{{ kind.slug }}"{% if kind.slug == only %} selected{% endif %}>{{ kind.name }}</option>{% endfor %}</select>{% endif %}
-    <label class="hide" for="sort">Sort by</label>
-    <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label }}</option>{% endfor %}</select>
-    <button class="btn" data-go>Show</button>
+    <label class="hide" for="q">{% translate "Search this list" %}</label>
+    <input id="q" type="search" name="q" value="{{ query }}" placeholder="{% blocktranslate %}Search {{ list }}{% endblocktranslate %}">
+    {% if kinds %}<label class="hide" for="type">{% translate "Type" %}</label>
+    <select id="type" name="type"><option value="">{% translate "Type: any" %}</option>{% for kind in kinds %}<option value="{{ kind.slug }}"{% if kind.slug == only %} selected{% endif %}>{{ kind.name|said }}</option>{% endfor %}</select>{% endif %}
+    <label class="hide" for="sort">{% translate "Sort by" %}</label>
+    <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{% blocktranslate trimmed %}By {{ label }}{% endblocktranslate %}</option>{% endfor %}</select>
+    <button class="btn" data-go>{% translate "Show" %}</button>
   </form>
-  {% if mine %}<a class="btn" href="{% url 'search' %}?list={{ list.pk }}">More filters</a>{% endif %}
-  <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+  {% if mine %}<a class="btn" href="{% url 'search' %}?list={{ list.pk }}">{% translate "More filters" %}</a>{% endif %}
+  <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
 {% if not page.object_list %}
-<div class="wrap">{% if total %}<h2>Nothing matches</h2><p><a href="?">Show everything</a></p>{% else %}<h2>Nothing on this list yet</h2>{% if mine %}<p>{% if list.favorites %}Open a thing and choose <strong>Favorite</strong>.{% else %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{% url 'search' %}">search</a> and put everything it finds in here.{% endif %}</p>{% endif %}{% endif %}</div>
+<div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "Nothing on this list yet" %}</h2>{% if mine %}<p>{% if list.favorites %}{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong>.{% endblocktranslate %}{% else %}{% url 'search' as search_url %}{% blocktranslate trimmed %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{{ search_url }}">search</a> and put everything it finds in here.{% endblocktranslate %}{% endif %}</p>{% endif %}{% endif %}</div>
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
   <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>

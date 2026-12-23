@@ -8,6 +8,7 @@ from functools import lru_cache
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
+from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from hoardstuff import siteconfig
@@ -33,10 +34,12 @@ class BadLook(ValueError):
 def check_color(value: str, mode: str, part: str) -> str:
     value = value.strip().lower()
     if not re.fullmatch(r"#[0-9a-f]{6}", value):
-        raise BadLook("A colour looks like #1f1428.")
+        raise BadLook(_("A colour looks like #1f1428."))
     # Between the two, neither dark nor light words would read well.
     if part == "background" and contrast(value, BLACK if mode == "light" else PAPER) < 10:
-        raise BadLook(f"That background is too {'dark' if mode == 'light' else 'light'} for the {mode} version.")
+        if mode == "light":
+            raise BadLook(_("That background is too dark for the light version."))
+        raise BadLook(_("That background is too light for the dark version."))
     return value
 
 
@@ -113,16 +116,16 @@ def _png(picture: Image.Image) -> ContentFile:
 
 def read_logo(file) -> Image.Image:
     if file.size > MAX_LOGO:
-        raise BadLook("That picture is larger than 5 MB.")
+        raise BadLook(_("That picture is larger than 5 MB."))
     try:
         with Image.open(file, formats=["PNG", "WEBP", "JPEG", "GIF"]) as opened:
             if opened.width * opened.height > MAX_PIXELS:
-                raise BadLook("That picture has too many pixels. 512 by 512 is plenty.")
+                raise BadLook(_("That picture has too many pixels. 512 by 512 is plenty."))
             picture = ImageOps.exif_transpose(opened).convert("RGBA")
     except BadLook:
         raise
     except Exception as exc:  # each format's reader has errors of its own for a file that is damaged
-        raise BadLook("That file isn't a picture HoardStuff can use. Choose a PNG, WebP or JPEG.") from exc
+        raise BadLook(_("That file isn't a picture HoardStuff can use. Choose a PNG, WebP or JPEG.")) from exc
     picture.thumbnail(LARGEST)
     return picture
 
@@ -176,7 +179,7 @@ def theme_choices(values: dict[str, str]) -> list[tuple[str, str]]:
     """With the server's own colours there is no picking a theme. High contrast stays, for people who can't
     read those colours; to take that away too, leave it out here and in *look*."""
     if siteconfig.on(values["site_colors"]):
-        return [(SITE, "This server's colours"), (User.Theme.CONTRAST.value, User.Theme.CONTRAST.label)]
+        return [(SITE, _("This server's colours")), (User.Theme.CONTRAST.value, User.Theme.CONTRAST.label)]
     return list(User.Theme.choices)
 
 

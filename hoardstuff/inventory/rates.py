@@ -5,6 +5,8 @@ They are the European Central Bank's, which it publishes once a day and lets any
 import re
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+
 from hoardstuff import siteconfig
 from hoardstuff.lookup.http import SourceError, fetch
 
@@ -31,5 +33,7 @@ def convert(amount: Decimal, currency: str, to: str) -> Decimal:
         return amount
     rates = _per_euro()
     if not (rates.get(currency) and rates.get(to)):
-        raise SourceError(f"There is no exchange rate from {currency} to {to}.")
+        raise SourceError(
+            _("There is no exchange rate from %(currency)s to %(to)s.") % {"currency": currency, "to": to}
+        )
     return amount / rates[currency] * rates[to]

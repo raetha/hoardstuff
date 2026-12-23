@@ -5,6 +5,8 @@ made themselves (`models.Identity`), never by a name or an email address."""
 
 from dataclasses import dataclass, field
 
+from django.utils.translation import gettext as _
+
 from hoardstuff import siteconfig
 
 GOOGLE = "https://accounts.google.com"
@@ -31,7 +33,7 @@ def issuer(value: str) -> str:
     if "://" not in value:
         value = f"https://{value}"
     if not value.startswith("https://"):
-        raise ValueError("The service's address has to start with https://.")
+        raise ValueError(_("The service's address has to start with https://."))
     return value.removesuffix(WELL_KNOWN)
 
 

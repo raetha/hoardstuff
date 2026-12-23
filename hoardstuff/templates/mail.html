@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Email · {% endblock %}
+{% block title %}{% translate "Email" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Email</h1><a class="btn" href="{% url 'settings' %}">All settings</a></div>
-  <p>HoardStuff sends email through a mail server that you have an account with, such as your own provider's. People can then get a new password by themselves, and hear about it when how they sign in is changed.</p>
-  <p>{% if no_address %}<strong>Links in emails need to know where HoardStuff is.</strong> Fill in <a href="{% url 'https' %}">the address people open</a> first.{% else %}Links in emails start with <strong>{{ url }}</strong>, <a href="{% url 'https' %}">the address people open</a>.{% endif %}</p>
-  {% if problem %}<p class="errorlist">The last email couldn't be sent. {{ problem }}</p>{% endif %}
-  <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}<fieldset><legend>Mail server</legend>
+  <div class="head"><h1>{% translate "Email" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  <p>{% translate "HoardStuff sends email through a mail server that you have an account with, such as your own provider's. People can then get a new password by themselves, and hear about it when how they sign in is changed." %}</p>
+  <p>{% if no_address %}{% url 'https' as https_url %}{% blocktranslate trimmed %}<strong>Links in emails need to know where HoardStuff is.</strong> Fill in <a href="{{ https_url }}">the address people open</a> first.{% endblocktranslate %}{% else %}{% url 'https' as https_url %}{% blocktranslate trimmed %}Links in emails start with <strong>{{ url }}</strong>, <a href="{{ https_url }}">the address people open</a>.{% endblocktranslate %}{% endif %}</p>
+  {% if problem %}<p class="errorlist">{% blocktranslate trimmed %}The last email couldn't be sent. {{ problem }}{% endblocktranslate %}</p>{% endif %}
+  <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}<fieldset><legend>{% translate "Mail server" %}</legend>
     {% for row in rows %}{% include "_setting.html" %}{% endfor %}
-    <button class="btn go">Save</button></fieldset></form>
-  <form method="post" style="margin-top:36px">{% csrf_token %}<fieldset><legend>Try it</legend>
-    <div class="f"><label for="to">Send a test to</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %}>{% if not ready %}<small>Save a mail server, an address to send from and the address people open first.</small>{% endif %}</div>
-    <button class="btn" name="action" value="test"{% if not ready %} disabled{% endif %}>Send a test</button></fieldset></form>
+    <button class="btn go">{% translate "Save" %}</button></fieldset></form>
+  <form method="post" style="margin-top:36px">{% csrf_token %}<fieldset><legend>{% translate "Try it" %}</legend>
+    <div class="f"><label for="to">{% translate "Send a test to" %}</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %}>{% if not ready %}<small>{% translate "Save a mail server, an address to send from and the address people open first." %}</small>{% endif %}</div>
+    <button class="btn" name="action" value="test"{% if not ready %} disabled{% endif %}>{% translate "Send a test" %}</button></fieldset></form>
 </div>
 {% endblock %}

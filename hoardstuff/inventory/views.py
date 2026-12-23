@@ -14,10 +14,11 @@ from django.db import connection, transaction
 from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.csp import CSP
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
@@ -41,13 +42,20 @@ from . import series as whole_series
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
+from .wording import counted, said
 
-VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series", "editions": "Editions"}
+VIEWS = {
+    "shelf": gettext_lazy("Shelf"),
+    "covers": gettext_lazy("Covers"),
+    "list": gettext_lazy("List"),
+    "series": gettext_lazy("Series"),
+    "editions": gettext_lazy("Editions"),
+}
 SORTS = {
-    "title": ("Title", ["sort_title", "pk"]),
+    "title": (gettext_lazy("Title"), ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
-    "year": ("Year", ["year", "sort_title"]),
-    "new": ("Newest here", ["-added_at", "-pk"]),
+    "year": (gettext_lazy("Year"), ["year", "sort_title"]),
+    "new": (gettext_lazy("Newest here"), ["-added_at", "-pk"]),
 }
 IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
@@ -158,7 +166,7 @@ def _collection_page(request, shelf):
     view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
-    views = VIEWS | {"series": "Sets" if shelf.type.series_label == "Set" else VIEWS["series"]}
+    views = VIEWS | {"series": _("Sets") if shelf.type.series_label == "Set" else VIEWS["series"]}
     if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
         view = shelf.usual_view
     if not shelf.public and "view" in request.GET and request.session.get("view") != view:
@@ -229,7 +237,7 @@ def _collection_page(request, shelf):
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
-    sorts = [(key, label or shelf.type.maker_label or "Made by") for key, (label, _) in SORTS.items()]
+    sorts = [(key, label or said(shelf.type.maker_label) or _("Made by")) for key, (label, _by) in SORTS.items()]
     return render(
         request,
         "collection.html",
@@ -291,7 +299,7 @@ def collection_new(request):
     if request.POST.get("type", "").isdecimal():
         asked = Q(pk=request.POST["type"])
     if kind := CollectionType.objects.filter(asked).first():
-        start |= {"type": kind, "name": kind.name}
+        start |= {"type": kind, "name": said(kind.name)}
         if kind not in kinds:
             kinds.append(kind)
     groups = Group.objects.filter(people__user=request.user)
@@ -311,7 +319,7 @@ def collection_settings(request, pk):
     form = CollectionForm(request.POST or None, instance=shelf)
     if form.is_valid():
         form.save()
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
         return redirect("collection", pk)
     link = shelf.public_token and request.build_absolute_uri(reverse("public", args=[shelf.public_token]))
     return render(
@@ -334,9 +342,11 @@ def _stranded(shelf) -> str:
     count = _left_by_others(shelf).exclude(owner__in=shelf.roles).count()
     if not count:
         return ""
-    return (
-        f" {count} {shelf.type.noun}{pluralize(count)} in it still belong{pluralize(count, 's,')} to someone who can't."
-    )
+    return " " + ngettext(
+        "%(things)s in it still belongs to someone who can't.",
+        "%(things)s in it still belong to someone who can't.",
+        count,
+    ) % {"things": counted(shelf.type, count)}
 
 
 @require_POST
@@ -347,17 +357,20 @@ def collection_sharing(request, pk):
         if "remove" in request.POST:
             who = membership.group or membership.user
             membership.delete()
-            messages.success(request, f"{who} can't see this collection any more.{_stranded(shelf)}")
+            messages.success(
+                request,
+                _("%(who)s can't see this collection any more.") % {"who": who} + _stranded(shelf),
+            )
         elif request.POST.get("role") in Membership.Role.values:
             membership.role = request.POST["role"]
             membership.save()
-            messages.success(request, "Saved.")
+            messages.success(request, _("Saved."))
     else:
         form = ShareForm(request.POST, collection=shelf)
         if form.is_valid():
-            messages.success(request, f"Shared with {form.save(shelf)}.")
+            messages.success(request, _("Shared with %(who)s.") % {"who": form.save(shelf)})
         else:
-            messages.error(request, "Choose who to share with.")
+            messages.error(request, _("Choose who to share with."))
     return redirect("collection_settings", pk)
 
 
@@ -370,7 +383,9 @@ def collection_public(request, pk):
         raise PermissionDenied
     shelf.public_token = secrets.token_urlsafe(24) if make else ""
     shelf.save(update_fields=["public_token"])
-    messages.success(request, "Anyone with the link can look now." if make else "The public link has stopped working.")
+    messages.success(
+        request, _("Anyone with the link can look now.") if make else _("The public link has stopped working.")
+    )
     return redirect("collection_settings", pk)
 
 
@@ -378,12 +393,14 @@ def collection_public(request, pk):
 def collection_delete(request, pk):
     shelf = _open(request.user, pk, "owner")
     if request.POST.get("confirm", "").strip() != shelf.name:
-        messages.error(request, "Type the collection's name to remove it.")
+        messages.error(request, _("Type the collection's name to remove it."))
         return redirect("collection_settings", pk)
     from . import removing
 
     removing.put_in_bin(shelf, by=request.user)
-    messages.success(request, f"{shelf.name} is in the bin for {removing.KEPT.days} days.")
+    messages.success(
+        request, _("%(name)s is in the bin for %(days)s days.") % {"name": shelf.name, "days": removing.KEPT.days}
+    )
     return redirect("home")
 
 
@@ -532,7 +549,7 @@ def _unsigned(value: str) -> lookup.Candidate:
     try:
         return lookup.Candidate.unsign(value)
     except lookup.BadCandidate as exc:
-        raise Http404("This result is too old. Search again.") from exc
+        raise Http404(_("This result is too old. Search again.")) from exc
 
 
 def _add_cover(item: Item, found: lookup.Candidate) -> None:
@@ -551,7 +568,7 @@ def item_quick_add(request, pk):
     _add_cover(item, found)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": item})
-    messages.success(request, f"{item.called} added.")
+    messages.success(request, _("%(called)s added.") % {"called": item.called})
     return _find_again(pk, box)
 
 
@@ -614,7 +631,7 @@ def item_new(request, pk):
         if "another" in request.POST and not box:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
-        messages.success(request, f"{item.called} added.")
+        messages.success(request, _("%(called)s added.") % {"called": item.called})
         return _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["copied"] = copied
@@ -759,13 +776,13 @@ def item_move(request, pk):
         raise PermissionDenied
     target = next((s for s in _targets(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
     if target is None:
-        messages.error(request, "Choose where to move it.")
+        messages.error(request, _("Choose where to move it."))
         return redirect("item", pk)
     # Its owner goes with it. What was everyone's becomes the mover's where nothing is everyone's.
     thing.owner = thing.belongs_to or (None if target.joint else request.user)
     thing.collection = target
     thing.save()
-    messages.success(request, f"{thing.title} is in {target.name} now.")
+    messages.success(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name})
     return redirect("item", pk)
 
 
@@ -786,7 +803,7 @@ def item_edit(request, pk):
         elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
             covers.drop(thing, shown)
         details.save(thing, before, by=request.user)
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
         return redirect("item", pk)
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": _box_of(thing)}
     return render(request, "item_form.html", context)
@@ -876,7 +893,7 @@ def types(request):
     if request.method == "POST":
         ticked = {family: set(request.POST.getlist(f"family-{family.pk}")) for family in families}
         collecting.choose(request.user, set(request.POST.getlist("mine")), ticked)
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
         return redirect("types")
     everything = collecting.types_for(request.user)
     for kind in everything:
@@ -892,7 +909,7 @@ def type_fields(request, pk):
     form = OwnFieldsForm(request.POST or None, instance=personal or PersonalType(user=request.user, type=kind))
     if form.is_valid():
         form.save()
-        messages.success(request, "Your fields are saved.")
+        messages.success(request, _("Your fields are saved."))
         return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": form.KINDS}
     return render(request, "type_fields.html", context)
@@ -905,7 +922,7 @@ def type_edit(request, pk=None):
     form = TypeForm(request.POST or None, instance=kind)
     if form.is_valid():
         form.save()
-        messages.success(request, f"{kind.name} saved.")
+        messages.success(request, _("%(name)s saved.") % {"name": kind.name})
         return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": TypeForm.KINDS}
     context["in_use"] = bool(pk) and kind.collections(manager="everything").exists()
@@ -918,8 +935,12 @@ def type_delete(request, pk):
     if not kind.can_edit(request.user):
         raise PermissionDenied
     if kind.collections(manager="everything").exists():
-        messages.error(request, f"{kind.name} is used by a collection, perhaps one in the bin, so it can't be deleted.")
+        messages.error(
+            request,
+            _("%(name)s is used by a collection, perhaps one in the bin, so it can't be deleted.")
+            % {"name": kind.name},
+        )
         return redirect("type_edit", pk)
     kind.delete()
-    messages.success(request, f"{kind.name} deleted.")
+    messages.success(request, _("%(name)s deleted.") % {"name": kind.name})
     return redirect("types")

@@ -7,7 +7,10 @@ fields they add. A column that no thing on the page has a value for is left out.
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
+from django.utils.translation import gettext as _
+
 from . import seasons
+from .wording import said
 
 SEVERAL = 3  # values of a list to show, such as genres
 
@@ -33,7 +36,7 @@ def _columns(shelf) -> dict[Column, dict]:
         if not (heading := field.get("column")) or field["kind"] == "long":
             continue
         number, short = field["kind"] == "number", isinstance(heading, str)
-        label = heading if short else field["label"]
+        label = said(heading if short else field["label"])
         found[Column(field["key"], label, number, number or short or field["kind"] == "date")] = field
     return found
 
@@ -46,10 +49,11 @@ def _text(item, field: dict) -> str:
     if isinstance(value, list):
         return ", ".join(value[:SEVERAL]) + (", …" if len(value) > SEVERAL else "")
     if value in (None, ""):
-        return f"Up to {most}" if most else ""
+        return _("Up to %(most)s") % {"most": most} if most else ""
     if most and most != value:
         value = f"{value}–{most}"
-    return f"{value} {field.get('unit', '')}".strip()
+    value = said(value) if field["kind"] == "choice" else value
+    return f"{value} {said(field.get('unit', ''))}".strip()
 
 
 def fill(items) -> list[Column]:
@@ -59,7 +63,7 @@ def fill(items) -> list[Column]:
     out. Call private.withhold() first where some of it isn't for everyone who can open the collection."""
     shelves = {item.collection.pk: _columns(item.collection) for item in items}
     called = {item.collection.type.series_label for item in items}
-    series = Column("series", called.pop() if len(called) == 1 else "Series")
+    series = Column("series", said(called.pop()) if len(called) == 1 else _("Series"))
     texts = []
     for item in items:
         found = {column: _text(item, field) for column, field in shelves[item.collection.pk].items()}
@@ -80,5 +84,5 @@ def headings(request, maker: str, sort: str) -> list[dict]:
             "sort": key, "label": label, "number": key == "year", "on": key == sort,
             "href": f"?{urlencode([*kept, ('sort', key), ('view', 'list')])}" if sort else "",
         }
-        for key, label in (("title", "Title"), ("maker", maker or "Made by"), ("year", "Year"))
+        for key, label in (("title", _("Title")), ("maker", said(maker) or _("Made by")), ("year", _("Year")))
     ]  # fmt: skip

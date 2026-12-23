@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Put things in {{ place }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed %}Put things in {{ place }}{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <p><a href="{% url 'places' %}">Places</a> › {% include "_where.html" with trail=place.trail %}</p>
-  <div class="head"><h1>Put things in {{ place }}</h1></div>
+  <p><a href="{% url 'places' %}">{% translate "Places" %}</a> › {% include "_where.html" with trail=place.trail %}</p>
+  <div class="head"><h1>{% blocktranslate trimmed %}Put things in {{ place }}{% endblocktranslate %}</h1></div>
   <form class="pick-things"><input type="hidden" name="find" value="1">
-    <label class="hide" for="fill-q">Title, name or place</label><input id="fill-q" type="search" name="q" value="{{ query }}" placeholder="Title, name or place">
-    <label class="hide" for="fill-in">Collection</label><select id="fill-in" name="in"><option value="">Any collection</option>{% for shelf in shelves %}<option value="{{ shelf.pk }}"{% if shelf == only %} selected{% endif %}>{{ shelf }}</option>{% endfor %}</select>
-    <label class="tick"><input type="checkbox" name="loose" value="1"{% if loose %} checked{% endif %}> <span>Only what has no place yet</span></label>
-    <button class="btn">Show</button></form>
+    <label class="hide" for="fill-q">{% translate "Title, name or place" %}</label><input id="fill-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Title, name or place" %}">
+    <label class="hide" for="fill-in">{% translate "Collection" %}</label><select id="fill-in" name="in"><option value="">{% translate "Any collection" %}</option>{% for shelf in shelves %}<option value="{{ shelf.pk }}"{% if shelf == only %} selected{% endif %}>{{ shelf }}</option>{% endfor %}</select>
+    <label class="tick"><input type="checkbox" name="loose" value="1"{% if loose %} checked{% endif %}> <span>{% translate "Only what has no place yet" %}</span></label>
+    <button class="btn">{% translate "Show" %}</button></form>
   {% if found %}<form method="post" action="{% url 'place_fill' place.pk %}?{{ asked }}" data-once>{% csrf_token %}
-    <ul class="plain">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span>{{ item.called }} <span class="soft">{% if item.maker %}{{ item.maker }}, {% endif %}in {{ item.collection }}{% if item.where %}, now in {{ item.where.path }}{% endif %}</span></span></label></li>{% endfor %}</ul>
-    {% if total > found|length %}<p>And {{ more }} more. Search to narrow it down, or put them all here.</p>{% endif %}
-    <div class="row"><button class="btn go">Put the ticked ones here</button>{% if total > 1 %}<button class="btn" name="all" value="{{ total }}">Put all {{ total }} here</button>{% endif %}</div></form>
-  {% else %}<p>Nothing to put here{% if loose %} that has no place yet{% endif %}. Things show when you can change them and they aren't here already.</p>{% endif %}
+    <ul class="plain">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span>{{ item.called }} <span class="soft">{% if item.maker %}{{ item.maker }}, {% endif %}{% blocktranslate trimmed with collection=item.collection %}in {{ collection }}{% endblocktranslate %}{% if item.where %}{% blocktranslate trimmed with path=item.where.path %}, now in {{ path }}{% endblocktranslate %}{% endif %}</span></span></label></li>{% endfor %}</ul>
+    {% if total > found|length %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to narrow it down, or put them all here.{% endblocktranslate %}</p>{% endif %}
+    <div class="row"><button class="btn go">{% translate "Put the ticked ones here" %}</button>{% if total > 1 %}<button class="btn" name="all" value="{{ total }}">{% blocktranslate trimmed %}Put all {{ total }} here{% endblocktranslate %}</button>{% endif %}</div></form>
+  {% else %}<p>{% if loose %}{% translate "Nothing to put here that has no place yet." %}{% else %}{% translate "Nothing to put here." %}{% endif %} {% translate "Things show when you can change them and they aren't here already." %}</p>{% endif %}
 </div>
 {% endblock %}

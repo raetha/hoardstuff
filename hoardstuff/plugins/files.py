@@ -12,10 +12,13 @@ from decimal import Decimal, InvalidOperation
 from functools import cached_property
 from xml.etree import ElementTree
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 LONGEST_VALUE = 2_000_000  # Python's own limit of 131,072 is shorter than some book reviews
 TAGS = re.compile(r"</?(?:a|b|blockquote|div|em|i|li|ol|p|s|span|strong|u|ul)(?:\s[^<>]*)?>", re.IGNORECASE)
 
-DAMAGED = "This XML file is damaged. Try exporting it again."
+DAMAGED = gettext_lazy("This XML file is damaged. Try exporting it again.")
 
 
 class BadFile(Exception):
@@ -52,9 +55,9 @@ class File:
         except KeyError:
             return b""
         except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError) as exc:
-            raise BadFile("This file is damaged, or locked with a password.") from exc
+            raise BadFile(_("This file is damaged, or locked with a password.")) from exc
         if len(content) > most:
-            raise BadFile("There is a file in this one that is far too big.")
+            raise BadFile(_("There is a file in this one that is far too big."))
         return content
 
     @cached_property
@@ -62,7 +65,7 @@ class File:
         try:
             return zipfile.ZipFile(io.BytesIO(self.content))
         except (zipfile.BadZipFile, ValueError, OSError) as exc:
-            raise BadFile("This file is damaged.") from exc
+            raise BadFile(_("This file is damaged.")) from exc
 
     @cached_property
     def root(self) -> str:
@@ -121,7 +124,7 @@ def decode(content: bytes) -> str:
             continue
         if "\0" not in text:
             return text
-    raise BadFile("This isn't a text file. Export your list as CSV, or as XML from DVD Profiler.")
+    raise BadFile(_("This isn't a text file. Export your list as CSV, or as XML from DVD Profiler."))
 
 
 def open_table(content: bytes) -> Table:
@@ -141,9 +144,9 @@ def open_table(content: bytes) -> Table:
             else:
                 rows.append((lines.line_num, {h: v for h, v in zip(headings, values, strict=False) if h}))
     except csv.Error as exc:
-        raise BadFile(f"The file can't be read past line {lines.line_num}.") from exc
+        raise BadFile(_("The file can't be read past line %(line_num)s.") % {"line_num": lines.line_num}) from exc
     if not rows:
-        raise BadFile("There is nothing in this file below its headings.")
+        raise BadFile(_("There is nothing in this file below its headings."))
     return Table([h for h in headings if h], rows)
 
 

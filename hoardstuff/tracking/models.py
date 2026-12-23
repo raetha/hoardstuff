@@ -1,15 +1,37 @@
 from django.conf import settings
 from django.db import models
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import Record, Status
 
 # What people say for each status, by the lookup of a collection's type. No words means it doesn't apply.
 WORDS = {
-    "books": {"wanted": "Want to read", "reading": "Reading", "read": "Read", "stopped": "Gave up"},
-    "comics": {"wanted": "Want to read", "reading": "Reading", "read": "Read", "stopped": "Gave up"},
-    "screen": {"wanted": "Want to watch", "reading": "Watching", "read": "Watched", "stopped": "Gave up"},
-    "boardgames": {"wanted": "Want to play", "read": "Played"},
-    "videogames": {"wanted": "Want to play", "reading": "Playing", "read": "Played", "stopped": "Gave up"},
+    "books": {
+        "wanted": gettext_lazy("Want to read"),
+        "reading": gettext_lazy("Reading"),
+        "read": gettext_lazy("Read"),
+        "stopped": gettext_lazy("Gave up"),
+    },
+    "comics": {
+        "wanted": gettext_lazy("Want to read"),
+        "reading": gettext_lazy("Reading"),
+        "read": gettext_lazy("Read"),
+        "stopped": gettext_lazy("Gave up"),
+    },
+    "screen": {
+        "wanted": gettext_lazy("Want to watch"),
+        "reading": gettext_lazy("Watching"),
+        "read": gettext_lazy("Watched"),
+        "stopped": gettext_lazy("Gave up"),
+    },
+    "boardgames": {"wanted": gettext_lazy("Want to play"), "read": gettext_lazy("Played")},
+    "videogames": {
+        "wanted": gettext_lazy("Want to play"),
+        "reading": gettext_lazy("Playing"),
+        "read": gettext_lazy("Played"),
+        "stopped": gettext_lazy("Gave up"),
+    },
 }
 
 
@@ -62,13 +84,21 @@ class Personal(models.Model):
         if self.seconds_heard:
             minutes, length = self.seconds_heard // 60, self.item.data.get("length")
             part = f" ({min(100, round(minutes / length * 100))}%)" if length else ""
-            return f"{minutes // 60} h {minutes % 60} min in{part}"
+            return _("%(hours)s h %(minutes)s min in%(part)s") % {
+                "hours": minutes // 60,
+                "minutes": minutes % 60,
+                "part": part,
+            }
         pages = self.item.data.get("pages")
         if not self.pages_read:
             return ""
         if not pages:
-            return f"page {self.pages_read}"
-        return f"page {self.pages_read} of {pages} ({min(100, round(self.pages_read / pages * 100))}%)"
+            return _("page %(pages_read)s") % {"pages_read": self.pages_read}
+        return _("page %(pages_read)s of %(pages)s (%(percent)s%%)") % {
+            "pages_read": self.pages_read,
+            "pages": pages,
+            "percent": min(100, round(self.pages_read / pages * 100)),
+        }
 
 
 class OutsideId(models.Model):
@@ -110,9 +140,9 @@ class Synced(models.Model):
     don't see that, and can link their own."""
 
     class Add(models.TextChoices):
-        OWNED = "owned", "What is marked as owned there"
-        LISTS = "lists", "Everything there, except what I only want"
-        NONE = "none", "Nothing. Only keep in step what is here already"
+        OWNED = "owned", gettext_lazy("What is marked as owned there")
+        LISTS = "lists", gettext_lazy("Everything there, except what I only want")
+        NONE = "none", gettext_lazy("Nothing. Only keep in step what is here already")
 
     link = models.ForeignKey(Link, models.CASCADE, related_name="synced")
     collection = models.ForeignKey("inventory.Collection", models.CASCADE, related_name="synced")

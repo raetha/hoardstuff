@@ -25,6 +25,8 @@ from cryptography.hazmat.primitives.serialization import (
     load_pem_private_key,
 )
 from django.conf import settings
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _
 
 log = logging.getLogger(__name__)
 
@@ -113,27 +115,27 @@ def check(certificates: bytes, key: bytes) -> tuple[bytes, Details]:
         chain = x509.load_pem_x509_certificates(certificates)
     except ValueError as error:
         raise Unusable(
-            "The certificate can't be read. It must be a PEM file, which starts with -----BEGIN CERTIFICATE-----."
+            _("The certificate can't be read. It must be a PEM file, which starts with -----BEGIN CERTIFICATE-----.")
         ) from error
     try:
         private = load_pem_private_key(key, password=None)
         public = private.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
     except TypeError as error:
-        raise Unusable("The key is protected by a password. Remove that first, then upload it again.") from error
+        raise Unusable(_("The key is protected by a password. Remove that first, then upload it again.")) from error
     except Exception as error:  # unreadable, or a kind of key that can't be used
-        raise Unusable("The key can't be read. It must be a PEM file with an RSA or elliptic curve key.") from error
+        raise Unusable(_("The key can't be read. It must be a PEM file with an RSA or elliptic curve key.")) from error
 
     def fits(certificate) -> bool:
         return certificate.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo) == public
 
     own = next((certificate for certificate in chain if fits(certificate)), None)
     if own is None:
-        raise Unusable("The key belongs to another certificate.")
+        raise Unusable(_("The key belongs to another certificate."))
     details = _details(own)
     if details.expired:
-        raise Unusable(f"This certificate ran out on {details.end:%d %B %Y}.")
+        raise Unusable(_("This certificate ran out on %(end)s.") % {"end": date_format(details.end)})
     if not details.names:
-        raise Unusable("This certificate doesn't name any address, so browsers would refuse it.")
+        raise Unusable(_("This certificate doesn't name any address, so browsers would refuse it."))
     ordered = [own, *(certificate for certificate in chain if certificate != own)]
     content = b"".join(certificate.public_bytes(Encoding.PEM) for certificate in ordered)
     content += private.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
@@ -143,7 +145,7 @@ def check(certificates: bytes, key: bytes) -> tuple[bytes, Details]:
         try:
             _context(Path(trial.name), Path(trial.name))
         except (ssl.SSLError, OSError) as error:
-            raise Unusable("This certificate can't be used: its key may be too short or of an old kind.") from error
+            raise Unusable(_("This certificate can't be used: its key may be too short or of an old kind.")) from error
     return content, details
 
 

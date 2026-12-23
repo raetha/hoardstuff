@@ -1,6 +1,9 @@
 import json
 import re
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -19,10 +22,11 @@ class Brickset(Plugin):
     """LEGO sets, for whoever has a key. It allows 100 questions a day."""
 
     key, name, kinds = "brickset", "Brickset", ("lego",)
-    about = "LEGO sets, with barcodes, minifigures and ages."
+    about = gettext_lazy("LEGO sets, with barcodes, minifigures and ages.")
     rank = 10
     lookup_key = LookupKey(
-        "Barcodes, minifigures and ages for LEGO sets.", "https://brickset.com/tools/webservices/requestkey"
+        gettext_lazy("Barcodes, minifigures and ages for LEGO sets."),
+        "https://brickset.com/tools/webservices/requestkey",
     )
 
     @classmethod
@@ -30,7 +34,7 @@ class Brickset(Plugin):
         params = {"apiKey": cls.lookup_login()[1], "userHash": "", "params": json.dumps(asked)}
         answer = read_json(cls.name, fetch(cls.name, "https://brickset.com/api/v3.asmx/getSets", params))
         if answer.get("status") == "error":
-            raise SourceError(f"Brickset says: {str(answer.get('message') or 'error')[:100]}.")
+            raise SourceError(_("Brickset says: %(error)s.") % {"error": str(answer.get("message") or "error")[:100]})
         return [cls._set(found) for found in answer.get("sets") or [] if found.get("name")]
 
     @classmethod

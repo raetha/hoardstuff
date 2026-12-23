@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal, InvalidOperation
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -23,7 +25,7 @@ class YgoProDeck(Plugin):
     Its pictures may be kept but not shown straight from there, so results have none until one is added."""
 
     key, name, kinds, only = "ygoprodeck", "YGOPRODeck", ("cards",), "Yu-Gi-Oh!"
-    about = "Yu-Gi-Oh! cards, with every set they are in."
+    about = _("Yu-Gi-Oh! cards, with every set they are in.")
     rank = 10
 
     @classmethod
@@ -78,7 +80,7 @@ class YgoProDeck(Plugin):
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
-        number, _, printing = source_id.partition("|")
+        number, _mark, printing = source_id.partition("|")
         card = next(iter(cls._cards(id=number)), None)
         if not card or not printing:
             return cls._card(card) if card else None
@@ -89,7 +91,7 @@ class YgoProDeck(Plugin):
         return f"{card['id']}|{its_set.get('set_code') or ''}|{its_set.get('set_rarity') or ''}"[:80]
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
-        number, _, printing = thing.source_id.partition("|")
+        number, _mark, printing = thing.source_id.partition("|")
         if thing.source != self.key or not printing or not as_priced(thing):
             return None
         for card in self._cards(id=number):

@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, Q
+from django.utils.translation import gettext as _
 
 from . import covers, details, identifiers, seasons
 from .models import Item, _plain
@@ -99,6 +100,12 @@ def near(item) -> Q:
     return found
 
 
+def _whose(user, whose) -> str:
+    if whose is None:
+        return _("Everyone's")
+    return _("Yours") if whose == user else _("%(person)s's") % {"person": whose}
+
+
 def tell_whose(user, *items) -> None:
     """Says whose each thing is, where that isn't obvious: in a collection with several people, or someone else's."""
     several = {}
@@ -108,7 +115,7 @@ def tell_whose(user, *items) -> None:
             several[shelf.pk] = shelf.owner_id != user.pk or len(shelf.people) > 1
         if several[shelf.pk]:
             whose = item.belongs_to
-            item.whose = "Everyone's" if whose is None else "Yours" if whose == user else f"{whose}'s"
+            item.whose = _whose(user, whose)
 
 
 # ---- while adding

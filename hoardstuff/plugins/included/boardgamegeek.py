@@ -2,6 +2,9 @@ import html
 import re
 from xml.etree import ElementTree
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -27,12 +30,14 @@ from hoardstuff.plugins import (
 
 class BoardGameGeek(Plugin):
     key, name, kinds = "bgg", "BoardGameGeek", ("boardgames",)
-    about = "Your games, wish list, and what you paid."
+    about = gettext_lazy("Your games, wish list, and what you paid.")
     rank = 10
     lookup_key = LookupKey(
-        "Box art, player counts and complexity for board games.", "https://boardgamegeek.com/applications"
+        gettext_lazy("Box art, player counts and complexity for board games."), "https://boardgamegeek.com/applications"
     )
-    file_help = "On your Collection page, signed in: Download board games. That includes your private notes and prices."
+    file_help = gettext_lazy(
+        "On your Collection page, signed in: Download board games. That includes your private notes and prices."
+    )
 
     def recognises(self, file):
         return file.has("objectname", "objectid", "own")
@@ -48,11 +53,11 @@ class BoardGameGeek(Plugin):
         body = fetch(cls.name, f"https://boardgamegeek.com/xmlapi2/{path}", params, headers, pace=1)
         # A document type could define entities that expand without end; these answers never have one.
         if b"<!DOCTYPE" in body[:1000] or b"<!ENTITY" in body:
-            raise SourceError(f"{cls.name} sent something that can't be read.")
+            raise SourceError(_("%(name)s sent something that can't be read.") % {"name": cls.name})
         try:
             return ElementTree.fromstring(body or b"<items/>")
         except ElementTree.ParseError as exc:
-            raise SourceError(f"{cls.name} sent something that can't be read.") from exc
+            raise SourceError(_("%(name)s sent something that can't be read.") % {"name": cls.name}) from exc
 
     @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:

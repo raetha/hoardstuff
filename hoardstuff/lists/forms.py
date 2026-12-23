@@ -1,4 +1,6 @@
 from django import forms
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory.forms import ShareForm
@@ -11,8 +13,12 @@ class ListForm(forms.ModelForm):
     class Meta:
         model = ThingList
         fields = ["name", "note", "wall"]
-        labels = {"name": "Name", "note": "What it's about", "wall": "Wall colour"}
-        help_texts = {"note": "Everyone who sees the list can read this."}
+        labels = {
+            "name": gettext_lazy("Name"),
+            "note": gettext_lazy("What it's about"),
+            "wall": gettext_lazy("Wall colour"),
+        }
+        help_texts = {"note": gettext_lazy("Everyone who sees the list can read this.")}
         widgets = {"wall": forms.RadioSelect, "note": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):
@@ -25,7 +31,7 @@ class ListForm(forms.ModelForm):
         name = tidy(self.cleaned_data["name"])
         others = type(self.instance).objects.filter(owner=self.instance.owner_id).exclude(pk=self.instance.pk)
         if name.casefold() in {other.casefold() for other in others.values_list("name", flat=True)}:
-            raise forms.ValidationError("You have a list with that name already.")
+            raise forms.ValidationError(_("You have a list with that name already."))
         return name
 
 

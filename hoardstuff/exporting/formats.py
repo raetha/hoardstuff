@@ -14,6 +14,7 @@ import xlsxwriter
 import yaml
 from django.core.files.storage import default_storage
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.inventory import details
 from hoardstuff.inventory.models import Item
@@ -64,6 +65,8 @@ def _parsed(kind, text):
         return text
 
 
+# The headings in a file are the same in every language, so that a file can be read back.
+# not shown from here
 YOURS = [  # what whoever exports it makes of a thing
     Column("My status", "text", ("yours", "status_name")),
     Column("My rating", "number", ("yours", "rating")),
@@ -93,6 +96,7 @@ REST = [
     Column("Page there", "text", ("source", "url")),
     Column("HoardStuff number", "number", ("id",)),
 ]
+# shown again
 
 
 def columns_of(shelf: dict, *, pictures: bool, papers: bool) -> list[Column]:
@@ -112,7 +116,7 @@ def columns_of(shelf: dict, *, pictures: bool, papers: bool) -> list[Column]:
     if any("gone" in thing for thing in shelf["items"]):
         found += GONE
     if any("loans" in thing for thing in shelf["items"]):
-        found.append(Column("Lent to", "loans", ("loans",)))
+        found.append(Column("Lent to", "loans", ("loans",)))  # not shown
     found += REST
     if pictures:
         found.append(Column("Pictures", "pictures", ("pictures",)))
@@ -239,12 +243,14 @@ def _write(sheet, y: int, x: int, value, look) -> None:
 
 # ---- Goodreads' own list, which nearly every other book tracker takes in
 
+# not shown from here
 GOODREADS = (
     "Book Id", "Title", "Author", "Author l-f", "Additional Authors", "ISBN", "ISBN13", "My Rating", "Average Rating",
     "Publisher", "Binding", "Number of Pages", "Year Published", "Original Publication Year", "Date Read",
     "Date Added", "Bookshelves", "Bookshelves with positions", "Exclusive Shelf", "My Review", "Spoiler",
     "Private Notes", "Read Count", "Owned Copies",
 )  # fmt: skip
+# shown again
 SHELVES = {"read": "read", "reading": "currently-reading", "wanted": "to-read", "stopped": "did-not-finish"}
 BINDINGS = {"Ebook": "ebook", "Audiobook": "Audiobook"}
 
@@ -332,18 +338,18 @@ class Format:
 
 FORMATS = {
     "xlsx": Format(
-        "Excel (XLSX)", "A sheet for each collection, with a row for each thing.", as_xlsx,
+        _("Excel (XLSX)"), _("A sheet for each collection, with a row for each thing."), as_xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ),
-    "csv": Format("CSV", "The same rows as plain text, for any spreadsheet or tracker.", as_csv, "text/csv"),
+    "csv": Format("CSV", _("The same rows as plain text, for any spreadsheet or tracker."), as_csv, "text/csv"),
     "json": Format(
-        "JSON", "Everything, also the history and what each source says. HoardStuff can read it back in.", as_json,
+        "JSON", _("Everything, also the history and what each source says. HoardStuff can read it back in."), as_json,
         "application/ld+json",
     ),
-    "yaml": Format("YAML", "The same as JSON, and easier to read yourself.", as_yaml, "application/yaml"),
+    "yaml": Format("YAML", _("The same as JSON, and easier to read yourself."), as_yaml, "application/yaml"),
     "goodreads": Format(
-        "Goodreads list", "Only books, in the form that most book trackers take in: The StoryGraph, LibraryThing, "
-        "Hardcover, BookWyrm. A book without a reading status goes to “to-read”.", as_goodreads, "text/csv",
+        _("Goodreads list"), _("Only books, in the form that most book trackers take in: The StoryGraph, LibraryThing, "
+        "Hardcover, BookWyrm. A book without a reading status goes to “to-read”."), as_goodreads, "text/csv",
     ),
 }  # fmt: skip
 

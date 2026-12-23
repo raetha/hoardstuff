@@ -8,6 +8,7 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.http import urlencode
 from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
 from hoardstuff import languages, siteconfig
@@ -101,7 +102,7 @@ def manifest(request):
             {"src": whole, "sizes": "512x512", "type": "image/png", "purpose": "any"},
             {"src": masked, "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
-        "shortcuts": [{"name": "Scan a barcode", "url": reverse("scan")}],
+        "shortcuts": [{"name": _("Scan a barcode"), "url": reverse("scan")}],
     }
     return JsonResponse(about, content_type="application/manifest+json")
 

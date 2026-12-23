@@ -2,6 +2,8 @@ import re
 from decimal import Decimal
 from urllib.parse import quote
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -35,7 +37,7 @@ class TcgDex(Plugin):
     """Pokémon cards in English. Every printing is a card of its own there."""
 
     key, name, kinds, only = "tcgdex", "TCGdex", ("cards",), "Pokémon"
-    about = "Pokémon cards, by name, set and number."
+    about = _("Pokémon cards, by name, set and number.")
     rank = 10
 
     @classmethod

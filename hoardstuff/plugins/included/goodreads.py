@@ -1,5 +1,7 @@
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     BOOK_STATUSES,
     Plugin,
@@ -26,8 +28,8 @@ def split_series(title: str) -> tuple[str, str, str]:
 
 class Goodreads(Plugin):
     key, name, kinds = "goodreads", "Goodreads", ("books",)
-    about = "Your shelves, ratings and reviews. Goodreads lets no other app sync, or see how far you are in a book."
-    file_help = "On a computer: My Books, then Import and export, then Export Library."
+    about = _("Your shelves, ratings and reviews. Goodreads lets no other app sync, or see how far you are in a book.")
+    file_help = _("On a computer: My Books, then Import and export, then Export Library.")
 
     def recognises(self, file):
         return file.has("Book Id", "Title", "Exclusive Shelf")

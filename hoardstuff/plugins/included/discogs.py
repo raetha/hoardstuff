@@ -1,5 +1,7 @@
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import Plugin, Record, filled, rating, read_rows, whole, year
 
 GRADES = [  # Discogs' grades, best first
@@ -13,8 +15,8 @@ GRADES = [  # Discogs' grades, best first
 
 class Discogs(Plugin):
     key, name, kinds = "discogs", "Discogs", ("music",)
-    about = "Your collection, with its folders and grades."
-    file_help = "On your Collection page: the settings at the top right, then Export my collection."
+    about = _("Your collection, with its folders and grades.")
+    file_help = _("On your Collection page: the settings at the top right, then Export my collection.")
 
     def recognises(self, file):
         return file.has("Artist", "Title", "release_id")

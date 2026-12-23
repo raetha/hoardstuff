@@ -6,6 +6,7 @@ it doesn't know stays unsaid. An item's own `place` says nothing about who is as
 import re
 
 from django.db.models import Count, Q
+from django.utils.translation import gettext as _
 
 from hoardstuff.groups.models import Group, GroupMember
 
@@ -24,9 +25,9 @@ def split(text: str) -> list[str]:
     names = [" ".join(name.split()) for name in re.split(r"[>›\n]|\s/\s", text)]
     names = [name for name in names if name]
     if len(names) > DEEPEST:
-        raise BadPlace(f"That is more than {DEEPEST} places inside each other.")
+        raise BadPlace(_("That is more than %(deepest)s places inside each other.") % {"deepest": DEEPEST})
     if any(len(name) > Place.LONGEST for name in names):
-        raise BadPlace(f"Keep each name under {Place.LONGEST} letters.")
+        raise BadPlace(_("Keep each name under %(longest)s letters.") % {"longest": Place.LONGEST})
     return names
 
 

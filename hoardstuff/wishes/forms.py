@@ -1,5 +1,7 @@
 from django import forms
 from django.core.validators import URLValidator
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.forms import YEARS, _read_picture
@@ -13,10 +15,12 @@ class WishListForm(ListForm):
     class Meta(ListForm.Meta):
         model = WishList
         fields = ["name", "note", "wall", "gifts"]
-        labels = {**ListForm.Meta.labels, "gifts": "Let others mark what they will give"}
+        labels = {**ListForm.Meta.labels, "gifts": gettext_lazy("Let others mark what they will give")}
         help_texts = {
-            "note": "Everyone who sees the list can read this. A good place for sizes, or where to send things.",
-            "gifts": "So that nobody gives the same thing twice. You are never shown what is marked.",
+            "note": gettext_lazy(
+                "Everyone who sees the list can read this. A good place for sizes, or where to send things."
+            ),
+            "gifts": gettext_lazy("So that nobody gives the same thing twice. You are never shown what is marked."),
         }
 
 
@@ -30,10 +34,10 @@ class LinkField(forms.URLField):
 
 
 class LinkForm(forms.Form):
-    url = LinkField(label="Link to a shop")
+    url = LinkField(label=gettext_lazy("Link to a shop"))
     price = forms.DecimalField(
-        label="Price", required=False, min_value=0, max_digits=10, decimal_places=2,
-        help_text="Leave empty to use what the shop's page says, if it says so.",
+        label=gettext_lazy("Price"), required=False, min_value=0, max_digits=10, decimal_places=2,
+        help_text=gettext_lazy("Leave empty to use what the shop's page says, if it says so."),
     )  # fmt: skip
 
     def save(self, wish: Wish) -> WishLink:
@@ -41,20 +45,27 @@ class LinkForm(forms.Form):
 
 
 class WishForm(forms.ModelForm):
-    cover_file = forms.FileField(label="Picture", required=False, widget=forms.FileInput(attrs={"accept": "image/*"}))
-    url = LinkField(label="Link to a shop", required=False)
+    cover_file = forms.FileField(
+        label=gettext_lazy("Picture"), required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
+    )
+    url = LinkField(label=gettext_lazy("Link to a shop"), required=False)
 
     class Meta:
         model = Wish
         fields = ["title", "maker", "type", "year", "identifier", "count", "note", "most_wanted"]
         labels = {
-            "title": "What it is", "maker": "Made by", "type": "Type", "year": "Year",
-            "identifier": "Barcode or number", "count": "How many", "note": "Note",
-            "most_wanted": "One of the things I want most",
+            "title": gettext_lazy("What it is"),
+            "maker": gettext_lazy("Made by"),
+            "type": gettext_lazy("Type"),
+            "year": gettext_lazy("Year"),
+            "identifier": gettext_lazy("Barcode or number"),
+            "count": gettext_lazy("How many"),
+            "note": gettext_lazy("Note"),
+            "most_wanted": gettext_lazy("One of the things I want most"),
         }  # fmt: skip
         help_texts = {
-            "note": "Such as a size or colour. Everyone who sees the list can read this.",
-            "type": "With a type, it can go straight into a collection once you have it.",
+            "note": gettext_lazy("Such as a size or colour. Everyone who sees the list can read this."),
+            "type": gettext_lazy("With a type, it can go straight into a collection once you have it."),
         }
         widgets = {"note": forms.Textarea(attrs={"rows": 3})}
 
@@ -64,9 +75,9 @@ class WishForm(forms.ModelForm):
         if self.instance.type and self.instance.type not in kinds:
             kinds.append(self.instance.type)
         self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
-        self.fields["type"].empty_label = "Something else"
-        self.fields["count"] = forms.IntegerField(label="How many", min_value=1, max_value=Wish.MOST, initial=1)
-        self.fields["year"] = forms.IntegerField(label="Year", required=False, **YEARS)
+        self.fields["type"].empty_label = _("Something else")
+        self.fields["count"] = forms.IntegerField(label=_("How many"), min_value=1, max_value=Wish.MOST, initial=1)
+        self.fields["year"] = forms.IntegerField(label=_("Year"), required=False, **YEARS)
         if self.instance.pk:
             del self.fields["url"]  # its links have forms of their own
 

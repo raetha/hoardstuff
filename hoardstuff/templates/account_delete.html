@@ -1,41 +1,41 @@
 {% extends "base.html" %}
-{% block title %}Delete your account · {% endblock %}
+{% block title %}{% translate "Delete your account" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{% url 'account' %}">Your account</a></p>
-  <div class="head"><h1>Delete your account</h1></div>
+  <p><a href="{% url 'account' %}">{% translate "Your account" %}</a></p>
+  <div class="head"><h1>{% translate "Delete your account" %}</h1></div>
   {% if only_admin %}
-  <p>You are the only one who runs this server, and other people have accounts on it. Under <a href="{% url 'people' %}">People</a>, let someone else run it first. Then come back here.</p>
+  <p>{% url 'people' as people_url %}{% blocktranslate trimmed %}You are the only one who runs this server, and other people have accounts on it. Under <a href="{{ people_url }}">People</a>, let someone else run it first. Then come back here.{% endblocktranslate %}</p>
   {% else %}
-  <p>Your account and everything that is yours are deleted straight away. This can't be undone. The server's backups still have it until newer ones take their place. You can <a href="{% url 'export_mine' %}">export your things</a> first.</p>
+  <p>{% url 'export_mine' as export_mine_url %}{% blocktranslate trimmed %}Your account and everything that is yours are deleted straight away. This can't be undone. The server's backups still have it until newer ones take their place. You can <a href="{{ export_mine_url }}">export your things</a> first.{% endblocktranslate %}</p>
   <form method="post">{% csrf_token %}
-    {% if form.questions %}<fieldset><legend>For you to decide</legend>
+    {% if form.questions %}<fieldset><legend>{% translate "For you to decide" %}</legend>
       {% for field in form.questions %}{% include "_field.html" %}{% endfor %}
     </fieldset>{% endif %}
-    <fieldset><legend>What is deleted</legend>
+    <fieldset><legend>{% translate "What is deleted" %}</legend>
       <ul class="plain">
-        {% for stake in form.deleted %}<li><strong>{{ stake.shelf.name }}</strong>{% if stake.mine or stake.removed %}, with {{ stake.all_yours }}{% endif %}.</li>{% endfor %}
-        {% for stake in form.passed_on %}{% if stake.mine or stake.removed %}<li>{{ stake.all_yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>.</li>{% endif %}{% endfor %}
-        {% for stake in form.taken_out %}<li>{{ stake.all_yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>, which {{ stake.shelf.owner }} shares with you.</li>{% endfor %}
-        {% if form.leaves_removed %}<li>What you removed, sold, gave away or lost, also from the collections you decide about above.</li>{% endif %}
-        <li>Your ratings, reviews and how far you are, on everything.</li>
-        <li>What you asked to borrow, and what you borrowed and gave back.</li>
-        <li>Your favorites and lists, also for the people you share them with.</li>
-        <li>Places that only you can see, your lookup keys, and the ways you sign in.</li>
-        <li>Your linked accounts, here. What is at those services stays there, and you can take away HoardStuff's access in your account at each of them.</li>
+        {% for stake in form.deleted %}<li><strong>{{ stake.shelf.name }}</strong>{% if stake.mine or stake.removed %}{% blocktranslate trimmed with all_yours=stake.all_yours %}, with {{ all_yours }}{% endblocktranslate %}{% endif %}.</li>{% endfor %}
+        {% for stake in form.passed_on %}{% if stake.mine or stake.removed %}<li>{% blocktranslate trimmed with all_yours=stake.all_yours|capfirst name=stake.shelf.name %}{{ all_yours }} in <strong>{{ name }}</strong>.{% endblocktranslate %}</li>{% endif %}{% endfor %}
+        {% for stake in form.taken_out %}<li>{% blocktranslate trimmed with all_yours=stake.all_yours|capfirst name=stake.shelf.name owner=stake.shelf.owner %}{{ all_yours }} in <strong>{{ name }}</strong>, which {{ owner }} shares with you.{% endblocktranslate %}</li>{% endfor %}
+        {% if form.leaves_removed %}<li>{% translate "What you removed, sold, gave away or lost, also from the collections you decide about above." %}</li>{% endif %}
+        <li>{% translate "Your ratings, reviews and how far you are, on everything." %}</li>
+        <li>{% translate "What you asked to borrow, and what you borrowed and gave back." %}</li>
+        <li>{% translate "Your favorites and lists, also for the people you share them with." %}</li>
+        <li>{% translate "Places that only you can see, your lookup keys, and the ways you sign in." %}</li>
+        <li>{% translate "Your linked accounts, here. What is at those services stays there, and you can take away HoardStuff's access in your account at each of them." %}</li>
       </ul>
-      {% if alone %}<p><strong>Nobody else has an account here.</strong> Whoever has the setup code from the container's log can make the first one again, and then runs the server with its settings as they are now.</p>{% endif %}
+      {% if alone %}<p>{% blocktranslate trimmed %}<strong>Nobody else has an account here.</strong> Whoever has the setup code from the container's log can make the first one again, and then runs the server with its settings as they are now.{% endblocktranslate %}</p>{% endif %}
     </fieldset>
-    {% if not alone %}<fieldset><legend>What stays</legend>
+    {% if not alone %}<fieldset><legend>{% translate "What stays" %}</legend>
       <ul class="plain">
-        {% for stake in form.passed_on %}<li><strong>{{ stake.shelf.name }}</strong>, with what isn't only yours. It goes to {{ stake.next }}.</li>{% endfor %}
-        {% for group, person in form.new_managers %}<li><strong>{{ group }}</strong>. {{ person }} manages it after you.</li>{% endfor %}
-        <li>Your name with what you have borrowed and not given back, so that its owner knows who has it.</li>
-        <li>Details, pictures and files you added to other people's things, without your name.</li>
+        {% for stake in form.passed_on %}<li>{% blocktranslate trimmed with name=stake.shelf.name next=stake.next %}<strong>{{ name }}</strong>, with what isn't only yours. It goes to {{ next }}.{% endblocktranslate %}</li>{% endfor %}
+        {% for group, person in form.new_managers %}<li>{% blocktranslate trimmed %}<strong>{{ group }}</strong>. {{ person }} manages it after you.{% endblocktranslate %}</li>{% endfor %}
+        <li>{% translate "Your name with what you have borrowed and not given back, so that its owner knows who has it." %}</li>
+        <li>{% translate "Details, pictures and files you added to other people's things, without your name." %}</li>
       </ul>
     </fieldset>{% endif %}
     {% include "_field.html" with field=form.confirm %}
-    <div class="row"><button class="btn bad">Delete my account</button><a class="btn" href="{% url 'account' %}">Keep it</a></div>
+    <div class="row"><button class="btn bad">{% translate "Delete my account" %}</button><a class="btn" href="{% url 'account' %}">{% translate "Keep it" %}</a></div>
   </form>
   {% endif %}
 </div>

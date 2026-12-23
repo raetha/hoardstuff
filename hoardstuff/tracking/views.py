@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff.inventory.views import _open_item
@@ -20,9 +21,9 @@ def shown(user, item) -> dict:
     """What a thing's page needs to show this person's side of it."""
     mine = of(user, item)
     reads = [{name: parse_date(day) for name, day in read.items()} for read in reversed(mine.reads)]
-    ask = "Say what you think of it"
+    ask = _("Say what you think of it")
     if mine.item.collection.type.lookup in WORDS:
-        ask = "Say how far you are, or what you think of it"
+        ask = _("Say how far you are, or what you think of it")
     return {"mine": mine, "reads": reads, "yours": PersonalForm(instance=mine), "yours_ask": ask}
 
 
@@ -33,7 +34,7 @@ def personal(request, pk):
     form = PersonalForm(request.POST, instance=of(request.user, item))
     if form.is_valid():
         form.save()
-        messages.success(request, "Saved. Only you see this.")
+        messages.success(request, _("Saved. Only you see this."))
     else:
         messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
     return redirect("item", pk)

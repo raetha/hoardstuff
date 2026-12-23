@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Earlier loans · {% endblock %}
+{% block title %}{% translate "Earlier loans" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <p><a href="{% url 'loans' %}">Loans</a></p>
-  <div class="head"><h1>Earlier loans</h1></div>
+  <p><a href="{% url 'loans' %}">{% translate "Loans" %}</a></p>
+  <div class="head"><h1>{% translate "Earlier loans" %}</h1></div>
   {% if page.object_list %}<div class="table"><table class="things loans">
-  <thead><tr><th><span class="hide">Cover</span></th><th>What</th><th>Who had it</th><th>From</th><th>Until</th><th><span class="hide">What to do</span></th></tr></thead>
-  <tbody>{% for loan in page %}{% with item=loan.item %}<tr><td class="thumb">{% include "_cover.html" with small=1 %}</td><td><a href="{{ item.href }}">{{ item.called }}</a>{% if loan.copies > 1 %} <span class="soft">{{ loan.copies }} copies</span>{% endif %}{% if item.whose and item.whose != "Yours" %} <span class="soft">{{ item.whose }}</span>{% endif %}</td><td data-label="with"><strong>{{ loan.who }}</strong></td><td data-label="from">{{ loan.lent_on|date:"j M Y" }}</td><td data-label="until">{{ loan.returned_on|date:"j M Y" }}</td><td class="do"><a class="btn" href="{% url 'loan' loan.pk %}" aria-label="Change the loan of {{ item.called }}">Change</a></td></tr>{% endwith %}{% endfor %}</tbody></table></div>
-  {% else %}<p>What comes back is kept here, with who had it and when.</p>{% endif %}
+  <thead><tr><th><span class="hide">{% translate "Cover" %}</span></th><th>{% translate "What" %}</th><th>{% translate "Who had it" %}</th><th>{% translate "From" %}</th><th>{% translate "Until" %}</th><th><span class="hide">{% translate "What to do" %}</span></th></tr></thead>
+  <tbody>{% for loan in page %}{% with item=loan.item %}<tr><td class="thumb">{% include "_cover.html" with small=1 %}</td><td><a href="{{ item.href }}">{{ item.called }}</a>{% if loan.copies > 1 %} <span class="soft">{% blocktranslate trimmed with copies=loan.copies %}{{ copies }} copies{% endblocktranslate %}</span>{% endif %}{% if item.whose and item.belongs_to != user %} <span class="soft">{{ item.whose }}</span>{% endif %}</td><td data-label="{% translate "with" %}"><strong>{{ loan.who }}</strong></td><td data-label="{% translate "from" %}">{{ loan.lent_on|date:_("j M Y") }}</td><td data-label="{% translate "until" %}">{{ loan.returned_on|date:_("j M Y") }}</td><td class="do"><a class="btn" href="{% url 'loan' loan.pk %}" aria-label="{% blocktranslate with called=item.called %}Change the loan of {{ called }}{% endblocktranslate %}">{% translate "Change" %}</a></td></tr>{% endwith %}{% endfor %}</tbody></table></div>
+  {% else %}<p>{% translate "What comes back is kept here, with who had it and when." %}</p>{% endif %}
 </div>
 {% include "_pages.html" %}
 {% endblock %}

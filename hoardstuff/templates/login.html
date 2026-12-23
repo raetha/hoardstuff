@@ -1,10 +1,10 @@
 {% extends "_door.html" %}
-{% block title %}Sign in · {% endblock %}
+{% block title %}{% translate "Sign in" %} · {% endblock %}
 {% block door %}
-<h1>Welcome back</h1>
-{% include "_notes.html" %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">Sign in</button></form>
-{% if can_recover %}<p style="margin-top:16px"><a href="{% url 'forgot' %}">Forgot your password?</a></p>{% endif %}
+<h1>{% translate "Welcome back" %}</h1>
+{% include "_notes.html" %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">{% translate "Sign in" %}</button></form>
+{% if can_recover %}<p style="margin-top:16px"><a href="{% url 'forgot' %}">{% translate "Forgot your password?" %}</a></p>{% endif %}
 {% if passkeys %}{% include "_passkey.html" %}{% endif %}
-{% include "_sso.html" with words="Sign in with" %}
-<p class="soft" style="margin-top:24px">{% if open_signup %}New here? <a href="{% url 'signup' %}">Create an account</a>.{% else %}No account{% if not can_recover %}, or forgot your password{% endif %}? Ask whoever runs this server for a link.{% endif %}</p>
+{% include "_sso.html" with words=_("Sign in with") %}
+<p class="soft" style="margin-top:24px">{% if open_signup %}{% url 'signup' as signup_url %}{% blocktranslate trimmed %}New here? <a href="{{ signup_url }}">Create an account</a>.{% endblocktranslate %}{% else %}{% if can_recover %}{% translate "No account? Ask whoever runs this server for a link." %}{% else %}{% translate "No account, or forgot your password? Ask whoever runs this server for a link." %}{% endif %}{% endif %}</p>
 {% endblock %}

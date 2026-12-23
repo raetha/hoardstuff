@@ -1,4 +1,4 @@
-{% autoescape off %}{{ server_name }} can send email
+{% autoescape off %}{% blocktranslate trimmed %}{{ server_name }} can send email{% endblocktranslate %}
 
-This is the test you asked for. {{ server_name }} at {{ site }} can send email now.
+{% blocktranslate trimmed %}This is the test you asked for. {{ server_name }} at {{ site }} can send email now.{% endblocktranslate %}
 {% endautoescape %}

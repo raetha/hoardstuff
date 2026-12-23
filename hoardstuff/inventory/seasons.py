@@ -7,6 +7,9 @@ same series that belong to the same person."""
 import re
 from collections import defaultdict
 
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
+
 FIELD, COUNT = "seasons", "season_count"
 HIGHEST = 2999  # some series number their seasons by year
 MOST = 200
@@ -71,7 +74,7 @@ def shown(values) -> str:
             spans.append([number, number])
     text = ", ".join(str(low) if low == high else f"{low}–{high}" for low, high in spans)
     if 0 in numbers:
-        text = f"{text} and specials" if text else "specials"
+        text = _("%(text)s and specials") % {"text": text} if text else _("specials")
     return text
 
 
@@ -79,7 +82,9 @@ def named(values) -> str:
     """ "season 2", "seasons 1–3", "specials", or nothing."""
     if not values:
         return ""
-    return shown(values) if set(values) == {SPECIALS} else f"season{'s' if len(values) > 1 else ''} {shown(values)}"
+    if set(values) == {SPECIALS}:
+        return shown(values)
+    return ngettext("season %(numbers)s", "seasons %(numbers)s", len(values)) % {"numbers": shown(values)}
 
 
 def read(data: dict) -> list[str]:

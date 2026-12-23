@@ -175,7 +175,7 @@ class Export:
     def _yours(self, item, personal) -> dict:
         personal.item = item
         return _filled(
-            status=personal.status, status_name=personal.status_name, rating=personal.rating, review=personal.review,
+            status=personal.status, status_name=str(personal.status_name), rating=personal.rating, review=personal.review,
             times=personal.times or None, reads=personal.reads, pages_read=personal.pages_read,
             seconds_heard=personal.seconds_heard, last=personal.last_read,
         )  # fmt: skip

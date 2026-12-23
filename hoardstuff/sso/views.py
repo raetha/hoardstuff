@@ -10,6 +10,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -45,7 +46,7 @@ def start(request, service):
     service = _service(service)
     known = request.user.is_authenticated
     if not guesses.may_go_elsewhere(request):
-        messages.error(request, "Too many tries. Wait 15 minutes, then try again.")
+        messages.error(request, _("Too many tries. Wait 15 minutes, then try again."))
         return redirect("account" if known else "login")
     after = request.GET.get("next", "")
     if not url_has_allowed_host_and_scheme(after, {request.get_host()}, require_https=request.is_secure()):
@@ -79,7 +80,7 @@ def back(request, service):
     if known:
         return _confirm(request, service, somebody, identity)
     if not identity.user.is_active:
-        messages.error(request, "Your account here is blocked. Ask whoever runs this server.")
+        messages.error(request, _("Your account here is blocked. Ask whoever runs this server."))
         return redirect("login")
     label = somebody.label or identity.label
     Identity.objects.filter(pk=identity.pk).update(last_used=timezone.now(), label=label)
@@ -106,10 +107,13 @@ def _proof_enough(user, just_now: bool) -> bool:
 
 def _confirm(request, service: Service, somebody: openid.Somebody, identity: Identity):
     if identity.user != request.user:
-        messages.error(request, f"That {service.name} account is linked to someone else here.")
+        messages.error(request, _("That %(name)s account is linked to someone else here.") % {"name": service.name})
         return redirect("account")
     if not _proof_enough(request.user, somebody.just_now):
-        messages.error(request, f"{service.name} didn't ask who you are again. Use your password or passkey instead.")
+        messages.error(
+            request,
+            _("%(name)s didn't ask who you are again. Use your password or passkey instead.") % {"name": service.name},
+        )
         return redirect("confirm")
     two_step.confirm(request)
     return redirect(request.session.pop("confirming", "account"))
@@ -183,7 +187,7 @@ def new(request):
     if request.user.is_authenticated:
         return redirect("sso_link" if service else "home")
     if service is None:
-        messages.error(request, "That took too long. Please try again.")
+        messages.error(request, _("That took too long. Please try again."))
         return redirect("login")
     invited, form = _invited(request), None
     if invited:
@@ -194,14 +198,14 @@ def new(request):
                 if proven:
                     addresses.confirm(invited, proven)
                 return _sign_in(request, service, invited, just_now=held["just_now"])
-            messages.error(request, "That account was linked already. Sign in with it.")
+            messages.error(request, _("That account was linked already. Sign in with it."))
             return redirect("login")
     elif service.new_accounts:
         first = {"name": held["name"][:80], "username": _free_username(held["username"]), "address": held["email"]}
         form = PersonForm(request.POST or None, initial=first)
         if form.is_valid():
             if not guesses.may_sign_up(request):
-                form.add_error(None, "Too many new accounts came from your address. Try again in 15 minutes.")
+                form.add_error(None, _("Too many new accounts came from your address. Try again in 15 minutes."))
             elif user := _new_account(request, form, held):
                 login(request, user)
                 if service.both_steps:
@@ -210,10 +214,14 @@ def new(request):
                     addresses.confirm(user, user.new_email)
                 elif user.new_email and mail.ready():
                     addresses.ask(user)
-                    messages.success(request, f"We sent a link to {user.new_email}. Open it to confirm that address.")
+                    messages.success(
+                        request,
+                        _("We sent a link to %(new_email)s. Open it to confirm that address.")
+                        % {"new_email": user.new_email},
+                    )
                 return redirect("home")
             else:
-                messages.error(request, "That account was linked already. Sign in with it.")
+                messages.error(request, _("That account was linked already. Sign in with it."))
                 return redirect("login")
     page = {"service": service, "label": held["label"], "invited": invited, "form": form}
     return render(request, "sso_new.html", page)
@@ -235,16 +243,18 @@ def link(request):
     """Asks before linking: whoever signed in to the service in this browser may be someone else."""
     service, held = _held(request)
     if service is None:
-        messages.error(request, "That took too long. Please start linking again.")
+        messages.error(request, _("That took too long. Please start linking again."))
         return redirect("account")
     if request.method == "POST":
         if "no" in request.POST:
             del request.session[NEWCOMER]
         elif _link(request, request.user, held):
-            addresses.tell(request, request.user, f"{service.name} was added to your ways to sign in.")
-            messages.success(request, f"You can sign in with {service.name} now.")
+            addresses.tell(
+                request, request.user, _("%(name)s was added to your ways to sign in.") % {"name": service.name}
+            )
+            messages.success(request, _("You can sign in with %(name)s now.") % {"name": service.name})
         else:
-            messages.error(request, f"That {service.name} account is linked already.")
+            messages.error(request, _("That %(name)s account is linked already.") % {"name": service.name})
         return redirect("account")
     return render(request, "sso_link.html", {"service": service, "label": held["label"]})
 
@@ -254,11 +264,13 @@ def link(request):
 def unlink(request, pk):
     identity = get_object_or_404(request.user.identities, pk=pk)
     if not ways_left(request.user, without=identity):
-        messages.error(request, "That is your only way in. Choose a password or add a passkey first.")
+        messages.error(request, _("That is your only way in. Choose a password or add a passkey first."))
     else:
         identity.delete()
-        addresses.tell(request, request.user, f"“{identity}” was removed from your ways to sign in.")
-        messages.success(request, f"“{identity}” no longer signs you in here.")
+        addresses.tell(
+            request, request.user, _("“%(identity)s” was removed from your ways to sign in.") % {"identity": identity}
+        )
+        messages.success(request, _("“%(identity)s” no longer signs you in here.") % {"identity": identity})
     return redirect("account")
 
 
@@ -294,12 +306,12 @@ def settings(request):
             save_rows(request, group)
         if not siteconfig.OPTIONS["sso_issuer"].pinned:
             siteconfig.save("sso_issuer", address)
-        messages.success(request, "Settings saved.")
+        messages.success(request, _("Settings saved."))
         for service in services().values():
             try:
                 openid.about(service, fresh=True)
             except ServiceError as error:
-                messages.error(request, f"Signing in with it doesn't work yet. {error}")
+                messages.error(request, _("Signing in with it doesn't work yet. %(error)s") % {"error": error})
         return redirect("sso_settings")
     here = f"{request.scheme}://{request.get_host()}"
     public = siteconfig.get("url") if https.host() else ""

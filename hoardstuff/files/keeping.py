@@ -9,6 +9,7 @@ import uuid
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import Sum
+from django.utils.translation import gettext as _
 
 from hoardstuff import siteconfig
 from hoardstuff.inventory import private
@@ -69,16 +70,18 @@ def add(item, upload, *, by, what: str, shared: bool = False) -> Attachment:
 
 def _full() -> str:
     if not room():
-        return "This server doesn't keep files."
-    return f"Your files would take more than the {room() // MB} MB there is for each person. Remove some first."
+        return _("This server doesn't keep files.")
+    return _("Your files would take more than the %(most)s MB there is for each person. Remove some first.") % {
+        "most": room() // MB
+    }
 
 
 def put(item, file: StoredFile, *, title: str, what: str, shared: bool) -> Attachment:
     """Gives a thing a file that is kept already."""
     if item.attachments.filter(file=file).exists():
-        raise BadFile("That file is here already.")
+        raise BadFile(_("That file is here already."))
     if item.attachments.count() >= MOST:
-        raise BadFile(f"A thing can have up to {MOST} files. Remove one first.")
+        raise BadFile(_("A thing can have up to %(most)s files. Remove one first.") % {"most": MOST})
     return Attachment.objects.create(item=item, file=file, title=title, what=what, shared=shared)
 
 

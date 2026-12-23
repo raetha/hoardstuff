@@ -1,5 +1,7 @@
 from django import forms
 from django.utils.dateparse import parse_date
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import Status
 
@@ -7,14 +9,22 @@ from .models import WORDS, Personal
 
 
 class PersonalForm(forms.ModelForm):
-    started = forms.DateField(label="Started", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    finished = forms.DateField(label="Finished", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    heard = forms.IntegerField(label="Minutes heard", required=False, min_value=0, max_value=1_000_000)
+    started = forms.DateField(
+        label=gettext_lazy("Started"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    finished = forms.DateField(
+        label=gettext_lazy("Finished"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    heard = forms.IntegerField(label=gettext_lazy("Minutes heard"), required=False, min_value=0, max_value=1_000_000)
 
     class Meta:
         model = Personal
         fields = ["status", "pages_read", "rating", "review"]
-        labels = {"status": "How far you are", "pages_read": "On page", "review": "What you think of it"}
+        labels = {
+            "status": gettext_lazy("How far you are"),
+            "pages_read": gettext_lazy("On page"),
+            "review": gettext_lazy("What you think of it"),
+        }
         widgets = {
             "review": forms.Textarea(attrs={"rows": 4}),
             "rating": forms.NumberInput(attrs={"min": 0, "max": 5, "step": "any"}),
@@ -26,7 +36,7 @@ class PersonalForm(forms.ModelForm):
         words = WORDS.get(item.collection.type.lookup)
         book = item.collection.type.lookup == "books"
         self.fields["rating"] = forms.DecimalField(
-            label="Your rating, out of 5", required=False, min_value=0, max_value=5, max_digits=3, decimal_places=2,
+            label=_("Your rating, out of 5"), required=False, min_value=0, max_value=5, max_digits=3, decimal_places=2,
             widget=self.fields["rating"].widget,
         )  # fmt: skip
         if words:
@@ -46,7 +56,7 @@ class PersonalForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         if cleaned.get("started") and cleaned.get("finished") and cleaned["finished"] < cleaned["started"]:
-            self.add_error("finished", "That is before you started.")
+            self.add_error("finished", _("That is before you started."))
         if cleaned.get("finished") and cleaned.get("status") in ("", Status.READING):
             cleaned["status"] = Status.READ
         return cleaned

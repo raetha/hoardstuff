@@ -2,6 +2,8 @@ import html
 import re
 from urllib.parse import quote
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -21,10 +23,10 @@ from hoardstuff.plugins import (
 
 class GoogleBooks(Plugin):
     key, name, kinds = "googlebooks", "Google Books", ("books",)
-    about = "Books by ISBN and title, when Open Library doesn't know them."
+    about = _("Books by ISBN and title, when Open Library doesn't know them.")
     rank = 20
     lookup_key = LookupKey(
-        "A second place to look for books.", "https://developers.google.com/books/docs/v1/using#APIKey", needed=False
+        _("A second place to look for books."), "https://developers.google.com/books/docs/v1/using#APIKey", needed=False
     )
 
     @classmethod

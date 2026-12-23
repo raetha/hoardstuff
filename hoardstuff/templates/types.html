@@ -1,20 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Types · {% endblock %}
+{% block title %}{% translate "Types" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><div><h1>What you collect</h1><p style="margin-top:10px">Untick what you don't collect, and it stays out of your way. Nothing is deleted.</p></div><a class="btn" href="{% url 'type_new' %}">Make a new type</a></div>
+  <div class="head"><div><h1>{% translate "What you collect" %}</h1><p style="margin-top:10px">{% translate "Untick what you don't collect, and it stays out of your way. Nothing is deleted." %}</p></div><a class="btn" href="{% url 'type_new' %}">{% translate "Make a new type" %}</a></div>
   <form method="post">{% csrf_token %}
-  <div class="table"><table><thead><tr><th>Type</th><th class="hide-small">Details it keeps</th><th>I collect it</th>{% for family in families %}<th>{{ family }}</th>{% endfor %}</tr></thead><tbody>
+  <div class="table"><table><thead><tr><th>{% translate "Type" %}</th><th class="hide-small">{% translate "Details it keeps" %}</th><th>{% translate "I collect it" %}</th>{% for family in families %}<th>{{ family }}</th>{% endfor %}</tr></thead><tbody>
   {% for kind in types %}<tr>
-    <td><a href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{{ kind.name }}</a>
-      {% if kind.personal.fields or not kind.editable %}<br><small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal.fields %}Your own fields: {{ kind.personal.fields|length }}{% else %}Add your own fields{% endif %}</a></small>{% endif %}</td>
-    <td class="hide-small">{% for f in kind.fields %}{{ f.label }}{% if not forloop.last %}, {% endif %}{% empty %}Only the basics{% endfor %}</td>
-    <td><input type="checkbox" name="mine" value="{{ kind.pk }}" aria-label="I collect {{ kind.name }}"{% if kind.on %} checked{% endif %}></td>
-    {% for family, on in kind.families %}<td><input type="checkbox" name="family-{{ family.pk }}" value="{{ kind.pk }}" aria-label="{{ family }} collects {{ kind.name }}"{% if on %} checked{% endif %}></td>{% endfor %}
+    <td><a href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{{ kind.name|said }}</a>
+      {% if kind.personal.fields or not kind.editable %}<br><small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal.fields %}{% blocktranslate trimmed with fields=kind.personal.fields|length %}Your own fields: {{ fields }}{% endblocktranslate %}{% else %}{% translate "Add your own fields" %}{% endif %}</a></small>{% endif %}</td>
+    <td class="hide-small">{% for f in kind.fields %}{{ f.label|said }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Only the basics" %}{% endfor %}</td>
+    <td><input type="checkbox" name="mine" value="{{ kind.pk }}" aria-label="{% blocktranslate with name=kind.name|said %}I collect {{ name }}{% endblocktranslate %}"{% if kind.on %} checked{% endif %}></td>
+    {% for family, on in kind.families %}<td><input type="checkbox" name="family-{{ family.pk }}" value="{{ kind.pk }}" aria-label="{% blocktranslate with name=kind.name|said %}{{ family }} collects {{ name }}{% endblocktranslate %}"{% if on %} checked{% endif %}></td>{% endfor %}
   </tr>{% endfor %}
   </tbody></table></div>
-  {% if families %}<p style="margin-top:16px">A tick for {{ families|join:" or " }} turns a type on for everyone in it. Anyone can still turn it off for themselves.</p>{% endif %}
-  <button class="btn go" style="margin-top:12px">Save</button>
+  {% if families %}<p style="margin-top:16px">{% blocktranslate trimmed with families=families|join:" or " %}A tick for {{ families }} turns a type on for everyone in it. Anyone can still turn it off for themselves.{% endblocktranslate %}</p>{% endif %}
+  <button class="btn go" style="margin-top:12px">{% translate "Save" %}</button>
   </form>
 </div>
 {% endblock %}

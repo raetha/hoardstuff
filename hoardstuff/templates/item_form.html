@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% block title %}{% if item %}Edit {{ item.title }}{% else %}Add {{ shelf.type.one }}{% endif %} · {% endblock %}
+{% block title %}{% if item %}{% blocktranslate trimmed with title=item.title %}Edit {{ title }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}{% endif %} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <div class="head"><h1>{% if item %}Edit {{ item.title }}{% elif found %}Check and save{% elif copied %}Add another copy{% else %}Add {{ shelf.type.one }}{% endif %}</h1></div>
-  {% if box %}<p>In {{ box }}. Whose it is and where it is go with the box.</p>{% endif %}
-  {% if form.errors %}<p class="errorlist">Some fields need another look.</p>{% endif %}
+  <div class="head"><h1>{% if item %}{% blocktranslate trimmed with title=item.title %}Edit {{ title }}{% endblocktranslate %}{% elif found %}{% translate "Check and save" %}{% elif copied %}{% translate "Add another copy" %}{% else %}{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}{% endif %}</h1></div>
+  {% if box %}<p>{% blocktranslate trimmed %}In {{ box }}. Whose it is and where it is go with the box.{% endblocktranslate %}</p>{% endif %}
+  {% if form.errors %}<p class="errorlist">{% translate "Some fields need another look." %}</p>{% endif %}
   <form method="post" enctype="multipart/form-data" data-once{% if not item %} action="{% url 'item_new' shelf.pk %}"{% endif %}>
     {% csrf_token %}{{ form.non_field_errors }}
     {% if candidate %}<input type="hidden" name="candidate" value="{{ candidate }}">{% endif %}
     {% if copied %}<input type="hidden" name="copy_of" value="{{ copied.pk }}">{% endif %}
     {% if not item %}{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}{% endif %}
     <input type="hidden" name="save" value="1">
-    <fieldset><legend>The {{ shelf.type.noun }}</legend><div class="pair">
+    <fieldset><legend>{% blocktranslate trimmed with noun=shelf.type.noun|said %}The {{ noun }}{% endblocktranslate %}</legend><div class="pair">
       {% for field in form.common %}{% include "_field.html" %}{% endfor %}
       <div class="f"><label for="id_cover_file">{{ form.cover_file.label }}</label>{{ form.cover_file }}
-        {% if found.cover_url %}<small>Leave empty to use the one from {{ found.source_name }}.</small>{% endif %}{{ form.cover_file.errors }}
-        {% if item.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>Remove the current picture</span></label>{% endif %}</div>
+        {% if found.cover_url %}<small>{% blocktranslate trimmed with source_name=found.source_name %}Leave empty to use the one from {{ source_name }}.{% endblocktranslate %}</small>{% endif %}{{ form.cover_file.errors }}
+        {% if item.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>{% translate "Remove the current picture" %}</span></label>{% endif %}</div>
     </div></fieldset>
-    {% if form.specific %}<fieldset><legend>Details</legend><div class="pair">
+    {% if form.specific %}<fieldset><legend>{% translate "Details" %}</legend><div class="pair">
       {% for field in form.specific %}{% if field.field.widget.attrs.rows %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
     </div></fieldset>{% endif %}
-    <fieldset><legend>Your copy</legend><div class="pair">
+    <fieldset><legend>{% translate "Your copy" %}</legend><div class="pair">
       {% for field in form.mine %}{% if field.name == "notes" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
     </div></fieldset>
     {% for name, values in form.suggestions.items %}<datalist id="known-{{ name }}">{% for value in values %}<option value="{{ value }}"></option>{% endfor %}</datalist>{% endfor %}
-    <div class="row"><button class="btn go">{% if item %}Save{% else %}Add to {{ shelf.name }}{% endif %}</button>{% if not item %}<button class="btn" name="another" value="1">Add, then another</button>{% endif %}<a class="btn" href="{% if item %}{% url 'item' item.pk %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">Cancel</a></div>
+    <div class="row"><button class="btn go">{% if item %}{% translate "Save" %}{% else %}{% blocktranslate trimmed with name=shelf.name %}Add to {{ name }}{% endblocktranslate %}{% endif %}</button>{% if not item %}<button class="btn" name="another" value="1">{% translate "Add, then another" %}</button>{% endif %}<a class="btn" href="{% if item %}{% url 'item' item.pk %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">{% translate "Cancel" %}</a></div>
   </form>
-  {% if item %}<p style="margin-top:48px"><a class="btn bad" href="{% url 'item_remove' item.pk %}">Remove this {{ shelf.type.noun }}</a> <span class="soft">Sold it, gave it away, or added it by mistake?</span></p>{% endif %}
+  {% if item %}<p style="margin-top:48px"><a class="btn bad" href="{% url 'item_remove' item.pk %}">{% blocktranslate trimmed with noun=shelf.type.noun|said %}Remove this {{ noun }}{% endblocktranslate %}</a> <span class="soft">{% translate "Sold it, gave it away, or added it by mistake?" %}</span></p>{% endif %}
 </div>
 {% endblock %}

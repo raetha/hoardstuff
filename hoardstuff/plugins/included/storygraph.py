@@ -1,5 +1,7 @@
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     BOOK_STATUSES,
     Plugin,
@@ -19,8 +21,8 @@ from hoardstuff.plugins import (
 
 class StoryGraph(Plugin):
     key, name, kinds = "storygraph", "StoryGraph", ("books",)
-    about = "Your books, with every time you read them."
-    file_help = "Manage Account, then Export StoryGraph Library."
+    about = _("Your books, with every time you read them.")
+    file_help = _("Manage Account, then Export StoryGraph Library.")
 
     def recognises(self, file):
         return file.has("Title", "ISBN/UID", "Read Status")

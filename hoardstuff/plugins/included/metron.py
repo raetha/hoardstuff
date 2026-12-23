@@ -6,6 +6,9 @@ HoardStuff comes without a key."""
 
 from urllib.parse import quote
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     PAGE,
     Account,
@@ -45,10 +48,12 @@ ONCE = {"graphic novel", "one-shot"}  # the only one of its series, so its numbe
 
 class Metron(Plugin):
     key, name, kinds = "metron", "Metron", ("comics",)
-    about = "Comics, with every cover and the full barcode."
+    about = gettext_lazy("Comics, with every cover and the full barcode.")
     rank = 10
     lookup_key = LookupKey(
-        "Covers, writers, artists and variants for comics. Free: make an account, then an API token on its page.",
+        gettext_lazy(
+            "Covers, writers, artists and variants for comics. Free: make an account, then an API token on its page."
+        ),
         TOKENS,
     )
 
@@ -89,8 +94,8 @@ class Metron(Plugin):
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
         """An issue, or one of its covers: 123@75960608377000321."""
         if not cls.ready():
-            raise SourceError("Metron needs a token.")
-        number, _, cover = source_id.partition("@")
+            raise SourceError(_("Metron needs a token."))
+        number, _mark, cover = source_id.partition("@")
         issue = cls._ask(f"issue/{int(number)}")
         found = cls._closer(issue, cover) if issue else None
         return found if found and found.source_id == source_id else None
@@ -197,8 +202,10 @@ class MetronCollection(Plugin):
     Metron can't be told to forget a read or change how many copies there are, so neither is tried."""
 
     key, name, kinds = "metron-collection", "Metron collection", ("comics",)
-    about = "Keeps your comics, the days you read them and your ratings the same here and there."
-    key_help = "An API token, which you make on your account page at Metron. It has no other way to sign in yet."
+    about = gettext_lazy("Keeps your comics, the days you read them and your ratings the same here and there.")
+    key_help = gettext_lazy(
+        "An API token, which you make on your account page at Metron. It has no other way to sign in yet."
+    )
     key_link = TOKENS
     sends = "both"
     whole_stars = True

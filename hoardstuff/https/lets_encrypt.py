@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 from django.db import connections
+from django.utils.translation import gettext as _
 
 from hoardstuff import VERSION, env, https, siteconfig
 from hoardstuff.jobs import every
@@ -48,16 +49,18 @@ def directory() -> str:
 def problem_with(host: str) -> str:
     """Why Let's Encrypt can't give this name a certificate, if that is plain beforehand."""
     if not host:
-        return "First save the address people open, starting with https://."
+        return _("First save the address people open, starting with https://.")
     if directory() != DIRECTORY:  # someone's own service decides for itself
         return ""
     try:
         ipaddress.ip_address(host)
-        return "Let's Encrypt needs a name, such as hoard.example.org, and not an IP address."
+        return _("Let's Encrypt needs a name, such as hoard.example.org, and not an IP address.")
     except ValueError:
         pass
     if "." not in host or host.rsplit(".", 1)[1] in PRIVATE_NAMES:
-        return f"{host} only exists on your own network, so Let's Encrypt can't check it. Upload a certificate instead."
+        return _(
+            "%(host)s only exists on your own network, so Let's Encrypt can't check it. Upload a certificate instead."
+        ) % {"host": host}
     return ""
 
 
@@ -86,7 +89,7 @@ class Network(client.ClientNetwork):
     any moment and says nothing about the request. The library itself only does so once."""
 
     def post(self, *args, **kwargs):
-        for _ in range(4):
+        for _again in range(4):
             try:
                 return self._post_once(*args, **kwargs)
             except messages.Error as error:
@@ -113,7 +116,7 @@ def _client() -> client.ClientV2:
         net.account = messages.RegistrationResource(uri=held["account"], body=messages.Registration())
         return service
     if service.external_account_required():
-        raise Failed("This certificate service only serves accounts made on its website, which isn't supported.")
+        raise Failed(_("This certificate service only serves accounts made on its website, which isn't supported."))
     # Asking for a certificate is agreeing to the terms: the Settings page and the guide say so.
     account = service.new_account(messages.NewRegistration.from_data(terms_of_service_agreed=True))
     certificate.write(
@@ -129,15 +132,15 @@ def _reason(error: Exception) -> str:
         for failed in error.failed_authzrs:
             for challenge in failed.body.challenges:
                 if challenge.error is not None:
-                    return (
-                        f"Let's Encrypt couldn't reach this server by its name: {challenge.error.detail} "
-                        "Port 80 of the name has to lead here from the internet."
-                    )
+                    return _(
+                        "Let's Encrypt couldn't reach this server by its name: %(detail)s Port 80 of the name has to "
+                        "lead here from the internet."
+                    ) % {"detail": challenge.error.detail}
     if isinstance(error, messages.Error):
-        return f"Let's Encrypt said no: {error.detail or error}"
+        return _("Let's Encrypt said no: %(detail)s") % {"detail": error.detail or error}
     if isinstance(error, errors.TimeoutError):
-        return "Let's Encrypt took too long to answer."
-    return f"Let's Encrypt couldn't be asked: {error}"
+        return _("Let's Encrypt took too long to answer.")
+    return _("Let's Encrypt couldn't be asked: %(error)s") % {"error": error}
 
 
 def obtain(host: str) -> None:
@@ -160,7 +163,7 @@ def obtain(host: str) -> None:
                 continue
             offered = next((c for c in wanted.body.challenges if isinstance(c.chall, challenges.HTTP01)), None)
             if offered is None:
-                raise Failed("This certificate service doesn't offer to check the name over http.")
+                raise Failed(_("This certificate service doesn't offer to check the name over http."))
             answer, content = offered.response_and_validation(service.net.key)
             path = _proofs() / offered.chall.encode("token")
             certificate.write(path, content.encode())
@@ -189,7 +192,7 @@ def renew_at(details: certificate.Details) -> datetime:
     try:
         net = Network(user_agent=f"HoardStuff/{VERSION}")
         service = client.ClientV2(client.ClientV2.get_directory(directory(), net), net)
-        suggested, _ = service.renewal_time(certificate.saved().read_bytes())
+        suggested, _wait = service.renewal_time(certificate.saved().read_bytes())
         if suggested:
             moment = min(moment, suggested)
     except Exception as error:  # the certificate's own dates will do

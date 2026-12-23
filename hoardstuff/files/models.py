@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 from .reading import KINDS
 
@@ -23,11 +24,11 @@ class Attachment(models.Model):
     """A file with one thing. Several can have the same file, such as one receipt for five games."""
 
     class What(models.TextChoices):
-        RECEIPT = "receipt", "Receipt"
-        RULES = "rules", "Rules or manual"
-        WARRANTY = "warranty", "Warranty"
-        VALUE = "value", "Appraisal or certificate"
-        OTHER = "other", "Something else"
+        RECEIPT = "receipt", _("Receipt")
+        RULES = "rules", _("Rules or manual")
+        WARRANTY = "warranty", _("Warranty")
+        VALUE = "value", _("Appraisal or certificate")
+        OTHER = "other", _("Something else")
 
     item = models.ForeignKey("inventory.Item", models.CASCADE, related_name="attachments")
     file = models.ForeignKey(StoredFile, models.CASCADE, related_name="attachments")

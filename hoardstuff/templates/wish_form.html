@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% block title %}{% if wish %}Edit {{ title }}{% else %}Add a wish{% endif %} · {% endblock %}
+{% block title %}{% if wish %}{% blocktranslate trimmed %}Edit {{ title }}{% endblocktranslate %}{% else %}{% translate "Add a wish" %}{% endif %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <p><a href="{% url 'wish_list' list.pk %}">{{ list }}</a></p>
-  <div class="head"><h1>{% if wish %}Edit {{ title }}{% else %}Add a wish{% endif %}</h1></div>
-  {% if form.errors %}<p class="errorlist">Some fields need another look.</p>{% endif %}
+  <div class="head"><h1>{% if wish %}{% blocktranslate trimmed %}Edit {{ title }}{% endblocktranslate %}{% else %}{% translate "Add a wish" %}{% endif %}</h1></div>
+  {% if form.errors %}<p class="errorlist">{% translate "Some fields need another look." %}</p>{% endif %}
   <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}{{ form.non_field_errors }}
-    <fieldset><legend>What you want</legend>
+    <fieldset><legend>{% translate "What you want" %}</legend>
     {% include "_field.html" with field=form.title %}
     {% if form.url %}{% include "_field.html" with field=form.url %}{% endif %}
     {% include "_field.html" with field=form.note %}
     <div class="pair">{% include "_field.html" with field=form.maker %}{% include "_field.html" with field=form.type %}{% include "_field.html" with field=form.year %}{% include "_field.html" with field=form.identifier %}{% include "_field.html" with field=form.count %}
-    <div class="f"><label for="id_cover_file">Picture</label>{{ form.cover_file }}{{ form.cover_file.errors }}
-      {% if wish.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>Remove the current picture</span></label>{% endif %}</div></div>
+    <div class="f"><label for="id_cover_file">{% translate "Picture" %}</label>{{ form.cover_file }}{{ form.cover_file.errors }}
+      {% if wish.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>{% translate "Remove the current picture" %}</span></label>{% endif %}</div></div>
     {% include "_field.html" with field=form.most_wanted %}
-    <div class="row"><button class="btn go">{% if wish %}Save{% else %}Add to {{ list }}{% endif %}</button><a class="btn" href="{% url 'wish_list' list.pk %}">Cancel</a></div>
+    <div class="row"><button class="btn go">{% if wish %}{% translate "Save" %}{% else %}{% blocktranslate trimmed %}Add to {{ list }}{% endblocktranslate %}{% endif %}</button><a class="btn" href="{% url 'wish_list' list.pk %}">{% translate "Cancel" %}</a></div>
     </fieldset>
   </form>
   {% if wish %}
-  <fieldset style="margin-top:36px"><legend>Where to buy it</legend>
-    {% if wish.links.all %}<ul class="plain">{% for one in wish.links.all %}<li class="row"><span style="flex:1 1 200px"><a href="{{ one.url }}" rel="noreferrer nofollow">{{ one.name }}</a>{% if one.price is not None %} <span class="soft">{% if not one.currency %}{{ currency }}{% endif %}{{ one.amount }}{% if one.currency %}, seen on {{ one.priced_at|date:"j F Y" }}{% endif %}</span>{% endif %}</span>
-      <form class="row" method="post" action="{% url 'wish_links' list.pk wish.pk %}" data-once>{% csrf_token %}{% if one.currency or one.price is None %}<button class="btn" name="again" value="{{ one.pk }}" aria-label="Check the price at {{ one.name }}">Check the price</button>{% endif %}<button class="btn" name="remove" value="{{ one.pk }}" aria-label="Remove the link to {{ one.name }}">Remove</button></form></li>{% endfor %}</ul>
-    {% else %}<p>Add the page of any shop. Searches at the usual shops are on the list by themselves.</p>{% endif %}
-    <form method="post" action="{% url 'wish_links' list.pk wish.pk %}" data-once>{% csrf_token %}{% include "_field.html" with field=link.url %}{% include "_field.html" with field=link.price mark=1 %}<button class="btn">Add the link</button></form>
+  <fieldset style="margin-top:36px"><legend>{% translate "Where to buy it" %}</legend>
+    {% if wish.links.all %}<ul class="plain">{% for one in wish.links.all %}<li class="row"><span style="flex:1 1 200px"><a href="{{ one.url }}" rel="noreferrer nofollow">{{ one.name }}</a>{% if one.price is not None %} <span class="soft">{% if not one.currency %}{{ currency }}{% endif %}{{ one.amount }}{% if one.currency %}{% blocktranslate trimmed with priced_at=one.priced_at|date:_("j F Y") %}, seen on {{ priced_at }}{% endblocktranslate %}{% endif %}</span>{% endif %}</span>
+      <form class="row" method="post" action="{% url 'wish_links' list.pk wish.pk %}" data-once>{% csrf_token %}{% if one.currency or one.price is None %}<button class="btn" name="again" value="{{ one.pk }}" aria-label="{% blocktranslate with name=one.name %}Check the price at {{ name }}{% endblocktranslate %}">{% translate "Check the price" %}</button>{% endif %}<button class="btn" name="remove" value="{{ one.pk }}" aria-label="{% blocktranslate with name=one.name %}Remove the link to {{ name }}{% endblocktranslate %}">{% translate "Remove" %}</button></form></li>{% endfor %}</ul>
+    {% else %}<p>{% translate "Add the page of any shop. Searches at the usual shops are on the list by themselves." %}</p>{% endif %}
+    <form method="post" action="{% url 'wish_links' list.pk wish.pk %}" data-once>{% csrf_token %}{% include "_field.html" with field=link.url %}{% include "_field.html" with field=link.price mark=1 %}<button class="btn">{% translate "Add the link" %}</button></form>
   </fieldset>
-  <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">Remove this wish</span></summary><p style="margin-top:14px">It disappears for everyone who can see {{ list }}. This can't be undone.</p><button class="btn bad">Yes, remove it</button></details></form>
+  <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">{% translate "Remove this wish" %}</span></summary><p style="margin-top:14px">{% blocktranslate trimmed %}It disappears for everyone who can see {{ list }}. This can't be undone.{% endblocktranslate %}</p><button class="btn bad">{% translate "Yes, remove it" %}</button></details></form>
   {% endif %}
 </div>
 {% endblock %}

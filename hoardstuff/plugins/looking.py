@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+
 from hoardstuff.lookup import PAGE  # noqa: F401, plugins get it from here
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.http import SourceError
@@ -64,7 +66,7 @@ def read_json(name: str, body: bytes, kind: type = dict):
     try:
         answer = json.loads(body)
     except ValueError as exc:
-        raise SourceError(f"{name} sent something that can't be read.") from exc
+        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
     return answer if isinstance(answer, kind) else kind()
 
 

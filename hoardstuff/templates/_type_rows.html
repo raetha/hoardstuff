@@ -1,3 +1,3 @@
 <div id="field-rows">{% for row in rows %}{% include "_type_row.html" %}{% endfor %}</div>
-<p style="margin-top:16px"><button type="button" class="btn" id="add-field">Add a field</button></p>
+<p style="margin-top:16px"><button type="button" class="btn" id="add-field">{% translate "Add a field" %}</button></p>
 <template id="field-row">{% include "_type_row.html" with row=None %}</template>

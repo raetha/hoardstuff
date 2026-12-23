@@ -1,5 +1,8 @@
 from xml.etree.ElementTree import Element
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     BadFile,
     Plugin,
@@ -21,8 +24,8 @@ CAST_SHOWN = 12
 
 class DvdProfiler(Plugin):
     key, name, kinds = "dvd-profiler", "DVD Profiler", ("screen",)
-    about = "Your discs, with where, when and for how much you bought them."
-    file_help = "In the Windows program: File, then Export Profile Data, as XML."
+    about = gettext_lazy("Your discs, with where, when and for how much you bought them.")
+    file_help = gettext_lazy("In the Windows program: File, then Export Profile Data, as XML.")
 
     def recognises(self, file):
         return file.root in ("Collection", "DVD")
@@ -36,7 +39,7 @@ class DvdProfiler(Plugin):
             else:
                 result.skipped.append(count)
         if not count:
-            raise BadFile("There are no films in this file.")
+            raise BadFile(_("There are no films in this file."))
         return result
 
 
@@ -57,7 +60,7 @@ def record_of(element: Element, line: int) -> Record:
     list_name = text("CollectionType") or "Owned"
     review = element.find("Review")
     paid = amount(price.text or "") if price is not None else None
-    title, seasons, _ = seasons_in(text("Title"))
+    title, seasons, _held = seasons_in(text("Title"))
     return Record(
         title=title,
         line=line,

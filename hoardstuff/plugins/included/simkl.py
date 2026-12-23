@@ -1,3 +1,6 @@
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError, Status, ask, day, rating
 
 ADDRESS = "https://api.simkl.com"
@@ -30,7 +33,7 @@ class Simkl(Plugin):
     """Its lists say what someone watched or wants to, never what they own, so nothing is sent there."""
 
     key, name, kinds = "simkl", "Simkl", ("screen",)
-    about = "Marks the films you have as watched. Nothing is changed at Simkl. Films only, not series."
+    about = gettext_lazy("Marks the films you have as watched. Nothing is changed at Simkl. Films only, not series.")
     signin = SIGNIN
     icon = ICON
     knows_owned, every_read = False, False
@@ -79,5 +82,5 @@ class Simkl(Plugin):
         )
         # An empty list is null over there.
         if answer is not None and not isinstance(answer, dict):
-            raise ServiceError("Simkl sent something that can't be read.")
+            raise ServiceError(_("Simkl sent something that can't be read."))
         return answer or {}

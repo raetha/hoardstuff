@@ -1,6 +1,8 @@
 from decimal import Decimal
 from urllib.parse import quote
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -26,7 +28,7 @@ class Scryfall(Plugin):
     """Magic cards. A search gives each card once, and its printings are the editions to pick from."""
 
     key, name, kinds, only = "scryfall", "Scryfall", ("cards",), "Magic: The Gathering"
-    about = "Magic cards, with every printing."
+    about = _("Magic cards, with every printing.")
     rank = 10
 
     @classmethod

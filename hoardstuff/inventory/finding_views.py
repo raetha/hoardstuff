@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import siteconfig
 
@@ -18,14 +19,14 @@ from .views import PER_PAGE, _collections, _matching
 FEW = 6  # choices to show of each facet before "more"
 MOST = 200
 SORTS = {
-    "title": ("Title", lambda i: ()),
-    "maker": ("Made by", lambda i: (not i.maker, i.maker.casefold(), i.year or 0)),
-    "old": ("Oldest", lambda i: (i.year is None, i.year or 0)),
-    "young": ("Most recent", lambda i: -(i.year or -9999)),
-    "new": ("Newest here", lambda i: -i.added_at.timestamp()),
-    "got": ("Last bought", lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
-    "price": ("Most paid", lambda i: -(i.price if i.price is not None else -1)),
-    "worth": ("Worth the most", lambda i: -(i.worth if i.worth is not None else -1)),
+    "title": (_("Title"), lambda i: ()),
+    "maker": (_("Made by"), lambda i: (not i.maker, i.maker.casefold(), i.year or 0)),
+    "old": (_("Oldest"), lambda i: (i.year is None, i.year or 0)),
+    "young": (_("Most recent"), lambda i: -(i.year or -9999)),
+    "new": (_("Newest here"), lambda i: -i.added_at.timestamp()),
+    "got": (_("Last bought"), lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
+    "price": (_("Most paid"), lambda i: -(i.price if i.price is not None else -1)),
+    "worth": (_("Worth the most"), lambda i: -(i.worth if i.worth is not None else -1)),
 }
 
 

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Link {{ service.name }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed with name=service.name %}Link {{ name }}{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Link {{ service.name }}?</h1></div>
-  <p>Whoever can sign in at {{ service.name }}{% if label %} as <strong>{{ label }}</strong>{% endif %} can then open your account here, “{{ user.username }}”.</p>
-  <form class="row" method="post">{% csrf_token %}<button class="btn go">Link it</button><button class="btn" name="no" value="1">Don't link</button></form>
+  <div class="head"><h1>{% blocktranslate trimmed with name=service.name %}Link {{ name }}?{% endblocktranslate %}</h1></div>
+  <p>{% if label %}{% blocktranslate trimmed with name=service.name username=user.username %}Whoever can sign in at {{ name }} as <strong>{{ label }}</strong> can then open your account here, “{{ username }}”.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with name=service.name username=user.username %}Whoever can sign in at {{ name }} can then open your account here, “{{ username }}”.{% endblocktranslate %}{% endif %}</p>
+  <form class="row" method="post">{% csrf_token %}<button class="btn go">{% translate "Link it" %}</button><button class="btn" name="no" value="1">{% translate "Don't link" %}</button></form>
 </div>
 {% endblock %}

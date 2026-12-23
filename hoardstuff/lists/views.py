@@ -10,8 +10,9 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import pluralize
 from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
@@ -26,12 +27,12 @@ from .keeping import Lists, favorites_of, put
 from .models import ListEntry, ThingList
 from .showing import Showing, shelves_of
 
-VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List"}
+VIEWS = {"shelf": gettext_lazy("Shelf"), "covers": gettext_lazy("Covers"), "list": gettext_lazy("List")}
 SORTS = {
-    "title": ("title", ["sort_title", "pk"]),
-    "maker": ("who made it", ["maker", "year", "sort_title", "pk"]),
-    "year": ("year", ["year", "sort_title", "pk"]),
-    "new": ("last added", ["-list_entries__added_at", "-list_entries__pk"]),
+    "title": (gettext_lazy("title"), ["sort_title", "pk"]),
+    "maker": (gettext_lazy("who made it"), ["maker", "year", "sort_title", "pk"]),
+    "year": (gettext_lazy("year"), ["year", "sort_title", "pk"]),
+    "new": (gettext_lazy("last added"), ["-list_entries__added_at", "-list_entries__pk"]),
 }
 IN_INDEX = 60  # things to show of each list
 ON_ITEM = 200  # names to offer
@@ -65,7 +66,7 @@ def lists(request):
     if request.method == "POST":
         found = Lists(request.user).named(request.POST.get("name", ""))
         if found is None:
-            messages.error(request, "Give the list a name.")
+            messages.error(request, _("Give the list a name."))
             return redirect("lists")
         return redirect("list", found.pk)
     known = ThingList.objects.visible_to(request.user).select_related("owner").prefetch_related("memberships__user")
@@ -204,7 +205,7 @@ def list_settings(request, pk):
     form = ListForm(request.POST or None, instance=found)
     if form.is_valid():
         form.save()
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
         return redirect("list", pk)
     link = found.public_token and request.build_absolute_uri(reverse("public_list", args=[found.public_token]))
     context = {
@@ -221,13 +222,13 @@ def list_sharing(request, pk):
     if member := request.POST.get("member"):
         share = get_object_or_404(found.memberships, pk=member if member.isdecimal() else 0)
         share.delete()
-        messages.success(request, f"{share.group or share.user} can't see this list any more.")
+        messages.success(request, _("%(group)s can't see this list any more.") % {"group": share.group or share.user})
     else:
         form = ListShareForm(request.POST, found=found)
         if form.is_valid():
-            messages.success(request, f"{form.save(found)} can see this list now.")
+            messages.success(request, _("%(who)s can see this list now.") % {"who": form.save(found)})
         else:
-            messages.error(request, "Choose who to share with.")
+            messages.error(request, _("Choose who to share with."))
     return redirect("list_settings", pk)
 
 
@@ -240,7 +241,9 @@ def list_public(request, pk):
         raise PermissionDenied
     found.public_token = secrets.token_urlsafe(24) if make else ""
     found.save(update_fields=["public_token"])
-    messages.success(request, "Anyone with the link can look now." if make else "The public link has stopped working.")
+    messages.success(
+        request, _("Anyone with the link can look now.") if make else _("The public link has stopped working.")
+    )
     return redirect("list_settings", pk)
 
 
@@ -248,7 +251,9 @@ def list_public(request, pk):
 def list_delete(request, pk):
     found = _open_own(request.user, pk)
     found.delete()
-    messages.success(request, f"{found} deleted. The things that were in it are still in their collections.")
+    messages.success(
+        request, _("%(list)s deleted. The things that were in it are still in their collections.") % {"list": found}
+    )
     return redirect("lists")
 
 
@@ -270,8 +275,8 @@ def _seen_by(found: ThingList) -> str:
     """Says who else sees what was just added, since a list may have been shared long ago."""
     who = [str(one) for one in found.shared_with]
     if found.public_token and siteconfig.enabled("public_links"):
-        who.append("anyone with its public link")
-    return f" It is shared with {', '.join(who)}." if who else ""
+        who.append(_("anyone with its public link"))
+    return " " + _("It is shared with %(who)s.") % {"who": ", ".join(who)} if who else ""
 
 
 @require_POST
@@ -285,15 +290,18 @@ def item_lists(request, pk):
         found = favorites_of(request.user) if out == "favorite" else None
         found = found or get_object_or_404(own, pk=out if out.isdecimal() else 0)
         found.entries.filter(item=thing).delete()
-        messages.success(request, f"{thing.title} is out of {found}.")
+        messages.success(request, _("%(title)s is out of %(list)s.") % {"title": thing.title, "list": found})
         return redirect("list", found.pk) if "from_list" in request.POST else redirect("item", pk)
     favorite = "favorite" in request.POST
     found = favorites_of(request.user) if favorite else Lists(request.user).named(request.POST.get("name", ""))
     if found is None:
-        messages.error(request, "Choose a list, or type a name for a new one.")
+        messages.error(request, _("Choose a list, or type a name for a new one."))
     else:
         put(found, [thing.pk])
-        messages.success(request, f"{thing.title} is in {found}.{_seen_by(found)}")
+        messages.success(
+            request,
+            _("%(title)s is in %(list)s.") % {"title": thing.title, "list": found} + _seen_by(found),
+        )
     return redirect("item", pk)
 
 
@@ -304,9 +312,14 @@ def search_to_list(request):
     back = f"{reverse('search')}?{asked.urlencode()}"
     found = Lists(request.user).named(request.POST.get("name", ""))
     if found is None:
-        messages.error(request, "Give the list a name.")
+        messages.error(request, _("Give the list a name."))
         return redirect(back)
     items = [item.pk for item in Found(request.user, asked).items]
     new = put(found, items)
-    messages.success(request, f"{new} thing{pluralize(new)} added to {found}.{_seen_by(found)}")
+    messages.success(
+        request,
+        ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
+        % {"new": new, "list": found}
+        + _seen_by(found),
+    )
     return redirect("list", found.pk)

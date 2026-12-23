@@ -7,6 +7,8 @@ server, and nobody copies a key or gives us a password."""
 import time
 from dataclasses import dataclass, field
 
+from django.utils.translation import gettext as _
+
 from .web import ServiceError, SignInNeeded, send
 
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
@@ -61,8 +63,8 @@ def begin(name: str, signin: DeviceSignIn) -> Pending:
                 expires_at=time.time() + int(answer["expires_in"]),
             )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise ServiceError(f"{name} sent something that can't be read.") from exc
-    raise ServiceError(f"{name} couldn't start signing in ({status}).")
+        raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
+    raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
 
 
 def finish(name: str, signin: DeviceSignIn, pending: Pending) -> Tokens | None:
@@ -81,23 +83,23 @@ def finish(name: str, signin: DeviceSignIn, pending: Pending) -> Tokens | None:
             pending.interval += 5
             return None
         case "access_denied":
-            raise SignInNeeded(f"You said no at {name}, so nothing is linked.")
+            raise SignInNeeded(_("You said no at %(name)s, so nothing is linked.") % {"name": name})
         case "expired_token":
-            raise SignInNeeded("That code is too old. Start again for a new one.")
-    raise ServiceError(f"{name} couldn't finish signing in ({status}).")
+            raise SignInNeeded(_("That code is too old. Start again for a new one."))
+    raise ServiceError(_("%(name)s couldn't finish signing in (%(status)s).") % {"name": name, "status": status})
 
 
 def renew(name: str, signin: DeviceSignIn, tokens: Tokens) -> Tokens:
     """New tokens for old ones. The old refresh token often works only once, so save these before anything else."""
     if not tokens.refresh:
-        raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
+        raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     form = {"grant_type": "refresh_token", "refresh_token": tokens.refresh, "client_id": signin.client_id}
     status, answer = send(name, signin.refresh or signin.token, form=form)
     if status == 200:
         return _tokens(name, answer, tokens.refresh)
     if status in (400, 401) and isinstance(answer, dict) and answer.get("error") == "invalid_grant":
-        raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
-    raise ServiceError(f"{name} answered with an error ({status}).")
+        raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
+    raise ServiceError(_("%(name)s answered with an error (%(status)s).") % {"name": name, "status": status})
 
 
 def _tokens(name: str, answer, refresh: str = "") -> Tokens:
@@ -105,4 +107,4 @@ def _tokens(name: str, answer, refresh: str = "") -> Tokens:
         lasts = int(answer.get("expires_in") or 0)
         return Tokens(answer["access_token"], answer.get("refresh_token") or refresh, lasts and time.time() + lasts)
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise ServiceError(f"{name} sent something that can't be read.") from exc
+        raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc

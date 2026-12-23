@@ -1,40 +1,40 @@
 {% extends "base.html" %}
-{% block title %}What's in the file · {% endblock %}
+{% block title %}{% translate "What's in the file" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
-  <div class="head"><h1>{% if total %}{{ total }} {{ shelf.type.noun }}{{ total|pluralize }} from {{ found.sources|join:", " }}{% else %}Nothing to bring in yet{% endif %}</h1></div>
+  <div class="head"><h1>{% if total %}{% blocktranslate trimmed with type=shelf.type|counted:total sources=found.sources|join:", " %}{{ type }} from {{ sources }}{% endblocktranslate %}{% else %}{% translate "Nothing to bring in yet" %}{% endif %}</h1></div>
   {% if found.problems %}<ul class="errorlist" style="margin-bottom:24px">{% for problem in found.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
-  {% if total %}<p>{% if here %}{{ here }} {{ here|pluralize:"is,are" }} in {{ shelf.name }} already, and won't be added twice. What is missing there gets filled in.{% else %}None of them {{ total|pluralize:"is,are" }} in {{ shelf.name }} yet.{% endif %}{% if gone %} {{ gone }} {{ gone|pluralize:"is,are" }} marked here as sold, given away or lost, and left out.{% endif %}{% if found.skipped %} {{ found.skipped }} line{{ found.skipped|pluralize }} without a title {{ found.skipped|pluralize:"is,are" }} left out.{% endif %}</p>{% endif %}
+  {% if total %}<p>{% if here %}{% blocktranslate trimmed count here=here with name=shelf.name %}{{ here }} is in {{ name }} already, and won't be added twice. What is missing there gets filled in.{% plural %}{{ here }} are in {{ name }} already, and won't be added twice. What is missing there gets filled in.{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=total with name=shelf.name %}None of them is in {{ name }} yet.{% plural %}None of them are in {{ name }} yet.{% endblocktranslate %}{% endif %}{% if gone %} {% blocktranslate trimmed count gone=gone %}{{ gone }} is marked here as sold, given away or lost, and left out.{% plural %}{{ gone }} are marked here as sold, given away or lost, and left out.{% endblocktranslate %}{% endif %}{% if found.skipped %} {% blocktranslate trimmed count skipped=found.skipped %}{{ skipped }} line without a title is left out.{% plural %}{{ skipped }} lines without a title are left out.{% endblocktranslate %}{% endif %}</p>{% endif %}
 
-  {% if found.headings %}<details class="callout"{% if found.title_missing %} open{% endif %}><summary>What the columns mean</summary>
+  {% if found.headings %}<details class="callout"{% if found.title_missing %} open{% endif %}><summary>{% translate "What the columns mean" %}</summary>
     <form method="post" style="margin-top:16px">{% csrf_token %}
       <div class="pair">{% for heading in found.headings %}<div class="f"><label for="is-{{ forloop.counter }}">{{ heading.name }}</label><input type="hidden" name="heading" value="{{ heading.name }}"><select id="is-{{ forloop.counter }}" name="is">{% for value, label in choices %}<option value="{{ value }}"{% if value == heading.is %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>{% endfor %}</div>
-      <button class="btn" name="columns" value="1">Read it this way</button>
+      <button class="btn" name="columns" value="1">{% translate "Read it this way" %}</button>
     </form></details>{% endif %}
 
   {% if total %}<form method="post" data-once>{% csrf_token %}
-    {% if lists %}<fieldset><legend>Which lists</legend><div class="ticks">{% for row in lists %}
+    {% if lists %}<fieldset><legend>{% translate "Which lists" %}</legend><div class="ticks">{% for row in lists %}
       <label class="tick"><input type="checkbox" name="list" value="{{ row.key }}"{% if row.ticked %} checked{% endif %}> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
-      <p class="soft" style="margin-top:14px">Lists of things you only want, don't own, or that belong in another kind of collection are left out unless you tick them.</p></fieldset>{% endif %}
-    {% if wishable %}<fieldset><legend>What you only want</legend>
-      <p>Tick what should go on a wish list of yours instead of in {{ shelf.name }}.</p>
+      <p class="soft" style="margin-top:14px">{% translate "Lists of things you only want, don't own, or that belong in another kind of collection are left out unless you tick them." %}</p></fieldset>{% endif %}
+    {% if wishable %}<fieldset><legend>{% translate "What you only want" %}</legend>
+      <p>{% blocktranslate trimmed with name=shelf.name %}Tick what should go on a wish list of yours instead of in {{ name }}.{% endblocktranslate %}</p>
       <div class="ticks">{% for row in wishable %}<label class="tick"><input type="checkbox" name="wish" value="{{ row.key }}"> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
-      <div class="f" style="margin-top:14px"><label for="wish-list">Wish list</label><input id="wish-list" name="wish_list" maxlength="60" value="{{ wish_name }}" list="wish-lists"><datalist id="wish-lists">{% for one in wish_lists %}<option value="{{ one.name }}"></option>{% endfor %}</datalist><small>A new name starts a new one.</small></div></fieldset>{% endif %}
-    <fieldset><legend>How to add them</legend>
-      {% if marked %}<div class="f"><label class="tick"><input type="checkbox" name="marked"> <span>Only the {{ marked }} marked as owned. The file doesn't say it for the rest.</span></label></div>{% endif %}
-      {% if looks_up %}<div class="f"><label class="tick"><input type="checkbox" name="look_up" checked> <span>Look up covers and missing details afterwards. What the file says stays as it is.</span></label></div>{% endif %}
-      {% if tagged %}<div class="f"><label class="tick"><input type="checkbox" name="tagged" checked> <span>Make {{ tagged }} list{{ tagged|pluralize }} from {{ tagged|pluralize:"its tag,the tags" }} and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.</span></label></div>{% endif %}
-      {% if owners %}<div class="f"><label for="whose">These belong to</label><select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select></div>{% endif %}
+      <div class="f" style="margin-top:14px"><label for="wish-list">{% translate "Wish list" %}</label><input id="wish-list" name="wish_list" maxlength="60" value="{{ wish_name }}" list="wish-lists"><datalist id="wish-lists">{% for one in wish_lists %}<option value="{{ one.name }}"></option>{% endfor %}</datalist><small>{% translate "A new name starts a new one." %}</small></div></fieldset>{% endif %}
+    <fieldset><legend>{% translate "How to add them" %}</legend>
+      {% if marked %}<div class="f"><label class="tick"><input type="checkbox" name="marked"> <span>{% blocktranslate trimmed %}Only the {{ marked }} marked as owned. The file doesn't say it for the rest.{% endblocktranslate %}</span></label></div>{% endif %}
+      {% if looks_up %}<div class="f"><label class="tick"><input type="checkbox" name="look_up" checked> <span>{% translate "Look up covers and missing details afterwards. What the file says stays as it is." %}</span></label></div>{% endif %}
+      {% if tagged %}<div class="f"><label class="tick"><input type="checkbox" name="tagged" checked> <span>{% blocktranslate trimmed count tagged=tagged %}Make {{ tagged }} list from its tag and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.{% plural %}Make {{ tagged }} lists from the tags and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.{% endblocktranslate %}</span></label></div>{% endif %}
+      {% if owners %}<div class="f"><label for="whose">{% translate "These belong to" %}</label><select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select></div>{% endif %}
     </fieldset>
-    <div class="row"><button class="btn go" name="save" value="1">Add them</button><button class="btn" name="stop" value="1">Don't add anything</button></div>
+    <div class="row"><button class="btn go" name="save" value="1">{% translate "Add them" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button></div>
   </form>
-  <h2 style="margin:44px 0 12px">What it holds</h2>
+  <h2 style="margin:44px 0 12px">{% translate "What it holds" %}</h2>
   <div class="table"><table>
-    <thead><tr><th>Title</th><th>{{ shelf.type.maker_label|default:"Made by" }}</th><th>Year</th><th class="hide-small">Barcode or number</th>{% if lists %}<th class="hide-small">List</th>{% endif %}<th></th></tr></thead>
-    <tbody>{% for row in rows %}<tr><td>{{ row.record.title }}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">Here already</a>{% elif row.gone %}{{ row.gone.get_gone_display }}{% elif row.record.gone %}Not there any more{% endif %}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th>{% translate "Title" %}</th><th>{{ shelf.type.maker_label|said|default:_("Made by") }}</th><th>{% translate "Year" %}</th><th class="hide-small">{% translate "Barcode or number" %}</th>{% if lists %}<th class="hide-small">{% translate "List" %}</th>{% endif %}<th></th></tr></thead>
+    <tbody>{% for row in rows %}<tr><td>{{ row.record.title }}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">{% translate "Here already" %}</a>{% elif row.gone %}{{ row.gone.get_gone_display }}{% elif row.record.gone %}{% translate "Not there any more" %}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% if more %}<p style="margin-top:16px">And {{ more }} more.</p>{% endif %}
-  {% else %}<p><a class="btn" href="{% url 'import' shelf.pk %}">Choose another file</a></p>{% endif %}
+  {% if more %}<p style="margin-top:16px">{% blocktranslate trimmed %}And {{ more }} more.{% endblocktranslate %}</p>{% endif %}
+  {% else %}<p><a class="btn" href="{% url 'import' shelf.pk %}">{% translate "Choose another file" %}</a></p>{% endif %}
 </div>
 {% endblock %}

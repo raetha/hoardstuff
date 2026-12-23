@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Add to {{ list }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed %}Add to {{ list }}{% endblocktranslate %} · {% endblock %}
 {% block head %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div style="flex:1">
     <p><a href="{% url 'wish_list' list.pk %}">{{ list }}</a></p>
-    <h1>Add a wish</h1>
-    <form class="row" style="margin-top:20px" data-autosubmit><label for="type">Look for</label>
-      <select id="type" name="type" style="width:auto">{% for one in kinds %}<option value="{{ one.slug }}"{% if one == kind %} selected{% endif %}>{{ one.name }}</option>{% endfor %}<option value="any"{% if not kind %} selected{% endif %}>Anything with a barcode</option></select><button class="btn" data-go>Choose</button></form>
+    <h1>{% translate "Add a wish" %}</h1>
+    <form class="row" style="margin-top:20px" data-autosubmit><label for="type">{% translate "Look for" %}</label>
+      <select id="type" name="type" style="width:auto">{% for one in kinds %}<option value="{{ one.slug }}"{% if one == kind %} selected{% endif %}>{{ one.name }}</option>{% endfor %}<option value="any"{% if not kind %} selected{% endif %}>{% translate "Anything with a barcode" %}</option></select><button class="btn" data-go>{% translate "Choose" %}</button></form>
     <form id="finder" class="scan" data-plain data-once action="{% url 'wish_add' list.pk %}#results" style="margin-top:12px">
       <input type="hidden" name="type" value="{{ kind.slug|default:"any" }}">
-      <label class="hide" for="scan">Barcode{% if by_name %}, title or name{% endif %}</label>
-      <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if by_name %}Barcode, title or name{% else %}Barcode{% endif %}" autocomplete="off">
-      <button class="btn go">Look it up</button>
-      <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
+      <label class="hide" for="scan">{% if by_name %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}</label>
+      <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if by_name %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}" autocomplete="off">
+      <button class="btn go">{% translate "Look it up" %}</button>
+      <button class="btn" type="button" id="open-camera" hidden>{% translate "Scan with the camera" %}</button>
     </form>
     {% include "_camera.html" %}
   </div>
 </div>
 <div class="wrap">
   <div id="results">{% if result %}{% include "_wish_results.html" %}{% endif %}</div>
-  <h2{% if result %} style="margin-top:48px"{% endif %}>From any shop</h2>
-  <p style="margin-top:14px">Paste the address of what you want. The name, picture and price are filled in if the shop's page says them.</p>
-  <form class="paste" method="post" data-once>{% csrf_token %}<label class="hide" for="id_url">Link to a shop</label>{{ link.url }}<button class="btn go">Add it</button></form>
-  <h2 style="margin-top:48px">Anything else</h2>
-  <p style="margin-top:14px"><a class="btn" href="{% url 'wish_new' list.pk %}{% if by_hand %}?{{ by_hand }}{% endif %}">Fill it in by hand</a></p>
+  <h2{% if result %} style="margin-top:48px"{% endif %}>{% translate "From any shop" %}</h2>
+  <p style="margin-top:14px">{% translate "Paste the address of what you want. The name, picture and price are filled in if the shop's page says them." %}</p>
+  <form class="paste" method="post" data-once>{% csrf_token %}<label class="hide" for="id_url">{% translate "Link to a shop" %}</label>{{ link.url }}<button class="btn go">{% translate "Add it" %}</button></form>
+  <h2 style="margin-top:48px">{% translate "Anything else" %}</h2>
+  <p style="margin-top:14px"><a class="btn" href="{% url 'wish_new' list.pk %}{% if by_hand %}?{{ by_hand }}{% endif %}">{% translate "Fill it in by hand" %}</a></p>
 </div>
 {% endblock %}

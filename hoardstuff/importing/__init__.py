@@ -5,6 +5,8 @@ file holds can be shown before anything is saved. The trackers themselves are pl
 
 import logging
 
+from django.utils.translation import gettext as _
+
 from hoardstuff.plugins import BadFile, File, Result
 from hoardstuff.plugins.loading import loaded
 
@@ -31,9 +33,9 @@ def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Re
             raise
         except Exception as exc:
             log.exception("the plugin %s failed on a file", plugin.key)
-            raise BadFile(f"The {plugin.name} plugin couldn't read this file.") from exc
+            raise BadFile(_("The %(name)s plugin couldn't read this file.") % {"name": plugin.name}) from exc
     if file.is_zip:
-        raise BadFile("None of this server's plugins can read this kind of file.")
+        raise BadFile(_("None of this server's plugins can read this kind of file."))
     if file.root:
-        raise BadFile("None of this server's plugins can read this kind of XML file.")
+        raise BadFile(_("None of this server's plugins can read this kind of XML file."))
     return read_spreadsheet(file.table, kind, columns)

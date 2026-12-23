@@ -1,17 +1,17 @@
 {% if keeps_loans %}
-<h2>Lending</h2>
-{% if item.lent.loans %}<ul class="plain">{% for loan in item.lent.loans %}<li class="loan"><div><strong>{{ loan.who }}</strong> has {% if item.copies > 1 and loan.copies == 1 %}one{% else %}it{% endif %} {% include "_loan_since.html" %}{% if loan.item_id != item.pk %}, with the box set it is in{% endif %}{% if loan.note %}<br><span class="soft">{{ loan.note }}</span>{% endif %}</div>
-  <form class="row" method="post" action="{% url 'loan_back' loan.pk %}" data-once>{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn">It's back</button><a class="btn" href="{% url 'loan' loan.pk %}">Change</a></form></li>{% endfor %}</ul>{% endif %}
-{% if can_lend %}<p><a class="btn" href="{% url 'item_lend' item.pk %}">{% if item.lent %}Lend another{% else %}Lend it to someone{% endif %}</a></p>{% endif %}
-{% if earlier_loans %}<details class="yours"><summary>Lent before</summary><ul class="plain">{% for loan in earlier_loans %}<li>{{ loan.who }}, <span class="soft">{{ loan.lent_on|date:"j F Y" }} to {{ loan.returned_on|date:"j F Y" }}</span> <a href="{% url 'loan' loan.pk %}" aria-label="Change the loan to {{ loan.who }}">Change</a></li>{% endfor %}</ul></details>{% endif %}
+<h2>{% translate "Lending" %}</h2>
+{% if item.lent.loans %}<ul class="plain">{% for loan in item.lent.loans %}<li class="loan"><div>{% if item.copies > 1 and loan.copies == 1 %}{% blocktranslate trimmed with who=loan.who %}<strong>{{ who }}</strong> has one{% endblocktranslate %}{% else %}{% blocktranslate trimmed with who=loan.who %}<strong>{{ who }}</strong> has it{% endblocktranslate %}{% endif %} {% include "_loan_since.html" %}{% if loan.item_id != item.pk %}{% translate ", with the box set it is in" %}{% endif %}{% if loan.note %}<br><span class="soft">{{ loan.note }}</span>{% endif %}</div>
+  <form class="row" method="post" action="{% url 'loan_back' loan.pk %}" data-once>{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn">{% translate "It's back" %}</button><a class="btn" href="{% url 'loan' loan.pk %}">{% translate "Change" %}</a></form></li>{% endfor %}</ul>{% endif %}
+{% if can_lend %}<p><a class="btn" href="{% url 'item_lend' item.pk %}">{% if item.lent %}{% translate "Lend another" %}{% else %}{% translate "Lend it to someone" %}{% endif %}</a></p>{% endif %}
+{% if earlier_loans %}<details class="yours"><summary>{% translate "Lent before" %}</summary><ul class="plain">{% for loan in earlier_loans %}<li>{{ loan.who }}, <span class="soft">{% blocktranslate trimmed with start=loan.lent_on|date:_("j F Y") end=loan.returned_on|date:_("j F Y") %}{{ start }} to {{ end }}{% endblocktranslate %}</span> <a href="{% url 'loan' loan.pk %}" aria-label="{% blocktranslate with who=loan.who %}Change the loan to {{ who }}{% endblocktranslate %}">{% translate "Change" %}</a></li>{% endfor %}</ul></details>{% endif %}
 {% elif has_it %}
-<h2>You have borrowed it</h2>
-{% for loan in item.lent.loans %}<p>You have it {% include "_loan_since.html" %}.</p>{% endfor %}
+<h2>{% translate "You have borrowed it" %}</h2>
+{% for loan in item.lent.loans %}<p>{% translate "You have it" %} {% include "_loan_since.html" %}.</p>{% endfor %}
 {% elif can_ask or item.lent %}
-<h2>Borrowing</h2>
-{% if item.lent %}<p>{% if item.lent.free %}{{ item.lent.says }}.{% else %}It is lent out now.{% if can_ask %} You can ask for it already.{% endif %}{% endif %}</p>{% endif %}
-{% if can_ask %}{% if asked and not asked.answer %}<p>You asked for it on {{ asked.asked_at|date:"j F Y" }}. There is no answer yet.</p>
-<form method="post" action="{% url 'item_ask' item.pk %}">{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn" name="drop" value="1">I don't need it any more</button></form>
-{% else %}{% if asked.answer == "no" %}<p>{{ asked.answered_by|default:"Its owner" }} said no{% if asked.reply %}: “{{ asked.reply }}”{% else %}.{% endif %}</p>{% endif %}
-<details class="yours"><summary>Ask to borrow it</summary><form method="post" action="{% url 'item_ask' item.pk %}" data-once style="margin-top:12px">{% csrf_token %}<div class="f"><label for="ask">Message <span class="soft">(optional)</span></label><input id="ask" name="message" maxlength="300" placeholder="Could I have it for the weekend?"></div><button class="btn go">Ask {{ item.belongs_to|default:"for it" }}</button></form></details>{% endif %}{% endif %}
+<h2>{% translate "Borrowing" %}</h2>
+{% if item.lent %}<p>{% if item.lent.free %}{{ item.lent.says }}.{% else %}{% translate "It is lent out now." %}{% if can_ask %} {% translate "You can ask for it already." %}{% endif %}{% endif %}</p>{% endif %}
+{% if can_ask %}{% if asked and not asked.answer %}<p>{% blocktranslate trimmed with asked_at=asked.asked_at|date:_("j F Y") %}You asked for it on {{ asked_at }}. There is no answer yet.{% endblocktranslate %}</p>
+<form method="post" action="{% url 'item_ask' item.pk %}">{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn" name="drop" value="1">{% translate "I don't need it any more" %}</button></form>
+{% else %}{% if asked.answer == "no" %}<p>{% if asked.reply %}{% blocktranslate trimmed with who=asked.answered_by|default:_("Its owner") reply=asked.reply %}{{ who }} said no: “{{ reply }}”{% endblocktranslate %}{% else %}{% blocktranslate trimmed with who=asked.answered_by|default:_("Its owner") %}{{ who }} said no.{% endblocktranslate %}{% endif %}</p>{% endif %}
+<details class="yours"><summary>{% translate "Ask to borrow it" %}</summary><form method="post" action="{% url 'item_ask' item.pk %}" data-once style="margin-top:12px">{% csrf_token %}<div class="f"><label for="ask">{% blocktranslate trimmed %}Message <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="ask" name="message" maxlength="300" placeholder="{% translate "Could I have it for the weekend?" %}"></div><button class="btn go">{% blocktranslate trimmed with belongs_to=item.belongs_to|default:_("for it") %}Ask {{ belongs_to }}{% endblocktranslate %}</button></form></details>{% endif %}{% endif %}
 {% endif %}

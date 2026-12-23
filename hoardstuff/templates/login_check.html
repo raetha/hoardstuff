@@ -1,12 +1,12 @@
 {% extends "_door.html" %}
-{% block title %}Second step · {% endblock %}
+{% block title %}{% translate "Second step" %} · {% endblock %}
 {% block door %}
-<h1>One more step</h1>
+<h1>{% translate "One more step" %}</h1>
 {% if error %}<ul class="errorlist" role="alert" style="margin-bottom:14px"><li>{{ error }}</li></ul>{% endif %}
-{% if person.totp_secret %}<form method="post">{% csrf_token %}<div class="f"><label for="code">Code from your authenticator app</label><input class="code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required{% if not recovering %} autofocus{% endif %}></div><button class="btn go">Sign in</button></form>{% endif %}
-{% if passkeys %}{% if not person.totp_secret %}<p>Your account needs your passkey as well as your password.</p>{% endif %}{% include "_passkey.html" %}
-{% elif elsewhere %}<p>Your passkey only works at {{ elsewhere|join:" or " }}. Open HoardStuff there, or use {% if person.totp_secret %}a code{% else %}a recovery code{% endif %} here.</p>{% endif %}
-<details class="or"{% if recovering or not person.totp_secret and not passkeys %} open{% endif %}><summary>Use a recovery code</summary>
-<form method="post">{% csrf_token %}<div class="f"><label for="recovery">Recovery code</label><input id="recovery" name="recovery" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" required><small>One of the codes you saved when you turned on two-step sign-in. No codes left? Ask whoever runs this server to turn off two-step sign-in for you.</small></div><button class="btn">Sign in with it</button></form></details>
-<p class="soft" style="margin-top:24px"><a href="{% url 'login' %}">Start again</a></p>
+{% if person.totp_secret %}<form method="post">{% csrf_token %}<div class="f"><label for="code">{% translate "Code from your authenticator app" %}</label><input class="code" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="9" required{% if not recovering %} autofocus{% endif %}></div><button class="btn go">{% translate "Sign in" %}</button></form>{% endif %}
+{% if passkeys %}{% if not person.totp_secret %}<p>{% translate "Your account needs your passkey as well as your password." %}</p>{% endif %}{% include "_passkey.html" %}
+{% elif elsewhere %}<p>{% if person.totp_secret %}{% blocktranslate trimmed with sites=elsewhere|join:", " %}Your passkey only works at {{ sites }}. Open HoardStuff there, or use a code here.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with sites=elsewhere|join:", " %}Your passkey only works at {{ sites }}. Open HoardStuff there, or use a recovery code here.{% endblocktranslate %}{% endif %}</p>{% endif %}
+<details class="or"{% if recovering or not person.totp_secret and not passkeys %} open{% endif %}><summary>{% translate "Use a recovery code" %}</summary>
+<form method="post">{% csrf_token %}<div class="f"><label for="recovery">{% translate "Recovery code" %}</label><input id="recovery" name="recovery" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" required><small>{% translate "One of the codes you saved when you turned on two-step sign-in. No codes left? Ask whoever runs this server to turn off two-step sign-in for you." %}</small></div><button class="btn">{% translate "Sign in with it" %}</button></form></details>
+<p class="soft" style="margin-top:24px"><a href="{% url 'login' %}">{% translate "Start again" %}</a></p>
 {% endblock %}

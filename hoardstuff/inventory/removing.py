@@ -10,8 +10,9 @@ from django import forms
 from django.db import transaction
 from django.db.models import F, Q
 from django.http import Http404
-from django.template.defaultfilters import pluralize
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import jobs
 
@@ -155,23 +156,27 @@ class RemoveForm(forms.Form):
     """What happened to a thing. Also changes what was said about one that was let go already."""
 
     WHY = [
-        (BIN, "It shouldn't be here", f"A mistake, say. It waits in the bin for {KEPT.days} days."),
-        (Item.Gone.SOLD, "I sold it", ""),
-        (Item.Gone.GIVEN, "I gave it away", ""),
-        (Item.Gone.LOST, "It's lost", "Or broken, or thrown away."),
+        (
+            BIN,
+            gettext_lazy("It shouldn't be here"),
+            gettext_lazy("A mistake, say. It waits in the bin for %(days)s days."),
+        ),
+        (Item.Gone.SOLD, gettext_lazy("I sold it"), ""),
+        (Item.Gone.GIVEN, gettext_lazy("I gave it away"), ""),
+        (Item.Gone.LOST, gettext_lazy("It's lost"), gettext_lazy("Or broken, or thrown away.")),
     ]
 
     why = forms.ChoiceField(choices=[(value, label) for value, label, _ in WHY])
-    count = forms.IntegerField(min_value=1, label="How many of them")
+    count = forms.IntegerField(min_value=1, label=gettext_lazy("How many of them"))
     on = forms.DateField(
-        required=False, label="When", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
+        required=False, label=gettext_lazy("When"), widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
-    to = forms.CharField(required=False, max_length=120, label="Who has it now")
+    to = forms.CharField(required=False, max_length=120, label=gettext_lazy("Who has it now"))
     got = forms.DecimalField(
-        required=False, min_value=0, max_digits=10, decimal_places=2, label="What you got for it",
+        required=False, min_value=0, max_digits=10, decimal_places=2, label=gettext_lazy("What you got for it"),
     )  # fmt: skip
 
-    keep = forms.BooleanField(required=False, label="Keep what is in it, each on its own")
+    keep = forms.BooleanField(required=False, label=gettext_lazy("Keep what is in it, each on its own"))
 
     def __init__(self, *args, item: Item, **kwargs):
         super().__init__(*args, **kwargs)
@@ -183,22 +188,29 @@ class RemoveForm(forms.Form):
         if item.gone or not (inside := item.contents.count()):
             del self.fields["keep"]
         else:
-            self.fields["keep"].help_text = f"{inside} thing{pluralize(inside)} in this box. Without this, they go too."
+            self.fields["keep"].help_text = ngettext(
+                "%(inside)s thing in this box. Without this, they go too.",
+                "%(inside)s things in this box. Without this, they go too.",
+                inside,
+            ) % {"inside": inside}
         if item.gone or item.copies < 2 or item.box_id:
             del self.fields["count"]
         else:
             self.fields["count"].max_value = item.copies
             self.fields["count"].widget.attrs["max"] = item.copies
-            self.fields["count"].help_text = f"You have {item.copies} that are the same."
+            self.fields["count"].help_text = _("You have %(copies)s that are the same.") % {"copies": item.copies}
 
     @property
     def reasons(self) -> list[dict]:
         chosen = self["why"].value()
-        return [{"value": v, "label": label, "about": about, "on": v == chosen} for v, label, about in self.WHY]
+        return [
+            {"value": v, "label": label, "about": about and about % {"days": KEPT.days}, "on": v == chosen}
+            for v, label, about in self.WHY
+        ]
 
     def clean_count(self):
         if self.cleaned_data["count"] > self.item.copies:
-            raise forms.ValidationError(f"There are only {self.item.copies}.")
+            raise forms.ValidationError(_("There are only %(copies)s.") % {"copies": self.item.copies})
         return self.cleaned_data["count"]
 
     def clean(self):
@@ -207,7 +219,7 @@ class RemoveForm(forms.Form):
         if cleaned.get("why") == BIN and told and not self.item.gone:
             # Said about a sale, which the bin would throw away.
             self.add_error(
-                "why", "Say whether you sold it, gave it away or lost it, or clear what you filled in below."
+                "why", _("Say whether you sold it, gave it away or lost it, or clear what you filled in below.")
             )
         return cleaned
 

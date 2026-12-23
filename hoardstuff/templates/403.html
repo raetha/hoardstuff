@@ -1,3 +1,3 @@
 {% extends "base.html" %}
-{% block title %}You can't do that here · {% endblock %}
-{% block main %}<div class="wrap"><h1>You can't do that here</h1><p style="margin-top:14px">Only some people can use this page. Ask the collection's owner, or whoever runs this server.</p><a class="btn" href="{% url 'home' %}">Back to the shelves</a></div>{% endblock %}
+{% block title %}{% translate "You can't do that here" %} · {% endblock %}
+{% block main %}<div class="wrap"><h1>{% translate "You can't do that here" %}</h1><p style="margin-top:14px">{% translate "Only some people can use this page. Ask the collection's owner, or whoever runs this server." %}</p><a class="btn" href="{% url 'home' %}">{% translate "Back to the shelves" %}</a></div>{% endblock %}

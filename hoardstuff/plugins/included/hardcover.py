@@ -1,6 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     DeviceSignIn,
     Plugin,
@@ -61,14 +64,14 @@ CHANGE_READ = """mutation ChangeRead($id: Int!, $new: DatesReadInput!) {
 
 class Hardcover(Plugin):
     key, name, kinds = "hardcover", "Hardcover", ("books",)
-    about = "Keeps your books, reading dates, ratings and progress the same here and there."
+    about = gettext_lazy("Keeps your books, reading dates, ratings and progress the same here and there.")
     signin = SIGNIN
 
     def check(self, account):
         found = _ask(account, "query Me { me { id username } }")["me"]
         me = found[0] if isinstance(found, list) and found else found
         if not me:
-            raise SignInNeeded("Hardcover doesn't say whose key this is. Link your account again.")
+            raise SignInNeeded(_("Hardcover doesn't say whose key this is. Link your account again."))
         account.state["user"] = me["id"]
         return me["username"]
 
@@ -166,14 +169,16 @@ def _ask(account, query: str, **variables) -> dict:
     if not isinstance(answer, dict) or answer.get("errors") or not isinstance(answer.get("data"), dict):
         errors = answer.get("errors") if isinstance(answer, dict) else None
         said = errors[0].get("message", "") if isinstance(errors, list) and errors else ""
-        raise ServiceError(f"Hardcover couldn't do that{f': {said[:200]}' if said else '.'}")
+        if said:
+            raise ServiceError(_("Hardcover couldn't do that: %(error)s") % {"error": said[:200]})
+        raise ServiceError(_("Hardcover couldn't do that."))
     return answer["data"]
 
 
 def _do(account, mutation: str, **variables) -> dict:
     done = _ask(account, mutation, **variables)["done"] or {}
     if done.get("error"):
-        raise ServiceError(f"Hardcover couldn't do that: {str(done['error'])[:200]}")
+        raise ServiceError(_("Hardcover couldn't do that: %(error)s") % {"error": str(done["error"])[:200]})
     return done
 
 

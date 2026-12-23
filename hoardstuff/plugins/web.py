@@ -4,6 +4,7 @@ import json as jsonlib
 import logging
 
 import requests
+from django.utils.translation import gettext as _
 
 from hoardstuff.lookup.http import SourceError, user_agent
 
@@ -44,18 +45,21 @@ def send(
         ) as answer:  # fmt: skip
             if answer.status_code == 429:
                 wait = answer.headers.get("Retry-After", "")
-                raise Busy(f"{name} has had too many requests for now.", int(wait) if wait.isdecimal() else 60)
+                raise Busy(
+                    _("%(name)s has had too many requests for now.") % {"name": name},
+                    int(wait) if wait.isdecimal() else 60,
+                )
             status, body = answer.status_code, answer.raw.read(MAX_BYTES + 1, decode_content=True)
     except requests.RequestException as exc:
         log.warning("%s could not be reached: %s", name, type(exc).__name__)
-        raise ServiceError(f"{name} could not be reached.") from exc
+        raise ServiceError(_("%(name)s could not be reached.") % {"name": name}) from exc
     if len(body) > MAX_BYTES:
-        raise ServiceError(f"{name} sent more than expected.")
+        raise ServiceError(_("%(name)s sent more than expected.") % {"name": name})
     try:
         return status, jsonlib.loads(body)
     except ValueError as exc:
         if status == 200:
-            raise ServiceError(f"{name} sent something that can't be read.") from exc
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
         return status, None
 
 
@@ -67,7 +71,7 @@ def ask(
     otherwise."""
     status, answer = send(name, url, json=json, headers=headers, params=params, method=method)
     if status in (401, 403):
-        raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
+        raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     if status not in statuses:
-        raise ServiceError(f"{name} answered with an error ({status}).")
+        raise ServiceError(_("%(name)s answered with an error (%(status)s).") % {"name": name, "status": status})
     return answer

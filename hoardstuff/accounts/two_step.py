@@ -19,6 +19,7 @@ import webauthn
 from django.contrib.auth import login
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_json
 from webauthn.helpers.cose import COSEAlgorithmIdentifier
 from webauthn.helpers.structs import (
@@ -56,7 +57,7 @@ class Refused(Exception):
 def count_try(user) -> None:
     """Counts before checking, so guesses sent at the same moment can't slip past the limit."""
     if guesses.count(f"second-step:{user.pk}") > MAX_TRIES:
-        raise Refused("Too many wrong tries. Wait 15 minutes, then try again.")
+        raise Refused(_("Too many wrong tries. Wait 15 minutes, then try again."))
 
 
 def clear_tries(user) -> None:
@@ -97,7 +98,7 @@ def use_code(user, code: str) -> None:
     step = matching_step(user.totp_secret, code) if user.totp_secret else None
     # Each code works once. The database decides, so two requests can't both use it.
     if step is None or not User.objects.filter(pk=user.pk, totp_step__lt=step).update(totp_step=step):
-        raise Refused("That code isn't right. Codes change every 30 seconds and work once, so try the next one.")
+        raise Refused(_("That code isn't right. Codes change every 30 seconds and work once, so try the next one."))
     clear_tries(user)
 
 
@@ -124,7 +125,7 @@ def new_recovery_codes(user) -> list[str]:
 def use_recovery_code(user, code: str) -> None:
     count_try(user)
     if not user.recovery_codes.filter(digest=_digest(code)).delete()[0]:
-        raise Refused("That recovery code isn't right, or was used before.")
+        raise Refused(_("That recovery code isn't right, or was used before."))
     clear_tries(user)
 
 
@@ -239,7 +240,7 @@ def _take(request, purpose: str) -> dict:
     """What was asked of the browser. Each challenge is good for one answer."""
     held = request.session.pop(f"passkey_{purpose}", None)
     if not held or time.time() - held["at"] > CHALLENGE_FOR:
-        raise Refused("That took too long. Please try again.")
+        raise Refused(_("That took too long. Please try again."))
     return held
 
 
@@ -275,7 +276,7 @@ def passkey_add(request, answer: str, name: str) -> Passkey:
             supported_pub_key_algs=ALGORITHMS,
         )
     except Exception as error:  # the answer comes from outside and can be malformed in any way
-        raise Refused("The passkey couldn't be checked, so it wasn't added. Please try again.") from error
+        raise Refused(_("The passkey couldn't be checked, so it wasn't added. Please try again.")) from error
     credential = bytes_to_base64url(made.credential_id)
     passkey, new = Passkey.objects.get_or_create(
         digest=Passkey.digest_of(credential),
@@ -286,11 +287,11 @@ def passkey_add(request, answer: str, name: str) -> Passkey:
             "sign_count": made.sign_count,
             "handle": held["handle"],
             "site": site(request),
-            "name": name.strip()[:60] or f"Passkey {request.user.passkeys.count() + 1}",
+            "name": name.strip()[:60] or _("Passkey %(count)s") % {"count": request.user.passkeys.count() + 1},
         },
     )
     if not new:
-        raise Refused("That passkey was added before.")
+        raise Refused(_("That passkey was added before."))
     return passkey
 
 
@@ -307,13 +308,13 @@ def passkey_use_options(request) -> str:
 def passkey_check(request, answer: str) -> User:
     """The person a passkey belongs to, once its answer is proven."""
     held = _take(request, "use")
-    wrong = "That passkey isn't known here. It may have been removed from your account."
+    wrong = _("That passkey isn't known here. It may have been removed from your account.")
     try:
         given = json.loads(answer)
         credential, handle = given["id"], given["response"].get("userHandle")
         digest = Passkey.digest_of(credential)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
-        raise Refused("The passkey's answer couldn't be read. Please try again.") from error
+        raise Refused(_("The passkey's answer couldn't be read. Please try again.")) from error
     with transaction.atomic():
         passkey = (
             Passkey.objects.select_for_update()
@@ -336,7 +337,7 @@ def passkey_check(request, answer: str) -> User:
                 require_user_verification=True,
             )
         except Exception as error:  # as above
-            raise Refused("The passkey couldn't be checked. Please try again.") from error
+            raise Refused(_("The passkey couldn't be checked. Please try again.")) from error
         passkey.sign_count = used.new_sign_count
         passkey.last_used = timezone.now()
         passkey.save(update_fields=["sign_count", "last_used"])

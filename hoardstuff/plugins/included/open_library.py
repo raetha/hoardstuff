@@ -1,6 +1,8 @@
 import re
 from urllib.parse import quote
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -31,7 +33,7 @@ def _series(text: str) -> tuple[str, str]:
 
 class OpenLibrary(Plugin):
     key, name, kinds = "openlibrary", "Open Library", ("books", "comics")
-    about = "Books by ISBN and title, with every edition."
+    about = _("Books by ISBN and title, with every edition.")
     rank = 10
 
     @classmethod

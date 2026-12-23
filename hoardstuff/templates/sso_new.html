@@ -1,11 +1,11 @@
 {% extends "_door.html" %}
-{% block title %}New here · {% endblock %}
+{% block title %}{% translate "New here" %} · {% endblock %}
 {% block door %}
-<h1>{% if invited %}Hello, {{ invited }}{% else %}New here?{% endif %}</h1>
-{% include "_notes.html" %}{% if invited %}<p>From now on {{ service.name }}{% if label %}, as <strong>{{ label }}</strong>,{% endif %} signs you in as “{{ invited.username }}”.</p>
-<form method="post">{% csrf_token %}<button class="btn go">Yes, go in</button></form>
-{% else %}<p>HoardStuff doesn't know your {{ service.name }} account{% if label %} <strong>{{ label }}</strong>{% endif %} yet.</p>
-{% if form %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">Create my account</button></form>{% endif %}
-<div class="or"><p><strong>Do you have an account here?</strong> Sign in to it once, and {{ service.name }} opens it from then on.</p><a class="btn" href="{% url 'login' %}?next={% url 'sso_link' %}">Sign in and link it</a></div>
-{% if not form %}<p class="soft" style="margin-top:24px">No account? Ask whoever runs this server to add you.</p>{% endif %}{% endif %}
+<h1>{% if invited %}{% blocktranslate trimmed %}Hello, {{ invited }}{% endblocktranslate %}{% else %}{% translate "New here?" %}{% endif %}</h1>
+{% include "_notes.html" %}{% if invited %}<p>{% if label %}{% blocktranslate trimmed with name=service.name username=invited.username %}From now on {{ name }}, as <strong>{{ label }}</strong>, signs you in as “{{ username }}”.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with name=service.name username=invited.username %}From now on {{ name }} signs you in as “{{ username }}”.{% endblocktranslate %}{% endif %}</p>
+<form method="post">{% csrf_token %}<button class="btn go">{% translate "Yes, go in" %}</button></form>
+{% else %}<p>{% if label %}{% blocktranslate trimmed with name=service.name %}HoardStuff doesn't know your {{ name }} account <strong>{{ label }}</strong> yet.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with name=service.name %}HoardStuff doesn't know your {{ name }} account yet.{% endblocktranslate %}{% endif %}</p>
+{% if form %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">{% translate "Create my account" %}</button></form>{% endif %}
+<div class="or"><p>{% blocktranslate trimmed with name=service.name %}<strong>Do you have an account here?</strong> Sign in to it once, and {{ name }} opens it from then on.{% endblocktranslate %}</p><a class="btn" href="{% url 'login' %}?next={% url 'sso_link' %}">{% translate "Sign in and link it" %}</a></div>
+{% if not form %}<p class="soft" style="margin-top:24px">{% translate "No account? Ask whoever runs this server to add you." %}</p>{% endif %}{% endif %}
 {% endblock %}

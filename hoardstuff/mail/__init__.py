@@ -19,6 +19,7 @@ from django.db import connection
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import translation
+from django.utils.translation import gettext as _
 
 from hoardstuff import https, languages, siteconfig
 
@@ -57,7 +58,7 @@ def _server(current: dict[str, str]) -> EmailBackend:
     try:
         port = int(current["mail_port"])
     except ValueError as error:
-        raise Unsent("The port has to be a number, such as 587.") from error
+        raise Unsent(_("The port has to be a number, such as 587.")) from error
     return EmailBackend(
         alias="hoardstuff",
         host=current["mail_host"],
@@ -75,26 +76,28 @@ def _reason(error: Exception, current: dict[str, str]) -> str:
     host, port = current["mail_host"], current["mail_port"]
     match error:
         case smtplib.SMTPAuthenticationError():
-            return "The mail server refused the username or password. Many providers want an app password here."
+            return _("The mail server refused the username or password. Many providers want an app password here.")
         case smtplib.SMTPSenderRefused():
-            return f"The mail server doesn't let this account send from {current['mail_from']}."
+            return _("The mail server doesn't let this account send from %(mail_from)s.") % {
+                "mail_from": current["mail_from"]
+            }
         case smtplib.SMTPRecipientsRefused():
-            return "The mail server refused the address it should go to."
+            return _("The mail server refused the address it should go to.")
         case smtplib.SMTPNotSupportedError():
-            return "The mail server doesn't offer this kind of encryption or sign-in on this port."
+            return _("The mail server doesn't offer this kind of encryption or sign-in on this port.")
         case ssl.SSLCertVerificationError():
-            return f"The mail server's certificate isn't valid for {host}."
+            return _("The mail server's certificate isn't valid for %(host)s.") % {"host": host}
         case ssl.SSLError():
-            return "The encryption doesn't fit this port. Port 587 usually wants STARTTLS, and 465 TLS."
+            return _("The encryption doesn't fit this port. Port 587 usually wants STARTTLS, and 465 TLS.")
         case socket.gaierror():
-            return f"There is no server named {host}."
+            return _("There is no server named %(host)s.") % {"host": host}
         case TimeoutError() | ConnectionError():
-            return f"{host} doesn't answer on port {port}."
+            return _("%(host)s doesn't answer on port %(port)s.") % {"host": host, "port": port}
         case smtplib.SMTPServerDisconnected():
-            return "The mail server hung up. The password may be wrong, or the encryption may not fit this port."
+            return _("The mail server hung up. The password may be wrong, or the encryption may not fit this port.")
         case smtplib.SMTPResponseException():
-            return f"The mail server answered with error {error.smtp_code}."
-    return "The mail server couldn't be used. The container's log says more."
+            return _("The mail server answered with error %(code)s.") % {"code": error.smtp_code}
+    return _("The mail server couldn't be used. The container's log says more.")
 
 
 def send(to: str, template: str, language: str = "", **about) -> None:
@@ -105,11 +108,14 @@ def send(to: str, template: str, language: str = "", **about) -> None:
     another one, and mail.later runs where no page has set any."""
     current = siteconfig.values()
     if lacks := missing(current):
-        raise Unsent(f"Email isn't set up: {', '.join(siteconfig.OPTIONS[key].label for key in lacks)}.")
+        raise Unsent(
+            _("Email isn't set up: %(settings)s.")
+            % {"settings": ", ".join(siteconfig.OPTIONS[key].label for key in lacks)}
+        )
     site = https.web_address(current["url"])
     about = {**about, "server_name": current["site_name"], "site": site}
     with translation.override(language or languages.of(about.get("person"))):
-        subject, _, body = render_to_string(f"mail/{template}.txt", about).strip().partition("\n")
+        subject, _end, body = render_to_string(f"mail/{template}.txt", about).strip().partition("\n")
     message = EmailMessage(
         " ".join(subject.split()),
         body.strip() + "\n",

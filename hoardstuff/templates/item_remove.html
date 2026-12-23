@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Remove {{ item.called }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed with called=item.called %}Remove {{ called }}{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p>{% if item.gone %}<a href="{% url 'let_go' %}">Sold, given away or lost</a>{% else %}<a href="{% url 'item' item.pk %}">{{ item.called }}</a>{% endif %}</p>
-  <div class="head"><h1>{% if item.gone %}What happened to {{ item.called }}{% else %}Remove {{ item.called }}{% endif %}</h1></div>
-  <p>It leaves {{ shelf.name }} for everyone who sees it, and isn't counted any more. You can put it back.</p>
+  <p>{% if item.gone %}<a href="{% url 'let_go' %}">{% translate "Sold, given away or lost" %}</a>{% else %}<a href="{% url 'item' item.pk %}">{{ item.called }}</a>{% endif %}</p>
+  <div class="head"><h1>{% if item.gone %}{% blocktranslate trimmed with called=item.called %}What happened to {{ called }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with called=item.called %}Remove {{ called }}{% endblocktranslate %}{% endif %}</h1></div>
+  <p>{% blocktranslate trimmed with name=shelf.name %}It leaves {{ name }} for everyone who sees it, and isn't counted any more. You can put it back.{% endblocktranslate %}</p>
   <form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
-    <fieldset><legend>Why</legend>
+    <fieldset><legend>{% translate "Why" %}</legend>
       {% for reason in form.reasons %}<div class="f"><label class="tick"><input type="radio" name="why" value="{{ reason.value }}"{% if reason.on %} checked{% endif %} required><span>{{ reason.label }}{% if reason.about %}<small>{{ reason.about }}</small>{% endif %}</span></label></div>{% endfor %}
       {{ form.why.errors }}
       {% if form.keep %}<div class="f"><label class="tick">{{ form.keep }}<span>{{ form.keep.label }}<small>{{ form.keep.help_text }}</small></span></label></div>{% endif %}
       {% if form.count %}{% include "_field.html" with field=form.count %}{% endif %}
     </fieldset>
-    <fieldset><legend>If it's sold, given away or lost</legend>
-      <p>Fill in what you like. Only those who may see what you paid see this.</p>
+    <fieldset><legend>{% translate "If it's sold, given away or lost" %}</legend>
+      <p>{% translate "Fill in what you like. Only those who may see what you paid see this." %}</p>
       <div class="pair">{% include "_field.html" with field=form.on %}{% include "_field.html" with field=form.to %}{% include "_field.html" with field=form.got %}</div>
     </fieldset>
-    <div class="row"><button class="btn go">{% if item.gone %}Save{% else %}Remove it{% endif %}</button><a class="btn" href="{% if item.gone %}{% url 'let_go' %}{% else %}{% url 'item' item.pk %}{% endif %}">Cancel</a></div>
+    <div class="row"><button class="btn go">{% if item.gone %}{% translate "Save" %}{% else %}{% translate "Remove it" %}{% endif %}</button><a class="btn" href="{% if item.gone %}{% url 'let_go' %}{% else %}{% url 'item' item.pk %}{% endif %}">{% translate "Cancel" %}</a></div>
   </form>
 </div>
 {% endblock %}

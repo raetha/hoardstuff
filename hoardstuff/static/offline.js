@@ -17,13 +17,16 @@
   const show = (part) => {
     for (const one of ["cannot", "off", "on"]) $(`#offline-${one}`).hidden = one !== part;
   };
-  const many = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+  const language = document.documentElement.lang;
+  const fill = (words, values) => interpolate(words, values, true);
+  const count = (one, several, n) => fill(ngettext(one, several, n), { total: n.toLocaleString(language) });
   const when = (time) => {
     const minutes = Math.round((Date.now() - time) / 60000);
-    if (minutes < 2) return "a moment ago";
-    if (minutes < 60) return `${minutes} minutes ago`;
-    if (minutes < 24 * 60) return `${many(Math.round(minutes / 60), "hour")} ago`;
-    return `on ${new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "long" })}`;
+    if (minutes < 2) return gettext("a moment ago");
+    if (minutes < 60) return count("%(total)s minute ago", "%(total)s minutes ago", minutes);
+    if (minutes < 24 * 60) return count("%(total)s hour ago", "%(total)s hours ago", Math.round(minutes / 60));
+    const day = new Date(time).toLocaleDateString(language, { day: "numeric", month: "long" });
+    return fill(gettext("on %(day)s"), { day });
   };
 
   const plain = (text) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -55,9 +58,16 @@
     line.append(element("strong", thing.title));
     const by = [thing.maker, thing.year].filter(Boolean).join(", ");
     if (by) line.append(element("span", by));
-    const about = [thing.series, thing.kind, thing.copies > 1 && `${thing.copies} copies`, thing.box && `in ${thing.box}`]
-      .filter(Boolean).join(", ");
-    const where = `${thing.whose ? `${thing.whose}, in` : "In"} ${copy.shelves[thing.in]}`;
+    const about = [
+      thing.series,
+      thing.kind,
+      thing.copies > 1 && count("%(total)s copy", "%(total)s copies", thing.copies),
+      thing.box && fill(gettext("in %(box)s"), thing),
+    ].filter(Boolean).join(", ");
+    const place = copy.shelves[thing.in];
+    const where = thing.whose
+      ? fill(gettext("%(whose)s, in %(place)s"), { whose: thing.whose, place })
+      : fill(gettext("In %(place)s"), { place });
     line.append(element("small", about ? `${about}. ${where}` : where, "soft"));
     return line;
   };
@@ -74,9 +84,11 @@
     const words = plain(query).split(/\s+/).filter(Boolean);
     found = copy.things.filter((thing) => thing.code && thing.code.toUpperCase() === code);
     if (!found.length) found = copy.things.filter((thing) => words.every((word) => thing.text.includes(word)));
-    const title = found.length
-      ? query ? `${many(found.length, "thing")} for “${query}”` : many(found.length, "thing")
-      : query ? `No “${query}” in this copy` : "Nothing in this copy yet";
+    let title = query ? fill(gettext("No “%(query)s” in this copy"), { query }) : gettext("Nothing in this copy yet");
+    if (found.length) {
+      title = count("%(total)s thing", "%(total)s things", found.length);
+      if (query) title = fill(gettext("%(things)s for “%(query)s”"), { things: title, query });
+    }
     results.replaceChildren(element("h2", title), element("ul", "", "kept"));
     shown = 0;
     showMore();
@@ -96,7 +108,10 @@
 
   const say = (reached) => {
     const { saved } = offlineCopy.about();
-    state.textContent = `${reached ? "Saved" : "HoardStuff can't be reached, so this is the copy saved"} ${when(saved)}.`;
+    const words = reached
+      ? gettext("Saved %(when)s.")
+      : gettext("HoardStuff can't be reached, so this is the copy saved %(when)s.");
+    state.textContent = fill(words, { when: when(saved) });
     $("#offline-again").hidden = reached;
   };
 
@@ -110,7 +125,7 @@
   const refresh = async () => {
     try {
       if (!(await offlineCopy.update())) {
-        gone("You're signed out here, so the copy is deleted.");
+        gone(gettext("You're signed out here, so the copy is deleted."));
         return location.assign("/login/");
       }
       await open();
@@ -118,7 +133,7 @@
     } catch {
       if (offlineCopy.tooOld()) {
         await offlineCopy.drop();
-        return gone("The copy hadn't been updated for 30 days, so it is deleted.");
+        return gone(gettext("The copy hadn't been updated for 30 days, so it is deleted."));
       }
       say(false);
     }
@@ -132,7 +147,7 @@
       try {
         await work();
       } catch {
-        problem.textContent = "That didn't work. Check your connection and try again.";
+        problem.textContent = gettext("That didn't work. Check your connection and try again.");
       }
       $(button).disabled = false;
     });
@@ -145,7 +160,7 @@
   press("#offline-update", refresh);
   press("#offline-stop", async () => {
     await offlineCopy.drop();
-    gone("The copy is deleted from this device.");
+    gone(gettext("The copy is deleted from this device."));
   });
   $("#offline-again").addEventListener("click", () => location.reload());
   more.addEventListener("click", showMore);

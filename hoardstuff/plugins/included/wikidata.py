@@ -1,5 +1,7 @@
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -24,7 +26,7 @@ class Wikidata(Plugin):
     """Films and games without a key. Facts only: the pictures it links are rarely covers."""
 
     key, name, kinds = "wikidata", "Wikidata", ("screen", "boardgames", "videogames")
-    about = "Films and games, without a key and without pictures."
+    about = _("Films and games, without a key and without pictures.")
     rank = 90  # last, since it has no covers
     ADDRESS = "https://www.wikidata.org/w/api.php"
     GAME_MAKERS = ("P287", "P50", "P170", "P178")  # designed by, author, creator, developer
@@ -79,7 +81,7 @@ class Wikidata(Plugin):
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
-        number, _, part = source_id.partition("@")
+        number, _mark, part = source_id.partition("@")
         found = next(iter(cls._made([number], kind)), None)
         if kind != "screen":
             return on_platform(found, part)

@@ -1,6 +1,8 @@
 import re
 from datetime import date
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -21,10 +23,10 @@ from hoardstuff.plugins import (
 
 class Tmdb(Plugin):
     key, name, kinds = "tmdb", "TMDB", ("screen",)
-    about = "Films and series, with posters, cast and running times."
+    about = _("Films and series, with posters, cast and running times.")
     rank = 10
     lookup_key = LookupKey(
-        "Posters, cast and running times for films and TV.", "https://www.themoviedb.org/settings/api"
+        _("Posters, cast and running times for films and TV."), "https://www.themoviedb.org/settings/api"
     )
 
     @classmethod

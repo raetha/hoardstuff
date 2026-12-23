@@ -4,20 +4,20 @@
 <div class="wall top" style="{{ wall_style }}">
   <div>
     <h1>{{ list }}</h1>
-    <p>{{ total }} wish{{ total|pluralize:"es" }}{% if not mine %} from {{ list.owner }}{% elif list.shared_with %}, shared with {{ list.shared_with|join:", " }}{% endif %}{% if mine and list.public_token %}, has a public link{% endif %}</p>
+    <p>{% blocktranslate trimmed count total=total %}{{ total }} wish{% plural %}{{ total }} wishes{% endblocktranslate %}{% if not mine %} {% blocktranslate trimmed with owner=list.owner %}from {{ owner }}{% endblocktranslate %}{% elif list.shared_with %}{% blocktranslate trimmed with shared_with=list.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}{% if mine and list.public_token %}{% translate ", has a public link" %}{% endif %}</p>
     {% if list.note %}<p>{{ list.note|linebreaksbr }}</p>{% endif %}
   </div>
-  {% if mine %}<div class="row"><a class="btn go" href="{% url 'wish_add' list.pk %}">Add a wish</a><a class="btn" href="{% url 'wish_list_settings' list.pk %}">Sharing and settings</a></div>{% endif %}
+  {% if mine %}<div class="row"><a class="btn go" href="{% url 'wish_add' list.pk %}">{% translate "Add a wish" %}</a><a class="btn" href="{% url 'wish_list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
 </div>
 <div class="wrap">
-  {% if own_public %}<p class="callout">This is what others see, except for one thing: what they mark as a gift is hidden from you.</p>{% endif %}
-  {% if marks and total %}<p class="callout">Giving one of these? Mark it, so that nobody else gives the same. {{ list.owner }} doesn't see what is marked.</p>{% endif %}
+  {% if own_public %}<p class="callout">{% translate "This is what others see, except for one thing: what they mark as a gift is hidden from you." %}</p>{% endif %}
+  {% if marks and total %}<p class="callout">{% blocktranslate trimmed with owner=list.owner %}Giving one of these? Mark it, so that nobody else gives the same. {{ owner }} doesn't see what is marked.{% endblocktranslate %}</p>{% endif %}
   {% if total %}<ul class="wants">{% for wish in page %}{% include "_wish.html" %}{% endfor %}</ul>
-  {% else %}<h2>Nothing on it yet</h2>{% if mine %}<p>Find something by name or barcode, paste a link to a shop, or write down anything at all.</p>{% endif %}{% endif %}
+  {% else %}<h2>{% translate "Nothing on it yet" %}</h2>{% if mine %}<p>{% translate "Find something by name or barcode, paste a link to a shop, or write down anything at all." %}</p>{% endif %}{% endif %}
 </div>
 {% include "_pages.html" %}
-{% if got %}<div class="wrap" style="padding-top:0"><details><summary class="btn">What you have got ({{ got|length }})</summary>
-  <ul class="plain" style="margin-top:16px">{% for wish in got %}<li class="row"><span style="flex:1 1 200px">{{ wish }} <span class="soft">{{ wish.got_at|date:"j F Y" }}</span></span>
-    <form method="post" action="{% url 'wish_got' list.pk wish.pk %}">{% csrf_token %}<button class="btn" name="undo" value="1" aria-label="Put {{ wish }} back on the list">Back on the list</button></form>
-    <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}">{% csrf_token %}<button class="btn" aria-label="Forget {{ wish }}">Forget it</button></form></li>{% endfor %}</ul></details></div>{% endif %}
+{% if got %}<div class="wrap" style="padding-top:0"><details><summary class="btn">{% blocktranslate trimmed with got=got|length %}What you have got ({{ got }}){% endblocktranslate %}</summary>
+  <ul class="plain" style="margin-top:16px">{% for wish in got %}<li class="row"><span style="flex:1 1 200px">{{ wish }} <span class="soft">{{ wish.got_at|date:_("j F Y") }}</span></span>
+    <form method="post" action="{% url 'wish_got' list.pk wish.pk %}">{% csrf_token %}<button class="btn" name="undo" value="1" aria-label="{% blocktranslate %}Put {{ wish }} back on the list{% endblocktranslate %}">{% translate "Back on the list" %}</button></form>
+    <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate %}Forget {{ wish }}{% endblocktranslate %}">{% translate "Forget it" %}</button></form></li>{% endfor %}</ul></details></div>{% endif %}
 {% endblock %}
