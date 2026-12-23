@@ -8,7 +8,7 @@ from django.db.models import Q
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import details, places
+from hoardstuff.inventory import boxes, details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -98,6 +98,19 @@ Paddington 2|Paul King|2017|103|Blu-ray|Family
 The Iron Giant|Brad Bird|1999|87|DVD|Animation
 Clue|Jonathan Lynn|1985|94|DVD|Comedy
 Everything Everywhere All at Once|Daniel Kwan and Daniel Scheinert|2022|139|4K Ultra HD|Science fiction
+"""
+# title | director | year | minutes, in one box
+IN_A_BOX = """
+The Fellowship of the Ring|Peter Jackson|2001|228
+The Two Towers|Peter Jackson|2002|235
+The Return of the King|Peter Jackson|2003|263
+"""
+# title | creator | year | season | how many there are
+SERIES = """
+The Wire|David Simon|2002|1|5
+The Wire|David Simon|2003|2|5
+The Wire|David Simon|2006|4|5
+Twin Peaks|David Lynch and Mark Frost|1990|1|3
 """
 # title | artist | year | label | format | genre
 ALBUMS = """
@@ -233,6 +246,16 @@ class Command(BaseCommand):
                 runtime=int(minutes),
                 genre=genre,
             )
+        cabinet = "Living room > TV cabinet"
+        box = self._add(films, alex, "The Lord of the Rings: The Trilogy", "Peter Jackson", 2003, cabinet, format="DVD")
+        for number, (title, maker, year, minutes) in enumerate(rows(IN_A_BOX), 1):
+            film = boxes.start(box, by=alex)
+            film.title, film.maker, film.year = title, maker, int(year)
+            film.series, film.series_number = "The Lord of the Rings", str(number)
+            film.data |= {"runtime": int(minutes), "genre": ["Fantasy", "Adventure"]}
+            film.save()
+        for title, maker, year, season, count in rows(SERIES):
+            self._add(films, alex, title, maker, year, cabinet, format="DVD", seasons=[season], season_count=int(count))
         music = shelf(robin, "Our music", "music", "mustard")
         for title, maker, year, label, fmt, genre in rows(ALBUMS):
             self._add(
@@ -332,3 +355,4 @@ class Command(BaseCommand):
         if title in WORTH:
             item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
+        return item

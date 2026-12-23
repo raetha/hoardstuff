@@ -35,6 +35,28 @@ A book found by title can have hundreds of editions. Choose **Editions** to pick
 
 A video game that came out for several platforms has a **Platforms** button. Choose it and pick the one your copy is for, so that the year is right and you can look at one platform at a time. A scanned game gets its platform by itself when the shop's title names one.
 
+## Seasons of a series
+
+A series in the results has a **Seasons** button. Choose it and tick the seasons that are in your set: one for a season on its own, all of them for a complete series. When you scan a set whose name in the shops says which season it is, that is filled in for you.
+
+To change it later, or for a series you type in yourself, fill in **Seasons in it** under **Edit**: `2`, `1-3` or `1-3, 5`. A `0` stands for specials.
+
+The series' page then shows every season, which of your sets has it, and what is **missing**. That counts what one person owns, or what belongs to everyone: a friend's season 3 doesn't fill your gap. How many seasons there are comes from the [source](lookups.md), and goes up when a new one comes out. In a [search](finding.md), **Seasons** finds every series that isn't complete.
+
+## Box sets
+
+One box with several films, albums, books or games is one thing on your shelf, with everything that is in it inside. Add the box first, by its barcode or by hand. Then choose **It's a box set** on its page, and say what is in it:
+
+- **Look it up** searches for each one, with its details and cover.
+- **Type the titles**, one on each line. Their details are looked up in the next few minutes.
+- **Put in what you have here already** takes things from the same collection.
+
+Each of them has its own page, with your rating and how far you are, and can stand on your [lists](lists.md). Search, series and editions find it by itself, and say which box it is in. The shelf, the covers and the list show just the box.
+
+Whose it is, where it is and how many you have go for the whole box. **Take it out of the box** makes something a thing of its own again. When you delete a box, what is in it goes too, unless you tick **Keep what is in it**.
+
+A box with all the seasons of one series needs none of this: tick its seasons instead.
+
 ## Fill it in by hand
 
 Choose **Fill one in by hand**. Only the title is required. Things of a type you made yourself are always added this way, unless you chose a source for that type.

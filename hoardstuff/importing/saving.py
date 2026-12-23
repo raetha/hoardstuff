@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 
-from hoardstuff.inventory import covers, details, places
+from hoardstuff.inventory import boxes, covers, details, places, seasons
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -93,6 +93,8 @@ class Known:
         if item.identifier and record.identifier:
             return False
         if item.source == "tmdb" and record.ids.get("tmdb") and ids_of(item) != {"tmdb": record.ids["tmdb"]}:
+            return False
+        if seasons.read(item.data) != seasons.read(record.data):
             return False
         one, other = item.data.get("format"), record.data.get("format")
         if one and other and one != other:
@@ -197,7 +199,7 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
     For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone.
     When they want it *tagged*, its tags become lists of theirs."""
     outcome, known, kept_in = Outcome(), Known(shelf, whose=whose_in(shelf, owner)), _Places(by)
-    listed = {}
+    listed, made, boxed = {}, {}, {}
     for source, record in records:
         if item := known.take(source, record):
             outcome.known += 1
@@ -205,6 +207,10 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
         else:
             item = _add(shelf, record, by=by, owner=owner, kept_in=kept_in)
             outcome.added.append(item)
+            if record.box:
+                boxed.setdefault(record.box, []).append(item)
+        if record.key:
+            made[record.key] = item
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
         if record.source_id:
@@ -215,6 +221,9 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):
             mine.save()
+    for key, items in boxed.items():
+        if (box := made.get(key)) and box.can_change(by):
+            boxes.fill(box, items, by=by)
     lists = Lists(by)
     for tag, items in listed.items():
         if found := lists.named(tag):

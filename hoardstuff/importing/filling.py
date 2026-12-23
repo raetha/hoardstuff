@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, lookup
-from hoardstuff.inventory import covers, details, identifiers
+from hoardstuff.inventory import covers, details, identifiers, seasons
 from hoardstuff.inventory.models import Collection, Item
 
 from .models import Unfilled
@@ -23,8 +23,11 @@ MOST_TRIES = 5
 
 
 def _same_work(item: Item, found) -> bool:
-    if simple(item.title) != simple(found.title):
+    held = seasons.read(item.data)
+    if simple(item.title) != simple(found.title) or held and not found.show:
         return False
+    if held or item.box_id and not item.maker and not item.year:
+        return True  # a set's year is its season's, and what is in a box may be only a title
     if item.maker and found.maker:
         return first_maker(item.maker) == first_maker(found.maker)
     return bool(item.year and found.year and abs(item.year - found.year) <= 1)
@@ -48,6 +51,8 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     match = next((one for one in found.candidates if _same_work(item, one)), None)
     if match and (platform := item.data.get("platform")) in match.platforms:
         match = match.on(platform)
+    if match and match.show and (held := seasons.read(item.data)):
+        match = match.with_seasons(held)
     return match and lookup.enrich(match), kind not in ("books", "music")
 
 

@@ -68,7 +68,7 @@ class Export:
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
         items = shelf.items.filter(private.belonging_to(self.user)) if self.mine else shelf.items
-        items = items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
+        items = items.select_related("owner", "added_by", "box").prefetch_related("pictures__added_by", "changes__by")
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
         ).prefetch_related(Prefetch("loans", Loan.objects.select_related("borrower")))
@@ -120,6 +120,8 @@ class Export:
         found["owner"] = _person(item.belongs_to) or None  # nobody's in particular: everyone's
         if own := _filled(**{path[5:]: v for path, v in values.items() if path.startswith("data.")}):
             found["details"] = own
+        if item.box:
+            found["box"] = {"id": item.box_id, "title": item.box.title}
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
         if price := item.market:

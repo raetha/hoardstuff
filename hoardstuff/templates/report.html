@@ -28,7 +28,7 @@
     {% if room.lines %}<div class="table"><table>
       <thead><tr>{% if photos %}<th><span class="hide">Picture</span></th>{% endif %}<th>What</th><th>Bought</th><th class="num">Paid</th><th class="num">Worth now</th></tr></thead>
       <tbody>{% for line in room.lines %}<tr>{% if photos %}<td class="photo">{% if line.item.cover %}<img src="{{ line.item.small_cover_href }}" alt="">{% endif %}</td>{% endif %}
-        <td><a href="{{ line.item.href }}">{{ line.item.title }}</a>{% if line.item.copies > 1 %}, {{ line.item.copies }} copies{% endif %}<small>{{ line.about|join:". " }}</small>{% if line.spot or several %}<small>{{ line.spot }}{% if line.spot and several %} · {% endif %}{% if several %}{{ line.item.belongs_to|default:"Everyone's" }}{% endif %}</small>{% endif %}</td>
+        <td><a href="{{ line.item.href }}">{{ line.item.called }}</a>{% if line.item.copies > 1 %}, {{ line.item.copies }} copies{% endif %}<small>{{ line.about|join:". " }}</small>{% if line.spot or several %}<small>{{ line.spot }}{% if line.spot and several %} · {% endif %}{% if several %}{{ line.item.belongs_to|default:"Everyone's" }}{% endif %}</small>{% endif %}</td>
         <td>{% if line.item.acquired_on %}{{ line.item.acquired_on|date:"j M Y" }}{% endif %}{% if line.item.store %}<small>{{ line.item.store }}</small>{% endif %}</td>
         <td class="num">{% if line.item.price is not None %}{{ currency }}{{ line.item.price|floatformat:"2g" }}{% endif %}</td>
         <td class="num">{% if line.item.worth is not None %}{{ currency }}{{ line.item.worth|floatformat:"2g" }}<small>{{ line.basis }}</small>{% else %}<span class="soft nowrap">Not known</span>{% endif %}</td></tr>{% endfor %}</tbody>

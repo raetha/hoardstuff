@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 
-from . import copies, details, private, values
+from . import copies, details, private, seasons, values
 from .models import Item, _plain
 
 EVERYONE = "everyone"
@@ -25,7 +25,7 @@ EVERYONE = "everyone"
 COLUMNS = (
     "collection_id", "title", "maker", "year", "series", "series_key", "data", "owner", "place_id", "condition",
     "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
-    "value",     "sort_title", "added_at",
+    "value", "sort_title", "added_at", "box_id",
 )  # fmt: skip
 
 
@@ -107,6 +107,11 @@ def _again(item):
     return [("own", "By the same owner")] * item.again + [("others", "By someone else too")] * item.elsewhere
 
 
+def _boxed(item):
+    """Whether it is a box set, or in one. things() finds out."""
+    return [("set", "Box sets")] if item.inside else [("in", "In a box set")] if item.box_id else []
+
+
 def _data_reader(key: str, having: set[int]):
     """Reads one of the fields, in the collections that still have it."""
 
@@ -167,7 +172,7 @@ def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
         for spec in shelf.fields:
-            if spec["kind"] in ("text", "choice", "list"):
+            if spec["kind"] in ("text", "choice", "list") and not spec.get("spans"):
                 found.setdefault(spec["key"], (spec["label"], spec["kind"], set()))[2].add(shelf.pk)
     fields = {
         key: Facet(f"data.{key}", label, _data_reader(key, having), chosen=kind == "choice")
@@ -197,6 +202,11 @@ def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
         Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
         Facet("lent", "Lending", _lent_reader(lent or {}), chosen=True, some=True),
         Facet("again", "Had more than once", _again, chosen=True, some=True),
+        Facet("box", "Box sets", _boxed, chosen=True, some=True),
+        Facet(
+            "seasons", "Seasons", lambda i: [("missing", "Some are missing")] if i.seasons_missing else [],
+            chosen=True, some=True,
+        ),
     ]  # fmt: skip
 
 
@@ -221,12 +231,16 @@ def things(items, shelves: dict, user) -> list[Item]:
     collections, by number."""
     found = list(items.only(*COLUMNS))
     owners = get_user_model().objects.in_bulk({item.owner_id for item in found} - {None})
+    boxed = Item.objects.filter(box__isnull=False, collection__in=list(shelves)).order_by()
+    boxes = set(boxed.values_list("box_id", flat=True).distinct())
     for item in found:
         item.collection = shelves[item.collection_id]
         item.owner = owners.get(item.owner_id)
+        item.inside = int(item.pk in boxes)  # that it has any is enough here
     private.withhold(user, *found)
     values.tell(user, *found)
     copies.mark(found)
+    seasons.mark(found)
     return found
 
 

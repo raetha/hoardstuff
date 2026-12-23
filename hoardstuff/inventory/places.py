@@ -128,7 +128,7 @@ class Places:
         """Gives each place `total`: how many of these things are in it or inside it."""
         for place in self.all:
             place.total = 0
-        rows = items.filter(place__in=self._known).order_by().values_list("place_id").annotate(n=Count("pk"))
+        rows = items.filter(place__in=self._known, box=None).order_by().values_list("place_id").annotate(n=Count("pk"))
         for pk, n in rows:
             for step in self._known[pk].trail:
                 step.total += n

@@ -74,6 +74,7 @@ MARKET = [
     Column("Market price from", "text", ("market_price", "source")),
 ]
 REST = [
+    Column("In the box set", "text", ("box", "title")),
     Column("Added", "time", ("added_at",)),
     Column("Added by", "text", ("added_by",)),
     Column("Last changed", "time", ("changed_at",)),

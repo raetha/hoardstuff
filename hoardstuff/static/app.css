@@ -392,8 +392,8 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .late { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--bad); color: var(--on-bad); font-size: 15px; white-space: nowrap; }
 .loan { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
 .loan > div { flex: 1 1 260px; }
-.loans-part { margin-top: 40px; }
-.loans-part > h2 { margin-bottom: 12px; }
+.loans-part, .spaced { margin-top: 40px; }
+.loans-part > h2, .spaced > h2 { margin-bottom: 12px; }
 .loans .do .row { flex-wrap: nowrap; justify-content: flex-end; }
 .loans .do { text-align: right; }
 .found .asking { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 440px); align-items: start; }
@@ -405,6 +405,11 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .plain { list-style: none; margin: 0 0 28px; padding: 0; }
 .plain li { padding: 8px 0; border-top: 1px solid var(--line); }
 .tree { list-style: none; margin: 12px 0 28px; padding: 0; }
+.with-button li, .choose-seasons li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.seasons { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 12px; padding: 0; }
+.seasons li > * { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; font-variant-numeric: tabular-nums; }
+.seasons .here { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 650; }
+.seasons .gone > * { border-style: dashed; border-color: var(--soft); color: var(--soft); }
 .tree li { padding: 8px 0 8px calc((var(--deep, 1) - 1) * 24px); border-top: 1px solid var(--line); }
 .pick-things { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 28px; }
 .pick-things input[type="search"] { flex: 2 1 220px; width: auto; }

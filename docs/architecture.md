@@ -36,6 +36,17 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares the things that the words in the search box found, before other filters narrow them. Statistics leave it out, since they may count fewer things than that.
 
+## Box sets and seasons
+
+What is in a box is an item of its own that points to the box (`Item.box`), one level deep. A list of titles in the box's `data` would have been less work, but then a film in it could have no rating, cover, list or place in its series.
+
+- Whose it is, where it is, its collection and the number of copies are the box's: `Item.FOLLOWS`. Saving a box copies them to what is in it, and saving something in a box takes them from it, so every rule about access and places works without knowing about boxes. A bulk `.update()` of one of these columns has to include what is inside (`Q(pk__in=...) | Q(box__in=...)`).
+- Pages that show a shelf as it stands ask for `box=None`. Search, statistics, series and editions look at everything, since they are about what someone has rather than what stands there. Price is on the box, or on each thing in it for who knows it, and never worked out from the other.
+- All changes to what is in a box go through `inventory/boxes.py`.
+- Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
+
+A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
+
 ## Which database
 
 SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already runs it. Looked at again in December 2026, open to anything, including document stores. Measured in one household with 10,000 things, on a server that held 310,000 for 3,000 people. The times are for the queries alone, in milliseconds.

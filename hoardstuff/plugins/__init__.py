@@ -5,6 +5,7 @@ change without raising API."""
 
 from hoardstuff.inventory.identifiers import is_isbn
 from hoardstuff.inventory.identifiers import parse as identifier
+from hoardstuff.inventory.seasons import from_shop as seasons_in
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.http import SourceError, ask_once, fetch
 from hoardstuff.lookup.platforms import ours as platform_name
@@ -21,8 +22,8 @@ from .web import Busy, ServiceError, SignInNeeded, ask
 
 __all__ = [
     "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "PAGE",
-    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing",
-    "Words", "Worth", "amount", "ask", "ask_once", "book_format", "day", "fetch", "filled", "identifier", "is_isbn",
-    "joined", "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json",
-    "read_rows", "several", "terms", "whole", "year",
+    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing", "Words",
+    "Worth", "amount", "ask", "ask_once", "book_format", "day", "fetch", "filled", "identifier", "is_isbn", "joined",
+    "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json", "read_rows",
+    "seasons_in", "several", "terms", "whole", "year",
 ]  # fmt: skip
