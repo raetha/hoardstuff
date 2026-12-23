@@ -28,7 +28,8 @@ def told(shelf, book, people):
     return book
 
 
-SECRETS = ("47", "Blackwell", "Hidden drawer", "2024", "Fortune")
+# Not only the digits: those can be in the numbers and tokens of any page.
+SECRETS = ("$47", "Blackwell", "Hidden drawer", "May 2024", "Fortune")
 
 
 def _role(shelf, role):
