@@ -21,7 +21,7 @@ HoardStuff can send email through a mail server that you have an account with. P
 2. Under **Server settings → Email**, fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.
 3. Save, and send yourself a test. If it fails, the page says why.
 
-- **Gmail, iCloud, Fastmail and others** want an app password, which you make in your account there, instead of your usual one. Signing in at the provider (OAuth) isn't possible yet, so Outlook.com and Microsoft 365, which ask for that, don't work.
+- **Gmail, iCloud, Fastmail and others** want an app password, which you make in your account there, instead of your usual one. Signing in at the provider (OAuth) isn't possible yet. Microsoft is moving Outlook.com and Microsoft 365 to that alone, so they may refuse a password.
 - **A mail service** such as Amazon SES, Mailgun or Postmark suits a server with many people better, since personal accounts limit how much they send.
 - **A mail server at home** can't be reached if you [closed off your home network](internet.md#keep-it-away-from-your-other-devices) with our script.
 

@@ -66,7 +66,7 @@ If you lost your phone and your recovery codes, whoever runs the server can turn
 docker compose exec hoardstuff python3 entrypoint.py two_step_off <username>
 ```
 
-If you run the server and forgot your password too, this asks for a new one:
+If you run the server and forgot your password too, this asks for a new one. Write the username in lower case:
 
 ```sh
 docker compose exec hoardstuff python3 entrypoint.py changepassword <username>
