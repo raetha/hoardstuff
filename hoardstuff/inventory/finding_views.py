@@ -3,6 +3,7 @@
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
@@ -102,6 +103,16 @@ def linked(item) -> dict:
     return found
 
 
+def _has_others(user, shelves: dict) -> bool:
+    """Whether anything in these collections is someone else's, by the rule of Item.belongs_to."""
+    theirs = [pk for pk, shelf in shelves.items() if not shelf.joint and shelf.owner_id != user.pk]
+    return (
+        Item.objects.filter(collection__in=shelves)
+        .filter(Q(owner__isnull=False) & ~Q(owner=user) | Q(owner=None, collection__in=theirs))
+        .exists()
+    )
+
+
 def statistics_page(request):
     named = request.GET.get("in", "")
     everything = _shelves(request.user, [named])
@@ -112,7 +123,7 @@ def statistics_page(request):
     else:
         raise Http404
     items = facets.things(Item.objects.filter(collection__in=shelves), shelves, request.user)
-    others = not named.isdecimal() and any(item.belongs_to not in (None, request.user) for item in items)
+    others = _has_others(request.user, everything)
     scope = [("in", named)] if named.isdecimal() else []
     if not named:
         items = [item for item in items if item.belongs_to in (None, request.user)]

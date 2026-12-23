@@ -13,7 +13,7 @@ Film and game databases don't know barcodes, so those are looked up as a product
 
 ## Add a key
 
-Whoever runs the server pastes keys under **Settings → Looking things up**. They are used for everyone on the server.
+Whoever runs the server pastes keys under **Server settings → Looking things up**. They are used for everyone on the server.
 
 You can also use a key of your own, for just what you look up, or give one to your whole family if you manage it: open **Your account → Your lookup keys**. Your own key is used first, then your family's, then the server's.
 
@@ -30,7 +30,7 @@ IGDB belongs to Twitch, so its key comes from there. It is two values, a client 
 
 ## Details stay up to date
 
-Each thing's source is asked again every 30 days, and what is new is filled in. Whoever runs the server can change how often, or turn it off, under **Settings → Looking things up**. To do it now, open a thing and choose **Check for newer details**.
+Each thing's source is asked again every 30 days, and what is new is filled in. Whoever runs the server can change how often, or turn it off, under **Server settings → Looking things up**. To do it now, open a thing and choose **Check for newer details**.
 
 What you filled in or changed yourself is never overwritten. See [what you changed](collections.md#see-what-changed).
 

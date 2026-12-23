@@ -45,4 +45,4 @@ Only its owner can move a thing to another collection, because that can take it 
 
 **Make a public link** gives you an address that anyone can open. They see titles, makers, covers and the type's details. They don't see [where things are](places.md), whose they are, what you paid, notes, barcodes or your own fields. [This is what a visitor sees](https://raetha.github.io/hoardstuff/demo/shared/film-night/).
 
-**Stop the link** ends it for good: the next one has a different address. Whoever runs the server can stop all of them at once in [Settings](settings.md).
+**Stop the link** ends it for good: the next one has a different address. Whoever runs the server can stop all of them at once in [Server settings](settings.md).

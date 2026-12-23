@@ -13,6 +13,13 @@ def test_saved_keys_are_never_shown(client, people):
     assert "Attic" in page and "abcdefghijkl" not in page and "ends in mnop" in page
 
 
+@pytest.mark.parametrize(("person", "ways"), [("alex", 2), ("robin", 0)])
+def test_who_runs_the_server_finds_its_settings_in_the_menu_and_the_account(client, people, person, ways):
+    client.force_login(people[person])
+    page = client.get(reverse("account")).text
+    assert page.count(f'<a href="{reverse("settings")}">Server settings</a>') == ways
+
+
 def test_an_empty_key_box_keeps_the_key_and_forget_removes_it(client, people):
     client.force_login(people["alex"])
     siteconfig.save("tmdb_key", "secret")
