@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Types and fields · HoardStuff</title>
+<link rel="canonical" href="https://raetha.github.io/hoardstuff/guide/types.html">
+<link rel="icon" href="../demo/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../demo/static/app.css">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="bar">
+  <a class="logo" href="../"><svg viewBox="0 6 96 86" aria-hidden="true"><path fill="#f08fa2" d="M12 62h64a2 2 0 0 1 2 2v10H12z"/><path fill="#ffffff" d="M18 76h54v12H21a3 3 0 0 1-3-3z"/><path fill="#1f1428" d="M22 62h5v12h-5zM27 76h5v12h-5z"/><path fill="#f2b91f" d="m47 25 5-13 8 12 9-9 3 14 11-3-2 13 9 3-7 9z"/><path fill="#cdf04a" d="M30 60C28 36 42 23 58 23C76 23 88 37 88 54V60z"/><path fill="none" stroke="#1f1428" stroke-width="12" d="M86 62C91 74 88 82 78 82H58"/><path fill="#1f1428" d="M64 82C62 72 52 72 41 82C52 92 62 92 64 82z"/><path fill="none" stroke="#cdf04a" stroke-width="7.500" d="M84 54C92 70 90 82 78 82H58"/><path fill="#cdf04a" d="M61 82C60 75 53 75 45 82C53 89 60 89 61 82z"/><path fill="#cdf04a" d="M6 53C6 47 12 45 18 43C22 36 28 32 36 33C46 34 52 42 52 50C52 57 47 60 41 60H14C9 60 6 57 6 53z"/><path fill="#f2b91f" d="M33 35C32 27 36 21 44 19C42 25 43 31 46 38z"/><path fill="none" stroke="#1f1428" stroke-width="3.200" stroke-linecap="round" d="M23 45c2 4 8 4 10 0M52 46c1 6-1 11-5 14"/><circle cx="12" cy="51" r="1.700" fill="#1f1428"/></svg>
+HoardStuff</a>
+  <nav aria-label="Main"><a href="../guide/" aria-current="page">Guide</a><a href="../demo/">Demo</a><a href="https://github.com/raetha/hoardstuff">GitHub</a></nav>
+</header>
+<div class="guide">
+  <nav class="menu-side" aria-label="Guide"><h2>Using it</h2><ul><li><a href="collections.html">Collections</a></li><li><a href="adding.html">Adding things</a></li><li><a href="types.html" aria-current="page">Types and fields</a></li><li><a href="sharing.html">Sharing</a></li><li><a href="signing-in.html">Signing in</a></li></ul><h2>Running it</h2><ul><li><a href="install.html">Install</a></li><li><a href="settings.html">Settings</a></li><li><a href="lookups.html">Where details come from</a></li><li><a href="upkeep.html">Updates and backups</a></li></ul></nav>
+  <main id="text" class="prose">
+    <h1 id="types-and-fields">Types and fields</h1>
+<p>A type says what a collection holds and which details each thing has. Everything has a title, year, barcode, place, condition, price, notes and picture. On top of that:</p>
+<div class="table"><table>
+<thead>
+<tr>
+<th>Built-in type</th>
+<th>Also keeps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Books</td>
+<td>Format, series, publisher, pages, language, subjects, summary</td>
+</tr>
+<tr>
+<td>DVDs &amp; Blu-rays</td>
+<td>Format, running time, cast, genre, studio, certificate, region, discs, summary</td>
+</tr>
+<tr>
+<td>Music</td>
+<td>Format, label, catalogue number, country, genre, discs, tracks</td>
+</tr>
+<tr>
+<td>Board games</td>
+<td>Kind, players, playing time, age, complexity, publisher, mechanics, summary</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="only-what-you-collect">Only what you collect</h2>
+<p>Under <strong>Types</strong>, untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.</p>
+<p>If you manage a family, its column turns types on for everyone in it. Each person can still turn one off for themselves.</p>
+<h2 id="your-own-fields">Your own fields</h2>
+<p>To keep something a built-in type doesn't have, open the type under <strong>Types</strong> and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with.</p>
+<p>You fill these in yourself. Lookups never touch them.</p>
+<p>Removing a field only hides what was entered in it.</p>
+<h2 id="your-own-types">Your own types</h2>
+<p>Choose <strong>Make a new type</strong> for anything else: kits, coins, records of the other kind. You decide:</p>
+<ul>
+<li>what one of them is called, so the buttons read right</li>
+<li>who makes them, such as Mint, Artist or Brand</li>
+<li>how they stand on the shelf</li>
+<li>whether to look up their barcodes, or fill everything in by hand</li>
+<li>which details to keep</li>
+</ul>
+<p><a href="../demo/kits-in-the-attic/">The demo has building kits</a> as an example. Types you make can be used by everyone on your server.</p>
+  </main>
+  <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#only-what-you-collect">Only what you collect</a></li><li><a href="#your-own-fields">Your own fields</a></li><li><a href="#your-own-types">Your own types</a></li></ul></nav>
+</div>
+<footer>HoardStuff is open source, under the <a href="https://github.com/raetha/hoardstuff/blob/main/LICENSE">MIT licence</a>. Something wrong or missing here? <a href="https://github.com/raetha/hoardstuff/issues">Say so on GitHub</a>.</footer>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding things · HoardStuff</title>
+<link rel="canonical" href="https://raetha.github.io/hoardstuff/guide/adding.html">
+<link rel="icon" href="../demo/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../demo/static/app.css">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="bar">
+  <a class="logo" href="../"><svg viewBox="0 6 96 86" aria-hidden="true"><path fill="#f08fa2" d="M12 62h64a2 2 0 0 1 2 2v10H12z"/><path fill="#ffffff" d="M18 76h54v12H21a3 3 0 0 1-3-3z"/><path fill="#1f1428" d="M22 62h5v12h-5zM27 76h5v12h-5z"/><path fill="#f2b91f" d="m47 25 5-13 8 12 9-9 3 14 11-3-2 13 9 3-7 9z"/><path fill="#cdf04a" d="M30 60C28 36 42 23 58 23C76 23 88 37 88 54V60z"/><path fill="none" stroke="#1f1428" stroke-width="12" d="M86 62C91 74 88 82 78 82H58"/><path fill="#1f1428" d="M64 82C62 72 52 72 41 82C52 92 62 92 64 82z"/><path fill="none" stroke="#cdf04a" stroke-width="7.500" d="M84 54C92 70 90 82 78 82H58"/><path fill="#cdf04a" d="M61 82C60 75 53 75 45 82C53 89 60 89 61 82z"/><path fill="#cdf04a" d="M6 53C6 47 12 45 18 43C22 36 28 32 36 33C46 34 52 42 52 50C52 57 47 60 41 60H14C9 60 6 57 6 53z"/><path fill="#f2b91f" d="M33 35C32 27 36 21 44 19C42 25 43 31 46 38z"/><path fill="none" stroke="#1f1428" stroke-width="3.200" stroke-linecap="round" d="M23 45c2 4 8 4 10 0M52 46c1 6-1 11-5 14"/><circle cx="12" cy="51" r="1.700" fill="#1f1428"/></svg>
+HoardStuff</a>
+  <nav aria-label="Main"><a href="../guide/" aria-current="page">Guide</a><a href="../demo/">Demo</a><a href="https://github.com/raetha/hoardstuff">GitHub</a></nav>
+</header>
+<div class="guide">
+  <nav class="menu-side" aria-label="Guide"><h2>Using it</h2><ul><li><a href="collections.html">Collections</a></li><li><a href="adding.html" aria-current="page">Adding things</a></li><li><a href="types.html">Types and fields</a></li><li><a href="sharing.html">Sharing</a></li><li><a href="signing-in.html">Signing in</a></li></ul><h2>Running it</h2><ul><li><a href="install.html">Install</a></li><li><a href="settings.html">Settings</a></li><li><a href="lookups.html">Where details come from</a></li><li><a href="upkeep.html">Updates and backups</a></li></ul></nav>
+  <main id="text" class="prose">
+    <h1 id="adding-things">Adding things</h1>
+<p>Open a collection and choose <strong>Add</strong>. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.</p>
+<h2 id="scan-a-barcode">Scan a barcode</h2>
+<p><strong>With a phone:</strong> choose <strong>Scan with the camera</strong> and hold a barcode in the frame. The picture is read on the phone and isn't sent anywhere. Browsers only show a page the live camera when HoardStuff is open <a href="../guide/install.html">over https</a>, or at <code>localhost</code>. At a plain <code>http://</code> address the button says <strong>Scan with a photo</strong> instead: take a picture of the barcode, and it is read from that.</p>
+<p><strong>With a scanner:</strong> a USB or Bluetooth scanner types the number and presses Enter, so it works in the box without any setup.</p>
+<p>HoardStuff looks the number up and shows what it found:</p>
+<ul>
+<li><strong>Add</strong> saves it straight away.</li>
+<li><strong>Check first</strong> opens the full form, filled in, so you can change something before saving.</li>
+<li><strong>You already have this</strong> marks what is in the collection already.</li>
+</ul>
+<p>Film and game databases don't know barcodes. For those, the barcode gives the product's name in the shops, and you pick the right title from what that finds.</p>
+<p>A book's own barcode starts with 978 or 979. Older paperbacks often have a shop's barcode on the back, and their own inside the front cover.</p>
+<p>If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick.</p>
+<h2 id="scan-a-whole-stack">Scan a whole stack</h2>
+<p>Tick <strong>Add it straight away when the barcode is a sure match</strong>, then keep scanning. A phone's camera stays open for the next one. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.</p>
+<p>In a shared collection, set <strong>These belong to</strong> once, and it goes on everything you add next.</p>
+<h2 id="search-by-what-you-know">Search by what you know</h2>
+<p>Type a title, a name, or both. To be more exact, open <strong>Search by title, author, publisher or year</strong> under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games. Results come from the <a href="../guide/lookups.html">source for that type</a>, and <strong>More results</strong> shows the next page.</p>
+<p>A book found by title can have hundreds of editions. Choose <strong>Editions</strong> to pick yours by publisher, year and ISBN.</p>
+<h2 id="fill-it-in-by-hand">Fill it in by hand</h2>
+<p>Choose <strong>Fill one in by hand</strong>. Only the title is required. Things of a type you made yourself are always added this way, unless you chose a source for that type.</p>
+<p>You can add your own picture, up to 12 MB, here or later under <strong>Edit</strong>.</p>
+  </main>
+  <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#scan-a-barcode">Scan a barcode</a></li><li><a href="#scan-a-whole-stack">Scan a whole stack</a></li><li><a href="#search-by-what-you-know">Search by what you know</a></li><li><a href="#fill-it-in-by-hand">Fill it in by hand</a></li></ul></nav>
+</div>
+<footer>HoardStuff is open source, under the <a href="https://github.com/raetha/hoardstuff/blob/main/LICENSE">MIT licence</a>. Something wrong or missing here? <a href="https://github.com/raetha/hoardstuff/issues">Say so on GitHub</a>.</footer>
+</body>
+</html>

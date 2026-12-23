@@ -12,6 +12,8 @@
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
+| `docs/guide/` | The guide for people who use or run HoardStuff, on the website and on GitHub |
+| `site/` | The website's own parts: its front page, page frame, styles and what makes the demo work |
 | `examples/` | Compose files for people who install a published image |
 
 ## Everyday loop
@@ -47,6 +49,16 @@ Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run
 
 A new Python version changes the Dockerfile, the workflows, `.ruff.toml`, `.grype.yaml` and `run_tests.sh` together; `tests/test_repository.py` checks that.
 
+## The website
+
+<https://raetha.github.io/hoardstuff/> holds the guide and a demo. `scripts/build_site.py` builds all of it into `build/site`; look at it with `python3 -m http.server -d build/site`.
+
+- **The guide** is `docs/guide/*.md`. To add a page, write it there and link it in `docs/guide/README.md`, which is also the menu. Link other files relatively, so that the page works on GitHub too, and link the demo by its full address, and a collection in it by name, such as `demo/film-night/`.
+- **The demo** is saved from the app: every page that Alex can reach after `manage.py demo`. New pages, fields and looks appear in it by themselves, and new kinds of things once the `demo` command adds some. Searching and collection filters work, from lists written down while building. A new filter works by itself if it is a `<select>` in the collection page's search form.
+- **The front page** takes its features and install steps from the README. The logo, icon, colours and type are the app's own.
+
+There is no wiki: these pages change in the same pull request as what they describe, and the tests check every link in them.
+
 ## Branches and releases
 
 | Branch | What goes there | What a push does |
@@ -76,6 +88,8 @@ For the owner, once:
 - **Settings → General → Pull Requests:** squash merging only, and **Automatically delete head branches**.
 - **Settings → Branches → classic rule for `dev`:** nothing required, deletions not allowed, force pushes allowed.
 - **Code security:** CodeQL default setup.
+- **Settings → Pages → Build and deployment → Source:** GitHub Actions. Then **Settings → Environments → github-pages → Deployment branches and tags:** add `dev`, which publishes the website until the first release. `main` does after that.
+- **Settings → General → Features:** untick Wikis, since the guide is in `docs/guide/`.
 - After the first test build, **Packages → hoardstuff → Package settings:** make it public, so it can be pulled without signing in.
 
 ### What CI does
@@ -85,3 +99,5 @@ For the owner, once:
 `.github/workflows/rebuild.yml`, on the 1st of each month: builds the latest release again with that day's Alpine packages, Python 3.15 and dependencies' dependencies. If anything changed and the new image passes the smoke tests on amd64 and arm64, `latest` and `X.Y` move to it, and it gets a tag of its own, `X.Y.Z.<n>`. The release's code and pinned packages stay the same, and so does `X.Y.Z`. It also publishes a new test build from `dev`. Until there is a release, that is all it does. Problems are reported in an issue. For an urgent fix, run it by hand; "dry run" publishes nothing. It runs `main`'s copy, so it starts once it is on `main`.
 
 `.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
+
+`.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. The tests build it too, so a change that breaks it can't merge.

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add to Games cupboard · HoardStuff</title>
+<link rel="icon" href="../../../static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../static/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../static/app.css">
+<script src="../../../static/app.js" defer></script>
+<script src="../../../static/scan.js" defer></script>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../../demo.css">
+<script src="../../../demo.js" defer></script>
+</head>
+<body>
+<aside class="demo-bar"><p><strong>Demo.</strong> Sample collections, and nothing you do is saved.</p><a href="../../../../">About HoardStuff</a> <a href="../../../../guide/install.html">Run your own</a></aside>
+
+
+<header class="bar">
+  <a class="logo" href="../../../"><svg viewBox="0 6 96 86" aria-hidden="true"><path fill="#f08fa2" d="M12 62h64a2 2 0 0 1 2 2v10H12z"/><path fill="#ffffff" d="M18 76h54v12H21a3 3 0 0 1-3-3z"/><path fill="#1f1428" d="M22 62h5v12h-5zM27 76h5v12h-5z"/><path fill="#f2b91f" d="m47 25 5-13 8 12 9-9 3 14 11-3-2 13 9 3-7 9z"/><path fill="#cdf04a" d="M30 60C28 36 42 23 58 23C76 23 88 37 88 54V60z"/><path fill="none" stroke="#1f1428" stroke-width="12" d="M86 62C91 74 88 82 78 82H58"/><path fill="#1f1428" d="M64 82C62 72 52 72 41 82C52 92 62 92 64 82z"/><path fill="none" stroke="#cdf04a" stroke-width="7.500" d="M84 54C92 70 90 82 78 82H58"/><path fill="#cdf04a" d="M61 82C60 75 53 75 45 82C53 89 60 89 61 82z"/><path fill="#cdf04a" d="M6 53C6 47 12 45 18 43C22 36 28 32 36 33C46 34 52 42 52 50C52 57 47 60 41 60H14C9 60 6 57 6 53z"/><path fill="#f2b91f" d="M33 35C32 27 36 21 44 19C42 25 43 31 46 38z"/><path fill="none" stroke="#1f1428" stroke-width="3.200" stroke-linecap="round" d="M23 45c2 4 8 4 10 0M52 46c1 6-1 11-5 14"/><circle cx="12" cy="51" r="1.700" fill="#1f1428"/></svg>
+HoardStuff</a>
+  <form class="find" action="../../../search/" role="search">
+    <label class="hide" for="find">Search everything</label>
+    <input id="find" type="search" name="q" placeholder="Do we already have…" value="">
+  </form>
+  <nav aria-label="Main">
+    <a href="../../../">Shelves</a>
+    <a href="../../../types/">Types</a>
+    <a href="../../../groups/">People</a>
+    
+    <a href="../../../settings/">Settings</a>
+    
+    <details class="menu">
+      <summary aria-label="Alex: your account"><span class="face">A</span></summary>
+      <div>
+        <a href="../../../account/">Your account</a>
+        <form method="post" action="#" data-off><button>Sign out</button></form>
+      </div>
+    </details>
+  </nav>
+</header>
+
+
+
+<main>
+<div class="wall top" style="--wall:#2747b8;--board:#192f82;--on-wall:#ffffff">
+  <div style="flex:1">
+    <p><a href="../../../collections/5/">Games cupboard</a></p>
+    <h1>Add a game</h1>
+    <form id="finder" class="scan" action="../../../collections/5/add/" style="margin-top:20px">
+      <label class="hide" for="scan">Barcode, title or name</label>
+      <input id="scan" name="q" value="" placeholder="Barcode, title or name" autocomplete="off" autofocus>
+      <button class="btn go">Look it up</button>
+      <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
+    </form>
+    <input class="hide" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo of a barcode">
+    <p id="camera-note" role="status" hidden></p>
+    <div id="camera" class="camera" data-reader="/static/vendor/zxing-wasm/reader.js" data-wasm="/static/vendor/zxing-wasm/reader.wasm" hidden>
+      <div class="view"><video playsinline muted></video></div>
+      <p role="status"></p>
+      <div class="row"><button class="btn" type="button" data-close>Close the camera</button><button class="btn" type="button" data-light aria-pressed="false" hidden>Light</button></div>
+    </div>
+    <details class="narrow-by">
+      <summary>Search by name, designer, publisher or year</summary>
+      <form action="../../../collections/5/add/#results" data-once>
+        
+        <div><label for="by-title">Name</label><input id="by-title" name="title" value="" autocomplete="off"></div><div><label for="by-maker">Designer</label><input id="by-maker" name="maker" value="" autocomplete="off"></div><div><label for="by-publisher">Publisher</label><input id="by-publisher" name="publisher" value="" autocomplete="off"></div><div><label for="by-year">Year</label><input id="by-year" name="year" value="" autocomplete="off" inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"></div>
+        <button class="btn">Search</button>
+      </form>
+    </details>
+    <form class="row" style="margin-top:14px" data-autosubmit>
+      <label for="whose">These belong to</label>
+      <select id="whose" name="whose" style="width:auto"><option value="" selected>everyone</option><option value="1">Alex</option><option value="2">Robin</option></select>
+      <noscript><button class="btn">Set</button></noscript>
+    </form>
+    <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>Add it straight away when the barcode is a sure match. Good for scanning a whole stack.</span></label></p>
+  </div>
+</div>
+<div class="wrap">
+  <div id="results" aria-live="polite"><p>Or <a href="../../../collections/5/add/form/">fill one in by hand</a>.</p></div>
+</div>
+<section id="recent-area" class="bay wall" style="--wall:#2747b8;--board:#192f82;--on-wall:#ffffff">
+  <div class="plate"><h2>Added today</h2></div>
+  <div class="books" id="recent"><a class="spine box art-3" style="--h:180px;--w:65px;--c:#0f7fa8;--t:#ffffff;--a:#f05a45" href="../../../items/109/" title="Hive, John Yianni"><span class="t">Hive</span></a>
+<a class="spine box art-1" style="--h:170px;--w:61px;--c:#f2ede4;--t:#1f1428;--a:#f4b81f" href="../../../items/108/" title="Dominion, Donald X. Vaccarino"><span class="t">Dominion</span></a>
+<a class="spine box art-2" style="--h:162px;--w:48px;--c:#3c4a5c;--t:#ffffff;--a:#2a1a35" href="../../../items/107/" title="Everdell, James A. Wilson"><span class="t">Everdell</span></a>
+<a class="spine box art-1" style="--h:181px;--w:53px;--c:#2a1a35;--t:#ffffff;--a:#17635a" href="../../../items/106/" title="Cascadia, Randy Flynn"><span class="t">Cascadia</span></a>
+<a class="spine box art-0" style="--h:160px;--w:44px;--c:#f08fa2;--t:#1f1428;--a:#f05a45" href="../../../items/105/" title="Splendor, Marc André"><span class="t">Splendor</span></a>
+<a class="spine box art-5" style="--h:181px;--w:62px;--c:#b9a3d8;--t:#1f1428;--a:#0f7fa8" href="../../../items/104/" title="Codenames, Vlaada Chvátil"><span class="t">Codenames</span></a>
+<a class="spine box art-1" style="--h:150px;--w:61px;--c:#17635a;--t:#ffffff;--a:#f2ede4" href="../../../items/103/" title="Gloomhaven, Isaac Childres"><span class="t">Gloomhaven</span></a>
+<a class="spine box art-2" style="--h:185px;--w:68px;--c:#2a1a35;--t:#ffffff;--a:#b9a3d8" href="../../../items/102/" title="Terraforming Mars, Jacob Fryxelius"><span class="t">Terraforming Mars</span></a>
+<a class="spine box art-2" style="--h:152px;--w:45px;--c:#1f3a8a;--t:#ffffff;--a:#94331f" href="../../../items/101/" title="Spirit Island, R. Eric Reuss"><span class="t">Spirit Island</span></a>
+<a class="spine box art-1" style="--h:156px;--w:47px;--c:#17635a;--t:#ffffff;--a:#c6d84a" href="../../../items/100/" title="Root, Cole Wehrle"><span class="t">Root</span></a>
+<a class="spine box art-3" style="--h:148px;--w:47px;--c:#f08fa2;--t:#1f1428;--a:#17635a" href="../../../items/99/" title="Azul, Michael Kiesling"><span class="t">Azul</span></a>
+<a class="spine box art-2" style="--h:178px;--w:54px;--c:#faf7f0;--t:#1f1428;--a:#e9793a" href="../../../items/98/" title="Wingspan: European Expansion, Elizabeth Hargrave"><span class="t">Wingspan: European Expansion</span></a>
+</div>
+</section>
+</main>
+<footer>
+  <details>
+    <summary>HoardStuff 0.1.0, and where details come from</summary>
+    <p>Books: <a href="https://openlibrary.org">Open Library</a> and <a href="https://books.google.com">Google Books</a>. Music: <a href="https://musicbrainz.org">MusicBrainz</a> and the <a href="https://coverartarchive.org">Cover Art Archive</a>. Films: <a href="https://www.themoviedb.org">TMDB</a> and <a href="https://www.wikidata.org">Wikidata</a>. Board games: powered by <a href="https://boardgamegeek.com">BoardGameGeek</a>, and Wikidata. Barcodes: <a href="https://www.upcitemdb.com">UPCitemdb</a>.</p>
+    <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  </details>
+</footer>
+
+</body>
+</html>
