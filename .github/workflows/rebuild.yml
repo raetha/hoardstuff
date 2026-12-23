@@ -1,0 +1,304 @@
+name: Monthly rebuild
+# Monthly, so that both images get the security fixes published since their last build.
+#
+# The latest release, once there is one: its image is built again with the packages of today; the
+# code stays the release's. Nothing changes for anyone until the new image has passed the tests on
+# every platform. Then `latest` and `<major>.<minor>` move to it, and `<version>.<n>` names it for
+# good. `<version>` keeps the image of the release itself. If the packages are the same as before,
+# nothing is published.
+#
+# `dev`: a new test build, by running build.yml, which tests and scans before it publishes.
+#
+# What went wrong, or a vulnerability that needs a new release, is reported in an issue.
+# A manual run can be a dry run, which leaves `dev` alone and does everything for the release but
+# move the tags.
+
+on:
+  schedule:
+    - cron: "43 10 1 * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and test the release only, and publish nothing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Actions are pinned to exact commits (version in the comment); Dependabot
+# (.github/dependabot.yml) proposes updates weekly.
+
+concurrency:
+  group: rebuild
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/raetha/hoardstuff
+
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Find the latest release, if there is one yet
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft or .prerelease | not)][0].tag_name // empty')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Latest release: ${tag:-none yet}" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: find
+    if: needs.find.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      build: ${{ steps.plan.outputs.build }}
+      changed: ${{ steps.compare.outputs.changed }}
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.tag }}
+          persist-credentials: false
+
+      - name: Number the rebuild
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/rebuild.py plan
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The next steps and jobs use it by digest, so what's tested is what's published.
+      - name: Build the image
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          no-cache: true
+          pull: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ env.IMAGE }}:rebuild-candidate
+          build-args: BUILD_VERSION=${{ steps.plan.outputs.build }}
+          labels: |
+            org.opencontainers.image.title=HoardStuff
+            org.opencontainers.image.description=Self-hosted shelves for everything your household collects
+            org.opencontainers.image.licenses=FSL-1.1-ALv2
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.plan.outputs.build }}
+          annotations: index:org.opencontainers.image.description=Self-hosted shelves for everything your household collects
+
+      - name: Compare the packages with the published image
+        id: compare
+        env:
+          NEW: ${{ env.IMAGE }}@${{ steps.image.outputs.digest }}
+        run: python3 scripts/rebuild.py compare "$IMAGE:latest" "$NEW"
+
+  test:
+    needs: [find, build]
+    if: needs.build.outputs.changed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.tag }}
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Test the new image on each database
+        env:
+          NEW: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+        run: |
+          docker pull -q "$NEW"
+          for database in sqlite postgres mariadb; do scripts/test_image.sh "$NEW" "$database"; done
+
+  # Doesn't hold the new image back: it's no worse than the one it replaces. A vulnerability
+  # that's left is in a pinned Python package, which takes a new release.
+  scan:
+    needs: [find, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.find.outputs.tag }}
+          persist-credentials: false
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Scan the new image for known vulnerabilities
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+          only-fixed: true
+          severity-cutoff: negligible
+          fail-build: true
+          output-format: table
+
+  publish:
+    needs: [find, build, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Move the tags to the new image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          BUILD: ${{ needs.build.outputs.build }}
+          NEW: ${{ env.IMAGE }}@${{ needs.build.outputs.digest }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          # A release published meanwhile must not be replaced by the one before it
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" --jq '[.[] | select(.draft or .prerelease | not)][0].tag_name // empty')
+          if [ "$latest" != "$TAG" ]; then
+            echo "::notice::a newer release than $TAG came out: nothing published"
+            exit 0
+          fi
+          docker buildx imagetools create $DRY_RUN \
+            -t "$IMAGE:$BUILD" -t "$IMAGE:${VERSION%.*}" -t "$IMAGE:latest" "$NEW"
+          echo "${DRY_RUN:+Dry run, not }Published as \`$BUILD\`, \`${VERSION%.*}\` and \`latest\`." >> "$GITHUB_STEP_SUMMARY"
+
+  dev:
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Publish a new test build and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: dev
+        run: |
+          workflow="repos/$GITHUB_REPOSITORY/actions/workflows/build.yml"
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh api "$workflow/dispatches" -f ref="$REF"
+          run=""
+          for _ in $(seq 30); do
+            sleep 10
+            run=$(gh api "$workflow/runs?event=workflow_dispatch&branch=$REF&created=%3E%3D$since" \
+              --jq '.workflow_runs[0].id // empty')
+            if [ -n "$run" ]; then break; fi
+          done
+          if [ -z "$run" ]; then echo "::error::the build never started"; exit 1; fi
+          echo "Test build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+          for _ in $(seq 120); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.status) \(.conclusion)"')
+            case "$result" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::the build ended with: $result"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::the build is still running after an hour"
+          exit 1
+
+  report:
+    needs: [find, build, test, scan, publish, dev]
+    if: always() && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the issue about it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIND: ${{ needs.find.result }}
+          BUILD: ${{ needs.build.result }}
+          TEST: ${{ needs.test.result }}
+          SCAN: ${{ needs.scan.result }}
+          PUBLISH: ${{ needs.publish.result }}
+          DEV: ${{ needs.dev.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The monthly image rebuild needs attention"
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          open=$(gh api "$issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+
+          text=""
+          if [ "$FIND" != success ]; then
+            text="- **The latest release could not be looked up,** so its image was not built again."
+          elif [ "$BUILD" = failure ] || [ "$BUILD" = cancelled ]; then
+            text="- **The release's image could not be built again.** The published one is unchanged."
+          elif [ "$TEST" = failure ] || [ "$TEST" = cancelled ]; then
+            text="- **The new image failed its tests,** so \`latest\` still points to the previous one. A package update probably broke something."
+          elif [ "$PUBLISH" = failure ] || [ "$PUBLISH" = cancelled ]; then
+            text="- **The new image passed its tests but could not be published.** Running the workflow again should finish it."
+          fi
+          if [ "$BUILD" = success ] && [ "$SCAN" != success ]; then
+            text="$text
+          - **The scan found a vulnerability that a rebuild doesn't fix** (or could not run). It's probably in a pinned Python package: update that and make a release."
+          fi
+          if [ "$DEV" != success ]; then
+            text="$text
+          - **The new test build from \`dev\` failed,** so the \`dev\` image is the previous one."
+          fi
+
+          if [ -z "$text" ]; then
+            if [ -n "$open" ]; then
+              gh api "$issues/$open/comments" -f body="Fine again: $RUN" --silent
+              gh api -X PATCH "$issues/$open" -f state=closed --silent
+            fi
+            exit 0
+          fi
+          body="$text
+
+          Details: $RUN"
+          if [ -n "$open" ]; then
+            gh api "$issues/$open/comments" -f body="$body" --silent
+          else
+            gh api "$issues" -f title="$title" -f body="$body" --silent
+          fi

@@ -34,4 +34,5 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
 - A Django template tag can't span lines: it is then shown as text, without an error.
 - BoardGameGeek's XML API answers 401 without a registered application's token.
+- The image has no shell, and only `/data` and `/tmp` can be written in it ("The image" in the guide). Nothing may call out to another program or write elsewhere.
 - The Cover Art Archive redirects to plain-http addresses; `covers.download` asks for the https one.
