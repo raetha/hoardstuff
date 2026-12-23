@@ -50,6 +50,12 @@ class Record:
     notes: str = ""
     tags: list[str] = field(default_factory=list)
 
+    # Only for a thing they had once: a value of Item.Gone, when that was, who has it and what they got for it.
+    gone: str = ""
+    gone_on: date | None = None
+    gone_to: str = ""
+    gone_for: Decimal | None = None
+
     # What one person made of it, not facts about the thing.
     status: Status | None = None
     reads: list[Read] = field(default_factory=list)

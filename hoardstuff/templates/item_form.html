@@ -24,6 +24,6 @@
     {% for name, values in form.suggestions.items %}<datalist id="known-{{ name }}">{% for value in values %}<option value="{{ value }}"></option>{% endfor %}</datalist>{% endfor %}
     <div class="row"><button class="btn go">{% if item %}Save{% else %}Add to {{ shelf.name }}{% endif %}</button>{% if not item %}<button class="btn" name="another" value="1">Add, then another</button>{% endif %}<a class="btn" href="{% if item %}{% url 'item' item.pk %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">Cancel</a></div>
   </form>
-  {% if item %}<form method="post" action="{% url 'item_delete' item.pk %}" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">Remove this {{ shelf.type.noun }}</span></summary><p style="margin-top:14px">It disappears for everyone who can see {{ shelf.name }}. This can't be undone.</p><button class="btn bad">Yes, remove it</button></details></form>{% endif %}
+  {% if item %}<p style="margin-top:48px"><a class="btn bad" href="{% url 'item_remove' item.pk %}">Remove this {{ shelf.type.noun }}</a> <span class="soft">Sold it, gave it away, or added it by mistake?</span></p>{% endif %}
 </div>
 {% endblock %}

@@ -40,17 +40,20 @@ class HoardStuff(Plugin):
 
 def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record:
     yours, source = thing.get("yours", {}), thing.get("source", {})
+    gone = thing.get("gone", {})
     kind, _, number = source.get("id", "").partition("/")
     cover = next((picture["file"] for picture in thing.get("pictures", []) if {"cover", "file"} <= set(picture)), "")
     return Record(
         title=thing["title"], line=line, maker=thing.get("maker", ""), year=thing.get("year"),
         identifier=thing.get("identifier", ""), series=thing.get("series", ""),
         series_number=thing.get("series_number", ""), data=thing.get("details", {}),
-        group=group, owned=True, copies=thing.get("copies", 1), condition=thing.get("condition", ""),
+        group=group, owned="how" not in gone, copies=thing.get("copies", 1), condition=thing.get("condition", ""),
         signed=thing.get("signed", False), signed_by=thing.get("signed_by", ""),
         location=" > ".join(thing.get("place", [])), acquired_on=day(thing.get("acquired_on", "")),
         store=thing.get("store", ""), currency=currency, notes=thing.get("notes", ""),
         price=Decimal(str(thing["price"])) if "price" in thing else None,
+        gone=gone.get("how", ""), gone_on=day(gone.get("on", "")), gone_to=gone.get("to", ""),
+        gone_for=Decimal(str(gone["got"])) if "got" in gone else None,
         value=Decimal(str(thing["value"])) if "value" in thing else None, valued_on=day(thing.get("valued_on", "")),
         status=Status(yours["status"]) if "status" in yours else None,
         reads=[Read(day(read.get("started", "")), day(read.get("finished", ""))) for read in yours.get("reads", [])],

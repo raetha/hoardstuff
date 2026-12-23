@@ -14,9 +14,10 @@
     </fieldset>{% endif %}
     <fieldset><legend>What is deleted</legend>
       <ul class="plain">
-        {% for stake in form.deleted %}<li><strong>{{ stake.shelf.name }}</strong>{% if stake.mine %}, with {{ stake.yours }}{% endif %}.</li>{% endfor %}
-        {% for stake in form.passed_on %}{% if stake.mine %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>.</li>{% endif %}{% endfor %}
-        {% for stake in form.taken_out %}<li>{{ stake.yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>, which {{ stake.shelf.owner }} shares with you.</li>{% endfor %}
+        {% for stake in form.deleted %}<li><strong>{{ stake.shelf.name }}</strong>{% if stake.mine or stake.removed %}, with {{ stake.all_yours }}{% endif %}.</li>{% endfor %}
+        {% for stake in form.passed_on %}{% if stake.mine or stake.removed %}<li>{{ stake.all_yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>.</li>{% endif %}{% endfor %}
+        {% for stake in form.taken_out %}<li>{{ stake.all_yours|capfirst }} in <strong>{{ stake.shelf.name }}</strong>, which {{ stake.shelf.owner }} shares with you.</li>{% endfor %}
+        {% if form.leaves_removed %}<li>What you removed, sold, gave away or lost, also from the collections you decide about above.</li>{% endif %}
         <li>Your ratings, reviews and how far you are, on everything.</li>
         <li>What you asked to borrow, and what you borrowed and gave back.</li>
         <li>Your favorites and lists, also for the people you share them with.</li>
