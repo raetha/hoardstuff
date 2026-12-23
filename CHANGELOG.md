@@ -18,4 +18,5 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
+- **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
