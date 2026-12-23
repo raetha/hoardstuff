@@ -11,7 +11,7 @@ services:
     cap_drop: [ALL]
     cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
     security_opt: ["no-new-privileges:true"]
-    tmpfs: [/etc/nginx/conf.d, /run, /tmp, /var/cache/nginx]
+    tmpfs: [/etc/nginx/conf.d, /run, /tmp, "/var/cache/nginx:size=512m"]
     environment:
       DOMAIN: "${DOMAIN:?Set DOMAIN in .env}"
     ports:

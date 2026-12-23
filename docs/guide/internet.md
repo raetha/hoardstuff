@@ -20,7 +20,7 @@ There is a ready example for each of these. Pick the one you know, or Caddy if y
 | [Traefik](../../examples/internet/traefik) | Yes | Does without Docker's socket, which would hand over the whole server to whoever breaks into Traefik |
 | [nginx](../../examples/internet/nginx) | Yes | Gets its certificate by itself, without certbot |
 
-All three get a free certificate from Let's Encrypt and renew it, throw away made-up addresses, and refuse to let anyone make the first account from outside.
+All three get a free certificate from Let's Encrypt and renew it, throw away made-up addresses, hold back requests that never end, and refuse to let anyone make the first account from outside.
 
 ## Set it up
 
@@ -64,9 +64,11 @@ Even better is a server that has nothing else on it, on a guest network or VLAN 
 Everything above still counts. Check these in your own setup:
 
 - **HoardStuff has no `ports:`.** Put it on a Docker network with the proxy. A port that Docker opens is open to all, even when a firewall such as `ufw` says it's closed.
-- **[Trust](https.md#behind-a-reverse-proxy) the proxy's own address,** not a whole range. Give it a fixed one, as the examples do.
+- **[Trust](https.md#behind-a-reverse-proxy) the proxy's own address,** not a whole range. Give it a fixed one, as the examples do. Without this everyone seems to come from one address, so one stranger's wrong passwords can lock the whole family out for a while. The proxy must also replace or add to `X-Forwarded-For`, which the usual ones do.
 - **Nobody can open `/setup` from outside.** Whoever makes the first account runs the server.
-- **Files up to 100 MB get through,** or imports and pictures fail. nginx allows 1 MB unless you set `client_max_body_size`.
+- **Files up to 210 MB get through,** or imports and pictures fail. nginx allows 1 MB unless you set `client_max_body_size`.
+- **The proxy waits until a request is whole before it passes it on,** and limits how many one address can have open. Otherwise a few that never end can keep HoardStuff busy. nginx waits by itself, Traefik needs its `buffering` middleware, and Caddy needs `request_buffers`.
+- **The proxy sends HSTS,** which keeps browsers on https. HoardStuff doesn't.
 - **Names you don't use get no answer,** so that people who try every address on the internet find nothing.
 - **The proxy's own dashboard isn't on the internet.** For Traefik that is port 8080, and for Nginx Proxy Manager port 81.
 

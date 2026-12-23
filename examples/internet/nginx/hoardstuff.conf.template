@@ -13,6 +13,11 @@ acme_issuer letsencrypt {
 limit_req_zone $binary_remote_addr zone=sign_in:1m rate=30r/m;
 limit_req_status 429;
 
+# Nobody can keep HoardStuff busy with many requests at once. nginx also waits until a request is
+# whole before it passes it on.
+limit_conn_zone $binary_remote_addr zone=everyone:1m;
+limit_conn_status 429;
+
 # Nothing for visitors who don't know the name, such as those trying every address.
 server {
     listen 80 default_server;
@@ -44,7 +49,8 @@ server {
     add_header Strict-Transport-Security "max-age=31536000" always;
 
     # Larger than any file HoardStuff takes. nginx's own limit of 1 MB is too small for pictures.
-    client_max_body_size 110m;
+    client_max_body_size 210m;
+    limit_conn everyone 64;
     proxy_read_timeout 120s;
 
     proxy_set_header Host $host;

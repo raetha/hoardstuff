@@ -5,14 +5,14 @@ http:
       rule: 'Host(`{{ env "DOMAIN" }}`)'
       entryPoints: [https]
       service: hoardstuff
-      middlewares: [headers]
+      middlewares: [headers, crowd, whole]
       tls: {certResolver: letsencrypt}
     # Slows down anyone guessing passwords, on top of HoardStuff's own limit.
     sign-in:
       rule: 'Host(`{{ env "DOMAIN" }}`) && PathRegexp(`^/(login|signup|welcome|account/confirm)/`)'
       entryPoints: [https]
       service: hoardstuff
-      middlewares: [headers, slow]
+      middlewares: [headers, crowd, slow, whole]
       tls: {certResolver: letsencrypt}
     # Whoever makes the first account runs the server, so that can't be done from outside.
     first-account:
@@ -27,6 +27,12 @@ http:
       headers: {stsSeconds: 31536000}
     slow:
       rateLimit: {average: 30, period: 1m, burst: 20}
+    # Nobody can keep HoardStuff busy with many requests at once, or with ones that never end: they
+    # are passed on once they are whole. HoardStuff takes files up to 210 MB.
+    crowd:
+      inFlightReq: {amount: 64, sourceCriterion: {ipStrategy: {depth: 0}}}
+    whole:
+      buffering: {maxRequestBodyBytes: 220200960, memRequestBodyBytes: 1048576}
     nobody:
       ipAllowList: {sourceRange: [127.0.0.1/32]}
 
