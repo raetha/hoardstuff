@@ -32,7 +32,7 @@ PUBLIC = "film-night"  # the address of the collection the demo shares with ever
 PUBLIC_LIST = "rainy-sunday"  # and of the list
 PUBLIC_WISHES = "christmas"  # and of the wish list
 FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
-SKIPPED = ("/account/authenticator/",)  # makes a key for a real phone
+SKIPPED = ("/account/authenticator/", "/offline/")  # these make a key for a real phone, and a copy on one
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
 
 
@@ -110,7 +110,8 @@ class Demo:
             if not answer["Content-Type"].startswith("text/html"):
                 path.write_bytes(answer.getvalue())
                 continue
-            page = answer.text
+            # The demo isn't an app to install, and its camera has nothing to look in.
+            page = re.sub(r'<link rel="manifest"[^>]*>\n', "", answer.text).replace(" data-start", "")
             waiting += [link for link in self.links(address, page) if link not in self.pages]
             path.write_text(self.extras(address, page))
         for file in {file for file in self.pages.values() if file and file.endswith(".html")}:

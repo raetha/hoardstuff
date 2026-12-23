@@ -10,10 +10,12 @@
 {% else %}<link rel="icon" href="{% static 'icon.svg' %}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{% static 'apple-touch-icon.png' %}">
 {% endif %}
+<link rel="manifest" href="{% url 'manifest' %}" crossorigin="use-credentials">
 <link rel="stylesheet" href="{% static 'app.css' %}">
 <script src="{% static 'app.js' %}" defer></script>
+<script src="{% static 'keep.js' %}" defer></script>
 {% block head %}{% endblock %}</head>
-<body>
+<body{% if user.is_authenticated %} data-person="{{ user.pk }}"{% elif user %} data-nobody{% endif %}>
 {% block frame %}
 {% with here=request.resolver_match.url_name %}
 <a class="skip" href="#main">Skip to the page</a>
@@ -22,6 +24,7 @@
   {% if user.is_authenticated %}<form class="find" action="{% url 'search' %}" role="search" aria-label="Everything">
     <label class="hide" for="find">Search everything</label>
     <input id="find" type="search" name="q" placeholder="Do we already have…" value="{% if here == 'search' %}{{ query }}{% endif %}">
+    <a class="to-scan" href="{% url 'scan' %}" aria-label="Scan a barcode" title="Scan a barcode"{% if here == 'scan' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V3h4M18 3h4v4M22 17v4h-4M6 21H2v-4M6 7v10M9.500 7v10M13 7v10M18 7v10"/></svg></a>
   </form>
   <nav aria-label="Main">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>

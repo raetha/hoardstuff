@@ -19,6 +19,7 @@ from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
+from hoardstuff.phone import views as phone
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.sso import views as sso
 from hoardstuff.tracking import accounts as links
@@ -27,6 +28,7 @@ from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
     path("", inventory.home, name="home"),
+    path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("statistics/", finding.statistics_page, name="statistics"),
@@ -177,5 +179,9 @@ urlpatterns = [
     path("setup/", accounts.setup, name="setup"),
     path("signup/", accounts.signup, name="signup"),
     path("welcome/<str:uid>/<str:token>/", accounts.welcome, name="welcome"),
+    path("offline/", phone.offline, name="offline"),
+    path("offline/copy/", phone.offline_copy, name="offline_copy"),
+    path("worker.js", phone.worker, name="worker"),
+    path("app.webmanifest", phone.manifest, name="manifest"),
     path("health/", inventory.health, name="health"),
 ]

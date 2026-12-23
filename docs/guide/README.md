@@ -10,6 +10,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Favorites and lists](lists.md): group things across your collections, and share just those
 - [Wish lists](wishes.md): what you would like, links to shops, and gifts without doubles
 - [Adding things](adding.md): scan, search or type
+- [On your phone](phone.md): scan in a shop, install it, and look things up without a connection
 - [Places](places.md): keep track of where things are
 - [Lending](lending.md): see who has your things, and ask to borrow theirs
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, CLZ Comics, ebooks or a spreadsheet

@@ -25,15 +25,21 @@ class FirstRunMiddleware:
 
 
 class DeviceMiddleware:
-    """Signs out a browser whose entry under "Where you're signed in" was ended."""
+    """Signs out a browser whose entry under "Where you're signed in" was ended.
+
+    However someone is signed out, their browser is told to forget what it kept of theirs: the offline copy."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.user.is_authenticated and not devices.still_signed_in(request):
+        before = request.user.is_authenticated
+        if before and not devices.still_signed_in(request):
             logout(request)
-        return self.get_response(request)
+        response = self.get_response(request)
+        if before and not request.user.is_authenticated:
+            response["Clear-Site-Data"] = '"storage"'
+        return response
 
 
 class TwoStepMiddleware:

@@ -49,6 +49,8 @@ Whoever runs the server can make it a must, for everyone or for those who help r
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
 
+Signing out also deletes the [offline copy](phone.md) in that browser. A device you sign out from here deletes its copy the next time it reaches the server.
+
 ## Delete your account
 
 **Your account → Delete your account** removes you and everything that is yours, straight away and for good. If you signed in more than a quarter of an hour ago, it asks for your password or passkey first. [Export your things](export.md) before you start if you want to keep them.

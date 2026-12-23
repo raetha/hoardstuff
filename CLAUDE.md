@@ -31,6 +31,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
 - Price, value, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
+- The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.
+- A file that `offline.html` loads goes in `FILES` there.
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth").
 - A thing's files (receipts, rules) are shown only as `files/keeping.seen_by` allows, and never on a public page or in a list. Content goes through `default_storage` (`docs/architecture.md`, "Files").
 - `Item.objects`, `collection.items` and `Collection.objects` leave out what is in the bin, sold, given away or lost. Use `everything` (`collection.items(manager="everything")`) where every row counts, such as deleting. A filter through another table (`item__…`) needs the conditions in `HERE` added. Only `inventory/removing.py` writes those columns (`docs/architecture.md`, "What was removed").
