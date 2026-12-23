@@ -5,6 +5,7 @@ The tests use sample answers, so this is what notices a source that changed. Goo
 TMDB and BoardGameGeek are only asked when their HOARDSTUFF_ key is set."""
 
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -68,22 +69,29 @@ def problem(ask, words, title, details, cover) -> str:
         except (covers.BadPicture, OSError) as error:
             print(f"  no cover: {error}")
             if cover:
-                return "the cover didn't load"
+                return "the cover could not be reached" if isinstance(error, OSError) else "the cover didn't load"
     return ""
 
 
 def main() -> None:
     call_command("migrate", verbosity=0)
-    failed = 0
+    failed, answered, hiccups = 0, set(), []
     for ask, words, *expected in QUESTIONS:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")
-        if wrong := problem(ask, words, *expected):
-            # MusicBrainz often turns away the shared addresses GitHub's machines have.
-            if "(503)" in wrong:
-                print(f"::warning title={ask.__self__.name}::{wrong}")
-                continue
+        name, wrong = ask.__self__.name, problem(ask, words, *expected)
+        if not wrong:
+            answered.add(name)
+        elif re.search(r"\(5\d\d\)|could not be reached", wrong):
+            hiccups.append((name, wrong))
+        else:
             failed += 1
-            print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
+            print(f"::error title={name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
+    # A source that answered something else in this run was only slow or busy. One that answered
+    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses.
+    for name, wrong in hiccups:
+        passing = name in answered or "(503)" in wrong
+        failed += not passing
+        print(f"::{'warning' if passing else 'error'} title={name}::{wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)

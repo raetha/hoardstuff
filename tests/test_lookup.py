@@ -112,7 +112,8 @@ def test_the_disc_comes_before_a_download_with_its_barcode(web):
     assert [c.data["format"] for c in lookup.find("music", UPC).candidates] == ["CD", "Digital"]
 
 
-def test_a_busy_source_is_asked_again(web, monkeypatch):
+@pytest.mark.parametrize("status", [503, 504])
+def test_a_busy_source_is_asked_again(web, monkeypatch, status):
     waits = []
 
     def sleep(seconds):
@@ -120,7 +121,7 @@ def test_a_busy_source_is_asked_again(web, monkeypatch):
         web.answers["ws/2/release"] = MUSICBRAINZ
 
     monkeypatch.setattr("hoardstuff.lookup.http.time.sleep", sleep)
-    web.answers["ws/2/release"] = Answer(b"", 503)
+    web.answers["ws/2/release"] = Answer(b"", status)
     assert lookup.find("music", UPC).candidates[0].title == "Homogenic"
     assert len(waits) == 1
 
