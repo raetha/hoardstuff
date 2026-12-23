@@ -30,6 +30,7 @@ BRANCH = "dev" if (ROOT / "DRAFT").exists() else "main"
 DEMO_HOST = "hoard.example.org"
 PUBLIC = "film-night"  # the address of the collection the demo shares with everyone
 PUBLIC_LIST = "rainy-sunday"  # and of the list
+PUBLIC_WISHES = "christmas"  # and of the wish list
 FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
 SKIPPED = ("/account/authenticator/",)  # makes a key for a real phone
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
@@ -78,7 +79,13 @@ class Demo:
         return parts.path.lstrip("/") + "".join(f"{key}-{value}/" for key, value in query) + "index.html"
 
     def save(self) -> None:
-        waiting = ["/", "/search/", f"/shared/{PUBLIC}/", f"/shared/list/{PUBLIC_LIST}/"]
+        waiting = [
+            "/",
+            "/search/",
+            f"/shared/{PUBLIC}/",
+            f"/shared/list/{PUBLIC_LIST}/",
+            f"/shared/wishes/{PUBLIC_WISHES}/",
+        ]
         while waiting:
             address = waiting.pop()
             if address in self.pages:
@@ -258,10 +265,12 @@ def build_demo(out: Path) -> str:
 
     from hoardstuff.inventory.models import Collection
     from hoardstuff.lists.models import ThingList
+    from hoardstuff.wishes.models import WishList
 
     call_command("demo", verbosity=0, stdout=open(os.devnull, "w"))
     Collection.objects.filter(name="Film night").update(public_token=PUBLIC)
     ThingList.objects.filter(name="Rainy Sunday").update(public_token=PUBLIC_LIST)
+    WishList.objects.filter(name="Christmas").update(public_token=PUBLIC_WISHES)
     demo = Demo(out)
     demo.save()
     shutil.copytree(ROOT / "hoardstuff/static", out / "static")
