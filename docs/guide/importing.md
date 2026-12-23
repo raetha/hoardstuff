@@ -10,7 +10,7 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | StoryGraph | Books | Manage Account, then Export StoryGraph Library |
 | EPUB files | Books | Choose the .epub files themselves, up to 100 at once. The details and cover are kept, not the book |
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
-| Discogs | Music | Export your collection as CSV |
+| Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
 | BoardGameGeek | Board games | On your Collection page, signed in: Download board games |
 | Anything else | Any collection | A spreadsheet saved as CSV, with one thing on each line and headings at the top |
 

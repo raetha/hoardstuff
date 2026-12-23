@@ -3,7 +3,7 @@
 Services HoardStuff could bring lists in from or stay in step with, by what they are for. It doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
 
 - **Bring in** is a file or an API. **Stay in step** needs an API that the service lets others use, and belongs to one person, not to the server.
-- *Raetha uses it* puts a service first. *Reads its file* means that the plugin is written and waits for the import screen. *Not checked* means that nobody has looked at what it allows.
+- *Raetha uses it* puts a service first. *Reads its file* means that its list can be [brought in](guide/importing.md) now. *Not checked* means that nobody has looked at what it allows.
 
 ## Rules for every service
 
@@ -88,13 +88,12 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB or IMDb number. Anything not owned is ignored.
-- Needed first: a "watched" detail for films, as reading status is for books.
+- Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Order to build in
 
-1. The import screen, for every file that can be read.
-2. Linking a Hardcover account, both ways with progress.
-3. Trakt and Simkl, for owned films only.
-4. BoardGameGeek, from there to here.
-5. A file for Goodreads to take in, along with export.
-6. Discogs, both ways.
+1. Linking a Hardcover account, both ways with progress.
+2. Trakt and Simkl, for owned films only.
+3. BoardGameGeek, from there to here.
+4. A file for Goodreads to take in, along with export.
+5. Discogs, both ways.
