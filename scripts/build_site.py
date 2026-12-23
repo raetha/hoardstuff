@@ -30,7 +30,7 @@ BRANCH = "dev" if (ROOT / "DRAFT").exists() else "main"
 DEMO_HOST = "hoard.example.org"
 PUBLIC = "film-night"  # the address of the collection the demo shares with everyone
 PUBLIC_LIST = "rainy-sunday"  # and of the list
-FOLLOWED = {"view", "series", "type", "page", "in", "by"}  # link parameters that get a page of their own
+FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
 SKIPPED = ("/account/authenticator/",)  # makes a key for a real phone
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
 
@@ -71,7 +71,8 @@ class Demo:
         query = parse_qsl(parts.query)
         if parts.path == "/search/":  # one page, which demo.js narrows by what the address asks for
             return "search/index.html"
-        if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= FOLLOWED:
+        followed = {"series"} if parts.path.endswith("/series/") else FOLLOWED
+        if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= followed:
             return None
         if not parts.path.endswith("/"):
             return parts.path.lstrip("/")
