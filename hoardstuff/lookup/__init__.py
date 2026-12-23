@@ -8,9 +8,10 @@ from dataclasses import dataclass, field
 
 from hoardstuff.inventory import identifiers
 
+from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
-from .sources import ALL, FEW, BoardGameGeek, GoogleBooks, MusicBrainz, OpenLibrary, Tmdb, UpcItemDb, Wikidata
+from .sources import ALL, FEW, BoardGameGeek, GoogleBooks, Igdb, MusicBrainz, OpenLibrary, Tmdb, UpcItemDb, Wikidata
 from .words import Words
 
 __all__ = [
@@ -26,6 +27,7 @@ ASKS = {
     "screen": {"title": "Title", "maker": "Director or actor", "year": "Year"},
     "music": {"title": "Title", "maker": "Artist", "publisher": "Label", "year": "Year"},
     "boardgames": {"title": "Name", "maker": "Designer", "publisher": "Publisher", "year": "Year"},
+    "videogames": {"title": "Title", "maker": "Developer", "publisher": "Publisher", "year": "Year"},
 }
 
 
@@ -38,7 +40,7 @@ class Result:
     problems: list[str] = field(default_factory=list)
     product: str = ""  # what a shop calls the scanned thing, when that is all the barcode gave
     more: bool = False  # another page of results is likely
-    of: Candidate | None = None  # the book these are editions of
+    of: Candidate | None = None  # the book or game these are editions of
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, call, *args) -> list[Candidate]:
@@ -70,6 +72,8 @@ def _by_words(kind: str, words: Words, result: Result) -> list[Candidate]:
         return (BoardGameGeek.ready() and result.ask(BoardGameGeek.search, words, page)) or result.ask(
             Wikidata.search, words, kind, page
         )
+    if kind == "videogames":
+        return (Igdb.ready() and result.ask(Igdb.search, words, page)) or result.ask(Wikidata.search, words, kind, page)
     return []
 
 
@@ -79,12 +83,16 @@ SHOP_WORDS = (
     r"(special|collector'?s|anniversary|limited|deluxe|\d+(st|nd|rd|th)) edition|\d+[- ]discs?( set)?|new|sealed)\b"
 )
 GAME_WORDS = r"\b((family|strategy|party|classic|cooperative|adult) )*(board|card|tabletop|dice) games?\b"
+VIDEO_GAME_WORDS = r"\b(video ?games?|(us|uk|eu|international|standard|physical) (version|edition)|region free)\b"
 GAME_TAIL = r"\b(for (ages|kids|adults|families|\d)|ages \d|\d+\s*(-|to)\s*\d+ players).*"
 
 
 def product_title(shop_title: str, kind: str = "") -> str:
     """The name of the work in a shop's title, such as "Heat (Blu-ray + Digital) [1995]"."""
-    text = re.sub(r"[(\[{].*?[)\]}]", " ", shop_title)
+    text = platforms.from_shop(shop_title)[0] if kind == "videogames" else shop_title
+    text = re.sub(r"[(\[{].*?[)\]}]", " ", text)
+    if kind == "videogames":
+        text = re.sub(VIDEO_GAME_WORDS, " ", text, flags=re.IGNORECASE)
     if kind == "boardgames":
         text = re.sub(GAME_TAIL, " ", text, flags=re.IGNORECASE)
         text = re.sub(GAME_WORDS, " ", text, flags=re.IGNORECASE)
@@ -121,6 +129,9 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
         products[0].exact = False
         return products
     result.product = shop_title
+    if kind == "videogames" and (platform := platforms.from_shop(shop_title)[1]):
+        # A game that is known not to be on it is another one of the same name.
+        found = [c.on(platform) for c in found if platform in c.platforms] or found
     for candidate in found:
         candidate.identifier = barcode
         candidate.exact = False
@@ -147,8 +158,12 @@ def find(kind: str, query: str | Words, page: int = 1) -> Result:
 
 
 def editions(work: Candidate, words: Words, page: int = 1) -> Result:
-    """The editions of a book, narrowed by publisher and year. The easiest to recognise come first."""
+    """What someone may have of a work: the editions of a book, narrowed by publisher and year with the easiest
+    to recognise first, or a game on each of its platforms."""
     result = Result(work.title, page, of=work)
+    if work.platforms:
+        result.candidates = [work.on(platform) for platform in work.platforms]
+        return result
     try:
         found, total = OpenLibrary.editions(work)
     except SourceError as exc:

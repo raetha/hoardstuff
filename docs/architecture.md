@@ -86,10 +86,12 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 ## Lookups
 
-`lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and board games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
+`lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
 
 - Words can also be split into a title, a maker, a publisher and a year (`lookup.Words`). Each source gets them in its own search language. BoardGameGeek and TMDB can't be asked for a publisher, and BoardGameGeek not for a designer, so Wikidata answers those for games.
 - Open Library's search finds a work, not the book in someone's hand, so `lookup.editions` lists the work's editions. The first 500 are looked through.
+- A video game in a collection is a copy for one platform. IGDB and Wikidata describe a game once for all of them, so a result that came out for several offers them to pick from (`Candidate.on`), and the platform goes into `source_id` so that a refresh keeps that platform's year. A scanned copy gets its platform from the shop's title. `lookup/platforms.py` has the one name each platform goes by here.
+- IGDB takes a client id and secret, which `connections.login` gives together, and trades them for a token that is kept in the cache. It accepts only such app tokens, so nobody can sign in with a code there, and a secret of ours can't be shipped with HoardStuff.
 - Answers are kept for a day, and each source's pace limit is respected.
 - Results are signed before they go to the browser, so what comes back to be saved is something the server really found.
 - Covers are only fetched from public https addresses, checked again at each redirect, and re-encoded before they are stored.
@@ -120,4 +122,4 @@ Controls are plain and the same everywhere: ink, white, and lime for the one mai
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB and BoardGameGeek, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.

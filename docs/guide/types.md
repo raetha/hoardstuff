@@ -8,6 +8,7 @@ A type says what a collection holds and which details each thing has. Everything
 | DVDs & Blu-rays | Format, running time, cast, genre, studio, certificate, region, discs, summary |
 | Music | Format, label, catalogue number, country, genre, discs, tracks |
 | Board games | Kind, players, playing time, age, complexity, publisher, mechanics, summary |
+| Video games | Platform, format, what you have (sealed, complete, box without manual, game only), publisher, region, genre, ways to play, most players, age rating, summary |
 
 ## Only what you collect
 

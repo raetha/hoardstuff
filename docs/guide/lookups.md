@@ -6,6 +6,7 @@
 | Music | MusicBrainz and the Cover Art Archive | |
 | DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](https://www.themoviedb.org/settings/api): posters and more; free for personal use |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](https://boardgamegeek.com/applications): box art, complexity, mechanics; it approves each application |
+| Video games | Wikidata: facts, no box art | [IGDB](https://dev.twitch.tv/console/apps): box art, series, summary; free for personal use, see [below](#video-games) |
 | Any barcode | UPCitemdb, 100 lookups a day | |
 
 Film and game databases don't know barcodes, so those are looked up as a product first, and you pick the right one from the titles found.
@@ -17,6 +18,15 @@ Whoever runs the server pastes keys under **Settings → Looking things up**. Th
 You can also use a key of your own, for just what you look up, or give one to your whole family if you manage it: open **Your account → Your lookup keys**. Your own key is used first, then your family's, then the server's.
 
 If you collect films, the TMDB key is the one worth getting.
+
+## Video games
+
+IGDB belongs to Twitch, so its key comes from there. It is two values, a client ID and a client secret:
+
+1. Sign in to the [Twitch developer console](https://dev.twitch.tv/console/apps). Twitch wants two-factor authentication on your account first.
+2. Choose **Register Your Application**. Any unused name will do. For the redirect URL enter `http://localhost`, which HoardStuff doesn't use.
+3. Open the application with **Manage**, copy the **Client ID**, choose **New Secret** and copy that too.
+4. Paste both here.
 
 ## Details stay up to date
 

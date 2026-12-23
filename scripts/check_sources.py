@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB and BoardGameGeek are only asked when their HOARDSTUFF_ key is set."""
+TMDB, BoardGameGeek and IGDB are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -40,6 +40,8 @@ QUESTIONS = [
     (sources.Wikidata.search, [Words(title="heat", year=1995), "screen"], "heat", ["runtime"], False),
     (sources.Wikidata.search, [Words(maker="klaus teuber"), "boardgames"], "", ["maker"], False),
     (sources.Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
+    (sources.Wikidata.search, [Words("Breath of the Wild"), "videogames"], "breath", ["maker", "publisher"], False),
+    (sources.Wikidata.search, [Words(maker="supergiant games"), "videogames"], "", ["maker"], False),
     (sources.UpcItemDb.by_identifier, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
@@ -48,6 +50,9 @@ if os.environ.get("HOARDSTUFF_TMDB_KEY"):
     QUESTIONS.append((sources.Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
     QUESTIONS.append((sources.BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
+if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
+    QUESTIONS.append((sources.Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
+    QUESTIONS.append((sources.Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -107,6 +112,12 @@ def main() -> None:
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
     failed += not result.product
+    # A video game's barcode, and the platforms Wikidata has for one.
+    result = find("videogames", "045496590420")
+    print("Barcode to video game:", result.product, "->", result.candidates[:3], result.problems)
+    game = next((c for c in find("videogames", "Breath of the Wild").candidates if c.platforms), None)
+    print("Platforms:", game and game.platforms)
+    failed += not game or "Nintendo Switch" not in game.platforms
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))

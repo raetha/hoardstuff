@@ -308,6 +308,8 @@ def _owned(shelf, candidates) -> None:
     """Marks the candidates this collection already has."""
     for found in candidates:
         same = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
+        if found.platforms:
+            same |= Q(source=found.source, source_id__startswith=f"{found.source_id}@")
         if found.identifier:
             same |= Q(identifier=found.identifier)
         found.owned = shelf.items.filter(same).select_related("owner").first()

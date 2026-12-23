@@ -1,6 +1,6 @@
 # Collections
 
-A collection holds one kind of thing: books, films, music, board games, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
+A collection holds one kind of thing: books, films, music, board games, video games, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
 
 ## Put up a shelf
 

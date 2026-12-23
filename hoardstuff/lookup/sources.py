@@ -3,28 +3,34 @@
 import html
 import json
 import re
-from urllib.parse import quote
+from datetime import UTC, datetime
+from hashlib import sha256
+from urllib.parse import quote, urlencode
 from xml.etree import ElementTree
+
+from django.core.cache import cache
 
 from hoardstuff import connections
 from hoardstuff.inventory import identifiers
 
+from . import platforms
 from .candidate import Candidate
-from .http import SourceError, fetch
+from .http import SourceError, ask_once, fetch
 from .words import Words, plain
 
 FEW = 10  # results to a page
 MANY_EDITIONS = 500
 
 
-def _json(name: str, body: bytes) -> dict:
+def _json(name: str, body: bytes, kind: type = dict):
+    """An answer read as JSON. An empty one when it isn't of the *kind* the source normally sends."""
     if not body:
-        return {}
+        return kind()
     try:
         answer = json.loads(body)
     except ValueError as exc:
         raise SourceError(f"{name} sent something that can't be read.") from exc
-    return answer if isinstance(answer, dict) else {}
+    return answer if isinstance(answer, kind) else kind()
 
 
 def _year(value) -> int | None:
@@ -38,6 +44,20 @@ def _joined(values, limit: int = 6) -> str:
 
 def _several(values, limit: int = 8) -> list[str]:
     return list(dict.fromkeys(str(v).strip() for v in values if v))[:limit]
+
+
+def _on_platforms(game: Candidate, years: dict[str, int | None]) -> Candidate:
+    """The game with what it came out for. When that is one platform, a copy can only be for that."""
+    if len(years) == 1:
+        game.data["platform"] = next(iter(years))
+    else:
+        game.platforms = years
+    return game
+
+
+def _which(game: Candidate | None, platform: str) -> Candidate | None:
+    """The game on the *platform* its source_id named, if it named one."""
+    return game.on(platform) if game and platform else game
 
 
 # What sources call languages: ISO 639-1, and the older codes libraries use.
@@ -579,8 +599,142 @@ class BoardGameGeek:
         )
 
 
+class Igdb:
+    """Video games. Belongs to Twitch, where whoever wants to use it registers an application."""
+
+    key, name = "igdb", "IGDB"
+    FIELDS = (
+        "name,summary,url,first_release_date,cover.image_id,game_type.type,platforms.name,release_dates.y,"
+        "release_dates.platform.name,genres.name,game_modes.name,collections.name,franchises.name,"
+        "involved_companies.developer,involved_companies.publisher,involved_companies.company.name,"
+        "age_ratings.organization.name,age_ratings.rating_category.rating,multiplayer_modes.offlinemax,"
+        "multiplayer_modes.offlinecoopmax,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax"
+    )
+
+    @classmethod
+    def ready(cls) -> bool:
+        return all(connections.login("igdb"))
+
+    @classmethod
+    def _token(cls, client: str, secret: str, new: bool = False) -> str:
+        """The pass that the client id and secret are traded for. It lasts about two months."""
+        kept = "igdb-token:" + sha256(f"{client}|{secret}".encode()).hexdigest()
+        if not new and (token := cache.get(kept)):
+            return token
+        asked = urlencode({"client_id": client, "client_secret": secret, "grant_type": "client_credentials"})
+        headers = {"Content-Type": "application/x-www-form-urlencoded"}
+        try:
+            answer = _json("Twitch", ask_once("Twitch", "https://id.twitch.tv/oauth2/token", asked.encode(), headers))
+        except SourceError as exc:
+            if exc.status in (400, 401, 403):
+                raise SourceError("Twitch refused the client ID or secret for IGDB. Check both.", exc.status) from exc
+            raise
+        if not (token := answer.get("access_token")):
+            raise SourceError("Twitch sent something that can't be read.")
+        cache.set(kept, token, max(60, int(answer.get("expires_in") or 0) - 3600))
+        return token
+
+    @classmethod
+    def _ask(cls, query: str) -> list[Candidate]:
+        client, secret = connections.login("igdb")
+
+        def answer(token: str) -> bytes:
+            headers = {"Client-ID": client, "Authorization": f"Bearer {token}", "Accept": "application/json"}
+            body = f"fields {cls.FIELDS}; {query}".encode()
+            return fetch(cls.name, "https://api.igdb.com/v4/games", headers=headers, pace=1, body=body)
+
+        try:
+            found = answer(cls._token(client, secret))
+        except SourceError as exc:
+            if exc.status != 401:
+                raise
+            # A token can end early, for one when a new secret is made.
+            found = answer(cls._token(client, secret, new=True))
+        return [cls._game(game) for game in _json(cls.name, found, list) if game.get("name")]
+
+    @classmethod
+    def search(cls, words: Words, page: int = 1) -> list[Candidate]:
+        title = " ".join(plain(words.title or words.text))
+        having = [
+            f'involved_companies.company.name ~ *"{" ".join(plain(name))}"*'
+            for name in (words.maker, words.publisher) if plain(name)
+        ]  # fmt: skip
+        if words.year:
+            start, end = (int(datetime(year, 1, 1, tzinfo=UTC).timestamp()) for year in (words.year, words.year + 1))
+            having.append(f"first_release_date >= {start} & first_release_date < {end}")
+        if not title and not having:
+            return []
+        found = cls._ask(cls._query(title, having, page))
+        if not found and title and not words.title:
+            # What was typed may be who made it.
+            found = cls._ask(cls._query("", [f'involved_companies.company.name ~ *"{title}"*', *having], page))
+        return found
+
+    @staticmethod
+    def _query(title: str, having: list[str], page: int) -> str:
+        parts = [f'search "{title}"' if title else "sort total_rating_count desc"]
+        if having:
+            parts.append("where " + " & ".join(having if title else [*having, "total_rating_count != null"]))
+        return "; ".join([*parts, f"limit {FEW}", f"offset {(page - 1) * FEW}"]) + ";"
+
+    @classmethod
+    def by_id(cls, source_id: str, kind: str) -> Candidate | None:
+        if not cls.ready():
+            raise SourceError(f"{cls.name} needs a client ID and secret.")
+        number, _, platform = source_id.partition("@")
+        return _which(next(iter(cls._ask(f"where id = {int(number)};")), None), platform)
+
+    @classmethod
+    def _game(cls, game: dict) -> Candidate:
+        def names(key: str) -> list[str]:
+            return [entry.get("name", "") for entry in game.get(key) or []]
+
+        def companies(role: str, limit: int) -> str:
+            made = [c for c in game.get("involved_companies") or [] if c.get(role)]
+            return _joined(((c.get("company") or {}).get("name") for c in made), limit)
+
+        released, picture = game.get("first_release_date"), (game.get("cover") or {}).get("image_id")
+        release = (game.get("game_type") or {}).get("type", "")
+        ages = {}
+        for age in game.get("age_ratings") or []:
+            board, rating = (
+                (age.get("organization") or {}).get("name"),
+                (age.get("rating_category") or {}).get("rating"),
+            )
+            if board in ("ESRB", "PEGI") and rating:
+                ages[board] = f"{board} {rating}"
+        players = [count for mode in game.get("multiplayer_modes") or [] for key, count in mode.items() if key != "id"]
+        images = "https://images.igdb.com/igdb/image/upload"
+        found = Candidate(
+            title=game["name"],
+            maker=companies("developer", 3),
+            year=datetime.fromtimestamp(released, UTC).year if released else None,
+            series=next(iter(names("collections") or names("franchises")), ""),
+            data={
+                "release": "" if release == "Main Game" else release,  # only shown among the results
+                "publisher": companies("publisher", 2),
+                "genre": _several(names("genres")),
+                "modes": _several(names("game_modes")),
+                "max_players": max(players, default=0) or None,
+                "age_rating": ", ".join(ages[board] for board in sorted(ages)),
+                "summary": game.get("summary", ""),
+            },
+            cover_url=f"{images}/t_cover_big_2x/{quote(picture)}.jpg" if picture else "",
+            cover_full=f"{images}/t_1080p/{quote(picture)}.jpg" if picture else "",
+            source=cls.key,
+            source_id=str(game["id"]),
+            source_url=game.get("url", ""),
+        )
+        years = {ours: None for name in names("platforms") if (ours := platforms.ours(name))}
+        for release in game.get("release_dates") or []:
+            ours, year = platforms.ours((release.get("platform") or {}).get("name", "")), release.get("y")
+            if ours and year:
+                years[ours] = min(year, years.get(ours) or year)
+        return _on_platforms(found, years)
+
+
 class Wikidata:
-    """Films and board games without a key. Facts only: the pictures it links are rarely covers."""
+    """Films and games without a key. Facts only: the pictures it links are rarely covers."""
 
     key, name = "wikidata", "Wikidata"
     API = "https://www.wikidata.org/w/api.php"
@@ -588,6 +742,14 @@ class Wikidata:
     KINDS = {
         "screen": ["Q11424", "Q5398426", "Q24869", "Q202866", "Q29168811", "Q1259759"],
         "boardgames": ["Q131436", "Q142714", "Q1191150"],
+        # Video games, their expansions, compilations, remakes and remasters.
+        "videogames": ["Q7889", "Q209163", "Q16070115", "Q4393107", "Q65963104"],
+    }
+    # Who a search for a maker looks for: by which statements, and whether only among people.
+    MAKERS = {
+        "screen": (("P57", "P161"), ["P31=Q5"]),
+        "boardgames": (GAME_MAKERS, ["P31=Q5"]),
+        "videogames": (("P178",), []),
     }
 
     @classmethod
@@ -612,9 +774,9 @@ class Wikidata:
     @classmethod
     def search(cls, words: Words, kind: str, page: int = 1) -> list[Candidate]:
         only = "|".join(f"P31={q}" for q in cls.KINDS[kind])
-        makers = ("P57", "P161") if kind == "screen" else cls.GAME_MAKERS
+        makers, who = cls.MAKERS[kind]
         having = [only]
-        for name, props, people in ((words.maker, makers, ["P31=Q5"]), (words.publisher, ("P123",), [])):
+        for name, props, people in ((words.maker, makers, who), (words.publisher, ("P123",), [])):
             if name:
                 if not (group := cls._linked_to(name, props, *people)):
                     return []
@@ -622,13 +784,14 @@ class Wikidata:
         # Descriptions hold the year, as in "1995 film by Michael Mann".
         text = " ".join(str(part) for part in (words.text, words.title, words.year) if part)
         ids = cls._find(text, *having, page=page)
-        if not ids and words.text and (group := cls._linked_to(words.text, makers, "P31=Q5")):
+        if not ids and words.text and (group := cls._linked_to(words.text, makers, *who)):
             ids = cls._find("", only, group, page=page)
         return cls._made(ids, kind) if ids else []
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
-        return next(iter(cls._made([source_id], kind)), None)
+        number, _, platform = source_id.partition("@")
+        return _which(next(iter(cls._made([number], kind)), None), platform)
 
     @classmethod
     def _made(cls, ids: list[str], kind: str) -> list[Candidate]:
@@ -636,14 +799,26 @@ class Wikidata:
         linked = {
             q
             for entity in entities.values()
-            for prop in ("P57", "P161", "P136", "P272", *cls.GAME_MAKERS, "P123", "P179")
-            for q in cls._ids(entity, prop)[:6]
+            for prop in (
+                "P57",
+                "P161",
+                "P136",
+                "P272",
+                *cls.GAME_MAKERS,
+                "P123",
+                "P179",
+                "P400",
+                "P404",
+                "P852",
+                "P908",
+            )
+            for q in cls._ids(entity, prop)[: 20 if prop == "P400" else 6]
         }
         names = {}
         for start in range(0, len(linked), 50):
             for q, entity in cls._entities(sorted(linked)[start : start + 50], "labels").items():
                 names[q] = cls._label(entity)
-        make = cls._film if kind == "screen" else cls._game
+        make = {"screen": cls._film, "boardgames": cls._game, "videogames": cls._video_game}[kind]
         return [make(entities[q], names) for q in ids if q in entities and cls._label(entities[q])]
 
     @classmethod
@@ -729,6 +904,28 @@ class Wikidata:
         maker = next((n for p in cls.GAME_MAKERS if (n := named(p, 4))), "")
         return cls._base(entity, names, maker, data)
 
+    @classmethod
+    def _video_game(cls, entity: dict, names: dict) -> Candidate:
+        def named(*props: str) -> list[str]:
+            return _several(names.get(q) for prop in props for q in cls._ids(entity, prop)[:6])
+
+        data = {
+            "publisher": _joined(named("P123"), 2),
+            "genre": named("P136"),
+            "modes": [re.sub(r" (video game|mode)$", "", mode).capitalize() for mode in named("P404")],
+            "max_players": cls._amount(entity, "P1873"),
+            "age_rating": _joined(named("P852", "P908")),
+        }
+        found = cls._base(entity, names, _joined(named("P178"), 3), data)
+        years = {ours: None for q in cls._ids(entity, "P400") if (ours := platforms.ours(names.get(q) or ""))}
+        for claim in cls._claims(entity, "P577"):
+            year = _year(claim["mainsnak"]["datavalue"]["value"].get("time"))
+            for on in claim.get("qualifiers", {}).get("P400", []):
+                ours = platforms.ours(names.get(on.get("datavalue", {}).get("value", {}).get("id")) or "")
+                if year and ours in years:
+                    years[ours] = min(year, years[ours] or year)
+        return _on_platforms(found, years)
+
 
 class UpcItemDb:
     """What a shop would call the thing with this barcode. 100 requests a day without an account."""
@@ -757,4 +954,4 @@ class UpcItemDb:
         return found
 
 
-ALL = {s.key: s for s in (OpenLibrary, GoogleBooks, MusicBrainz, Tmdb, BoardGameGeek, Wikidata, UpcItemDb)}
+ALL = {s.key: s for s in (OpenLibrary, GoogleBooks, MusicBrainz, Tmdb, BoardGameGeek, Igdb, Wikidata, UpcItemDb)}

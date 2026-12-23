@@ -4,7 +4,7 @@ Known work for later, most useful first within each group.
 
 ## Next for home use
 
-- Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
+- Check TMDB, BoardGameGeek, IGDB and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: who has it and since when, while its place stays where it goes back to; later, requests between accounts, sent to the thing's owner.
 - The import screen, then linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
@@ -13,7 +13,7 @@ Known work for later, most useful first within each group.
 - Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
-- Built-in types for video games, Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
+- Built-in types for Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
@@ -30,7 +30,7 @@ Known work for later, most useful first within each group.
 - Listed public collections (now only by link), following, comments, loan and borrow requests.
 - Limits per account on storage and lookups.
 - Full-text search in PostgreSQL. Searching now reads each item's text, which is fine for thousands.
-- Commercial agreements with TMDB and BoardGameGeek.
+- Commercial agreements with TMDB, BoardGameGeek and IGDB.
 
 ## Set aside
 

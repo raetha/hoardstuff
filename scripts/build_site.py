@@ -212,7 +212,7 @@ class Demo:
         from hoardstuff.inventory.models import Item
 
         cards: dict[int, str] = {}
-        for letter in "aeiou":  # between them, in every title
+        for letter in "aeiouy":  # between them, in every title
             page = self.get(f"/search/?q={letter}").text
             for card, pk in re.findall(r'(<a href="/items/(\d+)/">.*?</a>)', page, re.DOTALL):
                 cards[int(pk)] = card.replace('href="/items/', 'href="../items/')

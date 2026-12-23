@@ -22,6 +22,18 @@ def _otherwise(service, user, holder) -> str:
     return "This server" if service.setting and siteconfig.get(service.setting) else ""
 
 
+def _save_login(request, service, whose, given, secret) -> None:
+    """Keeps an id and its secret. An empty box leaves what is saved, but one is no use without the other."""
+    kept = Connection.objects.filter(service=service.key, **whose).first() or Connection(service=service.key, **whose)
+    kept.settings = {**kept.settings, "id": given or kept.settings.get("id", "")}
+    kept.secret = secret or kept.secret
+    if not (kept.settings["id"] and kept.secret):
+        messages.error(request, f"{service.name} needs both the client ID and the client secret.")
+    elif given or secret:
+        kept.save()
+        messages.success(request, f"The {service.name} key is saved.")
+
+
 def keys(request):
     """The keys a person holds, and those of the families they manage. The server's are in Settings."""
     holders = {"me": request.user} | {
@@ -38,6 +50,8 @@ def keys(request):
         if "forget" in request.POST:
             Connection.objects.filter(service=service.key, **whose).delete()
             messages.success(request, f"The {service.name} key is forgotten.")
+        elif service.id_setting:
+            _save_login(request, service, whose, request.POST.get("id", "").strip(), secret)
         elif secret:
             Connection.objects.update_or_create(service=service.key, **whose, defaults={"secret": secret})
             messages.success(request, f"The {service.name} key is saved.")
@@ -46,10 +60,11 @@ def keys(request):
     for name, holder in holders.items():
         level = PERSON if holder == request.user else FAMILY
         whose = {"user": holder} if level == PERSON else {"family": holder}
-        held = {c.service: c.secret for c in Connection.objects.filter(**whose)}
+        saved = list(Connection.objects.filter(**whose))
+        held, ids = {c.service: c.secret for c in saved}, {c.service: c.settings.get("id", "") for c in saved}
         rows = [
             {"service": s, "saved": s.key in held, "tail": held[s.key][-4:] if len(held.get(s.key, "")) > 12 else "",
-             "otherwise": _otherwise(s, request.user, holder)}
+             "id": ids.get(s.key, ""), "otherwise": _otherwise(s, request.user, holder)}
             for s in SERVICES.values() if level in s.levels
         ]  # fmt: skip
         blocks.append({"key": name, "holder": holder, "mine": level == PERSON, "rows": rows})

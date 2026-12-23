@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 
 from django.core import signing
 
@@ -29,6 +29,8 @@ class Candidate:
     cover_full: str = ""  # the largest one, when that is another address
     source_url: str = ""
     exact: bool = False  # found by its own barcode or ISBN, not by title
+    # A game that came out for several, before anyone said which they have: {platform: year or None}.
+    platforms: dict = field(default_factory=dict)
 
     @property
     def signed(self) -> str:
@@ -57,11 +59,29 @@ class Candidate:
 
     @property
     def has_editions(self) -> bool:
-        """A book as Open Library's search finds it: the work, which says nothing about the copy in hand."""
-        return self.source == "openlibrary" and self.source_id.endswith("W")
+        """Only the work is known, not the copy in hand: a book as Open Library's search finds it, or a game
+        that came out for several platforms."""
+        return bool(self.platforms) or (self.source == "openlibrary" and self.source_id.endswith("W"))
+
+    def on(self, platform: str) -> Candidate:
+        """This game on one platform. Its source_id says which, so a refresh finds that one again."""
+        return replace(
+            self, source_id=f"{self.source_id}@{platform}", year=self.platforms.get(platform) or self.year,
+            data={**self.data, "platform": platform}, platforms={},
+        )  # fmt: skip
 
     @property
     def summary(self) -> str:
         """One line that helps tell editions apart."""
-        keys = ("format", "edition", "publisher", "language", "label", "country", "catalogue_number")
-        return ", ".join(str(self.data[k]) for k in keys if self.data.get(k))
+        keys = (
+            "release",
+            "platform",
+            "format",
+            "edition",
+            "publisher",
+            "language",
+            "label",
+            "country",
+            "catalogue_number",
+        )
+        return ", ".join([*(str(self.data[k]) for k in keys if self.data.get(k)), *self.platforms])

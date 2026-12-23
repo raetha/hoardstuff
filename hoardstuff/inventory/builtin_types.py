@@ -2,6 +2,8 @@
 
 A field's key names its value inside Item.data, so renaming one loses what people entered."""
 
+from hoardstuff.lookup.platforms import NAMES as PLATFORMS
+
 
 def text(key, label, **more):
     return {"key": key, "label": label, "kind": "text", **more}
@@ -103,6 +105,28 @@ BUILTIN_TYPES = [
             text("publisher", "Publisher"),
             several("mechanics", "Mechanics"),
             long("summary", "Summary"),
+        ],
+    },
+    {
+        "slug": "video-games",
+        "name": "Video games",
+        "noun": "game",
+        "maker_label": "Developer",
+        "shape": "case",
+        "lookup": "videogames",
+        "signable": True,
+        "fields": [
+            choice("platform", "Platform", PLATFORMS, filter=True),
+            choice("format", "Format", ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"]),
+            choice("complete", "What you have", ["Sealed", "Complete", "Box, no manual", "Game only"]),
+            text("edition", "Edition"),
+            text("publisher", "Publisher"),
+            text("region", "Region"),
+            several("genre", "Genre", work=True),
+            several("modes", "Ways to play", work=True),
+            number("max_players", "Most players"),
+            text("age_rating", "Age rating"),
+            long("summary", "Summary", work=True),
         ],
     },
 ]
