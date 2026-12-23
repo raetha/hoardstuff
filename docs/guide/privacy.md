@@ -15,6 +15,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
 | Your email address, if you give one | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you remove it |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
+| Accounts you sign in with, at Authentik, Google or another service: which service, a hash of its number for you, your address or username there, and when you last used it | To let you in with it | Until you unlink it |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
 | Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
 | Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
@@ -44,6 +45,8 @@ Your server only contacts others for what you or its owner use. They see the ser
 Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
 **Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
+
+**Signing in with another account.** If you use Google or a service your server's owner chose, it learns that you sign in to this server, and when. HoardStuff asks it for your name, username and email address, to recognise you and to fill in a new account. It keeps no access to your account there.
 
 **Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
 

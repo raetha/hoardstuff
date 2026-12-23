@@ -31,6 +31,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - `User.email` is confirmed, and written only by `addresses.confirm` or emptied. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
+- Someone from another service gets an account only through its `Identity` (`hoardstuff/sso/`), never by name or email address. They may have no usable password: before removing a way in, ask `sso.ways_left`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.

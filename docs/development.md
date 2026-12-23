@@ -7,6 +7,7 @@
 | `hoardstuff/accounts/` | People, signing in, two-step sign-in, first-run setup |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
 | `hoardstuff/mail/` | Sending email, and its settings page |
+| `hoardstuff/sso/` | Signing in with an account at another service, over OpenID Connect |
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
