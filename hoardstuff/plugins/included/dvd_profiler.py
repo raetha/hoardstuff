@@ -11,6 +11,7 @@ from hoardstuff.plugins import (
     identifier,
     plain,
     rating,
+    seasons_in,
     whole,
     year,
 )
@@ -56,14 +57,19 @@ def record_of(element: Element, line: int) -> Record:
     list_name = text("CollectionType") or "Owned"
     review = element.find("Review")
     paid = amount(price.text or "") if price is not None else None
+    title, seasons, _ = seasons_in(text("Title"))
     return Record(
-        title=text("Title"),
+        title=title,
         line=line,
+        key=text("ID"),
+        # Without a description of the file, this goes by what other programs that read it look for.
+        box=text("BoxSet/Parent"),
         maker=", ".join(names([c for c in element.findall("Credits/Credit") if c.get("CreditSubtype") == "Director"])),
         year=year(text("ProductionYear")),
         # Its own ID can carry a number for the country after the barcode.
         identifier=identifier(text("UPC")) or "",
         data=filled(
+            seasons=seasons,
             format=next((name for tag, name in formats if tag in media), ""),
             runtime=whole(text("RunningTime")) or None,
             cast=names(element.findall("Actors/Actor")[:CAST_SHOWN]),

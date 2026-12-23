@@ -36,12 +36,13 @@ def heat(films, people):
 @pytest.fixture
 def on_trakt(monkeypatch):
     monkeypatch.setattr(trakt, "PAUSE", 0)
-    kept = {"collection": [], "watched": [], "ratings": [], "sent": []}
+    kept = {"collection": [], "watched": [], "ratings": [], "sent": [], "paged": True, "limit": 250}
 
-    def ask(name, url, *, json=None, headers, statuses):
+    def ask(name, url, *, json=None, headers, params=None, statuses):
         what = url.removeprefix("https://api.trakt.tv/")
         if json is None:
-            return kept[what.split("/")[1]]
+            rows, size = kept[what.split("/")[1]], min(params["limit"], kept["limit"])
+            return rows[(params["page"] - 1) * size :][:size] if kept["paged"] else list(rows)
         assert what == "sync/collection"
         kept["sent"] += json["movies"]
         kept["collection"].append({"movie": HEAT})
@@ -95,6 +96,15 @@ def test_what_was_watched_comes_back_for_every_copy(on_trakt, heat, films, peopl
     syncing.sync(link)
     mine.refresh_from_db()
     assert [read["finished"] for read in mine.reads] == ["2001-01-01", "2024-05-06", "2025-01-01"]
+
+
+@pytest.mark.parametrize(("paged", "limit"), [(True, 250), (True, 100), (False, 250)])
+def test_trakt_gives_long_lists_in_pages(on_trakt, paged, limit):
+    on_trakt |= {"paged": paged, "limit": limit}
+    on_trakt["watched"] = [
+        {"plays": 1, "movie": {"title": f"Film {n}", "year": 2000, "ids": {"trakt": n}}} for n in range(500)
+    ]
+    assert len(list(trakt.Trakt().pull(Account("x")))) == 500
 
 
 def test_someone_elses_film_is_not_sent(on_trakt, heat, films, people):

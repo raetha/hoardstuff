@@ -11,9 +11,9 @@
 </div>
 <div class="floor" style="{{ wall_style }}"><div class="shelf">{% include "_in_series.html" with key=layout.key %}</div></div>
 <div class="wrap">
-  {% if said.off %}<p>What is missing isn't shown for this series.</p>
+  {% if said.off %}<p>What is missing isn't shown for this {{ shelf.type.series_label|lower }}.</p>
   {% elif layout.listed %}<p>From the list at {% if said.source_url %}<a href="{{ said.source_url }}" rel="noreferrer">{{ source_name }}</a>{% else %}{{ source_name }}{% endif %}, as it was on {{ said.checked_at|date:"j F Y" }}.</p>
-  {% else %}<p>{% if said.checked_at %}No source lists this series. {% elif can_ask %}This series hasn't been looked up yet. {% endif %}{% if layout.total %}What is missing here goes by the numbers.{% elif can_add %}Give things their number in the series under Edit, and what is missing between them shows here.{% endif %}</p>{% endif %}
+  {% else %}<p>{% if said.checked_at %}No source lists this series. {% elif can_ask %}This series hasn't been looked up yet. {% endif %}{% if layout.total %}What is missing here goes by the numbers.{% elif shelf.type.series_label == "Set" %}What is missing shows here once you have at least half of the numbers.{% elif can_add %}Give things their number in the series under Edit, and what is missing between them shows here.{% endif %}</p>{% endif %}
   {% if can_add %}<form class="row" method="post" action="{% url 'series_change' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}">{% if said.off %}<button class="btn" name="on" value="1">Show what is missing</button>{% else %}{% if can_ask %}<button class="btn" name="look" value="1">{% if said.checked_at %}Look again{% else %}Look it up{% endif %}</button>{% endif %}{% if layout.total %}<button class="btn" name="off" value="1">Don't show what is missing</button>{% endif %}{% endif %}</form>{% endif %}
   {% for heading, state, spots in groups %}
   <section class="part" id="{{ state }}">

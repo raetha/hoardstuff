@@ -33,7 +33,7 @@
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}
-<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small></span></a>{% endfor %}</div></div>
+<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small></span></a>{% endfor %}</div></div>
 {% include "_pages.html" %}
 {% else %}
 {% include "_table.html" %}

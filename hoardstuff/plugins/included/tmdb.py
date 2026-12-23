@@ -1,4 +1,5 @@
 import re
+from datetime import date
 
 from hoardstuff.plugins import (
     PAGE,
@@ -80,11 +81,28 @@ class Tmdb(Plugin):
         if not cls.ready():
             raise SourceError(f"{cls.name} needs a key.")
         info = cls._one(source_id)
-        return cls._title(info, source_id) if info.get("id") else None
+        if not info.get("id"):
+            return None
+        found = cls._title(info, source_id)
+        found.show = False
+        return found
 
     @classmethod
     def _one(cls, source_id: str) -> dict:
-        return cls._get(source_id, append_to_response="credits")
+        return cls._get(source_id.partition("@")[0], append_to_response="credits")
+
+    @classmethod
+    def seasons(cls, show: Candidate) -> dict[int, int | None]:
+        return {number: year(season.get("air_date")) for number, season in cls._aired(cls._one(show.source_id)).items()}
+
+    @staticmethod
+    def _aired(info: dict) -> dict[int, dict]:
+        """The seasons that came out, by number. It also lists ones that are only announced."""
+        today = date.today().isoformat()
+        known = {season["season_number"]: season for season in info.get("seasons") or [] if "season_number" in season}
+        return {
+            number: known[number] for number in sorted(known) if "" < (known[number].get("air_date") or "") <= today
+        }
 
     @classmethod
     def _title(cls, info: dict, source_id: str) -> Candidate:
@@ -97,13 +115,23 @@ class Tmdb(Plugin):
             cover_full=f"https://image.tmdb.org/t/p/original{poster}" if poster else "",
             source=cls.key,
             source_id=source_id,
-            source_url=f"https://www.themoviedb.org/{source_id}",
+            source_url=f"https://www.themoviedb.org/{source_id.replace('@', '/season/')}",
+            show=source_id.startswith("tv/"),
         )
 
     @classmethod
     def enrich(cls, found: Candidate) -> Candidate:
         info = cls._one(found.source_id)
         found.series = cls._series_name(info.get("belongs_to_collection") or {})
+        aired, (_, _, season) = cls._aired(info), found.source_id.partition("@")
+        if numbered := [number for number in aired if number]:
+            found.data["season_count"] = max(numbered)
+        if season.isdecimal() and (one := aired.get(int(season))):
+            found.year = year(one["air_date"])
+            found.source_url = f"https://www.themoviedb.org/{found.source_id.replace('@', '/season/')}"
+            if poster := one.get("poster_path"):
+                found.cover_url = f"https://image.tmdb.org/t/p/w500{poster}"
+                found.cover_full = f"https://image.tmdb.org/t/p/original{poster}"
         credits = info.get("credits", {})
         directors = [p["name"] for p in credits.get("crew", []) if p.get("job") == "Director"]
         found.maker = joined(directors or (p.get("name") for p in info.get("created_by", [])))

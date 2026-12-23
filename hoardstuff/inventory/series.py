@@ -135,6 +135,8 @@ def _one(user, shelf, key: str, row, whole, by_key: dict, by_title: dict) -> Lay
     if not is_listed:
         off = row and row.off
         whole = None if off else lookup.numbers_between(name, [item.series_number for item in here])
+        if whole and shelf.type.series_label == "Set" and len(whole.matches(here)) * 2 < len(whole.members):
+            whole = None  # a few cards of a set of hundreds: most people don't mean to have them all
         whole = whole or lookup.WholeSeries(name)
     whole.name = name
     near = {item.pk: item for item in by_key[key]}

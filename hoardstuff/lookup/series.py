@@ -25,8 +25,10 @@ def plain_title(title: str) -> str:
 
 
 def plain_name(name: str) -> str:
-    """A series' name without what only some sources add, so "The Dune saga" is "Dune"."""
-    name = re.sub(r"\([^)]*\)", " ", name)
+    """A series' name without what only some sources add, so "The Dune saga" is "Dune".
+
+    A year stays: "Ms. Marvel (2014)" and "Ms. Marvel (2016)" are two runs of a comic."""
+    name = re.sub(r"\((?!\d{4}\))[^)]*\)", " ", name)
     return plain_title(re.sub(SORT_OF_SERIES, "", name, flags=re.IGNORECASE))
 
 

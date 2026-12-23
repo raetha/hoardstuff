@@ -13,7 +13,12 @@
 
   const LOOK_EVERY = 120;
   const FORGET_AFTER = 3000; // how long a barcode has to be out of sight before it counts again
-  const OPTIONS = { formats: ["EAN13", "EAN8", "UPCA", "UPCE"], maxNumberOfSymbols: 1 };
+  // A comic has a small barcode beside the big one that says which issue it is.
+  const small = "small" in panel.dataset;
+  const WAIT_FOR_SMALL = 2000;
+  const OPTIONS = {
+    formats: ["EAN13", "EAN8", "UPCA", "UPCE"], maxNumberOfSymbols: 1, eanAddOnSymbol: small ? "Read" : "Ignore",
+  };
 
   // Browsers only hand a page the live camera over https or at localhost. Elsewhere the phone's own
   // camera app can still take a photo for it.
@@ -76,6 +81,7 @@
 
   const watch = async (mine) => {
     let candidate = "";
+    let bare = 0; // since when only the big barcode is seen
     while (mine === session) {
       await new Promise((done) => setTimeout(done, LOOK_EVERY));
       if (mine !== session) return;
@@ -87,6 +93,12 @@
       const code = await read(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 1280);
       if (mine !== session) return;
       const now = Date.now();
+      const alone = small && code && code !== last.code && /^(?!97[89])\d{12,13}$/.test(code);
+      bare = alone ? bare || now : 0;
+      if (alone && now - bare < WAIT_FOR_SMALL) {
+        tell(line, "Keep the small barcode beside it in the frame too.");
+        continue;
+      }
       if (code && code === last.code && now - last.seen < FORGET_AFTER) {
         last.seen = now;
       } else if (code && code === candidate) {

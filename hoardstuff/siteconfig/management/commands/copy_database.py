@@ -13,6 +13,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from hoardstuff import env
 from hoardstuff.accounts.models import User
+from hoardstuff.files import keeping
 
 OLD, NEW = "old", "default"
 AT_A_TIME = 500
@@ -98,6 +99,11 @@ class Command(BaseCommand):
         finally:
             connections[OLD].close()
             del connections[OLD], connections.settings[OLD]
+        if gone := keeping.missing():
+            self.stdout.write(
+                f"{gone} of the files that people added aren't in the data folder. Bring along the data folder that "
+                "belongs to the old database."
+            )
         self.stdout.write("Everything is copied. The old database is as it was: keep it until you have looked around.")
 
     def _copy(self, models) -> None:

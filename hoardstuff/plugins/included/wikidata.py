@@ -79,8 +79,17 @@ class Wikidata(Plugin):
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
-        number, _, platform = source_id.partition("@")
-        return on_platform(next(iter(cls._made([number], kind)), None), platform)
+        number, _, part = source_id.partition("@")
+        found = next(iter(cls._made([number], kind)), None)
+        if kind != "screen":
+            return on_platform(found, part)
+        if found:
+            found.source_id, found.show = source_id, False
+        return found
+
+    def seasons(self, show: Candidate) -> dict[int, int | None]:
+        """It says how many there are, and nothing about each."""
+        return dict.fromkeys(range(1, int(show.data.get("season_count") or 0) + 1))
 
     @classmethod
     def _made(cls, ids: list[str], kind: str) -> list[Candidate]:
@@ -173,7 +182,10 @@ class Wikidata(Plugin):
             "genre": several(names.get(q) for q in cls._ids(entity, "P136")[:6]),
             "studio": named("P272", 2),
         }
-        return cls._base(entity, names, named("P57", 3), data)
+        found = cls._base(entity, names, named("P57", 3), data)
+        if "Q5398426" in cls._ids(entity, "P31"):  # a television series
+            found.show, found.data["season_count"] = True, cls._amount(entity, "P2437")
+        return found
 
     @classmethod
     def _game(cls, entity: dict, names: dict) -> Candidate:

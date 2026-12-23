@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff import lookup, siteconfig
-from hoardstuff.inventory import series
+from hoardstuff.inventory import removing, series
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Series
 from hoardstuff.lookup import Candidate, Member, WholeSeries
 from hoardstuff.lookup.http import SourceError
@@ -433,3 +433,44 @@ def test_a_plugin_with_a_mistake_doesnt_break_the_page(monkeypatch, shelf):
     monkeypatch.setattr(Wikidata, "whole_series", lambda *_: json.loads("{"))
     with pytest.raises(SourceError, match="can't be read"):
         lookup.whole_series("Earthsea", [thing("Tehanu")], "books")
+
+
+# ---- comics, cards and boxes
+
+
+def of_type(person, slug):
+    return Collection.objects.create(name=slug, type=CollectionType.objects.get(slug=slug), owner=person)
+
+
+def test_two_runs_of_a_comic_are_two_series(people):
+    comics = of_type(people["robin"], "comics")
+    for number in ("1", "3"):
+        put(comics, f"Ms. Marvel #{number}", series="Ms. Marvel (2014)", series_number=number)
+    put(comics, "Ms. Marvel #2", series="Ms. Marvel (2016)", series_number="2")
+    assert states(laid_out(people["robin"], comics, "ms. marvel (2014)"))["Number 2"] == "missing"
+    comics.series.create(
+        series_key="ms. marvel (2014)", name="Ms. Marvel (2014)", source="metron", checked_at=timezone.now(),
+        members=[{"title": f"Ms. Marvel #{n}", "number": str(n), "date": "2014"} for n in (1, 2, 3)],
+    )  # fmt: skip
+    assert states(laid_out(people["robin"], comics, "ms. marvel (2014)"))["Ms. Marvel #2"] == "missing"
+
+
+def test_a_few_cards_dont_make_a_set_full_of_gaps(client, people):
+    cards = of_type(people["robin"], "card-games")
+    for number in ("1", "2", "8"):
+        put(cards, f"Card {number}", series="Alpha", series_number=number)
+    assert laid_out(people["robin"], cards, "alpha").total == 0
+    client.force_login(people["robin"])
+    page = client.get(reverse("series", args=[cards.pk]), {"series": "alpha"}).text
+    assert "once you have at least half of the numbers" in page
+    put(cards, "Card 4", series="Alpha", series_number="4")
+    layout = laid_out(people["robin"], cards, "alpha")
+    assert (layout.had, layout.total) == (4, 8)
+
+
+def test_what_is_in_a_box_counts_and_what_is_in_the_bin_doesnt(people, shelf, earthsea):
+    box = put(shelf, "The Earthsea Quartet")
+    inside = put(shelf, "Tehanu", box=box)
+    assert states(laid_out(people["robin"], shelf))["Tehanu"] == "here"
+    removing.put_in_bin(inside, by=people["robin"])
+    assert states(laid_out(people["robin"], shelf))["Tehanu"] == "missing"
