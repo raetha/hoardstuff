@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · HoardStuff</title>
+<link rel="canonical" href="{{ url }}">
+<link rel="icon" href="{{ up }}demo/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ up }}demo/static/app.css">
+<link rel="stylesheet" href="{{ up }}site.css">
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text</a>
+<header class="bar">
+  <a class="logo" href="{{ up }}">{% include "_logo.html" %}HoardStuff</a>
+  <nav aria-label="Main"><a href="{{ up }}guide/" aria-current="page">Guide</a><a href="{{ up }}demo/">Demo</a><a href="{{ repo }}">GitHub</a></nav>
+</header>
+<div class="guide{% if file == "index.html" %} alone{% endif %}">
+  {% if file != "index.html" %}<nav class="menu-side" aria-label="Guide">{% for part in menu %}<h2>{{ part.name }}</h2><ul>{% for p in part.pages %}<li><a href="{{ p.file }}"{% if p.file == file %} aria-current="page"{% endif %}>{{ p.title }}</a></li>{% endfor %}</ul>{% endfor %}</nav>{% endif %}
+  <main id="text" class="prose">
+    {{ body|safe }}
+  </main>
+  {% if parts %}<nav class="parts" aria-label="On this page"><h2>On this page</h2><ul>{% for p in parts %}<li><a href="#{{ p.id }}">{{ p.name|safe }}</a></li>{% endfor %}</ul></nav>{% endif %}
+</div>
+<footer>HoardStuff's source is available under the <a href="{{ repo }}/blob/main/LICENSE.md">Functional Source License</a>. Something wrong or missing here? <a href="{{ repo }}/issues">Say so on GitHub</a>.</footer>
+</body>
+</html>
