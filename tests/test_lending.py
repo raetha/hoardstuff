@@ -101,14 +101,15 @@ def test_there_are_only_so_many_copies(client, people, book):
 def test_who_has_it_is_for_whoever_looks_after_it_and_the_borrower(client, people, shared, book):
     shared.public_token = "t" * 32
     shared.save()
-    Loan.objects.create(item=book, name="Jo", note="Secret", due_on=day(3))
+    # A longer name than Jo, which turns up by chance in the random token of a form.
+    Loan.objects.create(item=book, name="Johanna", note="Secret", due_on=day(3))
     client.force_login(people["sam"])
     look = [
         page(client, book), client.get("/").text, client.get(LOANS).text,
         client.get(reverse("search"), {"q": "hobbit"}).text,
         *(client.get(reverse("collection", args=[shared.pk]), {"view": v}).text for v in ("shelf", "covers", "list")),
     ]  # fmt: skip
-    assert not any("Jo" in text or "Secret" in text or "days late" in text for text in look)
+    assert not any("Johanna" in text or "Secret" in text or "days late" in text for text in look)
     assert "Lent out" in look[3] and "Lent out" in look[5] and "It is lent out now" in look[0]
     assert "Should be back" not in look[3]
     for name in ("loan", "loan_back", "loan_delete"):
@@ -118,7 +119,7 @@ def test_who_has_it_is_for_whoever_looks_after_it_and_the_borrower(client, peopl
     client.logout()
     for name, args in (("public", []), ("public_item", [book.pk])):
         text = client.get(reverse(name, args=[shared.public_token, *args])).text
-        assert "Hobbit" in text and "ent out" not in text and "Jo" not in text
+        assert "Hobbit" in text and "ent out" not in text and "Johanna" not in text
 
 
 def test_a_borrower_sees_what_they_have_even_from_a_closed_collection(client, people, book):
