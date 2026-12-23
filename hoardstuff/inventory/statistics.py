@@ -241,6 +241,7 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
         "chart": page.columns(periods, page.spent, page.money), "by_year": by_year,
         "dated": any(item.acquired_on for item in priced),
         "overall": [chart for chart in overall if chart], "got": got,
-        "undated": sum(1 for item in ours if not item.acquired_on and not item.box_id), "others_money": len(ours) < len(items),
+        "undated": sum(1 for item in ours if not item.acquired_on and not item.box_id),
+        "others_money": len(ours) < len(items),
         "sections": sections,
     }  # fmt: skip
