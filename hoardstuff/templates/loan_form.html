@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{% if loan %}Change a loan{% else %}Lend {{ item.title }}{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{{ item.href }}">{{ item.title }}</a></p>
+  <div class="head"><h1>{% if loan %}Lent to {{ loan.who }}{% else %}Lend it{% endif %}</h1></div>
+  <form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
+    <div class="pair">{% for field in form %}{% if field.name == "note" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}</div>
+    <datalist id="borrowers">{% for name in names %}<option value="{{ name }}"></option>{% endfor %}</datalist>
+    <div class="row"><button class="btn go">{% if loan %}Save{% else %}Lend it{% endif %}</button><a class="btn" href="{{ item.href }}">Cancel</a></div></form>
+  {% if loan %}<form method="post" action="{% url 'loan_delete' loan.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">Delete this loan</span></summary><p style="margin-top:14px">For a loan that never was, or that you don't want to keep. To say that it came back, choose <strong>It's back</strong> instead.</p><button class="btn bad">Yes, delete it</button></details></form>{% endif %}
+</div>
+{% endblock %}

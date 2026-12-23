@@ -76,6 +76,7 @@ def health(request):
 
 def home(request):
     from hoardstuff.groups.views import invitations_for
+    from hoardstuff.lending.views import news
     from hoardstuff.tracking.accounts import signs
 
     everything = list(_collections(request.user))
@@ -92,7 +93,7 @@ def home(request):
             item.collection = shelf
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
-    context["invitations"] = invitations_for(request.user)
+    context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
     if not shelves:
         context["types"] = _offered(request.user)
     return render(request, "home.html", context)
@@ -133,6 +134,8 @@ def collection(request, pk):
 
 
 def _collection_page(request, shelf):
+    from hoardstuff.lending import loans
+
     view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or "shelf"
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
@@ -189,6 +192,8 @@ def _collection_page(request, shelf):
         places.tell(*page)
     if view == "editions" and not shelf.public:
         copies.tell_whose(request.user, *page)
+    if not shelf.public:
+        loans.tell(request.user, *page)
     table = {}
     if view == "list":
         if not shelf.public:
@@ -520,6 +525,8 @@ def item_new(request, pk):
 
 
 def item(request, pk):
+    from hoardstuff.lending import views as lending
+
     thing = _open_item(request.user, pk)
     others = Item.objects.none()
     if thing.maker:
@@ -535,6 +542,7 @@ def item(request, pk):
         other.collection = thing.collection
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
+    borrowing = lending.of_item(request.user, thing)
     private.withhold(request.user, thing)
     values.tell(request.user, thing)
     from hoardstuff.lists import views as lists
@@ -558,14 +566,14 @@ def item(request, pk):
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
-    return render(
-        request, "item.html", context | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
-    )
+    context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
+    return render(request, "item.html", context)
 
 
 def _same_work(user, thing) -> dict[str, list[Item]]:
     """The other copies of this very edition, and the other editions and formats, in any collection this person can
     see."""
+    from hoardstuff.lending import loans
     from hoardstuff.tracking.models import Personal
 
     shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
@@ -585,6 +593,7 @@ def _same_work(user, thing) -> dict[str, list[Item]]:
             said[other.pk].item = other
             other.yours = said[other.pk]
     Places(user).tell(*found["twins"])
+    loans.tell(user, *found["twins"])
     copies.tell_whose(user, *found["twins"], *found["editions"])
     return found
 

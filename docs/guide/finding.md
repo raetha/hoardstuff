@@ -31,3 +31,7 @@ Click any bar or number to see the things it counts. **As a table**, under a cha
 It starts with what is yours, or belongs to everyone in a collection you share. **All you can see** adds what others share with you, and a collection's name shows only that one. What friends paid is never counted.
 
 [Look at it in the demo](https://raetha.github.io/hoardstuff/demo/statistics/).
+
+## What is lent out
+
+**Lending** narrows a search to what is [lent out](lending.md), or what should be back by now.

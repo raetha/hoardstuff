@@ -308,6 +308,8 @@ class Item(models.Model):
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
     where = None
+    # That it is lent out, as far as the person looking may know: see lending.loans.tell().
+    lent = None
     # Set by lists.showing on a thing that the person looking only sees in a list: its page and cover are in there.
     door = None
     # Set by private.withhold() on one that lacks what the person looking may not know.

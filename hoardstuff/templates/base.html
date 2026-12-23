@@ -26,6 +26,7 @@
   <nav aria-label="Main">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>
     <a href="{% url 'lists' %}"{% if here == 'lists' or here == 'list' or here == 'list_settings' %} aria-current="page"{% endif %}>Lists</a>
+    <a href="{% url 'loans' %}"{% if here == 'loans' or here == 'loans_past' or here == 'loan' %} aria-current="page"{% endif %}>Loans</a>
     <a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>Statistics</a>
     <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>Places</a>
     <a href="{% url 'groups' %}"{% if here == 'groups' or here == 'group' or here == 'people' %} aria-current="page"{% endif %}>People</a>
