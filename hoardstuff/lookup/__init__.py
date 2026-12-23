@@ -12,7 +12,12 @@ from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .sources import ALL, BoardGameGeek, GoogleBooks, MusicBrainz, OpenLibrary, Tmdb, UpcItemDb, Wikidata
 
-__all__ = ["BadCandidate", "Candidate", "Result", "enrich", "find", "source_name"]
+__all__ = [
+    "ASKED_AGAIN", "BadCandidate", "Candidate", "Result", "SourceError", "again", "enrich", "find", "source_name",
+]  # fmt: skip
+
+# The sources whose own record of a thing can be asked for again.
+ASKED_AGAIN = [key for key, source in ALL.items() if hasattr(source, "by_id")]
 
 
 @dataclass
@@ -133,3 +138,12 @@ def enrich(found: Candidate) -> Candidate:
         except SourceError:
             pass
     return found
+
+
+def again(source: str, source_id: str, kind: str) -> Candidate | None:
+    """What a source says now about something it found before. None when it no longer has it.
+
+    Unlike find() and enrich() this raises SourceError, so the caller knows to try later."""
+    asked = ALL[source]
+    found = asked.by_id(source_id, kind) if source_id else None
+    return asked.enrich(found) if found and hasattr(asked, "enrich") else found
