@@ -9,6 +9,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
+| `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lookup/` | Finding a thing's details: what to ask which source, and the requests. The sources are plugins |
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
