@@ -57,7 +57,7 @@ def main() -> None:
     import django
     from django.core.management import call_command
 
-    from hoardstuff import BUILD, env
+    from hoardstuff import BUILD, env, https
 
     try:
         django.setup()
@@ -75,8 +75,11 @@ def main() -> None:
     os.execvp(
         "gunicorn",
         ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
-         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--forwarded-allow-ips", "*",
-         "--no-control-socket"],
+         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--no-control-socket",
+         # https on its own port. FrontDoorMiddleware decides which proxies to believe, so gunicorn believes none.
+         # Its shortcut for sending files writes past the encryption.
+         "--bind", f"0.0.0.0:{https.PORT}", "--worker-class", "hoardstuff.https.worker.Worker",
+         "--forwarded-allow-ips", "", "--no-sendfile"],
     )  # fmt: skip
 
 

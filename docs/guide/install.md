@@ -28,13 +28,7 @@ Everyone can read that password here, so don't put this on the internet. To star
 
 ## Open it with a name and https
 
-[Passkeys](signing-in.md) need https, and so does any use from outside your home. Put a reverse proxy in front, such as Caddy, Traefik or Nginx Proxy Manager, and tell HoardStuff the address people open:
-
-```sh
-HOARDSTUFF_URL=https://hoard.example.org
-```
-
-The proxy must pass on the `Host` and `X-Forwarded-Proto` headers.
+[Passkeys](signing-in.md) and scanning with a phone's camera need https, and so does any use from outside your home. HoardStuff can do it itself, or a reverse proxy in front does: see [HTTPS and proxies](https.md).
 
 ## Use another database
 
