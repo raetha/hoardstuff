@@ -42,4 +42,6 @@ At the owner's request, the whole project with every step of the general checkli
 14. **Before a release:** 0.1.0 is still right. The changelog's long list has to become a short announcement.
 15. **Record:** this.
 
-For the owner to decide: whether someone has to agree before they are in another person's family. For later: many machines together can still keep a server busy, which a proxy with limits helps against.
+Anyone could put someone in their family unasked, and then see where that person keeps new things. People are asked first now.
+
+For later: many machines together can still keep a server busy, which a proxy with limits helps against.

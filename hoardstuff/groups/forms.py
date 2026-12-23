@@ -18,12 +18,12 @@ class GroupForm(forms.ModelForm):
     def clean_kind(self):
         kind = self.cleaned_data["kind"]
         if self.instance.pk and kind == Group.Kind.FAMILY != self.initial["kind"]:
-            # Whoever shared with friends didn't agree to a family's managers changing everything.
-            shared = self.instance.collections.filter(role="member").exclude(collection__owner=self.user)
-            if shared.exists():
+            # People say yes to a family themselves, and friends weren't asked. Nor was whoever shared with them.
+            others = self.instance.people.exclude(user=self.user)
+            if others.exists() or self.instance.collections.exclude(collection__owner=self.user).exists():
                 raise forms.ValidationError(
-                    "Someone shared a collection with these friends, and in a family you could change everything in"
-                    " it. Make a new group for the family instead."
+                    "Others joined or shared with these friends, and people are asked before they are in a family."
+                    " Make a new group for the family instead."
                 )
         if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
             # Friends never see where things are, so nobody would see these any more.
@@ -47,4 +47,6 @@ class AddPersonForm(forms.Form):
     def __init__(self, *args, group, **kwargs):
         super().__init__(*args, **kwargs)
         inside = group.people.values("user_id")
-        self.fields["user"].queryset = User.objects.filter(is_active=True).exclude(pk__in=inside).order_by("name")
+        asked = group.invitations.values("user_id")
+        others = User.objects.filter(is_active=True).exclude(pk__in=inside).exclude(pk__in=asked)
+        self.fields["user"].queryset = others.order_by("name")

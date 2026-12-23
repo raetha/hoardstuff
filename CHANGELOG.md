@@ -33,7 +33,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek, IGDB and Google Books can belong to one person, a family or the whole server.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
-- **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
+- **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
 - **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.

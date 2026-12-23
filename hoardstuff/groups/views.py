@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .forms import AddPersonForm, GroupForm, NewGroupForm
-from .models import Group
+from .models import Group, Invitation
 
 
 def _open(user, pk, *, manage=False) -> Group:
@@ -17,6 +17,35 @@ def _open(user, pk, *, manage=False) -> Group:
     return group
 
 
+def _bring_in(group: Group, person, asked_by) -> str:
+    """Adds a friend, or asks someone to join a family. Says what happened."""
+    if group.is_family:
+        group.invitations.get_or_create(user=person, defaults={"asked_by": asked_by})
+        return f"{person} is asked to join {group}, on their first page."
+    group.people.create(user=person)
+    return f"{person} is in {group}."
+
+
+def invitations_for(user):
+    return user.invitations.select_related("group", "asked_by").order_by("pk")
+
+
+@require_POST
+def group_answer(request, pk):
+    """What someone who was asked to join says to that."""
+    with transaction.atomic():
+        invitation = get_object_or_404(Invitation.objects.select_related("group"), group=pk, user=request.user)
+        found = invitation.group
+        invitation.delete()
+        if joined := "yes" in request.POST:
+            found.people.get_or_create(user=request.user)
+    if joined:
+        messages.success(request, f"You're in {found}.")
+        return redirect("group", pk)
+    messages.success(request, f"You didn't join {found}.")
+    return redirect("groups")
+
+
 def groups(request):
     """The groups someone is in, and a form to make another."""
     form = NewGroupForm(request.POST or None, user=request.user)
@@ -25,11 +54,12 @@ def groups(request):
             group = form.save()
             group.people.create(user=request.user, manager=True)
             for person in form.cleaned_data["people"]:
-                group.people.create(user=person)
+                _bring_in(group, person, request.user)
         messages.success(request, f"{group} is ready. Share a collection with it from that collection's settings.")
         return redirect("group", group.pk)
     mine = Group.objects.filter(people__user=request.user).prefetch_related("people__user")
-    return render(request, "groups.html", {"form": form, "groups": mine})
+    context = {"form": form, "groups": mine, "invitations": invitations_for(request.user)}
+    return render(request, "groups.html", context)
 
 
 def group(request, pk):
@@ -45,12 +75,13 @@ def group(request, pk):
         found.refresh_from_db()
     context = {"group": found, "form": form, "add": AddPersonForm(group=found)}
     context["people"] = found.people.select_related("user")
+    context["asked"] = found.invitations.select_related("user") if found.managed else []
     return render(request, "group.html", context)
 
 
 @require_POST
 def group_person(request, pk):
-    """Adds someone, lets them manage, or takes them out. Anyone may take themselves out."""
+    """Adds or asks someone, lets them manage, or takes them out. Anyone may take themselves out."""
     found = _open(request.user, pk)
     member = None
     if "member" in request.POST:
@@ -58,11 +89,14 @@ def group_person(request, pk):
     leaving = member is not None and member.user_id == request.user.pk and "remove" in request.POST
     if not found.managed and not leaving:
         raise PermissionDenied
+    if (asked := request.POST.get("asked", "")).isdecimal():
+        found.invitations.filter(pk=asked).delete()
+        messages.success(request, "Taken back.")
+        return redirect("group", pk)
     if member is None:
         form = AddPersonForm(request.POST, group=found)
         if form.is_valid():
-            found.people.create(user=form.cleaned_data["user"])
-            messages.success(request, f"{form.cleaned_data['user']} is in {found}.")
+            messages.success(request, _bring_in(found, form.cleaned_data["user"], request.user))
         else:
             messages.error(request, "Choose someone to add.")
         return redirect("group", pk)

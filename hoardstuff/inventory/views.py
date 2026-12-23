@@ -75,6 +75,7 @@ def health(request):
 
 
 def home(request):
+    from hoardstuff.groups.views import invitations_for
     from hoardstuff.tracking.accounts import signs
 
     everything = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
@@ -88,6 +89,7 @@ def home(request):
             item.collection = shelf
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
+    context["invitations"] = invitations_for(request.user)
     if not shelves:
         context["types"] = _offered(request.user)
     return render(request, "home.html", context)
