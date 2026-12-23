@@ -41,6 +41,17 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
 - The history shows only to people who can change the thing.
 
+## Where things are
+
+A **place** is a name inside another place, to any depth: Home › Study › Shelf 2. That is how museums record it. CIDOC's [guidelines on location](https://cidoc.ics.forth.gr/docs/guideloc.htm) ask for units from general to specific, and for keeping them from the public, against theft. They fix no set of levels, so there are none here either: a box can be in a room or on a shelf, and an address is a note on whichever place has one. The guidelines also tell where a thing is now from where it normally is. That waits for lending.
+
+- A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
+- A new place is the family's when someone is in just one, and otherwise only theirs.
+- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
+- Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
+- Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
+- `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
+
 ## Who can do what
 
 One set of rules covers one person, a family, friends and the public. A collection starts private, and is opened up in one of three ways.

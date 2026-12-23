@@ -14,7 +14,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
-- **Your copy:** when and where you bought it, what you paid, its condition and place, and whether it's signed and by whom.
+- **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.
+- **Where it is:** keep your own places, such as a house, a room, a shelf or a box, as deep as you like. Put one thing or a whole collection in a place, see what is in it, search and filter by it, and move a bookcase with everything on it. Only you or your family see places, never friends you share a collection with, or a public page.
 - **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek and Google Books can belong to one person, a family or the whole server.

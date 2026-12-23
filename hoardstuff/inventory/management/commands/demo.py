@@ -7,7 +7,7 @@ from django.db import transaction
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import details
+from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 
 PASSWORD = "look-around"
@@ -166,6 +166,11 @@ class Command(BaseCommand):
             person.set_password(PASSWORD)
             person.save()
 
+        family = Group.objects.create(name="The household")
+        family.people.create(user=alex, manager=True)
+        family.people.create(user=robin)
+        self.family = family
+
         def shelf(owner, name, slug, wall):
             return Collection.objects.create(
                 owner=owner, name=name, type=CollectionType.objects.get(slug=slug), wall=wall
@@ -173,28 +178,37 @@ class Command(BaseCommand):
 
         books = shelf(alex, "Alex's books", "books", "petrol")
         for i, (title, maker, year, pages, fmt, series) in enumerate(rows(BOOKS)):
-            where = "Bedroom" if i % 3 else "Hallway bookcase"
+            where = "Bedroom > Tall bookcase" if i % 3 else "Hallway > Bookcase"
             self._add(books, alex, title, maker, year, where, format=fmt, pages=int(pages), series=series)
         hers = shelf(robin, "Robin's books", "books", "rose")
         for title, maker, year, pages, fmt, _ in rows(COOKBOOKS):
-            self._add(hers, robin, title, maker, year, "Study", format=fmt, pages=int(pages))
+            self._add(hers, robin, title, maker, year, "Study > Shelf over the desk", format=fmt, pages=int(pages))
         hers.memberships.create(user=alex, role="viewer")
 
         films = shelf(alex, "Film night", "dvds", "brick")
         for title, maker, year, minutes, fmt, genre in rows(FILMS):
-            self._add(films, alex, title, maker, year, "Living room", format=fmt, runtime=int(minutes), genre=genre)
+            self._add(
+                films,
+                alex,
+                title,
+                maker,
+                year,
+                "Living room > TV cabinet",
+                format=fmt,
+                runtime=int(minutes),
+                genre=genre,
+            )
         music = shelf(robin, "Our music", "music", "mustard")
         for title, maker, year, label, fmt, genre in rows(ALBUMS):
-            self._add(music, robin, title, maker, year, "Record cabinet", format=fmt, label=label, genre=genre)
+            self._add(
+                music, robin, title, maker, year, "Living room > Record cabinet", format=fmt, label=label, genre=genre
+            )
         games = shelf(alex, "Games cupboard", "board-games", "cobalt")
         for title, maker, year, low, high, minutes, age, kind in rows(GAMES):
             details = {"min_players": int(low), "max_players": int(high), "minutes": int(minutes), "min_age": int(age)}
-            self._add(games, alex, title, maker, year, "Hall cupboard", format=kind, **details)
+            self._add(games, alex, title, maker, year, "Hallway > Cupboard", format=kind, **details)
         games.items.filter(maker__in=["Elizabeth Hargrave", "Cole Wehrle"]).update(owner=robin)
         games.items.filter(maker__in=["Klaus Teuber", "Isaac Childres"]).update(owner=alex)
-        family = Group.objects.create(name="The household")
-        family.people.create(user=alex, manager=True)
-        family.people.create(user=robin)
         for shared in (films, music, games):
             shared.memberships.create(group=family, role="member")
             shared.joint = True
@@ -214,9 +228,9 @@ class Command(BaseCommand):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
 
-    @staticmethod
-    def _add(shelf, person, title, maker, year, where, **data):
-        item = Item(collection=shelf, added_by=person, title=title, maker=maker, location=where)
+    def _add(self, shelf, person, title, maker, year, where, **data):
+        item = Item(collection=shelf, added_by=person, title=title, maker=maker)
+        item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.data = {key: value for key, value in data.items() if value != ""}

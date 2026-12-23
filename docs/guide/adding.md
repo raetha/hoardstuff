@@ -16,7 +16,7 @@ Film and game databases don't know barcodes. For those, the barcode gives the pr
 
 Tick **Add it straight away when the barcode is a sure match**, then keep scanning. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.
 
-In a shared collection, set **These belong to** once, and it goes on everything you add next.
+In a shared collection, set **These belong to** once, and it goes on everything you add next. Once you have [places](places.md), **These go in** does the same for where you are putting the pile.
 
 ## Search by title
 

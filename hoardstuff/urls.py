@@ -5,6 +5,7 @@ from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
 from hoardstuff.groups import views as groups
 from hoardstuff.inventory import item_views as things
+from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
 from hoardstuff.siteconfig import views as siteconfig
 
@@ -30,6 +31,11 @@ urlpatterns = [
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
+    path("places/", places.everywhere, name="places"),
+    path("places/<int:pk>/", places.place, name="place"),
+    path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
+    path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),
+    path("places/<int:pk>/delete/", places.place_delete, name="place_delete"),
     path("types/", inventory.types, name="types"),
     path("types/new/", inventory.type_edit, name="type_new"),
     path("types/<int:pk>/", inventory.type_edit, name="type_edit"),
