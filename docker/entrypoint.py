@@ -67,6 +67,14 @@ def main() -> None:
     print(f"HoardStuff {BUILD} starting", flush=True)
     wait_for_database()
     call_command("migrate", interactive=False, verbosity=0)
+    if env.get("DATABASE_URL") and (DATA / "hoardstuff.db").exists():
+        from hoardstuff.accounts.models import User
+
+        if not User.objects.exists():
+            print(
+                "This database is empty, but there is one with SQLite in the data folder. To bring everything along, "
+                "stop HoardStuff and run: docker compose run --rm hoardstuff copy_database", flush=True,
+            )  # fmt: skip
     if workers > 1 and not env.get("REDIS_URL"):
         print(
             "HOARDSTUFF_WORKERS is above 1 without HOARDSTUFF_REDIS_URL: outside lookups may go too fast.", flush=True

@@ -51,6 +51,14 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 - **MongoDB in particular** has no foreign keys. Its Django backend lacks nested transactions, and transactions need a replica set. It needs a processor with AVX, which small home servers can lack, and a container of its own at every home.
 - **A table of facets**, with a row for each author, genre and so on of each thing, was tried too. It counts a household's 10,000 things in 26 to 117 ms, where Python takes most of a second for the whole page. It also held 3.3 million rows for 310,000 things, more than half as much again on disk, and would have to follow every change to a field, a share or what is private. That is worth it once people with tens of thousands of things are common, not before.
 
+**No PostgreSQL extensions.** What only PostgreSQL has would be missing at most homes, so it has to be worth a lot.
+
+- `pg_trgm`, which comes with PostgreSQL, indexes parts of words. It didn't help someone searching their own 10,000 things for common words (54 ms before, 52 after), and saved 27 ms for a rare one. Searching all 310,000 at once went from 665 to 239 ms, but nothing in HoardStuff does that. It is the first thing to try if a public site gets a search across everyone's public collections.
+- `pgvector` and VectorChord find things that are alike by comparing lists of numbers that a machine learning model makes from a text or picture. HoardStuff has no such model. One would allow "more like this", or recognising a thing from a photo of its cover, but it is much heavier than HoardStuff itself. That is the decision to make first. With thousands of things per person, comparing all of them is quick enough without an index, on any database.
+- If that comes, `pgvector` is the one to start with. VectorChord builds on it, is made for many millions, and comes under the AGPL or the Elastic License, which don't fit with ours.
+
+**`copy_database` moves everything to another database,** through the models, so it works between any two of the three. It runs in one transaction and compares the counts. The old database has to be at the same migration, and is only read. Tables of new apps come along by themselves.
+
 **Fetch the numbers of the collections someone sees first, and then their things.** `Collection.objects.visible_to` inside a query for things made PostgreSQL and MariaDB read every thing on the server: a second for Editions on the one, almost seven on the other, now about a tenth. A test looks for it.
 
 ## Whose word a detail is
