@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
-from hoardstuff.inventory import looks
+from hoardstuff.inventory import columns, looks, private
 from hoardstuff.inventory.finding_views import Found
 from hoardstuff.inventory.models import CollectionType, Item
 from hoardstuff.inventory.places import Places
@@ -131,6 +131,14 @@ def _list_page(request, showing: Showing):
         only = ""
     page = Paginator(items.order_by(*SORTS[sort][1]), PER_PAGE).get_page(request.GET.get("page"))
     showing.ready(*page)
+    table = {}
+    if view == "list":
+        # Things of one type have their own columns. With several, there is only room for what they all have.
+        one = next((kind for kind in kinds if kind.slug == only or len(kinds) == 1), None)
+        table = {"mixed": not one, "headings": columns.headings(request, one.maker_label if one else "", sort)}
+        if one:
+            private.withhold(showing.viewer, *(item for item in page if not item.door))
+            table["columns"] = columns.fill(page)
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -138,7 +146,7 @@ def _list_page(request, showing: Showing):
         "list": found, "mine": showing.mine, "page": page, "total": everything.count(), "view": view, "views": VIEWS,
         "wall_style": looks.wall_style(found.wall), "kinds": kinds if len(kinds) > 1 else [], "only": only,
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()], "query": query,
-        "kept": kept.urlencode(),
+        "kept": kept.urlencode(), **table,
     }  # fmt: skip
     return render(request, "list.html", context)
 

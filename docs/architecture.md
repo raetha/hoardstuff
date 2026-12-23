@@ -215,6 +215,8 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 Controls are plain and the same everywhere: ink, white, and lime for the one main action. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.
 
+The List view shows a few fields of each type, not all of them: a table that needs scrolling sideways is no quicker than opening things. The type names them with `column` on the field, and `inventory/columns.py` reads them, for collections and for lists of one type. A list with several types shows only what every thing has. Sorting stays with title, maker, year and newest, since values inside JSON have no index.
+
 ## Towards hoardstuff.com
 
 Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.

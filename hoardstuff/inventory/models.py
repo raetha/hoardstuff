@@ -49,7 +49,7 @@ class CollectionType(models.Model):
     shape = models.CharField(max_length=10, choices=Shape, default=Shape.BOX)
     lookup = models.CharField(max_length=12, choices=Lookup, default=Lookup.NONE)
     signable = models.BooleanField("people collect signed ones", default=False)
-    # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, private?, filter?}]
+    # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, private?, filter?, column?}]
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
@@ -70,8 +70,8 @@ class CollectionType(models.Model):
 
     @cached_property
     def filter_field(self) -> dict | None:
-        """The choice field a collection can be narrowed by."""
-        choices = [f for f in self.fields if f["kind"] == "choice"]
+        """The choice field a collection can be narrowed by. Everyone who looks sees it, so never a private one."""
+        choices = [f for f in self.fields if f["kind"] == "choice" and not f.get("private")]
         return next((f for f in choices if f.get("filter")), choices[0] if choices else None)
 
 

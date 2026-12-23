@@ -18,7 +18,7 @@ If you manage a family, its column turns types on for everyone in it. Each perso
 
 ## Your own fields
 
-To keep something a built-in type doesn't have, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with. Set **Who sees it** to **Owner, managers** for what isn't for everyone, such as what a thing is insured for.
+To keep something a built-in type doesn't have, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with. Set **Who sees it** to **Owner, managers** for what isn't for everyone, such as what a thing is insured for. **List view** says whether it gets a column in the [List view](collections.md) or only shows on a thing's own page. Long text never gets a column.
 
 You fill these in yourself. Lookups never touch them.
 
@@ -32,6 +32,6 @@ Choose **Make a new type** for anything else: kits, coins, records of the other 
 - who makes them, such as Mint, Artist or Brand
 - how they stand on the shelf
 - whether to look up their barcodes, or fill everything in by hand
-- which details to keep
+- which details to keep, and which of them get a column in the List view
 
 [The demo has building kits](https://raetha.github.io/hoardstuff/demo/kits-in-the-attic/) as an example. Types you make can be used by everyone on your server.
