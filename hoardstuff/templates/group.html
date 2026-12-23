@@ -9,7 +9,7 @@
     {% else %}<p>A manager decides who is in the group. What each person can do with a collection is set where it is shared.</p>{% endif %}
     {% for m in people %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
       <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>
-      {% if group.managed %}<select name="manager" aria-label="What {{ m.user }} does here" style="width:auto"><option value="0">Member</option><option value="1"{% if m.manager %} selected{% endif %}>Manager</option></select><noscript><button class="btn">Save</button></noscript>
+      {% if group.managed %}<select name="manager" aria-label="What {{ m.user }} does here" style="width:auto"><option value="0">Member</option><option value="1"{% if m.manager %} selected{% endif %}>Manager</option></select><button class="btn" data-go>Save</button>
       {% elif m.manager %}<span class="soft">Manager</span>{% endif %}
       {% if m.user == user %}<button class="btn" name="remove" value="1">Leave</button>{% elif group.managed %}<button class="btn" name="remove" value="1">Remove</button>{% endif %}</form>{% endfor %}
     {% for one in asked %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px">{% csrf_token %}<input type="hidden" name="asked" value="{{ one.pk }}"><span class="face">{{ one.user.initial }}</span><strong style="flex:1">{{ one.user }}</strong><span class="soft">Hasn't answered yet</span><button class="btn">Take back</button></form>{% endfor %}

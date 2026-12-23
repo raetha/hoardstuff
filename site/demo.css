@@ -1,5 +1,5 @@
 /* What the demo adds to the app's own pages. */
-.demo-bar { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 8px var(--gutter); background: var(--lime); color: var(--on-lime); font-size: 16px; }
+.demo-bar { display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 8px var(--gutter); background: var(--accent); color: var(--on-accent); font-size: 16px; }
 .demo-bar p { margin: 0 auto 0 0; }
 .demo-bar a { font-weight: 650; }
 .demo-note {

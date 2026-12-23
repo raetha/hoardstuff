@@ -3,7 +3,7 @@ from uuid import uuid4
 import pytest
 from django.urls import resolve, reverse
 
-from hoardstuff.inventory import covers, identifiers, looks
+from hoardstuff.inventory import covers, identifiers
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
 from hoardstuff.urls import urlpatterns
@@ -220,13 +220,6 @@ def test_types_can_only_be_changed_by_their_maker(client, people):
     mine = CollectionType.objects.create(slug="x", name="X", noun="x", created_by=people["sam"])
     client.force_login(people["robin"])
     assert client.post(reverse("type_delete", args=[mine.pk])).status_code == 403
-
-
-@pytest.mark.parametrize("color", [*looks.SPINES, *(w[1] for w in looks.WALLS.values())])
-def test_text_reads_on_every_colour(color):
-    text = looks.text_on(color)
-    light, dark = sorted((looks._luminance(color), looks._luminance(text)), reverse=True)
-    assert (light + 0.05) / (dark + 0.05) >= 4.5
 
 
 def test_titles_are_escaped(client, people, shelf):

@@ -11,7 +11,7 @@ class Option:
     label: str
     help: str = ""
     default: str = ""
-    kind: str = "text"  # text, secret or switch
+    kind: str = "text"  # text, secret, switch, color or file
     group: str = "server"
     link: str = ""
 
@@ -21,7 +21,7 @@ class Option:
 
     @property
     def pinned(self) -> str:
-        return env.get(self.key.upper())
+        return "" if self.kind == "file" else env.get(self.key.upper())
 
 
 OPTIONS = {
@@ -100,6 +100,27 @@ OPTIONS = {
             group="lookup",
         ),
         Option(
+            "site_colors",
+            "Give everyone the colours below",
+            "People then can't pick a theme. They still choose between light and dark, "
+            "and can switch to high contrast.",
+            kind="switch",
+            group="look",
+        ),
+        *(
+            Option(f"{mode}_{part}", label, default=default, kind="color", group="look")
+            for mode, defaults in (
+                ("light", ("#ece6f0", "#cdf04a", "#ffffff")),
+                ("dark", ("#1f1428", "#cdf04a", "#17101e")),
+            )
+            for part, label, default in zip(
+                ("bar", "buttons", "background"), ("Top bar", "Buttons and marks", "Background"), defaults, strict=True
+            )
+        ),
+        # The names of the uploaded files.
+        Option("light_logo", "Logo on light pages", kind="file", group="look"),
+        Option("dark_logo", "Logo on dark pages", kind="file", group="look"),
+        Option(
             "url",
             "Address people open",
             "With https:// in front once https works. Let's Encrypt gives a certificate for this name.",
@@ -165,5 +186,8 @@ def context(request) -> dict:
     """Template context. Not called site_name, which the sign-in page sets to the address."""
     from hoardstuff import BUILD
 
+    from . import branding
+
     current = values()
-    return {"server_name": current["site_name"], "currency": current["currency"], "version": BUILD}
+    look = branding.look(getattr(request, "user", None), current)
+    return {"server_name": current["site_name"], "currency": current["currency"], "version": BUILD, "look": look}

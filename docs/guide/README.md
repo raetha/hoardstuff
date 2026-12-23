@@ -15,6 +15,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Sharing](sharing.md): families, friends, single people and public links
 - [Export](export.md): take your collections with you, in Excel, CSV, JSON, YAML or as a Goodreads list
 - [Signing in](signing-in.md): authenticator apps, passkeys, recovery codes and deleting your account
+- [Themes](themes.md): colours, light and dark, and high contrast
 
 ## Your data
 

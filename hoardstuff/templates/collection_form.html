@@ -8,7 +8,7 @@
   <fieldset><legend>Who can see it</legend>
     {% for m in shelf.memberships.all %}<form class="row" method="post" action="{% url 'collection_sharing' shelf.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
       <span class="face">{% if m.group %}{{ m.group.name|slice:":1"|upper }}{% else %}{{ m.user.initial }}{% endif %}</span><strong style="flex:1">{% if m.group %}{{ m.group }}<br><span class="soft">{% for p in m.group.people.all %}{{ p.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% else %}{{ m.user }}{% endif %}</strong>
-      <select name="role" aria-label="What {{ m.group|default:m.user }} can do" style="width:auto">{% for value, label in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <select name="role" aria-label="What {{ m.group|default:m.user }} can do" style="width:auto">{% for value, label in roles %}<option value="{{ value }}"{% if value == m.role %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn" data-go>Save</button>
       <button class="btn" name="remove" value="1">Remove</button></form>
     {% empty %}<p>Only you, for now.</p>{% endfor %}
     {% if share.found %}<form method="post" action="{% url 'collection_sharing' shelf.pk %}">{% csrf_token %}<div class="pair">{% include "_field.html" with field=share.who %}{% include "_field.html" with field=share.role %}</div><button class="btn go">Share</button></form>
@@ -29,7 +29,7 @@
     {% include "_field.html" with field=form.name %}
     {% if form.group %}{% include "_field.html" with field=form.group %}{% endif %}
     {% if form.joint %}<div class="f"><label class="tick">{{ form.joint }}<span>{{ form.joint.label }}</span></label><small>{{ form.joint.help_text }}</small></div>{% endif %}
-    <div class="f"><span class="label">Wall colour</span><div class="chips">
+    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">Wall colour</span><div class="chips">
       {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
     </div>{{ form.wall.errors }}</div>
     <button class="btn go">{% if shelf %}Save{% else %}Put it up{% endif %}</button>

@@ -12,7 +12,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 
 | What | Why | How long |
 | --- | --- | --- |
-| Your username, the name others see, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
+| Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
 | Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |

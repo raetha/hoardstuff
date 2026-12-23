@@ -17,6 +17,14 @@ class CaseInsensitiveUserManager(UserManager):
 
 class User(AbstractUser):
     class Theme(models.TextChoices):
+        """Their colours are in app.css."""
+
+        HOARDSTUFF = "hoardstuff", "HoardStuff"
+        LIBRARY = "library", "Library"
+        HARBOUR = "harbour", "Harbour"
+        CONTRAST = "contrast", "High contrast"
+
+    class Mode(models.TextChoices):
         AUTO = "auto", "Same as my device"
         LIGHT = "light", "Light"
         DARK = "dark", "Dark"
@@ -24,7 +32,8 @@ class User(AbstractUser):
     first_name = None
     last_name = None
     name = models.CharField("name", max_length=80, help_text="What other people on this server see.")
-    theme = models.CharField(max_length=5, choices=Theme, default=Theme.AUTO)
+    theme = models.CharField(max_length=12, choices=Theme, default=Theme.HOARDSTUFF)
+    mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
     # The authenticator app's key, and the time step of the last code used, since each works once.
     totp_secret = models.CharField(max_length=32, blank=True, default="", editable=False)
     totp_step = models.BigIntegerField(default=0, editable=False)

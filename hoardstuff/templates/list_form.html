@@ -25,7 +25,7 @@
     <fieldset><legend>The list</legend>
     {% if form.name %}{% include "_field.html" with field=form.name %}{% endif %}
     {% include "_field.html" with field=form.note %}
-    <div class="f"><span class="label">Wall colour</span><div class="chips">
+    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">Wall colour</span><div class="chips">
       {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
     </div>{{ form.wall.errors }}</div>
     <button class="btn go">Save</button>

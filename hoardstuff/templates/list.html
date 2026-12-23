@@ -11,7 +11,7 @@
 </div>
 {% if total %}
 <div class="wall tools" style="{{ wall_style }}">
-  <form data-autosubmit role="search">
+  <form data-autosubmit role="search" aria-label="This list">
     {% if list.public %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
     <label class="hide" for="q">Search this list</label>
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="Search {{ list }}">
@@ -19,7 +19,7 @@
     <select id="type" name="type"><option value="">Type: any</option>{% for kind in kinds %}<option value="{{ kind.slug }}"{% if kind.slug == only %} selected{% endif %}>{{ kind.name }}</option>{% endfor %}</select>{% endif %}
     <label class="hide" for="sort">Sort by</label>
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label }}</option>{% endfor %}</select>
-    <noscript><button class="btn">Show</button></noscript>
+    <button class="btn" data-go>Show</button>
   </form>
   {% if mine %}<a class="btn" href="{% url 'search' %}?list={{ list.pk }}">More filters</a>{% endif %}
   <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>

@@ -3,6 +3,8 @@ item itself, so a thing keeps its look between pages and visits."""
 
 from dataclasses import dataclass
 
+from hoardstuff.colors import text_on
+
 # name: (label, paint, darker paint for the board)
 WALLS = {
     "plum": ("Plum", "#5a2348", "#3f1732"),
@@ -28,20 +30,6 @@ CASES = {
     **dict.fromkeys(("Nintendo DS", "Nintendo 3DS", "PlayStation", "Dreamcast"), (132, 27)),
     **dict.fromkeys(("Game Boy", "Game Boy Color", "Game Boy Advance"), (124, 30)),
 }
-
-INK, PAPER = "#1f1428", "#ffffff"
-
-
-def _luminance(color: str) -> float:
-    channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-
-def text_on(color: str) -> str:
-    """Whichever of ink and white reads better on *color*."""
-    light = _luminance(color)
-    return PAPER if 1.05 / (light + 0.05) > (light + 0.05) / (_luminance(INK) + 0.05) else INK
 
 
 def wall_style(key: str) -> str:
