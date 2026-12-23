@@ -5,7 +5,6 @@ from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
-from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -18,12 +17,12 @@ from django.utils.safestring import mark_safe
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import siteconfig
+from hoardstuff import mail, siteconfig
 from hoardstuff.siteconfig import branding
 
-from . import devices, guesses, two_step
+from . import addresses, devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
-from .forms import FirstAccountForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
+from .forms import AddressForm, FirstAccountForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .leaving import LeaveForm, RemoveForm, only_admin
 from .models import User
 
@@ -49,7 +48,10 @@ class SignIn(LoginView):
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(
-            open_signup=siteconfig.enabled("open_signup"), passkeys=two_step.passkeys_work(self.request), **kwargs
+            open_signup=siteconfig.enabled("open_signup"),
+            passkeys=two_step.passkeys_work(self.request),
+            can_recover=mail.ready(),
+            **kwargs,
         )
 
 
@@ -77,7 +79,10 @@ def signup(request):
     form = NewAccountForm(request.POST or None)
     if form.is_valid():
         if guesses.may_sign_up(request):
-            login(request, form.save())
+            user = form.save()
+            login(request, user)
+            if user.new_email and mail.ready():
+                _ask(request, user)
             return redirect("home")
         form.add_error(None, "Too many new accounts came from your address. Try again in 15 minutes.")
     return render(request, "signup.html", {"form": form})
@@ -90,14 +95,94 @@ def welcome(request, uid, token):
         user = User.objects.get(pk=int(urlsafe_base64_decode(uid)), is_active=True)
     except ValueError, OverflowError, User.DoesNotExist:
         user = None
-    if user is None or not default_token_generator.check_token(user, token):
-        return render(request, "link_expired.html", status=410)
+    if user is None or not addresses.opens(user, token):
+        return render(request, "link_expired.html", {"can_recover": mail.ready()}, status=410)
     form = SetPasswordForm(user, request.POST or None)
     if form.is_valid():
+        proven = addresses.used(user, token)
         form.save()
+        if proven:
+            addresses.confirm(user, proven)
+        else:
+            addresses.tell(request, user, "Your password was changed.")
         user.devices.all().delete()
         return redirect("home" if two_step.start(request, user) else "login_check")
     return render(request, "welcome.html", {"form": form, "person": user})
+
+
+@login_not_required
+def forgot(request):
+    """Says the same whoever is asked for, and takes as long, so that nobody learns who has an account here."""
+    if not mail.ready():
+        return redirect("login")
+    form, sent = ForgotForm(request.POST or None), False
+    if form.is_valid():
+        if guesses.may_ask_for_password(request):
+            mail.later(addresses.recover, form.cleaned_data["who"], request.META.get("REMOTE_ADDR", ""))
+            sent = True
+        else:
+            form.add_error(None, "That was asked many times from your address. Try again in 15 minutes.")
+    return render(request, "forgot.html", {"form": form, "sent": sent})
+
+
+def _ask(request, user) -> None:
+    if addresses.ask(user):
+        messages.success(request, f"We sent a link to {user.new_email}. Open it to confirm that address.")
+    else:
+        messages.error(request, "That's a lot of emails. Try again in 15 minutes.")
+
+
+@confirm_first
+def account_email(request):
+    user, form = request.user, AddressForm()
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "again" and user.new_email and mail.ready():
+            _ask(request, user)
+            return redirect("account_email")
+        if action == "drop":
+            user.new_email = ""
+            user.save(update_fields=["new_email"])
+            messages.success(request, "Forgotten.")
+            return redirect("account_email")
+        if action == "remove":
+            before, user.email, user.new_email = user.email, None, ""
+            user.save(update_fields=["email", "new_email"])
+            if before:
+                addresses.tell(request, user, "Your email address was removed.", to=before)
+            messages.success(request, "Your email address is removed.")
+            return redirect("account_email")
+        form = AddressForm(request.POST)
+        if form.is_valid():
+            address = form.cleaned_data["address"]
+            if address == user.email:
+                messages.success(request, "That is your address already.")
+                return redirect("account_email")
+            user.new_email = address
+            user.save(update_fields=["new_email"])
+            if mail.ready():
+                _ask(request, user)
+            else:
+                messages.warning(request, "Kept, but it can't be confirmed until this server can send email.")
+            return redirect("account_email")
+    return render(request, "account_email.html", {"form": form, "can_send": mail.ready()})
+
+
+def email_confirm(request, token):
+    """Where the link in an email leads. It only works for whoever is signed in to the account that asked for
+    it, so nobody can have their own address confirmed for someone else's account."""
+    user = request.user
+    if not user.new_email or not addresses.CONFIRM.check_token(user, token):
+        messages.error(request, f"That link no longer works, or isn't for “{user.username}”.")
+        return redirect("account")
+    before, address = user.email, user.new_email
+    if addresses.confirm(user, address):
+        if before:
+            addresses.tell(request, user, f"Your email address was changed to {address}.", to=before)
+        messages.success(request, f"{address} is confirmed. You can sign in and get a new password with it.")
+    else:
+        messages.error(request, f"Another account here already uses {address}, so it can't be used for this one.")
+    return redirect("account")
 
 
 def _ways_in(request) -> dict:
@@ -127,6 +212,7 @@ def account(request):
             if password.is_valid():
                 update_session_auth_hash(request, password.save())
                 devices.end_others(request)
+                addresses.tell(request, request.user, "Your password was changed.")
                 messages.success(request, "Password changed. Everywhere else you were signed in is signed out.")
                 return redirect("account")
             request.user.refresh_from_db()
@@ -176,24 +262,44 @@ def _everyone():
 
 def _password_link(request, user) -> str:
     uid = urlsafe_base64_encode(str(user.pk).encode())
-    return request.build_absolute_uri(reverse("welcome", args=[uid, default_token_generator.make_token(user)]))
+    return request.build_absolute_uri(reverse("welcome", args=[uid, addresses.SHOWN.make_token(user)]))
+
+
+def _people_page(request, form=None, link_for=None):
+    return render(
+        request,
+        "people.html",
+        {
+            "form": form or PersonForm(),
+            "link": link_for and _password_link(request, link_for),
+            "person": link_for,
+            "people": _everyone(),
+            "can_send": mail.ready(),
+        },
+    )
+
+
+def _send_link(request, person):
+    """Emails someone a link to choose a password. If that fails, there is one to send in another way."""
+    try:
+        messages.success(request, f"{person} has a link to choose a password, sent to {addresses.invite(person)}.")
+    except mail.Unsent as error:
+        messages.error(request, f"No email was sent to {person}. {error}")
+        return _people_page(request, link_for=person)
+    return redirect("people")
 
 
 @admin_required
 @confirm_first(back="people")
 def people(request):
     form = PersonForm(request.POST or None)
-    link = person = None
-    if form.is_valid():
-        form.instance.set_unusable_password()
-        person = form.save()
-        link = _password_link(request, person)
-        form = PersonForm()
-    return render(
-        request,
-        "people.html",
-        {"form": form, "link": link, "person": person, "people": _everyone()},
-    )
+    if not form.is_valid():
+        return _people_page(request, form)
+    form.instance.set_unusable_password()
+    person = form.save()
+    if person.reachable_at and mail.ready():
+        return _send_link(request, person)
+    return _people_page(request, link_for=person)
 
 
 @admin_required
@@ -203,21 +309,15 @@ def person_action(request, pk):
     person = get_object_or_404(User, pk=pk)
     action = request.POST.get("action")
     if action == "link":
-        return render(
-            request,
-            "people.html",
-            {
-                "form": PersonForm(),
-                "link": _password_link(request, person),
-                "person": person,
-                "people": _everyone(),
-            },
-        )
+        return _people_page(request, link_for=person)
+    if action == "email_link" and person.is_active and person.reachable_at:
+        return _send_link(request, person)
     if person == request.user:
         messages.error(request, "You can't change your own access. Ask another person who runs this server.")
         return redirect("people")
     if action == "two_step_off":
         two_step.turn_off(person)
+        addresses.tell(request, person, "Two-step sign-in was turned off.")
         messages.success(request, f"{person} can sign in with just their password now.")
         return redirect("people")
     if action in ("admin", "member"):
@@ -369,6 +469,7 @@ def confirm(request):
 
 def _added(request, what: str):
     """Shows new recovery codes after the first way in was added, or goes back to the account page."""
+    addresses.tell(request, request.user, f"{what} added to your ways to sign in.")
     if codes := two_step.turned_on(request.user):
         return render(request, "recovery_codes.html", {"codes": "\n".join(codes), "what": what})
     messages.success(request, f"{what} added.")
@@ -409,6 +510,7 @@ def authenticator_remove(request):
     request.user.totp_secret = ""
     request.user.save(update_fields=["totp_secret"])
     two_step.tidy(request.user)
+    addresses.tell(request, request.user, "Your authenticator app was removed.")
     messages.success(request, "Authenticator app removed.")
     return redirect("account")
 
@@ -438,6 +540,7 @@ def passkey_remove(request, pk):
     passkey = get_object_or_404(request.user.passkeys, pk=pk)
     passkey.delete()
     two_step.tidy(request.user)
+    addresses.tell(request, request.user, f"Your passkey “{passkey}” was removed.")
     messages.success(request, f"“{passkey}” removed. You can delete it from your device too.")
     return redirect("account")
 

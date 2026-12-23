@@ -1,0 +1,12 @@
+{% extends "_door.html" %}
+{% block title %}Forgot your password? · {% endblock %}
+{% block door %}
+{% if sent %}<h1>Look in your email</h1>
+<p role="status">If someone here has that name or address, and confirmed an email address, a link is on its way to it. It works for an hour.</p>
+<p>Nothing after a few minutes? Look under spam, or ask whoever runs this server for a link.</p>
+<a class="btn" href="{% url 'login' %}">Sign in</a>
+{% else %}<h1>Forgot your password?</h1>
+<p>We send a link to choose a new one to the address you confirmed.</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% include "_field.html" with field=form.who %}<button class="btn go">Send the link</button></form>
+<p class="soft" style="margin-top:24px">No confirmed address? Ask whoever runs this server for a link. <a href="{% url 'login' %}">Back to signing in</a></p>{% endif %}
+{% endblock %}

@@ -2,17 +2,11 @@
 {% block title %}Server settings · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Server settings</h1><div class="row"><a class="btn" href="{% url 'backups' %}">Backups</a><a class="btn" href="{% url 'look' %}">Colours and logo</a><a class="btn" href="{% url 'https' %}">HTTPS and proxies</a></div></div>
+  <div class="head"><h1>Server settings</h1><div class="row"><a class="btn" href="{% url 'backups' %}">Backups</a><a class="btn" href="{% url 'look' %}">Colours and logo</a><a class="btn" href="{% url 'mail' %}">Email</a><a class="btn" href="{% url 'https' %}">HTTPS and proxies</a></div></div>
   {% include "_backup_worry.html" %}
   <form method="post" autocomplete="off">{% csrf_token %}
   {% for name, rows in groups %}<fieldset><legend>{{ name }}</legend>{% if name == "Looking things up" %}<p>These keys work for everyone here. People and families can also use <a href="{% url 'keys' %}">keys of their own</a>.</p>{% endif %}
-    {% for row in rows %}{% with o=row.option %}<div class="f">
-      {% if o.kind == "switch" %}<label class="tick"><input type="checkbox" name="{{ o.key }}"{% if row.on %} checked{% endif %}{% if o.pinned %} disabled{% endif %}><span>{{ o.label }}</span></label>
-      {% elif o.kind == "choice" %}<label for="{{ o.key }}">{{ o.label }}</label><select id="{{ o.key }}" name="{{ o.key }}"{% if o.pinned %} disabled{% endif %}>{% for value, name in o.choices %}<option value="{{ value }}"{% if value == row.value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-      {% else %}<label for="{{ o.key }}">{{ o.label }}</label><input id="{{ o.key }}" name="{{ o.key }}" value="{{ row.value }}"{% if o.kind == "secret" %} type="password" autocomplete="new-password" placeholder="{% if row.saved %}Saved{% if row.tail %}, ends in {{ row.tail }}{% endif %}{% else %}Not set{% endif %}"{% endif %}{% if o.pinned %} disabled{% endif %}>{% endif %}
-      <small>{{ o.help }}{% if o.link %} <a href="{{ o.link }}" rel="noreferrer">Get one</a>.{% endif %}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small>
-      {% if row.saved and not o.pinned %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="{{ o.key }}_clear"><span>Forget it</span></label>{% endif %}
-    </div>{% endwith %}{% endfor %}</fieldset>{% endfor %}
+    {% for row in rows %}{% include "_setting.html" %}{% endfor %}</fieldset>{% endfor %}
   <button class="btn go">Save</button></form>
 </div>
 {% endblock %}
