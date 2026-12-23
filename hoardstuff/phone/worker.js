@@ -41,4 +41,6 @@ addEventListener("fetch", (event) => {
   if (request.mode === "navigate") event.respondWith(page(request));
   // A changed file has another name, so one that is kept is right.
   else if (/^\/(static|site)\//.test(pathname)) event.respondWith(kept(request).then((file) => file ?? fetch(request)));
+  // What the scripts say keeps its name when it changes, so the kept one is only for when there is no server.
+  else if (pathname.startsWith("/words/")) event.respondWith(fetch(request).catch(async () => (await kept(request)) ?? Response.error()));
 });

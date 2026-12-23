@@ -28,7 +28,7 @@ log = logging.getLogger("hoardstuff.setup")
 
 # Shows that someone gave the code. In a signed cookie and not in the session, which is in the database.
 COOKIE, SALT, LASTS = "setup", "hoardstuff: setting up", 24 * 60 * 60
-SETTINGS = ("site_name", "time_zone", "hours", "currency", "currency_code")
+SETTINGS = ("site_name", "language", "time_zone", "hours", "currency", "currency_code")
 
 
 def _open(request) -> bool:
@@ -130,7 +130,7 @@ def other_database(request, kind):
             problem, has_accounts = str(error), isinstance(error, databases.HasAccounts)
     return _page(
         request, "setup_other_database.html", "setup_database", kind=kind, make=make, have=have, way=way,
-        problem=problem, has_accounts=has_accounts, password=password, back_to_choice=True,
+        problem=problem, has_accounts=has_accounts, commands=kind.commands % password,
     )  # fmt: skip
 
 
@@ -142,7 +142,7 @@ def server(request):
         return redirect("setup_account")
     saved = set(siteconfig.saved())
     # What the browser says is a better guess than what comes with HoardStuff, but not than what someone chose.
-    guess = [key for key in ("time_zone", "hours") if key not in saved and not options[key].pinned]
+    guess = [key for key in ("language", "time_zone", "hours") if key not in saved and not options[key].pinned]
     if options["time_zone"].default != "UTC":
         guess = [key for key in guess if key != "time_zone"]
     return _page(request, "setup_server.html", "setup_server", rows=option_rows(options), guess=" ".join(guess))

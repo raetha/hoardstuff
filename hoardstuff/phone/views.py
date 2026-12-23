@@ -7,9 +7,10 @@ from django.shortcuts import redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.http import urlencode
+from django.utils.translation import get_language
 from django.views.decorators.cache import never_cache
 
-from hoardstuff import siteconfig
+from hoardstuff import languages, siteconfig
 from hoardstuff.accounts import two_step
 from hoardstuff.inventory import boxes, copies, finding_views, identifiers, looks
 from hoardstuff.inventory.models import ADDS, CollectionType, Item
@@ -178,4 +179,5 @@ FILES = (
 def _files() -> list[str]:
     """What the page needs to work without the server."""
     logos = branding.look(None, siteconfig.values())["logos"] or {}
-    return [static(name) for name in FILES] + sorted({f"{address}.png" for address in logos.values()})
+    words = [reverse("words", args=[language])] if (language := get_language()) != languages.OURS else []
+    return [static(name) for name in FILES] + words + sorted({f"{address}.png" for address in logos.values()})

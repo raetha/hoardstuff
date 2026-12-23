@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import redirect, render
 
-from hoardstuff import mail, siteconfig
+from hoardstuff import languages, mail, siteconfig
 from hoardstuff.accounts import guesses
 from hoardstuff.accounts.access import admin_required
 from hoardstuff.siteconfig.views import rows, save_rows
@@ -32,7 +32,7 @@ def _test(request) -> None:
         messages.error(request, "That's a lot of tests. Try again in 15 minutes.")
         return
     try:
-        mail.send(to, "test")
+        mail.send(to, "test", languages.of(request.user))
     except mail.Unsent as error:
         messages.error(request, f"The test wasn't sent. {error}")
     else:

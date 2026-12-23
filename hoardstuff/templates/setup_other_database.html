@@ -1,4 +1,4 @@
-{% extends "_setup.html" %}{% load i18n %}
+{% extends "_setup.html" %}
 {% block step %}
 <h1>{{ kind.name }}</h1>
 <p>{% translate "Let HoardStuff make its database, or make it yourself." %} <a href="{% url 'setup_database' %}">{% translate "Choose another kind" %}</a></p>
@@ -10,11 +10,7 @@
 <button class="btn go">{% translate "Make the database" %}</button></form></section>
 <section class="ways" id="have"><h2>{% translate "Make it yourself" %}</h2>
 <p>{% translate "Run this as an administrator of the database server. The password was made up for you, and is filled in below." %}</p>
-<pre class="sql" tabindex="0">{% if kind.key == "postgres" %}CREATE ROLE hoardstuff LOGIN PASSWORD '{{ password }}';
-CREATE DATABASE hoardstuff OWNER hoardstuff
-  TEMPLATE template0 ENCODING 'UTF8';{% else %}CREATE DATABASE hoardstuff CHARACTER SET utf8mb4;
-CREATE USER 'hoardstuff'@'%' IDENTIFIED BY '{{ password }}';
-GRANT ALL PRIVILEGES ON hoardstuff.* TO 'hoardstuff'@'%';{% endif %}</pre>
+<pre class="sql" tabindex="0">{{ commands }}</pre>
 <form method="post" action="#have" data-once>{% csrf_token %}<input type="hidden" name="way" value="have">
 {% if way == "have" and problem %}<p class="errorlist" role="alert" style="margin-bottom:18px">{{ problem }}</p>{% endif %}
 {% if has_accounts %}<div class="f"><label class="tick"><input type="checkbox" name="with_accounts"><span>{% translate "Use it as it is" %}</span></label><small>{% translate "Everything in it stays, and you sign in with an account from there. If it is from an older version, it is updated: make a backup of it first." %}</small></div>{% endif %}

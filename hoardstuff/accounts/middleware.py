@@ -18,7 +18,7 @@ class FirstRunMiddleware:
     def __call__(self, request):
         if not self.ready:
             self.ready = User.objects.exists()
-        allowed = (reverse("setup"), reverse("health"), f"/{settings.STATIC_URL.strip('/')}/")
+        allowed = (reverse("setup"), reverse("health"), "/words/", f"/{settings.STATIC_URL.strip('/')}/")
         if not self.ready and not request.path.startswith(allowed):
             return redirect("setup")
         return self.get_response(request)

@@ -34,6 +34,8 @@ class User(AbstractUser):
     name = models.CharField("name", max_length=80, help_text="What other people on this server see.")
     theme = models.CharField(max_length=12, choices=Theme, default=Theme.HOARDSTUFF)
     mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
+    # Empty is the server's. languages.of says what someone sees.
+    language = models.CharField(max_length=20, blank=True, default="")
     # Empty means the server's own (clock.py).
     time_zone = models.CharField(max_length=60, blank=True, default="")
     hours = models.CharField(max_length=2, blank=True, default="")

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="{{ look.theme|default:'hoardstuff' }}" data-mode="{{ look.mode|default:'auto' }}"{% if look.style %} style="{{ look.style }}"{% endif %}>
+<html lang="{{ LANGUAGE_CODE }}"{% if LANGUAGE_BIDI %} dir="rtl"{% endif %} data-theme="{{ look.theme|default:'hoardstuff' }}" data-mode="{{ look.mode|default:'auto' }}"{% if look.style %} style="{{ look.style }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,8 @@
 {% endif %}
 <link rel="manifest" href="{% url 'manifest' %}" crossorigin="use-credentials">
 <link rel="stylesheet" href="{% static 'app.css' %}">
-<script src="{% static 'app.js' %}" defer></script>
+{% if LANGUAGE_CODE != "en" %}<script src="{% url 'words' LANGUAGE_CODE %}" defer></script>
+{% endif %}<script src="{% static 'app.js' %}" defer></script>
 <script src="{% static 'keep.js' %}" defer></script>
 {% block head %}{% endblock %}</head>
 <body{% if user.is_authenticated %} data-person="{{ user.pk }}"{% elif user %} data-nobody{% endif %}>

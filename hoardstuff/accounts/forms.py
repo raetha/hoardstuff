@@ -1,9 +1,11 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import clock, siteconfig
+from hoardstuff import clock, languages, siteconfig
 from hoardstuff.siteconfig import branding
 
 from . import addresses, guesses
@@ -103,17 +105,22 @@ class NewAccountForm(PersonForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["name", "theme", "mode", "time_zone", "hours"]
+        fields = ["name", "language", "theme", "mode", "time_zone", "hours"]
         labels = {"name": "Name"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         current = siteconfig.values()
-        choices = branding.theme_choices(current)
-        for key, own in (("time_zone", clock.by_area(clock.ZONES)), ("hours", clock.HOURS)):
+        kinds = {
+            "language": (settings.LANGUAGES, languages.default()),
+            "time_zone": (clock.by_area(clock.ZONES), current["time_zone"]),
+            "hours": (clock.HOURS, current["hours"]),
+        }
+        for key, (own, now) in kinds.items():
             option = siteconfig.OPTIONS[key]
-            same = f"Same as this server ({dict(option.choices).get(current[key], current[key])})"
+            same = _("Same as this server (%(choice)s)") % {"choice": dict(option.choices).get(now, now)}
             self.fields[key] = forms.ChoiceField(label=option.label, choices=[("", same), *own], required=False)
+        choices = branding.theme_choices(current)
         self.kept = self.instance.theme
         self.fields["theme"] = forms.ChoiceField(choices=choices)
         if choices[0][0] == branding.SITE and self.kept != User.Theme.CONTRAST:

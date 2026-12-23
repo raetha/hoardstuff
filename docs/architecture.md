@@ -259,10 +259,10 @@ The steps on a new server (`setup/`) are open until there is an account.
 
 - **The code first.** The steps can reach other machines and decide where everything is kept, so a stranger may not even see them. Whoever gave the code from the log has a signed cookie for a day. The session wouldn't do, since it is in the database that may be about to change.
 - **The database's address is a file,** `database_url` in the data folder, because it can't be in the database. The container's own `HOARDSTUFF_DATABASE_URL` goes before it. The file is private like `secret_key`.
-- **HoardStuff always starts with SQLite,** and that serves the steps. When another database is chosen, it is checked, brought up to date and given the settings so far, and only then is the file written. Then gunicorn gets a HUP and replaces its workers, which read the settings anew. Its main process never loads them, so the container doesn't stop. A process that sees that the file isn't what it uses shows a page that waits.
+- **HoardStuff always starts with SQLite,** and that serves the steps. When another database is chosen, it is checked, brought up to date and given the settings so far, and only then is the file written. Then gunicorn gets a HUP and replaces its workers, which read the settings anew. Its main process must never load them, which is why `worker.py` imports so little (a test checks that). So the container doesn't stop. A process that sees that the file isn't what it uses shows a page that waits.
 - **An administrator's password is used once** and is in no file, page or log. The user that HoardStuff makes with it can only use its own database. If anything fails halfway, what was made is taken away again; a name that is taken is refused, so nothing of anyone else's is ever changed.
 - A database with something else's tables, or from a newer version, is refused. One with HoardStuff accounts needs a tick.
-- The time zone and clock are filled in from the browser, unless someone chose them already.
+- The language, time zone and clock are filled in from the browser, unless someone chose them already.
 - `clock.py` has each person's time zone and clock, and `ClockMiddleware` puts them in place for each request. Work that happens by itself goes by the server's.
 
 ## Signing in
@@ -309,7 +309,7 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 
 A home server has little to spare, so what someone without an account can take is limited.
 
-- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `https/worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Many machines together can still fill the threads. That is a proxy's work.
+- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Many machines together can still fill the threads. That is a proxy's work.
 - `BodyLimitMiddleware` refuses more than 1 MB from someone who isn't signed in. Django puts uploads in `/tmp` before a view asks who sent them, and there that is memory. The Compose files also give `/tmp` a size.
 - A search looks for 30 words at most, since a public collection can be searched by anyone and SQLite refuses thousands of conditions.
 - Pictures are fetched only over https, on its usual port, from public addresses. The name could lead elsewhere a moment later, but then its certificate doesn't fit.
@@ -408,6 +408,10 @@ The List view shows a few fields of each type, not all of them: a table that nee
 Each theme is one block of colours in `app.css`, every one written as `light-dark(light, dark)`. `data-mode` on the page says which of the two, and without it the device does. Nothing else in the stylesheet names a colour that words stand on, so a new theme is a block there and a line in `User.Theme`, and `tests/test_themes.py` measures whether it can be read. High contrast also takes the paint from walls and spines and leaves a stripe of it.
 
 A server's own colours are three per mode, chosen by whoever runs it. `siteconfig/branding.py` works out the others and moves each until it has the contrast that WCAG asks for, since nobody checks a colour picker for that. They go in a `style` attribute, because the page policy forbids `<style>`. They replace the themes except high contrast, for people who can't read them: `theme_choices` and `look` are where that is decided. Logos are drawn again as PNG like any uploaded picture. SVG is refused, because it can hold scripts.
+
+## Languages
+
+Someone sees the language they picked, or else the server's. The browser's own preference isn't used: the server's setting would then do nothing for most people, and a household would get different pages without anyone having chosen that. English text is the key to its translations, so the pages stay readable in the code, and a missing translation is English and not a blank. Compiled files aren't kept in the repository, where they would be in the way of every merge.
 
 ## Accessibility
 

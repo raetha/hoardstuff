@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>Your account</h1></div>
-  <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_themes.html" with form=profile %}<div class="pair">{% include "_field.html" with field=profile.time_zone %}{% include "_field.html" with field=profile.hours %}</div><button class="btn go">Save</button></fieldset></form>
+  <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_field.html" with field=profile.language %}{% include "_themes.html" with form=profile %}<div class="pair">{% include "_field.html" with field=profile.time_zone %}{% include "_field.html" with field=profile.hours %}</div><button class="btn go">Save</button></fieldset></form>
   <section class="ways" id="email"><h2>Email address</h2>
     <p>{% if user.email %}<strong>{{ user.email }}</strong> can sign you in, and gets you a new password when you forget yours.{% elif user.new_email %}<strong>{{ user.new_email }}</strong> isn't confirmed yet, so it can't get you back in.{% else %}<strong>None.</strong> With one, you can get back in when you forget your password.{% endif %}</p>
     <a class="btn" href="{% url 'account_email' %}">Your email address</a></section>

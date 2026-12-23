@@ -4,7 +4,7 @@ from pathlib import Path
 import pymysql
 from django.utils.csp import CSP
 
-from hoardstuff import env
+from hoardstuff import env, languages
 
 # PyMySQL stands in for mysqlclient, which has no wheels and would need a compiler in the image.
 # Django checks the driver's version, so PyMySQL reports the one whose interface it matches.
@@ -56,6 +56,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "hoardstuff.languages.LanguageMiddleware",
     "hoardstuff.accounts.middleware.DeviceMiddleware",
     "hoardstuff.clock.ClockMiddleware",
     "hoardstuff.accounts.middleware.BodyLimitMiddleware",
@@ -77,11 +78,12 @@ TEMPLATES = [
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
+                "django.template.context_processors.i18n",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "hoardstuff.siteconfig.context",
             ],
-            "builtins": ["django.templatetags.static", "hoardstuff.clock"],
+            "builtins": ["django.templatetags.static", "django.templatetags.i18n", "hoardstuff.clock"],
         },
     }
 ]
@@ -120,7 +122,9 @@ AUTH_PASSWORD_VALIDATORS = [
     for name in ("UserAttributeSimilarityValidator", "MinimumLengthValidator", "CommonPasswordValidator")
 ]
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = languages.OURS
+LOCALE_PATHS = [PACKAGE / "locale"]
+LANGUAGES = languages.found(LOCALE_PATHS[0])
 # Until someone picks another under Server settings, or for themselves (clock.py)
 TIME_ZONE = os.environ.get("TZ") or "UTC"
 USE_TZ = True

@@ -50,12 +50,25 @@ class Kind:
     name: str
     port: int
     admin: str
+    commands: str  # what makes a database by hand
 
 
 KINDS = {
     kind.key: kind
-    for kind in (Kind("postgres", "PostgreSQL", 5432, "postgres"), Kind("mariadb", "MariaDB", 3306, "root"))
-}
+    for kind in (
+        Kind(
+            "postgres", "PostgreSQL", 5432, "postgres",
+            "CREATE ROLE hoardstuff LOGIN PASSWORD '%s';\n"  # not shown
+            "CREATE DATABASE hoardstuff OWNER hoardstuff\n  TEMPLATE template0 ENCODING 'UTF8';",
+        ),
+        Kind(
+            "mariadb", "MariaDB", 3306, "root",
+            "CREATE DATABASE hoardstuff CHARACTER SET utf8mb4;\n"  # not shown
+            "CREATE USER 'hoardstuff'@'%%' IDENTIFIED BY '%s';\n"
+            "GRANT ALL PRIVILEGES ON hoardstuff.* TO 'hoardstuff'@'%%';",
+        ),
+    )
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -118,11 +131,11 @@ def _mariadb(server: Server, admin: str, password: str, name: str, own: str):
         ) as there,
         there.cursor() as cursor,
     ):  # fmt: skip
-        cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", [name])
+        cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", [name])  # not shown
         taken = cursor.fetchone()
         if not taken:
             try:
-                cursor.execute("CREATE USER %s@'%%' IDENTIFIED BY %s", [name, own])
+                cursor.execute("CREATE USER %s@'%%' IDENTIFIED BY %s", [name, own])  # not shown
             except pymysql.err.OperationalError as error:
                 if error.args[0] != USER_EXISTS:
                     raise

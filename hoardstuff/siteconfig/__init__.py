@@ -2,7 +2,10 @@
 
 from dataclasses import dataclass
 
-from hoardstuff import clock, env
+from django.conf import settings
+from django.utils.translation import gettext_lazy as _
+
+from hoardstuff import clock, env, languages
 
 
 @dataclass(frozen=True)
@@ -35,14 +38,29 @@ OPTIONS = {
     for option in (
         Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
         Option(
+            "language",
+            _("Language"),
+            _("For everyone who hasn't picked their own, and for pages that people open without an account."),
+            languages.OURS,
+            kind="choice",
+            choices=tuple(settings.LANGUAGES),
+        ),
+        Option(
             "time_zone",
-            "Time zone",
-            "Decides which day it is. People can pick another for themselves.",
+            _("Time zone"),
+            _("Decides which day it is. People can pick another for themselves."),
             clock.DEFAULT_ZONE,
             kind="choice",
             choices=clock.ZONES,
         ),
-        Option("hours", "Clock", "People can pick the other for themselves.", "24", kind="choice", choices=clock.HOURS),
+        Option(
+            "hours",
+            _("Clock"),
+            _("People can pick the other for themselves."),
+            "24",
+            kind="choice",
+            choices=clock.HOURS,
+        ),
         Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
         Option(
             "currency_code",

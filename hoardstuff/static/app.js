@@ -1,4 +1,7 @@
 // Small helpers for pages that also work without them.
+
+// What the scripts say. The page loads the translation, if there is one, before this file.
+window.gettext ??= (words) => words;
 {
   const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -69,7 +72,7 @@
   const guess = $("[data-guess]");
   if (guess) {
     const mine = Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions();
-    const found = { time_zone: mine.timeZone, hours: mine.hour12 ? "12" : "24" };
+    const found = { language: navigator.language.split("-")[0], time_zone: mine.timeZone, hours: mine.hour12 ? "12" : "24" };
     for (const key of guess.dataset.guess.split(" ")) {
       const list = guess.elements[key];
       if ([...list.options].some((option) => option.value === found[key])) list.value = found[key];

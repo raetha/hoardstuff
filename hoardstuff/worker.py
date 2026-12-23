@@ -5,6 +5,10 @@ Plain http has to stay: a reverse proxy uses it, the health check does, and so d
 
 It also waits for the rest of a request for as long as that takes, so that a handful of connections that
 send half of one would keep everybody else out.
+
+Gunicorn's main process imports this file and lives as long as the container. Nothing here may load the settings
+there, or the workers it starts after another database was chosen (hoardstuff/setup) would still have the old
+ones. So whatever needs them is only imported once a worker runs.
 """
 
 import errno
@@ -14,8 +18,6 @@ import ssl
 import time
 
 from gunicorn.workers import gthread
-
-from . import PORT, certificate, lets_encrypt
 
 log = logging.getLogger(__name__)
 HANDSHAKE = 5  # seconds a browser gets to start https
@@ -32,6 +34,8 @@ class Connection(gthread.TConn):
         return super().wait_for_data(min(timeout, SILENT))
 
     def init(self):
+        from hoardstuff.https import PORT, certificate
+
         if not self.initialized and self.server[1] == PORT:
             try:
                 context = certificate.context()
@@ -63,6 +67,8 @@ class Worker(gthread.ThreadWorker):
         self.busy = set()
 
     def run(self):  # called once the app is loaded
+        from hoardstuff.https import lets_encrypt
+
         gthread.TConn = Connection
         lets_encrypt.look_now()
         super().run()

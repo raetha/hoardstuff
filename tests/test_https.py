@@ -279,7 +279,7 @@ def test_the_worker_encrypts_only_its_https_port():
     pytest.importorskip("gunicorn")
     from gunicorn.config import Config
 
-    from hoardstuff.https.worker import Connection
+    from hoardstuff.worker import Connection
 
     def connect(port, **client_side):
         ours, theirs = socket.socketpair()
@@ -319,7 +319,7 @@ def test_half_a_request_cannot_keep_others_waiting(monkeypatch):
     pytest.importorskip("gunicorn")
     from gunicorn.config import Config
 
-    from hoardstuff.https import worker
+    from hoardstuff import worker
 
     ours, theirs = socket.socketpair()
     connection = worker.Connection(Config(), ours, ("127.0.0.1", 1), ("0.0.0.0", 8000))

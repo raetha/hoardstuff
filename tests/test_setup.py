@@ -3,6 +3,8 @@
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 
 import psycopg
 import pymysql
@@ -74,8 +76,15 @@ def test_from_the_code_to_the_first_account(inside):
     assert "Step 1 of 3" in inside.get(reverse("setup_database")).text
     assert inside.post(reverse("setup_database"), {"kind": ""}).url == reverse("setup_server")
     page = inside.get(reverse("setup_server")).text
-    assert 'data-guess="time_zone hours"' in page and '<optgroup label="Europe">' in page
-    given = {"site_name": "Attic", "time_zone": "Asia/Tokyo", "hours": "12", "currency": "¥", "currency_code": ""}
+    assert 'data-guess="language time_zone hours"' in page and '<optgroup label="Europe">' in page
+    given = {
+        "site_name": "Attic",
+        "language": "en",
+        "time_zone": "Asia/Tokyo",
+        "hours": "12",
+        "currency": "¥",
+        "currency_code": "",
+    }
     assert inside.post(reverse("setup_server"), given).url == reverse("setup_account")
     assert siteconfig.values().items() >= given.items()
     assert "data-guess" not in inside.get(reverse("setup_server")).text
@@ -116,6 +125,19 @@ def test_no_account_is_made_while_the_database_changes(client, tmp_path):
     page = client.post(reverse("setup_account"), ACCOUNT)
     assert "Changing to the database" in page.text and 'http-equiv="refresh"' in page.text
     assert not User.objects.exists()
+
+
+def test_the_main_process_never_loads_the_settings():
+    """Or the workers it starts after the choice would still use the old database."""
+    look = "import sys, hoardstuff.worker; print([name for name in sys.modules if name == 'hoardstuff.settings'])"
+    done = subprocess.run(
+        [sys.executable, "-c", look],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "DJANGO_SETTINGS_MODULE": "hoardstuff.settings"},
+        cwd=settings.BASE_DIR,
+    )
+    assert done.stdout.strip() == "[]", done.stderr
 
 
 @pytest.mark.parametrize(

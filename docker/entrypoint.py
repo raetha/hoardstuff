@@ -129,7 +129,7 @@ def main() -> None:
          "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--keep-alive", "5", "--no-control-socket",
          # https on its own port. FrontDoorMiddleware decides which proxies to believe, so gunicorn believes none.
          # Its shortcut for sending files writes past the encryption.
-         "--bind", f"0.0.0.0:{https.PORT}", "--worker-class", "hoardstuff.https.worker.Worker",
+         "--bind", f"0.0.0.0:{https.PORT}", "--worker-class", "hoardstuff.worker.Worker",
          "--forwarded-allow-ips", "", "--no-sendfile"],
     )  # fmt: skip
 
