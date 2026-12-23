@@ -2,6 +2,7 @@
 {% block title %}Sign in · {% endblock %}
 {% block door %}
 <h1>Welcome back</h1>
-<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">Sign in</button></form>
+{% include "_notes.html" %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">Sign in</button></form>
+{% if passkeys %}{% include "_passkey.html" %}{% endif %}
 <p class="soft" style="margin-top:24px">{% if open_signup %}New here? <a href="{% url 'signup' %}">Create an account</a>.{% else %}No account, or forgot your password? Ask whoever runs this server for a link.{% endif %}</p>
 {% endblock %}

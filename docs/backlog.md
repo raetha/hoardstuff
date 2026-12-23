@@ -12,6 +12,7 @@ Known work for later, most useful first within each group.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Built-in types for video games, Lego kits, coins and stamps, with their own sources.
+- A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
@@ -21,6 +22,7 @@ Known work for later, most useful first within each group.
 
 ## For a public site
 
+- Authenticator keys encrypted with a key kept apart from the database.
 - Email: confirming addresses and resetting passwords.
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.

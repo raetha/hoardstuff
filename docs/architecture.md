@@ -44,6 +44,14 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
+## Signing in
+
+- Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
+- A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
+- Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
+- Changing how you sign in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
 ## Lookups
 
 `lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and board games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
