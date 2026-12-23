@@ -15,6 +15,7 @@ HERE_AT_NAME = 10
 HERE = 40
 AT_NAME = 100
 NEW_ACCOUNTS = 5
+FORGOTTEN = 10
 
 
 def _held():
@@ -86,3 +87,7 @@ def signed_in(request, username: str) -> None:
 
 def may_sign_up(request) -> bool:
     return count(f"sign-up:{_where(request).replace(':', '_')}") <= NEW_ACCOUNTS
+
+
+def may_ask_for_password(request) -> bool:
+    return count(f"forgot:{_where(request).replace(':', '_')}") <= FORGOTTEN or _shared(request)
