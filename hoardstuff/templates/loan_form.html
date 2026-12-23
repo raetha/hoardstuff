@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{% if loan %}Change a loan{% else %}Lend {{ item.title }}{% endif %} · {% endblock %}
+{% block title %}{% if loan %}Change a loan{% else %}Lend {{ item.called }}{% endif %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{{ item.href }}">{{ item.title }}</a></p>
+  <p><a href="{{ item.href }}">{{ item.called }}</a></p>
   <div class="head"><h1>{% if loan %}Lent to {{ loan.who }}{% else %}Lend it{% endif %}</h1></div>
   <form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
     <div class="pair">{% for field in form %}{% if field.name == "note" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}</div>

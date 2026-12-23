@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, and [email](#email) behind **Email**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how much room each person has for receipts and other files, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, and [email](#email) behind **Email**.
 
 ### Your own colours and logo
 

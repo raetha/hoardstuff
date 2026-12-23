@@ -1,6 +1,6 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo.svg" alt="HoardStuff" height="72"></picture></h1>
 
-Self-hosted shelves for everything your household collects: books, DVDs, music, comics, board games, video games, and whatever else you hoard.
+Self-hosted shelves for everything your household collects: books, DVDs, music, comics, board games, video games, LEGO sets, trading cards, coins, stamps, and whatever else you hoard.
 
 ![The home page: each collection is a painted shelf of spines](docs/images/home.png)
 

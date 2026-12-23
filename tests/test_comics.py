@@ -229,6 +229,30 @@ def test_a_comic_from_a_list_is_filled_in(people, comics, metron):
     assert (item.source, item.maker) == ("metron", "G. Willow Wilson")
 
 
+@pytest.mark.parametrize("series", ["Ms. Marvel (2014)", "Ms. Marvel", "Ms. Marvel (2016)"])
+def test_a_digital_comic_from_a_list_without_a_year(people, comics, metron, series):
+    item = Item.objects.create(
+        collection=comics,
+        title="Ms. Marvel #1",
+        series=series,
+        series_number="1",
+        data={"format": "Digital"},
+        edited=["data.format"],
+    )
+    if series != "Ms. Marvel (2014)":  # two runs with one name, and neither is surely this one
+        other = {**LISTED, "id": 72, "series": {**SERIES, "year_began": 2006}}
+        metron.answers["metron.cloud/api/issue/"] = {"count": 2, "next": None, "results": [LISTED, other]}
+    fill(item)
+    item.refresh_from_db()
+    assert item.source == ("metron" if series == "Ms. Marvel (2014)" else "")
+    assert (item.identifier, item.data["format"]) == ("", "Digital")
+
+
+def test_series_and_number_in_their_own_boxes():
+    assert read(Words(title="Saga", number="#12").as_comic)[0] == Asked("Saga", "12")
+    assert read(Words("Saga 12").as_comic)[0] == Asked("Saga", "12")
+
+
 # ---- files
 
 CLZ = """Series,Issue,Variant Description,Publisher,Release Date,Format,Core ComicID,Full Title,Grade,Grading Company,\
@@ -243,7 +267,7 @@ def test_a_list_from_clz():
     assert ClzComics().recognises(file)
     saga, marvel = ClzComics().read_file(file).records
     assert (saga.title, saga.year, saga.price, saga.location) == ("Saga #1", 2012, Decimal("40.00"), "Box 1")
-    assert saga.data["grade"] == "9.8" and saga.data["grading_number"] == "123456" and saga.signed
+    assert saga.data["grade"] == "9.8" and saga.data["certificate_number"] == "123456" and saga.signed
     assert saga.acquired_on == date(2020, 12, 25) and saga.reads[0].finished == date(2021, 1, 20)
     assert (marvel.series, marvel.data["edition"], marvel.status) == ("Ms. Marvel (2014)", "Second printing", None)
 

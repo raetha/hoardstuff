@@ -60,7 +60,7 @@ def record_of(row: dict, line: int, forms: dict) -> Record:
             published=released.isoformat() if released else row.get("Release Date", ""),
             grade=row.get("Grade", ""),
             graded_by=row.get("Grading Company", ""),
-            grading_number=row.get("Slab Certification Number", ""),
+            certificate_number=row.get("Slab Certification Number", ""),
         ),
         group=row.get("Collection Status", ""),
         copies=whole(row.get("Quantity", "")) or 1,

@@ -74,7 +74,7 @@ class Metron(Plugin):
     @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
         narrow = {"publisher_name": words.publisher, "cover_year": words.year}
-        meant = comics_in(f"{words.title} {words.text}")
+        meant = comics_in(words.as_comic)
         # Its pages have 100, so one of them holds ten of ours.
         theirs, start = divmod((page - 1) * PAGE, 100)
         for one in meant:

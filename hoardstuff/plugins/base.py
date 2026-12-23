@@ -77,6 +77,8 @@ class Plugin:
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
+    # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
+    only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
 
     def by_identifier(self, code: str, kind: str) -> list[Candidate]:
@@ -105,6 +107,12 @@ class Plugin:
 
     def editions(self, work: Candidate) -> tuple[list[Candidate], int]:
         """The editions of a work, and how many there are in all."""
+        raise NotImplementedError
+
+    def seasons(self, show: Candidate) -> dict[int, int | None]:
+        """The seasons of a series that came out, each with its year. For a candidate with show=True.
+
+        Once someone picked one of them, its number stands after an @ in the source_id that enrich and by_id get."""
         raise NotImplementedError
 
     # ---- what things are worth

@@ -128,7 +128,7 @@ class Places:
         """Gives each place `total`: how many of these things are in it or inside it."""
         for place in self.all:
             place.total = 0
-        rows = items.filter(place__in=self._known).order_by().values_list("place_id").annotate(n=Count("pk"))
+        rows = items.filter(place__in=self._known, box=None).order_by().values_list("place_id").annotate(n=Count("pk"))
         for pk, n in rows:
             for step in self._known[pk].trail:
                 step.total += n
@@ -160,5 +160,5 @@ def move(place: Place, parent: Place | None, holder) -> None:
 def take_away(place: Place) -> None:
     """Deletes a place. What was in it is then in the one around it, or nowhere."""
     place.places.update(parent=place.parent)
-    Item.objects.filter(place=place).update(place=place.parent)
+    Item.everything.filter(place=place).update(place=place.parent)
     place.delete()

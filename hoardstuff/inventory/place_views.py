@@ -4,6 +4,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -55,7 +56,7 @@ def place(request, pk):
     shelves = _shelves(request.user)
     seen = Item.objects.filter(collection__in=shelves)
     places.count(seen)
-    items = seen.filter(place__in=places.within(here)).order_by("sort_title", "pk")
+    items = seen.filter(place__in=places.within(here), box=None).order_by("sort_title", "pk")
     page = Paginator(items, PER_PAGE).get_page(request.GET.get("page"))
     for item in page:
         item.collection = shelves[item.collection_id]
@@ -98,6 +99,7 @@ def place_fill(request, pk):
     only = shelves.get(int(only)) if only.isdecimal() else None
     loose = "loose" in request.GET or "find" not in request.GET
     items = Item.objects.filter(collection__in=[only] if only else shelves).exclude(place=here).select_related("owner")
+    items = items.filter(box=None)  # what is in a box is where the box is
     if loose:
         items = items.filter(place=None)
     found = []
@@ -108,7 +110,8 @@ def place_fill(request, pk):
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
         chosen = [item.pk for item in found if "all" in request.POST or str(item.pk) in ticked]
-        Item.objects.filter(pk__in=chosen).update(place=here, changed_at=timezone.now())
+        moved = Item.objects.filter(Q(pk__in=chosen) | Q(box__in=chosen))
+        moved.update(place=here, changed_at=timezone.now())
         if chosen:
             messages.success(request, f"{len(chosen)} thing{'' if len(chosen) == 1 else 's'} put in {here.path}.")
             return redirect("place", pk)

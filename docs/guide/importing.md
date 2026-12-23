@@ -38,6 +38,9 @@ Lists that other browser extensions make can be read as a spreadsheet.
 - **A friend's copy isn't yours.** In a shared collection, a thing your list says you own is added even when someone else has it there. A book you only read is matched with theirs.
 - **Goodreads doesn't know what you own.** Its shelves say what you have read. If you filled in how many copies you own, you can add only those.
 - **What you have already** isn't added twice. It is recognised by its number at that service, its barcode or ISBN, or its title and maker. Anything that was empty is filled in, and nothing you have is replaced. You can bring in a newer file later the same way.
+- **Box sets** in a file from HoardStuff or DVD Profiler come in as boxes, with what is in them inside.
+- **Seasons** are read from titles such as "The Wire: Season 2" in a DVD Profiler file.
+- **What you sold, gave away or lost** here is left out, so an old list doesn't bring it back.
 - **What you paid** is kept as a number, without its currency.
 - **Where it is** becomes a [place](places.md). Write `Study > Shelf 2` for one place inside another. A text that is too long for a name stands whole in the note of its place.
 - **Tags and extra shelves** become [lists](lists.md) of your own, unless you untick that. A tag with the name of a list you have goes in that one, so others see it there if you shared that list.

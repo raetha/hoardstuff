@@ -75,6 +75,8 @@ KINDS = {
         },
     ),
     "boardgames": Kind(["schema:Game", "schema:Product"], {}),
+    "lego": Kind(["schema:Product"], {"maker": "schema:category", "set_number": "schema:mpn"}),
+    "cards": Kind(["schema:Product"], {"maker": "schema:category", "artist": "schema:creator"}),
     "videogames": Kind(
         ["schema:VideoGame", "schema:Product"],
         {"platform": "schema:gamePlatform", "modes": "schema:playMode", "age_rating": "schema:contentRating"},

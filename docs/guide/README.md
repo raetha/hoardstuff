@@ -15,6 +15,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, CLZ Comics, ebooks or a spreadsheet
 - [Linking accounts](linking.md): keep your books, films and comics in step with Hardcover, Trakt, Simkl and Metron
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types
+- [Removing things](removing.md): the bin, and what you sold, gave away or lost
 - [Sharing](sharing.md): families, friends, single people and public links
 - [Export](export.md): take your collections with you, in Excel, CSV, JSON, YAML or as a Goodreads list
 - [Signing in](signing-in.md): authenticator apps, passkeys, recovery codes and deleting your account

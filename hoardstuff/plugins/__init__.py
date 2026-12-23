@@ -5,6 +5,7 @@ change without raising API."""
 
 from hoardstuff.inventory.identifiers import is_isbn
 from hoardstuff.inventory.identifiers import parse as identifier
+from hoardstuff.inventory.seasons import from_shop as seasons_in
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.comics import read as comics_in
 from hoardstuff.lookup.comics import series as series_name
@@ -17,7 +18,18 @@ from .base import API, Account, Plugin, read_rows
 from .books import BOOK_STATUSES, book_format, language
 from .comics import comic_format, comic_title, number_comic
 from .files import BadFile, File, amount, day, day_form, filled, listed, plain, rating, whole, year
-from .looking import PAGE, LookupKey, Thing, Worth, joined, on_platform, on_platforms, read_json, several
+from .looking import (
+    PAGE,
+    LookupKey,
+    Thing,
+    Worth,
+    card_words,
+    joined,
+    on_platform,
+    on_platforms,
+    read_json,
+    several,
+)  # fmt: skip
 from .record import Read, Record, Result, Status
 from .signin import DeviceSignIn
 from .web import Busy, ServiceError, SignInNeeded, ask
@@ -25,8 +37,8 @@ from .web import Busy, ServiceError, SignInNeeded, ask
 __all__ = [
     "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "PAGE",
     "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing", "Words",
-    "Worth", "amount", "ask", "ask_once", "book_format", "comic_format", "comic_title", "comics_in", "day",
-    "day_form", "fetch", "filled", "identifier", "is_isbn", "joined", "language", "listed", "number_comic",
-    "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json", "read_rows", "series_name",
-    "several", "terms", "whole", "year",
+    "Worth", "amount", "ask", "ask_once", "book_format", "card_words", "comic_format", "comic_title", "comics_in",
+    "day", "day_form", "fetch", "filled", "identifier", "is_isbn", "joined", "language", "listed", "number_comic",
+    "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json", "read_rows", "seasons_in",
+    "series_name", "several", "terms", "whole", "year",
 ]  # fmt: skip

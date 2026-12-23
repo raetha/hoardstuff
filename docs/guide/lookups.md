@@ -8,6 +8,9 @@
 | Comics | Grand Comics Database: facts, no covers, 30 requests an hour | [Metron](https://metron.cloud/accounts/tokens/): covers, variants, characters and full barcodes; free, see [below](#comics) |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](https://boardgamegeek.com/applications): box art, complexity, mechanics; it approves each application |
 | Video games | Wikidata: facts, no box art | [IGDB](https://dev.twitch.tv/console/apps): box art, series, summary; free for personal use, see [below](#video-games) |
+| LEGO sets | [Rebrickable](https://rebrickable.com): picture, theme, pieces, minifigures | [Brickset](https://brickset.com/tools/webservices/requestkey): barcode, age, larger pictures; free for 100 lookups a day |
+| Card games | [Scryfall](https://scryfall.com) for Magic, [TCGdex](https://tcgdex.dev) for Pokémon, [YGOPRODeck](https://ygoprodeck.com) for Yu-Gi-Oh! | |
+| Sports cards, coins, stamps | Nothing: you fill these in yourself | |
 | Any barcode | UPCitemdb, 100 lookups a day | |
 
 What things are worth comes from other places: see [market prices](values.md#market-prices).
@@ -45,6 +48,22 @@ IGDB belongs to Twitch, so its key comes from there. It is two values, a client 
 2. Choose **Register Your Application**. Any unused name will do. For the redirect URL enter `http://localhost`, which HoardStuff doesn't use.
 3. Open the application with **Manage**, copy the **Client ID**, choose **New Secret** and copy that too.
 4. Paste both here.
+
+## LEGO sets
+
+Type the number on the box, or part of the name. A scanned barcode also works when a shop's name for it has the number in it. Rebrickable's list is fetched once a day and searched on your server, so nobody sees what you look for.
+
+## Cards
+
+A search looks in all three games at once. To narrow it, open **Search by name, game, set or number**: a set and a number are the quickest way to the very card you have. You can also type a card's number behind its name, such as **Charizard 4/102** or **LOB-005**.
+
+Magic and Yu-Gi-Oh! cards show up once, with a **Printings** button to pick the set yours is from. Foil or not is for you to say when a card was printed both ways.
+
+Cards of other games, such as Lorcana or One Piece, are filled in by hand in the same collection.
+
+## Sports cards, coins and stamps
+
+There are databases for these, but we found none whose terms let an app keep the details and show them to the people you share with. If you know of one, [tell us](https://github.com/raetha/hoardstuff/issues).
 
 ## Details stay up to date
 

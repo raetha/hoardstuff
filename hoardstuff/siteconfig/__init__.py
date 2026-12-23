@@ -50,6 +50,13 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "files_mb",
+            "Room for each person's files, in MB",
+            "For the receipts, rules and other files that people keep with their things. Pictures don't count. "
+            "With 0, nobody can add any.",
+            "1000",
+        ),
+        Option(
             "amazon_site",
             "Amazon site",
             "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
@@ -98,6 +105,15 @@ OPTIONS = {
             kind="secret",
             group="lookup",
             link="https://metron.cloud/accounts/tokens/",
+        ),
+        Option(
+            "brickset_key",
+            "Brickset key",
+            "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
+            "Without it, sets come from Rebrickable.",
+            kind="secret",
+            group="lookup",
+            link="https://brickset.com/tools/webservices/requestkey",
         ),
         Option(
             "google_books_key",

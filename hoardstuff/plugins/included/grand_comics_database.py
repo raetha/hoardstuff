@@ -47,7 +47,7 @@ class GrandComicsDatabase(Plugin):
 
     @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
-        for one in comics_in(f"{words.title} {words.text}"):
+        for one in comics_in(words.as_comic):
             asked = filled(search=one.name, year_began=one.began, page_size=50)
             known = cls._ask("series", **asked).get("results") or []
             if words.publisher:
