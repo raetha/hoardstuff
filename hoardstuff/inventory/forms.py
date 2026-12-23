@@ -5,7 +5,7 @@ from django.utils.text import slugify
 from hoardstuff.accounts.models import User
 
 from . import covers
-from .models import Collection, CollectionType, Item, Membership
+from .models import Collection, CollectionType, Item, Membership, PersonalType
 
 YEARS = {"min_value": 1, "max_value": 2999}
 
@@ -17,9 +17,10 @@ class CollectionForm(forms.ModelForm):
         labels = {"name": "Name", "type": "What's in it", "wall": "Wall colour"}
         widgets = {"wall": forms.RadioSelect}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, kinds=(), **kwargs):
+        """*kinds* are the types to offer. Any type is accepted."""
         super().__init__(*args, **kwargs)
-        self.fields["type"].empty_label = None
+        self.fields["type"].choices = [(kind.pk, kind.name) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:
             # Items hold their type's fields, so a collection keeps the type it started with.
@@ -37,7 +38,7 @@ class ShareForm(forms.Form):
 
 
 class ItemForm(forms.ModelForm):
-    """The fields every item has, plus the ones its collection's type adds."""
+    """The fields every item has, plus the ones its collection adds."""
 
     cover_file = forms.FileField(
         label="Cover picture", required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
@@ -54,14 +55,14 @@ class ItemForm(forms.ModelForm):
             "acquired_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
-    def __init__(self, *args, type: CollectionType, **kwargs):
+    def __init__(self, *args, shelf: Collection, **kwargs):
         super().__init__(*args, **kwargs)
-        self.type = type
-        self.fields["maker"].label = type.maker_label or "Made by"
+        self.specs = shelf.fields
+        self.fields["maker"].label = shelf.type.maker_label or "Made by"
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
-        for spec in type.fields:
+        for spec in self.specs:
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
             self.fields[f"data_{spec['key']}"] = field
@@ -105,9 +106,9 @@ class ItemForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        # Values of fields the type no longer has are kept, in case the field comes back.
+        # Values of fields that were removed are kept, in case the field comes back.
         data = dict(self.instance.data or {})
-        for spec in self.type.fields:
+        for spec in self.specs:
             value = cleaned.get(f"data_{spec['key']}")
             if isinstance(value, float) and value.is_integer():
                 value = int(value)
@@ -127,7 +128,9 @@ class ItemForm(forms.ModelForm):
         return super().save(commit)
 
 
-class TypeForm(forms.ModelForm):
+class FieldRows:
+    """For a form that edits a list of fields, one row each."""
+
     KINDS = [
         ("text", "Text"),
         ("number", "Number"),
@@ -135,22 +138,8 @@ class TypeForm(forms.ModelForm):
         ("date", "Date"),
         ("long", "Long text"),
     ]
-
-    class Meta:
-        model = CollectionType
-        fields = ["name", "noun", "maker_label", "shape", "lookup"]
-        labels = {
-            "name": "Name",
-            "noun": "One of them is a…",
-            "maker_label": "Who made it",
-            "shape": "On the shelf",
-            "lookup": "Look details up as",
-        }
-        help_texts = {
-            "name": "For example Lego kits.",
-            "noun": "For example kit. Used on buttons, as in “Add a kit”.",
-            "maker_label": "For example Mint, Artist or Brand. Leave empty for “Made by”.",
-        }
+    MOST = 40
+    key_prefix = ""
 
     def field_rows(self) -> list[dict]:
         """The rows to show: what was typed, or what is saved."""
@@ -170,7 +159,8 @@ class TypeForm(forms.ModelForm):
             if row["kind"] not in dict(self.KINDS):
                 raise forms.ValidationError("Unknown kind of field.")
             # A saved field keeps its key when it is renamed, and with it the values people entered.
-            key = row["key"] if row["key"] in known else slugify(label).replace("-", "_") or "field"
+            fresh = self.key_prefix + (slugify(label).replace("-", "_") or "field")
+            key = row["key"] if row["key"] in known else fresh
             base, n = key, 2
             while key in used or (row["key"] not in known and key in known):
                 key, n = f"{base}_{n}", n + 1
@@ -182,10 +172,39 @@ class TypeForm(forms.ModelForm):
                     self.add_error(None, f"Give “{label}” some choices, separated by commas.")
                 field["options"] = options
             fields.append(field)
-        if len(fields) > 40:
-            self.add_error(None, "A type can have up to 40 fields.")
+        if len(fields) > self.MOST:
+            self.add_error(None, f"You can add up to {self.MOST} fields.")
         self.instance.fields = fields
         return cleaned
+
+
+class OwnFieldsForm(FieldRows, forms.ModelForm):
+    """Fields a person adds to a type for their own collections."""
+
+    # Keys of a type's own fields never have a hyphen, so these can't meet one, or be filled by a lookup.
+    key_prefix = "my-"
+
+    class Meta:
+        model = PersonalType
+        fields = []
+
+
+class TypeForm(FieldRows, forms.ModelForm):
+    class Meta:
+        model = CollectionType
+        fields = ["name", "noun", "maker_label", "shape", "lookup"]
+        labels = {
+            "name": "Name",
+            "noun": "One of them is a…",
+            "maker_label": "Who made it",
+            "shape": "On the shelf",
+            "lookup": "Fill details in from",
+        }
+        help_texts = {
+            "name": "For example Lego kits.",
+            "noun": "For example kit. Used on buttons, as in “Add a kit”.",
+            "maker_label": "For example Mint, Artist or Brand. Leave empty for “Made by”.",
+        }
 
     def save(self, commit=True):
         if not self.instance.slug:
