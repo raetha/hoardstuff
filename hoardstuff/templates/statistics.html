@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Statistics · {% endblock %}
+{% block main %}
+<div class="wall top figures" style="--wall:#5a2348;--board:#3f1732;--on-wall:#ffffff">
+  <h1>{% if shelf %}{{ shelf.name }} in numbers{% else %}Statistics{% endif %}</h1>
+  <nav class="scopes" aria-label="What to count"><a href="?"{% if not named %} aria-current="true"{% endif %}>{% if others %}What's yours{% else %}Everything{% endif %}</a>{% if others %}<a href="?in=all"{% if named == "all" %} aria-current="true"{% endif %}>All you can see</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
+</div>
+{% if not total %}<div class="wrap"><h2>Nothing to count yet</h2><p>{% if others and not named %}Nothing here is yours. <a href="?in=all">Count all you can see</a>.{% else %}Add a few things, and this page fills itself.{% endif %}</p></div>
+{% else %}
+<div class="wall till" style="--wall:#5a2348;--board:#3f1732;--on-wall:#ffffff">
+  <dl class="tiles">
+    <div><dt>Things</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{{ copies }} copies</dd>{% endif %}</div>
+    {% if priced %}<div><dt>Paid in 12 months</dt><dd>{{ spent }}</dd><dd class="note">{% if spent_before %}{{ spent_before }} in the 12 before{% else %}since {{ year_since|date:"F Y" }}{% endif %}</dd></div>
+    <div><dt>Paid in all</dt><dd>{{ paid }}</dd><dd class="note">{% if priced != ours %}for {{ priced }} of {{ ours }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
+    {% if got %}<div><dt>Got in 12 months</dt><dd>{{ year }}</dd><dd class="note">since {{ year_since|date:"F Y" }}</dd></div>{% endif %}
+  </dl>
+  {% if dated %}<div class="head"><h2>What you paid</h2><div class="pick" role="group" aria-label="Show"><a href="?{% if named %}in={{ named }}{% endif %}"{% if not by_year %} aria-current="true"{% endif %}>12 months</a><a href="?{% if named %}in={{ named }}&amp;{% endif %}by=year"{% if by_year %} aria-current="true"{% endif %}>By year</a></div></div>
+  {% if chart %}{% include "_columns.html" with label="What you paid" counted=1 %}{% else %}<p>Nothing bought in the last 12 months.</p>{% endif %}
+  {% else %}<p>Fill in what you paid and when you got it, under <strong>Edit</strong> on a thing's page, and your spending shows here.</p>{% endif %}
+</div>
+<div class="wrap">
+  {% if others_money %}<p class="soft">Paid, shops and dates only count things that are yours, your family's or everyone's.</p>{% endif %}
+  {% if overall or got %}<div class="cards">{% if got %}<section class="card"><h3>Got each year</h3>{% include "_columns.html" with chart=got label="Got each year" counted=0 %}{% if undated %}<p class="soft">{{ undated }} thing{{ undated|pluralize }} {{ undated|pluralize:"has,have" }} no date.</p>{% endif %}</section>{% endif %}{% for chart in overall %}{% include "_bars.html" %}{% endfor %}</div>{% endif %}
+  {% for part in sections %}<section class="part">
+    <h2><a href="{{ part.href }}">{{ part.total }} {{ part.kind.noun }}{{ part.total|pluralize }}</a></h2>
+    {% if part.facts %}<ul class="facts-row">{% for fact in part.facts %}<li><small>{{ fact.label }}</small>{% if fact.item %} <a href="{{ fact.item.href }}">{{ fact.item.title }}</a>, {% endif %}{{ fact.says }}</li>{% endfor %}</ul>{% endif %}
+    {% if part.charts %}<div class="cards">{% for chart in part.charts %}{% include "_bars.html" %}{% endfor %}</div>{% endif %}
+  </section>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

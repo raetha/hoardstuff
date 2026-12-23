@@ -2,9 +2,28 @@
 {% block title %}Search · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><h1>{% if query %}{% if page.paginator.count %}{{ page.paginator.count }} for “{{ query }}”{% else %}No “{{ query }}” yet{% endif %}{% else %}Search everything{% endif %}</h1></div>
-  {% if query and not page.paginator.count %}<p>Nothing in the collections you can see has that title, maker or barcode.</p>{% endif %}
-  <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>In {{ item.collection.name }}</small></span></a>{% endfor %}</div>
+  <div class="head"><h1>{% if page.paginator.count %}{{ page.paginator.count }}{% if query %} for “{{ query }}”{% else %} thing{{ page.paginator.count|pluralize }}{% endif %}{% elif query %}No “{{ query }}” yet{% else %}Nothing here{% endif %}</h1></div>
+  {% if chips %}<ul class="narrowed" aria-label="Narrowed by">{% for text, href in chips %}<li><a href="{{ href }}" title="Take this out">{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span></a></li>{% endfor %}{% if chips|length > 1 %}<li><a class="clear" href="?">Start again</a></li>{% endif %}</ul>{% endif %}
+  <div class="sift">
+    <details class="sieve" data-sieve>
+      <summary class="btn">Narrow it down</summary>
+      <form data-autosubmit role="search" action="{% url 'search' %}">
+        {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <div class="f"><label for="words">With the words</label><input id="words" type="search" name="q" value="{{ query }}"></div>
+        <div class="f"><label for="sort">In order of</label><select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        {% if ranges %}<details class="between"{% if between %} open{% endif %}><summary>Numbers and dates</summary>
+        {% for r in ranges %}<fieldset class="span"><legend>{{ r.range.label }}{% if r.range.unit %} ({{ r.range.unit }}){% endif %}</legend><input type="{% if r.range.dates %}date{% else %}number{% endif %}"{% if not r.range.dates %} step="any" inputmode="decimal"{% endif %} name="from.{{ r.range.key }}" value="{{ r.from }}" aria-label="{{ r.range.label }}, from"{% if not r.range.dates %} placeholder="from"{% endif %}><input type="{% if r.range.dates %}date{% else %}number{% endif %}"{% if not r.range.dates %} step="any" inputmode="decimal"{% endif %} name="to.{{ r.range.key }}" value="{{ r.to }}" aria-label="{{ r.range.label }}, to"{% if not r.range.dates %} placeholder="to"{% endif %}></fieldset>{% endfor %}</details>{% endif %}
+        <button class="btn">Show</button>
+      </form>
+      {% for f in facets %}<section class="facet" data-facet="{{ f.facet.key }}" id="by-{{ f.facet.key }}"><h2>{{ f.facet.label }}</h2>
+        <ul>{% for o in f.first %}{% include "_choice.html" %}{% endfor %}</ul>
+        {% if f.rest %}<details{% if f.open %} open{% endif %}><summary>{{ f.rest|length }} more</summary><ul>{% for o in f.rest %}{% include "_choice.html" %}{% endfor %}</ul></details>{% endif %}</section>{% endfor %}
+    </details>
+    <div>
+      {% if not page.paginator.count %}<p>{% if chips %}Nothing you can see fits all of that. Take something out to see more.{% else %}Your shelves are still empty.{% endif %}</p>{% endif %}
+      <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>In {{ item.collection.name }}</small></span></a>{% endfor %}</div>
+      {% include "_pages.html" %}
+    </div>
+  </div>
 </div>
-<div>{% with kept="q="|add:query|urlencode:"=" %}{% include "_pages.html" %}{% endwith %}</div>
 {% endblock %}
