@@ -99,6 +99,39 @@ OPTIONS = {
             "requests. Sent with every lookup, so leave it empty if you'd rather not.",
             group="lookup",
         ),
+        Option(
+            "url",
+            "Address people open",
+            "With https:// in front once https works. Let's Encrypt gives a certificate for this name.",
+            group="https",
+        ),
+        Option(
+            "lets_encrypt",
+            "Get certificates from Let's Encrypt",
+            kind="switch",
+            group="https",
+        ),
+        Option(
+            "https_only",
+            "Send people who come over http to the https address",
+            "Signing in over http sends passwords in the open. The server itself can always use http://localhost.",
+            kind="switch",
+            group="https",
+        ),
+        Option(
+            "trusted_proxies",
+            "Proxies to trust",
+            "IP addresses or ranges, with spaces between them. HoardStuff believes what these say about who a "
+            "request is from. Don't include addresses that people use themselves, or they can pretend to be anyone.",
+            group="https",
+        ),
+        Option(
+            "log_requests",
+            "Write every request to the container's log",
+            "With the address it came from, the person and the page. Signing in is always written there.",
+            kind="switch",
+            group="https",
+        ),
     )
 }
 
@@ -115,7 +148,11 @@ def get(key: str) -> str:
 
 
 def enabled(key: str) -> bool:
-    return get(key).lower() in ("1", "true", "yes", "on")
+    return on(get(key))
+
+
+def on(value: str) -> bool:
+    return value.lower() in ("1", "true", "yes", "on")
 
 
 def save(key: str, value: str) -> None:

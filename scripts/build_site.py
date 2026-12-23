@@ -60,6 +60,8 @@ class Demo:
             # Otherwise the account page would list a device for every page saved.
             self.person.devices.all().delete()
             client.force_login(self.person)
+            # The name it has over https
+            client.cookies["__Host-sessionid"] = client.cookies["sessionid"].value
         return client.get(address, secure=True)
 
     @staticmethod

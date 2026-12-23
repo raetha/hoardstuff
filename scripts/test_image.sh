@@ -3,7 +3,8 @@
 #
 # Starts it the way a new user would, makes sample collections, signs in, replaces the container
 # and checks that everything is still there. It gets only the rights that the Compose examples
-# give it. postgres and mariadb also run it with Valkey.
+# give it. postgres and mariadb also run it with Valkey. sqlite also has it get a certificate from
+# Pebble, Let's Encrypt's own test server, and serve https with it.
 set -euo pipefail
 
 image=${1:?usage: test_image.sh <image> sqlite|postgres|mariadb}
@@ -15,7 +16,7 @@ rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges
     --cap-add CHOWN --cap-add DAC_READ_SEARCH --cap-add SETGID --cap-add SETUID)
 
 cleanup() {
-    docker rm -fv "$name" "$name-db" "$name-cache" > /dev/null 2>&1 || true
+    docker rm -fv "$name" "$name-db" "$name-cache" "$name-acme" > /dev/null 2>&1 || true
     docker network rm "$name" > /dev/null 2>&1 || true
     docker volume rm "$name" > /dev/null 2>&1 || true
     rm -rf "$work"
@@ -47,7 +48,8 @@ fi
 
 start() {
     docker rm -f "$name" > /dev/null 2>&1 || true
-    docker run -d --name "$name" --network "$name" -p 127.0.0.1::8000 -v "$name:/data" \
+    docker run -d --name "$name" --network "$name" --network-alias hoard.test \
+        -p 127.0.0.1::8000 -p 127.0.0.1::8443 -v "$name:/data" \
         "${rights[@]}" ${options[@]+"${options[@]}"} "$image" > /dev/null
     address="http://$(docker port "$name" 8000/tcp | head -1)"
     for _ in $(seq 90); do
@@ -85,6 +87,29 @@ done
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections were gone after a restart"
+
+if [ "$kind" = sqlite ]; then
+    chmod 755 "$work"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=acme -addext subjectAltName=DNS:acme \
+        -keyout "$work/acme.key" -out "$work/acme.pem" 2> /dev/null
+    chmod 644 "$work/acme.key"
+    echo '{"pebble": {"listenAddress": "0.0.0.0:14000", "managementListenAddress": "0.0.0.0:15000", "httpPort": 8000,
+        "tlsPort": 8443, "certificate": "/acme/acme.pem", "privateKey": "/acme/acme.key"}}' > "$work/acme.json"
+    docker run -d --name "$name-acme" --network "$name" --network-alias acme -v "$work:/acme:ro" \
+        -e PEBBLE_VA_NOSLEEP=1 "${PEBBLE_IMAGE:-ghcr.io/letsencrypt/pebble:2.10.3}" -config /acme/acme.json > /dev/null
+    options=(-v "$work/acme.pem:/acme.pem:ro" -e REQUESTS_CA_BUNDLE=/acme.pem -e HOARDSTUFF_LETS_ENCRYPT=true
+        -e HOARDSTUFF_ACME_DIRECTORY=https://acme:14000/dir -e HOARDSTUFF_URL=https://hoard.test)
+    start
+    secure=$(docker port "$name" 8443/tcp | head -1)
+    for _ in $(seq 30); do
+        if curl -fsk "https://$secure/login/" > "$work/login"; then break; fi
+        sleep 1
+    done
+    grep -F "csrfmiddlewaretoken" "$work/login" > /dev/null || { docker logs "$name-acme" 2>&1 | tail; fail "no https"; }
+    openssl s_client -connect "$secure" -servername hoard.test < /dev/null 2> /dev/null |
+        openssl x509 -noout -ext subjectAltName | grep -F hoard.test > /dev/null || fail "the certificate is for another name"
+    options=()
+fi
 
 # As `user:` in Compose, with no rights at all
 rights=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true --user 1000:1000)
