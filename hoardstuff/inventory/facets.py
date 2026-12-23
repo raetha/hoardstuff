@@ -13,7 +13,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
-from . import details
+from . import details, private
 from .models import Item, _plain
 
 EVERYONE = "everyone"
@@ -168,11 +168,13 @@ def ranges_of(shelves) -> list[Range]:
     ]  # fmt: skip
 
 
-def things(items, shelves: dict) -> list[Item]:
-    """These things, ready for facets to read. *shelves* are their collections, by number."""
+def things(items, shelves: dict, user) -> list[Item]:
+    """These things, ready for facets to read, without what this person may not know. *shelves* are their
+    collections, by number."""
     found = list(items.select_related("owner").only(*COLUMNS))
     for item in found:
         item.collection = shelves[item.collection_id]
+    private.withhold(user, *found)
     return found
 
 

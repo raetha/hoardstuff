@@ -38,6 +38,8 @@ class Record:
     owned: bool | None = None  # None when the tracker doesn't say
     copies: int = 1
     condition: str = ""  # a value of Item.Condition
+    signed: bool = False
+    signed_by: str = ""
     location: str = ""
     acquired_on: date | None = None
     store: str = ""

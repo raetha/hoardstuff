@@ -25,7 +25,7 @@ class Plugin:
     key = ""  # names it in the database, so it can never change
     name = ""
     about = ""  # one line for the person choosing it
-    kinds: tuple[str, ...] = ()  # which collections it is for: books, screen, music, boardgames, videogames
+    kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
 
     # ---- a file someone took out of the service
 

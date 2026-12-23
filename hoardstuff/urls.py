@@ -27,6 +27,7 @@ urlpatterns = [
     path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/export/", exporting.export, name="collection_export"),
     path("export/", exporting.export, name="export"),
+    path("export/mine/", exporting.export, {"mine": True}, name="export_mine"),
     path("export/file/", exporting.export_file, name="export_file"),
     path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
     path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),

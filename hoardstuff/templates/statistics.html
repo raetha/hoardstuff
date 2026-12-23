@@ -19,7 +19,7 @@
   {% else %}<p>Fill in what you paid and when you got it, under <strong>Edit</strong> on a thing's page, and your spending shows here.</p>{% endif %}
 </div>
 <div class="wrap">
-  {% if others_money %}<p class="soft">Paid, shops and dates only count things that are yours, your family's or everyone's.</p>{% endif %}
+  {% if others_money %}<p class="soft">Paid, shops and dates only count what you may see of things that are yours, your family's or everyone's.</p>{% endif %}
   {% if overall or got %}<div class="cards">{% if got %}<section class="card"><h3>Got each year</h3>{% include "_columns.html" with chart=got label="Got each year" counted=0 %}{% if undated %}<p class="soft">{{ undated }} thing{{ undated|pluralize }} {{ undated|pluralize:"has,have" }} no date.</p>{% endif %}</section>{% endif %}{% for chart in overall %}{% include "_bars.html" %}{% endfor %}</div>{% endif %}
   {% for part in sections %}<section class="part">
     <h2><a href="{{ part.href }}">{{ part.total }} {{ part.kind.noun }}{{ part.total|pluralize }}</a></h2>

@@ -170,11 +170,16 @@ class Demo:
 
     def texts(self, items) -> dict[int, str]:
         """What each thing is found by, the places this person sees included."""
+        from hoardstuff.inventory import private
         from hoardstuff.inventory.places import Places
 
         items = list(items)
         Places(self.person).tell(*items)
-        return {i.pk: f"{i.search_text}\n{i.where.path.lower()}" if i.where else i.search_text for i in items}
+        found = {}
+        for item in items:
+            known = [item.search_text, item.private_text if private.knows(item, self.person) else ""]
+            found[item.pk] = "\n".join(filter(None, [*known, item.where.path.lower() if item.where else ""]))
+        return found
 
     def finish(self, file: str) -> None:
         """Turns the app's addresses in a page into relative ones, and adds the demo's own parts."""
@@ -227,7 +232,7 @@ class Demo:
                 cards[int(pk)] = card.replace('href="/items/', 'href="../items/')
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
-        texts, items = self.texts(seen), facets.things(seen, shelves)
+        texts, items = self.texts(seen), facets.things(seen, shelves, self.person)
         ways, ranges = facets.facets_of(shelves.values(), Places(self.person)), facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
         found = [

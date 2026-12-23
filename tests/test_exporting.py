@@ -26,6 +26,7 @@ LEFT_OUT = {
     "series_key": "worked out from the series",
     "series_place": "worked out from the number in the series",
     "search_text": "worked out from the rest",
+    "private_text": "worked out from the rest",
     "work_key": "worked out from the title and maker, or what same_as says",
 }
 ELSEWHERE = {
@@ -297,3 +298,125 @@ def test_no_export_on_a_public_page(book, shelf, client):
     shelf.public_token = "public"
     shelf.save()
     assert "export" not in client.get(reverse("public", args=["public"])).text.lower()
+
+
+# ---- what isn't for everyone
+
+
+def _shared(shelf, people, role="viewer"):
+    shelf.memberships.create(user=people["sam"], role=role)
+
+
+@pytest.mark.parametrize("kind", ["json", "yaml", "csv", "xlsx", "goodreads"])
+def test_others_get_only_the_basics(full, shelf, people, get, kind):
+    PersonalType.objects.update(fields=[{"key": "my-lent", "label": "Lent to", "kind": "text", "private": True}])
+    _shared(shelf, people, "member")
+    content = get(people["sam"], shelf, kind=kind).content
+    if kind == "xlsx":
+        with zipfile.ZipFile(io.BytesIO(content)) as whole:
+            content = b"".join(whole.read(name) for name in whole.namelist())
+    assert b"The Hobbit" in content
+    for secret in (b"Blackwell", b"12.5", b"2024-05-01", b"Second, line", b">45413<"):
+        assert secret not in content, secret
+    if kind == "json":
+        [found] = json.loads(content)["collections"]
+        assert found["items"][0]["details"]["pages"] == 310 and "my-lent" not in found["items"][0]["details"]
+        assert set(found["left_out"]) == {"acquired_on", "store", "price", "notes", "details.my-lent"}
+    if kind == "csv":
+        assert "Paid" not in rows(content)[0] and "Lent to" not in rows(content)[0]
+
+
+def test_a_manager_and_the_things_owner_get_all_of_it(full, shelf, people, get):
+    _shared(shelf, people, "manager")
+    assert json.loads(get(people["sam"], shelf).content)["collections"][0]["items"][0]["price"] == 12.5
+    shelf.memberships.update(role="member")
+    shelf.items.create(title="Sam's own", owner=people["sam"], price=3, store="Attic sale", notes="Mine")
+    [found] = json.loads(get(people["sam"], shelf).content)["collections"]
+    own, other = sorted(found["items"], key=lambda thing: thing["title"])
+    assert own["price"] == 3 and own["notes"] == "Mine" and "price" not in other
+
+
+def test_only_my_own_things(full, shelf, people, get, client):
+    _shared(shelf, people, "member")
+    shelf.items.create(title="Sam's own", owner=people["sam"], price=3)
+    joint = Collection.objects.create(owner=people["sam"], name="Ours", type=shelf.type, joint=True)
+    joint.items.create(title="Everyone's")
+    joint.items.create(title="Sam's too", owner=people["sam"])
+    [first, second] = json.loads(get(people["sam"], shelf, joint, mine=1).content)["collections"]
+    assert [t["title"] for shelf in (first, second) for t in shelf["items"]] in (
+        ["Sam's own", "Sam's too"], ["Sam's too", "Sam's own"],
+    )  # fmt: skip
+    assert "left_out" not in first and "left_out" not in second
+    page = client.get(reverse("export_mine")).text
+    assert "1 yours" in page and shelf.name.replace("'", "&#x27;") in page
+    # Robin has nothing in there of their own but the book.
+    [found] = json.loads(get(people["robin"], shelf, mine=1).content)["collections"]
+    assert [thing["title"] for thing in found["items"]] == ["The Hobbit"]
+
+
+def test_nothing_of_mine(full, shelf, people, get):
+    _shared(shelf, people)
+    assert get(people["sam"], shelf, mine=1)["Location"] == reverse("export_mine")
+
+
+# ---- formats that others know
+
+
+def test_a_program_that_knows_schema_org_understands_it(full, shelf, people, get):
+    from pyld import jsonld
+
+    expanded = jsonld.expand(json.loads(get(people["robin"], shelf).content))
+    schema = "https://schema.org/"
+    [shelf_found] = expanded[0][f"{schema}hasPart"]
+    [thing] = shelf_found[f"{schema}hasPart"]
+    assert thing["@type"] == [f"{schema}Book", f"{schema}Product"]
+    said = {name: thing[schema + name][0].get("@value") for name in ("name", "author", "isbn", "numberOfPages")}
+    assert said == {
+        "name": "The Hobbit", "author": "J. R. R. Tolkien", "isbn": full.identifier, "numberOfPages": 310,
+    }  # fmt: skip
+    # What someone added themselves keeps its name.
+    assert any(name.endswith("#my-lent") for name in thing)
+
+
+def test_goodreads_list(full, shelf, people, get):
+    full.personal.create(
+        user=people["robin"], status="read", rating=4, review="Good", times=1, reads=[{"finished": "2026-02-03"}]
+    )
+    [record] = importing.read(get(people["robin"], shelf, kind="goodreads").content, "books").records
+    assert (record.title, record.series, record.series_number) == ("The Hobbit", "Middle-earth", "1")
+    assert (record.maker, record.year, record.identifier) == (full.maker, 1938, full.identifier)
+    assert (record.status, record.rating, record.review) == ("read", 4, "Good")
+    assert record.reads[0].finished == date(2026, 2, 3) and record.copies == 2
+    assert record.notes == full.notes
+
+
+def test_goodreads_is_only_for_books(people, get):
+    films = Collection.objects.create(owner=people["sam"], name="Films", type=CollectionType.objects.get(slug="dvds"))
+    films.items.create(title="Alien")
+    assert get(people["sam"], films, kind="goodreads").status_code == 302
+
+
+def test_json_is_read_back_in(full, shelf, people, picture, get, client):
+    covers.choose(full, covers.add(full, covers.read(picture()), by=people["robin"]))
+    full.save()
+    full.personal.create(user=people["robin"], status="reading", pages_read=20)
+    for more in ({}, {"pictures": 1}):
+        [record] = importing.read(get(people["robin"], shelf, **more).getvalue(), "books").records
+        assert (record.title, record.maker, record.year) == ("The Hobbit", full.maker, 1938)
+        assert (record.price, record.store, record.notes) == (Decimal("12.5"), full.store, full.notes)
+        assert record.acquired_on == full.acquired_on and record.location == "Study > Shelf 2"
+        assert (record.signed_by, record.condition, record.group) == ("The author", "fine", shelf.name)
+        assert record.data["pages"] == 310 and record.status == "reading" and record.pages_read == 20
+        assert bool(record.cover) == bool(more)
+    target = Collection.objects.create(owner=people["robin"], name="New", type=shelf.type)
+    from hoardstuff.importing.saving import bring_in
+
+    [added] = bring_in(target, [("hoardstuff", record)], by=people["robin"]).added
+    added = Item.objects.get(pk=added.pk)
+    assert added.signed and added.signed_by == "The author" and added.cover and added.price == Decimal("12.50")
+
+
+def test_an_export_from_a_newer_server(full, shelf, people, get):
+    content = get(people["robin"], shelf).content.replace(b'"format_version": 1', b'"format_version": 99')
+    with pytest.raises(importing.BadFile, match="newer"):
+        importing.read(content, "books")

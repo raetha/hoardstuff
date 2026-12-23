@@ -31,7 +31,7 @@ def test_included_plugins(tmp_path):
     found = find(tmp_path / "missing")
     assert found.problems == {}
     reading = {key for key, plugin in found.plugins.items() if plugin.reads_files}
-    assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub"}
+    assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub", "hoardstuff"}
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {"hardcover", "trakt"}
     for plugin in found.plugins.values():
         assert plugin.about and plugin.kinds

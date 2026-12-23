@@ -1,5 +1,8 @@
 """What an export holds: all that one person can see of some collections, and nothing else.
 
+What someone paid, their notes and the like are only for its owner and the collection's managers: see
+inventory/private.py. Someone can also take only their own things, from every collection they are in.
+
 Places come from Places, for whoever asks. History and what a source says are for those who may change the
 thing, as on its page."""
 
@@ -12,9 +15,11 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
-from hoardstuff.inventory import covers, details, places
+from hoardstuff.inventory import covers, details, places, private
 from hoardstuff.inventory.models import Collection
 from hoardstuff.tracking.models import Personal
+
+from . import linked
 
 FORMAT = 1  # raise it when something in the file changes its name or meaning
 
@@ -44,22 +49,24 @@ def _person(user) -> str:
 class Export:
     """The *document* to write, and the *files* that go beside it, by name: where each picture is stored."""
 
-    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False):
-        self.user, self.shelves, self.pictures = user, shelves, pictures
+    def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, mine: bool = False):
+        self.user, self.shelves, self.pictures, self.mine = user, shelves, pictures, mine
         self.places = places.Places(user)
         self.files: dict[str, str] = {}
         self.document = {
+            "@context": linked.CONTEXT,
             "format": "hoardstuff-export",
             "format_version": FORMAT,
             "made_by": f"HoardStuff {BUILD}",
             "made_at": _plain(timezone.now()),
             "currency": siteconfig.get("currency"),
-            "collections": [self._collection(shelf) for shelf in shelves],
+            "collections": [found for shelf in shelves if (found := self._collection(shelf))["items"] or not mine],
         }
 
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
-        items = shelf.items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
+        items = shelf.items.filter(private.belonging_to(self.user)) if self.mine else shelf.items
+        items = items.select_related("owner", "added_by").prefetch_related("pictures__added_by", "changes__by")
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
         )
@@ -67,30 +74,41 @@ class Export:
         for item in items:
             item.collection = shelf
         self.places.tell(*items)
+        private.withhold(self.user, *items)
+        withheld = [item for item in items if item.withheld]
+        if items and len(withheld) == len(items):
+            self.fields = [field for field in self.fields if not field.private]
+        left_out = [_name(field.path) for field in details.fields_of(shelf) if field.private] if withheld else []
+        kind = linked.kind_of(shelf.type.lookup)
         mine = shelf.owner_id == self.user.pk
         shares = [
             {"with": str(share.group or share.user), "kind": "group" if share.group else "person", "role": share.role}
             for share in shelf.memberships.all()
         ]
         return {
+            "@context": kind.context,
+            "@type": "schema:Collection",
             "name": shelf.name,
             "type": _filled(
-                key=shelf.type.slug, name=shelf.type.name, noun=shelf.type.noun, maker=shelf.type.maker_label
+                key=shelf.type.slug, name=shelf.type.name, noun=shelf.type.noun, maker=shelf.type.maker_label,
+                lookup=shelf.type.lookup,
             ),
             "owner": str(shelf.owner),
             "belongs_to_everyone": shelf.joint,
             "wall": shelf.wall,
             "made_at": _plain(shelf.created_at),
             **({"shared": shares} if mine and shares else {}),
+            **_filled(left_out=left_out),
             "fields": [
                 {
                     "name": _name(field.path), "label": field.label, "kind": field.kind,
                     **_filled(options=list(field.options), unit=field.unit),
                     **({"added_by_owner": True} if field.part == "own" else {}),
+                    **({"private": True} if field.private else {}),
                 }
                 for field in [*self.fields, details.PLACE]
             ],
-            "items": [self._item(item) for item in items],
+            "items": [{"@type": kind.types, **self._item(item)} for item in items],
         }  # fmt: skip
 
     def _item(self, item) -> dict:

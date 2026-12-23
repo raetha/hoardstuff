@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, covers, details, identifiers, looks
+from . import collecting, covers, details, identifiers, looks, private
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -96,10 +96,13 @@ def _offered(user) -> list[CollectionType]:
     return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
 
 
-def _matching(items, query: str, places: Places):
-    """The things with every word of the query in them, or in the name of a place that this person may see."""
+def _matching(items, query: str, places: Places, shelves):
+    """The things in these collections with every word of the query in them, as far as this person may know, or in
+    the name of a place that they may see."""
+    known = private.known_to(places.user, shelves) if query else Q()
     for word in query.lower().split():
-        items = items.filter(Q(search_text__contains=word) | places.called(word))
+        found = Q(search_text__contains=word) | known & Q(private_text__contains=word)
+        items = items.filter(found | places.called(word))
     return items
 
 
@@ -130,7 +133,8 @@ def _collection_page(request, shelf):
     where = request.GET.get("where", "")
 
     places = None if shelf.public else Places(request.user)
-    items = _seen_in_public(shelf.items.all(), query) if shelf.public else _matching(shelf.items.all(), query, places)
+    items = shelf.items.all()
+    items = _seen_in_public(items, query) if shelf.public else _matching(items, query, places, [shelf])
     used = places.used_by(shelf.items) if places else []
     if used and where == "none":
         items = items.filter(places.without())
@@ -512,6 +516,7 @@ def item(request, pk):
         other.collection = thing.collection
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
+    private.withhold(request.user, thing)
     from hoardstuff.tracking import views as tracking
 
     from .finding_views import linked

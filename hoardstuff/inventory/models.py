@@ -49,7 +49,7 @@ class CollectionType(models.Model):
     shape = models.CharField(max_length=10, choices=Shape, default=Shape.BOX)
     lookup = models.CharField(max_length=12, choices=Lookup, default=Lookup.NONE)
     signable = models.BooleanField("people collect signed ones", default=False)
-    # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, filter?}]
+    # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, private?, filter?}]
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
@@ -126,7 +126,7 @@ class Collection(models.Model):
     def fields(self) -> list[dict]:
         """The type's fields, then the ones the owner added for their own collections."""
         if self.public:
-            return self.type.fields
+            return [field for field in self.type.fields if not field.get("private")]
         extra = PersonalType.objects.filter(user=self.owner_id, type=self.type_id).first()
         return [*self.type.fields, *(extra.fields if extra else [])]
 
@@ -294,10 +294,13 @@ class Item(models.Model):
     series_place = models.FloatField(null=True, editable=False)
     # The same for every edition and format of one work. Compared within a type only. Empty when it can't be told.
     work_key = models.CharField(max_length=200, editable=False, blank=True)
-    search_text = models.TextField(editable=False)  # never the place, since not everyone may find it by that
+    search_text = models.TextField(editable=False)  # only what everyone who sees it may find it by, so not its place
+    private_text = models.TextField(editable=False, default="")  # what only some may find it by: see private.py
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
     where = None
+    # Set by private.withhold() on one that lacks what the person looking may not know.
+    withheld = False
 
     class Meta:
         ordering = ["sort_title", "pk"]
@@ -315,6 +318,8 @@ class Item(models.Model):
     def save(self, *args, **kwargs):
         from . import details
 
+        if self.withheld:
+            raise ValueError("saving this would lose what was withheld from it")
         self.identifier = identifiers.tidy(self.identifier)
         self.signed = self.signed or bool(self.signed_by)
         self.sort_title = _without_article(self.title)[:300]
@@ -324,13 +329,22 @@ class Item(models.Model):
         self.work_key = self.same_as or guess
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
-        parts = [
-            self.title, self.maker, self.year, self.identifier, self.series, self.store, self.signed_by,
-            self.notes, *self.data.values(),
-        ]  # fmt: skip
-        parts = [" ".join(p) if isinstance(p, list) else str(p) for p in parts if p not in (None, "")]
-        self.search_text = "\n".join(parts).lower()
+        self.file()
         super().save(*args, **kwargs)
+
+    def file(self) -> None:
+        """Works out what search finds it by. Values of fields that its collection doesn't have aren't shown, so
+        it isn't found by those."""
+        told, private = [], [self.store, self.notes]
+        for field in self.collection.fields:
+            (private if field.get("private") else told).append(self.data.get(field["key"]))
+        told += [
+            self.title, self.maker, self.year, self.identifier, self.series, self.signed_by,
+        ]  # fmt: skip
+        self.search_text, self.private_text = (
+            "\n".join(" ".join(p) if isinstance(p, list) else str(p) for p in parts if p not in (None, "")).lower()
+            for parts in (told, private)
+        )
 
     @property
     def belongs_to(self):
