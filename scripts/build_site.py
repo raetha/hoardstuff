@@ -136,7 +136,7 @@ class Demo:
 
     def extras(self, address: str, page: str) -> str:
         """The page, with what demo.js needs to filter it, and its own address for finish()."""
-        found = re.search(r'<form data-autosubmit role="search">.*?</form>', page, re.DOTALL)
+        found = re.search(r'<form data-autosubmit role="search" aria-label="This \w+">.*?</form>', page, re.DOTALL)
         data = self.filters(urlsplit(address).path, found[0]) if found else None
         # "<" is written so that nothing in the data can end the script element.
         block = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c") if data else ""

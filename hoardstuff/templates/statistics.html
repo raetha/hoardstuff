@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Statistics · {% endblock %}
 {% block main %}
-<div class="wall top figures" style="--wall:#5a2348;--board:#3f1732;--on-wall:#ffffff">
+<div class="wall top figures showy">
   <h1>{% if shelf %}{{ shelf.name }} in numbers{% else %}Statistics{% endif %}</h1>
   <nav class="scopes" aria-label="What to count"><a href="?"{% if not named %} aria-current="true"{% endif %}>{% if others %}What's yours{% else %}Everything{% endif %}</a>{% if others %}<a href="?in=all"{% if named == "all" %} aria-current="true"{% endif %}>All you can see</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
 </div>
 {% if not total %}<div class="wrap"><h2>Nothing to count yet</h2><p>{% if others and not named %}Nothing here is yours. <a href="?in=all">Count all you can see</a>.{% else %}Add a few things, and this page fills itself.{% endif %}</p></div>
 {% else %}
-<div class="wall till" style="--wall:#5a2348;--board:#3f1732;--on-wall:#ffffff">
+<div class="wall till showy">
   <dl class="tiles">
     <div><dt>Things</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{{ copies }} copies</dd>{% endif %}</div>
     {% if priced %}<div><dt>Paid in 12 months</dt><dd>{{ spent }}</dd><dd class="note">{% if spent_before %}{{ spent_before }} in the 12 before{% else %}since {{ year_since|date:"F Y" }}{% endif %}</dd></div>

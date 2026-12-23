@@ -18,6 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
+from hoardstuff.siteconfig import branding
 
 from . import devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
@@ -136,7 +137,16 @@ def account(request):
             request.user.refresh_from_db()
     # Django puts the cursor here, which would scroll past everything above it.
     password.fields["old_password"].widget.attrs.pop("autofocus", None)
-    return render(request, "account.html", {"profile": profile, "password": password, **_ways_in(request)})
+    return render(
+        request,
+        "account.html",
+        {
+            "profile": profile,
+            "password": password,
+            "site_style": branding.style(siteconfig.values()),
+            **_ways_in(request),
+        },
+    )
 
 
 @never_cache

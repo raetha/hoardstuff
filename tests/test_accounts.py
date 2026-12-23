@@ -170,8 +170,8 @@ def test_signup_is_closed_until_the_setting_opens_it(client, people):
 
 def test_changing_name_colours_and_password(client, people):
     client.force_login(people["robin"])
-    client.post(reverse("account"), {"name": "Rob", "theme": "dark"})
-    assert 'data-theme="dark"' in client.get("/").text
+    client.post(reverse("account"), {"name": "Rob", "theme": "library", "mode": "dark"})
+    assert 'data-mode="dark"' in client.get("/").text
     new = {"old_password": "a-long-secret", "new_password1": "another-long-one", "new_password2": "another-long-one"}
     client.post(reverse("account"), {"form": "password", **new})
     people["robin"].refresh_from_db()

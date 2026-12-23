@@ -8,7 +8,10 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 
 ### Added
 
-- **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers, and a table with the details that matter for each type, are one click away, in light and dark.
+- **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers, and a table with the details that matter for each type, are one click away.
+- **Themes:** pick HoardStuff, Library, Harbour or High contrast under your account. Each has a light and a dark version, and changes with your device unless you choose one.
+- **For every eye and hand:** everything works with the keyboard, words stand out enough to read in every theme, and screen readers get names for what is only a picture. Stronger contrast set on your device is followed.
+- **Your own look:** whoever runs the server can give it its own colours and logo, for light and for dark pages.
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital), board games and video games, plus types you make yourself, filled in by hand with the fields you choose, and with the columns you choose in the table. You can add your own fields to the built-in types too.
 - **Only what you collect:** turn types on or off for yourself, or on for your whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, IGDB, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.

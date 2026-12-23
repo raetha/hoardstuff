@@ -33,7 +33,7 @@
       <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select>{% endif %}
       {% if places %}<label for="where">{% if owners %}and go in{% else %}These go in{% endif %}</label>
       <select id="where" name="where" style="width:auto"><option value="">no place yet</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
-      <noscript><button class="btn">Set</button></noscript>
+      <button class="btn" data-go>Set</button>
     </form>{% endif %}
     <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>Add it straight away when the barcode is a sure match. Good for scanning a whole stack.</span></label></p>
   </div>

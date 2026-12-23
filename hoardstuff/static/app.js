@@ -9,13 +9,30 @@
     }
   });
 
+  document.addEventListener("keydown", (event) => {
+    const menu = event.key === "Escape" && event.target.closest("details.menu[open]");
+    if (!menu) return;
+    menu.open = false;
+    $("summary", menu).focus();
+  });
+
   // The ways to narrow a search are folded away only where there is no room beside the results.
   const sieve = $("[data-sieve]");
   if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;
 
-  // Filters apply as soon as they are changed.
-  for (const select of document.querySelectorAll("[data-autosubmit] select")) {
-    select.addEventListener("change", () => select.form.requestSubmit());
+  // Filters apply as soon as they are changed. Not with the keyboard, where every press of an arrow is a
+  // change: then the form's button appears.
+  for (const form of document.querySelectorAll("[data-autosubmit]")) {
+    const button = $("[data-go]", form);
+    if (button) button.hidden = true;
+    let typed = false;
+    form.addEventListener("keydown", () => (typed = true));
+    form.addEventListener("pointerdown", () => (typed = false));
+    form.addEventListener("change", (event) => {
+      if (!event.target.matches("select")) return;
+      if (!typed) form.requestSubmit(button);
+      else if (button) button.hidden = false;
+    });
   }
 
   for (const button of document.querySelectorAll("[data-copy]")) {

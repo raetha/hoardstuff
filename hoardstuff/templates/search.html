@@ -7,7 +7,7 @@
   <div class="sift">
     <details class="sieve" data-sieve>
       <summary class="btn">Narrow it down</summary>
-      <form data-autosubmit role="search" action="{% url 'search' %}">
+      <form data-autosubmit role="search" aria-label="Narrow it down" action="{% url 'search' %}">
         {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
         <div class="f"><label for="words">With the words</label><input id="words" type="search" name="q" value="{{ query }}"></div>
         <div class="f"><label for="sort">In order of</label><select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>

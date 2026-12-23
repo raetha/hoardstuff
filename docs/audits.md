@@ -11,9 +11,16 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
 4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size.
 5. **Interface:** every page at 390 and 1280 pixels, light and dark, with the longest titles.
+    - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility").
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code.
+
+## 2026-12-23, accessibility
+
+At the owner's request, since the review below had no such step. axe-core 4.14.1 on 50 pages, by role of whoever runs the server, at 320, 390 and 1280 pixels, light and dark, and then by keyboard and in a simulated Windows contrast theme. No screen reader was used.
+
+Contrast, labels and headings were already right on every page. Fixed: changing a filter with the arrow keys loaded a new page at each press; there was no way to skip the menu; Escape didn't close it; two search areas and a table column had no name; the chosen view was only told apart by a pale colour; words on some cover colours could fall just short (4.2 instead of 4.5); Windows contrast themes hid spines, bars and wall colours. Known and left: columns in charts, which have a table beside them.
 
 ## 2026-12-23, everything built so far, before 0.1.0
 

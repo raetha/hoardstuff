@@ -17,7 +17,7 @@
 </div>
 {% if total %}
 <div class="wall tools" style="{{ wall_style }}">
-  <form data-autosubmit role="search">
+  <form data-autosubmit role="search" aria-label="This collection">
     {% if shelf.public %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
     <label class="hide" for="q">Search this collection</label>
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="Search {{ shelf.name }}">
@@ -29,7 +29,7 @@
     <select id="where" name="where"><option value="">Where: any</option>{% for place in used %}<option value="{{ place.pk }}"{% if where == place.pk|stringformat:"s" %} selected{% endif %}>{{ place.path }}</option>{% endfor %}<option value="none"{% if where == "none" %} selected{% endif %}>No place yet</option></select>{% endif %}
     <label class="hide" for="sort">Sort by</label>
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>By {{ label|lower }}</option>{% endfor %}</select>
-    <noscript><button class="btn">Show</button></noscript>
+    <button class="btn" data-go>Show</button>
   </form>
   {% if not shelf.public %}<a class="btn" href="{% url 'search' %}?in={{ shelf.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">More filters</a>{% endif %}
   <div class="pick" role="group" aria-label="View">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>

@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>Your account</h1></div>
-  <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% for field in profile %}{% include "_field.html" %}{% endfor %}<button class="btn go">Save</button></fieldset></form>
+  <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_themes.html" with form=profile %}<button class="btn go">Save</button></fieldset></form>
   <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
     <button class="btn">Change password</button></fieldset></form>

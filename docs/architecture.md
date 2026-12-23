@@ -232,9 +232,22 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 ## Look
 
-Controls are plain and the same everywhere: ink, white, and lime for the one main action. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.
+Controls are plain and the same everywhere: ink, paper, and one strong colour for the main action, which is lime in HoardStuff's own theme. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.
 
 The List view shows a few fields of each type, not all of them: a table that needs scrolling sideways is no quicker than opening things. The type names them with `column` on the field, and `inventory/columns.py` reads them, for collections and for lists of one type. A list with several types shows only what every thing has. Sorting stays with title, maker, year and newest, since values inside JSON have no index.
+
+Each theme is one block of colours in `app.css`, every one written as `light-dark(light, dark)`. `data-mode` on the page says which of the two, and without it the device does. Nothing else in the stylesheet names a colour that words stand on, so a new theme is a block there and a line in `User.Theme`, and `tests/test_themes.py` measures whether it can be read. High contrast also takes the paint from walls and spines and leaves a stripe of it.
+
+A server's own colours are three per mode, chosen by whoever runs it. `siteconfig/branding.py` works out the others and moves each until it has the contrast that WCAG asks for, since nobody checks a colour picker for that. They go in a `style` attribute, because the page policy forbids `<style>`. They replace the themes except high contrast, for people who can't read them: `theme_choices` and `look` are where that is decided. Logos are drawn again as PNG like any uploaded picture. SVG is refused, because it can hold scripts.
+
+## Accessibility
+
+The aim is WCAG 2.2, level AA. What needs keeping in mind:
+
+- Filters apply by themselves with a mouse or finger, but not with the keyboard, where each press of an arrow is a change. The form's button (`data-go`) shows then.
+- The focus ring is a light and a dark line, so one shows on every wall.
+- A spine's or cover's colour comes from its picture, so `colors.text_on` picks the words' colour, and falls back to black when neither ink nor white is strong enough.
+- Columns in a chart with many years are narrower than a finger. The table under it has the same links.
 
 ## Towards hoardstuff.com
 

@@ -4,6 +4,17 @@
 
 Whoever runs the server finds these under **Settings**, in the menu under their initial, with [certificates and proxies](https.md) behind the **HTTPS and proxies** button there: the server's name, the currency symbol, whether anyone can make an account, whether people may make public links, how often details are checked again, and the [keys for lookups](lookups.md).
 
+### Your own colours and logo
+
+**Settings → Colours and logo** makes HoardStuff look like yours.
+
+- **Colours:** turn on **Give everyone the colours below**, and pick the top bar, the buttons and the background, once for light and once for dark pages. HoardStuff works out the colours of words and lines from them, so that they can always be read, and refuses a background that is too dark for the light version or too light for the dark one. People can't pick a [theme](themes.md) while this is on. They still choose between light and dark, and can switch to high contrast, which keeps your logo.
+- **Logo:** upload one for light pages, one for dark pages, or both. PNG, WebP and JPEG work, up to 5 MB, and a square one with a see-through background looks best. It is also the icon in the browser's tab and on a phone's home screen. A logo by itself leaves people their themes.
+
+With either of them, the bottom of each page says “Powered by HoardStuff”. The name at the top is **Name of this server**, under Settings.
+
+### People
+
 Accounts are under **People → Accounts on this server**.
 
 ## In the container
@@ -27,7 +38,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 ## Fix a browser setting in the container
 
-Everything on the Settings page has a variable too. One that is set there can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
+Everything on the Settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
 
 ## Keep secrets in files
 

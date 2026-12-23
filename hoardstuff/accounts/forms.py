@@ -3,6 +3,9 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
 
+from hoardstuff import siteconfig
+from hoardstuff.siteconfig import branding
+
 from . import access, guesses
 from .models import User
 
@@ -77,5 +80,20 @@ class FirstAccountForm(NewAccountForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["name", "theme"]
-        labels = {"name": "Name", "theme": "Colours"}
+        fields = ["name", "theme", "mode"]
+        labels = {"name": "Name"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        choices = branding.theme_choices(siteconfig.values())
+        self.kept = self.instance.theme
+        self.fields["theme"] = forms.ChoiceField(choices=choices)
+        if choices[0][0] == branding.SITE and self.kept != User.Theme.CONTRAST:
+            self.initial["theme"] = branding.SITE
+
+    def clean_theme(self):
+        """The server's own colours aren't a theme to save: the one someone had is there again without them."""
+        theme = self.cleaned_data["theme"]
+        if theme != branding.SITE:
+            return theme
+        return User.Theme.HOARDSTUFF if self.kept == User.Theme.CONTRAST else self.kept
