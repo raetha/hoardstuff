@@ -13,7 +13,7 @@ from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType, Place
-from hoardstuff.tracking.models import Link, OutsideId, Personal
+from hoardstuff.tracking.models import Link, OutsideId, Personal, Synced
 
 URL = "/account/delete/"
 
@@ -94,6 +94,8 @@ def test_a_collection_with_other_peoples_things_goes_to_one_of_them(client, peop
     shelf.memberships.create(user=sam, role="member")
     shelf.memberships.create(user=alex, role="manager")
     dune = _put(shelf, "Dune", sam)
+    link = Link.objects.create(connection=Connection.objects.create(service="hardcover", user=people["robin"]))
+    Synced.objects.create(link=link, collection=shelf)
     client.force_login(people["robin"])
     assert "It goes to Alex." in client.get(URL).text
     _leave(client, people["robin"])
@@ -101,6 +103,7 @@ def test_a_collection_with_other_peoples_things_goes_to_one_of_them(client, peop
     assert shelf.owner == alex  # who could change everything in it already
     assert list(shelf.items.all()) == [dune]
     assert [share.user for share in shelf.memberships.all()] == [sam]
+    assert not Synced.objects.exists()  # Robin's account elsewhere doesn't come along
 
 
 def test_someone_who_can_only_look_is_given_nothing(client, people, shelf, book):
