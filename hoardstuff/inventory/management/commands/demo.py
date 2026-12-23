@@ -183,6 +183,11 @@ PAPERS = [
     ("rules", "House rules.pdf", True, "HOUSE RULES\n\nThe youngest starts.\nWhoever wins puts it away."),
     ("receipt", "Game Haven.pdf", False, "GAME HAVEN\n\nTicket to Ride   38.50\nCard sleeves   4.00\n\nTotal   42.50"),
 ]
+# What some of them are worth now, by someone's own estimate.
+WORTH = {
+    "Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
+    "Super Mario World": 28, "Metroid Prime": 24, "Final Fantasy VII": 45, "The Legend of Zelda: Ocarina of Time": 40,
+}  # fmt: skip
 
 
 def rows(block: str) -> list[list[str]]:
@@ -343,4 +348,6 @@ class Command(BaseCommand):
                 "Library sale",
                 "Found at a library sale. Someone's margin notes in chapter 3.",
             )
+        if title in WORTH:
+            item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()

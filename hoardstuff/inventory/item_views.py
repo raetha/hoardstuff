@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
 
-from . import copies, covers, details
+from . import copies, covers, details, values
 from .forms import PictureForm
 from .refresh import refresh
 from .views import _open_item, _open_to_change
@@ -89,6 +89,24 @@ def item_refresh(request, pk):
         messages.error(request, str(exc))
     else:
         messages.success(request, f"Updated from {name}." if changed else f"{name} has nothing new.")
+    return redirect("item", pk)
+
+
+@require_POST
+def item_price(request, pk):
+    """Asks what it sells for now."""
+    thing = _open_to_change(request.user, pk)
+    if not values.can_ask(thing, request.user):
+        raise Http404
+    try:
+        found = values.ask(thing)
+    except lookup.SourceError as exc:
+        messages.error(request, str(exc))
+    else:
+        if found.amount is not None and found.holder in (None, request.user):
+            messages.success(request, f"{lookup.source_name(found.source)} has a price for it.")
+        else:
+            messages.info(request, "Nobody has a price for it.")
     return redirect("item", pk)
 
 

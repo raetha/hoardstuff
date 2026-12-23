@@ -542,7 +542,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .bars a:hover .name { text-decoration: underline; }
 .track { display: flex; align-items: center; gap: 8px; padding-right: 34px; }
 .track i { flex: none; height: 16px; min-width: 3px; background: var(--mark); border-radius: 0 4px 4px 0; }
-.track b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.track b { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 .bars a:hover i { background: var(--hot); }
 .bars small { font-size: 15px; color: var(--soft); min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -623,6 +623,24 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   :focus-visible { outline-color: Highlight; }
 }
 
+/* ---- a ranked list of sums, and the insurance report */
+.sums { list-style: none; margin: 0; padding: 0; }
+.sums li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.sums li a { overflow-wrap: anywhere; }
+.sums li span { font-variant-numeric: tabular-nums; }
+.report .choices { align-items: end; }
+.report .tiles { margin-top: 38px; }
+.report .tiles dd:not(.note) { font-size: 30px; font-variant-numeric: tabular-nums; }
+.report .room h2 { font-size: 30px; margin-bottom: 4px; }
+.report td { vertical-align: top; }
+.report td small { display: block; color: var(--soft); font-size: 15px; }
+.report details { margin-bottom: 14px; }
+.report .nowrap, .report th { white-space: nowrap; }
+.report .photo { width: 64px; }
+.report .photo img { display: block; max-width: 50px; max-height: 70px; }
+@media screen and (max-width: 760px) { .report .nowrap, .report th { white-space: normal; } }
+.on-paper { display: none; }
+
 @media (max-width: 760px) {
   .bay { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
   .bay .plate { padding-bottom: 14px; }
@@ -682,4 +700,20 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 @media (max-width: 350px) {
   .bar nav > a { padding: 0 2px; font-size: 14px; }
   .menu summary::after { display: none; }
+}
+
+/* On paper: only what the page says, in black on white. */
+@media print {
+  :root { color-scheme: light; }
+  body { background: none; font-size: 11pt; }
+  .bar, footer, .skip, .notes, .off-paper { display: none !important; }
+  .on-paper { display: block; }
+  .wrap { padding: 0; }
+  a { color: inherit; text-decoration: none; }
+  .table { overflow: visible; }
+  thead { display: table-header-group; }
+  tr, .photo img { break-inside: avoid; }
+  .part { margin-top: 24px; padding-top: 12px; }
+  .part > h2, .room { break-after: avoid; }
+  .room { break-inside: avoid; }
 }

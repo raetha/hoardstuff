@@ -14,15 +14,15 @@ from hoardstuff.lookup.words import plain as terms
 from .base import API, Account, Plugin, read_rows
 from .books import BOOK_STATUSES, book_format, language
 from .files import BadFile, File, amount, day, filled, listed, plain, rating, whole, year
-from .looking import PAGE, LookupKey, joined, on_platform, on_platforms, read_json, several
+from .looking import PAGE, LookupKey, Thing, Worth, joined, on_platform, on_platforms, read_json, several
 from .record import Read, Record, Result, Status
 from .signin import DeviceSignIn
 from .web import Busy, ServiceError, SignInNeeded, ask
 
 __all__ = [
     "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "PAGE",
-    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Words",
-    "amount", "ask", "ask_once", "book_format", "day", "fetch", "filled", "identifier", "is_isbn", "joined",
-    "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json",
+    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Thing",
+    "Words", "Worth", "amount", "ask", "ask_once", "book_format", "day", "fetch", "filled", "identifier", "is_isbn",
+    "joined", "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json",
     "read_rows", "several", "terms", "whole", "year",
 ]  # fmt: skip

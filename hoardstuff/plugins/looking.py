@@ -1,7 +1,8 @@
 """What plugins that look things up have in common."""
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from decimal import Decimal
 
 from hoardstuff.lookup import PAGE  # noqa: F401, plugins get it from here
 from hoardstuff.lookup.candidate import Candidate
@@ -16,6 +17,32 @@ class LookupKey:
     link: str  # where to get one
     has_id: bool = False  # it comes in two parts: a client id and a secret
     needed: bool = True  # without it, the service isn't asked
+    personal: bool = False  # its terms allow only a person's own use, so no family or server can hold one
+
+
+@dataclass(frozen=True)
+class Thing:
+    """What is known about someone's copy, for a service to say what it is worth."""
+
+    title: str
+    kind: str = ""  # the kind of collection it is in, such as "videogames"
+    source: str = ""  # the plugin that found it, and its number there
+    source_id: str = ""
+    identifier: str = ""
+    maker: str = ""
+    year: int | None = None
+    condition: str = ""  # new, fine, good, worn or damaged
+    data: dict = field(default_factory=dict)  # by the keys of the built-in type
+
+
+@dataclass(frozen=True)
+class Worth:
+    """What one copy sells for."""
+
+    amount: Decimal
+    currency: str  # three letters, such as USD
+    about: str = ""  # which price it is, such as "Complete in its box"
+    url: str = ""  # where that is shown
 
 
 def read_json(name: str, body: bytes, kind: type = dict):
