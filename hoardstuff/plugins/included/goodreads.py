@@ -52,6 +52,7 @@ def record_of(row: dict, line: int) -> Record:
         series_number=number,
         data=filled(
             format=book_format(row.get("Binding", "")),
+            file=next((name for name in ("Kindle", "Audible") if name in row.get("Binding", "")), ""),
             publisher=row.get("Publisher", ""),
             published=row.get("Year Published", ""),
             pages=whole(row.get("Number of Pages", "")),

@@ -58,9 +58,9 @@ class Personal(models.Model):
         if self.status != Status.READING:
             return ""
         if self.seconds_heard:
-            minutes = self.seconds_heard // 60
-            heard = f"{minutes // 60} h {minutes % 60} min"
-            return f"{heard} in"
+            minutes, length = self.seconds_heard // 60, self.item.data.get("length")
+            part = f" ({min(100, round(minutes / length * 100))}%)" if length else ""
+            return f"{minutes // 60} h {minutes % 60} min in{part}"
         pages = self.item.data.get("pages")
         if not self.pages_read:
             return ""

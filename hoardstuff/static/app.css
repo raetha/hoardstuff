@@ -242,6 +242,8 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .cover .txt { position: absolute; inset: 8% 9% auto; font: 800 clamp(17px, 15cqw, 46px) / 0.95 var(--tall); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .cover.art-5 .txt { right: 30%; }
 .cover .txt em { display: block; margin-top: 0.4em; font: 500 max(14px, 0.55em) / 1.1 var(--tall); }
+.work { padding: 26px 0 34px; border-top: 2px solid var(--ink); }
+.work:first-child { border-top: 0; }
 .thumb { width: 44px; }
 .thumb .txt { display: none; }
 

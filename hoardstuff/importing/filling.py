@@ -20,8 +20,6 @@ from .saving import first_maker, simple
 log = logging.getLogger(__name__)
 LONGEST = 40  # seconds for each turn, so that other work gets its own
 MOST_TRIES = 5
-# True of every edition. All else in a result that was found by title may be about another one.
-OF_THE_WORK = ("subjects", "genre", "summary", "cast")
 
 
 def _same_work(item: Item, found) -> bool:
@@ -68,7 +66,9 @@ def fill(item: Item) -> None:
                 details.take(fresh, found)
             else:
                 known = {spec.path: spec for spec in details.fields_of(fresh.collection)}
-                for path in (f"data.{key}" for key in OF_THE_WORK if f"data.{key}" in known):
+                # The rest of a result that was found by title may be about another edition.
+                same = [f"data.{spec['key']}" for spec in fresh.collection.type.fields if spec.get("work")]
+                for path in same:
                     if details.read(fresh, path) is None:
                         details.write(fresh, path, details.tidy(known[path], found.data.get(known[path].key)))
             covers.take(fresh, found.pictures, fetched)
