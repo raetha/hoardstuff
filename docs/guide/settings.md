@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, and [Authentik, Google and others](single-sign-on.md) behind **Signing in**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how much room each person has for receipts and other files, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, and [Authentik, Google and others](single-sign-on.md) behind **Signing in**.
 
 ### Your own colours and logo
 
@@ -53,7 +53,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 ## Fix a browser setting in the container
 
-Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
+Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_METRON_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
 
 The ones for email are `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`.
 

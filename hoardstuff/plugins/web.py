@@ -29,14 +29,14 @@ class Busy(ServiceError):
 
 def send(
     name: str, url: str, *, json: dict | None = None, form: dict | None = None, headers: dict | None = None,
-    params: dict | None = None, timeout: tuple[int, int] = (5, 35), verify: bool | str = True,
+    params: dict | None = None, method: str = "", timeout: tuple[int, int] = (5, 35), verify: bool | str = True,
 ):  # fmt: skip
-    """The status and the JSON of what a service answers. With *json* or *form* this is a POST. Redirects aren't
-    followed, so a key only ever goes to the address it is meant for."""
+    """The status and the JSON of what a service answers. With *json* or *form* this is a POST, unless *method* says
+    otherwise. Redirects aren't followed, so a key only ever goes to the address it is meant for."""
     if not url.startswith("https://"):
         raise ValueError("only https addresses")
     sent = {"User-Agent": user_agent(), "Accept": "application/json", **(headers or {})}
-    method = "GET" if json is None and form is None else "POST"
+    method = method or ("GET" if json is None and form is None else "POST")
     try:
         with requests.request(
             method, url, json=json, data=form, params=params, headers=sent, timeout=timeout, stream=True,
@@ -61,10 +61,11 @@ def send(
 
 def ask(
     name: str, url: str, *, json: dict | None = None, headers: dict | None = None, params: dict | None = None,
-    statuses: tuple[int, ...] = (200,),
+    statuses: tuple[int, ...] = (200,), method: str = "",
 ):  # fmt: skip
-    """What a service answers when all is well, read as JSON. With *json* this is a POST."""
-    status, answer = send(name, url, json=json, headers=headers, params=params)
+    """What a service answers when all is well, read as JSON. With *json* this is a POST, unless *method* says
+    otherwise."""
+    status, answer = send(name, url, json=json, headers=headers, params=params, method=method)
     if status in (401, 403):
         raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
     if status not in statuses:

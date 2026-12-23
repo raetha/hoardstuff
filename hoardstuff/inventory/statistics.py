@@ -21,7 +21,7 @@ LABELS = 8  # what fits under a small chart
 # Details that mean something added up, by key: what the sum is called, and what the largest one is.
 SUMS = {"pages": ("pages in all", "The longest"), "runtime": ("hours in all", "The longest")}
 # Shown for the whole page, so not again under each type.
-OVERALL = ("in", "type", "whose", "place", "store", "got", "again")
+OVERALL = ("in", "type", "whose", "place", "store", "got", "again", "box", "seasons")
 # Only shown for a type when there is room, which is when it is the only one.
 ALONE = ("condition", "signed")
 
@@ -189,6 +189,12 @@ class Page:
         return found
 
 
+def _apart(items, known) -> int:
+    """How many of these a price is expected for: what is in a box set was mostly bought with it."""
+    known = set(known)
+    return sum(1 for item in items if not item.box_id or item in known)
+
+
 def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: bool) -> dict:
     """Everything the page shows about these things.
 
@@ -222,16 +228,20 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
         for kind, found in sorted(kinds.items(), key=lambda pair: -len(pair[1]))
     ]
     return {
-        "total": len(items), "copies": sum(item.copies for item in items), "all": page.href(),
+        "total": len(items), "inside": sum(1 for item in items if item.box_id),
+        "copies": sum(item.copies for item in items), "all": page.href(),
         "year": len(year), "year_since": _month(page.today, 11),
         "spent": page.money(spent), "spent_before": page.money(spent_before) if spent_before else "",
-        "paid": page.money(page.spent(priced)), "priced": len(priced), "ours": len(ours),
+        "paid": page.money(page.spent(priced)), "priced": len(priced),
+        "priced_of": _apart(ours, priced),
         "worth": page.money(sum((item.worth for item in valued), Decimal(0))), "valued": len(valued),
+        "valued_of": _apart(ours, valued),
         "dearest": [{"item": item, "says": page.money(item.worth)} for item in dearest],
         "dearest_all": page_ours.href(("from.worth", 0), ("sort", "worth")),
         "chart": page.columns(periods, page.spent, page.money), "by_year": by_year,
         "dated": any(item.acquired_on for item in priced),
         "overall": [chart for chart in overall if chart], "got": got,
-        "undated": sum(1 for item in ours if not item.acquired_on), "others_money": len(ours) < len(items),
+        "undated": sum(1 for item in ours if not item.acquired_on and not item.box_id),
+        "others_money": len(ours) < len(items),
         "sections": sections,
     }  # fmt: skip

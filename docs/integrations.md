@@ -20,14 +20,14 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **LibraryThing** | Tab-separated file | No. Its [API](https://www.librarything.it/developer/documentation/bookjson) is for showing books in a browser | Read as any spreadsheet |
 | **Open Library** | API, [three public lists](https://openlibrary.org/dev/docs/api/mybooks) | From there only, without progress | |
 | **EPUB files** | The files themselves, several at once | | Raetha has some. Reads them: details and cover, not the text |
-| **Kindle** | A spreadsheet, from [a script or browser extension](https://responsive-muse.com/amazon-tools/export-kindle-library/) that others made | No API found | Raetha uses it. Read as any spreadsheet. Whether Amazon's own data download has the list isn't checked |
+| **Kindle** | The list that [a script](https://responsive-muse.com/amazon-tools/export-kindle-library/) by others makes | No API found | Raetha uses it. Reads that file, and those of browser extensions as any spreadsheet. See [below](#comixology-and-kindle) |
 | Literal, BookWyrm, Libib, CLZ Books, Calibre, Audiobookshelf, Kavita | | | Not checked |
 
 ## DVDs and Blu-rays
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
+| **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280). How it marks what is in a box set is a guess that no real file has confirmed |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
 | **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
@@ -40,6 +40,21 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | --- | --- | --- | --- |
 | **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute. OAuth 1.0a, or a key | Reads its file |
 | MusicBrainz collections, CLZ Music, Last.fm, Rate Your Music | | | Not checked |
+
+## Comics
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **Metron** | API | Both ways, see [below](#metron) | Used for details, with a token. Plugin for collections written, not yet tried with a real account. No OAuth |
+| **Grand Comics Database** | | Not yet: its [source](https://github.com/GrandComicsDatabase/gcd-django) has a place for collections in the API, still empty | Used for details, without a key: [its API](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) allows 30 requests an hour. Facts are CC BY-SA 4.0. Its covers aren't, and their addresses expire, so they are left out |
+| **Marvel Comics, Marvel Unlimited** | No | No | See [below](#marvel) |
+| **DC Universe Infinite** | No | No | See [below](#dc) |
+| **ComiXology**, now in Kindle | The list that [a script](https://responsive-muse.com/amazon-tools/export-kindle-library/) by others makes in Kindle's web reader | No API found | Raetha asked for it. Reads that file, going by the page's description, not yet tried with a real one. See [below](#comixology-and-kindle) |
+| **CLZ Comics** | CSV or text, with columns people choose | No | Reads its file, going by [a description of its columns](https://versedb.com/support/import-export/import-from-clz-comics) |
+| **CBZ files** | The files themselves, several at once | | Reads the `ComicInfo.xml` in them, and the first page as the cover. CBR files are RAR archives, which needs a program the image doesn't have |
+| **League of Comic Geeks** | A spreadsheet | No API found | Read as any spreadsheet. Its columns aren't checked |
+| **Comic Vine** | | | Another source of details, not used: [its API](https://comicvine.gamespot.com/api/) is for non-commercial use only |
+| GlobalComix, Komga, Kavita, Key Collector | | | Not checked |
 
 ## Board games
 
@@ -71,17 +86,35 @@ What each service allows, read in its own terms on 2026-12-23. None has been ask
 | **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
 | **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |
 
-## Types we don't have yet
+## LEGO sets
 
-| Type | Services | What we know |
+| Service | Used for | What it allows |
 | --- | --- | --- |
-| **Lego kits** | Brickset, Rebrickable, BrickLink | [Brickset](https://brickset.com/article/52664/api-version-3-documentation) and [Rebrickable](https://rebrickable.com/api/v3/docs/) both let an account's sets be read and changed, with a key |
-| **Coins and banknotes** | Numista | Its API has let people [read and change their collection](https://pl.numista.com/forum/topic118560.html) since 2022 |
-| **Stamps** | Colnect, StampWorld | Not checked |
-| **Magic: The Gathering** | Scryfall for details; Moxfield, Archidekt, ManaBox for collections | [Scryfall](https://scryfall.com/docs/api) documents an API. The others not checked |
-| **Pokémon and other card games** | Pokémon TCG API, TCGplayer | Not checked |
-| **Baseball and other sports cards** | Trading Card Database, SportsCardsPro, CollX, Beckett | [SportsCardsPro](https://sportscardspro.com/api-documentation) documents an API and CSV downloads. The others not checked |
-| **Comics** | Comic Vine, League of Comic Geeks, CLZ Comics | Not checked |
+| **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
+| **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| BrickLink | | Not checked |
+
+## Card games
+
+| Service | Used for | What it allows |
+| --- | --- | --- |
+| **Scryfall** | Magic | [Free](https://scryfall.com/docs/api), but nobody may have to pay to see its data. Two searches a second. Has daily prices |
+| **TCGdex** | Pokémon | [Free](https://tcgdex.dev/faq), its database is open source. Nothing said about commercial use. Has prices |
+| **YGOPRODeck** | Yu-Gi-Oh! | [Free](https://ygoprodeck.com/api-guide/), 20 requests a second. Pictures have to be kept here. Nothing said about commercial use. Has prices |
+| OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
+| Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
+
+## Sports cards, coins and stamps
+
+None of these fits an app that keeps details and shows them to others.
+
+| Service | What it allows |
+| --- | --- |
+| **Numista** (coins) | [Its licence](https://en.numista.com/api/license.php) forbids storing its details, except in one person's private project that isn't shared. We only take prices, for whoever has a key |
+| **CardSight AI** (sports cards) | [Only a short cache](https://cardsight.ai/terms), and terms with every user. 750 requests a month are free |
+| **SportsCardsPro** (sports cards) | [A paid subscription](https://sportscardspro.com/api-documentation), and a commercial licence for use in an app |
+| **Colnect** (coins, stamps) | Approves each application. Its terms aren't checked |
+| Trading Card Database, Beckett, CollX, StampWorld | Not checked |
 
 ## Anything else
 
@@ -111,8 +144,38 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
-- **Not yet:** series and seasons. Films only.
+- **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
+- **Not yet:** series and seasons. Films only. HoardStuff knows which seasons a set has, so a set could be marked as watched when all its seasons are. Trakt says which episodes someone saw with `extended=progress`; Simkl with `extended=full` and `include_all_episodes`, under `tv_shows` in its activities. How many episodes a season has must come from there too, and how Trakt says that hasn't been checked with a real account.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
+
+## Metron
+
+- [Its data](https://metron-project.github.io/blog/commercial-api-use) is CC BY-SA 4.0, and commercial use is allowed: name Metron, link to it and the licence, and share changed data the same way. The footer does that.
+- **Covers aren't part of that licence.** Metron shows them as fair use. At home that is a picture beside a comic you own. A public or paid site has to decide for itself.
+- Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
+- **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
+- **From Metron:** the same, and the grade. Store, price and place are left where they are.
+
+## Marvel
+
+Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
+
+- Marvel Unlimited [stops at the end of December 2026](https://www.online-tech-tips.com/marvel-unlimited-shutting-down-webtoon-replacement/). The Marvel Comics app, which WEBTOON runs, [takes its place](https://comicsdeck.com/marvel-comics-app-webtoon-migration-guide/), and takes over a library once if its owner asks.
+- We found no API and no export for either. Reading the app's own traffic would need someone's password, which we don't ask for.
+- Marvel's old developer API only had facts about comics, never someone's library, and is reported to be gone.
+
+## ComiXology and Kindle
+
+- ComiXology's own app [closed in December 2023](https://en.wikipedia.org/wiki/ComiXology). What people bought there is in Kindle.
+- We found no API that lets another program see someone's Kindle list, so nothing can be kept in step.
+- The script says which things are comics, how someone got them (bought, Kindle Unlimited, shared by family) and how far they read.
+- **Amazon's own data download** has files on what someone owns (`Digital.Content.Ownership`) and [comes within days](https://blog.hackerific.net/2026/03/26/exploring-amazon-data-exports/) of asking. Amazon doesn't describe their contents, so reading them waits for a real one. It isn't known whether they tell comics from books.
+
+## DC
+
+- **DC Universe Infinite** is DC's own app. It is [a subscription](https://lowkeycomics.com/digital-comics-platforms-compared/): what is in it is for reading, and nobody owns it. So there is no collection to bring in, only what someone read.
+- We found no API and no export for that either. [DC's terms](https://dc.com/terms) forbid taking data out of the service by program, and letting anyone else use an account.
+- **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those come along in the list from [Kindle](#comixology-and-kindle).
 
 ## Order to build in
 

@@ -4,16 +4,19 @@ Known work for later, most useful first within each group.
 
 ## Next for home use
 
-- Check TMDB, BoardGameGeek, IGDB and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
+- Check TMDB, BoardGameGeek, IGDB, Metron and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
+- Read Amazon's own data download for Kindle and ComiXology, once there is a real one to look at (`docs/integrations.md`, "ComiXology and Kindle").
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Bring the history, loans and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
+- Bring the history, loans, receipts and other files, and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
 - Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
-- Built-in types for Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
+- Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
+- Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
+- Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Let whoever runs the server delete someone else's account. People can delete their own; others can only be blocked.
@@ -25,7 +28,8 @@ Known work for later, most useful first within each group.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
-- What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
+- What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
+- Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
 
 ## For a public site
@@ -36,9 +40,10 @@ Known work for later, most useful first within each group.
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.
-- Limits per account on storage and lookups.
+- Limits per account on pictures and lookups. Files have one.
+- Files and pictures in object storage such as S3 (`docs/architecture.md`, "Files").
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
-- Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all.
+- Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all, and a higher limit from Brickset. Scryfall forbids asking money for its data, so cards have to stay in what is free. Metron allows commercial use of its facts, but covers of comics need a decision (`docs/integrations.md`, "Metron").
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## Set aside

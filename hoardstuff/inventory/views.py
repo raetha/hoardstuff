@@ -1,5 +1,6 @@
 import re
 import secrets
+from dataclasses import replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -23,7 +24,20 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, columns, copies, covers, details, identifiers, looks, private, values
+from . import (
+    boxes,
+    collecting,
+    columns,
+    copies,
+    covers,
+    details,
+    identifiers,
+    looks,
+    private,
+    seasons,
+    values,
+)  # fmt: skip
+from . import series as whole_series
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -39,6 +53,7 @@ IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
 ON_HOME = 60
+IN_A_BAY = 40
 
 
 def _collections(user):
@@ -80,7 +95,7 @@ def home(request):
     from hoardstuff.tracking.accounts import signs
 
     everything = list(_collections(request.user))
-    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything]).order_by()
+    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything], box=None).order_by()
     totals = dict(held.values_list("collection_id").annotate(total=Count("pk")))
     off = collecting.turned_off(request.user)
     shelves = [shelf for shelf in everything if shelf.type_id not in off]
@@ -88,9 +103,10 @@ def home(request):
         shelf.total = totals.get(shelf.pk, 0)
         shelf.role = shelf.role_of(request.user)
         shelf.wall_style = looks.wall_style(shelf.wall)
-        shelf.shown = list(shelf.items.order_by("sort_title", "pk")[:ON_HOME])
+        shelf.shown = list(shelf.items.filter(box=None).order_by("sort_title", "pk")[:ON_HOME])
         for item in shelf.shown:
             item.collection = shelf
+    boxes.tell(*(item for shelf in shelves for item in shelf.shown))
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
     context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
@@ -136,11 +152,12 @@ def collection(request, pk):
 def _collection_page(request, shelf):
     from hoardstuff.lending import loans
 
-    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or "shelf"
+    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
+    views = VIEWS | {"series": "Sets" if shelf.type.series_label == "Set" else VIEWS["series"]}
     if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
-        view = "shelf"
+        view = shelf.usual_view
     if not shelf.public and "view" in request.GET and request.session.get("view") != view:
         request.session["view"] = view
     sort = request.GET.get("sort", "title")
@@ -181,13 +198,16 @@ def _collection_page(request, shelf):
         # Everything someone can see of a work that is in here, also what stands in other collections.
         here = items.filter(work_key__in=twice.values("work_key")).order_by().values("work_key")
         items = _alongside(request.user, shelf).filter(work_key__in=here)
+    if not query and not series and view not in ("series", "editions"):
+        items = items.filter(box=None)  # what is in a box isn't on the shelf by itself, but can be found
     order = IN_SERIES if series or view == "series" else IN_EDITIONS if view == "editions" else SORTS[sort][1]
-    page = Paginator(items.select_related("owner").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
+    page = Paginator(items.select_related("owner", "box").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
     elsewhere = {}
     if any(item.collection_id != shelf.pk for item in page):
         elsewhere = {other.pk: other for other in _collections(request.user).filter(type=shelf.type_id)}
     for item in page:
         item.collection = elsewhere.get(item.collection_id, shelf)
+    boxes.tell(*page)
     if places:
         places.tell(*page)
     if view == "editions" and not shelf.public:
@@ -200,6 +220,9 @@ def _collection_page(request, shelf):
             private.withhold(request.user, *page)
         fixed = "" if series else sort
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
+    sets = []
+    if view == "series":
+        sets = _in_sets(request.user, shelf, page, gaps=not (shelf.public or query or only or whose or where))
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -209,13 +232,32 @@ def _collection_page(request, shelf):
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
-            "views": {key: label for key, label in VIEWS.items() if key == view or not missing.get(key)},
-            "series": series,
+            "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
+            "series": series, "sets": sets,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
-            "total": shelf.items.count(), "whose": whose, "where": where, "used": used,
+            "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
+            "whose": whose, "where": where, "used": used,
             "people": people if len(people) > 1 else [], **table,
         },
     )  # fmt: skip
+
+
+def _in_sets(user, shelf, page, *, gaps: bool) -> list[dict]:
+    """The things on this page by series, with *gaps* for what is missing from each."""
+    sets = {}
+    for item in page:
+        sets.setdefault(item.series_key, []).append(item)
+    layouts = whole_series.lay_out(user, shelf, list(sets)) if gaps else {}
+    found = []
+    for key, items in sets.items():
+        layout, row = layouts.get(key), items
+        if layout:
+            whole = layout.on_shelf(shelf)
+            here = {thing.pk for thing in whole if isinstance(thing, Item) and thing.series_key == key}
+            if here == {item.pk for item in items}:  # and not partly on another page
+                row = whole
+        found.append({"key": key, "name": items[0].series, "items": items, "row": row, "layout": layout})
+    return found
 
 
 def _alongside(user, shelf):
@@ -333,10 +375,12 @@ def collection_public(request, pk):
 def collection_delete(request, pk):
     shelf = _open(request.user, pk, "owner")
     if request.POST.get("confirm", "").strip() != shelf.name:
-        messages.error(request, "Type the collection's name to delete it.")
+        messages.error(request, "Type the collection's name to remove it.")
         return redirect("collection_settings", pk)
-    shelf.delete()
-    messages.success(request, f"{shelf.name} deleted.")
+    from . import removing
+
+    removing.put_in_bin(shelf, by=request.user)
+    messages.success(request, f"{shelf.name} is in the bin for {removing.KEPT.days} days.")
     return redirect("home")
 
 
@@ -375,9 +419,11 @@ def _page(request) -> int:
 
 def _words(request) -> lookup.Words:
     """What someone typed about a thing they are looking for."""
-    typed = {name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year")}
+    typed = {
+        name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year", "number")
+    }
     year = int(typed["year"]) if re.fullmatch(r"[12]\d{3}", typed["year"], re.ASCII) else None
-    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year)
+    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year, typed["number"])
 
 
 def _scans(view):
@@ -385,12 +431,30 @@ def _scans(view):
     return csp_override(settings.SECURE_CSP | {"script-src": [CSP.SELF, CSP.WASM_UNSAFE_EVAL]})(view)
 
 
+def _box(request, shelf) -> Item | None:
+    """The box set this person is filling, if they are."""
+    asked = request.POST.get("box") or request.GET.get("box", "")
+    if not asked:
+        return None
+    box = get_object_or_404(shelf.items.filter(box=None), pk=asked if asked.isdecimal() else 0)
+    box.collection = shelf
+    if not box.can_change(request.user):
+        raise PermissionDenied
+    return box
+
+
+def _find_again(pk: int, box: Item | None):
+    """Back to where things are added, still to the same box."""
+    page = reverse("item_find", args=[pk])
+    return redirect(f"{page}?box={box.pk}" if box else page)
+
+
 @_scans
 def item_find(request, pk):
     shelf = _open(request.user, pk, *ADDS)
-    if shelf.type.lookup == CollectionType.Lookup.NONE:
+    if shelf.type.by_hand:
         return redirect("item_new", pk)
-    words, page = _words(request), _page(request)
+    words, page, box = _words(request), _page(request), _box(request, shelf)
     # A barcode nothing was found for stays with the thing when it is then found by name.
     code = identifiers.parse(request.GET.get("code", ""))
     result = None
@@ -402,14 +466,18 @@ def item_find(request, pk):
         for found in result.candidates if code else []:
             found.identifier = found.identifier or code
         others = _collections(request.user).filter(type=shelf.type_id)
-        copies.find(request.user, shelf, others, result.candidates, _adding_for(request, shelf))
+        whose = box.belongs_to if box else _adding_for(request, shelf)
+        copies.find(request.user, shelf, others, result.candidates, whose)
+        if result.seasons:
+            result.seasons = _seasons(result)
+            copies.find(request.user, shelf, others, [season["set"] for season in result.seasons], whose)
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     asks = lookup.ASKS.get(shelf.type.lookup, {})
     context = {
         "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
         "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
-        "narrowed": any(getattr(words, name) for name in asks),
+        "narrowed": any(getattr(words, name) for name in asks), "box": box,
     }  # fmt: skip
     if result:
         kept = request.GET.copy()
@@ -420,23 +488,41 @@ def item_find(request, pk):
             by_hand.pop("title")
         elif result.of:
             by_hand |= {"title": result.of.title, "maker": result.of.maker}
+        by_hand["box"] = box and box.pk
         context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
-    owners = _owners(shelf, request.user)
+    owners = _owners(shelf, request.user) if not box else []
     context |= {"whose": _adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
     places = Places(request.user)
-    context |= {"where": _adding_to(request, shelf, places), "places": places}
+    context |= {"where": _adding_to(request, shelf, places), "places": [] if box else places}
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
+    if box:
+        recent = box.contents.all()
     context["recent"] = list(recent.order_by("-added_at", "-pk")[:12])
     for item in context["recent"]:
         item.collection = shelf
+    boxes.tell(*context["recent"])
     return render(request, "item_find.html", context)
 
 
-def _candidate(request) -> lookup.Candidate:
-    """The result someone picked. It is signed, so it is one this server found."""
-    return lookup.enrich(_unsigned(request.POST.get("candidate", "")))
+def _seasons(result) -> list[dict]:
+    """Each season of a series as a set of its own, to see which ones someone has."""
+    return [
+        {"set": replace(result.of.with_seasons([str(number)]), year=year), "number": str(number), "year": year}
+        for number, year in result.seasons.items()
+    ]
+
+
+def _picked(request) -> lookup.Candidate:
+    """The result someone picked, with the seasons they ticked. It is signed, so it is one this server found."""
+    found = _unsigned(request.POST.get("candidate", ""))
+    if found.show and (ticked := request.POST.getlist("season")):
+        try:
+            return found.with_seasons(seasons.parse(ticked))
+        except seasons.BadSeasons as exc:
+            raise Http404 from exc
+    return found
 
 
 def _unsigned(value: str) -> lookup.Candidate:
@@ -455,16 +541,24 @@ def _add_cover(item: Item, found: lookup.Candidate) -> None:
 @require_POST
 def item_quick_add(request, pk):
     shelf = _open(request.user, pk, *ADDS)
-    found = _candidate(request)
-    item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
-    item.place = _adding_to(request, shelf, Places(request.user))
+    box, found = _box(request, shelf), lookup.enrich(_picked(request))
+    item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
     item.save()
     _add_cover(item, found)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": item})
-    messages.success(request, f"{item.title} added.")
-    return redirect("item_find", pk)
+    messages.success(request, f"{item.called} added.")
+    return _find_again(pk, box)
+
+
+def _begin(request, shelf, box: Item | None, places: Places) -> Item:
+    """A new thing, where and for whom this person is adding things now."""
+    if box:
+        return boxes.start(box, by=request.user)
+    item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
+    item.place = _adding_to(request, shelf, places)
+    return item
 
 
 def _start_like(item, other) -> None:
@@ -480,12 +574,12 @@ def _start_like(item, other) -> None:
 def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
     shelf = _open(request.user, pk, *ADDS)
-    item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
-    places = Places(request.user)
-    item.place = _adding_to(request, shelf, places)
-    found = None
+    places, box = Places(request.user), _box(request, shelf)
+    item = _begin(request, shelf, box, places)
+    found, picked = None, ""
     if request.POST.get("candidate"):
-        found = _candidate(request)
+        chosen = _picked(request)
+        picked, found = chosen.signed, lookup.enrich(chosen)
         details.take(item, found)
     copy_of = request.POST.get("copy_of") or request.GET.get("copy_of", "")
     copied = _open_item(request.user, int(copy_of)) if copy_of.isdecimal() and not found else None
@@ -494,7 +588,8 @@ def item_new(request, pk):
     saving = request.method == "POST" and "save" in request.POST
     if not saving and not found and not copied:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
-        item.title, item.maker = request.GET.get("title", "")[:300], request.GET.get("maker", "")[:300]
+        for path, longest in (("title", 300), ("maker", 300), ("series", 200), ("series_number", 20)):
+            setattr(item, path, request.GET.get(path, "")[:longest])
         if request.GET.get("like", "").isdecimal():
             _start_like(item, _open_item(request.user, int(request.GET["like"])))
     owners = _owners(shelf, request.user)
@@ -504,6 +599,8 @@ def item_new(request, pk):
     if saving and form.is_valid():
         form.put()
         details.save(item, before, by=request.user)
+        if copied and not box:
+            boxes.copy_contents(item, copied, by=request.user)
         if found:
             _add_cover(item, found)
         elif copied and not form.cleaned_data["cover_file"]:
@@ -511,12 +608,12 @@ def item_new(request, pk):
         if form.cleaned_data["cover_file"]:
             covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
             item.save()
-        if "another" in request.POST:
+        if "another" in request.POST and not box:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
-        messages.success(request, f"{item.title} added.")
-        return redirect("item_find", pk) if "another" in request.POST else redirect("item", item.pk)
-    context = {"form": form, "shelf": shelf, "found": found, "candidate": request.POST.get("candidate", "")}
+        messages.success(request, f"{item.called} added.")
+        return _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
+    context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["copied"] = copied
     return render(request, "item_form.html", context)
 
@@ -536,15 +633,17 @@ def item(request, pk):
     if thing.series_key:
         series = thing.collection.items.filter(series_key=thing.series_key).order_by(*IN_SERIES)
         others = others.exclude(series_key=thing.series_key)
-        series = list(series[:40])
+        series = list(series[:IN_A_BAY])
     others = list(others[:12])
     for other in [*others, *series]:
         other.collection = thing.collection
+    boxes.tell(thing, *others, *series)
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
     borrowing = lending.of_item(request.user, thing)
     private.withhold(request.user, thing)
     values.tell(request.user, thing)
+    from hoardstuff.files import views as files
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
@@ -558,16 +657,50 @@ def item(request, pk):
         "makers": links["maker"],
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
-        "series": series if len(series) > 1 else [], **_same_work(request.user, thing),
+        **_series_of(request.user, thing, series), **_same_work(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
         "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
+        "contents": _contents(request.user, thing), "box": _box_of(thing),
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
+        **files.shown(request.user, thing, can_edit=can_edit),
     }  # fmt: skip
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
     return render(request, "item.html", context)
+
+
+def _series_of(user, thing, items: list[Item]) -> dict:
+    """What stands on the shelf of a thing's series, and what is missing there."""
+    if not items:
+        return {}
+    layout = whole_series.lay_out(user, thing.collection, [thing.series_key])[thing.series_key]
+    row = layout.on_shelf(thing.collection) if len(items) < IN_A_BAY else items
+    return {"series": row if len(row) > 1 else [], "layout": layout}
+
+
+def _contents(user, thing) -> list[Item]:
+    """What is in a box, with what this person said about each."""
+    from hoardstuff.tracking.models import Personal
+
+    found = list(thing.contents.order_by("series_place", "year", "sort_title", "pk")) if thing.inside else []
+    said = {}
+    if user:
+        said = {mine.item_id: mine for mine in Personal.objects.filter(user=user, item__in=found)}
+    for item in found:
+        item.collection = thing.collection
+        if item.pk in said:
+            said[item.pk].item = item
+            item.yours = said[item.pk]
+    return found
+
+
+def _box_of(thing) -> Item | None:
+    """The box a thing is in. Whoever sees the one sees the other."""
+    if thing.box_id:
+        thing.box.collection = thing.collection
+    return thing.box
 
 
 def _same_work(user, thing) -> dict[str, list[Item]]:
@@ -578,6 +711,7 @@ def _same_work(user, thing) -> dict[str, list[Item]]:
 
     shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
     near = Item.objects.filter(copies.near(thing), collection__in=list(shelves)).exclude(pk=thing.pk)
+    near = near.select_related("box")
     found = {"twins": [], "editions": []}
     for other in near.select_related("owner").order_by("year", "pk")[:100]:
         other.collection = shelves[other.collection_id]
@@ -586,6 +720,7 @@ def _same_work(user, thing) -> dict[str, list[Item]]:
             found["twins"].append(other)
         elif thing.work_key and other.work_key == thing.work_key:
             found["editions"].append(other)
+    series = seasons.overview(thing, found["editions"] + found["twins"])
     found = {name: items[:24] for name, items in found.items()}
     said = {mine.item_id: mine for mine in Personal.objects.filter(user=user, item__in=found["twins"])}
     for other in found["twins"]:
@@ -595,7 +730,7 @@ def _same_work(user, thing) -> dict[str, list[Item]]:
     Places(user).tell(*found["twins"])
     loans.tell(user, *found["twins"])
     copies.tell_whose(user, *found["twins"], *found["editions"])
-    return found
+    return {**found, "series_sets": series}
 
 
 def _could_be_same(user, thing) -> list[Item]:
@@ -608,7 +743,7 @@ def _could_be_same(user, thing) -> list[Item]:
 
 def _targets(user, thing) -> list[Collection]:
     """Where this person may move a thing: collections of the same type that they add to."""
-    if not thing.can_move(user):
+    if thing.box_id or not thing.can_move(user):
         return []
     same = _collections(user).filter(type=thing.collection.type_id).exclude(pk=thing.collection_id)
     return [shelf for shelf in same if shelf.role_of(user) in ADDS]
@@ -650,19 +785,15 @@ def item_edit(request, pk):
         details.save(thing, before, by=request.user)
         messages.success(request, "Saved.")
         return redirect("item", pk)
-    return render(request, "item_form.html", {"form": form, "shelf": thing.collection, "item": thing})
-
-
-@require_POST
-def item_delete(request, pk):
-    thing = _open_to_change(request.user, pk)
-    thing.delete()
-    messages.success(request, f"{thing.title} removed.")
-    return redirect("collection", thing.collection_id)
+    context = {"form": form, "shelf": thing.collection, "item": thing, "box": _box_of(thing)}
+    return render(request, "item_form.html", context)
 
 
 def item_cover(request, pk, name):
-    return _cover(_open_item(request.user, pk), name)
+    from .removing import open_removed
+
+    here = Item.objects.filter(pk=pk).exists()
+    return _cover(_open_item(request.user, pk) if here else open_removed(request.user, pk), name)
 
 
 def _cover(thing, name):
@@ -722,8 +853,10 @@ def public_item(request, token, pk):
     thing = _open_public_item(token, pk)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "source_name": lookup.source_name(thing.source), "facts": thing.details,
+        "source_name": lookup.source_name(thing.source), "facts": thing.details, "box": _box_of(thing),
     }  # fmt: skip
+    boxes.tell(thing)
+    context["contents"] = _contents(None, thing)
     return _unlisted(render(request, "item.html", context))
 
 
@@ -772,7 +905,7 @@ def type_edit(request, pk=None):
         messages.success(request, f"{kind.name} saved.")
         return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": TypeForm.KINDS}
-    context["in_use"] = bool(pk) and kind.collections.exists()
+    context["in_use"] = bool(pk) and kind.collections(manager="everything").exists()
     return render(request, "type_form.html", context)
 
 
@@ -781,8 +914,8 @@ def type_delete(request, pk):
     kind = get_object_or_404(CollectionType, pk=pk)
     if not kind.can_edit(request.user):
         raise PermissionDenied
-    if kind.collections.exists():
-        messages.error(request, f"{kind.name} is used by a collection, so it can't be deleted.")
+    if kind.collections(manager="everything").exists():
+        messages.error(request, f"{kind.name} is used by a collection, perhaps one in the bin, so it can't be deleted.")
         return redirect("type_edit", pk)
     kind.delete()
     messages.success(request, f"{kind.name} deleted.")

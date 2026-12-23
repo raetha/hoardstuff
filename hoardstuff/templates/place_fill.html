@@ -10,7 +10,7 @@
     <label class="tick"><input type="checkbox" name="loose" value="1"{% if loose %} checked{% endif %}> <span>Only what has no place yet</span></label>
     <button class="btn">Show</button></form>
   {% if found %}<form method="post" action="{% url 'place_fill' place.pk %}?{{ asked }}" data-once>{% csrf_token %}
-    <ul class="plain">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span>{{ item.title }} <span class="soft">{% if item.maker %}{{ item.maker }}, {% endif %}in {{ item.collection }}{% if item.where %}, now in {{ item.where.path }}{% endif %}</span></span></label></li>{% endfor %}</ul>
+    <ul class="plain">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span>{{ item.called }} <span class="soft">{% if item.maker %}{{ item.maker }}, {% endif %}in {{ item.collection }}{% if item.where %}, now in {{ item.where.path }}{% endif %}</span></span></label></li>{% endfor %}</ul>
     {% if total > found|length %}<p>And {{ more }} more. Search to narrow it down, or put them all here.</p>{% endif %}
     <div class="row"><button class="btn go">Put the ticked ones here</button>{% if total > 1 %}<button class="btn" name="all" value="{{ total }}">Put all {{ total }} here</button>{% endif %}</div></form>
   {% else %}<p>Nothing to put here{% if loose %} that has no place yet{% endif %}. Things show when you can change them and they aren't here already.</p>{% endif %}

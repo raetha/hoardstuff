@@ -8,14 +8,17 @@ from hoardstuff.plugins import (
     PAGE,
     Candidate,
     LookupKey,
+    Member,
     Plugin,
     SourceError,
+    WholeSeries,
     Words,
     ask_once,
     fetch,
     joined,
     on_platform,
     on_platforms,
+    plain_name,
     platform_name,
     read_json,
     several,
@@ -64,11 +67,15 @@ class Igdb(Plugin):
 
     @classmethod
     def _ask(cls, query: str) -> list[Candidate]:
+        return [cls._game(game) for game in cls._games(cls.FIELDS, query) if game.get("name")]
+
+    @classmethod
+    def _games(cls, fields: str, query: str) -> list[dict]:
         client, secret = cls.lookup_login()
 
         def answer(token: str) -> bytes:
             headers = {"Client-ID": client, "Authorization": f"Bearer {token}", "Accept": "application/json"}
-            body = f"fields {cls.FIELDS}; {query}".encode()
+            body = f"fields {fields}; {query}".encode()
             return fetch(cls.name, "https://api.igdb.com/v4/games", headers=headers, pace=1, body=body)
 
         try:
@@ -78,7 +85,7 @@ class Igdb(Plugin):
                 raise
             # A token can end early, for one when a new secret is made.
             found = answer(cls._token(client, secret, new=True))
-        return [cls._game(game) for game in read_json(cls.name, found, list) if game.get("name")]
+        return read_json(cls.name, found, list)
 
     @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
@@ -159,3 +166,44 @@ class Igdb(Plugin):
             if ours and year:
                 years[ours] = min(year, years.get(ours) or year)
         return on_platforms(found, years)
+
+    # Main games, and those that stand on their own beside them: not add-ons, bundles, ports or mods.
+    WHOLE_GAMES = ("Main Game", "Standalone Expansion", "Remake", "Remaster", "Expanded Game")
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        numbers = [thing.source_id.partition("@")[0] for thing in things if thing.source == cls.key]
+        titles = [thing.title.replace("\\", "").replace('"', "") for thing in things]
+        asked = f"where id = ({','.join(str(int(n)) for n in numbers)});" if numbers else ""
+        asked = asked or f"where name = ({','.join(f'"{title}"' for title in titles)}); limit 50;"
+        series = cls._series_of(name, cls._games("name,collections.name,franchises.name", asked))
+        if not series:
+            return None
+        group, number, called = series
+        fields = "name,url,first_release_date,cover.image_id,game_type.type"
+        games = cls._games(fields, f"where {group} = ({number}) & version_parent = null; limit 500;")
+        members = [cls._member(g) for g in games if g.get("name") and cls._type(g) in cls.WHOLE_GAMES]
+        return WholeSeries(called, members, source_id=f"{group}/{number}")
+
+    @staticmethod
+    def _series_of(name: str, games: list[dict]) -> tuple[str, int, str] | None:
+        """The series or franchise of this name that one of the games is in."""
+        for group in ("collections", "franchises"):
+            for game in games:
+                for entry in game.get(group) or []:
+                    if plain_name(entry.get("name") or "") == plain_name(name):
+                        return group, int(entry["id"]), entry["name"]
+        return None
+
+    @staticmethod
+    def _type(game: dict) -> str:
+        return (game.get("game_type") or {}).get("type", "")
+
+    @classmethod
+    def _member(cls, game: dict) -> Member:
+        released, found = game.get("first_release_date"), cls._game(game)
+        day = datetime.fromtimestamp(released, UTC).date().isoformat() if released else ""
+        return Member(
+            found.title, found.source_id, date=day, announced=not released, cover_url=found.cover_url,
+            source_url=found.source_url,
+        )  # fmt: skip
