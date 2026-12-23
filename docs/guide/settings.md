@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, and [email](#email) behind **Email**.
 
 ### Your own colours and logo
 
@@ -12,6 +12,20 @@ Whoever runs the server finds these under **Server settings**, in the menu that 
 - **Logo:** upload one for light pages, one for dark pages, or both. PNG, WebP and JPEG work, up to 5 MB, and a square one with a see-through background looks best. It is also the icon in the browser's tab and on a phone's home screen. A logo by itself leaves people their themes.
 
 With either of them, the bottom of each page says “Powered by HoardStuff”. The name at the top is **Name of this server**, under Server settings.
+
+### Email
+
+HoardStuff can send email through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. Without it, everything else works.
+
+1. Under **Server settings → HTTPS and proxies**, fill in the address people open. Links in emails start with it.
+2. Under **Server settings → Email**, fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.
+3. Save, and send yourself a test. If it fails, the page says why.
+
+- **Gmail, iCloud, Fastmail and others** want an app password, which you make in your account there, instead of your usual one. Signing in at the provider (OAuth) isn't possible yet. Microsoft is moving Outlook.com and Microsoft 365 to that alone, so they may refuse a password.
+- **A mail service** such as Amazon SES, Mailgun or Postmark suits a server with many people better, since personal accounts limit how much they send.
+- **A mail server at home** can't be reached if you [closed off your home network](internet.md#keep-it-away-from-your-other-devices) with our script.
+
+The password is kept in the database as it is, so use one that can only send mail. [Setting it in the container](#keep-secrets-in-files) keeps it out of there.
 
 ### People
 
@@ -39,6 +53,8 @@ The Compose files pass on only some of these. Add the others under `environment:
 ## Fix a browser setting in the container
 
 Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_METRON_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
+
+The ones for email are `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`.
 
 ## Keep secrets in files
 

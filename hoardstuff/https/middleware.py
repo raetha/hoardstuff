@@ -45,7 +45,7 @@ def client_address(peer, forwarded: str, trusted: list):
 
 def loggable(path: str) -> str:
     """A path without the parts that would let whoever reads the log in."""
-    return re.sub(r"^(/(?:welcome|shared)/).+", r"\1…", quote(path, safe="/…"))
+    return re.sub(r"^(/(?:welcome|shared|account/email)/).+", r"\1…", quote(path, safe="/…"))
 
 
 class FrontDoorMiddleware:
