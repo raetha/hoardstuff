@@ -49,7 +49,9 @@ The database and Valkey are on a network of their own that nothing outside can r
 
 For a database you already have, set `HOARDSTUFF_DATABASE_URL` before the first start. [Settings](settings.md) shows how the address is written.
 
-Choose before you fill your shelves: there is no tool yet to move from one database to another.
+You can start with SQLite and [move to another database later](upkeep.md#move-to-another-database), with everything in it.
+
+HoardStuff doesn't use any PostgreSQL extensions, so the plain image is all you need.
 
 ## How the container is locked down
 

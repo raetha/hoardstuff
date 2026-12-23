@@ -36,6 +36,36 @@ docker compose start hoardstuff
 
 A new major version of PostgreSQL, such as 19 after 18, can't read the old one's files. Make a backup, start the new version with an empty `db` folder, and restore into it.
 
+## Move to another database
+
+Everything can move from SQLite to PostgreSQL or MariaDB, and back: accounts, collections, history and settings. Pictures stay in the `data` folder. It took 6 seconds with 10,000 things and a minute and a half with 310,000.
+
+It isn't needed for speed at home. SQLite was the quickest in our tests, also with 10,000 things in one household. Move when many people use the server at once.
+
+1. Update HoardStuff and start it once, so that the old database is up to date. Then stop it with `docker compose down`, and [back up](#back-it-up) the `data` folder.
+2. Get the [setup for the new database](install.md#use-another-database) ready in a folder of its own, but don't start it. Move your `data` folder there, next to `compose.yaml`, and copy over what you changed in your old `.env`.
+3. Copy everything. This starts the new database by itself:
+
+   ```sh
+   docker compose run --rm hoardstuff copy_database
+   ```
+
+4. Run `docker compose up -d`, sign in and look around. Everyone's password, passkeys and links still work.
+
+The old database, `data/hoardstuff.db`, isn't changed. Delete it once you're happy with the new one.
+
+If anything doesn't fit, the command says what, and copies nothing. It also refuses a new database that already has accounts in it. If you started HoardStuff and made an account there first, stop it, empty the `db` folder and try again.
+
+To go back to SQLite, or to move from any other database, give the command the old one's address. The new database is always the one HoardStuff is set up with, and an empty `HOARDSTUFF_DATABASE_URL` means SQLite. An old `hoardstuff.db` has to be out of the way first:
+
+```sh
+docker compose stop hoardstuff
+mv data/hoardstuff.db data/before.db
+docker compose run --rm -e HOARDSTUFF_DATABASE_URL= hoardstuff copy_database postgres://hoardstuff:password@db/hoardstuff
+```
+
+Then use the [Compose file without a database](../../examples/docker-compose.yml.example) again.
+
 ## Update
 
 Make a backup first, since an update can change the database. Until there is a release, updating means building the newest source:

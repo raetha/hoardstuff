@@ -35,7 +35,7 @@ Known work for later, most useful first within each group.
 - Limits per account on storage and lookups.
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
 - Commercial agreements with TMDB, BoardGameGeek and IGDB.
-- Moving from SQLite to PostgreSQL or MariaDB, with everything in it.
+- Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## Set aside
 
