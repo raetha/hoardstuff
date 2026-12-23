@@ -21,7 +21,7 @@
     </details>
     <div>
       {% if not page.paginator.count %}<p>{% if chips %}Nothing you can see fits all of that. Take something out to see more.{% else %}Your shelves are still empty.{% endif %}</p>{% endif %}
-      <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>In {{ item.collection.name }}</small></span></a>{% endfor %}</div>
+      <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection.name }}</small>{% if item.copies > 1 %}<small>{{ item.copies }} copies</small>{% endif %}</span></a>{% endfor %}</div>
       {% include "_pages.html" %}
     </div>
   </div>

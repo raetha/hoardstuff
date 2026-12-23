@@ -235,7 +235,7 @@ CHANGES_ALL = ("owner", "manager")
 
 class Item(models.Model):
     """One thing: one edition of a book, one pressing of an album. Copies that differ in condition, price or
-    signature are items of their own."""
+    signature are items of their own: see copies.py."""
 
     class Condition(models.TextChoices):
         NEW = "new", "New"
@@ -301,6 +301,8 @@ class Item(models.Model):
     where = None
     # Set by private.withhold() on one that lacks what the person looking may not know.
     withheld = False
+    # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
+    whose = ""
 
     class Meta:
         ordering = ["sort_title", "pk"]
