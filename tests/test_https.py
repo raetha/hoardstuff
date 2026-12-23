@@ -439,6 +439,26 @@ def test_the_proof_is_there_when_asked_for_and_gone_afterwards(monkeypatch):
     assert "took too long" in lets_encrypt._reason(error.value)
 
 
+@pytest.mark.parametrize(("kind", "refusals", "sent"), [("badNonce", 4, 5), ("badNonce", 99, 6), ("malformed", 99, 1)])
+def test_only_a_spent_number_is_tried_again(monkeypatch, kind, refusals, sent):
+    tries = []
+
+    def post_once(self, url):
+        tries.append(url)
+        if len(tries) <= refusals:
+            raise lets_encrypt.messages.Error(typ=f"urn:ietf:params:acme:error:{kind}")
+        return "done"
+
+    monkeypatch.setattr(lets_encrypt.Network, "_post_once", post_once)
+    network = lets_encrypt.Network()
+    if refusals < sent:
+        assert network.post("order") == "done"
+    else:
+        with pytest.raises(lets_encrypt.messages.Error):
+            network.post("order")
+    assert len(tries) == sent
+
+
 def test_refusals_are_put_in_words():
     refused = lets_encrypt.messages.Error(typ="urn:ietf:params:acme:error:rateLimited", detail="too many")
     assert lets_encrypt._reason(refused) == "Let's Encrypt said no: too many"
