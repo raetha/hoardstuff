@@ -29,6 +29,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day |
+| What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 
 The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
 
@@ -45,11 +46,11 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
 
-**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. For a series, its name goes there too, with the titles, makers and numbers of a few things you have of it, to see what else is in it. This happens when you search, when you bring in a list, when something you add is in a series, and now and then to see whether anything has changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
 **Market prices.** Only with a key that you enter yourself, your server asks PriceCharting about your video games (barcode, or title and platform), BrickEconomy about your LEGO sets (set number) and Numista about your coins (its number for the coin). It does so about every week, and they can tell whose key it is. They aren't told your name or how many you have. When a price is in another currency, your server gets the day's exchange rates from the European Central Bank, which learns nothing about your things.
 
-Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
 **Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
 

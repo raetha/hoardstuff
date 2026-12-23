@@ -28,7 +28,7 @@ Known work for later, most useful first within each group.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
-- What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
+- What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
 

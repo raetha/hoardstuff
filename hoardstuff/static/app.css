@@ -296,6 +296,7 @@ td a { font-weight: 650; }
 .spine.box { font-size: 24px; font-weight: 800; border-radius: 1px; padding: 12px 0; background: linear-gradient(var(--a) 0 0) 0 100% / 100% 9px no-repeat, var(--c); }
 .spine.box .t { white-space: normal; text-wrap: balance; text-align: center; margin: auto; max-height: 100%; line-height: 0.95; }
 .spine.box .m { display: none; }
+.spine.gap { background: transparent; color: var(--on-wall); border: 1px dotted currentColor; border-bottom: 0; box-shadow: none; font-weight: 500; }
 .spine.digital { background: transparent; color: var(--on-wall); border: 2px dashed currentColor; border-bottom: 0; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .spine { transition: none; } }
 
@@ -632,6 +633,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 [data-theme="contrast"] .wall.tools { padding-top: 22px; }
 [data-theme="contrast"] .bar { border-bottom: 2px solid var(--ink); }
 [data-theme="contrast"] .spine.spine.spine { padding: 20px 0 8px; background: linear-gradient(var(--c) 0 0) 0 0 / 100% 14px no-repeat, var(--bg); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; box-shadow: none; letter-spacing: 0.02em; }
+[data-theme="contrast"] .spine.spine.spine.gap { padding: 10px 0; background: transparent; border: 1px dotted var(--ink); border-bottom: 0; }
 [data-theme="contrast"] .spine.spine.spine.digital { border-style: dashed; }
 [data-theme="contrast"] .cover.drawn { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
 [data-theme="contrast"] .cover.drawn::before { background: linear-gradient(var(--c) 0 0) 0 100% / 100% 12% no-repeat; }

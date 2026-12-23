@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 
 from hoardstuff import connections
 from hoardstuff.lookup.candidate import Candidate
+from hoardstuff.lookup.series import WholeSeries
 from hoardstuff.lookup.words import Words
 
 from .files import File
@@ -107,6 +108,12 @@ class Plugin:
 
     def editions(self, work: Candidate) -> tuple[list[Candidate], int]:
         """The editions of a work, and how many there are in all."""
+        raise NotImplementedError
+
+    series_kinds: tuple[str, ...] = ()  # which collections it can list series for, when that isn't the same as kinds
+
+    def whole_series(self, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
         raise NotImplementedError
 
     def seasons(self, show: Candidate) -> dict[int, int | None]:

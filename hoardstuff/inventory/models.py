@@ -553,6 +553,33 @@ class Item(models.Model):
         return shown
 
 
+class Series(models.Model):
+    """What a source lists in a series that things in this collection are in. series.py lays the two side by side."""
+
+    collection = models.ForeignKey(Collection, models.CASCADE, related_name="series")
+    series_key = models.CharField(max_length=200)  # as on Item
+    name = models.CharField(max_length=200)
+    source = models.CharField(max_length=30, blank=True)  # empty when none lists it, or none was asked
+    source_url = models.URLField(max_length=500, blank=True)
+    members = models.JSONField(default=list)  # lookup.Member, without what is empty
+    left_out = models.JSONField(default=list)  # the keys of members that nobody here is after
+    off = models.BooleanField(default=False)  # someone doesn't want to know what is missing
+    checked_at = models.DateTimeField(null=True)
+    retry_at = models.DateTimeField(null=True)  # not before this, after it failed
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["collection", "series_key"], name="one_series_each")]
+
+    def __str__(self):
+        return self.name
+
+    def whole(self):
+        from hoardstuff import lookup
+
+        members = [lookup.Member(**member) for member in self.members]
+        return lookup.WholeSeries(self.name, members, source_url=self.source_url, source=self.source)
+
+
 class Picture(models.Model):
     """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
 
