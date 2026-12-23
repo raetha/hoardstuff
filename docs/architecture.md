@@ -153,6 +153,8 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Uploaded files wait in the data folder until someone has chosen, and at most a day.
 - Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
 - Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
+- An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. No service so far has collections of its own that match ours; one that has, such as Discogs with its folders, could be linked as a whole, with each folder a collection.
+- Only the person who linked an account learns that a collection syncs: `accounts.signs` puts the icons on a page for whoever is looking, and a public page never asks it.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
 

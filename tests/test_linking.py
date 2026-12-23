@@ -8,12 +8,12 @@ from django.utils import timezone
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.models import Unfilled
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.plugins import Busy, DeviceSignIn, Plugin, Read, Record, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, Tokens
 from hoardstuff.tracking import accounts, syncing
-from hoardstuff.tracking.models import Link, OutsideId, Personal
+from hoardstuff.tracking.models import Link, OutsideId, Personal, Synced
 
 
 class Shelfie(Plugin):
@@ -58,7 +58,9 @@ def robin(client, people):
 @pytest.fixture
 def link(shelfie, people, shelf):
     held = Connection.objects.create(service="shelfie", user=people["robin"], secret="key")
-    return Link.objects.create(connection=held, collection=shelf, next_at=timezone.now())
+    link = Link.objects.create(connection=held, next_at=timezone.now())
+    link.synced.create(collection=shelf, add="owned")
+    return link
 
 
 def there(number, **more):
@@ -66,36 +68,105 @@ def there(number, **more):
 
 
 def test_linking_with_a_key(robin, shelfie, shelf):
-    assert "Shelfie" in robin.get("/linked/").text
-    assert "That key doesn&#x27;t work." in robin.post("/linked/shelfie/", {"secret": "wrong"}, follow=True).text
+    page = f"/collections/{shelf.pk}/sync/"
+    assert "Shelfie" in robin.get("/linked/").text and "Shelfie" in robin.get(page).text
+    wrong = robin.post("/linked/shelfie/", {"secret": "wrong", "for": shelf.pk}, follow=True)
+    assert "That key doesn&#x27;t work." in wrong.text and wrong.redirect_chain[-1][0] == page
     assert not Connection.objects.exists()
-    seen = robin.post("/linked/shelfie/", {"secret": "key"}, follow=True).text
+    seen = robin.post("/linked/shelfie/", {"secret": "key", "for": shelf.pk}, follow=True).text
     link = Link.objects.get()
-    assert "robin@shelfie" in seen and link.next_at is None and link.collection == shelf
-    said = {"shelfie-add": "none", "shelfie-send": "on"}
-    robin.post("/linked/shelfie/change/", said)
+    assert "robin@shelfie" in seen and "Start syncing" in seen and link.next_at is None and not link.synced.exists()
+    robin.post(f"{page}shelfie/", {"shelfie-add": "none", "shelfie-send": "on"})
     link.refresh_from_db()
-    assert (link.add, link.send, link.collection) == ("none", True, None) and link.next_at
-    robin.post("/linked/shelfie/change/", {"unlink": 1})
+    synced = link.synced.get()
+    assert (synced.collection, synced.add, synced.send) == (shelf, "none", True) and link.next_at
+    robin.post(f"{page}shelfie/", {"stop": 1})
+    link.refresh_from_db()
+    assert not link.synced.exists() and link.next_at is None and Connection.objects.exists()
+    robin.post("/linked/shelfie/unlink/")
     assert not Connection.objects.exists() and not Link.objects.exists()
 
 
-def test_only_into_a_collection_of_your_own_that_fits(robin, link, people):
+def test_nothing_to_choose_starts_at_once(robin, shelfie, shelf, monkeypatch):
+    monkeypatch.setattr(Shelfie, "push", Plugin.push)
+    monkeypatch.setattr(shelfie, "knows_owned", False, raising=False)
+    robin.post("/linked/shelfie/", {"secret": "key", "for": shelf.pk})
+    assert Link.objects.get().next_at and Synced.objects.get().collection == shelf
+
+
+def test_only_a_collection_of_your_own_that_fits(robin, link, people):
     other = Collection.objects.create(owner=people["sam"], name="Sam's", type=CollectionType.objects.get(slug="books"))
+    seen = Collection.objects.create(owner=people["sam"], name="Seen", type=other.type)
+    seen.memberships.create(user=people["robin"], role="viewer")
     films = Collection.objects.create(owner=people["robin"], name="Films", type=CollectionType.objects.get(slug="dvds"))
-    for wrong in (other, films):
-        robin.post("/linked/shelfie/change/", {"shelfie-add": "owned", "shelfie-collection": wrong.pk})
-        link.refresh_from_db()
-        assert link.collection_id not in (other.pk, films.pk)
+    for wrong, answer in ((other, 404), (seen, 403), (films, 404)):
+        said = {"shelfie-add": "owned"}
+        assert robin.post(f"/collections/{wrong.pk}/sync/shelfie/", said).status_code == answer
+        assert robin.post("/linked/shelfie/", {"secret": "key", "for": wrong.pk}).status_code == answer
+    assert Synced.objects.count() == 1
 
 
-def test_linking_with_a_code(robin, shelfie, monkeypatch):
+def test_only_the_collections_someone_chose(robin, shelfie, link, shelf, book, people):
+    other = Collection.objects.create(owner=people["robin"], name="Attic", type=shelf.type)
+    dune = Item.objects.create(collection=other, title="Dune", added_by=people["robin"])
+    Personal.objects.create(item=dune, user=people["robin"], status="read")
+    shelfie.books = {"7": there("7", status=Status.READ), "8": Record(title="Dune", source_id="8", owned=True)}
+    syncing.sync(link)
+    # Dune isn't sent, isn't changed, and isn't added a second time.
+    assert not shelfie.sent and [item.title for item in shelf.items.all()] == ["The Hobbit"]
+    assert not OutsideId.objects.filter(item=dune).exists()
+    page = f"/collections/{other.pk}/sync/"
+    assert "Now added to Robin&#x27;s books" in robin.get(page).text
+    robin.post(f"{page}shelfie/", {"shelfie-add": "owned", "shelfie-send": "on"})
+    assert {synced.collection: synced.add for synced in link.synced.all()} == {shelf: "none", other: "owned"}
+    shelfie.books["9"] = Record(title="Emma", source_id="9", owned=True)
+    syncing.sync(Link.objects.get())
+    assert {item.title for item in other.items.all()} == {"Dune", "Emma"}
+    assert OutsideId.objects.get(item=dune).remote_id == "8"
+
+
+def test_a_service_is_asked_nothing_without_a_collection(shelfie, link):
+    link.synced.all().delete()
+    shelfie.fails = AssertionError("asked")
+    syncing.sync_accounts()
+    link.refresh_from_db()
+    assert link.next_at is None and link.synced_at is None and not link.problem
+
+
+def test_a_collection_added_during_a_sync_gets_its_own(shelfie, link, monkeypatch):
+    def pull(account):
+        Link.objects.update(next_at=timezone.now())
+        return []
+
+    monkeypatch.setattr(shelfie, "pull", pull)
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert link.next_at <= timezone.now()
+
+
+def test_the_sign_is_only_for_who_linked_it(robin, client, link, shelf, people):
+    shelf.memberships.create(user=people["sam"], role="member")
+    shelf.public_token = "t" * 43
+    shelf.save()
+    page = f"/collections/{shelf.pk}/"
+    for address in ("/", page):
+        assert "Synced with Shelfie" in robin.get(address).text
+    assert "Synced with" not in robin.get(f"/shared/{shelf.public_token}/").text
+    Link.objects.update(problem="No.", next_at=None)
+    assert "Shelfie needs you to sign in again" in robin.get(page).text
+    client.force_login(people["sam"])
+    for address in ("/", page, f"{page}sync/"):
+        seen = client.get(address).text
+        assert "Synced with" not in seen and "sign in again" not in seen and "robin@" not in seen
+
+
+def test_linking_with_a_code(robin, shelfie, shelf, monkeypatch):
     shelfie.signin = DeviceSignIn("id", "https://a.example", "https://b.example")
     pending = Pending("WXYZ-1", "https://shelfie.example/go", "secret-device-code")
     answers = [None, Tokens("access", "refresh", 99.0)]
     monkeypatch.setattr(accounts, "begin", lambda *args: pending)
     monkeypatch.setattr(accounts, "finish", lambda *args: answers.pop(0))
-    seen = robin.post("/linked/shelfie/", follow=True).text
+    seen = robin.post("/linked/shelfie/", {"for": shelf.pk}, follow=True).text
     assert "WXYZ-1" in seen and "secret-device-code" not in seen
     assert "hasn&#x27;t heard from you yet" in robin.post("/linked/finish/", follow=True).text
     robin.post("/linked/finish/")
@@ -168,7 +239,7 @@ def test_only_what_is_owned_is_added(shelfie, link, shelf, people):
     shelf.items.all().delete()
     syncing.sync(link)
     assert not shelf.items.exists()
-    link.add = Link.Add.LISTS
+    link.synced.update(add=Synced.Add.LISTS)
     syncing.sync(link)
     assert [item.title for item in shelf.items.all()] == ["From the library"]
 
@@ -193,7 +264,7 @@ def test_what_is_only_here_goes_there_once(shelfie, link, book, people):
 
 
 def test_nothing_is_sent_when_someone_says_so(shelfie, link, book, people):
-    link.send = False
+    link.synced.update(send=False)
     Personal.objects.create(item=book, user=people["robin"], status="read", rating=4)
     shelfie.books = {"7": there("7", status=Status.READING)}
     syncing.sync(link)
@@ -230,3 +301,51 @@ def test_a_turn_that_takes_too_long_goes_on_later(shelfie, link, book, people, m
     syncing.sync(link)
     assert not shelfie.sent and link.synced_at is None and not link.problem
     assert link.next_at < timezone.now() + timedelta(minutes=2)
+
+
+def test_unlinking_during_a_sync(shelfie, link, monkeypatch):
+    def pull(account):
+        Connection.objects.all().delete()
+        return []
+
+    monkeypatch.setattr(shelfie, "pull", pull)
+    syncing.sync(link)
+    assert not Connection.objects.exists() and not Link.objects.exists()
+
+
+def test_linking_again_during_a_sync(shelfie, link, monkeypatch):
+    def pull(account):
+        Connection.objects.update(secret="new", state={"refresh": "new"})
+        raise SignInNeeded("That key doesn't work.")
+
+    monkeypatch.setattr(shelfie, "pull", pull)
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert (link.connection.secret, link.connection.state) == ("new", {"refresh": "new"})
+    assert link.problem == "" and link.next_at
+
+
+def test_a_plugin_gets_only_what_its_person_may_know(shelfie, link, shelf, book, people):
+    shelf.memberships.create(user=people["sam"], role="member")
+    fields = [{"key": "my-worth", "label": "Insured for", "kind": "text", "private": True}]
+    PersonalType.objects.create(user=people["robin"], type=shelf.type, fields=fields)
+    book = Item.objects.get(pk=book.pk)
+    book.data["my-worth"] = "Fortune"
+    book.acquired_on = date(2024, 5, 1)
+    book.save()
+    Connection.objects.update(user=people["sam"])
+    Personal.objects.create(item=book, user=people["sam"], status="read")
+    syncing.sync(Link.objects.get())
+    sent = shelfie.sent[0]
+    assert (sent.data, sent.acquired_on, sent.owned) == ({"format": "Hardcover", "pages": 310}, None, False)
+    assert sent.status == Status.READ
+
+
+def test_a_long_number_is_recognised_again(shelfie, link, people):
+    number = "9" * 100
+    shelfie.books = {number: Record(title="Dune", source_id=number, owned=True)}
+    syncing.sync(link)
+    Item.objects.filter(title="Dune").update(title="Another name for it")
+    shelfie.books = {number: Record(title="Dune", source_id=number, owned=True, status=Status.READ)}
+    syncing.sync(link)
+    assert Personal.objects.get().status == "read" and OutsideId.objects.get().remote_id == number[:80]

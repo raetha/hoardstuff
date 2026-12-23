@@ -4,24 +4,19 @@
 <div class="wrap narrow">
   <p><a href="{% url 'account' %}">Your account</a></p>
   <div class="head"><h1>Linked accounts</h1></div>
-  <p>Link an account you have somewhere else, and how far you are, your dates and your ratings stay the same here and there. Only you can use what you link.</p>
-  {% if waiting %}<div class="callout"><h2>Say yes at {{ waiting.name }}</h2>
-    <p style="margin-top:12px">Open <a href="{{ waiting.link }}" target="_blank" rel="noreferrer noopener">{{ waiting.link }}</a>, sign in there, and enter this code:</p>
-    <p><strong class="linkcode">{{ waiting.code }}</strong></p>
-    <form method="post" action="{% url 'link_finish' %}" class="row" data-once>{% csrf_token %}<button class="btn go">I've done that</button><button class="btn" name="stop" value="1">Never mind</button></form></div>{% endif %}
+  <p>Link an account you have somewhere else, and choose which collections stay in step with it. Only you can use what you link.</p>
+  {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend>{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
     {% if row.link %}
-    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}. {% if row.link.synced_at %}Last synced {{ row.link.synced_at|date:"j F Y, H:i" }}.{% elif row.link.next_at %}The first sync starts within a minute.{% else %}Nothing happens until you start it below.{% endif %}</p>
+    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}.{% if row.link.synced_at %} Last synced {{ row.link.synced_at|date:"j F Y, H:i" }}.{% endif %}</p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
+    {% if row.synced %}<p>Syncs {% for shelf in row.synced %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% endif %}
-    {% if not row.link or row.stopped %}<form method="post" action="{% url 'link' row.plugin.key %}" autocomplete="off" data-once style="margin-bottom:18px">{% csrf_token %}
-      {% if row.plugin.signin %}<button class="btn{% if not row.link %} go{% endif %}">Link {{ row.plugin.name }}</button>
-      {% else %}<div class="f"><label for="key-{{ row.plugin.key }}">Key</label><div class="copy"><input id="key-{{ row.plugin.key }}" name="secret" type="password" autocomplete="new-password" required><button class="btn">Link</button></div><small>{{ row.plugin.key_help }}{% if row.plugin.key_link %} <a href="{{ row.plugin.key_link }}" rel="noreferrer">Get one</a>.{% endif %}</small></div>{% endif %}</form>{% endif %}
-    {% if row.link %}<form method="post" action="{% url 'link_change' row.plugin.key %}" data-once>{% csrf_token %}
-      {% for field in row.form %}{% include "_field.html" %}{% endfor %}
-      {% if not row.link.synced_at %}<p class="soft">The first time, what {{ row.plugin.name }} says counts where the two differ. After that, the latest change does.</p>{% endif %}
-      <div class="row"><button class="btn go">{% if row.link.next_at or row.link.synced_at %}Save{% else %}Save and start{% endif %}</button>{% if row.link.synced_at and not row.stopped %}<button class="btn" name="now" value="1">Sync now</button>{% endif %}<button class="btn" name="unlink" value="1">Unlink</button></div></form>{% endif %}
+    {% if row.others %}<p>{% if row.synced %}You can also sync{% elif row.link %}Nothing syncs yet. Choose a collection:{% else %}Start with a collection:{% endif %} {% for shelf in row.others %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% elif not row.synced %}<p class="soft">You have no collection that fits.</p>{% endif %}
+    {% if row.link.stopped %}{% include "_link.html" with shelf=None %}{% endif %}
+    {% if row.link %}<form method="post" action="{% url 'unlink' row.plugin.key %}" data-once>{% csrf_token %}<button class="btn">Unlink {{ row.plugin.name }}</button></form>{% endif %}
   </fieldset>{% endfor %}
 </div>
 {% endblock %}

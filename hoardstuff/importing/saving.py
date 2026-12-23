@@ -53,7 +53,7 @@ class Known:
 
     def take(self, source: str, record: Record) -> Item | None:
         found = [
-            *(self._by_id[source, record.source_id] if record.source_id else ()),
+            *(self._by_id[source, record.source_id[:80]] if record.source_id else ()),
             *(item for number in record.ids.items() for item in self._by_id[number]),
             *(self._by_number[record.identifier] if record.identifier else ()),
             *(item for item in self._by_title[simple(record.title)] if self._alike(item, record)),

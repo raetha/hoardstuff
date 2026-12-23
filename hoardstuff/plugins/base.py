@@ -31,6 +31,7 @@ class Plugin:
     name = ""
     about = ""  # one line for the person choosing it
     kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
+    icon = ""  # the d of an SVG path, 24 by 24, shown on collections that sync. Without one, its first letter is
 
     # ---- a file someone took out of the service
 

@@ -1,0 +1,4 @@
+{% if waiting %}<div class="callout"><h2>Say yes at {{ waiting.name }}</h2>
+    <p style="margin-top:12px">Open <a href="{{ waiting.link }}" target="_blank" rel="noreferrer noopener">{{ waiting.link }}</a>, sign in there, and enter this code:</p>
+    <p><strong class="linkcode">{{ waiting.code }}</strong></p>
+    <form method="post" action="{% url 'link_finish' %}" class="row" data-once>{% csrf_token %}<button class="btn go">I've done that</button><button class="btn" name="stop" value="1">Never mind</button></form></div>{% endif %}
