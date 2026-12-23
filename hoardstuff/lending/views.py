@@ -1,0 +1,214 @@
+"""Lending things, asking for them, and the page that shows who has what."""
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from hoardstuff.inventory import copies, private
+from hoardstuff.inventory.views import PER_PAGE, _collections, _open_item
+
+from . import loans as lending
+from .forms import AnswerForm, LoanForm
+from .models import BorrowRequest, Loan
+
+NO_COPY = "It is lent out already."
+EARLIER = 10  # past loans to show on a thing's page
+SORTS = {
+    "title": ("What", lambda loan: loan.item.sort_title),
+    "who": ("Who has it", lambda loan: loan.who.casefold()),
+    "since": ("Since", lambda loan: loan.lent_on),
+    "due": ("Back by", lambda loan: (loan.due_on is None, loan.due_on or loan.lent_on)),
+}
+
+
+def _shelves(user) -> dict:
+    """All the collections someone sees. A thing that is out matters even if they turned its type off."""
+    return {shelf.pk: shelf for shelf in _collections(user)}
+
+
+def _open_to_lend(user, pk: int):
+    """The thing, for someone who keeps track of its loans."""
+    item = _open_item(user, pk)
+    if not private.knows(item, user):
+        raise PermissionDenied
+    return item
+
+
+def _open_loan(user, pk: int) -> Loan:
+    loan = get_object_or_404(Loan.objects.select_related("borrower"), pk=pk)
+    loan.item = _open_to_lend(user, loan.item_id)
+    return loan
+
+
+def _back(request, loan):
+    """To the page the button was on."""
+    return redirect("item", loan.item_id) if "from_item" in request.POST else redirect("loans")
+
+
+def loans(request):
+    """What is lent out and who has it, what this person has from others, and what waits for an answer."""
+    shelves = _shelves(request.user)
+    given = lending.lent_by(request.user, shelves)
+    sort = request.GET.get("sort", "due")
+    sort = sort if sort in SORTS else "due"
+    given.sort(key=lambda loan: (SORTS[sort][1](loan), loan.item.sort_title, loan.pk))
+    asked = lending.waiting_for(request.user, shelves)
+    lending.tell(request.user, *(one.item for one in asked))
+    copies.tell_whose(request.user, *(loan.item for loan in given), *(one.item for one in asked))
+    context = {
+        "lent": given, "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
+        "people": len({loan.who for loan in given}), "late": sum(bool(loan.late) for loan in given),
+        "borrowed": lending.borrowed_by(request.user, shelves), "asked": asked,
+        "mine": lending.asked_by(request.user, shelves), "today": timezone.localdate(),
+    }  # fmt: skip
+    return render(request, "loans.html", context)
+
+
+def past(request):
+    """What came back."""
+    found = lending.lent_by(request.user, _shelves(request.user), back=True)
+    found.sort(key=lambda loan: (loan.returned_on, loan.pk), reverse=True)
+    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    copies.tell_whose(request.user, *(loan.item for loan in page))
+    return render(request, "loans_past.html", {"page": page})
+
+
+def _loan_page(request, loan: Loan):
+    item, new = loan.item, not loan.pk
+    form = LoanForm(request.POST or None, instance=loan, item=item)
+    if form.is_valid():
+        try:
+            if new:
+                lending.lend(form.save(commit=False), by=request.user)
+            else:
+                lending.keep(form.save(commit=False))
+        except lending.NotFree:
+            free = lending.free_of(item, but=None if new else loan)
+            form.add_error(None, f"Only {free} of them {'is' if free == 1 else 'are'} here." if free else NO_COPY)
+        else:
+            messages.success(request, f"{item.title} is lent to {loan.who}." if new else "Saved.")
+            return redirect("item", item.pk)
+    earlier = {loan.name for loan in lending.lent_by(request.user, _shelves(request.user))}
+    earlier |= {loan.name for loan in lending.lent_by(request.user, _shelves(request.user), back=True)}
+    names = sorted(earlier - {""}, key=str.casefold)
+    context = {"form": form, "item": item, "loan": None if new else loan, "names": names}
+    return render(request, "loan_form.html", context)
+
+
+def item_lend(request, pk):
+    item = _open_to_lend(request.user, pk)
+    if not lending.free_of(item):
+        messages.error(request, NO_COPY)
+        return redirect("item", pk)
+    return _loan_page(request, Loan(item=item))
+
+
+def loan_edit(request, pk):
+    return _loan_page(request, _open_loan(request.user, pk))
+
+
+@require_POST
+def loan_back(request, pk):
+    loan = _open_loan(request.user, pk)
+    if not loan.returned_on:
+        loan.returned_on = max(loan.lent_on, timezone.localdate())
+        loan.save(update_fields=["returned_on"])
+    where = f" It goes in {place.path}." if (place := _place_of(request.user, loan.item)) else ""
+    messages.success(request, f"{loan.item.title} is back.{where}")
+    return _back(request, loan)
+
+
+def _place_of(user, item):
+    from hoardstuff.inventory.places import Places
+
+    Places(user).tell(item)
+    return item.where
+
+
+@require_POST
+def loan_delete(request, pk):
+    loan = _open_loan(request.user, pk)
+    loan.delete()
+    messages.success(request, f"The loan to {loan.who} is deleted.")
+    return redirect("loans_past") if loan.returned_on else redirect("loans")
+
+
+# ---- asking
+
+
+@require_POST
+def item_ask(request, pk):
+    """Asks to borrow a thing. Or takes that back, or puts the answer away."""
+    if "drop" in request.POST:
+        BorrowRequest.objects.filter(item=pk, user=request.user).delete()
+        return redirect("item", pk) if "from_item" in request.POST else redirect("loans")
+    item = _open_item(request.user, pk)
+    if not lending.can_ask(item, request.user):
+        raise PermissionDenied
+    lending.ask(item, request.user, request.POST.get("message", "").strip()[:300])
+    messages.success(request, "Asked. You'll see the answer on your first page and under Loans.")
+    return redirect("item", pk)
+
+
+@require_POST
+def request_answer(request, pk):
+    asked = get_object_or_404(BorrowRequest.objects.select_related("user"), pk=pk, answer="")
+    asked.item = item = _open_item(request.user, asked.item_id)
+    if not lending.is_theirs(item, request.user):
+        raise Http404
+    form = AnswerForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
+        return redirect("loans")
+    reply = form.cleaned_data["reply"]
+    if "yes" not in request.POST:
+        asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
+        asked.save()
+        messages.success(request, f"{asked.user} will see that you said no.")
+        return redirect("loans")
+    try:
+        loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
+        lending.lend(loan, by=request.user, reply=reply)
+    except lending.NotFree:
+        messages.error(request, f"{item.title} is lent out already. Say yes once it is back.")
+    else:
+        messages.success(request, f"{item.title} is lent to {asked.user}.")
+    return redirect("loans")
+
+
+# ---- for other pages
+
+
+def of_item(user, item) -> dict:
+    """What a thing's page shows about lending it. Call it before anything is withheld from the thing."""
+    lending.tell(user, item)
+    knows = private.knows(item, user)
+    found = {"can_lend": knows and (item.lent is None or item.lent.free > 0), "keeps_loans": knows}
+    if knows:
+        found["earlier_loans"] = list(
+            item.loans.exclude(returned_on=None).select_related("borrower").order_by("-returned_on", "-pk")[:EARLIER]
+        )
+    if lending.can_ask(item, user):
+        found |= {"can_ask": True, "asked": BorrowRequest.objects.filter(item=item, user=user).first()}
+        found["has_it"] = any(loan.borrower_id == user.pk for loan in item.lent.loans) if item.lent else False
+    return found
+
+
+def news(user, shelves) -> list[str]:
+    """What someone should know on their first page: who asks for something, what the answer was, and what is late."""
+    shelves = {shelf.pk: shelf for shelf in shelves}
+    said = [f"{one.user} would like to borrow {one.item.title}." for one in lending.waiting_for(user, shelves)]
+    for one in lending.asked_by(user, shelves):
+        if one.answer:
+            said.append(f"{one.answered_by or 'Its owner'} said {one.answer} to lending you {one.item.title}.")
+    said += [
+        f"{late.item.title} should be back from {late.who}." for late in lending.lent_by(user, shelves) if late.late
+    ]
+    said += [
+        f"{late.item.title} should go back to its owner." for late in lending.borrowed_by(user, shelves) if late.late
+    ]
+    return said

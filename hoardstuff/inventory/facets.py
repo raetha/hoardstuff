@@ -149,11 +149,20 @@ def _list_reader(lists: dict):
     return read
 
 
-def facets_of(shelves, places=(), listed=None) -> list[Facet]:
+def _lent_reader(lent: dict):
+    def read(item):
+        found = lent.get(item.pk)
+        return [("out", "Lent out")] * bool(found) + [("late", "Should be back")] * bool(found and found.late)
+
+    return read
+
+
+def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
     *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
-    *listed* has the lists that person made, by the number of each thing in them."""
+    *listed* has the lists that person made, by the number of each thing in them, and *lent* what lending.loans.out()
+    says about the things that are lent out."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
@@ -186,6 +195,7 @@ def facets_of(shelves, places=(), listed=None) -> list[Facet]:
             chosen=True,
         ),
         Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
+        Facet("lent", "Lending", _lent_reader(lent or {}), chosen=True, some=True),
         Facet("again", "Had more than once", _again, chosen=True, some=True),
     ]  # fmt: skip
 
