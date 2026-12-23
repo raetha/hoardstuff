@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
-The tests use sample answers, so this is what notices a source that changed. TMDB and BoardGameGeek
-are only asked when HOARDSTUFF_TMDB_KEY and HOARDSTUFF_BGG_TOKEN are set."""
+The tests use sample answers, so this is what notices a source that changed. Google Books,
+TMDB and BoardGameGeek are only asked when their HOARDSTUFF_ key is set."""
 
 import os
 import sys
@@ -20,20 +20,21 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import enrich, sources  # noqa: E402
+from hoardstuff.lookup import enrich, find, sources  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
     (sources.OpenLibrary.by_identifier, ["9780441013593"], "dune", ["publisher", "pages"], True),
     (sources.OpenLibrary.search, ["The Left Hand of Darkness"], "darkness", [], True),
-    (sources.GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True),
     (sources.MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
     (sources.MusicBrainz.search, ["Homogenic Björk"], "homogenic", ["format", "tracks"], False),
     (sources.Wikidata.search, ["Blade Runner", "screen"], "blade runner", ["runtime", "cast"], False),
-    (sources.Wikidata.search, ["Catan", "boardgames"], "catan", ["max_players"], False),
-    (sources.UpcItemDb.by_identifier, ["883929543236"], "", [], False),
+    (sources.Wikidata.search, ["Catan", "boardgames"], "catan", ["max_players", "maker"], False),
+    (sources.UpcItemDb.by_identifier, ["029877030712"], "", [], False),
 ]
+if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
+    QUESTIONS.append((sources.GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
     QUESTIONS.append((sources.Tmdb.search, ["Blade Runner"], "blade runner", ["runtime", "cast"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
@@ -51,7 +52,7 @@ def problem(ask, words, title, details, cover) -> str:
     print(f"  {len(found)} found. First: {first}"[:900])
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
-    if missing := [key for key in details if not first.data.get(key)]:
+    if missing := [key for key in details if not (first.data.get(key) or getattr(first, key, ""))]:
         return f"missing {', '.join(missing)}"
     if cover or first.cover_url:
         try:
@@ -71,6 +72,9 @@ def main() -> None:
         if wrong := problem(ask, words, *expected):
             failed += 1
             print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(words)}): {wrong}")
+    # The whole way, for a thing whose database doesn't know barcodes.
+    result = find("boardgames", "029877030712")
+    print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
     sys.exit(1 if failed else 0)
 
 

@@ -65,7 +65,7 @@ class OpenLibrary:
             cover_url=(book.get("cover") or {}).get("large", ""),
             source=cls.key,
             source_id=(book.get("key") or "").rsplit("/", 1)[-1],
-            source_url=book.get("url", ""),
+            source_url=book.get("url", "").replace("http://", "https://", 1),
             exact=True,
         )
 
@@ -148,7 +148,9 @@ class MusicBrainz:
     def by_identifier(cls, barcode: str) -> list[Candidate]:
         # A UPC is sometimes entered there with the leading zero of its EAN form.
         either = f"barcode:{barcode} OR barcode:0{barcode}" if len(barcode) == 12 else f"barcode:{barcode}"
-        return cls._ask(either, barcode)
+        found = cls._ask(either, barcode)
+        # A download can share the barcode of the disc, but only the disc was scanned.
+        return sorted(found, key=lambda c: c.data["format"] == "Digital")
 
     @classmethod
     def search(cls, text: str) -> list[Candidate]:
@@ -342,6 +344,7 @@ class Wikidata:
 
     key, name = "wikidata", "Wikidata"
     API = "https://www.wikidata.org/w/api.php"
+    GAME_MAKERS = ("P287", "P50", "P170", "P178")  # designed by, author, creator, developer
     KINDS = {
         "screen": ["Q11424", "Q5398426", "Q24869", "Q202866", "Q29168811", "Q1259759"],
         "boardgames": ["Q131436", "Q142714", "Q1191150"],
@@ -365,7 +368,7 @@ class Wikidata:
         linked = {
             q
             for entity in entities.values()
-            for prop in ("P57", "P161", "P136", "P272", "P287", "P123")
+            for prop in ("P57", "P161", "P136", "P272", *cls.GAME_MAKERS, "P123")
             for q in cls._ids(entity, prop)[:6]
         }
         names = {}
@@ -445,7 +448,8 @@ class Wikidata:
             "min_age": cls._amount(entity, "P2899"),
             "publisher": named("P123", 1),
         }
-        return cls._base(entity, named("P287", 4), data)
+        maker = next((n for p in cls.GAME_MAKERS if (n := named(p, 4))), "")
+        return cls._base(entity, maker, data)
 
 
 class UpcItemDb:

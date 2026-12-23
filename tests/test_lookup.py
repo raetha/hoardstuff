@@ -110,6 +110,7 @@ def web(monkeypatch):
 
     monkeypatch.setattr(requests, "get", get)
     monkeypatch.setattr("hoardstuff.lookup.http._wait_turn", lambda *_: None)
+    monkeypatch.setattr("hoardstuff.lookup.http.BUSY_WAITS", (0, 0))
     monkeypatch.setattr(covers, "_public_address", lambda url: url.startswith("https://"))
     get.answers, get.asked = answers, asked
     return get
@@ -144,6 +145,26 @@ def test_album_by_barcode_gets_its_tracks_when_picked(web):
     assert (album.title, album.maker, album.year) == ("Homogenic", "Björk", 1997)
     assert (album.data["format"], album.data["catalogue_number"]) == ("CD", "TPLP71CD")
     assert lookup.enrich(album).data["tracks"] == "1. Hunter (4:15)\n2. Jóga"
+
+
+def test_the_disc_comes_before_a_download_with_its_barcode(web):
+    disc = MUSICBRAINZ["releases"][0]
+    download = {**disc, "id": "a-download", "media": [{"format": "Digital Media"}]}
+    web.answers["ws/2/release"] = {"releases": [download, disc]}
+    assert [c.data["format"] for c in lookup.find("music", UPC).candidates] == ["CD", "Digital"]
+
+
+def test_a_busy_source_is_asked_again(web, monkeypatch):
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        web.answers["ws/2/release"] = MUSICBRAINZ
+
+    monkeypatch.setattr("hoardstuff.lookup.http.time.sleep", sleep)
+    web.answers["ws/2/release"] = Answer(b"", 503)
+    assert lookup.find("music", UPC).candidates[0].title == "Homogenic"
+    assert len(waits) == 1
 
 
 def test_film_barcode_goes_through_the_shop_title(web):
