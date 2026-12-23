@@ -36,11 +36,12 @@ ZELDA = {
 }  # fmt: skip
 WIKIDATA = {"id": "Q1", "labels": {"en": {"value": "Breath of the Wild"}}, "claims": {
     "P178": [_claim({"id": "Q2"})], "P400": [_claim({"id": "Q3"}), _claim({"id": "Q4"})],
-    "P404": [_claim({"id": "Q5"})],
+    "P404": [_claim({"id": "Q5"})], "P852": [_claim({"id": "Q6"})], "P908": [_claim({"id": "Q7"})],
     "P577": [_claim({"time": "+2017-03-03T00:00:00Z"}, qualifiers={"P400": [{"datavalue": {"value": {"id": "Q3"}}}]}),
              _claim({"time": "+2018-01-01T00:00:00Z"}, qualifiers={"P400": [{"datavalue": {"value": {"id": "Q4"}}}]})],
 }}  # fmt: skip
-NAMES = {"Q2": "Nintendo EPD", "Q3": "Wii U", "Q4": "Nintendo Switch", "Q5": "single-player video game"}
+NAMES = {"Q2": "Nintendo EPD", "Q3": "Wii U", "Q4": "Nintendo Switch", "Q5": "single-player video game",
+         "Q6": "Everyone 10+", "Q7": "PEGI 12"}  # fmt: skip
 
 
 @pytest.fixture
@@ -119,6 +120,7 @@ def test_without_a_key_games_come_from_wikidata(web):
     _wikidata(web)
     game = lookup.find("videogames", "Breath of the Wild").candidates[0]
     assert game.maker == "Nintendo EPD" and game.data["modes"] == ["Single-player"]
+    assert game.data["age_rating"] == "ESRB Everyone 10+, PEGI 12"
     assert game.platforms == {"Wii U": 2017, "Nintendo Switch": 2018}
     assert lookup.again("wikidata", "Q1@Nintendo Switch", "videogames").year == 2018
 

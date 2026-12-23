@@ -914,7 +914,7 @@ class Wikidata:
             "genre": named("P136"),
             "modes": [re.sub(r" (video game|mode)$", "", mode).capitalize() for mode in named("P404")],
             "max_players": cls._amount(entity, "P1873"),
-            "age_rating": _joined(named("P852", "P908")),
+            "age_rating": _joined([*(f"ESRB {rating}" for rating in named("P852")), *named("P908")]),
         }
         found = cls._base(entity, names, _joined(named("P178"), 3), data)
         years = {ours: None for q in cls._ids(entity, "P400") if (ours := platforms.ours(names.get(q) or ""))}
