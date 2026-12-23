@@ -1,0 +1,144 @@
+"""The insurance report: what someone has, what it cost and what it is worth now, on paper.
+
+It holds what is theirs or everyone's, and their family's if they want. Never what a friend has, nor anything that
+this person may not know."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
+
+from django.shortcuts import render
+from django.utils import timezone
+
+from hoardstuff import lookup, siteconfig
+
+from . import private, statistics, values
+from .finding_views import _shelves
+from .models import Item
+from .places import Places
+
+ROOMS = 2  # how many steps of a place make a heading, such as Home › Study
+
+
+@dataclass
+class Line:
+    """One thing in the report."""
+
+    item: Item
+    counts: Decimal | None  # what it adds to the sum: its worth, or else what was paid
+    about: list[str]
+    basis: str = ""  # where its worth comes from
+    spot: str = ""  # where in the room it is
+
+
+@dataclass
+class Room:
+    name: str
+    lines: list[Line] = field(default_factory=list)
+    small: list[Line] = field(default_factory=list)  # worth too little to name
+
+    @property
+    def total(self) -> Decimal:
+        return sum((line.counts for line in (*self.lines, *self.small) if line.counts is not None), Decimal(0))
+
+    @property
+    def small_total(self) -> Decimal:
+        return sum((line.counts for line in self.small if line.counts is not None), Decimal(0))
+
+
+def _about(item) -> list[str]:
+    """What an insurer needs to tell which one it is."""
+    # A bare number, such as of pages or players, says nothing here.
+    telling = [spec["key"] for spec in item.collection.fields if spec.get("column") and spec["kind"] != "number"]
+    own = [item.data.get(key) for key in telling]
+    short = [str(value) for value in own if value and not isinstance(value, list) and value != item.maker]
+    found = [", ".join(str(part) for part in (item.maker, item.year, *short) if part)]
+    if item.identifier:
+        found.append(f"Number {item.identifier}")
+    if item.signed:
+        found.append(f"Signed by {item.signed_by}" if item.signed_by else "Signed")
+    if item.condition:
+        found.append(item.get_condition_display())
+    return [text for text in found if text]
+
+
+def _basis(item, day: Callable[[object], str]) -> str:
+    if item.value is not None:
+        return f"Own estimate, {day(item.valued_on)}" if item.valued_on else "Own estimate"
+    if item.market:
+        return f"{lookup.source_name(item.market.source)}, {day(item.market.asked_at)}"
+    return ""
+
+
+def _line(item, by: str) -> Line:
+    from django.utils.formats import date_format
+
+    counts = item.worth if item.worth is not None else item.price
+    trail = [place.name for place in item.where.trail] if item.where else []
+    if by == "room":
+        spot = " › ".join(trail[ROOMS:])
+    else:
+        spot = " › ".join(trail)
+    return Line(item, counts, _about(item), _basis(item, lambda day: date_format(day, "j M Y")), spot)
+
+
+def _heading(item, by: str) -> str:
+    if by == "collection":
+        return item.collection.name
+    return " › ".join(place.name for place in item.where.trail[:ROOMS]) if item.where else ""
+
+
+def _least(text: str) -> Decimal | None:
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() and value > 0 else None
+
+
+def things(user, shelves: dict, family: bool) -> list[Item]:
+    """What belongs in it, without what this person may not know."""
+    items = list(Item.objects.filter(collection__in=shelves).select_related("owner"))
+    for item in items:
+        item.collection = shelves[item.collection_id]
+    private.withhold(user, *items)
+    theirs = statistics.family_of(user) if family else {user.pk}
+    items = [i for i in items if not i.withheld and (i.belongs_to is None or i.belongs_to.pk in theirs)]
+    values.tell(user, *items)
+    Places(user).tell(*items)
+    return items
+
+
+def report(request):
+    asked = request.GET
+    everything = _shelves(request.user)
+    named = {int(pk) for pk in asked.getlist("in") if pk.isdecimal()} & everything.keys()
+    shelves = {pk: shelf for pk, shelf in everything.items() if not named or pk in named}
+    by = "collection" if asked.get("by") == "collection" else "room"
+    least = _least(asked.get("least", ""))
+    items = things(request.user, shelves, "family" in asked)
+
+    rooms = {}
+    for item in items:
+        name = _heading(item, by)
+        room = rooms.setdefault(name, Room(name))
+        line = _line(item, by)
+        # What nobody put a price on is named all the same: it may well be worth something.
+        (room.small if least and line.counts is not None and line.counts < least else room.lines).append(line)
+    for room in rooms.values():
+        room.lines.sort(key=lambda line: (line.counts is None, -(line.counts or 0), line.item.sort_title))
+    # What has no place comes last.
+    found = sorted(rooms.values(), key=lambda room: (not room.name, room.name.casefold()))
+
+    worth = [item.worth for item in items if item.worth is not None]
+    paid = [item.price for item in items if item.worth is None and item.price is not None]
+    context = {
+        "rooms": found, "by": by, "least": asked.get("least", "") if least else "", "limit": least, "named": named,
+        "photos": "plain" not in asked, "family": "family" in asked,
+        "has_family": len(statistics.family_of(request.user)) > 1, "shelves": list(everything.values()),
+        "total": len(items), "today": timezone.localdate(), "several": len({i.belongs_to for i in items}) > 1,
+        "worth": sum(worth, Decimal(0)), "worth_of": len(worth), "paid": sum(paid, Decimal(0)), "paid_of": len(paid),
+        "sum": sum(worth, Decimal(0)) + sum(paid, Decimal(0)), "unknown": len(items) - len(worth) - len(paid),
+        "currency": siteconfig.get("currency"),
+    }  # fmt: skip
+    return render(request, "report.html", context)

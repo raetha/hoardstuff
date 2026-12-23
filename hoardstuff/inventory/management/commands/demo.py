@@ -189,6 +189,11 @@ music|Ágætis byrjun|Sigur Rós|1999|1|On LP, please|yes|
 |Cast iron pan|||1|26 cm||Kitchen Corner, 45
 books|Vegetable Kingdom|Bryant Terry|2020|1|||
 """
+# What some of them are worth now, by someone's own estimate.
+WORTH = {
+    "Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
+    "Super Mario World": 28, "Metroid Prime": 24, "Final Fantasy VII": 45, "The Legend of Zelda: Ocarina of Time": 40,
+}  # fmt: skip
 
 
 def rows(block: str) -> list[list[str]]:
@@ -360,4 +365,6 @@ class Command(BaseCommand):
                 "Library sale",
                 "Found at a library sale. Someone's margin notes in chapter 3.",
             )
+        if title in WORTH:
+            item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
