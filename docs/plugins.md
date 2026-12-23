@@ -28,7 +28,7 @@ class Shelfie(Plugin):
     key = "shelfie"  # names it in the database, so never change it
     name = "Shelfie"
     about = "Your books, and what you paid."
-    kinds = ("books",)  # any of books, screen, music, boardgames
+    kinds = ("books",)  # any of books, screen, music, boardgames, videogames
     file_help = "In Shelfie: Settings, then Export."
 
     def recognises(self, file):

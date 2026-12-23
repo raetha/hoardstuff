@@ -140,6 +140,26 @@ Everdell|James A. Wilson|2018|1|4|80|13|Base game
 Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
 Hive|John Yianni|2001|2|2|20|9|Base game
 """
+# title | developer | year | publisher | platform | format | what there is | genre | series
+VIDEO_GAMES = """
+The Legend of Zelda: Breath of the Wild|Nintendo|2017|Nintendo|Nintendo Switch|Cartridge|Complete|Adventure|Zelda
+The Legend of Zelda: Ocarina of Time|Nintendo|1998|Nintendo|Nintendo 64|Cartridge|Game only|Adventure|Zelda
+Super Mario Odyssey|Nintendo|2017|Nintendo|Nintendo Switch|Cartridge|Complete|Platformer|Super Mario
+Super Mario World|Nintendo|1990|Nintendo|Super Nintendo|Cartridge|Game only|Platformer|Super Mario
+Metroid Prime|Retro Studios|2002|Nintendo|GameCube|Disc|Complete|Adventure|Metroid
+Tetris|Nintendo|1989|Nintendo|Game Boy|Cartridge|Box, no manual|Puzzle|
+Hades|Supergiant Games|2020|Supergiant Games|Nintendo Switch|Cartridge|Complete|Role-playing|Hades
+Hades|Supergiant Games|2020|Supergiant Games|Windows|Digital||Role-playing|Hades
+Bloodborne|FromSoftware|2015|Sony|PlayStation 4|Disc|Complete|Role-playing|
+Shadow of the Colossus|Team Ico|2005|Sony|PlayStation 2|Disc|Complete|Adventure|
+Final Fantasy VII|Square|1997|Square|PlayStation|Disc|Complete|Role-playing|Final Fantasy
+Journey|Thatgamecompany|2012|Sony|PlayStation 3|Digital||Adventure|
+Halo: Combat Evolved|Bungie|2001|Microsoft|Xbox|Disc|Box, no manual|Shooter|Halo
+Portal 2|Valve|2011|Valve|Xbox 360|Disc|Complete|Puzzle|Portal
+Disco Elysium|ZA/UM|2019|ZA/UM|Windows|Digital||Role-playing|
+Myst|Cyan|1993|Broderbund|Mac|Disc|Complete|Puzzle|Myst
+Sonic the Hedgehog|Sonic Team|1991|Sega|Sega Genesis / Mega Drive|Cartridge|Complete|Platformer|Sonic the Hedgehog
+"""
 # Where things were bought, and roughly what they cost there.
 STORES = [("Corner Books", 9), ("The Record Exchange", 14), ("Online", 17), ("Flea market", 3), ("Game Haven", 32)]
 KITS = """
@@ -213,7 +233,13 @@ class Command(BaseCommand):
             self._add(games, alex, title, maker, year, "Hallway > Cupboard", format=kind, **details)
         games.items.filter(maker__in=["Elizabeth Hargrave", "Cole Wehrle"]).update(owner=robin)
         games.items.filter(maker__in=["Klaus Teuber", "Isaac Childres"]).update(owner=alex)
-        for shared in (films, music, games):
+        played = shelf(robin, "Video games", "video-games", "slate")
+        for title, maker, year, publisher, platform, fmt, complete, genre, series in rows(VIDEO_GAMES):
+            self._add(
+                played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
+                format=fmt, complete=complete, genre=genre, series=series,
+            )  # fmt: skip
+        for shared in (films, music, games, played):
             shared.memberships.create(group=family, role="member")
             shared.joint = True
             shared.save()

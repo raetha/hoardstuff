@@ -3,6 +3,8 @@
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself."""
 
+from hoardstuff.lookup.platforms import NAMES as PLATFORMS
+
 
 def text(key, label, **more):
     return {"key": key, "label": label, "kind": "text", **more}
@@ -106,6 +108,28 @@ BUILTIN_TYPES = [
             text("complexity", "Complexity (1 to 5)"),
             text("publisher", "Publisher"),
             several("mechanics", "Mechanics", work=True),
+            long("summary", "Summary", work=True),
+        ],
+    },
+    {
+        "slug": "video-games",
+        "name": "Video games",
+        "noun": "game",
+        "maker_label": "Developer",
+        "shape": "case",
+        "lookup": "videogames",
+        "signable": True,
+        "fields": [
+            choice("platform", "Platform", PLATFORMS, filter=True),
+            choice("format", "Format", ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"]),
+            choice("complete", "What you have", ["Sealed", "Complete", "Box, no manual", "Game only"]),
+            text("edition", "Edition"),
+            text("publisher", "Publisher"),
+            text("region", "Region"),
+            several("genre", "Genre", work=True),
+            several("modes", "Ways to play", work=True),
+            number("max_players", "Most players"),
+            text("age_rating", "Age rating"),
             long("summary", "Summary", work=True),
         ],
     },

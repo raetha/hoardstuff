@@ -20,6 +20,10 @@ BUSY_WAITS = (1.5, 3)
 class SourceError(Exception):
     """A source couldn't answer. The text is shown to the person who searched."""
 
+    def __init__(self, text: str, status: int = 0):
+        super().__init__(text)
+        self.status = status  # the HTTP status, when it did answer
+
 
 def user_agent() -> str:
     contact = siteconfig.get("lookup_contact") or "+https://github.com/raetha/hoardstuff"
@@ -35,44 +39,54 @@ def _wait_turn(name: str, seconds: int) -> None:
         time.sleep(0.1)
 
 
-def _ask(name: str, asked: str, headers: dict, last: bool) -> bytes | None:
+def _ask(name: str, asked: str, headers: dict, last: bool, body: bytes | None = None) -> bytes | None:
     """One request. None when the source is only busy, unless this was the *last* try."""
+    more = {} if body is None else {"data": body, "allow_redirects": False}
+    send = requests.get if body is None else requests.post
     try:
-        with requests.get(
-            asked, headers={"User-Agent": user_agent(), **headers}, timeout=(5, 12), stream=True
+        with send(
+            asked, headers={"User-Agent": user_agent(), **headers}, timeout=(5, 12), stream=True, **more
         ) as answer:
             if answer.status_code == 404:
                 return b""
             if answer.status_code in BUSY and not last:
                 return None
             if answer.status_code in (401, 403):
-                raise SourceError(f"{name} refused the request. Check its key.")
+                raise SourceError(f"{name} refused the request. Check its key.", answer.status_code)
             if answer.status_code == 429:
-                raise SourceError(f"{name} has had too many requests for now. Try again later.")
+                raise SourceError(f"{name} has had too many requests for now. Try again later.", 429)
             if answer.status_code != 200:
-                raise SourceError(f"{name} answered with an error ({answer.status_code}).")
-            body = answer.raw.read(MAX_BYTES + 1, decode_content=True)
+                raise SourceError(f"{name} answered with an error ({answer.status_code}).", answer.status_code)
+            found = answer.raw.read(MAX_BYTES + 1, decode_content=True)
     except requests.RequestException as exc:
         # Only the kind of failure: the address can hold a key.
         log.warning("%s could not be reached: %s", name, type(exc).__name__)
         raise SourceError(f"{name} could not be reached.") from exc
-    if len(body) > MAX_BYTES:
+    if len(found) > MAX_BYTES:
         raise SourceError(f"{name} sent more than expected.")
-    return body
+    return found
 
 
-def fetch(name: str, url: str, params: dict | None = None, headers: dict | None = None, pace: int = 0) -> bytes:
-    """The body of an answer from *name*, or b"" when it has nothing at that address."""
+def ask_once(name: str, url: str, body: bytes, headers: dict | None = None) -> bytes:
+    """Sends *body* and gives back the answer, which isn't kept. For what is secret or used up, such as a token."""
+    return _ask(name, url, headers or {}, last=True, body=body)
+
+
+def fetch(
+    name: str, url: str, params: dict | None = None, headers: dict | None = None, pace: int = 0,
+    body: bytes | None = None,
+) -> bytes:  # fmt: skip
+    """What *name* answers, or b"" when it has nothing at that address. A question in the *body* is a POST."""
     asked = requests.Request("GET", url, params=params).prepare().url
-    key = "lookup:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}".encode()).hexdigest()
+    key = "lookup:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}|{body}".encode()).hexdigest()
     if (kept := cache.get(key)) is not None:
         return kept
     for wait in (*BUSY_WAITS, None):
         if pace:
             _wait_turn(name, pace)
-        body = _ask(name, asked, headers or {}, last=wait is None)
-        if body is not None:
+        found = _ask(name, asked, headers or {}, last=wait is None, body=body)
+        if found is not None:
             break
         time.sleep(wait)
-    cache.set(key, body, KEEP)
-    return body
+    cache.set(key, found, KEEP)
+    return found

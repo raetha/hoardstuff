@@ -21,6 +21,14 @@ SPINES = [
     "#c6d84a", "#7a2e22", "#faf7f0", "#e9793a", "#3c4a5c", "#b9a3d8", "#0f7fa8", "#94331f",
 ]  # fmt: skip
 
+# Height and width of the cases games come in, where they differ from a DVD's.
+CASES = {
+    **dict.fromkeys(("PlayStation 3", "PlayStation 4", "PlayStation 5", "PlayStation Vita"), (162, 27)),
+    **dict.fromkeys(("Nintendo Switch", "Nintendo Switch 2"), (166, 23)),
+    **dict.fromkeys(("Nintendo DS", "Nintendo 3DS", "PlayStation", "Dreamcast"), (132, 27)),
+    **dict.fromkeys(("Game Boy", "Game Boy Color", "Game Boy Advance"), (124, 30)),
+}
+
 INK, PAPER = "#1f1428", "#ffffff"
 
 
@@ -74,7 +82,9 @@ def of(item) -> Look:
         height = 166 - small + seed % 29
         width = min(56, max(24, round(_number(item.data.get("pages"), 250 + seed % 200) / 13)))
     elif shape == "case":
-        height, width = (162, 27) if fmt in ("Blu-ray", "4K Ultra HD") else (178, 29)
+        height, width = (
+            (162, 27) if fmt in ("Blu-ray", "4K Ultra HD") else CASES.get(item.data.get("platform"), (178, 29))
+        )
     elif shape == "sleeve":
         height, width = {"CD": (128, 25), "Cassette": (116, 27), '7" single': (136, 23)}.get(fmt, (194, 25))
     else:

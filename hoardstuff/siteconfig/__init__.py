@@ -61,6 +61,22 @@ OPTIONS = {
             link="https://boardgamegeek.com/applications",
         ),
         Option(
+            "igdb_client_id",
+            "IGDB client ID",
+            "Box art, platforms and more for video games. Register an application at Twitch, which owns IGDB, "
+            "and copy its client ID and a client secret. Free for personal use. "
+            "Without them, video games come from Wikidata, which has no box art.",
+            group="lookup",
+            link="https://dev.twitch.tv/console/apps",
+        ),
+        Option(
+            "igdb_client_secret",
+            "IGDB client secret",
+            "Made on the same page, with New Secret.",
+            kind="secret",
+            group="lookup",
+        ),
+        Option(
             "google_books_key",
             "Google Books key",
             "A second place to look when Open Library doesn't know a book. Works without a key, but is often busy.",

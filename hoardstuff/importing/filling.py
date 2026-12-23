@@ -46,6 +46,8 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     if found.problems and not found.candidates:
         raise lookup.SourceError(found.problems[0])
     match = next((one for one in found.candidates if _same_work(item, one)), None)
+    if match and (platform := item.data.get("platform")) in match.platforms:
+        match = match.on(platform)
     return match and lookup.enrich(match), kind not in ("books", "music")
 
 

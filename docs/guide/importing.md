@@ -33,6 +33,6 @@ A book or album without an ISBN or barcode only gets a cover and what is true of
 
 ## You and this book
 
-What you read, when, your rating and your review come along, and only you see them. They stand on the thing's own page under **You and this book**, where you can also fill them in yourself: how far you are, when you started and finished, and what you think of it. Films and board games have the same. Everyone who can see a thing can keep their own.
+What you read, when, your rating and your review come along, and only you see them. They stand on the thing's own page under **You and this book**, where you can also fill them in yourself: how far you are, when you started and finished, and what you think of it. Films, board games and video games have the same. Everyone who can see a thing can keep their own.
 
 A newer file replaces your rating, review and dates with what it says.

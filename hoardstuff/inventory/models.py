@@ -38,6 +38,7 @@ class CollectionType(models.Model):
         SCREEN = "screen", "Films and TV"
         MUSIC = "music", "Music"
         BOARDGAMES = "boardgames", "Board games"
+        VIDEOGAMES = "videogames", "Video games"
         BARCODE = "barcode", "Any product with a barcode"
         NONE = "none", "Nothing, I fill it in by hand"
 

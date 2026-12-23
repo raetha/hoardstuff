@@ -28,9 +28,11 @@ In a shared collection, set **These belong to** once, and it goes on everything 
 
 ## Search by what you know
 
-Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
+Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games, developer and publisher for video games. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
 
 A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN.
+
+A video game that came out for several platforms has a **Platforms** button. Choose it and pick the one your copy is for, so that the year is right and you can look at one platform at a time. A scanned game gets its platform by itself when the shop's title names one.
 
 ## Fill it in by hand
 

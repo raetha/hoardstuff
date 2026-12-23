@@ -48,6 +48,14 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
 | BG Stats | | | Not checked |
 
+## Video games
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **IGDB** | | | Used for details, not for lists. [Free](https://api-docs.igdb.com/) for non-commercial use, 4 requests a second, with an application registered at Twitch |
+| RAWG, MobyGames | | | Other sources of details, not used. Both want a key and are free for non-commercial use. [RAWG](https://rawg.io/apidocs) asks for a link on every page that shows its data. [MobyGames](https://mobygames.com/info/api) has product codes, but no search by them |
+| Steam, PriceCharting, GameEye, Backloggd, CLZ Games | | | Not checked |
+
 ## Types we don't have yet
 
 | Type | Services | What we know |
@@ -58,7 +66,6 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **Magic: The Gathering** | Scryfall for details; Moxfield, Archidekt, ManaBox for collections | [Scryfall](https://scryfall.com/docs/api) documents an API. The others not checked |
 | **Pokémon and other card games** | Pokémon TCG API, TCGplayer | Not checked |
 | **Baseball and other sports cards** | Trading Card Database, SportsCardsPro, CollX, Beckett | [SportsCardsPro](https://sportscardspro.com/api-documentation) documents an API and CSV downloads. The others not checked |
-| **Video games** | IGDB, RAWG, Steam, PriceCharting, GameEye, Backloggd | Not checked |
 | **Comics** | Comic Vine, League of Comic Geeks, CLZ Comics | Not checked |
 
 ## Anything else
