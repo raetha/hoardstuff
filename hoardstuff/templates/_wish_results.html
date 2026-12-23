@@ -1,0 +1,29 @@
+{% for problem in result.problems %}<p class="errorlist">{{ problem }}</p>{% endfor %}
+{% if result.of %}<h2>{% if result.of.platforms or result.of.show %}{{ result.of.title }}{% else %}Editions of {{ result.of.title }}{% endif %}</h2>{% endif %}
+{% if result.seasons %}<p>Tick the seasons you would like.</p>
+<form method="post" data-once>{% csrf_token %}<input type="hidden" name="type" value="{{ kind.slug|default:"any" }}"><input type="hidden" name="candidate" value="{{ result.of.signed }}">
+  <ul class="plain choose-seasons">{% for s in result.seasons %}<li><label class="tick"><input type="checkbox" name="season" value="{{ s.number }}"> <span>{% if s.number == "0" %}Specials{% else %}Season {{ s.number }}{% endif %} <span class="soft">{{ s.year|default:"" }}</span></span></label>{% if s.set.others %}<a class="owned" href="{% url 'item' s.set.others.0.pk %}" aria-label="{% if s.number == "0" %}Specials{% else %}Season {{ s.number }}{% endif %}: in {{ s.set.others.0.called }}">You have it</a>{% endif %}</li>{% endfor %}</ul>
+  <button class="btn go">Wish for these</button></form>{% endif %}
+{% if result.product %}<p>That barcode is sold as “{{ result.product }}”. Which of these is it?</p>{% endif %}
+{% if result.candidates %}
+<ul class="found">
+{% for found in result.candidates %}
+<li>
+  {% if found.cover_url %}<span class="cover" style="{{ found.look.style }}"><img src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer"></span>
+  {% else %}<span class="cover drawn {{ shape }} art-{{ found.look.art }}" style="{{ found.look.style }}" aria-hidden="true"><span class="txt">{{ found.title }}</span></span>{% endif %}
+  <div>
+    <h3>{{ found.called }}</h3>
+    <p>{{ found.maker }}{% if found.maker and found.year %}, {% endif %}{{ found.year|default:"" }}</p>
+    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}From {{ found.source_name }}.</p>
+    {% for other in found.others %}<p class="also"><a class="owned" href="{% url 'item' other.pk %}">{% if other.belongs_to %}You have this{% else %}It's{% endif %} in {{ other.collection }}{% if other.kind_value %}, {{ other.kind_value }}{% endif %}</a></p>{% endfor %}
+  </div>
+  <div class="row">
+    {% if found.has_editions %}<form action="{% url 'wish_add' list.pk %}#results"><input type="hidden" name="type" value="{{ kind.slug|default:"any" }}"><input type="hidden" name="editions" value="{{ found.signed }}"><button class="btn">{% if found.platforms %}Platforms{% elif found.show %}Seasons{% else %}Editions{% endif %}</button></form>{% endif %}
+    <form method="post" data-once>{% csrf_token %}<input type="hidden" name="type" value="{{ kind.slug|default:"any" }}"><input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn go" aria-label="Wish for {{ found.called }}">Wish for this</button></form>
+  </div>
+</li>
+{% endfor %}
+</ul>
+{% if result.more or result.page > 1 %}<p class="row" style="margin-top:22px">{% if result.page > 1 %}<a class="btn" href="?{{ kept }}&amp;page={{ result.page|add:-1 }}#results">Back a page</a>{% endif %}{% if result.more %}<a class="btn" href="?{{ kept }}&amp;page={{ result.page|add:1 }}#results">More results</a>{% endif %}</p>{% endif %}
+{% elif not result.seasons %}<h2>{% if result.page > 1 %}No more results{% else %}Nothing found for “{{ result.query }}”{% endif %}</h2>
+{% if not by_name and not result.identifier %}<p style="margin-top:14px">This looks for barcodes only. To search by name, choose a type first.</p>{% endif %}{% endif %}

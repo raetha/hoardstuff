@@ -20,6 +20,8 @@ from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
 from hoardstuff.plugins.included.hoardstuff import record_of
 from hoardstuff.tracking.models import Personal
+from hoardstuff.wishes.keeping import into
+from hoardstuff.wishes.models import WishList
 
 SHOW = {
     "id": 1438, "name": "The Wire", "first_air_date": "2002-06-02", "overview": "Baltimore.",
@@ -371,6 +373,22 @@ def test_picking_seasons(client, films, people, wire):
     assert Item.objects.get(source_id="tv/1438").data["seasons"] == ["1", "3"]
     wrong = {"candidate": show.signed, "season": "x"}
     assert client.post(reverse("item_quick_add", args=[films.pk]), wrong).status_code == 404
+
+
+def test_wishing_for_a_season(client, films, people, wire, add):
+    first = season(add, 1, source="tmdb", source_id="tv/1438@1")
+    wishes = WishList.objects.create(owner=people["robin"], name="Xmas")
+    client.force_login(people["robin"])
+    url = reverse("wish_add", args=[wishes.pk])
+    show = client.get(url, {"q": "the wire", "type": "dvds"}).context["result"].candidates[0]
+    page = client.get(url, {"editions": show.signed, "type": "dvds"})
+    assert "Season 3" in page.text and "Nothing found" not in page.text
+    assert [s["set"].others for s in page.context["result"].seasons] == [[], [first], [], []]
+    client.post(url, {"candidate": show.signed, "season": ["2"], "type": "dvds"})
+    wish = wishes.wishes.get()
+    assert wish.title == "The Wire, season 2"
+    item = into(films, wish, people["robin"])
+    assert (item.title, item.called, item.source_id) == ("The Wire", "The Wire, season 2", "tv/1438@2")
 
 
 def test_a_refresh_brings_new_seasons_but_never_puts_them_in_the_set(films, people, wire, add):

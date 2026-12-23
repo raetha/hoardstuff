@@ -80,7 +80,7 @@ def of(item) -> Look:
     else:
         height, width = 136 + seed % 54, 44 + (seed >> 8) % 26
     if shape != "box":  # a box set, or several seasons
-        width += min(6 * max(item.inside - 1, len(seasons.read(item.data)) - 1, 0), 42)
+        width += min(6 * max(item.inside - 1, len(item.open_value(seasons.FIELD) or ()) - 1, 0), 42)
     color = item.cover_color or SPINES[seed % len(SPINES)]
     accent = SPINES[(seed // 16 + 5) % len(SPINES)]
     if accent == color:

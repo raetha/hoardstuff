@@ -441,10 +441,8 @@ def item_find(request, pk):
         whose = box.belongs_to if box else _adding_for(request, shelf)
         copies.find(request.user, shelf, others, result.candidates, whose)
         if result.seasons:
-            copies.find(request.user, shelf, others, sets := _seasons(result), whose)
-            result.seasons = [
-                {"set": one, "number": next(iter(one.data[seasons.FIELD])), "year": one.year} for one in sets
-            ]
+            result.seasons = _seasons(result)
+            copies.find(request.user, shelf, others, [season["set"] for season in result.seasons], whose)
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     asks = lookup.ASKS.get(shelf.type.lookup, {})
@@ -480,9 +478,12 @@ def item_find(request, pk):
     return render(request, "item_find.html", context)
 
 
-def _seasons(result) -> list[lookup.Candidate]:
+def _seasons(result) -> list[dict]:
     """Each season of a series as a set of its own, to see which ones someone has."""
-    return [replace(result.of.with_seasons([str(number)]), year=year) for number, year in result.seasons.items()]
+    return [
+        {"set": replace(result.of.with_seasons([str(number)]), year=year), "number": str(number), "year": year}
+        for number, year in result.seasons.items()
+    ]
 
 
 def _picked(request) -> lookup.Candidate:
@@ -770,6 +771,11 @@ def _cover(thing, name):
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
+    return _picture(whole, size)
+
+
+def _picture(whole: str, size: str = ""):
+    """The file of a picture that whoever asks may see."""
     try:
         picture = default_storage.open(covers.path(whole, size))
     except FileNotFoundError as exc:
