@@ -39,6 +39,46 @@
     for (const button of document.querySelectorAll("[data-once] button")) button.disabled = false;
   });
 
+  // Passkeys: fetch what the browser needs, let it ask the person, and send its answer as a normal form.
+  const bytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  const text = (buffer) =>
+    btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  for (const form of window.PublicKeyCredential ? document.querySelectorAll("[data-passkey]") : []) {
+    form.hidden = false;
+    for (const note of document.querySelectorAll("[data-no-passkeys]")) note.hidden = true;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("button", form);
+      const problem = $("[role=alert]", form);
+      button.disabled = true;
+      problem.textContent = "";
+      try {
+        const reply = await fetch(form.dataset.options, { method: "POST", body: new FormData(form) });
+        // Sent somewhere else means the person has to confirm who they are first.
+        if (reply.redirected) return location.assign(reply.url);
+        if (!reply.ok) throw new Error(reply.status);
+        const publicKey = await reply.json();
+        publicKey.challenge = bytes(publicKey.challenge);
+        if (publicKey.user) publicKey.user.id = bytes(publicKey.user.id);
+        for (const list of [publicKey.excludeCredentials, publicKey.allowCredentials]) {
+          for (const key of list ?? []) key.id = bytes(key.id);
+        }
+        const made = await navigator.credentials[form.dataset.passkey]({ publicKey });
+        const response = {};
+        for (const part of ["clientDataJSON", "attestationObject", "authenticatorData", "signature", "userHandle"]) {
+          if (made.response[part]) response[part] = text(made.response[part]);
+        }
+        form.elements.answer.value = JSON.stringify({ id: made.id, rawId: text(made.rawId), type: made.type, response });
+        form.submit();
+      } catch (error) {
+        button.disabled = false;
+        problem.textContent =
+          { NotAllowedError: "No passkey was used. Try again when you're ready.", InvalidStateError: "This device already has a passkey for your account." }[error.name] ??
+          "The passkey didn't work. Check your connection and try again.";
+      }
+    });
+  }
+
   const rows = $("#field-rows");
   if (rows) {
     const watch = (row) => {

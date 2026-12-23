@@ -21,6 +21,14 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **collection** has one type, one owner and a wall colour. A **membership** lets another person look or edit. Running the server doesn't open other people's collections.
 - An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. In a shared collection it can also name an `owner`, one of the people sharing it; empty means it belongs to all of them. This is who a loan request will go to. Someone who stops sharing keeps their name on their things. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
 
+## Signing in
+
+- Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
+- A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
+- Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
+- Changing how you sign in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
 ## Lookups
 
 `lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and board games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
