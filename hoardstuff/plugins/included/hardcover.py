@@ -24,7 +24,7 @@ SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://api.hardcover.app/oauth2/device",
     token="https://api.hardcover.app/oauth2/token",
-    scope="read:me:content read:library write:library",
+    scope="read:me:content read:library read:catalog write:library",
 )
 PAGE = 100
 STATUSES = {1: Status.WANTED, 2: Status.READING, 3: Status.READ, 4: Status.READING, 5: Status.STOPPED}
