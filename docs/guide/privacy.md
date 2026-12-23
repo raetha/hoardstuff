@@ -24,7 +24,9 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Answers from lookup sources | To not ask twice | A day |
 
-The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
+The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
+
+**Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
 
 Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. None of them are for following you.
 
@@ -32,7 +34,7 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 - **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it, its notes and who borrowed it show only to its owner and those who manage the collection. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list.
-- **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
+- **Your server's owner** has no page that opens your collections, but can read the database and the files, and download backups. They can also delete your account. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
 ## What your server sends
 

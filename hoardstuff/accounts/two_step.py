@@ -28,6 +28,8 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from hoardstuff import siteconfig
+
 from . import guesses
 from .models import Passkey, RecoveryCode, User
 
@@ -127,6 +129,12 @@ def use_recovery_code(user, code: str) -> None:
 
 
 # ---- turning it on and off
+
+
+def must_add(user) -> bool:
+    """Whether this server asks two-step sign-in of someone who doesn't have it."""
+    who = siteconfig.get("require_two_step")
+    return (who == "everyone" or who == "admins" and user.is_staff) and not user.two_step
 
 
 def turned_on(user) -> list[str]:

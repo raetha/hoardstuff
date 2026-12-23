@@ -92,12 +92,23 @@ def _unmanaged(person) -> dict:
 class LeaveForm(forms.Form):
     """Asks only what can't be worked out, then deletes the account."""
 
+    confirm_label = "Type your username, “{}”, to confirm"
+    whose = "your"
+
     def __init__(self, *args, person, **kwargs):
         super().__init__(*args, **kwargs)
         self.person = person
         shelves = Collection.objects.filter(Q(owner=person) | Q(items__owner=person)).distinct().with_people()
         self.stakes = [Stake(shelf, person) for shelf in shelves]
         self.groups = _unmanaged(person)
+        self.ask()
+        self.questions = [self[name] for name in self.fields]
+        self.fields["confirm"] = forms.CharField(
+            label=self.confirm_label.format(person.username),
+            widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
+        )
+
+    def ask(self) -> None:
         for stake in self.stakes:
             if stake.heirs:
                 self.fields[f"things-{stake.shelf.pk}"] = stake.field()
@@ -107,11 +118,11 @@ class LeaveForm(forms.Form):
                     label=f"Who manages {group} after you?",
                     choices=[("", "Choose…"), *((str(member.pk), str(member.user)) for member in members)],
                 )
-        self.questions = [self[name] for name in self.fields]
-        self.fields["confirm"] = forms.CharField(
-            label=f"Type your username, “{person.username}”, to confirm",
-            widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
-        )
+
+    def heir(self, stake: Stake):
+        """Who gets what is theirs in this collection, or None when it is deleted."""
+        chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
+        return None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen)
 
     # What happens without asking, for the page.
 
@@ -133,7 +144,7 @@ class LeaveForm(forms.Form):
 
     def clean_confirm(self):
         if self.cleaned_data["confirm"].strip().lower() != self.person.username:
-            raise forms.ValidationError("That isn't your username.")
+            raise forms.ValidationError(f"That isn't {self.whose} username.")
         return self.cleaned_data["confirm"]
 
     @transaction.atomic
@@ -141,8 +152,7 @@ class LeaveForm(forms.Form):
         folders = [upload.folder for upload in Upload.objects.filter(user=self.person)]
         transaction.on_commit(lambda: [shutil.rmtree(folder, ignore_errors=True) for folder in folders])
         for stake in self.stakes:
-            chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
-            _settle(stake, None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen))
+            _settle(stake, self.heir(stake))
         for group, members in self.groups.items():
             chosen = self.cleaned_data.get(f"manager-{group.pk}", str(members[0].pk))
             group.people.filter(pk=chosen).update(manager=True)
@@ -157,6 +167,34 @@ class LeaveForm(forms.Form):
         # The database takes everything else along: ways in, devices, places, keys, linked accounts, and what they
         # made of things. What they added to other people's things stays, without their name.
         User.objects.get(pk=self.person.pk).delete()
+
+
+class RemoveForm(LeaveForm):
+    """For whoever runs the server, about someone else. Running the server opens nobody's collections, so this
+    names none of them, and asks one thing about all that is shared in a family."""
+
+    confirm_label = "Type their username, “{}”, to confirm"
+    whose = "their"
+    KEEP = "keep"
+
+    def ask(self) -> None:
+        if any(stake.heirs for stake in self.stakes):
+            self.fields["things"] = forms.ChoiceField(
+                label="Their things in collections they share with their family",
+                choices=[
+                    ("", "Choose…"), (self.KEEP, "Leave them to whoever manages the family"), (DELETE, "Delete them")
+                ],
+            )  # fmt: skip
+
+    def heir(self, stake: Stake):
+        if not stake.heirs or self.cleaned_data["things"] == DELETE:
+            return None
+        managing = {member.user for group in stake.families for member in group.people.all() if member.manager}
+        return next((one for one in stake.heirs if one in managing), stake.heirs[0])
+
+    @property
+    def total(self) -> int:
+        return sum(stake.mine for stake in self.stakes)
 
 
 def _settle(stake: Stake, heir) -> None:

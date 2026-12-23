@@ -2,6 +2,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from hoardstuff.accounts import views as accounts
+from hoardstuff.backups import views as backups
 from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
 from hoardstuff.groups import views as groups
@@ -94,6 +95,7 @@ urlpatterns = [
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
+    path("people/<int:pk>/delete/", accounts.person_delete, name="person_delete"),
     path("keys/", connections.keys, name="keys"),
     path("linked/", links.linked, name="linked"),
     path("linked/finish/", links.link_finish, name="link_finish"),
@@ -102,10 +104,13 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
+    path("settings/backups/", backups.backups, name="backups"),
+    path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
+    path("account/two-step/", accounts.two_step_needed, name="two_step_needed"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
     path("account/authenticator/remove/", accounts.authenticator_remove, name="authenticator_remove"),
     path("account/passkeys/new/", accounts.passkey_new, name="passkey_new"),

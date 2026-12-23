@@ -7,7 +7,7 @@
   {% if only_admin %}
   <p>You are the only one who runs this server, and other people have accounts on it. Under <a href="{% url 'people' %}">People</a>, let someone else run it first. Then come back here.</p>
   {% else %}
-  <p>Your account and everything that is yours are deleted straight away. This can't be undone. You can <a href="{% url 'export_mine' %}">export your things</a> first.</p>
+  <p>Your account and everything that is yours are deleted straight away. This can't be undone. The server's backups still have it until newer ones take their place. You can <a href="{% url 'export_mine' %}">export your things</a> first.</p>
   <form method="post">{% csrf_token %}
     {% if form.questions %}<fieldset><legend>For you to decide</legend>
       {% for field in form.questions %}{% include "_field.html" %}{% endfor %}

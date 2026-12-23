@@ -26,6 +26,9 @@ def edit(request):
                     siteconfig.save(key, value)
             elif option.kind == "switch":
                 siteconfig.save(key, "true" if key in request.POST else "")
+            elif option.kind == "choice":
+                if value in dict(option.choices):
+                    siteconfig.save(key, value)
             else:
                 siteconfig.save(key, value or option.default)
         messages.success(request, "Settings saved.")

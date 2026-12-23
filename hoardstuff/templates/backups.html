@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Backups · {% endblock %}
+{% block head %}{% if under_way %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Backups</h1><a class="btn" href="{% url 'settings' %}">All settings</a></div>
+  {% include "_backup_worry.html" %}
+  <p>Each backup holds everything on this server: collections, pictures, files, accounts and settings. Pictures and files that didn't change take no extra room{% if beside %}.</p>
+  <p><strong>The backups are in the data folder itself.</strong> They help after a mistake or a bad update, but not when the disk breaks. Download one now and then, or <a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#keep-backups-on-another-disk">keep them on another disk</a>{% endif %}.</p>
+
+  <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>When</legend>
+    <p>On the server it is now {% now "TIME_FORMAT" %}.</p>
+    <div class="pair">{% for row in options %}{% with o=row.option %}<div class="f"><label for="{{ o.key }}">{{ o.label }}</label>{% if o.choices %}<select id="{{ o.key }}" name="{{ o.key }}"{% if o.pinned %} disabled{% endif %}>{% for value, name in o.choices %}<option value="{{ value }}"{% if value == row.value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% else %}<input id="{{ o.key }}" name="{{ o.key }}" type="number" min="1" max="365" required value="{{ row.value }}"{% if o.pinned %} disabled{% endif %}>{% endif %}{% if o.help or o.pinned %}<small>{{ o.help }}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small>{% endif %}</div>{% endwith %}{% endfor %}</div>
+    {% if not fixed %}<button class="btn go">Save</button>{% endif %}</fieldset></form>
+
+  <section class="ways"><h2>Your backups</h2>
+    <form method="post">{% csrf_token %}<button class="btn" name="action" value="now"{% if under_way %} disabled{% endif %}>Back up now</button></form>
+    <p class="soft" role="status" style="margin-top:12px">{% if under_way %}Making a backup… The page updates by itself.{% elif backups %}The newest is on top.{% else %}There are none yet.{% endif %}</p>
+    {% if backups %}<ul class="keys">{% for backup in backups %}<li><div><strong>{{ backup.made|date:"DATETIME_FORMAT" }}</strong><br><span class="soft">{{ backup.things }} thing{{ backup.things|pluralize }}, {{ backup.people }} {{ backup.people|pluralize:"person,people" }}, {{ backup.size|filesizeformat }}. Made {{ backup.why }}, by version {{ backup.version }}.</span></div><form method="post" action="{% url 'backup_download' backup.name %}">{% csrf_token %}<button class="btn" aria-label="Download the backup of {{ backup.made|date:'DATETIME_FORMAT' }}">Download</button></form></li>{% endfor %}</ul>
+    <p>A download holds everyone's private notes and prices, and the keys that protect their accounts. Keep it somewhere safe.</p>{% endif %}
+    <h3>Put one back</h3>
+    <p>That replaces everything here, so it is done from outside, while HoardStuff is stopped. What is here now is kept aside. <a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-a-backup-back">The guide</a> has the steps.</p>
+    {% if backups %}<div class="f"><label for="restore">The command for the newest one</label><div class="copy"><input id="restore" readonly value="docker compose run --rm hoardstuff restore {{ backups.0.name }}"><button type="button" class="btn" data-copy="restore">Copy</button></div></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

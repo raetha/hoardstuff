@@ -11,9 +11,10 @@ class Option:
     label: str
     help: str = ""
     default: str = ""
-    kind: str = "text"  # text, secret, switch, color or file
+    kind: str = "text"  # text, secret, switch, choice, color or file
     group: str = "server"
     link: str = ""
+    choices: tuple[tuple[str, str], ...] = ()
 
     @property
     def variable(self) -> str:
@@ -41,6 +42,18 @@ OPTIONS = {
             "Anyone with such a link can look without an account. Turning this off stops every link at once.",
             "true",
             kind="switch",
+        ),
+        Option(
+            "require_two_step",
+            "Who has to use two-step sign-in",
+            "Whoever has to and doesn't yet is asked to add an authenticator app or a passkey before going on.",
+            "nobody",
+            kind="choice",
+            choices=(
+                ("nobody", "Nobody: it is up to each person"),
+                ("admins", "Everyone who runs this server"),
+                ("everyone", "Everyone"),
+            ),
         ),
         Option(
             "tmdb_key",
@@ -152,6 +165,30 @@ OPTIONS = {
             "With the address it came from, the person and the page. Signing in is always written there.",
             kind="switch",
             group="https",
+        ),
+        Option(
+            "backup_every",
+            "Make a backup",
+            default="day",
+            kind="choice",
+            group="backups",
+            choices=(("day", "Every day"), ("week", "Every week"), ("never", "Never by itself")),
+        ),
+        Option(
+            "backup_hour",
+            "At",
+            "If the server is off at that time, the backup is made once it is on again.",
+            "3",
+            kind="choice",
+            group="backups",
+            choices=tuple((str(hour), f"{hour}:00") for hour in range(24)),
+        ),
+        Option(
+            "backup_keep",
+            "How many to keep",
+            "The oldest goes when there is a new one.",
+            "7",
+            group="backups",
         ),
     )
 }

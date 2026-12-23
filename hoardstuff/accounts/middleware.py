@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from . import devices
+from . import devices, two_step
 from .models import User
 
 
@@ -34,6 +34,27 @@ class DeviceMiddleware:
         if request.user.is_authenticated and not devices.still_signed_in(request):
             logout(request)
         return self.get_response(request)
+
+
+class TwoStepMiddleware:
+    """Keeps someone who has to use two-step sign-in, and doesn't yet, on the pages where they set it up."""
+
+    OPEN = {
+        "two_step_needed", "authenticator", "passkey_new", "passkey_new_options", "passkey_use", "passkey_options",
+        "recovery_codes", "confirm", "logout", "account_delete",
+    }  # fmt: skip
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view, args, kwargs):
+        for_anyone = not getattr(view, "login_required", True)
+        if for_anyone or not request.user.is_authenticated or request.resolver_match.url_name in self.OPEN:
+            return None
+        return redirect("two_step_needed") if two_step.must_add(request.user) else None
 
 
 class BodyLimitMiddleware:

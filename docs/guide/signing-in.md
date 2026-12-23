@@ -19,6 +19,8 @@ Under **Your account**, add an authenticator app, a passkey or both. From then o
 
 You also get recovery codes. Each signs you in once, for when your phone is lost. Print them or keep them in a password manager, because they are shown only once.
 
+Whoever runs the server can make it a must, for everyone or for those who help run it, under **Server settings → Who has to use two-step sign-in**. People without it are then asked to add an authenticator app or a passkey before they can go on.
+
 ## Where you're signed in
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
