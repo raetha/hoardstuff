@@ -24,6 +24,12 @@ def first_maker(names: str) -> str:
     return simple(re.split(r"[,;]| and ", names)[0])
 
 
+def ids_of(item: Item) -> dict[str, str]:
+    """The numbers other services know a thing by, as far as its own source tells."""
+    kind, _, number = item.source_id.partition("/")
+    return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
+
+
 class Known:
     """What collections have already. Each thing answers for one record, so two copies in a list stay two."""
 
@@ -40,12 +46,15 @@ class Known:
             if item.identifier:
                 self._by_number[item.identifier].append(item)
             self._by_title[simple(item.title)].append(item)
+            for service, number in ids_of(item).items():
+                self._by_id[service, number].append(item)
         for found in OutsideId.objects.filter(item__collection__in=shelves).exclude(remote_id=""):
             self._by_id[found.service, found.remote_id].append(items[found.item_id])
 
     def take(self, source: str, record: Record) -> Item | None:
         found = [
             *(self._by_id[source, record.source_id] if record.source_id else ()),
+            *(item for number in record.ids.items() for item in self._by_id[number]),
             *(self._by_number[record.identifier] if record.identifier else ()),
             *(item for item in self._by_title[simple(record.title)] if self._alike(item, record)),
         ]
@@ -54,10 +63,19 @@ class Known:
             self._taken.add(item.pk)
         return item
 
+    def twins(self, record: Record) -> list[Item]:
+        """The other copies of the same work, such as the DVD beside the Blu-ray, that no record has taken."""
+        found = {item.pk: item for number in record.ids.items() for item in self._by_id[number]}
+        found = [item for item in found.values() if item.pk not in self._taken]
+        self._taken.update(item.pk for item in found)
+        return found
+
     @staticmethod
     def _alike(item: Item, record: Record) -> bool:
         """The same title isn't enough: it may be another edition, or another film of that name."""
         if item.identifier and record.identifier:
+            return False
+        if item.source == "tmdb" and record.ids.get("tmdb") and ids_of(item) != {"tmdb": record.ids["tmdb"]}:
             return False
         one, other = item.data.get("format"), record.data.get("format")
         if one and other and one != other:

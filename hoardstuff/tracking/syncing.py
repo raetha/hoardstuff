@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from hoardstuff import jobs
 from hoardstuff.importing.models import Unfilled
-from hoardstuff.importing.saving import Known, bring_in
+from hoardstuff.importing.saving import Known, bring_in, ids_of
 from hoardstuff.inventory.models import ADDS, Collection
 from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
@@ -26,6 +26,7 @@ EVERY = timedelta(hours=1)
 SOON = timedelta(minutes=1)
 LONGEST = 40  # seconds for each turn
 ASK_AGAIN = timedelta(days=30)  # about a thing the service didn't know
+SENT = "sent"  # the number of what was only put in a collection there, until a pull tells the real one
 FIELDS = ("status", "rating", "reads", "pages_read", "seconds_heard")
 
 
@@ -79,10 +80,16 @@ def _same(name: str, one, other) -> bool:
     return (one or None) == (other or None)
 
 
+def every_date(one: list[dict], other: list[dict]) -> list[dict]:
+    """The reads of both, each once."""
+    kept = {read.get("finished"): read for read in (*other, *one)}
+    return sorted(kept.values(), key=lambda read: read.get("finished") or "9999")
+
+
 def settle(before: dict, here: dict, theirs: dict) -> dict:
     """What both should say. *before* has what each said the last time, or nothing the first time: then the service
     counts, since that is where someone kept it until now, and what it doesn't have is filled in from here."""
-    if not before:
+    if "here" not in before:
         return {name: theirs[name] or here[name] for name in FIELDS}
     return {
         name: theirs[name]
@@ -103,6 +110,7 @@ def _record_of(item, said: dict, remote_id: str) -> Record:
         rating=Decimal(said["rating"]) if said["rating"] else None,
         reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
         pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
+        ids=ids_of(item), acquired_on=item.acquired_on,
     )  # fmt: skip
 
 
@@ -113,6 +121,8 @@ class Turn:
     def __init__(self, link: Link, plugin: Plugin, until: float):
         self.link, self.plugin, self.until = link, plugin, until
         self.user = link.connection.user
+        self.owns = plugin.sends == "owned"  # it is only told what this person has
+        self.one_way = self.owns or not plugin.pushes  # what someone says here never goes there
         shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
         self.shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
 
@@ -124,12 +134,13 @@ class Turn:
         self.ids = {found.item_id: found for found in ids}
         for record in records:
             if item := known.take(self.plugin.key, record):
-                met.add(item.pk)
-                self._agree(item, record)
+                for one in (item, *known.twins(record)):
+                    met.add(one.pk)
+                    self._agree(one, record)
             elif self._wanted(record):
                 new.append(record)
         self._add(new)
-        if self.link.send:
+        if self.link.send and self.plugin.pushes:
             for item in known.items:
                 if item.pk not in met:
                     self._send_new(item)
@@ -162,6 +173,11 @@ class Turn:
             mine = Personal.objects.select_for_update().filter(item=item, user=self.user).first()
             mine = mine or Personal(item=item, user=self.user)
             here = _said(mine)
+            if not self.plugin.every_read and theirs["reads"]:
+                theirs["reads"] = every_date(here["reads"], theirs["reads"])
+            if self.one_way:
+                # It never heard what was said here, so that it says nothing doesn't mean someone took it back.
+                theirs = {name: theirs[name] or here[name] for name in FIELDS}
             agreed = settle(found.synced, here, theirs)
             if agreed != here:
                 for name in FIELDS:
@@ -171,30 +187,47 @@ class Turn:
                 mine.review = record.review
             if mine.pk or any(agreed.values()) or mine.review:
                 mine.save()
-        send = self.link.send and any(not _same(name, agreed[name], theirs[name]) for name in FIELDS)
-        if send:
-            self._push(item, agreed, record.source_id)
-        says = {"here": agreed, "there": agreed if send else theirs}
+        says = {"here": agreed, "there": theirs}
+        if self.owns:
+            sent = record.owned or found.remote_id == SENT or found.synced.get("sent", False)
+            if not sent and self._has(item):
+                sent = bool(self._push(item, agreed, record.source_id))
+            says["sent"] = sent
+        elif self.link.send and not self.one_way:
+            if any(not _same(name, agreed[name], theirs[name]) for name in FIELDS):
+                self._push(item, agreed, record.source_id)
+                says["there"] = agreed
         if (found.synced, found.remote_id) != (says, record.source_id):
             found.synced, found.remote_id = says, record.source_id
             found.save()
 
     def _send_new(self, item) -> None:
-        """Something here that isn't on their list. It only goes when this person said something about it."""
+        """Something here that isn't on their list. It only goes when this person said something about it, or has it
+        where that is what the service keeps."""
         found = self.ids.get(item.pk)
-        if found and found.synced.get("asked", "") > (timezone.now() - ASK_AGAIN).isoformat():
-            return
-        if found and found.remote_id and found.synced:
+        asked_as = [item.title, item.identifier, item.source_id]
+        if found and found.synced.get("asked_as") == asked_as:
+            if found.synced["asked"] > (timezone.now() - ASK_AGAIN).isoformat():
+                return
+        if found and found.remote_id and (found.synced or self.owns):
             return  # it was there and they took it off, so it stays off
         mine = Personal.objects.filter(item=item, user=self.user).exclude(status="").first()
-        if not mine:
+        if not (self._has(item) if self.owns else mine):
             return
-        said = _said(mine)
+        said = _said(mine or Personal())
         remote_id = self._push(item, said, "")
-        synced = {"here": said, "there": said} if remote_id else {"asked": timezone.now().isoformat()}
+        if self.owns:
+            remote_id = remote_id and SENT
+        synced = {} if self.owns else {"here": said, "there": said}
+        if not remote_id:
+            synced = {"asked": timezone.now().isoformat(), "asked_as": asked_as}
         OutsideId.objects.update_or_create(
             item=item, user=self.user, service=self.plugin.key, defaults={"remote_id": remote_id, "synced": synced}
         )
+
+    def _has(self, item) -> bool:
+        """Whether it goes in their collection over there: their own things, and those of everyone they share with."""
+        return self.link.send and item.belongs_to in (self.user, None)
 
     def _push(self, item, said: dict, remote_id: str) -> str:
         if time.monotonic() > self.until:

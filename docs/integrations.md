@@ -30,8 +30,8 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
-| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth) |
-| **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Signs in with a code. [Free](https://api.simkl.org/api-rules) for non-commercial use |
+| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, waits for HoardStuff to be registered there. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth) |
+| **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Plugin written, waits for HoardStuff to be registered there. Signs in with a code. [Free](https://api.simkl.org/api-rules) for non-commercial use |
 | My Movies, Blu-ray.com, Plex, Jellyfin | | | Not checked |
 
 ## Music
@@ -87,12 +87,12 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
-- **From both:** whether and when an owned film was watched, matched by its TMDB or IMDb number. Anything not owned is ignored.
+- **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
+- **Not yet:** series and seasons. Films only.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Order to build in
 
-1. Trakt and Simkl, for owned films only.
-2. BoardGameGeek, from there to here.
-3. A file for Goodreads to take in, along with export.
-4. Discogs, both ways.
+1. BoardGameGeek, from there to here.
+2. A file for Goodreads to take in, along with export.
+3. Discogs, both ways.

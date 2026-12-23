@@ -59,11 +59,14 @@ def send(
         return status, None
 
 
-def ask(name: str, url: str, *, json: dict | None = None, headers: dict | None = None, params: dict | None = None):
+def ask(
+    name: str, url: str, *, json: dict | None = None, headers: dict | None = None, params: dict | None = None,
+    statuses: tuple[int, ...] = (200,),
+):  # fmt: skip
     """What a service answers when all is well, read as JSON. With *json* this is a POST."""
     status, answer = send(name, url, json=json, headers=headers, params=params)
     if status in (401, 403):
         raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
-    if status != 200:
+    if status not in statuses:
         raise ServiceError(f"{name} answered with an error ({status}).")
     return answer

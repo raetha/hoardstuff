@@ -34,10 +34,18 @@ class LinkForm(forms.ModelForm):
         self.fields["collection"].required = False
         if not plugin.pushes:
             del self.fields["send"]
+        elif plugin.sends == "owned":
+            self.fields["send"].label = "Put what I have in my collection there"
+            self.fields["send"].help_text = "Only your own things, and those that belong to everyone you share with."
+        if plugin.sends == "owned":
+            # It also tracks what people never had, so all of its lists would make a collection look too big.
+            self.fields["add"].choices = [one for one in Link.Add.choices if one[0] != Link.Add.LISTS]
+        if not plugin.knows_owned:
+            del self.fields["add"], self.fields["collection"]
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get("add") != Link.Add.NONE and not cleaned.get("collection"):
+        if cleaned.get("add", Link.Add.NONE) != Link.Add.NONE and not cleaned.get("collection"):
             self.add_error("collection", "Choose where to add things.")
         return cleaned
 
@@ -64,7 +72,9 @@ def _link(user, plugin: Plugin) -> Link | None:
 def linked(request):
     """Every service that can be linked, and how the linked ones are doing."""
     rows = []
-    for plugin in sorted((p for p in loaded().plugins.values() if p.pulls), key=lambda p: p.name.lower()):
+    for plugin in sorted(
+        (p for p in loaded().plugins.values() if p.pulls and not p.needs_app), key=lambda p: p.name.lower()
+    ):
         link = _link(request.user, plugin)
         form = LinkForm(instance=link, plugin=plugin, prefix=plugin.key) if link else None
         rows.append(
@@ -87,6 +97,8 @@ def _keep(request, plugin: Plugin, *, secret: str = "", tokens=None) -> None:
     link.name, link.problem = str(name)[:120], ""
     if new:
         link.collection = places_for(request.user, plugin).first()
+        if plugin.sends == "owned" or not plugin.knows_owned:
+            link.add = Link.Add.NONE
         messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
     else:
         link.next_at = timezone.now()
