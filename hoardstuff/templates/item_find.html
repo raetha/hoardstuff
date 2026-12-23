@@ -10,9 +10,9 @@
       <input id="scan" name="q" value="{{ query }}" placeholder="Scan or type a barcode{% if shelf.type.lookup == 'books' %}, ISBN{% endif %}{% if shelf.type.lookup != 'barcode' %} or title{% endif %}" autocomplete="off" autofocus>
       <button class="btn go">Look it up</button>
     </form>
-    {% if shelf.people|length > 1 %}<form class="row" style="margin-top:14px" data-autosubmit>
+    {% if owners %}<form class="row" style="margin-top:14px" data-autosubmit>
       <label for="whose">These belong to</label>
-      <select id="whose" name="whose" style="width:auto"><option value="">everyone</option>{% for person in shelf.people %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person }}</option>{% endfor %}</select>
+      <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select>
       <noscript><button class="btn">Set</button></noscript>
     </form>{% endif %}
     <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>Add it straight away when the barcode is a sure match. Good for scanning a whole stack.</span></label></p>

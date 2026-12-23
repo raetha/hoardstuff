@@ -10,7 +10,7 @@
     <h3>{{ found.title }}</h3>
     <p>{{ found.maker }}{% if found.maker and found.year %}, {% endif %}{{ found.year|default:"" }}</p>
     <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}From {{ found.source_name }}.</p>
-    {% if found.owned %}<a class="owned" href="{% url 'item' found.owned.pk %}">{% if found.owned.owner and found.owned.owner != user %}{{ found.owned.owner }} already has this{% else %}You already have this{% endif %}</a>{% endif %}
+    {% if found.owned %}<a class="owned" href="{% url 'item' found.owned.pk %}">{% if found.owned.belongs_to and found.owned.belongs_to != user %}{{ found.owned.belongs_to }} already has this{% else %}You already have this{% endif %}</a>{% endif %}
   </div>
   <div class="row">
     <form method="post" action="{% url 'item_new' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn">Check first</button></form>

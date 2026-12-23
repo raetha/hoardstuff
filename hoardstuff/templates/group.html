@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ group }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'groups' %}">Your people</a></p>
+  <div class="head"><h1>{{ group }}</h1></div>
+  <fieldset><legend>Who's in it</legend>
+    {% if group.is_family %}<p>A manager can change everything in the collections the family adds to, and picks what the family collects in <a href="{% url 'types' %}">Types</a>. Everyone else changes only what is theirs.</p>
+    {% else %}<p>A manager decides who is in the group. What each person can do with a collection is set where it is shared.</p>{% endif %}
+    {% for m in people %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
+      <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>
+      {% if group.managed %}<select name="manager" aria-label="What {{ m.user }} does here" style="width:auto"><option value="0">Member</option><option value="1"{% if m.manager %} selected{% endif %}>Manager</option></select><noscript><button class="btn">Save</button></noscript>
+      {% elif m.manager %}<span class="soft">Manager</span>{% endif %}
+      {% if m.user == user %}<button class="btn" name="remove" value="1">Leave</button>{% elif group.managed %}<button class="btn" name="remove" value="1">Remove</button>{% endif %}</form>{% endfor %}
+    {% if group.managed and add.user.field.queryset.exists %}<form method="post" action="{% url 'group_person' group.pk %}">{% csrf_token %}{% include "_field.html" with field=add.user %}<button class="btn go">Add</button></form>
+    {% elif group.managed and user.is_staff %}<p>Everyone with an account is in it. <a href="{% url 'people' %}">Add an account</a> for someone new.</p>{% endif %}
+  </fieldset>
+  {% if group.managed %}
+  <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>The group</legend>{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">Save</button></fieldset></form>
+  <form method="post" action="{% url 'group_delete' group.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">Delete this group</span></summary><p style="margin-top:14px">Collections shared with it stop being shared with it. Nothing in them is deleted.</p><button class="btn bad">Yes, delete it</button></details></form>
+  {% endif %}
+</div>
+{% endblock %}

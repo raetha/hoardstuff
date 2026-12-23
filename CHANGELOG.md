@@ -10,8 +10,12 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 
 - **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers and a plain list are one click away, in light and dark.
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself, filled in by hand with the fields you choose. You can add your own fields to the built-in types too.
-- **Only what you collect:** turn types on or off for yourself, or on for the whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
+- **Only what you collect:** turn types on or off for yourself, or on for your whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
-- **Accounts for everyone:** each person has their own collections, and shares any of them with others to look at or to edit. In a shared collection, each thing can say whose it is, and you can show only one person's.
+- **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
+- **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
+- **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
+- **Moving things:** the owner of a thing can move it between their own and shared collections.
+- **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.

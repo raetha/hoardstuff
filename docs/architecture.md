@@ -16,10 +16,33 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 ## Data
 
 - A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The four built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
-- A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when the family collects it (`family_on`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
+- A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when a family they are in collects it (`Group.types`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
-- A **collection** has one type, one owner and a wall colour. A **membership** lets another person look or edit. Running the server doesn't open other people's collections.
-- An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. In a shared collection it can also name an `owner`, one of the people sharing it; empty means it belongs to all of them. This is who a loan request will go to. Someone who stops sharing keeps their name on their things. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
+- A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
+- An **item** has the columns everything shares (title, maker, year, identifier, place, condition, price) and `data` for its collection's fields. It can also name an `owner`, who a loan request will go to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things. `search_text` and `sort_title` are worked out on save, so searching and sorting behave the same on every database.
+
+## Who can do what
+
+One set of rules covers one person, a family, friends and the public. A collection starts private, and is opened up in one of three ways.
+
+| Shared with | Meant for | What is different |
+| --- | --- | --- |
+| Nobody | One person | Nothing about owners or groups shows |
+| A **family** group | A household | A new collection for it is `joint`: things are everyone's unless marked. Its managers can change everything the family adds to, and pick what it collects |
+| A **friends** group, or single people | A club, a shared game library | Each person's things stay theirs. Managing the group only means deciding who is in it |
+| A **public link** | Anyone | Looking only, without an account |
+
+| In a collection, a | Looks | Adds | Changes | Moves things out |
+| --- | --- | --- | --- | --- |
+| Viewer | yes | | what they own | what they own |
+| Member | yes | yes | what they own, and everyone's things they added | the same |
+| Manager | yes | yes | everything | what they own, and everyone's things |
+| Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
+
+- The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them.
+- Only its owner can move a thing that has one, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
+- Running the server opens nobody's collections or groups.
+- A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
 ## Signing in
 

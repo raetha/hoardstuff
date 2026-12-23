@@ -1,3 +1,4 @@
+import secrets
 from datetime import timedelta
 
 from django.contrib import messages
@@ -5,18 +6,21 @@ from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import pluralize
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup
+from hoardstuff import lookup, siteconfig
+from hoardstuff.groups.models import Group
 
 from . import collecting, covers, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
-from .models import Collection, CollectionType, Item, Membership, PersonalType
+from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 
 VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List"}
 SORTS = {
@@ -30,7 +34,7 @@ ON_HOME = 60
 
 
 def _collections(user):
-    return Collection.objects.visible_to(user).select_related("type", "owner").prefetch_related("memberships__user")
+    return Collection.objects.visible_to(user).with_people()
 
 
 def _open(user, pk: int, *roles: str) -> Collection:
@@ -48,7 +52,11 @@ def _open_item(user, pk: int, *roles: str) -> Item:
     return item
 
 
-EDIT = ("owner", "editor")
+def _open_to_change(user, pk: int) -> Item:
+    item = _open_item(user, pk)
+    if not item.can_change(user):
+        raise PermissionDenied
+    return item
 
 
 @login_not_required
@@ -103,11 +111,21 @@ def search(request):
     return render(request, "search.html", {"query": query, "page": page})
 
 
+def _seen_in_public(items, query: str):
+    """Like _matching, but only in what a public page shows, so searching can't uncover the rest."""
+    for word in query.split():
+        items = items.filter(Q(title__icontains=word) | Q(maker__icontains=word))
+    return items
+
+
 def collection(request, pk):
-    shelf = _open(request.user, pk)
-    view = request.GET.get("view") or request.session.get("view", "shelf")
+    return _collection_page(request, _open(request.user, pk))
+
+
+def _collection_page(request, shelf):
+    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or "shelf"
     view = view if view in VIEWS else "shelf"
-    if request.session.get("view") != view:
+    if not shelf.public and request.session.get("view") != view:
         request.session["view"] = view
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
@@ -115,15 +133,17 @@ def collection(request, pk):
     only = request.GET.get("only", "")
     whose = request.GET.get("whose", "")
 
-    items = _matching(shelf.items.all(), query)
+    items = (_seen_in_public if shelf.public else _matching)(shelf.items.all(), query)
     if (field := shelf.type.filter_field) and only in field["options"]:
         items = items.filter(**{f"data__{field['key']}": only})
     else:
         only = ""
-    if whose == "everyone":
+    people = [] if shelf.public else shelf.people
+    if whose == "everyone" and shelf.joint and people:
         items = items.filter(owner=None)
-    elif whose in {str(person.pk) for person in shelf.people}:
-        items = items.filter(owner=whose)
+    elif whose in {str(person.pk) for person in people}:
+        unmarked = Q(owner=None) if whose == str(shelf.owner_id) and not shelf.joint else Q(pk=None)
+        items = items.filter(Q(owner=whose) | unmarked)
     else:
         whose = ""
     page = Paginator(items.select_related("owner").order_by(*SORTS[sort][1]), PER_PAGE).get_page(
@@ -142,6 +162,7 @@ def collection(request, pk):
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": VIEWS,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose,
+            "people": people if len(people) > 1 else [],
         },
     )  # fmt: skip
 
@@ -162,10 +183,13 @@ def collection_new(request):
         start |= {"type": kind, "name": kind.name}
         if kind not in kinds:
             kinds.append(kind)
-    form = CollectionForm(request.POST or None, initial=start, kinds=kinds)
+    groups = Group.objects.filter(people__user=request.user)
+    form = CollectionForm(request.POST or None, initial=start, kinds=kinds, groups=groups)
     if form.is_valid():
         form.instance.owner = request.user
-        shelf = form.save()
+        with transaction.atomic():
+            shelf = form.save()
+            form.share()
         collecting.turn_on(request.user, shelf.type)
         return redirect("item_find", shelf.pk)
     return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS})
@@ -178,12 +202,30 @@ def collection_settings(request, pk):
         form.save()
         messages.success(request, "Saved.")
         return redirect("collection", pk)
+    link = shelf.public_token and request.build_absolute_uri(reverse("public", args=[shelf.public_token]))
     return render(
         request,
         "collection_form.html",
         {"form": form, "shelf": shelf, "walls": looks.WALLS, "share": ShareForm(collection=shelf),
-         "roles": Membership.Role.choices, "total": shelf.items.count()},
+         "roles": Membership.Role.choices, "total": shelf.items.count(), "others": _left_by_others(shelf).count(),
+         "public_allowed": siteconfig.enabled("public_links"),
+         "public_link": link},
     )  # fmt: skip
+
+
+def _left_by_others(shelf):
+    return shelf.items.exclude(owner=None).exclude(owner=shelf.owner_id)
+
+
+def _stranded(shelf) -> str:
+    """Says when things are left in a collection their owners can't see any more."""
+    shelf = Collection.objects.with_people().get(pk=shelf.pk)
+    count = _left_by_others(shelf).exclude(owner__in=shelf.roles).count()
+    if not count:
+        return ""
+    return (
+        f" {count} {shelf.type.noun}{pluralize(count)} in it still belong{pluralize(count, 's,')} to someone who can't."
+    )
 
 
 @require_POST
@@ -192,8 +234,9 @@ def collection_sharing(request, pk):
     if member := request.POST.get("member"):
         membership = get_object_or_404(shelf.memberships, pk=member)
         if "remove" in request.POST:
+            who = membership.group or membership.user
             membership.delete()
-            messages.success(request, f"{membership.user} can't see this collection any more.")
+            messages.success(request, f"{who} can't see this collection any more.{_stranded(shelf)}")
         elif request.POST.get("role") in Membership.Role.values:
             membership.role = request.POST["role"]
             membership.save()
@@ -201,10 +244,22 @@ def collection_sharing(request, pk):
     else:
         form = ShareForm(request.POST, collection=shelf)
         if form.is_valid():
-            shelf.memberships.create(user=form.cleaned_data["user"], role=form.cleaned_data["role"])
-            messages.success(request, f"Shared with {form.cleaned_data['user']}.")
+            messages.success(request, f"Shared with {form.save(shelf)}.")
         else:
-            messages.error(request, "Choose someone to share with.")
+            messages.error(request, "Choose who to share with.")
+    return redirect("collection_settings", pk)
+
+
+@require_POST
+def collection_public(request, pk):
+    """Makes a public link, or stops it for good: the next one is different."""
+    shelf = _open(request.user, pk, "owner")
+    make = "stop" not in request.POST
+    if make and not siteconfig.enabled("public_links"):
+        raise PermissionDenied
+    shelf.public_token = secrets.token_urlsafe(24) if make else ""
+    shelf.save(update_fields=["public_token"])
+    messages.success(request, "Anyone with the link can look now." if make else "The public link has stopped working.")
     return redirect("collection_settings", pk)
 
 
@@ -232,6 +287,14 @@ def _owned(shelf, candidates) -> None:
         if found.identifier:
             same |= Q(identifier=found.identifier)
         found.owned = shelf.items.filter(same).select_related("owner").first()
+        if found.owned:
+            found.owned.collection = shelf
+
+
+def _owners(shelf, user) -> list:
+    """Who this person may say a thing belongs to. None is everyone."""
+    people = shelf.people if shelf.role in CHANGES_ALL else [user]
+    return [None, *people] if shelf.joint else people
 
 
 def _adding_for(request, shelf):
@@ -239,11 +302,14 @@ def _adding_for(request, shelf):
     key = f"adding-for-{shelf.pk}"
     if "whose" in request.GET:
         request.session[key] = request.GET["whose"]
-    return next((person for person in shelf.people if str(person.pk) == request.session.get(key)), None)
+    if len(shelf.people) == 1:
+        return None
+    offered = {str(person.pk) if person else "": person for person in _owners(shelf, request.user)}
+    return offered.get(request.session.get(key), None if shelf.joint else request.user)
 
 
 def item_find(request, pk):
-    shelf = _open(request.user, pk, *EDIT)
+    shelf = _open(request.user, pk, *ADDS)
     if shelf.type.lookup == CollectionType.Lookup.NONE:
         return redirect("item_new", pk)
     query = request.GET.get("q", "").strip()[:200]
@@ -254,7 +320,8 @@ def item_find(request, pk):
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     context = {"shelf": shelf, "query": query, "result": result, "wall_style": looks.wall_style(shelf.wall)}
-    context["whose"] = _adding_for(request, shelf)
+    owners = _owners(shelf, request.user)
+    context |= {"whose": _adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -283,7 +350,7 @@ def _fill(item: Item, found: lookup.Candidate) -> None:
 
 @require_POST
 def item_quick_add(request, pk):
-    shelf = _open(request.user, pk, *EDIT)
+    shelf = _open(request.user, pk, *ADDS)
     found = _candidate(request)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
     _fill(item, found)
@@ -298,7 +365,7 @@ def item_quick_add(request, pk):
 
 def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
-    shelf = _open(request.user, pk, *EDIT)
+    shelf = _open(request.user, pk, *ADDS)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
     found = None
     if request.POST.get("candidate"):
@@ -308,7 +375,8 @@ def item_new(request, pk):
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         item.title = request.GET.get("title", "")[:300]
-    form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf)
+    owners = _owners(shelf, request.user)
+    form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf, owners=owners)
     if saving and form.is_valid():
         if found and found.cover_url and not form.cleaned_data["cover_file"]:
             covers.attach_from(item, found.cover_url)
@@ -334,14 +402,43 @@ def item(request, pk):
         other.collection = thing.collection
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": thing.collection.role in EDIT,
+        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": thing.can_change(request.user),
+        "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
     }  # fmt: skip
     return render(request, "item.html", context)
 
 
+def _places(user, thing) -> list[Collection]:
+    """Where this person may move a thing: collections of the same type that they add to."""
+    if not thing.can_move(user):
+        return []
+    same = _collections(user).filter(type=thing.collection.type_id).exclude(pk=thing.collection_id)
+    return [shelf for shelf in same if shelf.role_of(user) in ADDS]
+
+
+@require_POST
+def item_move(request, pk):
+    thing = _open_item(request.user, pk)
+    if not thing.can_move(request.user):
+        raise PermissionDenied
+    target = next((s for s in _places(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
+    if target is None:
+        messages.error(request, "Choose where to move it.")
+        return redirect("item", pk)
+    # Its owner goes with it. What was everyone's becomes the mover's where nothing is everyone's.
+    thing.owner = thing.belongs_to or (None if target.joint else request.user)
+    thing.collection = target
+    thing.save()
+    messages.success(request, f"{thing.title} is in {target.name} now.")
+    return redirect("item", pk)
+
+
 def item_edit(request, pk):
-    thing = _open_item(request.user, pk, *EDIT)
-    form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection)
+    thing = _open_to_change(request.user, pk)
+    owners = _owners(thing.collection, request.user)
+    if thing.belongs_to not in owners:
+        owners = []
+    form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection, owners=owners)
     if request.method == "POST" and form.is_valid():
         if "cover_clear" in request.POST and not form.cleaned_data["cover_file"]:
             covers.remove(thing.cover)
@@ -354,7 +451,7 @@ def item_edit(request, pk):
 
 @require_POST
 def item_delete(request, pk):
-    thing = _open_item(request.user, pk, *EDIT)
+    thing = _open_to_change(request.user, pk)
     thing.delete()
     covers.remove(thing.cover)
     messages.success(request, f"{thing.title} removed.")
@@ -362,7 +459,10 @@ def item_delete(request, pk):
 
 
 def item_cover(request, pk, name):
-    thing = _open_item(request.user, pk)
+    return _cover(_open_item(request.user, pk), name)
+
+
+def _cover(thing, name):
     small = name.endswith("-s.jpg")
     if not thing.cover or name.replace("-s.jpg", ".jpg") != thing.cover:
         raise Http404
@@ -376,19 +476,65 @@ def item_cover(request, pk, name):
     )
 
 
+# ---- the public link
+
+
+def _open_public(token: str) -> Collection:
+    if not siteconfig.enabled("public_links"):
+        raise Http404
+    shelves = Collection.objects.filter(owner__is_active=True).select_related("type", "owner")
+    shelf = get_object_or_404(shelves, public_token=token)
+    shelf.public, shelf.role = True, None
+    return shelf
+
+
+def _open_public_item(token: str, pk: int) -> Item:
+    shelf = _open_public(token)
+    thing = get_object_or_404(shelf.items, pk=pk)
+    thing.collection = shelf
+    return thing
+
+
+def _unlisted(response):
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@login_not_required
+def public(request, token):
+    return _unlisted(_collection_page(request, _open_public(token)))
+
+
+@login_not_required
+def public_item(request, token, pk):
+    thing = _open_public_item(token, pk)
+    context = {
+        "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
+        "source_name": lookup.source_name(thing.source),
+    }  # fmt: skip
+    return _unlisted(render(request, "item.html", context))
+
+
+@login_not_required
+def public_cover(request, token, pk, name):
+    return _unlisted(_cover(_open_public_item(token, pk), name))
+
+
 # ---- types
 
 
 def types(request):
+    families = collecting.managed_families(request.user)
     if request.method == "POST":
-        family = set(request.POST.getlist("family")) if request.user.is_staff else None
-        collecting.choose(request.user, set(request.POST.getlist("mine")), family)
+        ticked = {family: set(request.POST.getlist(f"family-{family.pk}")) for family in families}
+        collecting.choose(request.user, set(request.POST.getlist("mine")), ticked)
         messages.success(request, "Saved.")
         return redirect("types")
     everything = collecting.types_for(request.user)
     for kind in everything:
         kind.editable = kind.can_edit(request.user)
-    return render(request, "types.html", {"types": everything})
+        kind.families = [(family, kind in family.types.all()) for family in families]
+    return render(request, "types.html", {"types": everything, "families": families})
 
 
 def type_fields(request, pk):

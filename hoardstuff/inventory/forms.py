@@ -1,8 +1,8 @@
 from django import forms
-from django.db.models import Q
 from django.utils.text import slugify
 
 from hoardstuff.accounts.models import User
+from hoardstuff.groups.models import Group
 
 from . import covers
 from .models import Collection, CollectionType, Item, Membership, PersonalType
@@ -13,28 +13,59 @@ YEARS = {"min_value": 1, "max_value": 2999}
 class CollectionForm(forms.ModelForm):
     class Meta:
         model = Collection
-        fields = ["name", "type", "wall"]
-        labels = {"name": "Name", "type": "What's in it", "wall": "Wall colour"}
+        fields = ["name", "type", "wall", "joint"]
+        labels = {"name": "Name", "type": "What's in it", "wall": "Wall colour", "joint": "It belongs to all of us"}
+        help_texts = {"joint": "Things in it are everyone's, unless they have someone's name on them."}
         widgets = {"wall": forms.RadioSelect}
 
-    def __init__(self, *args, kinds=(), **kwargs):
-        """*kinds* are the types to offer. Any type is accepted."""
+    def __init__(self, *args, kinds=(), groups=(), **kwargs):
+        """*kinds* are the types to offer. Any type is accepted. *groups* are the ones to share it with."""
         super().__init__(*args, **kwargs)
         self.fields["type"].choices = [(kind.pk, kind.name) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:
             # Items hold their type's fields, so a collection keeps the type it started with.
             del self.fields["type"]
+        else:
+            del self.fields["joint"]
+            if groups:
+                self.groups = {str(group.pk): group for group in groups}
+                self.fields["group"] = forms.ChoiceField(
+                    label="Who it's for", required=False, choices=[("", "Only me"), *self.groups.items()]
+                )
+
+    def share(self) -> None:
+        """Shares a new collection with the group picked for it. A family's belongs to all of them."""
+        group = self.groups[self.cleaned_data["group"]] if self.cleaned_data.get("group") else None
+        if group:
+            self.instance.memberships.create(group=group, role=Membership.Role.MEMBER)
+            self.instance.joint = group.is_family
+            self.instance.save(update_fields=["joint"])
 
 
 class ShareForm(forms.Form):
-    user = forms.ModelChoiceField(User.objects.none(), label="Person", empty_label="Choose someone")
+    """Shares with one group or one person: "g3" or "u12"."""
+
+    who = forms.ChoiceField(label="Person or group")
     role = forms.ChoiceField(choices=Membership.Role, label="What they can do")
 
     def __init__(self, *args, collection, **kwargs):
         super().__init__(*args, **kwargs)
-        taken = Q(pk=collection.owner_id) | Q(memberships__collection=collection)
-        self.fields["user"].queryset = User.objects.filter(is_active=True).exclude(taken).order_by("name")
+        shares = list(collection.memberships.all())
+        shared = [s.group_id for s in shares if s.group_id]
+        groups = Group.objects.filter(people__user=collection.owner_id).exclude(pk__in=shared)
+        taken = [collection.owner_id, *(s.user_id for s in shares if s.user_id)]
+        people = User.objects.filter(is_active=True).exclude(pk__in=taken).order_by("name")
+        self.found = {f"g{group.pk}": group for group in groups} | {f"u{person.pk}": person for person in people}
+        halves = (("Groups", "g"), ("People", "u"))
+        offered = [(name, [(k, str(v)) for k, v in self.found.items() if k[0] == letter]) for name, letter in halves]
+        self.fields["who"].choices = [("", "Choose who"), *(half for half in offered if half[1])]
+
+    def save(self, collection) -> str:
+        who = self.found[self.cleaned_data["who"]]
+        target = {"group": who} if isinstance(who, Group) else {"user": who}
+        collection.memberships.create(role=self.cleaned_data["role"], **target)
+        return str(who)
 
 
 class ItemForm(forms.ModelForm):
@@ -55,16 +86,19 @@ class ItemForm(forms.ModelForm):
             "acquired_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
-    def __init__(self, *args, shelf: Collection, **kwargs):
+    def __init__(self, *args, shelf: Collection, owners=(), **kwargs):
+        """*owners* are the people it may be given to, None for everyone. Fewer than two leaves nothing to ask."""
         super().__init__(*args, **kwargs)
         self.specs = shelf.fields
         self.fields["maker"].label = shelf.type.maker_label or "Made by"
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
-        if len(shelf.people) > 1:
-            self.fields["owner"].queryset = User.objects.filter(pk__in=[person.pk for person in shelf.people])
-            self.fields["owner"].label, self.fields["owner"].empty_label = "Whose it is", "Everyone's"
+        if len(owners) > 1:
+            field = self.fields["owner"]
+            field.queryset = User.objects.filter(pk__in=[person.pk for person in owners if person])
+            field.label, field.empty_label, field.required = "Whose it is", "Everyone's", None not in owners
+            self.initial["owner"] = getattr(self.instance.belongs_to, "pk", None)
         else:
             del self.fields["owner"]
         for spec in self.specs:

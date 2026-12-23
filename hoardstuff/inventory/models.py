@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.db.models import Q
+from django.urls import reverse
 from django.utils.functional import cached_property
 
 from . import identifiers, looks
@@ -36,7 +37,6 @@ class CollectionType(models.Model):
     # [{key, label, kind: text|long|number|choice|date, options?, unit?, filter?}]
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
-    family_on = models.BooleanField("collected by the whole family", default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
 
     class Meta:
@@ -75,9 +75,15 @@ class PersonalType(models.Model):
 
 class CollectionQuerySet(models.QuerySet):
     def visible_to(self, user):
-        """The collections *user* owns or has been given."""
-        shared = Membership.objects.filter(user=user).values("collection_id")
-        return self.filter(Q(owner=user) | Q(pk__in=shared))
+        """The collections *user* owns or has been given, themselves or through a group."""
+        given = Membership.objects.filter(Q(user=user) | Q(group__people__user=user)).values("collection_id")
+        return self.filter(Q(owner=user) | Q(pk__in=given))
+
+    def with_people(self):
+        """Fetches everything role_of and the names on a page need."""
+        return self.select_related("type", "owner").prefetch_related(
+            "memberships__user", "memberships__group__people__user"
+        )
 
 
 class Collection(models.Model):
@@ -85,9 +91,15 @@ class Collection(models.Model):
     type = models.ForeignKey(CollectionType, models.PROTECT, related_name="collections")
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="collections")
     wall = models.CharField(max_length=12, choices=looks.WALL_CHOICES, default="plum")
+    # Whose a thing is when it has no owner of its own: everyone's here, or else the collection's owner's.
+    joint = models.BooleanField("belongs to everyone who shares it", default=False)
+    # Whoever has this may look without an account. Empty when there is no public link.
+    public_token = models.CharField(max_length=43, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = CollectionQuerySet.as_manager()
+    # Set on a collection opened through its public link.
+    public = False
 
     class Meta:
         ordering = ["name", "pk"]
@@ -98,35 +110,68 @@ class Collection(models.Model):
     @cached_property
     def fields(self) -> list[dict]:
         """The type's fields, then the ones the owner added for their own collections."""
+        if self.public:
+            return self.type.fields
         extra = PersonalType.objects.filter(user=self.owner_id, type=self.type_id).first()
         return [*self.type.fields, *(extra.fields if extra else [])]
 
     @cached_property
+    def roles(self) -> dict:
+        """What everyone it is shared with may do, by person. The most anything gives them counts."""
+        found = {}
+        for share in self.memberships.all():
+            for person, role in share.reach():
+                found[person] = max(found.get(person, role), role, key=Membership.Role.values.index)
+        found.pop(self.owner, None)
+        return found
+
+    @cached_property
     def people(self) -> list:
-        """Everyone who may own something in here: who can see it now, and who still has things in it."""
-        members = Membership.objects.filter(collection=self).values("user_id")
+        """Everyone who may own something in here: who adds to it, and who still has things in it."""
+        found = {self.owner} | {person for person, role in self.roles.items() if self.joint or role in ADDS}
         owners = Item.objects.filter(collection=self, owner__isnull=False).order_by().values("owner_id")
-        found = Q(pk=self.owner_id) | Q(pk__in=members) | Q(pk__in=owners)
-        return list(get_user_model().objects.filter(found).order_by("name", "pk"))
+        found |= set(get_user_model().objects.filter(pk__in=owners))
+        return sorted(found, key=lambda person: (str(person).lower(), person.pk))
+
+    @property
+    def shared_with(self) -> list:
+        return [share.group or share.user for share in self.memberships.all()]
 
     def role_of(self, user) -> str | None:
-        """owner, editor, viewer, or None for someone who can't see it."""
-        if self.owner_id == user.pk:
-            return "owner"
-        return next((m.role for m in self.memberships.all() if m.user_id == user.pk), None)
+        """owner, manager, member, viewer, or None for someone who can't see it."""
+        return "owner" if self.owner_id == user.pk else self.roles.get(user)
 
 
 class Membership(models.Model):
-    class Role(models.TextChoices):
+    """One person or one group a collection is shared with."""
+
+    class Role(models.TextChoices):  # from least to most
         VIEWER = "viewer", "Can look"
-        EDITOR = "editor", "Can add and change things"
+        MEMBER = "member", "Can add things, and change their own"
+        MANAGER = "manager", "Can change everything"
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="memberships")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="memberships")
-    role = models.CharField(max_length=6, choices=Role, default=Role.VIEWER)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="memberships")
+    group = models.ForeignKey("groups.Group", models.CASCADE, null=True, related_name="collections")
+    role = models.CharField(max_length=7, choices=Role, default=Role.VIEWER)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["collection", "user"], name="one_membership_each")]
+        constraints = [
+            models.UniqueConstraint(fields=["collection", "user"], name="one_membership_each"),
+            models.UniqueConstraint(fields=["collection", "group"], name="one_membership_per_group"),
+        ]
+
+    def reach(self) -> list[tuple]:
+        """Each person this lets in, and what they may do."""
+        if not self.group:
+            return [(self.user, self.role)]
+        # Whoever manages a family manages what the family adds to, but not what it was only shown.
+        lifts = self.group.is_family and self.role == self.Role.MEMBER
+        return [(m.user, self.Role.MANAGER if lifts and m.manager else self.role) for m in self.group.people.all()]
+
+
+ADDS = ("owner", "manager", "member")
+CHANGES_ALL = ("owner", "manager")
 
 
 class Item(models.Model):
@@ -144,7 +189,7 @@ class Item(models.Model):
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key
 
-    # Empty when it belongs to everyone who shares the collection.
+    # Read belongs_to instead: what empty means depends on the collection.
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True, related_name="owned_items"
     )
@@ -185,6 +230,40 @@ class Item(models.Model):
         parts = [self.title, self.maker, self.year, self.identifier, self.location, self.notes, *self.data.values()]
         self.search_text = "\n".join(str(p) for p in parts if p not in (None, "")).lower()
         super().save(*args, **kwargs)
+
+    @property
+    def belongs_to(self):
+        """Whose it is, or None when it belongs to everyone who shares the collection."""
+        return self.owner or (None if self.collection.joint else self.collection.owner)
+
+    def can_change(self, user) -> bool:
+        whose, role = self.belongs_to, self.collection.role_of(user)
+        if role in CHANGES_ALL or (role and whose == user):
+            return True
+        return role in ADDS and whose is None and self.added_by_id == user.pk
+
+    def can_move(self, user) -> bool:
+        """Moving can take a thing out of others' sight, so only its owner may."""
+        return self.belongs_to == user if self.belongs_to else self.can_change(user)
+
+    @property
+    def href(self) -> str:
+        if self.collection.public:
+            return reverse("public_item", args=[self.collection.public_token, self.pk])
+        return reverse("item", args=[self.pk])
+
+    def _cover_href(self, name: str) -> str:
+        if self.collection.public:
+            return reverse("public_cover", args=[self.collection.public_token, self.pk, name])
+        return reverse("item_cover", args=[self.pk, name])
+
+    @property
+    def cover_href(self) -> str:
+        return self._cover_href(self.cover)
+
+    @property
+    def small_cover_href(self) -> str:
+        return self._cover_href(self.small_cover)
 
     @property
     def seed(self) -> int:
