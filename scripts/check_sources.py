@@ -21,7 +21,7 @@ from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
 from hoardstuff.lookup import ASKED_AGAIN, again, find, sources  # noqa: E402
-from hoardstuff.lookup.http import SourceError  # noqa: E402
+from hoardstuff.lookup.http import BUSY, SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
@@ -82,7 +82,7 @@ def main() -> None:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(words)}")
         if wrong := problem(ask, words, *expected):
             # MusicBrainz often turns away the shared addresses GitHub's machines have.
-            if "(503)" in wrong:
+            if any(f"({status})" in wrong for status in BUSY):
                 print(f"::warning title={ask.__self__.name}::{wrong}")
                 continue
             failed += 1
