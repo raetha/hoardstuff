@@ -72,9 +72,7 @@ def _link(user, plugin: Plugin) -> Link | None:
 def linked(request):
     """Every service that can be linked, and how the linked ones are doing."""
     rows = []
-    for plugin in sorted(
-        (p for p in loaded().plugins.values() if p.pulls and not p.needs_app), key=lambda p: p.name.lower()
-    ):
+    for plugin in sorted((p for p in loaded().plugins.values() if p.pulls), key=lambda p: p.name.lower()):
         link = _link(request.user, plugin)
         form = LinkForm(instance=link, plugin=plugin, prefix=plugin.key) if link else None
         rows.append(

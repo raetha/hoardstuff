@@ -30,7 +30,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280) |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
-| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, waits for HoardStuff to be registered there. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth) |
+| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
 | **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. Signs in with a code: HoardStuff is registered there. [Free](https://api.simkl.org/api-rules) for non-commercial use |
 | My Movies, Blu-ray.com, Plex, Jellyfin | | | Not checked |
 

@@ -3,7 +3,7 @@ import time
 from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError, Status, ask, day, rating
 
 ADDRESS = "https://api.trakt.tv"
-CLIENT_ID = ""  # empty until the app is registered; nobody can link an account until then
+CLIENT_ID = "ozzdGQgm96oT91tPoNEemL5elnv_yF-hr-jpwPVkj7M"  # HoardStuff at Trakt. It is no secret
 SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://auth.trakt.tv/oauth/device/code",
@@ -17,8 +17,7 @@ MEDIA = {"DVD": "dvd", "Blu-ray": "bluray", "4K Ultra HD": "bluray", "Digital": 
 class Trakt(Plugin):
     key, name, kinds = "trakt", "Trakt", ("screen",)
     about = "Marks the films you have as watched, and keeps your collection there up to date. Films only, not series."
-    signin = SIGNIN if CLIENT_ID else None
-    needs_app = not CLIENT_ID
+    signin = SIGNIN
     sends, every_read = "owned", False
 
     def check(self, account):

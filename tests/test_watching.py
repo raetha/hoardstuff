@@ -149,7 +149,7 @@ def test_simkl_has_nothing_to_choose_and_starts_at_once(monkeypatch, client, peo
 def test_what_people_can_choose(client, people, films):
     client.force_login(people["robin"])
     page = client.get("/linked/").text
-    assert "Simkl" in page and "Trakt" not in page  # HoardStuff isn't registered at Trakt yet
+    assert "Simkl" in page and "Trakt" in page
     for service, offered in (("trakt", {"add", "collection", "send"}), ("simkl", set())):
         plugin = loaded().plugins[service]
         form = LinkForm(instance=linked(service, people["robin"]), plugin=plugin)

@@ -36,7 +36,7 @@ def test_included_plugins(tmp_path):
     for plugin in found.plugins.values():
         assert plugin.about and plugin.kinds
         assert plugin.file_help or not plugin.reads_files
-        assert plugin.signin or plugin.key_help or plugin.needs_app or not plugin.pulls
+        assert plugin.signin or plugin.key_help or not plugin.pulls
 
 
 def test_the_servers_own_plugins(tmp_path):

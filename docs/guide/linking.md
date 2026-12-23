@@ -5,6 +5,7 @@ Do you also keep track of your books or films at another service? Link your acco
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
+| [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts your films in your collection there |
 | [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
@@ -15,7 +16,7 @@ Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 2. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing.
 3. Choose **Save and start**. HoardStuff syncs within a minute or two, and every hour from then on.
 
-Simkl has nothing to choose: it starts as soon as you confirm it, and a film you watched but don't have is never added.
+Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as it is linked. Series are left alone for now.
 
 ## What happens
 
