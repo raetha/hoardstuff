@@ -45,7 +45,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
+| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
 | BG Stats | | | Not checked |
 
 ## Video games
