@@ -1,6 +1,6 @@
 import segno
 from django.contrib import messages
-from django.contrib.auth import login, update_session_auth_hash
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.tokens import default_token_generator
@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
 
-from . import two_step
+from . import devices, two_step
 from .access import admin_required, confirm_first
 from .forms import LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .models import User
@@ -78,6 +78,7 @@ def welcome(request, uid, token):
     form = SetPasswordForm(user, request.POST or None)
     if form.is_valid():
         form.save()
+        user.devices.all().delete()
         return redirect("home" if two_step.start(request, user) else "login_check")
     return render(request, "welcome.html", {"form": form, "person": user})
 
@@ -87,6 +88,8 @@ def _ways_in(request) -> dict:
         "passkeys": request.user.passkeys.all(),
         "site": two_step.site(request),
         "passkeys_work": two_step.passkeys_work(request),
+        "devices": devices.current(request.user),
+        "this_device": request.session[devices.TOKEN],
         "codes_left": request.user.recovery_codes.count(),
     }
 
@@ -99,7 +102,8 @@ def account(request):
             password = PasswordChangeForm(request.user, request.POST)
             if password.is_valid():
                 update_session_auth_hash(request, password.save())
-                messages.success(request, "Password changed.")
+                devices.end_others(request)
+                messages.success(request, "Password changed. Everywhere else you were signed in is signed out.")
                 return redirect("account")
             request.user.refresh_from_db()
         else:
@@ -177,6 +181,27 @@ def person_action(request, pk):
     }[action]
     messages.success(request, f"{person} {done}.")
     return redirect("people")
+
+
+# ---- where someone is signed in
+
+
+@require_POST
+def device_end(request, pk):
+    device = get_object_or_404(request.user.devices, pk=pk)
+    if device.token == request.session[devices.TOKEN]:
+        logout(request)
+        return redirect("login")
+    device.delete()
+    messages.success(request, f"{device} is signed out.")
+    return redirect("account")
+
+
+@require_POST
+def devices_end(request):
+    devices.end_others(request)
+    messages.success(request, "You're signed out everywhere else.")
+    return redirect("account")
 
 
 # ---- the second step of signing in

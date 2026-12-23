@@ -50,6 +50,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
 - Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
 - Changing how you sign in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
 
 ## Lookups

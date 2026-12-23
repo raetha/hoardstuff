@@ -13,6 +13,10 @@ Under **Your account**, add an authenticator app, a passkey or both. From then o
 
 You also get recovery codes. Each signs you in once, for when your phone is lost. Print them or keep them in a password manager, because they are shown only once.
 
+## Where you're signed in
+
+**Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
+
 ## Locked out?
 
 Whoever runs the server can turn off two-step sign-in for someone under **People**. If that is you, run this next to your Compose file, then sign in with your password:

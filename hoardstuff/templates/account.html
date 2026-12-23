@@ -19,5 +19,10 @@
     {% else %}<p class="soft">Passkeys can only be added when HoardStuff is open at a name with https, such as https://hoard.example.org. You have it open at {{ request.scheme }}://{{ request.get_host }}.</p>{% endif %}
     {% if user.two_step %}<h3>Recovery codes</h3><p>Each one signs you in once, for when you don't have your phone or passkey. You have {{ codes_left }} left.</p><form method="post" action="{% url 'recovery_codes' %}">{% csrf_token %}<button class="btn">Make new codes</button></form>{% endif %}
   </section>
+  <section class="ways" id="devices"><h2>Where you're signed in</h2>
+    <p>Sign out anything you don't recognise, then change your password. A browser you don't use for 60 days is signed out by itself.</p>
+    <ul class="keys">{% for device in devices %}<li><div><strong>{{ device }}</strong>{% if device.token == this_device %} <span class="owned">This one</span>{% endif %}<br><span class="soft">{% if device.token != this_device %}Last used {{ device.last_seen|date:"DATETIME_FORMAT" }}{% if device.address %} from {{ device.address }}{% endif %}. {% elif device.address %}At {{ device.address }}. {% endif %}Signed in {{ device.created|date }}.</span></div>{% if device.token != this_device %}<form method="post" action="{% url 'device_end' device.pk %}">{% csrf_token %}<button class="btn" aria-label="Sign out {{ device }}">Sign out</button></form>{% endif %}</li>{% endfor %}</ul>
+    {% if devices|length > 1 %}<form method="post" action="{% url 'devices_end' %}">{% csrf_token %}<button class="btn">Sign out everywhere else</button></form>{% endif %}
+  </section>
 </div>
 {% endblock %}
