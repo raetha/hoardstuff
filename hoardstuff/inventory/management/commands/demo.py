@@ -65,6 +65,7 @@ Circe|Madeline Miller|2018|393|Hardcover|
 Pachinko|Min Jin Lee|2017|490|Paperback|
 Rebecca|Daphne du Maurier|1938|449|Paperback|
 Middlemarch|George Eliot|1871|880|Paperback|
+Dune|Frank Herbert|1965|412|Paperback|Dune
 """
 # title | director | year | minutes | format | genre
 FILMS = """
@@ -206,8 +207,9 @@ class Command(BaseCommand):
                 books, alex, title, maker, year, where, format=fmt, pages=int(pages) if pages else "", series=series
             )
         hers = shelf(robin, "Robin's books", "books", "rose")
-        for title, maker, year, pages, fmt, _ in rows(COOKBOOKS):
-            self._add(hers, robin, title, maker, year, "Study > Shelf over the desk", format=fmt, pages=int(pages))
+        for title, maker, year, pages, fmt, series in rows(COOKBOOKS):
+            where = "Study > Shelf over the desk"
+            self._add(hers, robin, title, maker, year, where, format=fmt, pages=int(pages), series=series)
         hers.memberships.create(user=alex, role="viewer")
 
         films = shelf(alex, "Film night", "dvds", "brick")
@@ -288,12 +290,16 @@ class Command(BaseCommand):
             item.store, usual = STORES[item.seed % len(STORES)]
             item.price = usual + item.seed % 7 + 0.5
             item.acquired_on = date.today() - timedelta(days=item.seed % 1500)
-        if title == "Dune":
-            item.identifier, item.condition, item.acquired_on = "9780441013593", "worn", date(2009, 6, 14)
+        if title == "The Princess Bride":
+            item.copies = 2
+        if title == "Dune":  # both of them have it
+            item.identifier = "9780441013593"
+            item.data |= {"publisher": "Ace", "language": "English"}
+        if title == "Dune" and person.username == "alex":
+            item.condition, item.acquired_on = "worn", date(2009, 6, 14)
             item.price, item.store, item.notes = (
                 4,
                 "Library sale",
                 "Found at a library sale. Someone's margin notes in chapter 3.",
             )
-            item.data |= {"publisher": "Ace", "language": "English"}
         item.save()

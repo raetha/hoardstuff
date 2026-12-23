@@ -32,9 +32,13 @@ def ids_of(item: Item) -> dict[str, str]:
 
 
 class Known:
-    """What collections have already. Each thing answers for one record, so two copies in a list stay two."""
+    """What collections have already. Each thing answers for one record, so two copies in a list stay two.
 
-    def __init__(self, *shelves):
+    *whose* is the person the records are for, None for everyone. When a record says they have a thing, someone
+    else's copy of it doesn't answer: theirs is another one."""
+
+    def __init__(self, *shelves, whose=None):
+        self.whose = whose
         self._by_id, self._by_number, self._by_title = defaultdict(list), defaultdict(list), defaultdict(list)
         self._taken = set()
         items = {}
@@ -52,13 +56,24 @@ class Known:
         for found in OutsideId.objects.filter(item__collection__in=shelves).exclude(remote_id=""):
             self._by_id[found.service, found.remote_id].append(items[found.item_id])
 
-    def take(self, source: str, record: Record) -> Item | None:
-        found = [
-            *(self._by_id[source, record.source_id[:80]] if record.source_id else ()),
-            *(item for number in record.ids.items() for item in self._by_id[number]),
-            *(self._by_number[record.identifier] if record.identifier else ()),
-            *(item for item in self._by_title[simple(record.title)] if self._alike(item, record)),
+    def theirs(self, item: Item) -> bool:
+        """Whether it may be the copy that a list of theirs is about."""
+        return self.whose is None or item.belongs_to in (self.whose, None)
+
+    def take(self, source: str, record: Record, *, anyones: bool = False) -> Item | None:
+        """The thing a record is about, their own copy before someone else's. *anyones* also takes someone else's
+        for a record that says they have it."""
+        ways = [
+            self._by_id[source, record.source_id[:80]] if record.source_id else (),
+            [item for number in record.ids.items() for item in self._by_id[number]],
+            self._by_number[record.identifier] if record.identifier else (),
+            [item for item in self._by_title[simple(record.title)] if self._alike(item, record)],
         ]
+        found = [item for way in ways for item in sorted(way, key=lambda item: not self.theirs(item))]
+        # A tracker that only says what someone read may well mean a book they borrowed.
+        has = record.owned or record.owned is None and record.status is None
+        if has and not anyones:
+            found = [item for item in found if self.theirs(item)]
         item = next((item for item in found if item.pk not in self._taken), None)
         if item:
             self._taken.add(item.pk)
@@ -145,17 +160,18 @@ def _add(shelf, record: Record, *, by, owner, kept_in: _Places) -> Item:
     return item
 
 
-def _fill_blanks(item: Item, record: Record, *, by, kept_in: _Places) -> bool:
-    """Adds what a thing doesn't have yet. What it has is never replaced."""
+def _fill_blanks(item: Item, record: Record, *, by, kept_in: _Places, theirs: bool) -> bool:
+    """Adds what a thing doesn't have yet. What it has is never replaced. What the record says about a copy isn't
+    about someone else's, so that only goes on *theirs*."""
     if not item.can_change(by):
         return False
-    new = {**_described(details.fields_of(item.collection), record), **_copy(record)}
+    new = {**_described(details.fields_of(item.collection), record), **(_copy(record) if theirs else {})}
     new = {
         path: value
         for path, value in new.items()
         if value not in (None, "", False) and details.read(item, path) is None
     }
-    place = kept_in.of(record.location) if record.location and not item.place_id else None
+    place = kept_in.of(record.location) if theirs and record.location and not item.place_id else None
     if not new and not place:
         return False
     with details.changing(item, by=by):
@@ -173,18 +189,23 @@ def _add_cover(item: Item, raw: bytes, *, by) -> None:
     item.save()
 
 
+def whose_in(shelf, owner):
+    """Who a thing with this owner belongs to in a collection, None for everyone."""
+    return owner or (None if shelf.joint else shelf.owner)
+
+
 @transaction.atomic
 def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged=False) -> Outcome:
     """Adds the records that aren't in the collection yet, each with the key of the service it came from.
 
     For the others it fills in what was empty. What *by* thinks of each thing is kept for them alone.
     When they want it *tagged*, its tags become lists of theirs."""
-    outcome, known, kept_in = Outcome(), Known(shelf), _Places(by)
+    outcome, known, kept_in = Outcome(), Known(shelf, whose=whose_in(shelf, owner)), _Places(by)
     listed = {}
     for source, record in records:
         if item := known.take(source, record):
             outcome.known += 1
-            outcome.updated += _fill_blanks(item, record, by=by, kept_in=kept_in)
+            outcome.updated += _fill_blanks(item, record, by=by, kept_in=kept_in, theirs=known.theirs(item))
         else:
             item = _add(shelf, record, by=by, owner=owner, kept_in=kept_in)
             outcome.added.append(item)

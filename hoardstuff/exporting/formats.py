@@ -234,6 +234,7 @@ def as_goodreads(export, name: str) -> list[tuple[str, bytes]]:
     ]
     if not books:
         return []
+    books = _counted(books, str(export.user))
     out = io.StringIO(newline="")
     writer = csv.DictWriter(out, GOODREADS, restval="")
     writer.writeheader()
@@ -241,6 +242,25 @@ def as_goodreads(export, name: str) -> list[tuple[str, bytes]]:
         # Its two numbers are written as a formula, as Goodreads does, so that Excel keeps every digit.
         writer.writerow({key: value if key.startswith("ISBN") else _cell(value) for key, value in _goodreads(book)})
     return [(f"{name}-goodreads.csv", out.getvalue().encode())]
+
+
+def _counted(books: list[dict], user: str) -> list[dict]:
+    """Each ISBN once, since other trackers keep one row for it: with all the copies that are this person's or
+    everyone's, and none for a book that is only someone else's."""
+    found = {}
+    for book in books:
+        own = book["copies"] if book["owner"] in (user, None) else 0
+        number = book.get("identifier", "")
+        key = number if re.fullmatch(r"97[89][0-9]{10}", number) else book["id"]
+        if key not in found:
+            found[key] = {**book, "copies": own}
+            continue
+        first = found[key]
+        # What they said about any of the copies counts, and their own copy's details before someone else's.
+        better = {**book, "copies": first["copies"]} if own and not first["copies"] else first
+        yours = first.get("yours") or book.get("yours")
+        found[key] = {**better, "copies": first["copies"] + own, **({"yours": yours} if yours else {})}
+    return list(found.values())
 
 
 def _goodreads(book: dict):

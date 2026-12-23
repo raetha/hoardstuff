@@ -146,8 +146,10 @@
         results.innerHTML = markup;
         finder.dispatchEvent(new CustomEvent("added", { detail: $(".added a", results)?.textContent }));
         const spine = $("template", results)?.content.firstElementChild;
-        if (spine) recent.prepend(spine);
-        $("#recent-area").hidden = false;
+        if (spine) {
+          recent.prepend(spine);
+          $("#recent-area").hidden = false;
+        }
       } catch {
         say("That couldn't be added. Check your connection and try again.");
       }

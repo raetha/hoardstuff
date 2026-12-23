@@ -1,0 +1,206 @@
+"""Having the same thing more than once: two copies in one collection, or one here and one in a collection that
+someone else shares.
+
+Copies that don't differ are one item with a count. Any other copy is an item of its own, and same() tells whether
+two items are copies of one edition or only editions of one work. That is worked out when it is asked, so nothing
+needs to be kept in step. Callers only ever compare things that the person asking may see."""
+
+from collections import Counter, defaultdict
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import F, Q
+
+from . import covers, details, identifiers
+from .models import Item, _plain
+
+MOST = 9999
+# What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
+TELLING = (
+    "format", "platform", "edition", "publisher", "label", "catalogue_number", "country", "region", "published", "file",
+)  # fmt: skip
+
+
+def _traits(item) -> tuple:
+    """Everything same() looks at."""
+    data = (item.data.get(key) for key in TELLING)
+    told = (str(value).strip().casefold() if value not in (None, "", []) else "" for value in data)
+    return item.identifier, item.source, item.source_id, item.work_key, item.year, _plain(item.sort_title), *told
+
+
+def _alike(one: tuple, other: tuple) -> bool:
+    (number, source, source_id, work, *rest), (number2, source2, source_id2, work2, *rest2) = one, other
+    if work != work2 and (work.startswith("apart|") or work2.startswith("apart|")):
+        return False  # someone said so
+    if number and number == number2 and identifiers.is_isbn(number):
+        return True
+    from_one = bool(source and source_id and source == source2 and source_id2)
+    if from_one and source_id != source_id2:
+        return False  # also when they came in one box, with one barcode
+    if number and number2:
+        return number == number2
+    if not from_one and not (work and work == work2):
+        return False
+    return not any(a and b and a != b for a, b in zip(rest, rest2, strict=True))
+
+
+def same(one, other) -> bool:
+    """Whether two things of one type are copies of the same edition. When nothing tells them apart, they are."""
+    return _alike(_traits(one), _traits(other))
+
+
+def mark(items) -> None:
+    """Notes on each thing whether its owner has another copy of it, and whether someone else has one, as far as
+    these things tell."""
+    kinds, near = {}, defaultdict(set)
+    for item in items:
+        item.traits = (item.collection.type_id, *_traits(item))
+        whose = item.belongs_to
+        kinds.setdefault(item.traits, Counter())[whose.pk if whose else None] += 1
+    for traits in kinds:
+        kind, number, source, source_id, work, *_ = traits
+        for key in (("number", number), ("source", source, source_id), ("work", work)):
+            if key[-1]:
+                near[kind, *key].add(traits)
+    reached = {}
+    for traits, owners in kinds.items():
+        kind, number, source, source_id, work, *_ = traits
+        found = Counter(owners)
+        keys = (("number", number), ("source", source, source_id), ("work", work))
+        for other in set().union(*(near[kind, *key] for key in keys if key[-1])) - {traits}:
+            if _alike(traits[1:], other[1:]):
+                found += kinds[other]
+        # Without anything to know it by, two things that look the same may still be two different ones.
+        reached[traits] = found if number or work or source_id else Counter()
+    for item in items:
+        found, whose = reached[item.traits], item.belongs_to
+        own = found[whose.pk if whose else None]
+        item.again = item.copies > 1 or own > 1
+        item.elsewhere = found.total() > own
+
+
+def near(item) -> Q:
+    """What to ask the database for before same() decides: editions of one work, and things with one barcode."""
+    found = Q(pk=None)
+    if item.work_key:
+        found |= Q(work_key=item.work_key)
+    if item.identifier:
+        found |= Q(identifier=item.identifier)
+    return found
+
+
+def tell_whose(user, *items) -> None:
+    """Says whose each thing is, where that isn't obvious: in a collection with several people, or someone else's."""
+    several = {}
+    for item in items:
+        shelf = item.collection
+        if shelf.pk not in several:
+            several[shelf.pk] = shelf.owner_id != user.pk or len(shelf.people) > 1
+        if several[shelf.pk]:
+            whose = item.belongs_to
+            item.whose = "Everyone's" if whose is None else "Yours" if whose == user else f"{whose}'s"
+
+
+# ---- while adding
+
+
+def find(user, shelf, shelves, candidates, whose) -> None:
+    """Marks the lookup results that someone has. *shelves* are the collections of this type that *user* sees, and
+    *whose* is who the next thing will belong to, None for everyone.
+
+    `owned` is their own copy in this collection, `one_more` says whether that copy can simply be counted twice, and
+    `others` are the copies of other people and those in other collections."""
+    shelves = {other.pk: other for other in shelves} | {shelf.pk: shelf}
+    asked = Q(pk=None)
+    for found in candidates:
+        asked |= _found_as(found)
+    known = list(Item.objects.filter(asked, collection__in=list(shelves)).select_related("owner").order_by("pk"))
+    for item in known:
+        item.collection = shelves[item.collection_id]
+    whose = whose or (None if shelf.joint else shelf.owner)
+    for found in candidates:
+        same = [item for item in known if _is(item, found)]
+        # The very edition first, when the source only knows the work.
+        same.sort(key=lambda item: item.identifier != found.identifier)
+        own = [item for item in same if item.collection_id == shelf.pk and item.belongs_to in (whose, None)]
+        found.owned = own[0] if own else None
+        found.one_more = bool(
+            own and not found.platforms and own[0].can_change(user)
+            and (not found.identifier or own[0].identifier in ("", found.identifier))
+        )  # fmt: skip
+        found.others = [item for item in same if item not in own][:3]
+
+
+def _found_as(found) -> Q:
+    asked = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
+    if found.platforms:
+        asked |= Q(source=found.source, source_id__startswith=f"{found.source_id}@")
+    if found.identifier:
+        asked |= Q(identifier=found.identifier)
+    return asked
+
+
+def _is(item, found) -> bool:
+    if found.identifier and item.identifier == found.identifier:
+        return True
+    if not found.source_id or item.source != found.source:
+        return False
+    return item.source_id == found.source_id or (
+        bool(found.platforms) and item.source_id.startswith(f"{found.source_id}@")
+    )
+
+
+# ---- one more, or one apart
+
+
+def count_one_more(item) -> None:
+    """One more copy that is just like it."""
+    # Counted by the database, so that two people adding one at the same time make two.
+    Item.objects.filter(pk=item.pk, copies__lt=MOST).update(copies=F("copies") + 1)
+    item.refresh_from_db(fields=["copies"])
+
+
+def start_like(item, other, *, by) -> None:
+    """Begins another copy of the same thing: all that it is, and nothing about the copy or its owner's own fields."""
+    if other.collection.type_id != item.collection.type_id:
+        return
+    fields = details.fields_of(item.collection)
+    paths = {field.path for field in fields if field.part in ("thing", "details") and not field.private}
+    for path in paths:
+        details.write(item, path, details.read(other, path))
+    if other.can_change(by):  # it can name something that only they may know of
+        item.same_as = other.same_as
+    for name in ("source", "source_id", "source_url", "checked_at"):
+        setattr(item, name, getattr(other, name))
+    paths.add("cover")
+    item.synced = {path: value for path, value in other.synced.items() if path in paths}
+    item.edited = [path for path in other.edited if path in paths]
+
+
+@transaction.atomic
+def set_apart(item, *, by) -> Item | None:
+    """Takes one copy out of a count, as a thing of its own that can then differ. It takes its share of the price."""
+    item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
+    if item.copies < 2:
+        return None
+    apart = Item(collection=item.collection, added_by=by)
+    kept = {"id", "collection", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
+    for field in Item._meta.concrete_fields:
+        if field.name not in kept:
+            setattr(apart, field.attname, getattr(item, field.attname))
+    if item.price is not None:
+        apart.price = (item.price / item.copies).quantize(Decimal("0.01"))
+        item.price -= apart.price
+    item.copies -= 1
+    item.save()
+    apart.save()
+    copy_cover(apart, item)
+    return apart
+
+
+def copy_cover(item, other) -> None:
+    """Gives a saved thing the cover of another one."""
+    shown = other.pictures.filter(name=other.cover).first() if other.cover else None
+    if shown and (picture := covers.copy(shown, item)):
+        covers.show(item, picture)
+        item.save()

@@ -1,0 +1,60 @@
+# HoardStuff on the internet behind Caddy. Read docs/guide/internet.md first.
+#
+# Copy this folder's files and ../.env.example (as .env) to a folder of their own, set DOMAIN in .env,
+# and make the first account before you forward ports 80 and 443 on your router.
+
+services:
+  proxy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DOMAIN: "${DOMAIN:?Set DOMAIN in .env}"
+    ports:
+      # IPv4 only. Over IPv6, Docker would hide who visitors are behind one address.
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    volumes:
+      - "./Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "certificates:/data"
+    networks:
+      hoard:
+        ipv4_address: 172.30.80.2
+    depends_on: [hoardstuff]
+
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    # No ports here, so that nobody gets around the proxy.
+    volumes:
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "https://${DOMAIN}"
+      # Only the proxy is believed about who a request is from. This is its address below.
+      HOARDSTUFF_TRUSTED_PROXIES: 172.30.80.2
+      # The names it answers to. The last two are for the container's own health check.
+      HOARDSTUFF_ALLOWED_HOSTS: "${DOMAIN},localhost,127.0.0.1"
+    networks: [hoard]
+
+networks:
+  hoard:
+    # A fixed name, so that keep-in.sh can find it.
+    driver_opts:
+      com.docker.network.bridge.name: br-hoard
+    ipam:
+      config: [{subnet: 172.30.80.0/24, gateway: 172.30.80.1, ip_range: 172.30.80.128/25}]
+
+volumes:
+  certificates:

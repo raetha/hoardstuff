@@ -1,0 +1,81 @@
+# HoardStuff on the internet behind the Traefik you already run, with labels.
+# Read docs/guide/internet.md first.
+#
+# Copy this file and ../.env.example (as .env) to a folder of their own. Set DOMAIN and the TRAEFIK_
+# lines in .env. The guide says how to make the first account.
+
+services:
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    # No ports here, so that nobody gets around the proxy.
+    volumes:
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "https://${DOMAIN}"
+      # Only the proxy is believed about who a request is from.
+      HOARDSTUFF_TRUSTED_PROXIES: "${TRAEFIK_ADDRESS:?Set TRAEFIK_ADDRESS in .env}"
+      # The names it answers to. The last two are for the container's own health check.
+      HOARDSTUFF_ALLOWED_HOSTS: "${DOMAIN},localhost,127.0.0.1"
+    networks:
+      # Its way to the internet, which keep-in.sh watches. Needs Docker Engine 28 or newer.
+      hoard: {gw_priority: 1}
+      traefik: {}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "${TRAEFIK_NETWORK}"
+      traefik.http.services.hoardstuff.loadbalancer.server.port: "8000"
+
+      traefik.http.routers.hoardstuff.rule: "Host(`${DOMAIN}`)"
+      traefik.http.routers.hoardstuff.entrypoints: "${TRAEFIK_ENTRYPOINT:-websecure}"
+      traefik.http.routers.hoardstuff.tls.certresolver: "${TRAEFIK_RESOLVER:-letsencrypt}"
+      traefik.http.routers.hoardstuff.service: hoardstuff
+      traefik.http.routers.hoardstuff.middlewares: hoardstuff-headers,hoardstuff-crowd,hoardstuff-whole
+
+      # Slows down anyone guessing passwords, on top of HoardStuff's own limit.
+      traefik.http.routers.hoardstuff-sign-in.rule: "Host(`${DOMAIN}`) && PathRegexp(`^/(login|signup|welcome|account/confirm)/`)"
+      traefik.http.routers.hoardstuff-sign-in.entrypoints: "${TRAEFIK_ENTRYPOINT:-websecure}"
+      traefik.http.routers.hoardstuff-sign-in.tls.certresolver: "${TRAEFIK_RESOLVER:-letsencrypt}"
+      traefik.http.routers.hoardstuff-sign-in.service: hoardstuff
+      traefik.http.routers.hoardstuff-sign-in.middlewares: hoardstuff-headers,hoardstuff-crowd,hoardstuff-slow,hoardstuff-whole
+
+      # Whoever makes the first account runs the server, so that can't be done from outside.
+      traefik.http.routers.hoardstuff-setup.rule: "Host(`${DOMAIN}`) && PathPrefix(`/setup`)"
+      traefik.http.routers.hoardstuff-setup.entrypoints: "${TRAEFIK_ENTRYPOINT:-websecure}"
+      traefik.http.routers.hoardstuff-setup.tls.certresolver: "${TRAEFIK_RESOLVER:-letsencrypt}"
+      traefik.http.routers.hoardstuff-setup.service: hoardstuff
+      traefik.http.routers.hoardstuff-setup.middlewares: hoardstuff-nobody
+
+      traefik.http.middlewares.hoardstuff-headers.headers.stsseconds: "31536000"
+      traefik.http.middlewares.hoardstuff-slow.ratelimit.average: "30"
+      traefik.http.middlewares.hoardstuff-slow.ratelimit.period: 1m
+      traefik.http.middlewares.hoardstuff-slow.ratelimit.burst: "20"
+      # Nobody can keep HoardStuff busy with many requests at once, or with ones that never end: they
+      # are passed on once they are whole. HoardStuff takes files up to 210 MB.
+      traefik.http.middlewares.hoardstuff-crowd.inflightreq.amount: "64"
+      traefik.http.middlewares.hoardstuff-crowd.inflightreq.sourcecriterion.ipstrategy.depth: "0"
+      traefik.http.middlewares.hoardstuff-whole.buffering.maxrequestbodybytes: "220200960"
+      traefik.http.middlewares.hoardstuff-whole.buffering.memrequestbodybytes: "1048576"
+      traefik.http.middlewares.hoardstuff-nobody.ipallowlist.sourcerange: 127.0.0.1/32
+
+networks:
+  hoard:
+    # A fixed name, so that keep-in.sh can find it.
+    driver_opts:
+      com.docker.network.bridge.name: br-hoard
+    ipam:
+      config: [{subnet: 172.30.80.0/24, gateway: 172.30.80.1, ip_range: 172.30.80.128/25}]
+  # The network your Traefik is on. Give Traefik a fixed address there, outside the range that Docker
+  # hands out, so that no other container can end up with it.
+  traefik:
+    external: true
+    name: "${TRAEFIK_NETWORK:?Set TRAEFIK_NETWORK in .env}"

@@ -21,7 +21,7 @@ LABELS = 8  # what fits under a small chart
 # Details that mean something added up, by key: what the sum is called, and what the largest one is.
 SUMS = {"pages": ("pages in all", "The longest"), "runtime": ("hours in all", "The longest")}
 # Shown for the whole page, so not again under each type.
-OVERALL = ("in", "type", "whose", "place", "store", "got")
+OVERALL = ("in", "type", "whose", "place", "store", "got", "again")
 # Only shown for a type when there is room, which is when it is the only one.
 ALONE = ("condition", "signed")
 
