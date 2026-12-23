@@ -55,8 +55,10 @@ class Demo:
         # A new visitor each time, since the app remembers the last view someone chose.
         from django.test import Client
 
-        client = Client(SERVER_NAME=DEMO_HOST)
+        client = Client(SERVER_NAME=DEMO_HOST, HTTP_USER_AGENT="Windows Firefox/140.0")
         if not address.startswith("/shared/"):
+            # Otherwise the account page would list a device for every page saved.
+            self.person.devices.all().delete()
             client.force_login(self.person)
         return client.get(address, secure=True)
 

@@ -56,7 +56,12 @@ class Candidate:
         return source_name(self.source)
 
     @property
+    def has_editions(self) -> bool:
+        """A book as Open Library's search finds it: the work, which says nothing about the copy in hand."""
+        return self.source == "openlibrary" and self.source_id.endswith("W")
+
+    @property
     def summary(self) -> str:
         """One line that helps tell editions apart."""
-        keys = ("format", "edition", "publisher", "label", "country", "catalogue_number")
+        keys = ("format", "edition", "publisher", "language", "label", "country", "catalogue_number")
         return ", ".join(str(self.data[k]) for k in keys if self.data.get(k))

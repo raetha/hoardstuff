@@ -1,15 +1,33 @@
 {% extends "base.html" %}
 {% block title %}Add to {{ shelf.name }} · {% endblock %}
+{% block head %}<script src="{% static 'scan.js' %}" defer></script>
+{% endblock %}
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div style="flex:1">
     <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
     <h1>Add {{ shelf.type.one }}</h1>
     <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">
-      <label class="hide" for="scan">Barcode{% if shelf.type.lookup == "books" %}, ISBN{% endif %}{% if shelf.type.lookup != "barcode" %} or title{% endif %}</label>
-      <input id="scan" name="q" value="{{ query }}" placeholder="Scan or type a barcode{% if shelf.type.lookup == 'books' %}, ISBN{% endif %}{% if shelf.type.lookup != 'barcode' %} or title{% endif %}" autocomplete="off" autofocus>
+      <label class="hide" for="scan">Barcode{% if shelf.type.lookup == "books" %} or ISBN{% endif %}{% if asks %}, title or name{% endif %}</label>
+      <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if asks %}Barcode, title or name{% else %}Barcode{% endif %}" autocomplete="off" autofocus>
       <button class="btn go">Look it up</button>
+      <button class="btn" type="button" id="open-camera" hidden>Scan with the camera</button>
     </form>
+    <input class="hide" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo of a barcode">
+    <p id="camera-note" role="status" hidden></p>
+    <div id="camera" class="camera" data-reader="{% static 'vendor/zxing-wasm/reader.js' %}" data-wasm="{% static 'vendor/zxing-wasm/reader.wasm' %}" hidden>
+      <div class="view"><video playsinline muted></video></div>
+      <p role="status"></p>
+      <div class="row"><button class="btn" type="button" data-close>Close the camera</button><button class="btn" type="button" data-light aria-pressed="false" hidden>Light</button></div>
+    </div>
+    {% if asks %}<details class="narrow-by"{% if narrowed and not result.of %} open{% endif %}>
+      <summary>Search by {% for name, label, value in asks %}{% if not forloop.first %}{% if forloop.last %} or {% else %}, {% endif %}{% endif %}{{ label|lower }}{% endfor %}</summary>
+      <form action="{% url 'item_find' shelf.pk %}#results" data-once>
+        {% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}
+        {% for name, label, value in asks %}<div><label for="by-{{ name }}">{{ label }}</label><input id="by-{{ name }}" name="{{ name }}" value="{% if not result.of %}{{ value }}{% endif %}" autocomplete="off"{% if name == "year" %} inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"{% endif %}></div>{% endfor %}
+        <button class="btn">Search</button>
+      </form>
+    </details>{% endif %}
     {% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>
       {% if owners %}<label for="whose">These belong to</label>
       <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select>{% endif %}

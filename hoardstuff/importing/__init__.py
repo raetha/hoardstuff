@@ -30,6 +30,8 @@ def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Re
         except Exception as exc:
             log.exception("the plugin %s failed on a file", plugin.key)
             raise BadFile(f"The {plugin.name} plugin couldn't read this file.") from exc
+    if file.is_zip:
+        raise BadFile("None of this server's plugins can read this kind of file.")
     if file.root:
         raise BadFile("None of this server's plugins can read this kind of XML file.")
     return read_spreadsheet(file.table, kind, columns)
