@@ -4,9 +4,8 @@ import re
 
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
-
-from .files import BadFile, Table, amount, day, day_form, plain, rating, whole, year
-from .record import Record, Result
+from hoardstuff.plugins import BadFile, Record, Result, amount, day, plain, rating, whole, year
+from hoardstuff.plugins.files import Table, day_form
 
 # What a Record keeps outside data, with other names for it. Earlier names are preferred.
 NAMES = {

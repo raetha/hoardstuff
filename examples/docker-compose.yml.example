@@ -18,6 +18,8 @@ services:
       - "${PORT:-8000}:8000"
     volumes:
       - "${VOL_DATA:-./data}:/data"
+      # Plugins from others, for more services. They can do anything HoardStuff can: only add ones you trust.
+      # - "./plugins:/plugins:ro"
     environment:
       TZ: "${TZ:-UTC}"
       PUID: "${PUID:-1000}"
