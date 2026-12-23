@@ -131,6 +131,19 @@ def find(user, shelf, shelves, candidates, whose) -> None:
         found.others = [item for item in same if item not in own][:3]
 
 
+def find_anywhere(user, shelves, candidates) -> None:
+    """Marks the lookup results that someone has in any of these collections, as `others`."""
+    shelves = {shelf.pk: shelf for shelf in shelves}
+    asked = Q(pk=None)
+    for found in candidates:
+        asked |= _found_as(found)
+    known = list(Item.objects.filter(asked, collection__in=list(shelves)).select_related("owner").order_by("pk"))
+    for item in known:
+        item.collection = shelves[item.collection_id]
+    for found in candidates:
+        found.others = [item for item in known if _is(item, found) and item.belongs_to in (user, None)][:3]
+
+
 def _found_as(found) -> Q:
     asked = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
     if found.platforms:
