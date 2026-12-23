@@ -26,6 +26,7 @@ LEFT_OUT = {
     "series_key": "worked out from the series",
     "series_place": "worked out from the number in the series",
     "search_text": "worked out from the rest",
+    "work_key": "worked out from the title and maker, or what same_as says",
 }
 ELSEWHERE = {
     "data": "details", "source_id": "source", "source_url": "source", "checked_at": "source",
@@ -52,6 +53,7 @@ def full(shelf, book, people):
     book.source, book.source_id, book.source_url = "openlibrary", "OL1M", "https://openlibrary.org/books/OL1M"
     book.checked_at = datetime(2026, 1, 2, tzinfo=datetime.now().astimezone().tzinfo)
     book.synced, book.edited = {"title": "The hobbit"}, ["title"]
+    book.same_as = "thehobbit|jrrtolkien"
     book.save()
     with details.changing(book, by=people["robin"]):
         book.year = 1938
@@ -104,7 +106,8 @@ def test_yaml_says_the_same(full, shelf, people, get):
 
 def test_a_spreadsheet_has_a_column_for_every_field(full, shelf, people, get):
     [row] = rows(get(people["robin"], shelf, kind="csv").content)
-    assert {field.label for field in details.fields_of(shelf)} <= set(row)
+    fields = details.fields_of(shelf)
+    assert {f"{field.label} ({field.unit})" if field.unit else field.label for field in fields} <= set(row)
     assert row["Lent to"] == "Sam" and row["Subjects"] == "Dragons, Hobbits"
     # Robin's own field has the same name as one of ours, and both are there.
     assert row["Notes"] == "First line\nSecond, line" and row["Notes (2)"] == "Mine"
@@ -189,6 +192,7 @@ def test_history_and_sharing_are_not_for_viewers(full, shelf, people, get):
     shelf.memberships.create(user=people["sam"], role="viewer")
     [found] = json.loads(get(people["sam"], shelf).content)["collections"]
     assert "shared" not in found and "history" not in found["items"][0]
+    assert "same_as" not in found["items"][0]
     assert set(found["items"][0]["source"]) == {"key", "name", "id", "url"}
     mine = get(people["robin"], shelf).content
     assert json.loads(mine)["collections"][0]["shared"] == [{"with": "Sam", "kind": "person", "role": "viewer"}]
