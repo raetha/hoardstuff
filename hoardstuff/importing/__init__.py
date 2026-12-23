@@ -1,15 +1,16 @@
-"""Reading the lists other trackers let people take out.
+"""Bringing in a list from another tracker.
 
 `read` turns an uploaded file into `Record`s and touches neither the database nor the network, so what a
-file holds can be shown before anything is saved. To add a tracker: a reader in `trackers.py`, and its
-place in `READERS`."""
+file holds can be shown before anything is saved. The trackers themselves are plugins."""
 
-from .files import BadFile, open_table
-from .record import Read, Record, Result, Status
+import logging
+
+from hoardstuff.plugins import BadFile, File, Result
+from hoardstuff.plugins.loading import loaded
+
 from .spreadsheet import read_spreadsheet
-from .trackers import READERS, read_dvd_profiler
 
-__all__ = ["BadFile", "Read", "Record", "Result", "Status", "read"]
+log = logging.getLogger(__name__)
 
 
 def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Result:
@@ -17,11 +18,18 @@ def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Re
 
     *kind* is the `lookup` of the collection's type. It only matters for a spreadsheet from a tracker we
     don't know. *columns* says what its columns mean ({heading: target}), instead of guessing."""
-    if content.lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<") or content[:4] in (b"\xff\xfe<\0", b"\xfe\xff\0<"):
-        return read_dvd_profiler(content)
-    table = open_table(content)
-    if columns is None:
-        for reader in READERS:
-            if reader.needs <= set(table.headings):
-                return reader.read(table)
-    return read_spreadsheet(table, kind, columns)
+    file = File(content)
+    for plugin in loaded().plugins.values() if columns is None else ():
+        if not plugin.reads_files:
+            continue
+        try:
+            if plugin.recognises(file):
+                return plugin.read_file(file)
+        except BadFile:
+            raise
+        except Exception as exc:
+            log.exception("the plugin %s failed on a file", plugin.key)
+            raise BadFile(f"The {plugin.name} plugin couldn't read this file.") from exc
+    if file.root:
+        raise BadFile("None of this server's plugins can read this kind of XML file.")
+    return read_spreadsheet(file.table, kind, columns)

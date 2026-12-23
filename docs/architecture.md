@@ -67,9 +67,14 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 `static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
 
-## Lists from other trackers
+## Other services
 
-`importing.read(content, kind)` turns an uploaded file into records without touching the database or the network, so people can see what is in it and pick which shelves or folders to bring in. A file is recognised by its headings, not its name. A record keeps facts about the thing apart from what one person made of it: reading status, dates, rating and review. `docs/integrations.md` says what each service allows.
+Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a class that says what it can do, which is reading a file, or fetching from and writing to someone's account. Ours and other people's are the same kind of class. [plugins.md](plugins.md) is the guide, and [integrations.md](integrations.md) lists what each service allows.
+
+- Plugins only turn what a service has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
+- A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
+- Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
+- A plugin that doesn't load is left out, and the rest still work.
 
 ## Look
 
