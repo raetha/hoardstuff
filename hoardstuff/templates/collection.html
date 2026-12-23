@@ -39,10 +39,9 @@
 {% if not page.object_list %}
 <div class="wrap">{% if total %}<h2>Nothing matches</h2><p><a href="?">Show everything</a></p>{% else %}<h2>An empty shelf. That won't last.</h2>{% if shelf.role and shelf.role != "viewer" %}<p>Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{% url 'import' shelf.pk %}">Bring it in</a>.</p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
-{% regroup page.object_list by series_key as sets %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
-  <div class="plate"><h2><a href="?series={{ set.grouper|urlencode:"" }}&amp;view=covers">{{ set.list.0.series }}</a></h2><p>{{ set.list|length }} {{ shelf.type.noun }}{{ set.list|length|pluralize }}</p></div>
-  <div class="books">{% for item in set.list %}{% include "_spine.html" %}{% endfor %}</div>
+  <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ set.items|length }} {{ shelf.type.noun }}{{ set.items|length|pluralize }}{% endif %}</p></div>
+  <div class="books">{% include "_in_series.html" with row=set.row key=set.key %}</div>
 </section>{% endfor %}
 {% include "_pages.html" %}
 {% elif view == "editions" %}

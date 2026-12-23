@@ -22,7 +22,7 @@ Known work for later, most useful first within each group.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
-- What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
+- What is missing from more kinds of series: BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
 
 ## For a public site

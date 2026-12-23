@@ -36,6 +36,18 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares the things that the words in the search box found, before other filters narrow them. Statistics leave it out, since they may count fewer things than that.
 
+## What is missing from a series
+
+`inventory/series.py` lays what someone has beside what a source lists. The list is kept (`Series`), and which things are had is worked out when a page asks, among the things that person may see.
+
+- **Each collection keeps its own lists.** One for the whole server would save some requests, but two series can have one name, keys belong to people, and what someone leaves out is up to them.
+- `lookup.whole_series` asks the plugins in order of their rank. A list counts only if at least one of the person's things is in it. That is what keeps out another series of the same name.
+- `WholeSeries.matches` goes by the source's own number, then the title, and then the number in the series, for translations. A title is enough when the thing says it is in the series. Otherwise the maker has to agree, or for a film the year, because many titles are used twice.
+- Where most things in a list have a number, the ones without are companions and maps. They are shown, but not counted.
+- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make.
+- What someone has in another collection of their own counts as had. A friend's copy doesn't, but is named. For someone who only looks at a collection, only what is in it counts.
+- A filter or search in the Series view hides the gaps, since what it hides isn't missing. The public page never has them.
+
 ## Which database
 
 SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already runs it. Looked at again in December 2026, open to anything, including document stores. Measured in one household with 10,000 things, on a server that held 310,000 for 3,000 people. The times are for the queries alone, in milliseconds.

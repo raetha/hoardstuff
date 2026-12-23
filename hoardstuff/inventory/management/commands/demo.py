@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
@@ -52,6 +53,15 @@ The Hobbit|J. R. R. Tolkien|1937|310|Hardcover|
 The Hobbit|J. R. R. Tolkien|2012|300|Ebook|
 The Hobbit|J.R.R. Tolkien|2020||Audiobook|
 """
+# What sources list in some of those series: name | things, each with its year
+SERIES = """
+Dune|Dune, 1965; Dune Messiah, 1969; Children of Dune, 1976; God Emperor of Dune, 1981; Heretics of Dune, 1984; Chapterhouse: Dune, 1985
+Earthsea|A Wizard of Earthsea, 1968; The Tombs of Atuan, 1971; The Farthest Shore, 1972; Tehanu, 1990; Tales from Earthsea, 2001; The Other Wind, 2001
+Sprawl|Neuromancer, 1984; Count Zero, 1986; Mona Lisa Overdrive, 1988
+The Broken Earth|The Fifth Season, 2015; The Obelisk Gate, 2016; The Stone Sky, 2017
+Hyperion Cantos|Hyperion, 1989; The Fall of Hyperion, 1990; Endymion, 1996; The Rise of Endymion, 1997
+Ghostbusters|Ghostbusters, 1984; Ghostbusters II, 1989; Ghostbusters: Afterlife, 2021; Ghostbusters: Frozen Empire, 2024
+"""  # noqa: E501
 COOKBOOKS = """
 Salt Fat Acid Heat|Samin Nosrat|2017|462|Hardcover|
 The Food Lab|J. Kenji López-Alt|2015|958|Hardcover|
@@ -244,6 +254,7 @@ class Command(BaseCommand):
                 played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
                 format=fmt, complete=complete, genre=genre, series=series,
             )  # fmt: skip
+        self._know_series(books, films)
         for shared in (films, music, games, played):
             shared.memberships.create(group=family, role="member")
             shared.joint = True
@@ -283,6 +294,20 @@ class Command(BaseCommand):
         catan = Item.objects.get(title="Catan")
         BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _know_series(self, *shelves):
+        for name, things in rows(SERIES):
+            members = [thing.strip().rsplit(", ", 1) for thing in things.split(";")]
+            for shelf in shelves:
+                if made := shelf.items.filter(series=name).first():
+                    listed = [
+                        {"title": title, "number": str(number), "date": year, "maker": made.maker}
+                        for number, (title, year) in enumerate(members, 1)
+                    ]
+                    shelf.series.create(
+                        series_key=made.series_key, name=name, source="wikidata", members=listed,
+                        checked_at=timezone.now(),
+                    )  # fmt: skip
 
     def _list(self, person, name, titles):
         made = Lists(person).named(name)

@@ -23,6 +23,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Answers from lookup sources | To not ask twice | A day |
+| What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 
 The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
 
@@ -38,9 +39,9 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
 
-**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. For a series, its name goes there too, with the titles, makers and numbers of a few things you have of it, to see what else is in it. This happens when you search, when you bring in a list, when something you add is in a series, and now and then to see whether anything has changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
-Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
 **Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
 

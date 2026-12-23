@@ -21,7 +21,7 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import Words, again, asked_again, editions, find  # noqa: E402
+from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
@@ -97,6 +97,36 @@ def problem(ask, words, title, details, cover) -> str:
     return ""
 
 
+# The name of a series, one thing in it, the kind, how many things it has at least, and one of them
+SERIES = [
+    ("Discworld", Candidate("Small Gods", "", maker="Terry Pratchett"), "books", 30, "mort"),
+    ("Earthsea", Candidate("A Wizard of Earthsea", "", maker="Ursula K. Le Guin"), "books", 4, "tehanu"),
+    ("Dune", Candidate("Dune Messiah", "", maker="Frank Herbert"), "books", 5, "children of dune"),
+    ("Ghostbusters", Candidate("Ghostbusters", "", maker="Ivan Reitman", year=1984), "screen", 3, "ghostbusters ii"),
+    ("Portal", Candidate("Portal 2", "", maker="Valve", year=2011), "videogames", 2, "portal"),
+]
+
+
+def check_series() -> int:
+    """How many of the series aren't listed as they should be."""
+    failed = 0
+    for name, thing, kind, least, one in SERIES:
+        try:
+            whole = whole_series(name, [thing], kind)
+        except SourceError as error:
+            print(f"::warning title=Series::{name}: {error}")
+            continue
+        members = whole.members if whole else []
+        print(f"Series {name}, {len(members)} from {whole and whole.source}:")
+        for member in members[:60]:
+            print(f"  {member.number or '-'} {member.title} ({member.date}) {member.maker}{' *' * member.beside}")
+        counted = [member.title.lower() for member in members if not member.beside]
+        if len(counted) < least or one not in counted:
+            failed += 1
+            print(f"::error title=Series::{name} has {len(counted)} counted things, or lacks {one!r}")
+    return failed
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
@@ -131,6 +161,7 @@ def main() -> None:
     copies = editions(work, Words(publisher="Houghton"))
     print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
     failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
+    failed += check_series()
     sys.exit(1 if failed else 0)
 
 

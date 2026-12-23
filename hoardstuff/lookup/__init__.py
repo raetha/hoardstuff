@@ -12,11 +12,13 @@ from hoardstuff.inventory import identifiers
 from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
+from .series import Member, WholeSeries, numbers_between
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Result", "SourceError", "Words", "again", "asked_again", "editions", "enrich",
-    "find", "ready", "source_name",
+    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "WholeSeries", "Words", "again",
+    "asked_again", "editions", "enrich", "find", "kinds_with_series",
+    "numbers_between", "ready", "source_name", "whole_series",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -240,3 +242,39 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     except Exception as exc:
         log.exception("%s failed", plugin.name)
         raise SourceError(f"{plugin.name} sent something that can't be read.") from exc
+
+
+def _listing_series(kind: str = "") -> list:
+    """The plugins that can say what is in a series, the one that knows most first."""
+    can = [p for p in _plugins().values() if p.can("whole_series") and p.ready()]
+    return sorted((p for p in can if not kind or kind in (p.series_kinds or p.kinds)), key=lambda p: p.rank)
+
+
+def kinds_with_series() -> set[str]:
+    """The kinds of collection for which a source can say what is in a series."""
+    return {kind for plugin in _listing_series() for kind in plugin.series_kinds or plugin.kinds}
+
+
+def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+    """Everything in a series that someone has these things of. None when no source lists it.
+
+    A list with none of their things in it is about another series of that name, so it doesn't count. Raises
+    SourceError when a source that may know it couldn't answer."""
+    trouble = None
+    for plugin in _listing_series(kind):
+        try:
+            whole = plugin.whole_series(name, things, kind)
+        except SourceError as exc:
+            trouble = trouble or exc
+            continue
+        except Exception:
+            log.exception("%s failed", plugin.name)
+            trouble = trouble or SourceError(f"{plugin.name} sent something that can't be read.")
+            continue
+        if whole and whole.members:
+            whole.source = plugin.key
+            if whole.tidy().matches(things):
+                return whole
+    if trouble:
+        raise trouble
+    return None

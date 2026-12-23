@@ -59,8 +59,8 @@
 </div>
 {% if series %}
 <section class="bay wall" style="{{ wall_style }}">
-  <div class="plate"><h2><a href="{% url 'collection' shelf.pk %}?series={{ item.series_key|urlencode:"" }}">{{ item.series }}</a></h2><p>{{ series|length }} in this series</p></div>
-  <div class="books">{% for item in series %}{% include "_spine.html" %}{% endfor %}</div>
+  <div class="plate"><h2><a href="{% url 'series' shelf.pk %}?series={{ layout.key|urlencode:"" }}">{{ item.series }}</a></h2><p>{% if layout.total %}{% include "_had.html" %}{% else %}{{ series|length }} in this series{% endif %}</p></div>
+  <div class="books">{% include "_in_series.html" with row=series key=layout.key %}</div>
 </section>
 {% endif %}
 {% if others %}

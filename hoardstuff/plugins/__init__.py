@@ -8,6 +8,7 @@ from hoardstuff.inventory.identifiers import parse as identifier
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.http import SourceError, ask_once, fetch
 from hoardstuff.lookup.platforms import ours as platform_name
+from hoardstuff.lookup.series import Member, WholeSeries, plain_name
 from hoardstuff.lookup.words import Words
 from hoardstuff.lookup.words import plain as terms
 
@@ -20,9 +21,10 @@ from .signin import DeviceSignIn
 from .web import Busy, ServiceError, SignInNeeded, ask
 
 __all__ = [
-    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey", "PAGE",
-    "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status", "Words",
+    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey",
+    "Member", "PAGE", "Plugin", "Read", "Record", "Result", "ServiceError", "SignInNeeded", "SourceError", "Status",
+    "WholeSeries", "Words",
     "amount", "ask", "ask_once", "book_format", "day", "fetch", "filled", "identifier", "is_isbn", "joined",
-    "language", "listed", "on_platform", "on_platforms", "plain", "platform_name", "rating", "read_json",
+    "language", "listed", "on_platform", "on_platforms", "plain", "plain_name", "platform_name", "rating", "read_json",
     "read_rows", "several", "terms", "whole", "year",
 ]  # fmt: skip

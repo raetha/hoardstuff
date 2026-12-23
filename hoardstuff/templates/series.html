@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ layout.name }} · {% endblock %}
+{% block main %}
+<div class="wall top" style="{{ wall_style }}">
+  <div>
+    <p><a href="{% url 'collection' shelf.pk %}?view=series">{{ shelf.name }}</a></p>
+    <h1>{{ layout.name }}</h1>
+    <p>{% if layout.total %}{% include "_had.html" %}{% else %}{{ row|length }} {{ shelf.type.noun }}{{ row|length|pluralize }}{% endif %}</p>
+  </div>
+  <div class="row"><a class="btn" href="{% url 'collection' shelf.pk %}?series={{ layout.key|urlencode:"" }}&amp;view=covers">Show the covers</a></div>
+</div>
+<div class="floor" style="{{ wall_style }}"><div class="shelf">{% include "_in_series.html" with key=layout.key %}</div></div>
+<div class="wrap">
+  {% if said.off %}<p>What is missing isn't shown for this series.</p>
+  {% elif layout.listed %}<p>From the list at {% if said.source_url %}<a href="{{ said.source_url }}" rel="noreferrer">{{ source_name }}</a>{% else %}{{ source_name }}{% endif %}, as it was on {{ said.checked_at|date:"j F Y" }}.</p>
+  {% else %}<p>{% if said.checked_at %}No source lists this series. {% elif can_ask %}This series hasn't been looked up yet. {% endif %}{% if layout.total %}What is missing here goes by the numbers.{% elif can_add %}Give things their number in the series under Edit, and what is missing between them shows here.{% endif %}</p>{% endif %}
+  {% if can_add %}<form class="row" method="post" action="{% url 'series_change' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}">{% if said.off %}<button class="btn" name="on" value="1">Show what is missing</button>{% else %}{% if can_ask %}<button class="btn" name="look" value="1">{% if said.checked_at %}Look again{% else %}Look it up{% endif %}</button>{% endif %}{% if layout.total %}<button class="btn" name="off" value="1">Don't show what is missing</button>{% endif %}{% endif %}</form>{% endif %}
+  {% for heading, state, spots in groups %}
+  <section class="part" id="{{ state }}">
+    <h2>{{ heading }}</h2>
+    {% if state == "beside" %}<p class="soft">These have no number in the series, so they aren't counted.</p>{% endif %}
+    <ul class="found">{% for spot in spots %}<li>
+      {% if spot.member.cover_url %}<span class="cover" style="{{ spot.look.style }}"><img src="{{ spot.member.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>{% else %}<span class="cover drawn {{ shelf.type.shape }} art-{{ spot.look.art }}" style="{{ spot.look.style }}" aria-hidden="true"><span class="txt">{{ spot.title }}</span></span>{% endif %}
+      <div>
+        <h3>{{ spot.title }}</h3>
+        <p>{{ spot.member.maker }}{% if spot.member.maker and spot.member.year %}, {% endif %}{{ spot.member.year|default:"" }}</p>
+        {% if layout.listed %}<p class="soft">{% if spot.member.number %}Number {{ spot.member.number }}. {% endif %}{% if spot.member.source_url %}<a href="{{ spot.member.source_url }}" rel="noreferrer" aria-label="{{ spot.title }} at {{ source_name }}">See it at {{ source_name }}</a>{% endif %}</p>{% endif %}
+        {% for other in spot.others %}<p class="also"><a href="{{ other.href }}">{% if other.belongs_to == user %}You have it{% elif other.belongs_to %}{{ other.belongs_to }} has it{% else %}It's{% endif %} in {{ other.collection }}</a></p>{% endfor %}
+      </div>
+      {% if can_add %}<div class="row">
+        {% if state == "left" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="count" value="{{ spot.member.key }}" aria-label="Count it again: {{ spot.title }}">Count it again</button></form>
+        {% else %}{% if state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="Leave it out: {{ spot.title }}">Leave it out</button></form>{% endif %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" aria-label="Add it: {{ spot.title }}">Add it</a>{% endif %}
+      </div>{% endif %}
+    </li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+  {% if elsewhere %}<section class="part"><h2>In your other collections</h2>
+    <ul class="plain">{% for spot in elsewhere %}{% for other in spot.others %}<li><a href="{{ other.href }}">{{ other.title }}</a> in {{ other.collection }}</li>{% endfor %}{% endfor %}</ul></section>{% endif %}
+</div>
+{% endblock %}

@@ -10,6 +10,7 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
+from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
@@ -24,6 +25,8 @@ urlpatterns = [
     path("statistics/", finding.statistics_page, name="statistics"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
     path("collections/<int:pk>/", inventory.collection, name="collection"),
+    path("collections/<int:pk>/series/", series.series_page, name="series"),
+    path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),

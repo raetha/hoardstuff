@@ -37,6 +37,8 @@ def _pages(shelf, book):
         (reverse("item_history", args=i), "get", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
+        (reverse("series", args=c), "missing", "viewer"),
+        (reverse("series_change", args=c), "post", "member"),
         (reverse("sync", args=c), "get", "member"),
         (reverse("sync_change", args=[shelf.pk, "hardcover"]), "post", "member"),
         (reverse("collection_settings", args=c), "get", "owner"),

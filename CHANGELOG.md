@@ -24,6 +24,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **See what syncs:** a collection that you sync shows the service's icon, with a mark when the service wants you to sign in again. One collection can sync with several services, and your other collections are left alone.
 - **Privacy:** no trackers, and nothing is sent to HoardStuff's makers. A page in the guide lists what is kept and what goes to which service, and the footer links to it.
 - **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder: to look things up, to read a list or to link an account.
+- **What is missing from a series:** the Series view leaves a gap on the shelf for each book, film or game you don't have yet, and says how many there are. Each series has a page that lists them, where you can add one or leave out what you aren't after. The lists come from TMDB, IGDB and Wikidata. For a series that none of them has, the numbers of your own things show the gaps.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
 - **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.
