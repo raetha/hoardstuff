@@ -7,7 +7,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
 
-from . import covers, details
+from . import copies, covers, details
 from .forms import PictureForm
 from .refresh import refresh
 from .views import _open_item, _open_to_change
@@ -112,6 +112,28 @@ def item_same(request, pk):
         messages.success(request, f"Now an edition of {same.title}.")
     thing.save()
     return redirect("item", pk)
+
+
+@require_POST
+def item_one_more(request, pk):
+    """Counts one more copy that is just like this one."""
+    thing = _open_to_change(request.user, pk)
+    copies.count_one_more(thing)
+    if request.headers.get("X-Fragment"):
+        return render(request, "_added.html", {"item": thing, "counted": True})
+    messages.success(request, f"That makes {thing.copies} copies of {thing.title}.")
+    return redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
+
+
+@require_POST
+def item_apart(request, pk):
+    """Takes one out of several copies, to say how that one differs."""
+    apart = copies.set_apart(_open_to_change(request.user, pk), by=request.user)
+    if apart is None:
+        messages.error(request, "There is only one copy.")
+        return redirect("item", pk)
+    messages.success(request, "This copy stands on its own now. Say how it differs from the rest.")
+    return redirect("item_edit", apart.pk)
 
 
 @require_POST

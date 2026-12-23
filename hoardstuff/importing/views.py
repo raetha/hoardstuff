@@ -13,7 +13,7 @@ from hoardstuff.plugins.loading import loaded
 
 from . import NoTitle, read
 from .models import Unfilled, Upload
-from .saving import Known, bring_in
+from .saving import Known, bring_in, whose_in
 from .spreadsheet import targets
 
 MOST_FILES = 100  # what Django takes in one form
@@ -134,7 +134,7 @@ def check(request, pk, upload):
         raise Http404 from exc
     if "save" in request.POST and found.records:
         return _save(request, shelf, waiting, found)
-    lists, already = _lists(found), Known(shelf)
+    lists, already = _lists(found), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
     owners = _owners(shelf, request.user)
     rows = [{"record": record, "here": already.take(source, record)} for source, record in found.records]
     context = {

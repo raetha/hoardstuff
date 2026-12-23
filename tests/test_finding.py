@@ -212,12 +212,12 @@ def test_more_things_take_no_more_queries(ask, shelf, book, page):
     assert queries() <= one + 1  # the page's own things, once there are any
 
 
-def test_things_are_counted_as_they_are_sorted(shelf, book):
+def test_things_are_counted_as_they_are_sorted(people, shelf, book):
     for title, maker in (("A", "J.R.R. Tolkien"), ("B", "J.R.R. Tolkien, J. R. R. Tolkien"), ("C", "Ann Lee")):
         Item.objects.create(
             collection=shelf, title=title, maker=maker, year=1950, data={"subjects": ["Elves", "elves"]}
         )
-    items = list(shelf.items.select_related("collection__type"))
+    items = facets.things(shelf.items.all(), {shelf.pk: shelf}, people["robin"])
     for facet in facets.facets_of([shelf]):
         sorted_out = [(pile.key, pile.name, pile.total) for pile in facets.piles(items, facet)]
         assert sorted_out == [tuple(pile) for pile in facets.tally(items, facet)], facet.key

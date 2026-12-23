@@ -17,14 +17,15 @@ from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 
-from . import details, private
+from . import copies, details, private
 from .models import Item, _plain
 
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
 COLUMNS = (
     "collection_id", "title", "maker", "year", "series", "series_key", "data", "owner", "place_id", "condition",
-    "copies", "signed", "work_key", "acquired_on", "store", "price", "sort_title", "added_at",
+    "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
+    "sort_title", "added_at",
 )  # fmt: skip
 
 
@@ -40,6 +41,7 @@ class Facet:
     label: str
     read: Callable[[Item], list[tuple[str, str]]]  # the piles a thing goes in, as (key, name)
     ordered: str = ""  # "up" or "down" when the piles have an order of their own, or else the largest comes first
+    some: bool = False  # it marks only some things, so one pile that isn't all of them already splits them
     chosen: bool = False  # the values come from a list, so each one counts, also when it holds only one thing
 
 
@@ -98,6 +100,11 @@ def _players(item):
     except KeyError, TypeError, ValueError:
         return []
     return [(str(n), str(n)) for n in range(max(least, 1), min(most, 12) + 1)]
+
+
+def _again(item):
+    """Whether there are more copies: see copies.mark()."""
+    return [("own", "By the same owner")] * item.again + [("others", "By someone else too")] * item.elsewhere
 
 
 def _data_reader(key: str, having: set[int]):
@@ -169,7 +176,8 @@ def facets_of(shelves, places=()) -> list[Facet]:
             "condition", "Condition", lambda i: [(i.condition, i.get_condition_display())] if i.condition else [],
             chosen=True,
         ),
-        Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True),
+        Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
+        Facet("again", "Had more than once", _again, chosen=True, some=True),
     ]  # fmt: skip
 
 
@@ -197,6 +205,7 @@ def things(items, shelves: dict, user) -> list[Item]:
         item.collection = shelves[item.collection_id]
         item.owner = owners.get(item.owner_id)
     private.withhold(user, *found)
+    copies.mark(found)
     return found
 
 
@@ -320,7 +329,8 @@ class Narrowed:
         shown = []
         for facet in self.facets:
             found, picked = tally([*self.items, *self._pool[facet.key]], facet), self.picked[facet.key]
-            if picked or telling(facet, found):
+            splits = facet.some and len(found) == 1 and found[0].total < len(self.items)
+            if picked or splits or telling(facet, found):
                 shown.append((facet, [Choice(p.name, p.total, p.key in picked, p.key, facet, self) for p in found]))
         return shown
 
