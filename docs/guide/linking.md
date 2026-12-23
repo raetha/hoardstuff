@@ -1,10 +1,11 @@
 # Linking accounts
 
-Do you also keep your books at another service? Link your account there, and how far you are, the dates you read something and your ratings stay the same on both sides. Open **Your account**, then **Linked accounts**.
+Do you also keep track of your books or films at another service? Link your account there, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open **Your account**, then **Linked accounts**.
 
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
+| [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
@@ -13,6 +14,8 @@ Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one.
 2. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing.
 3. Choose **Save and start**. HoardStuff syncs within a minute or two, and every hour from then on.
+
+Simkl has nothing to choose: it starts as soon as you confirm it, and a film you watched but don't have is never added.
 
 ## What happens
 

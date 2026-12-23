@@ -99,7 +99,11 @@ def _keep(request, plugin: Plugin, *, secret: str = "", tokens=None) -> None:
         link.collection = places_for(request.user, plugin).first()
         if plugin.sends == "owned" or not plugin.knows_owned:
             link.add = Link.Add.NONE
-        messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+        if LinkForm(instance=link, plugin=plugin).fields:
+            messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+        else:  # nothing to ask
+            link.next_at = timezone.now()
+            messages.success(request, f"{plugin.name} is linked. The first sync starts within a minute or two.")
     else:
         link.next_at = timezone.now()
         messages.success(request, f"{plugin.name} is linked again.")
