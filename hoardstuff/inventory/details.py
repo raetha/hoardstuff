@@ -124,7 +124,7 @@ def tidy(field: Field, value):
         case "number":
             try:
                 number = float(value)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return None
             return int(number) if number.is_integer() else number
         case "choice":
