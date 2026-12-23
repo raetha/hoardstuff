@@ -61,7 +61,7 @@ QUESTIONS = [
     (Scryfall.search, [Words("lightning bolt")], "lightning bolt", ["kind", "rules"], True),
     (Scryfall.search, [Words(publisher="alpha", number="161")], "", ["rarity", "artist", "series", "year"], True),
     (TcgDex.search, [Words("Charizard 4/102")], "charizard", ["rarity", "artist", "series", "year"], True),
-    (TcgDex.search, [Words(publisher="jungle", number="11")], "snorlax", ["rarity", "finish"], True),
+    (TcgDex.search, [Words(publisher="jungle", number="11")], "snorlax", ["rarity", "artist"], True),
     (YgoProDeck.search, [Words("dark magician")], "dark magician", ["kind", "rules"], True),
     (YgoProDeck.search, [Words("LOB-005")], "dark magician", ["rarity", "series", "year"], True),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
@@ -146,9 +146,14 @@ def main() -> None:
     print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)
     failed += len({c.maker for c in result.candidates}) < 3
     for source, name in ((Scryfall, "Lightning Bolt"), (YgoProDeck, "Dark Magician")):
-        prints = editions(source.search(Words(name))[0], Words())
+        first = source.search(Words(name))[0]
+        failed += first.title != name  # and not a card with a longer name
+        prints = editions(first, Words())
         print(f"Printings of {name}:", len(prints.candidates), prints.candidates[:2], prints.problems)
         failed += not any(c.series and c.series_number and c.year for c in prints.candidates)
+    first = TcgDex.search(Words("Charizard 4/102"))[0]
+    print("Charizard 4/102 is from", first.series)
+    failed += first.series != "Base Set"
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))

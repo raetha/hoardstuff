@@ -241,6 +241,26 @@ def test_a_magic_set_and_number_lead_to_the_printing(cards):
     assert "set%3Alea" in asked and "number%3A%22161%22" in asked and "m10" not in asked
 
 
+def test_the_magic_card_itself_comes_before_longer_names(cards):
+    longer = BOLT | {"id": "aaaa-9", "oracle_id": "orac-9", "name": "Emeritus of Conflict // Lightning Bolt"}
+    cards.answers["unique=cards"] = {"data": [longer, BOLT], "has_more": False}
+    found = lookup.find("cards", Words("lightning bolt", maker="magic")).candidates
+    assert [one.title for one in found] == ["Lightning Bolt", longer["name"]]
+
+
+@pytest.mark.parametrize("asked", ["Charizard 4/102", Words("Charizard", number="4/102", maker="pokemon")])
+def test_the_size_of_a_pokemon_set_tells_two_printings_apart(cards, asked):
+    cards.answers["tcgdex.net/v2/en/sets"] = [
+        {"id": "base4", "name": "Base Set 2", "cardCount": {"total": 130, "official": 130}},
+        {"id": "base1", "name": "Base Set", "cardCount": {"total": 102, "official": 102}},
+    ]
+    cards.answers["tcgdex.net/v2/en/cards?"] = [
+        {"id": "base4-4", "localId": "4", "name": "Charizard"}, {"id": "base1-4", "localId": "4", "name": "Charizard"},
+    ]  # fmt: skip
+    found = [one for one in lookup.find("cards", asked).candidates if one.maker == "Pokémon"]
+    assert [one.series for one in found] == ["Base Set", "Base Set 2"]
+
+
 @pytest.mark.parametrize("asked", ["Charizard 4/102", Words(publisher="base set", number="004", maker="pokemon")])
 def test_a_pokemon_card(cards, asked):
     found = [one for one in lookup.find("cards", asked).candidates if one.maker == "Pokémon"]

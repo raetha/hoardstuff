@@ -34,7 +34,7 @@ class Scryfall(Plugin):
         if not asked:
             return []
         printings = bool(number or words.publisher)
-        found = cls._cards(asked, "prints" if printings else "cards", (page - 1) * PAGE)
+        found = cls._cards(asked, "prints" if printings else "cards", (page - 1) * PAGE, name)
         return [cls._card(card, printing=printings) for card in found]
 
     @classmethod
@@ -45,13 +45,14 @@ class Scryfall(Plugin):
         return known or [s["code"] for s in sets if wanted in s["name"].casefold()][:20]
 
     @classmethod
-    def _cards(cls, asked: list[str], unique: str, start: int) -> list[dict]:
-        """One of our pages. Theirs hold more, and don't end where ours do."""
+    def _cards(cls, asked: list[str], unique: str, start: int, name: str) -> list[dict]:
+        """One of our pages. Theirs hold more, and don't end where ours do. Cards called just *name* come first."""
         number, skip = divmod(start, ITS_PAGE)
         # Without the cards that only exist on a screen.
         params = {"q": " ".join([*asked, "game:paper"]), "unique": unique, "order": "name"}
         answer = cls._get("cards/search", **params, page=number + 1)
-        found = answer.get("data", [])[skip : skip + PAGE]
+        theirs = sorted(answer.get("data", []), key=lambda card: card["name"].casefold() != name.casefold())
+        found = theirs[skip : skip + PAGE]
         if len(found) < PAGE and answer.get("has_more"):
             more = cls._get("cards/search", **params, page=number + 2)
             found += more.get("data", [])[: PAGE - len(found)]

@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote
 
 from hoardstuff.plugins import PAGE, Candidate, Plugin, Words, card_words, fetch, joined, read_json, year
@@ -28,6 +29,16 @@ class TcgDex(Plugin):
         return {found["id"]: found["name"] for found in cls._get("sets", list) if found["id"] not in on_phones}
 
     @classmethod
+    def _of_size(cls, size: int) -> set[str]:
+        return {
+            found["id"] for found in cls._get("sets", list) if (found.get("cardCount") or {}).get("official") == size
+        }
+
+    @staticmethod
+    def _set_id(card: dict) -> str:
+        return card["id"].removesuffix(f"-{card.get('localId') or ''}")
+
+    @classmethod
     def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
         name, number = card_words(words)
         sets, wanted = cls._sets(), words.publisher.casefold().strip()
@@ -41,10 +52,13 @@ class TcgDex(Plugin):
             return []
         found = [
             card for card in found
-            if card["id"].removesuffix(f"-{card['localId']}") in within
+            if cls._set_id(card) in within
             and (not number or _plain(str(card["localId"])) == _plain(number))
         ]  # fmt: skip
-        found.sort(key=lambda card: card["name"].casefold() != name.casefold())
+        # The 102 in "4/102" is how many cards the set says it has, which tells sets apart.
+        size = re.search(r"\d/(\d+)", f"{words.title or words.text} {words.number}")
+        of_size = cls._of_size(int(size[1])) if size else set()
+        found.sort(key=lambda card: (card["name"].casefold() != name.casefold(), cls._set_id(card) not in of_size))
         return [cls._card(card, sets) for card in found[(page - 1) * PAGE : page * PAGE]]
 
     @classmethod
@@ -81,7 +95,7 @@ class TcgDex(Plugin):
     @classmethod
     def _card(cls, card: dict, sets: dict) -> Candidate:
         number, picture = str(card.get("localId") or ""), card.get("image") or ""
-        series = (card.get("set") or {}).get("name") or sets.get(card["id"].removesuffix(f"-{number}"), "")
+        series = (card.get("set") or {}).get("name") or sets.get(cls._set_id(card), "")
         return Candidate(
             title=card["name"],
             maker=cls.only,
