@@ -137,7 +137,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 `exporting/gather.py` puts what one person can see of some collections into one document, and `exporting/formats.py` writes it. JSON and YAML are that document. CSV and XLSX are a table made from it, so no format can show something that another holds back.
 
 - It goes through `details.fields_of`, so a new field is exported by itself. A new column on `Item` has to be exported or listed as left out: a test fails until it is.
-- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page.
+- Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page. What people make of a thing (`tracking.Personal`) is only ever that of whoever asks.
 - `format_version` in the file goes up when something in it changes its name or meaning.
 - Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
 - A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.

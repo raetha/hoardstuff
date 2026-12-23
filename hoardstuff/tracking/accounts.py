@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.models import ADDS, Collection
-from hoardstuff.plugins import Account, Plugin, ServiceError
+from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
 
@@ -137,8 +137,10 @@ def link_finish(request):
             return redirect("linked")
         del request.session[WAITING]
         _keep(request, plugin, tokens=tokens)
-    except ServiceError as exc:
+    except SignInNeeded as exc:
         request.session.pop(WAITING, None)
+        messages.error(request, str(exc))
+    except ServiceError as exc:  # the code may still be good, so it stays on the page
         messages.error(request, str(exc))
     return redirect("linked")
 
