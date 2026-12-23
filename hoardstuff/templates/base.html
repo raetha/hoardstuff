@@ -20,6 +20,7 @@
   </form>
   <nav aria-label="Main">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>
+    <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>Places</a>
     <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>Types</a>
     <a href="{% url 'groups' %}"{% if here == 'groups' or here == 'group' or here == 'people' %} aria-current="page"{% endif %}>People</a>
     {% if user.is_staff %}

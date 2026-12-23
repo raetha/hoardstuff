@@ -23,6 +23,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 - Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404. Changing an item goes through `_open_to_change`, and moving it asks `can_move`: the rules are in `docs/architecture.md`, "Who can do what".
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
+- Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
