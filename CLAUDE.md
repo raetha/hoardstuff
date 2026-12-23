@@ -41,6 +41,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 ## Hard-won facts
 
+- On MariaDB, Django empties a nullable key before it deletes what it points to. Rows that a check constraint forbids to be without a holder (`Place`, `Connection`) have to be deleted before their person or family.
 - PyMySQL stands in for mysqlclient (`settings.py`) and has to claim a version Django accepts. A Django update can raise the version it asks for.
 - `LoginView` puts its own `site_name` in the template context, so ours is `server_name`.
 - A Django template tag can't span lines: it is then shown as text, without an error.

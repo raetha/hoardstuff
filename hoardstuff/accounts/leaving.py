@@ -11,10 +11,11 @@ from django.db import transaction
 from django.db.models import Q
 from django.template.defaultfilters import pluralize
 
+from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, Collection, CollectionType, Membership, PersonalType
+from hoardstuff.inventory.models import ADDS, Collection, CollectionType, Membership, PersonalType, Place
 
 from .models import User
 
@@ -147,8 +148,10 @@ class LeaveForm(forms.Form):
         # A group of one goes with its only member, and the family's places and keys with it.
         for group in Group.objects.filter(people__user=self.person):
             if not group.people.exclude(user=self.person).exists():
+                _delete_held(family=group)
                 group.delete()
         _delete_types(self.person)
+        _delete_held(user=self.person)
         # The database takes everything else along: ways in, devices, places, keys, linked accounts, and what they
         # made of things. What they added to other people's things stays, without their name.
         User.objects.get(pk=self.person.pk).delete()
@@ -183,6 +186,13 @@ def _pass_on(shelf: Collection, to) -> None:
     shelf.memberships.filter(user=to).delete()
     Collection.objects.filter(pk=shelf.pk).update(owner=to)
     private.file_again(Collection.objects.filter(owner=to, type=shelf.type_id).select_related("type"))
+
+
+def _delete_held(**holder) -> None:
+    """Places and keys, which belong to a person or a family. On MariaDB, Django empties such a key before it deletes
+    the holder, and these may not be without one, so they go first."""
+    Place.objects.filter(**holder).delete()
+    Connection.objects.filter(**holder).delete()
 
 
 def _delete_types(person) -> None:

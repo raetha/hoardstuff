@@ -51,7 +51,8 @@ def test_everything_of_theirs_goes(client, people, shelf, book, django_capture_o
     picture = covers.add(book, Image.new("RGB", (400, 600)), by=robin)
     kind = CollectionType.objects.create(slug="kits", name="Kits", noun="kit", created_by=robin)
     Collection.objects.create(owner=robin, name="Kits", type=kind)
-    Place.objects.create(name="Study", user=robin)
+    study = Place.objects.create(name="Study", user=robin)
+    Place.objects.create(name="Shelf", parent=study, user=robin)
     Personal.objects.create(item=book, user=robin, rating=4)
     OutsideId.objects.create(item=book, user=robin, service="trakt", remote_id="1")
     Link.objects.create(connection=Connection.objects.create(service="trakt", user=robin, secret="token"))
@@ -186,6 +187,8 @@ def test_a_group_keeps_a_manager_or_goes(client, people, family):
     User.objects.filter(pk=sam.pk).update(is_staff=True)
     alone = Group.objects.create(name="Just Alex")
     alone.people.create(user=alex, manager=True)
+    Place.objects.create(name="Cellar", family=alone)
+    Connection.objects.create(service="tmdb", family=alone, secret="key")
     kitchen = Place.objects.create(name="Kitchen", family=family)
     client.force_login(alex)
     assert "Sam manages it after you" in client.get(URL).text
