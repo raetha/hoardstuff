@@ -175,7 +175,7 @@ def check(request, pk, upload):
         "looks_up": shelf.type.lookup in lookup.ASKS,
         "wishable": [row for row in lists if row["fits"] and not row["ticked"]],
         "wish_lists": WishList.objects.filter(owner=request.user),
-        "wish_name": _("%(name)s I want") % {"name": said(shelf.type.name)}[:60],
+        "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name)})[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
