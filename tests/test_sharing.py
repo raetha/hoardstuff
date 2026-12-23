@@ -259,7 +259,8 @@ def test_sharing_from_before_groups_is_carried_over():
     newest = MigrationExecutor(connection).loader.graph.leaf_nodes()
     executor = MigrationExecutor(connection)
     executor.migrate(before)
-    old = executor.loader.project_state([before[0]]).apps
+    accounts_now = [node for node in newest if node[0] == "accounts"]
+    old = executor.loader.project_state([before[0], *accounts_now]).apps
     accounts, kinds = old.get_model("accounts", "User"), old.get_model("inventory", "CollectionType")
     owner = accounts.objects.create(username="a", name="A", is_staff=True)
     other = accounts.objects.create(username="b", name="B")
