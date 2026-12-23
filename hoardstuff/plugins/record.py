@@ -57,6 +57,7 @@ class Record:
 
     cover: bytes = field(default=b"", repr=False)  # a picture that was in the file
 
+    ids: dict[str, str] = field(default_factory=dict)  # its numbers at others, such as {"tmdb": "603"}
     source_id: str = ""  # its number at the tracker, for recognising it the next time
 
 

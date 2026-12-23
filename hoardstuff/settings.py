@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     "hoardstuff.inventory",
     "hoardstuff.connections",
     "hoardstuff.jobs",
+    "hoardstuff.tracking",
+    "hoardstuff.importing",
 ]
 MIDDLEWARE = [
     # First: everything after it relies on who a request is from and whether it came over https.

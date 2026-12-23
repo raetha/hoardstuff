@@ -20,6 +20,7 @@ class DeviceSignIn:
     start: str
     token: str
     scope: str = ""
+    refresh: str = ""  # where tokens are renewed, when that is another address
 
 
 @dataclass
@@ -49,10 +50,12 @@ def begin(name: str, signin: DeviceSignIn) -> Pending:
     form = {"client_id": signin.client_id, **({"scope": signin.scope} if signin.scope else {})}
     status, answer = send(name, signin.start, form=form)
     try:
-        if status == 200 and answer["verification_uri"].startswith("https://"):
+        # Trakt has it from before the standard, and calls it a url.
+        link = answer.get("verification_uri") or answer["verification_url"] if status == 200 else ""
+        if link.startswith("https://"):
             return Pending(
                 code=answer["user_code"],
-                link=answer["verification_uri"],
+                link=link,
                 device_code=answer["device_code"],
                 interval=max(int(answer.get("interval") or 5), 1),
                 expires_at=time.time() + int(answer["expires_in"]),
@@ -69,7 +72,9 @@ def finish(name: str, signin: DeviceSignIn, pending: Pending) -> Tokens | None:
     status, answer = send(name, signin.token, form=form)
     if status == 200:
         return _tokens(name, answer)
-    match answer.get("error") if isinstance(answer, dict) else None:
+    # Trakt says it with the status alone.
+    bare = {400: "authorization_pending", 410: "expired_token", 418: "access_denied", 429: "slow_down"}.get(status)
+    match answer.get("error") or bare if isinstance(answer, dict) else bare:
         case "authorization_pending":
             return None
         case "slow_down":
@@ -87,7 +92,7 @@ def renew(name: str, signin: DeviceSignIn, tokens: Tokens) -> Tokens:
     if not tokens.refresh:
         raise SignInNeeded(f"{name} no longer lets HoardStuff in. Link your account again.")
     form = {"grant_type": "refresh_token", "refresh_token": tokens.refresh, "client_id": signin.client_id}
-    status, answer = send(name, signin.token, form=form)
+    status, answer = send(name, signin.refresh or signin.token, form=form)
     if status == 200:
         return _tokens(name, answer, tokens.refresh)
     if status in (400, 401) and isinstance(answer, dict) and answer.get("error") == "invalid_grant":

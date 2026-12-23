@@ -1,0 +1,106 @@
+from django.conf import settings
+from django.db import models
+
+from hoardstuff.plugins import Record, Status
+
+# What people say for each status, by the lookup of a collection's type. No words means it doesn't apply.
+WORDS = {
+    "books": {"wanted": "Want to read", "reading": "Reading", "read": "Read", "stopped": "Gave up"},
+    "screen": {"wanted": "Want to watch", "reading": "Watching", "read": "Watched", "stopped": "Gave up"},
+    "boardgames": {"wanted": "Want to play", "read": "Played"},
+}
+
+
+class Personal(models.Model):
+    """What one person makes of one thing. Only they see it, whoever the thing is shared with."""
+
+    item = models.ForeignKey("inventory.Item", models.CASCADE, related_name="personal")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="personal")
+    status = models.CharField(max_length=8, blank=True, choices=[(s.value, s.value.title()) for s in Status])
+    rating = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True)  # out of 5
+    review = models.TextField(blank=True)
+    reads = models.JSONField(default=list, blank=True)  # [{"started": "2026-01-31", "finished": …}], oldest first
+    times = models.PositiveSmallIntegerField(default=0)  # how often in all, also when the dates aren't known
+    pages_read = models.PositiveIntegerField(null=True, blank=True)
+    seconds_heard = models.PositiveIntegerField(null=True, blank=True)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "user"], name="one_personal_each")]
+
+    def take(self, record: Record) -> bool:
+        """Takes over what a tracker knows, and says whether it knew anything. What it doesn't say stays."""
+        reads = [
+            {name: day.isoformat() for name, day in (("started", read.started), ("finished", read.finished)) if day}
+            for read in record.reads
+        ]
+        known = {
+            "status": record.status and record.status.value, "rating": record.rating, "review": record.review,
+            "reads": sorted(filter(None, reads), key=lambda read: read.get("finished") or "9999"),
+            "times": min(max(record.read_count, sum("finished" in read for read in reads)), 32767),
+            "pages_read": record.pages_read, "seconds_heard": record.seconds_heard,
+        }  # fmt: skip
+        known = {name: value for name, value in known.items() if value}
+        for name, value in known.items():
+            setattr(self, name, value)
+        return bool(known)
+
+    @property
+    def status_name(self) -> str:
+        return WORDS.get(self.item.collection.type.lookup, {}).get(self.status, "")
+
+    @property
+    def last_read(self) -> dict:
+        return self.reads[-1] if self.reads else {}
+
+    @property
+    def progress(self) -> str:
+        if self.status != Status.READING:
+            return ""
+        if self.seconds_heard:
+            minutes, length = self.seconds_heard // 60, self.item.data.get("length")
+            part = f" ({min(100, round(minutes / length * 100))}%)" if length else ""
+            return f"{minutes // 60} h {minutes % 60} min in{part}"
+        pages = self.item.data.get("pages")
+        if not self.pages_read:
+            return ""
+        if not pages:
+            return f"page {self.pages_read}"
+        return f"page {self.pages_read} of {pages} ({min(100, round(self.pages_read / pages * 100))}%)"
+
+
+class OutsideId(models.Model):
+    """The number a thing has at another service, to recognise it there the next time.
+
+    Some services number each person's own list, so it is kept for whoever brought it in."""
+
+    item = models.ForeignKey("inventory.Item", models.CASCADE, related_name="outside_ids")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="+")
+    service = models.CharField(max_length=30)  # the key of a plugin
+    remote_id = models.CharField(max_length=80, blank=True)  # empty when the service doesn't know the thing
+    synced = models.JSONField(default=dict)  # what both sides said the last time, for syncing.py
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "service", "user"], name="one_outside_id_each")]
+        indexes = [models.Index(fields=["service", "remote_id"])]
+
+
+class Link(models.Model):
+    """How one person's account at a service stays in step with their collections. The key or token to get in is
+    in the connection."""
+
+    class Add(models.TextChoices):
+        OWNED = "owned", "What is marked as owned there"
+        LISTS = "lists", "Everything there, except what I only want"
+        NONE = "none", "Nothing. Only keep in step what is here already"
+
+    connection = models.OneToOneField("connections.Connection", models.CASCADE, related_name="link")
+    name = models.CharField(max_length=120, blank=True)  # the account's, over there
+    collection = models.ForeignKey("inventory.Collection", models.SET_NULL, null=True, related_name="+")
+    add = models.CharField(max_length=5, choices=Add, default=Add.OWNED)
+    send = models.BooleanField(default=True)
+    # The numbers of what was added from there, so that a thing someone takes away here doesn't come back.
+    added = models.JSONField(default=list)
+    next_at = models.DateTimeField(null=True, db_index=True)  # None until it is set up, and once it can't get in
+    synced_at = models.DateTimeField(null=True)
+    problem = models.CharField(max_length=300, blank=True)

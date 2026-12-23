@@ -38,6 +38,10 @@ Choose **Fill one in by hand**. Only the title is required. Things of a type you
 
 You can add your own picture, up to 12 MB, here or later on the thing's own page.
 
+## Bring in a whole list
+
+If you keep a list in another app, [bring in its file](importing.md) instead of typing everything again.
+
 ## Different editions and formats
 
 Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.

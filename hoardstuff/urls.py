@@ -6,11 +6,14 @@ from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
+from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
 from hoardstuff.siteconfig import views as siteconfig
+from hoardstuff.tracking import accounts as links
+from hoardstuff.tracking import views as tracking
 
 urlpatterns = [
     path("", inventory.home, name="home"),
@@ -28,7 +31,10 @@ urlpatterns = [
     path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
     path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),
     path("collections/<int:pk>/add/form/", inventory.item_new, name="item_new"),
+    path("collections/<int:pk>/import/", importing.upload, name="import"),
+    path("collections/<int:pk>/import/<uuid:upload>/", importing.check, name="import_check"),
     path("items/<int:pk>/", inventory.item, name="item"),
+    path("items/<int:pk>/yours/", tracking.personal, name="personal"),
     path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", inventory.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", inventory.item_cover, name="item_cover"),
@@ -60,6 +66,10 @@ urlpatterns = [
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
     path("keys/", connections.keys, name="keys"),
+    path("linked/", links.linked, name="linked"),
+    path("linked/finish/", links.link_finish, name="link_finish"),
+    path("linked/<slug:service>/", links.link, name="link"),
+    path("linked/<slug:service>/change/", links.link_change, name="link_change"),
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),

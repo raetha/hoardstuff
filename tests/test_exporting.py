@@ -155,6 +155,20 @@ def test_formulas_stay_text(book, shelf, people, get):
 # ---- who gets what
 
 
+def test_what_you_make_of_it_is_only_in_your_own_export(book, shelf, people, get):
+    reads = [{"started": "2026-01-02", "finished": "2026-02-03"}]
+    book.personal.create(user=people["robin"], status="read", rating=Decimal("4.5"), review="Good", reads=reads)
+    book.personal.create(user=people["sam"], status="stopped", review="Sam's secret")
+    content = get(people["robin"], shelf, kind="json").content
+    [thing] = json.loads(content)["collections"][0]["items"]
+    assert thing["yours"]["status"] == "read" and thing["yours"]["reads"] == reads and b"secret" not in content
+    content = get(people["robin"], shelf, kind="csv").content
+    [row] = rows(content)
+    assert (row["My status"], row["My rating"], row["Last finished"]) == ("Read", "4.5", "2026-02-03")
+    [record] = importing.read(content, "books").records
+    assert (float(record.rating), record.review) == (4.5, "Good")
+
+
 def test_only_what_someone_can_see(full, shelf, people, get, client):
     assert get(people["sam"], shelf).status_code == 404
     assert client.get(reverse("collection_export", args=[shelf.pk])).status_code == 404

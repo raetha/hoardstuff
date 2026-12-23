@@ -43,7 +43,8 @@ def test_epub_2():
     assert (result.source, mort.title, mort.maker, mort.year) == ("epub", "Mort", "Terry Pratchett", 1987)
     assert (mort.series, mort.series_number, mort.identifier) == ("Discworld", "4", "9780441013593")
     assert mort.data == {
-        "format": "Ebook", "publisher": "Gollancz", "subjects": ["Fantasy", "Humour"], "summary": "Death.",
+        "format": "Ebook", "file": "EPUB", "publisher": "Gollancz", "subjects": ["Fantasy", "Humour"],
+        "summary": "Death.",
     }  # fmt: skip
     assert (mort.cover, mort.source_id, mort.owned) == (b"picture", "urn:uuid:1234", True)
 
