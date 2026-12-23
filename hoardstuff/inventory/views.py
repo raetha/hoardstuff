@@ -675,6 +675,11 @@ def _cover(thing, name):
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
+    return _picture(whole, size)
+
+
+def _picture(whole: str, size: str = ""):
+    """The file of a picture that whoever asks may see."""
     try:
         picture = default_storage.open(covers.path(whole, size))
     except FileNotFoundError as exc:

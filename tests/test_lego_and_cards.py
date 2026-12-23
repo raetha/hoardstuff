@@ -11,6 +11,7 @@ from hoardstuff.importing.spreadsheet import guess
 from hoardstuff.inventory.copies import same
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Words, set_number
+from hoardstuff.wishes.models import WishList
 
 from .conftest import Answer
 from .test_lookup import UPC
@@ -336,6 +337,18 @@ def test_types_without_a_source_go_straight_to_the_form(client, people, slug):
     client.force_login(people["sam"])
     assert client.get(reverse("item_find", args=[shelf.pk])).url == reverse("item_new", args=[shelf.pk])
     assert client.get(reverse("item_new", args=[shelf.pk])).status_code == 200
+
+
+def test_a_card_can_be_wished_for_and_coins_only_by_hand(client, people, cards):
+    wishes = WishList.objects.create(owner=people["sam"], name="Birthday")
+    client.force_login(people["sam"])
+    page = client.get(reverse("wish_add", args=[wishes.pk]), {"type": "card-games", "q": "lightning bolt"})
+    assert "Printings</button>" in page.content.decode()
+    offered = {kind.slug for kind in page.context["kinds"]}
+    assert {"lego", "card-games"} <= offered and not {"sports-cards", "coins", "stamps"} & offered
+    picked = {"type": "card-games", "candidate": page.context["result"].candidates[0].signed}
+    client.post(reverse("wish_add", args=[wishes.pk]), picked)
+    assert [(one.title, one.type.slug) for one in wishes.wishes.all()] == [("Lightning Bolt", "card-games")]
 
 
 def test_own_types_are_not_offered_what_only_built_in_ones_use(client, people):

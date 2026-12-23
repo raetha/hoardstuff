@@ -12,6 +12,7 @@ from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
+from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 PASSWORD = "look-around"
 
@@ -195,6 +196,20 @@ Kaweco Sport|Kaweco|Broad|Violet
 """
 
 
+# type, or nothing | title | maker | year | how many | note | one of the most wanted | shop and price
+CHRISTMAS = """
+|Wool socks|||3|Size 42, any colour but grey||Corner Knits, 12.50
+books|A Memory Called Empire|Arkady Martine|2019|1|||
+video-games|Metroid Prime Remastered|Retro Studios|2023|1|For the Switch||
+lego|Rivendell|Icons|2023|1|||
+board-games|Wingspan: Oceania Expansion|Elizabeth Hargrave|2020|1||yes|Game Haven, 34.95
+dvds|Perfect Days|Wim Wenders|2023|1|Blu-ray if they have it||
+"""
+BIRTHDAY = """
+music|Ágætis byrjun|Sigur Rós|1999|1|On LP, please|yes|
+|Cast iron pan|||1|26 cm||Kitchen Corner, 45
+books|Vegetable Kingdom|Bryant Terry|2020|1|||
+"""
 # What some of them are worth now, by someone's own estimate.
 WORTH = {
     "NASA Apollo Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
@@ -322,6 +337,15 @@ class Command(BaseCommand):
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
         reading.memberships.create(group=family)
+
+        christmas = self._wishes(alex, "Christmas", CHRISTMAS)
+        christmas.note, christmas.wall = "Second-hand is fine for everything but the socks.", "moss"
+        christmas.save()
+        christmas.memberships.create(group=family)
+        birthday = self._wishes(robin, "Birthday in March", BIRTHDAY)
+        birthday.memberships.create(user=alex)
+        Gift.objects.create(wish=birthday.wishes.get(title="Cast iron pan"), person=alex)
+        Gift.objects.create(wish=christmas.wishes.get(title="Wool socks"), name="Aunt Jo")
         self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
         self._lend("Neuromancer", alex, robin, 12)
         self._lend("Jaws", alex, "Jo from work", 9, due=12)
@@ -335,6 +359,18 @@ class Command(BaseCommand):
     def _list(self, person, name, titles):
         made = Lists(person).named(name)
         put(made, Item.objects.filter(title__in=titles).order_by("pk").values_list("pk", flat=True))
+        return made
+
+    def _wishes(self, person, name, block):
+        made = WishList.objects.create(owner=person, name=name, wall="rose")
+        for slug, title, maker, year, count, note, most, shop in reversed(rows(block)):  # the newest comes first
+            wish = Wish.objects.create(
+                list=made, type=CollectionType.objects.get(slug=slug) if slug else None, title=title, maker=maker,
+                year=int(year) if year else None, count=int(count), note=note, most_wanted=bool(most),
+            )  # fmt: skip
+            if shop:
+                name, price = shop.split(", ")
+                WishLink.objects.create(wish=wish, url="https://shop.example.org/", shop=name, price=price)
         return made
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
