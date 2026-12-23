@@ -95,7 +95,8 @@ def test_boardgamegeek():
 objectname,objectid,rating,own,wishlist,prevowned,avgweight,yearpublished,minplayers,maxplayers,playingtime,\
 itemtype,pricepaid,pp_currency,acquisitiondate,acquiredfrom,quantity,privatecomment,\
 version_publishers,version_nickname,version_yearpublished
-Azul  – Mini,230802,8.5,1,0,0,1.77,2017,2,4,45,standalone,34.99,USD,2024-02-03,Local shop,1,Sleeved,Next Move,English deluxe edition,0
+Azul  – Mini,230802,8.5,1,0,0,1.77,2017,2,4,45,standalone,34.99,USD,2024-02-03,Local shop,1,Sleeved,\
+Next Move,English deluxe edition,0
 Root,237182,N/A,0,1,0,3.8,2018,2,4,90,standalone,,,,,,
 """
     result = read(content.encode(), "boardgames")
