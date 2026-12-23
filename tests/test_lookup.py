@@ -1,16 +1,15 @@
 """The sources' answers here follow their documentation, cut down to what is read from them."""
 
-import io
-import json
 import socket
 
 import pytest
-import requests
 from django.urls import reverse
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
+
+from .conftest import Answer
 
 ISBN, UPC = "9780441013593", "036000291452"
 
@@ -77,47 +76,6 @@ WIKIDATA_GAME = {"id": "Q17271", "labels": {"en": {"value": "Catan"}}, "claims":
 }}  # fmt: skip
 
 
-class Answer:
-    def __init__(self, body, status=200, headers=None):
-        self.body = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.status_code, self.headers = status, headers or {}
-        self.raw = self
-        self.is_redirect = status in (301, 302, 307)
-
-    def read(self, size, decode_content=True):
-        return self.body[:size]
-
-    def iter_content(self, size):
-        body = io.BytesIO(self.body)
-        yield from iter(lambda: body.read(size), b"")
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        pass
-
-
-@pytest.fixture
-def web(monkeypatch):
-    """Answers by the start of the address. Notes every request."""
-    answers, asked = {}, []
-
-    def get(url, headers=None, **_):
-        asked.append((url, headers))
-        for start, answer in answers.items():
-            if start in url:
-                return answer if isinstance(answer, Answer) else Answer(answer)
-        return Answer(b"", 404)
-
-    monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr("hoardstuff.lookup.http._wait_turn", lambda *_: None)
-    monkeypatch.setattr("hoardstuff.lookup.http.BUSY_WAITS", (0, 0))
-    monkeypatch.setattr(covers, "_public_address", lambda url: url.startswith("https://"))
-    get.answers, get.asked = answers, asked
-    return get
-
-
 pytestmark = pytest.mark.django_db
 
 
@@ -156,7 +114,8 @@ def test_the_disc_comes_before_a_download_with_its_barcode(web):
     assert [c.data["format"] for c in lookup.find("music", UPC).candidates] == ["CD", "Digital"]
 
 
-def test_a_busy_source_is_asked_again(web, monkeypatch):
+@pytest.mark.parametrize("status", [503, 504])
+def test_a_busy_source_is_asked_again(web, monkeypatch, status):
     waits = []
 
     def sleep(seconds):
@@ -164,7 +123,7 @@ def test_a_busy_source_is_asked_again(web, monkeypatch):
         web.answers["ws/2/release"] = MUSICBRAINZ
 
     monkeypatch.setattr("hoardstuff.lookup.http.time.sleep", sleep)
-    web.answers["ws/2/release"] = Answer(b"", 503)
+    web.answers["ws/2/release"] = Answer(b"", status)
     assert lookup.find("music", UPC).candidates[0].title == "Homogenic"
     assert len(waits) == 1
 

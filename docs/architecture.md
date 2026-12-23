@@ -77,12 +77,18 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 `lookup.find(kind, query)` tells barcodes and ISBNs from titles by their check digit, then asks the sources for that kind in order and stops at the first with an answer. Films and board games have no barcode database of their own, so UPCitemdb names the product and that name is searched for.
 
+- Words can also be split into a title, a maker, a publisher and a year (`lookup.Words`). Each source gets them in its own search language. BoardGameGeek and TMDB can't be asked for a publisher, and BoardGameGeek not for a designer, so Wikidata answers those for games.
+- Open Library's search finds a work, not the book in someone's hand, so `lookup.editions` lists the work's editions. The first 500 are looked through.
 - Answers are kept for a day, and each source's pace limit is respected.
 - Results are signed before they go to the browser, so what comes back to be saved is something the server really found.
 - Covers are only fetched from public https addresses, checked again at each redirect, and re-encoded before they are stored.
 - `lookup.again` asks a source for its own record of a thing it found before. A job does that for each thing every 30 days, or as Settings says, a few at a time and the longest unchecked first. UPCitemdb is left out: it only has shop names, and allows 100 requests a day.
 - **Keys and accounts** (`hoardstuff/connections/`) belong to a person, a family or the server, and the nearest one counts. Each service says which of those may hold one: a lookup key suits all three, an account with someone's own lists only the person. A request uses the keys of whoever makes it, a refresh those of the collection's owner.
 - To add a source: a class in `lookup/sources.py` that returns `Candidate`s, and its place in `lookup/__init__.py`.
+
+## Scanning
+
+`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. Only the page where things are added may run WebAssembly (`_scans` in `inventory/views.py`).
 
 ## Work that happens by itself
 

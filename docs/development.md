@@ -38,6 +38,10 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container.
 
+## The barcode reader
+
+Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
+
 ## The image
 
 `docker/Dockerfile` builds in one stage and copies the result into an empty image, so nothing removed is left in an earlier layer. Rules to keep:
