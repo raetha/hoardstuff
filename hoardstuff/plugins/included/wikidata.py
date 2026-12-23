@@ -217,6 +217,7 @@ class Wikidata(Plugin):
     series_kinds = (*kinds, "books")  # it has no editions of books, but it does know which ones belong together
     # What counts as one thing: works, not their editions, chapters or episodes. Novels are literary works there.
     WORKS = {**KINDS, "books": ["Q7725634", "Q47461344", "Q8261", "Q571", "Q149537"]}
+    IN_SERIES = ("P179", "P8345")  # part of the series; many films only name their media franchise
     MANY = 200  # things in one series that are asked for
 
     @classmethod
@@ -225,7 +226,7 @@ class Wikidata(Plugin):
         if not series:
             return None
         works = "|".join(f"P31={q}" for q in cls.WORKS[kind])
-        ids = cls._find("", f"P179={series}", works, limit=cls.MANY)
+        ids = cls._find("", "|".join(f"{prop}={series}" for prop in cls.IN_SERIES), works, limit=cls.MANY)
         found = {}
         for start in range(0, len(ids), 50):
             found |= cls._entities(ids[start : start + 50], "labels|claims")
@@ -243,10 +244,11 @@ class Wikidata(Plugin):
             else:
                 ids = cls._find(thing.title, "|".join(f"P31={q}" for q in cls.WORKS[kind]), limit=5)
             works = cls._entities(ids, "claims").values() if ids else ()
-            series = {q for work in works for q in cls._ids(work, "P179")}
-            for q, called in cls._names(series).items():
-                if plain_name(called) == plain_name(name):
-                    return q, called
+            series = [q for prop in cls.IN_SERIES for work in works for q in cls._ids(work, prop)]
+            names = cls._names(set(series))
+            for q in series:
+                if plain_name(names.get(q, "")) == plain_name(name):
+                    return q, names[q]
         return "", ""
 
     @classmethod
@@ -264,7 +266,8 @@ class Wikidata(Plugin):
 
     @classmethod
     def _member(cls, entity: dict, series: str, kind: str, names: dict) -> Member:
-        claim = next(c for c in cls._claims(entity, "P179") if c["mainsnak"]["datavalue"]["value"].get("id") == series)
+        parts = (c for c in cls._claims(entity, "P179") if c["mainsnak"]["datavalue"]["value"].get("id") == series)
+        claim = next(parts, {})  # a franchise doesn't number what is in it
         number = next(iter(claim.get("qualifiers", {}).get("P1545", [])), {})
         came_out = cls._first_year(entity)
         return Member(

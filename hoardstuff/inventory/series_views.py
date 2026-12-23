@@ -34,6 +34,14 @@ def _to_add(shelf, spot, layout) -> str:
     return f"{reverse('item_find', args=[shelf.pk])}?{known}#results"
 
 
+def _to_wish(shelf, spot, layout) -> str:
+    """Where someone puts a missing thing on a wish list of their own, which they can do without adding rights."""
+    member = spot.member
+    title = member.title if layout.listed else f"{layout.name} {member.number}"
+    known = {"title": title, "maker": member.maker, "year": member.year, "type": shelf.type.slug}
+    return f"{reverse('wish_start')}?{urlencode({name: value for name, value in known.items() if value})}"
+
+
 def series_page(request, pk):
     shelf = _open(request.user, pk)
     key = request.GET.get("series", "").strip().lower()
@@ -45,6 +53,7 @@ def series_page(request, pk):
         member = spot.member
         spot.look = looks.of(Item(collection=shelf, title=member.title, maker=member.maker))
         spot.add = _to_add(shelf, spot, layout) if can_add else ""
+        spot.wish = _to_wish(shelf, spot, layout)
     groups = [
         ("Missing", "missing", layout.of("missing")),
         ("Not out yet", "coming", layout.of("coming")),

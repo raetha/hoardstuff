@@ -27,9 +27,11 @@
         {% if layout.listed %}<p class="soft">{% if spot.member.number %}Number {{ spot.member.number }}. {% endif %}{% if spot.member.source_url %}<a href="{{ spot.member.source_url }}" rel="noreferrer" aria-label="{{ spot.title }} at {{ source_name }}">See it at {{ source_name }}</a>{% endif %}</p>{% endif %}
         {% for other in spot.others %}<p class="also"><a href="{{ other.href }}">{% if other.belongs_to == user %}You have it{% elif other.belongs_to %}{{ other.belongs_to }} has it{% else %}It's{% endif %} in {{ other.collection }}</a></p>{% endfor %}
       </div>
-      {% if can_add %}<div class="row">
+      {% if can_add or state != "left" %}<div class="row">
         {% if state == "left" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="count" value="{{ spot.member.key }}" aria-label="Count it again: {{ spot.title }}">Count it again</button></form>
-        {% else %}{% if state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="Leave it out: {{ spot.title }}">Leave it out</button></form>{% endif %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" aria-label="Add it: {{ spot.title }}">Add it</a>{% endif %}
+        {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="Leave it out: {{ spot.title }}">Leave it out</button></form>{% endif %}
+        <a class="btn" href="{{ spot.wish }}" aria-label="Wish for it: {{ spot.title }}">Wish for it</a>
+        {% if can_add %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" aria-label="Add it: {{ spot.title }}">Add it</a>{% endif %}{% endif %}
       </div>{% endif %}
     </li>{% endfor %}</ul>
   </section>

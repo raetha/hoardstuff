@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Which wish list? · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Which wish list?</h1></div>
+  {% if title %}<p>For {{ title }}.</p>{% endif %}
+  {% if lists %}<ul class="plain">{% for list in lists %}<li><a class="btn" href="{% url 'wish_new' list.pk %}{% if given %}?{{ given }}{% endif %}">{{ list }}</a></li>{% endfor %}</ul>{% endif %}
+  <form method="post" style="margin-top:28px" data-once>{% csrf_token %}<div class="f"><label for="name">{% if lists %}Or start a new one{% else %}Name your first one{% endif %}</label><input id="name" name="name" maxlength="60" required autocomplete="off" placeholder="Christmas"></div><button class="btn go">Start a wish list</button></form>
+</div>
+{% endblock %}

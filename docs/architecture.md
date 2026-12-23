@@ -167,6 +167,14 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - A person has one request for a thing at a time. The answer stays on it until they put it away, which is how they hear of it without email. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
 
+## Wish lists
+
+A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark. Everything that reads items, such as search, statistics, export, sync and copies, would otherwise have to leave wishes out, and one place that forgot would show a birthday present as owned. A wish keeps the `Candidate` it was found as, so that it becomes a full item without asking the source again.
+
+- A wish list belongs to one person and shares its base (`NamedList`) and sharing form with lists. Unlike a list it holds nothing of anyone else's, so whoever may see it sees all of it.
+- **Gifts** are read only in `_marks` and `_give` in `wishes/views.py`, which turn the list's owner away, on the public page too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
+- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
+
 ## When someone leaves
 
 `accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.

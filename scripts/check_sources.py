@@ -122,22 +122,6 @@ SERIES = [
 def check_series() -> int:
     """How many of the series aren't listed as they should be."""
     failed = 0
-    for title, kind in (
-        ("Ghostbusters", "screen"),
-        ("Portal 2", "videogames"),
-        ("Alien", "screen"),
-        ("Halo 2", "videogames"),
-        ("Toy Story 2", "screen"),
-    ):  # DEBUG
-        for q, e in Wikidata._entities(
-            Wikidata._find(title, "|".join(f"P31={q}" for q in Wikidata.WORKS[kind]), limit=5), "labels|claims"
-        ).items():
-            said = {
-                p: Wikidata._names(Wikidata._ids(e, p))
-                for p in ("P31", "P179", "P8345", "P361", "P1434")
-                if Wikidata._ids(e, p)
-            }
-            print("DEBUG", title, q, Wikidata._label(e), said)
     for name, thing, kind, least, one in SERIES:
         try:
             whole = whole_series(name, [thing], kind)

@@ -17,30 +17,25 @@ class ThingListQuerySet(models.QuerySet):
         return self.filter(Q(owner=user) | Q(pk__in=given))
 
 
-class ThingList(models.Model):
-    """Things that one person put together, from any collection they can see. A tag is a list too.
-
-    What is in it says nothing about who may see it: always ask showing.Showing for the things of a list."""
+class NamedList(models.Model):
+    """What a list of things and a wish list have in common: a name, a look, and who may see it."""
 
     LONGEST = 60
 
     name = models.CharField(max_length=LONGEST)
     note = models.TextField("what it's about", max_length=2000, blank=True)
-    owner = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="lists")
-    # True for the one that the heart on a thing's page fills. Empty for others, since each NULL counts as different.
-    favorites = models.BooleanField(null=True, editable=False)
     wall = models.CharField(max_length=12, choices=looks.WALL_CHOICES, default="slate")
     # Whoever has this may look without an account. Empty when there is no public link.
     public_token = models.CharField(max_length=43, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    objects = ThingListQuerySet.as_manager()
     # Set on a list opened through its public link.
     public = False
+    favorites = None
 
     class Meta:
+        abstract = True
         ordering = ["name", "pk"]
-        constraints = [models.UniqueConstraint(fields=["owner", "favorites"], name="one_favorites_each")]
 
     def __str__(self):
         return self.name
@@ -48,6 +43,21 @@ class ThingList(models.Model):
     @property
     def shared_with(self) -> list:
         return [share.group or share.user for share in self.memberships.all()]
+
+
+class ThingList(NamedList):
+    """Things that one person put together, from any collection they can see. A tag is a list too.
+
+    What is in it says nothing about who may see it: always ask showing.Showing for the things of a list."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="lists")
+    # True for the one that the heart on a thing's page fills. Empty for others, since each NULL counts as different.
+    favorites = models.BooleanField(null=True, editable=False)
+
+    objects = ThingListQuerySet.as_manager()
+
+    class Meta(NamedList.Meta):
+        constraints = [models.UniqueConstraint(fields=["owner", "favorites"], name="one_favorites_each")]
 
     @property
     def href(self) -> str:

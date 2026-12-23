@@ -25,6 +25,7 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 In the **Series** view, and under a thing that is in a series, a dotted outline stands where something is missing, and the text beside it counts: "4 of 6, 2 missing". Three or more in a row are one gap with a number on it. Choose the name of the series, or a gap, for its own page. That lists what is missing, and what isn't out yet.
 
 - **Add it** looks the thing up for you to add.
+- **Wish for it** puts it on one of your [wish lists](wishes.md).
 - **Leave it out** is for what you aren't after. It is no longer counted, and you can count it again further down the page.
 - **Don't show what is missing** stops this for the whole series.
 - **Look again** asks for the list anew. That also happens by itself, as often as details are [checked again](lookups.md).

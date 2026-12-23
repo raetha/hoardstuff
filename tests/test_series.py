@@ -169,6 +169,15 @@ def test_wikidata_lists_books_though_it_isnt_asked_for_editions(web):
     assert "wikidata" not in [plugin.key for plugin in lookup._sources("search", "books")]
 
 
+def test_films_that_only_name_their_franchise_are_found_too(web):
+    answer_wikidata(web, name="Earthsea")
+    for work in web.answers["ids=Q1%7CQ2"]["entities"].values():
+        work["claims"]["P8345"] = [{"mainsnak": claim["mainsnak"]} for claim in work["claims"].pop("P179")]
+    whole = lookup.whole_series("Earthsea", [thing("Tehanu", series="Earthsea")], "screen")
+    assert [(m.title, m.number) for m in whole.members] == [("A Wizard of Earthsea", ""), ("Tehanu", "")]
+    assert any("P8345%3DQ100" in str(asked) for asked in web.asked)
+
+
 def test_a_series_of_another_name_isnt_taken(web):
     answer_wikidata(web, name="Hainish Cycle")
     mine = [thing("A Wizard of Earthsea", maker="Ursula K. Le Guin")]
@@ -338,6 +347,8 @@ def test_adding_starts_with_what_is_known(client, people, shelf, earthsea):
     client.force_login(people["robin"])
     page = client.get(reverse("series", args=[shelf.pk]), {"series": "earthsea"}).text
     assert f"{reverse('item_find', args=[shelf.pk])}?title=Tehanu&amp;maker=Ursula+K.+Le+Guin#results" in page
+    wish = f"{reverse('wish_start')}?title=Tehanu&amp;maker=Ursula+K.+Le+Guin&amp;year=1990&amp;type={shelf.type.slug}"
+    assert wish in page and client.get(wish.replace("&amp;", "&"), follow=True).status_code == 200
 
 
 def test_the_series_view_asks_as_much_for_many_series_as_for_one(client, people, shelf, earthsea):
