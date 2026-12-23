@@ -16,7 +16,11 @@ Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 2. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing.
 3. Choose **Start syncing**. HoardStuff syncs within a minute or two, and every hour from then on.
 
-Only that collection syncs. To sync another one, open it and choose **Sync** there: you don't sign in again. What is new at the service goes to one collection, and the page says which. A thing you already have in a collection that doesn't sync is not added a second time.
+Only that collection syncs. To sync another one, open it and choose **Sync** there: you don't sign in again. What is new at the service goes to one collection, and the page says which. A thing you already have in a collection that syncs with nothing is not added a second time.
+
+One collection can sync with several services, such as your films with both Trakt and Simkl. Everything is in it once, with the dates from both. If they rate a film differently, the last change counts, and the first time the service you link last. You can also keep a collection for each service: then the same film can be in both.
+
+When a service wants you to sign in again, choose **Link … again**. Your collections, choices and history stay as they were.
 
 A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
 
