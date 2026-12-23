@@ -23,7 +23,7 @@ class ListForm(forms.ModelForm):
 
     def clean_name(self):
         name = tidy(self.cleaned_data["name"])
-        others = ThingList.objects.filter(owner=self.instance.owner_id).exclude(pk=self.instance.pk)
+        others = type(self.instance).objects.filter(owner=self.instance.owner_id).exclude(pk=self.instance.pk)
         if name.casefold() in {other.casefold() for other in others.values_list("name", flat=True)}:
             raise forms.ValidationError("You have a list with that name already.")
         return name
