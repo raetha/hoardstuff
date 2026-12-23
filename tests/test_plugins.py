@@ -11,6 +11,7 @@ from hoardstuff.importing import read
 from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
 from hoardstuff.plugins.included import hardcover
 from hoardstuff.plugins.loading import Found, find, loaded
+from hoardstuff.plugins.signin import GRANT, DeviceSignIn, Tokens, begin, finish, renew
 
 WORKING = """
 from hoardstuff.plugins import Plugin, Record, read_rows
@@ -30,12 +31,12 @@ def test_included_plugins(tmp_path):
     found = find(tmp_path / "missing")
     assert found.problems == {}
     reading = {key for key, plugin in found.plugins.items() if plugin.reads_files}
-    assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg"}
+    assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub"}
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {"hardcover"}
     for plugin in found.plugins.values():
         assert plugin.about and plugin.kinds
         assert plugin.file_help or not plugin.reads_files
-        assert plugin.account_help or not plugin.pulls
+        assert plugin.signin or plugin.key_help or not plugin.pulls
 
 
 def test_the_servers_own_plugins(tmp_path):
@@ -272,3 +273,83 @@ def test_the_guides_example(shelfie):
     content = b"Shelfie ID,Book,Writer,ISBN,Pages,Bought,Paid\n9,Dune,Frank Herbert,0441013597,658,2024-01-02,$9.99\n"
     [dune] = read(content, "books").records
     assert (dune.identifier, dune.data, dune.price) == ("9780441013593", {"pages": 658}, Decimal("9.99"))
+
+
+# ---- signing in with a code
+
+SHELFIE = DeviceSignIn("app", "https://shelfie.example/device", "https://shelfie.example/token", "read write")
+STARTED = {
+    "device_code": "long", "user_code": "ABCD-1234", "verification_uri": "https://shelfie.example/link",
+    "expires_in": 600, "interval": 7,
+}  # fmt: skip
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    """Answers to give, in turn. What was sent is kept."""
+
+    def give(*waiting):
+        waiting, sent = list(waiting), []
+
+        def send(name, url, *, form):
+            sent.append((url, form))
+            return waiting.pop(0)
+
+        monkeypatch.setattr("hoardstuff.plugins.signin.send", send)
+        return sent
+
+    return give
+
+
+def test_signing_in_with_a_code(answers):
+    tokens = {"access_token": "a", "refresh_token": "r", "expires_in": 7200}
+    waits = [(400, {"error": "authorization_pending"}), (400, {"error": "slow_down"})]
+    sent = answers((200, STARTED), *waits, (200, tokens))
+    pending = begin("Shelfie", SHELFIE)
+    assert (pending.code, pending.link, pending.interval) == ("ABCD-1234", "https://shelfie.example/link", 7)
+    assert finish("Shelfie", SHELFIE, pending) is None
+    assert finish("Shelfie", SHELFIE, pending) is None
+    assert pending.interval == 12
+    got = finish("Shelfie", SHELFIE, pending)
+    assert (got.access, got.refresh, got.old) == ("a", "r", False)
+    assert sent[0] == ("https://shelfie.example/device", {"client_id": "app", "scope": "read write"})
+    assert sent[-1][1] == {"grant_type": GRANT, "device_code": "long", "client_id": "app"}
+    assert "long" not in repr(pending) and "'a'" not in repr(got)
+
+
+@pytest.mark.parametrize(
+    ("answer", "problem"),
+    [
+        ((400, {"error": "access_denied"}), SignInNeeded),
+        ((400, {"error": "expired_token"}), SignInNeeded),
+        ((500, None), ServiceError),
+        ((200, {}), ServiceError),
+    ],
+)
+def test_signing_in_that_fails(answers, answer, problem):
+    answers((200, STARTED), answer)
+    with pytest.raises(problem):
+        finish("Shelfie", SHELFIE, begin("Shelfie", SHELFIE))
+
+
+@pytest.mark.parametrize("answer", [(500, None), (200, {}), (200, {**STARTED, "verification_uri": "http://x"})])
+def test_signing_in_that_can_not_start(answers, answer):
+    answers(answer)
+    with pytest.raises(ServiceError):
+        begin("Shelfie", SHELFIE)
+
+
+def test_new_tokens_for_old(answers):
+    old = Tokens("a", "r", 1)
+    assert old.old and not Tokens("key").old
+    sent = answers((200, {"access_token": "b", "expires_in": 7200}), (400, {"error": "invalid_grant"}), (503, None))
+    new = renew("Shelfie", SHELFIE, old)
+    assert (new.access, new.refresh) == ("b", "r")
+    assert sent[0][1] == {"grant_type": "refresh_token", "refresh_token": "r", "client_id": "app"}
+    with pytest.raises(SignInNeeded):
+        renew("Shelfie", SHELFIE, old)
+    with pytest.raises(ServiceError) as caught:
+        renew("Shelfie", SHELFIE, old)
+    assert not isinstance(caught.value, SignInNeeded)  # it is only down for now, so the link stays
+    with pytest.raises(SignInNeeded):
+        renew("Shelfie", SHELFIE, Tokens("a"))
