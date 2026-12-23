@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, columns, copies, covers, details, identifiers, looks, private
+from . import collecting, columns, copies, covers, details, identifiers, looks, private, values
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -547,6 +547,7 @@ def item(request, pk):
     Places(request.user).tell(thing)
     borrowing = lending.of_item(request.user, thing)
     private.withhold(request.user, thing)
+    values.tell(request.user, thing)
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
@@ -564,7 +565,8 @@ def item(request, pk):
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
-        "can_add": thing.collection.role in ADDS,
+        "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
+        "market_source": lookup.source_name(thing.market.source) if thing.market else "",
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
@@ -674,6 +676,11 @@ def _cover(thing, name):
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
+    return _picture(whole, size)
+
+
+def _picture(whole: str, size: str = ""):
+    """The file of a picture that whoever asks may see."""
     try:
         picture = default_storage.open(covers.path(whole, size))
     except FileNotFoundError as exc:

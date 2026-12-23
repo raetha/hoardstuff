@@ -3,8 +3,9 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 
 from hoardstuff.groups.models import Group
+from hoardstuff.inventory import values
 
-from . import FAMILY, PERSON, of_server, services
+from . import FAMILY, PERSON, SERVER, of_server, services
 from .models import Connection
 
 
@@ -18,7 +19,7 @@ def _otherwise(service, user, holder) -> str:
         shared = Connection.objects.filter(service=service.key, family__in=_families(user)).order_by("family_id")
         if found := shared.select_related("family").first():
             return str(found.family)
-    return "This server" if of_server(service.key)[1] else ""
+    return "This server" if SERVER in service.levels and of_server(service.key)[1] else ""
 
 
 def _save_login(request, service, whose, given, secret) -> None:
@@ -54,6 +55,7 @@ def keys(request):
         elif secret:
             Connection.objects.update_or_create(service=service.key, **whose, defaults={"secret": secret})
             messages.success(request, f"The {service.name} key is saved.")
+        values.key_changed(service.key, holder if level == PERSON else None)
         return redirect("keys")
     blocks = []
     for name, holder in holders.items():

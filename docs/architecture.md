@@ -133,6 +133,17 @@ A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner s
 - Searching someone else's list looks at titles and makers only, as on a public page.
 - What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
 
+## What things are worth
+
+`Item.value` is what someone says all copies are worth, with the day they said so. A `MarketPrice` is what a service said one copy sells for. `item.worth` is the first, or else the second. `inventory/values.py` does the rest.
+
+- Both are as private as what was paid. A market price reaches a page, a file or a sum only as `item.market`, which `values.tell(person, *items)` fills in for whoever may know it. Nothing should read `item.market_price`.
+- Market prices are a table of their own, since a job rewrites them all the time and most things have none. They aren't a detail with a source either: they have no history, and nobody corrects them.
+- PriceCharting, BrickEconomy and Numista allow only the subscriber's own use. Such a key is `personal`: only a person can hold it, `MarketPrice.holder` says whose it was, nobody else sees the price, not even a manager, and it goes with the key. For what is everyone's, the collection's owner is asked for one.
+- A price is converted when it comes in, at the European Central Bank's rate of that day, and kept with the currency. So showing one never waits for the network. After the server's currency changes, prices in the old one stop counting until they were asked for again.
+- A thing is asked about when it never was, when the answer is old, or when the thing changed since: another grade or finish has another price.
+- The insurance report (`inventory/report.py`) holds what is someone's own or everyone's, and their family's if they ask. It adds up what things are worth, or what was paid where that isn't known, and says how much is which. It is a page to print, because every browser can save that as a PDF and the image needs no PDF library.
+
 ## Lending
 
 A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when. It is out while `returned_on` is empty. `lending/loans.py` has the rules, and every page goes through it.
@@ -143,6 +154,14 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
 - A person has one request for a thing at a time. The answer stays on it until they put it away, which is how they hear of it without email. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
+
+## Wish lists
+
+A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark. Everything that reads items, such as search, statistics, export, sync and copies, would otherwise have to leave wishes out, and one place that forgot would show a birthday present as owned. A wish keeps the `Candidate` it was found as, so that it becomes a full item without asking the source again.
+
+- A wish list belongs to one person and shares its base (`NamedList`) and sharing form with lists. Unlike a list it holds nothing of anyone else's, so whoever may see it sees all of it.
+- **Gifts** are read only in `_marks` and `_give` in `wishes/views.py`, which turn the list's owner away, on the public page too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
+- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
 
 ## When someone leaves
 

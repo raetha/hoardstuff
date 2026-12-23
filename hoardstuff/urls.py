@@ -11,18 +11,21 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
+from hoardstuff.inventory import report
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
+from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
     path("", inventory.home, name="home"),
     path("search/", finding.search, name="search"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("statistics/", finding.statistics_page, name="statistics"),
+    path("report/", report.report, name="report"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
     path("collections/<int:pk>/", inventory.collection, name="collection"),
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
@@ -53,6 +56,7 @@ urlpatterns = [
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
+    path("items/<int:pk>/price/", things.item_price, name="item_price"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
     path("places/", places.everywhere, name="places"),
@@ -82,6 +86,24 @@ urlpatterns = [
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
+    path("wishes/", wishes.index, name="wishes"),
+    path("wishes/new/", wishes.start, name="wish_start"),
+    path("wishes/<int:pk>/", wishes.one, name="wish_list"),
+    path("wishes/<int:pk>/settings/", wishes.settings, name="wish_list_settings"),
+    path("wishes/<int:pk>/sharing/", wishes.sharing, name="wish_list_sharing"),
+    path("wishes/<int:pk>/public/", wishes.public_link, name="wish_list_public"),
+    path("wishes/<int:pk>/delete/", wishes.delete, name="wish_list_delete"),
+    path("wishes/<int:pk>/add/", wishes.add, name="wish_add"),
+    path("wishes/<int:pk>/add/form/", wishes.edit, name="wish_new"),
+    path("wishes/<int:pk>/things/<int:wish>/", wishes.edit, name="wish_edit"),
+    path("wishes/<int:pk>/things/<int:wish>/got/", wishes.got, name="wish_got"),
+    path("wishes/<int:pk>/things/<int:wish>/delete/", wishes.wish_delete, name="wish_delete"),
+    path("wishes/<int:pk>/things/<int:wish>/links/", wishes.links, name="wish_links"),
+    path("wishes/<int:pk>/things/<int:wish>/gift/", wishes.gift, name="wish_gift"),
+    path("wishes/<int:pk>/things/<int:wish>/cover/<str:name>", wishes.cover, name="wish_cover"),
+    path("shared/wishes/<str:token>/", wishes.public, name="public_wishes"),
+    path("shared/wishes/<str:token>/<int:wish>/gift/", wishes.public_gift, name="public_gift"),
+    path("shared/wishes/<str:token>/<int:wish>/cover/<str:name>", wishes.public_cover, name="public_wish_cover"),
     path("shared/list/<str:token>/", lists.public_list, name="public_list"),
     path("shared/list/<str:token>/<int:item>/", lists.public_list_item, name="public_list_item"),
     path("shared/list/<str:token>/<int:item>/cover/<str:name>", lists.public_list_cover, name="public_list_cover"),

@@ -15,24 +15,28 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
-| Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
+| Your collections: what is in them, places, prices, what things are worth, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
 | Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
 | Your favorites and lists: their names, what you wrote about them, what is in them, and who you share them with | To group things, and show them to others if you want | Until you delete them |
 | What you lent and borrowed: the thing, who has it, the dates, and your note. The borrower can be someone without an account, by the name you type | To know who has what | Until you delete the loan or the thing |
 | What you asked to borrow, your message and the answer | To pass it on to the thing's owner | Until you take it back or put the answer away |
+| Your wish lists: what is on them, your notes, pictures, links to shops with their prices, and who you share them with | To show them to you and to those you choose | Until you delete them. A price that the shop no longer confirms goes after 30 days |
+| What you marked as a gift on someone else's wish list, with your account, or the name you typed if you have none | So that nobody else gives the same | Until you take it back, or the wish is deleted |
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
+| Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day |
 
 The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
 
 **Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
 
-Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. None of them are for following you.
+Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. If you mark a gift on a public wish list without an account, a cookie remembers that it was you, so that you can take it back. None of them are for following you.
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it, its notes and who borrowed it show only to its owner and those who manage the collection. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, what it is worth, where you got it, its notes and who borrowed it show only to its owner and those who manage the collection. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Whoever you share a wish list with** sees everything on it, and what others marked as a gift, with their names. The person whose list it is isn't shown those marks. With a public link that is anyone who has the link.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list.
 - **Your server's owner** has no page that opens your collections, but can read the database and the files, and download backups. They can also delete your account. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
@@ -42,7 +46,11 @@ Your server only contacts others for what you or its owner use. They see the ser
 
 **Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
+**Market prices.** Only with a key that you enter yourself, your server asks PriceCharting about your video games (barcode, or title and platform), BrickEconomy about your LEGO sets (set number) and Numista about your coins (its number for the coin). It does so about every week, and they can tell whose key it is. They aren't told your name or how many you have. When a price is in another currency, your server gets the day's exchange rates from the European Central Bank, which learns nothing about your things.
+
 Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+
+**Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links that search at Amazon, eBay and other shops send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the list.
 
 **Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
 

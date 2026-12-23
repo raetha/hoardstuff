@@ -18,9 +18,12 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Put a backup back from the browser. It now takes a command, while HoardStuff is stopped.
 - Encrypt backups with a password, for keeping them with someone else.
-- A wish list, kept apart from what you own. Importing leaves wanted things out until then.
+- Wish lists in exports.
+- Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
+- What a collection was worth over time. Only the last value and market price are kept.
+- Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
@@ -34,7 +37,7 @@ Known work for later, most useful first within each group.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.
 - Limits per account on storage and lookups.
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
-- Commercial agreements with TMDB, BoardGameGeek and IGDB.
+- Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all.
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## Set aside

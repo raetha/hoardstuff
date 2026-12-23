@@ -49,6 +49,11 @@
     });
   }
 
+  for (const button of document.querySelectorAll("[data-print]")) {
+    button.hidden = false;
+    button.addEventListener("click", () => print());
+  }
+
   // A form that takes a while can't be sent twice.
   document.addEventListener("submit", (event) => {
     if (event.defaultPrevented || !event.target.matches("[data-once]")) return;
@@ -131,7 +136,7 @@
   }
 
   // Finding things: results load under the box, so a barcode scanner can keep going.
-  const finder = $("#finder");
+  const finder = $("#finder:not([data-plain])"); // a plain one loads a page, as any form does
   if (finder) {
     const input = $("input[name=q]", finder);
     const results = $("#results");

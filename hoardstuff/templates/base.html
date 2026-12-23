@@ -26,6 +26,7 @@
   <nav aria-label="Main">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>
     <a href="{% url 'lists' %}"{% if here == 'lists' or here == 'list' or here == 'list_settings' %} aria-current="page"{% endif %}>Lists</a>
+    <a href="{% url 'wishes' %}"{% if here == 'wishes' or here == 'wish_list' or here == 'wish_list_settings' or here == 'wish_add' or here == 'wish_edit' or here == 'wish_new' or here == 'wish_start' %} aria-current="page"{% endif %}>Wishes</a>
     <a href="{% url 'loans' %}"{% if here == 'loans' or here == 'loans_past' or here == 'loan' %} aria-current="page"{% endif %}>Loans</a>
     <a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>Statistics</a>
     <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>Places</a>
@@ -48,7 +49,7 @@
   {% if look.branded %}{% include "_powered.html" %}{% endif %}
   <details>
     <summary>{% if look.branded %}Where details come from{% else %}HoardStuff{% if user.is_authenticated %} {{ version }}{% endif %}, and where details come from{% endif %}</summary>
-    <p>Books: <a href="https://openlibrary.org">Open Library</a> and <a href="https://books.google.com">Google Books</a>. Music: <a href="https://musicbrainz.org">MusicBrainz</a> and the <a href="https://coverartarchive.org">Cover Art Archive</a>. Films: <a href="https://www.themoviedb.org">TMDB</a> and <a href="https://www.wikidata.org">Wikidata</a>. Board games: powered by <a href="https://boardgamegeek.com">BoardGameGeek</a>, and Wikidata. Video games: <a href="https://www.igdb.com">IGDB</a> and Wikidata. Barcodes: <a href="https://www.upcitemdb.com">UPCitemdb</a>.</p>
+    <p>Books: <a href="https://openlibrary.org">Open Library</a> and <a href="https://books.google.com">Google Books</a>. Music: <a href="https://musicbrainz.org">MusicBrainz</a> and the <a href="https://coverartarchive.org">Cover Art Archive</a>. Films: <a href="https://www.themoviedb.org">TMDB</a> and <a href="https://www.wikidata.org">Wikidata</a>. Board games: powered by <a href="https://boardgamegeek.com">BoardGameGeek</a>, and Wikidata. Video games: <a href="https://www.igdb.com">IGDB</a> and Wikidata. Barcodes: <a href="https://www.upcitemdb.com">UPCitemdb</a>. Market prices, with your own key: <a href="https://www.pricecharting.com">PriceCharting</a>, <a href="https://www.brickeconomy.com">BrickEconomy</a> and <a href="https://en.numista.com">Numista</a>.</p>
     <p>This product uses the TMDB API but is not endorsed or certified by TMDB. HoardStuff uses <a href="https://trakt.tv">Trakt</a> but is not endorsed or certified by Trakt.</p>
     <p><a href="https://raetha.github.io/hoardstuff/guide/privacy.html">What HoardStuff keeps and sends</a></p>
   </details>

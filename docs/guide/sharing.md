@@ -11,7 +11,7 @@ A new collection is yours alone. Open it, choose **Sharing and settings**, and p
 | **One person** | Showing someone your books | The same as friends, for one |
 | A **public link** | Anyone | Looking only, without an account |
 
-To show only some of your things, or a mix from several collections, [share a list](lists.md) instead.
+To show only some of your things, or a mix from several collections, [share a list](lists.md) instead. A [wish list](wishes.md) is shared by itself too.
 
 Make families and groups of friends under **People**. Being in a group shows nobody your things until you share a collection with it. People are asked before they are in a family, because in one you share where things are and its managers can change what belongs to it. The question is on their first page. For the same reason a group of friends can't become a family once others are in it.
 
@@ -31,7 +31,7 @@ You can also change the collection's settings, share it and delete it.
 
 ## Who sees what you paid
 
-Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, when and where it was bought, and its notes. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
+Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, what it is worth, when and where it was bought, and its notes. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.
 
 For things that belong to all of you, that is everyone who can add to the collection. A [field of your own](types.md) can be private in the same way.
 

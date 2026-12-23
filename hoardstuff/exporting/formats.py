@@ -69,6 +69,10 @@ YOURS = [  # what whoever exports it makes of a thing
     Column("My lists", "list", ("yours", "lists")),
     Column("Pages read", "number", ("yours", "pages_read")),
 ]
+MARKET = [
+    Column("Market price each", "money", ("market_price", "each")),
+    Column("Market price from", "text", ("market_price", "source")),
+]
 REST = [
     Column("Added", "time", ("added_at",)),
     Column("Added by", "text", ("added_by",)),
@@ -90,6 +94,8 @@ def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
         )
         for field in shelf["fields"]
     ]
+    if any("market_price" in thing for thing in shelf["items"]):
+        found += MARKET
     if any("yours" in thing for thing in shelf["items"]):
         found += YOURS
     if any("loans" in thing for thing in shelf["items"]):
