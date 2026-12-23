@@ -2,7 +2,7 @@
 
 A plugin connects HoardStuff to one other service. It can look things up there, read a file that people take out of there, keep someone's account there in step, or several of these. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 
-This is new, and can still change until the first release. Plugins that look things up are asked whenever someone scans or searches, those that read files show on the import page, and those that fetch from an account under Linked accounts.
+This is new, and can still change until the first release. Plugins that look things up are asked whenever someone scans or searches, those that read files show on the import page, and those that fetch from an account under **Sync** on a collection.
 
 ## Adding one to your server
 
@@ -96,6 +96,8 @@ class Shelfie(Plugin):
 - Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
 - `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
+- `icon` is what a collection that syncs shows: the `d` of one SVG path in a 24 by 24 box, drawn in the colour of the text. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use.
+- People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
 
 [`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.

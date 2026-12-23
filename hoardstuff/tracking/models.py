@@ -87,21 +87,36 @@ class OutsideId(models.Model):
 
 
 class Link(models.Model):
-    """How one person's account at a service stays in step with their collections. The key or token to get in is
-    in the connection."""
+    """One person's account at a service, and how syncing with it goes. The key or token to get in is in the
+    connection. Which collections it is for is in Synced: nothing is asked or sent while there are none."""
+
+    connection = models.OneToOneField("connections.Connection", models.CASCADE, related_name="link")
+    name = models.CharField(max_length=120, blank=True)  # the account's, over there
+    # The numbers of what was added from there, so that a thing someone takes away here doesn't come back.
+    added = models.JSONField(default=list)
+    next_at = models.DateTimeField(null=True, db_index=True)  # None without collections, and once it can't get in
+    synced_at = models.DateTimeField(null=True)
+    problem = models.CharField(max_length=300, blank=True)
+
+    @property
+    def stopped(self) -> bool:
+        """Whether it waits for its person to sign in again."""
+        return bool(self.problem) and self.next_at is None
+
+
+class Synced(models.Model):
+    """A collection that one person keeps in step with their account at a service. Others who share the collection
+    don't see that, and can link their own."""
 
     class Add(models.TextChoices):
         OWNED = "owned", "What is marked as owned there"
         LISTS = "lists", "Everything there, except what I only want"
         NONE = "none", "Nothing. Only keep in step what is here already"
 
-    connection = models.OneToOneField("connections.Connection", models.CASCADE, related_name="link")
-    name = models.CharField(max_length=120, blank=True)  # the account's, over there
-    collection = models.ForeignKey("inventory.Collection", models.SET_NULL, null=True, related_name="+")
-    add = models.CharField(max_length=5, choices=Add, default=Add.OWNED)
+    link = models.ForeignKey(Link, models.CASCADE, related_name="synced")
+    collection = models.ForeignKey("inventory.Collection", models.CASCADE, related_name="synced")
+    add = models.CharField(max_length=5, choices=Add, default=Add.NONE)  # only one collection of a link adds things
     send = models.BooleanField(default=True)
-    # The numbers of what was added from there, so that a thing someone takes away here doesn't come back.
-    added = models.JSONField(default=list)
-    next_at = models.DateTimeField(null=True, db_index=True)  # None until it is set up, and once it can't get in
-    synced_at = models.DateTimeField(null=True)
-    problem = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["link", "collection"], name="one_synced_each")]

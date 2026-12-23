@@ -102,4 +102,4 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 ## Order to build in
 
 1. BoardGameGeek, from there to here.
-2. Discogs, both ways.
+2. Discogs, both ways. It has folders, so linking could keep each folder in step with a collection of its own.

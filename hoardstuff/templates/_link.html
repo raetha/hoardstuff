@@ -1,0 +1,3 @@
+<form method="post" action="{% url 'link' row.plugin.key %}" autocomplete="off" data-once style="margin-bottom:18px">{% csrf_token %}{% if shelf %}<input type="hidden" name="for" value="{{ shelf.pk }}">{% endif %}
+      {% if row.plugin.signin %}<button class="btn go">Link {{ row.plugin.name }}{% if row.link %} again{% endif %}</button>
+      {% else %}<div class="f"><label for="key-{{ row.plugin.key }}">Key</label><div class="copy"><input id="key-{{ row.plugin.key }}" name="secret" type="password" autocomplete="new-password" required><button class="btn">Link</button></div><small>{{ row.plugin.key_help }}{% if row.plugin.key_link %} <a href="{{ row.plugin.key_link }}" rel="noreferrer">Get one</a>.{% endif %}</small></div>{% endif %}</form>

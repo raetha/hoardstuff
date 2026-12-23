@@ -5,10 +5,12 @@
   <div>
     <h1>{{ shelf.name }}</h1>
     <p>{{ total }} {{ shelf.type.noun }}{{ total|pluralize }}{% if shelf.role != "owner" %}, from {{ shelf.owner }}{% if shelf.role == "viewer" or shelf.public %}. You can look, but not change anything{% endif %}{% elif shelf.shared_with %}, shared with {{ shelf.shared_with|join:", " }}{% endif %}</p>
+    {% if not shelf.public %}{% include "_signs.html" %}{% endif %}
   </div>
   <div class="row">
     {% if total and not shelf.public %}<a class="btn" href="{% url 'statistics' %}?in={{ shelf.pk }}">Statistics</a>{% endif %}
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">Sharing and settings</a>{% endif %}
+    {% if shelf.can_sync and not shelf.public %}<a class="btn" href="{% url 'sync' shelf.pk %}">Sync</a>{% endif %}
     {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">Export</a>{% endif %}
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">Add {{ shelf.type.one }}</a>{% endif %}
   </div>
