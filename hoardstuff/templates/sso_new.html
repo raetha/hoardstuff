@@ -1,0 +1,11 @@
+{% extends "_door.html" %}
+{% block title %}New here · {% endblock %}
+{% block door %}
+<h1>{% if invited %}Hello, {{ invited }}{% else %}New here?{% endif %}</h1>
+{% include "_notes.html" %}{% if invited %}<p>From now on {{ service.name }}{% if label %}, as <strong>{{ label }}</strong>,{% endif %} signs you in as “{{ invited.username }}”.</p>
+<form method="post">{% csrf_token %}<button class="btn go">Yes, go in</button></form>
+{% else %}<p>HoardStuff doesn't know your {{ service.name }} account{% if label %} <strong>{{ label }}</strong>{% endif %} yet.</p>
+{% if form %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">Create my account</button></form>{% endif %}
+<div class="or"><p><strong>Do you have an account here?</strong> Sign in to it once, and {{ service.name }} opens it from then on.</p><a class="btn" href="{% url 'login' %}?next={% url 'sso_link' %}">Sign in and link it</a></div>
+{% if not form %}<p class="soft" style="margin-top:24px">No account? Ask whoever runs this server to add you.</p>{% endif %}{% endif %}
+{% endblock %}

@@ -19,6 +19,8 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
 from hoardstuff.siteconfig import branding
+from hoardstuff.sso import services, ways_left
+from hoardstuff.sso import views as sso
 
 from . import devices, guesses, two_step
 from .access import admin_required, confirm_first, setup_code
@@ -47,8 +49,9 @@ class SignIn(LoginView):
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(
-            open_signup=siteconfig.enabled("open_signup"), passkeys=two_step.passkeys_work(self.request), **kwargs
-        )
+            open_signup=siteconfig.enabled("open_signup"), passkeys=two_step.passkeys_work(self.request),
+            sso=list(services().values()), **kwargs
+        )  # fmt: skip
 
 
 @login_not_required
@@ -95,7 +98,10 @@ def welcome(request, uid, token):
         form.save()
         user.devices.all().delete()
         return redirect("home" if two_step.start(request, user) else "login_check")
-    return render(request, "welcome.html", {"form": form, "person": user})
+    others = [] if user.has_usable_password() else list(services().values())
+    if others:
+        sso.invite(request, user, token)
+    return render(request, "welcome.html", {"form": form, "person": user, "sso": others})
 
 
 def _ways_in(request) -> dict:
@@ -106,20 +112,27 @@ def _ways_in(request) -> dict:
         "devices": devices.current(request.user),
         "this_device": request.session[devices.TOKEN],
         "codes_left": request.user.recovery_codes.count(),
+        **sso.for_account(request.user),
     }
 
 
 def account(request):
     profile = ProfileForm(instance=request.user)
-    password = PasswordChangeForm(request.user)
+    # Someone who came from another service may not have one yet.
+    first = not request.user.has_usable_password()
+    password_form = SetPasswordForm if first else PasswordChangeForm
+    password = password_form(request.user)
     if request.method == "POST":
         if request.POST.get("form") == "password":
+            if first and not two_step.confirmed(request):
+                request.session["confirming"] = reverse("account")
+                return redirect("confirm")
             try:
                 two_step.count_try(request.user)
             except two_step.Refused as refused:
                 messages.error(request, str(refused))
                 return redirect("account")
-            password = PasswordChangeForm(request.user, request.POST)
+            password = password_form(request.user, request.POST)
             if "old_password" not in password.errors:
                 two_step.clear_tries(request.user)
             if password.is_valid():
@@ -136,7 +149,8 @@ def account(request):
                 return redirect("account")
             request.user.refresh_from_db()
     # Django puts the cursor here, which would scroll past everything above it.
-    password.fields["old_password"].widget.attrs.pop("autofocus", None)
+    for field in password.fields.values():
+        field.widget.attrs.pop("autofocus", None)
     return render(
         request,
         "account.html",
@@ -169,7 +183,7 @@ def account_delete(request):
 
 
 def _everyone():
-    return User.objects.order_by("name", "username").prefetch_related("passkeys")
+    return User.objects.order_by("name", "username").prefetch_related("passkeys", "identities")
 
 
 def _password_link(request, user) -> str:
@@ -339,7 +353,8 @@ def confirm(request):
             error = str(refused)
     works = two_step.passkeys_work(request)
     mine = works and request.user.passkeys.filter(site=two_step.site(request)).exists()
-    return render(request, "confirm.html", {"error": error, "passkeys": mine})
+    page = {"error": error, "passkeys": mine, "sso": sso.for_account(request.user)["sso_confirm"]}
+    return render(request, "confirm.html", page)
 
 
 def _added(request, what: str):
@@ -405,6 +420,9 @@ def passkey_new(request):
 @require_POST
 def passkey_remove(request, pk):
     passkey = get_object_or_404(request.user.passkeys, pk=pk)
+    if not ways_left(request.user, without=passkey):
+        messages.error(request, "That is your only way in. Choose a password first.")
+        return redirect("account")
     passkey.delete()
     two_step.tidy(request.user)
     messages.success(request, f"“{passkey}” removed. You can delete it from your device too.")

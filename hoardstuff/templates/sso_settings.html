@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Signing in · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>Signing in</h1><a class="btn" href="{% url 'settings' %}">All settings</a></div>
+  <p>Let people sign in here with an account they have elsewhere. Passwords and passkeys keep working. <a href="https://raetha.github.io/hoardstuff/guide/single-sign-on.html" rel="noreferrer">How to set it up</a>.</p>
+  <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}
+  <fieldset><legend>Your own service</legend>
+    <p>Authentik, Authelia, Keycloak, Pocket ID or anything else that speaks OpenID Connect. Give it this redirect address:</p>
+    <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'sso_back' 'sso' %}</code></li>{% endfor %}</ul>
+    {% for row in own %}{% include "_option.html" %}{% endfor %}</fieldset>
+  <fieldset><legend>Google</legend>
+    <p>Make an OAuth client for a web application in the <a href="https://console.cloud.google.com/auth/clients" rel="noreferrer">Google Cloud console</a>, with this redirect address. It has to start with https.</p>
+    <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'sso_back' 'google' %}</code></li>{% endfor %}</ul>
+    <p>Anyone has a Google account, so people can only make a new account here with it if anyone may, under <a href="{% url 'settings' %}">Server settings</a>. Others link it to the account you made for them.</p>
+    {% for row in google %}{% include "_option.html" %}{% endfor %}</fieldset>
+  <button class="btn go">Save</button></form>
+</div>
+{% endblock %}

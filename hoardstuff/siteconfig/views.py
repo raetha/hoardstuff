@@ -9,38 +9,48 @@ from hoardstuff.accounts.access import admin_required
 from . import branding
 
 
+def save_options(given, options: dict) -> None:
+    """Saves a form with these settings on it."""
+    for key, option in options.items():
+        if option.pinned:
+            continue
+        value = given.get(key, "").strip()
+        if option.kind == "secret":
+            # An empty box means "keep what is saved", since the page never shows it.
+            if f"{key}_clear" in given:
+                siteconfig.save(key, "")
+            elif value:
+                siteconfig.save(key, value)
+        elif option.kind == "switch":
+            siteconfig.save(key, "true" if key in given else "")
+        else:
+            siteconfig.save(key, value or option.default)
+
+
+def options_to_show(options: dict) -> list[dict]:
+    """What _option.html needs for each of these settings."""
+    current = siteconfig.values()
+    return [
+        {
+            "option": option,
+            "value": "" if option.kind == "secret" else current[key],
+            "on": option.kind == "switch" and siteconfig.on(current[key]),
+            "saved": bool(current[key]) and option.kind == "secret",
+            "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
+        }
+        for key, option in options.items()
+    ]
+
+
 @admin_required
 def edit(request):
     # The others have a page of their own.
     shown = {key: option for key, option in siteconfig.OPTIONS.items() if option.group in ("server", "lookup")}
     if request.method == "POST":
-        for key, option in shown.items():
-            if option.pinned:
-                continue
-            value = request.POST.get(key, "").strip()
-            if option.kind == "secret":
-                # An empty box means "keep what is saved", since the page never shows it.
-                if f"{key}_clear" in request.POST:
-                    siteconfig.save(key, "")
-                elif value:
-                    siteconfig.save(key, value)
-            elif option.kind == "switch":
-                siteconfig.save(key, "true" if key in request.POST else "")
-            else:
-                siteconfig.save(key, value or option.default)
+        save_options(request.POST, shown)
         messages.success(request, "Settings saved.")
         return redirect("settings")
-    current = siteconfig.values()
-    rows = [
-        {
-            "option": option,
-            "value": "" if option.kind == "secret" else current[key],
-            "on": option.kind == "switch" and siteconfig.enabled(key),
-            "saved": bool(current[key]) and option.kind == "secret",
-            "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
-        }
-        for key, option in shown.items()
-    ]
+    rows = options_to_show(shown)
     groups = [
         ("This server", [r for r in rows if r["option"].group == "server"]),
         ("Looking things up", [r for r in rows if r["option"].group == "lookup"]),

@@ -5,12 +5,13 @@
   <div class="head"><h1>Your account</h1></div>
   <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_themes.html" with form=profile %}<button class="btn go">Save</button></fieldset></form>
   <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
+    {% if not user.has_usable_password %}<p>You don't have one: you sign in another way. With a password you can always get in, also when that doesn't work.</p>{% endif %}
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
-    <button class="btn">Change password</button></fieldset></form>
+    <button class="btn">{% if user.has_usable_password %}Change password{% else %}Choose this password{% endif %}</button></fieldset></form>
   <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
   <p><a href="{% url 'linked' %}">Linked accounts</a>, to keep your collections in step with other services.</p>
   <p><a href="{% url 'export' %}">Export your collections</a> to a file, to keep or to use elsewhere.</p>
-  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, lookup keys, colours, logo and HTTPS.</p>{% endif %}
+  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo and HTTPS.</p>{% endif %}
   <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
     <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
     <h3>Authenticator app</h3>
@@ -23,6 +24,11 @@
     {% else %}<p class="soft">Passkeys can only be added when HoardStuff is open at a name with https, such as https://hoard.example.org. You have it open at {{ request.scheme }}://{{ request.get_host }}.</p>{% endif %}
     {% if user.two_step %}<h3>Recovery codes</h3><p>Each one signs you in once, for when you don't have your phone or passkey. You have {{ codes_left }} left.</p><form method="post" action="{% url 'recovery_codes' %}">{% csrf_token %}<button class="btn">Make new codes</button></form>{% endif %}
   </section>
+  {% if sso or identities %}<section class="ways" id="other-services"><h2>Sign in with another account</h2>
+    <p>Link an account you have at one of these, and it signs you in here.</p>
+    {% if identities %}<ul class="keys">{% for one in identities %}<li><div><strong>{% if one.service %}{{ one.service.name }}{% else %}{{ one.issuer }}{% endif %}</strong><br><span class="soft">{% if one.label %}{{ one.label }}. {% endif %}{% if one.service %}{% if one.last_used %}Last used {{ one.last_used|date }}{% endif %}{% else %}This server doesn't use it any more.{% endif %}</span></div><form method="post" action="{% url 'sso_unlink' one.pk %}">{% csrf_token %}<button class="btn" aria-label="Unlink {{ one }}">Unlink</button></form></li>{% endfor %}</ul>{% endif %}
+    {% if sso %}<p class="row">{% for service in sso %}<a class="btn" href="{% url 'sso_start' service.key %}">Link {{ service.name }}</a>{% endfor %}</p>{% endif %}
+  </section>{% endif %}
   <section class="ways" id="devices"><h2>Where you're signed in</h2>
     <p>Sign out anything you don't recognise, then change your password. A browser you don't use for 60 days is signed out by itself.</p>
     <ul class="keys">{% for device in devices %}<li><div><strong>{{ device }}</strong>{% if device.token == this_device %} <span class="owned">This one</span>{% endif %}<br><span class="soft">{% if device.token != this_device %}Last used {{ device.last_seen|date:"DATETIME_FORMAT" }}{% if device.address %} from {{ device.address }}{% endif %}. {% elif device.address %}At {{ device.address }}. {% endif %}Signed in {{ device.created|date }}.</span></div>{% if device.token != this_device %}<form method="post" action="{% url 'device_end' device.pk %}">{% csrf_token %}<button class="btn" aria-label="Sign out {{ device }}">Sign out</button></form>{% endif %}</li>{% endfor %}</ul>

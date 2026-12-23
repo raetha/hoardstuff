@@ -188,6 +188,10 @@ def confirm(request) -> None:
     request.session["confirmed_at"] = time.time()
 
 
+def unconfirm(request) -> None:
+    request.session.pop("confirmed_at", None)
+
+
 def confirmed(request) -> bool:
     return time.time() - request.session.get("confirmed_at", 0) < CONFIRMED_FOR
 

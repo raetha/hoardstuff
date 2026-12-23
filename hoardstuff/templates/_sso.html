@@ -1,0 +1,1 @@
+{% if sso %}<div class="or row">{% for service in sso %}<a class="btn" href="{% url 'sso_start' service.key %}{% if again %}?again=1{% elif next %}?next={{ next|urlencode:"" }}{% endif %}">{{ words }} {{ service.name }}</a>{% endfor %}</div>{% endif %}

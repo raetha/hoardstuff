@@ -84,5 +84,10 @@ def signed_in(request, username: str) -> None:
     _take_back(at_name)
 
 
+def may_go_elsewhere(request) -> bool:
+    """Whether to ask another service about someone again, which keeps a worker busy while it answers."""
+    return count(f"elsewhere:{_where(request).replace(':', '_')}") <= HERE or _shared(request)
+
+
 def may_sign_up(request) -> bool:
     return count(f"sign-up:{_where(request).replace(':', '_')}") <= NEW_ACCOUNTS

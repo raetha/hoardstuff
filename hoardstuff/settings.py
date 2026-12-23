@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "hoardstuff.accounts",
     "hoardstuff.siteconfig",
+    "hoardstuff.sso",
     "hoardstuff.https",
     "hoardstuff.groups",
     "hoardstuff.inventory",
