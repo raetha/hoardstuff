@@ -7,6 +7,7 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 - **Scan it in.** A barcode, ISBN or title fills in the details and the cover.
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
+- **Yours, ours or public.** Share with a family, friends or one person. Everyone looks after their own things, and a public link lets others look.
 - **Nothing in the way.** Turn off what you or your family don't collect.
 - **One container.** SQLite is built in; PostgreSQL, MariaDB, and Redis or Valkey are there if you want them.
 

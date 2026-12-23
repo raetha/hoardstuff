@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from hoardstuff.accounts.models import User
+from hoardstuff.groups.models import Group
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 
 PASSWORD = "look-around"
@@ -185,8 +186,13 @@ class Command(BaseCommand):
             self._add(games, alex, title, maker, year, "Hall cupboard", format=kind, **details)
         games.items.filter(maker__in=["Elizabeth Hargrave", "Cole Wehrle"]).update(owner=robin)
         games.items.filter(maker__in=["Klaus Teuber", "Isaac Childres"]).update(owner=alex)
-        for shared, other in ((films, robin), (music, alex), (games, robin)):
-            shared.memberships.create(user=other, role="editor")
+        family = Group.objects.create(name="The household")
+        family.people.create(user=alex, manager=True)
+        family.people.create(user=robin)
+        for shared in (films, music, games):
+            shared.memberships.create(group=family, role="member")
+            shared.joint = True
+            shared.save()
 
         kits = CollectionType.objects.create(
             slug="building-kits", name="Building kits", noun="kit", maker_label="Brand", shape="box",

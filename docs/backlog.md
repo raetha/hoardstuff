@@ -8,7 +8,9 @@ Known work for later, most useful first within each group.
 - Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
 - Lending: who has it and since when; later, requests between accounts, sent to the thing's owner.
 - Import and export as CSV, and import from BoardGameGeek and Discogs collections.
-- Move things between collections, and change several at once.
+- Move or change several things at once, and move things between types.
+- Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
+- Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Built-in types for video games, Lego kits, coins and stamps, with their own sources.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own.
@@ -22,9 +24,9 @@ Known work for later, most useful first within each group.
 
 - Authenticator keys encrypted with a key kept apart from the database.
 - Email: confirming addresses and resetting passwords.
-- Sharing by username or link. Sharing now lists everyone on the server.
+- Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
-- Public collection pages, following, comments, loan and borrow requests.
+- Listed public collections (now only by link), following, comments, loan and borrow requests.
 - Limits per account on storage and lookups; lookups in the background.
 - Full-text search in PostgreSQL. Searching now reads each item's text, which is fine for thousands.
 - Commercial agreements with TMDB and BoardGameGeek.
