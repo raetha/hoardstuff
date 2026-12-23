@@ -136,7 +136,7 @@
   }
 
   // Finding things: results load under the box, so a barcode scanner can keep going.
-  const finder = $("#finder");
+  const finder = $("#finder:not([data-plain])"); // a plain one loads a page, as any form does
   if (finder) {
     const input = $("input[name=q]", finder);
     const results = $("#results");

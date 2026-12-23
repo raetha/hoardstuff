@@ -50,6 +50,13 @@ OPTIONS = {
             kind="switch",
         ),
         Option(
+            "amazon_site",
+            "Amazon site",
+            "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
+            "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out.",
+            "www.amazon.com",
+        ),
+        Option(
             "tmdb_key",
             "TMDB key",
             "Posters, cast and running times for films and TV. Free for personal use. "
