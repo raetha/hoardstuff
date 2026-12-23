@@ -71,6 +71,7 @@ def record_of(about) -> Record:
         series_number=series[1] if series[0] else "",
         data=filled(
             format="Ebook",
+            file="EPUB",
             publisher=next(iter(texts("publisher")), ""),
             subjects=texts("subject"),
             summary=plain(summaries[0]) if summaries else "",

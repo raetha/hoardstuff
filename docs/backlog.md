@@ -7,7 +7,7 @@ Known work for later, most useful first within each group.
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: who has it and since when, while its place stays where it goes back to; later, requests between accounts, sent to the thing's owner.
-- The import screen, then linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
+- More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - The lookup sources as plugins too, so that others can add those.
 - Read a JSON export back in, with its history, own fields and pictures. A CSV export can already be read as a spreadsheet.
 - Change several things at once (putting them in a place works), and move things between types.
@@ -18,7 +18,8 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - Keep a search under a name, and see it as a shelf.
-- A wish list, kept apart from what you own.
+- A wish list, kept apart from what you own. Importing leaves wanted things out until then.
+- Tags. Imports drop them, and Goodreads' extra shelves, for now.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).

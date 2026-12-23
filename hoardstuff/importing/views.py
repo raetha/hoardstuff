@@ -1,0 +1,187 @@
+from dataclasses import dataclass, field
+
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.template.defaultfilters import pluralize
+
+from hoardstuff.inventory import details
+from hoardstuff.inventory.models import ADDS, CollectionType
+from hoardstuff.inventory.views import _adding_for, _open, _owners
+from hoardstuff.plugins import BadFile, Record, Status
+from hoardstuff.plugins.loading import loaded
+
+from . import NoTitle, read
+from .models import Unfilled, Upload
+from .saving import Known, bring_in
+from .spreadsheet import targets
+
+MOST_FILES = 100  # what Django takes in one form
+MOST_BYTES = 200 * 1024 * 1024
+SHOWN = 100
+NO_LIST = "No list"
+# What a column can be besides a detail of the thing itself.
+OTHER_COLUMNS = {
+    "group": "List or shelf", "copies": "Copies", "location": "Where it is", "acquired_on": "Got it on",
+    "store": "Bought from", "price": "Paid", "notes": "Notes", "tags": "Tags", "rating": "Your rating",
+    "review": "Your review",
+}  # fmt: skip
+
+
+@dataclass
+class Found:
+    """Everything in the files of one upload."""
+
+    records: list[tuple[str, Record]] = field(default_factory=list)  # each with the key of its service
+    problems: list[str] = field(default_factory=list)
+    skipped: int = 0
+    sources: list[str] = field(default_factory=list)  # names, to show
+    headings: list[dict] = field(default_factory=list)  # a spreadsheet's columns
+    title_missing: bool = False
+
+
+def _kind_of(shelf) -> str:
+    return shelf.type.lookup
+
+
+def _read(upload: Upload, shelf) -> Found:
+    found, one = Found(), len(upload.names) == 1
+    for name, content in upload.contents():
+        try:
+            result = read(content, _kind_of(shelf), upload.columns if one else None)
+        except NoTitle as exc:
+            found.problems.append(str(exc) if one else f"{name}: {exc}")
+            if one:
+                found.title_missing = True
+                found.headings = [{"name": name, "is": upload.columns.get(name, "") if upload.columns else ""}
+                                  for name in exc.headings]  # fmt: skip
+            continue
+        except BadFile as exc:
+            found.problems.append(str(exc) if one else f"{name}: {exc}")
+            continue
+        plugin = loaded().plugins.get(result.source)
+        if plugin and _kind_of(shelf) not in plugin.kinds:
+            found.problems.append(f"{name} is from {plugin.name}, which isn't for a collection like this one.")
+            continue
+        source_name = plugin.name if plugin else "a spreadsheet"
+        if source_name not in found.sources:
+            found.sources.append(source_name)
+        found.records += [(result.source, record) for record in result.records]
+        found.skipped += len(result.skipped)
+        if one and not plugin:
+            found.headings = [
+                {"name": heading, "is": result.columns.get(heading, "")}
+                for heading in [*result.columns, *result.unused]
+            ]
+    return found
+
+
+def _lists(found: Found) -> list[dict]:
+    """The lists in the files. One is ticked unless everything on it is only wanted, or gone."""
+    lists = {}
+    for _, record in found.records:
+        row = lists.setdefault(record.group, {"key": record.group, "total": 0, "ticked": False})
+        row["name"] = record.group or NO_LIST
+        row["total"] += 1
+        row["ticked"] |= record.owned is not False and (record.status != Status.WANTED or bool(record.owned))
+    return sorted(lists.values(), key=lambda row: -row["total"])
+
+
+def _choices(shelf) -> list[tuple[str, str]]:
+    """What a column can be for this kind of collection."""
+    known = {spec.path: spec.label for spec in details.fields_of(shelf)}
+    names = {**known, **OTHER_COLUMNS}
+    return [("", "Leave it out"), *((target, names[target]) for target in targets(_kind_of(shelf)) if target in names)]
+
+
+def upload(request, pk):
+    """Choosing the files."""
+    shelf = _open(request.user, pk, *ADDS)
+    problem = ""
+    if request.method == "POST":
+        files = request.FILES.getlist("files")
+        if not files:
+            problem = "Choose a file first."
+        elif sum(file.size for file in files) > MOST_BYTES:
+            problem = "That is more than 200 MB. Bring in fewer files at a time."
+        else:
+            waiting = Upload(user=request.user, collection=shelf, names=[file.name[:200] for file in files])
+            waiting.keep(files)
+            waiting.save()
+            return redirect("import_check", pk, waiting.pk)
+    kind = _kind_of(shelf)
+    services = [plugin for plugin in loaded().plugins.values() if plugin.reads_files and kind in plugin.kinds]
+    services.sort(key=lambda plugin: plugin.name.lower())
+    context = {"shelf": shelf, "services": services, "problem": problem, "most": MOST_FILES}
+    return render(request, "import.html", context, status=400 if problem else 200)
+
+
+def check(request, pk, upload):
+    """Shows what is in the files, and brings it in once someone has said what they want."""
+    shelf = _open(request.user, pk, *ADDS)
+    waiting = get_object_or_404(Upload, pk=upload, user=request.user, collection=shelf)
+    if "stop" in request.POST:
+        waiting.discard()
+        return redirect("item_find", pk)
+    if "columns" in request.POST:
+        said = zip(request.POST.getlist("heading"), request.POST.getlist("is"), strict=False)
+        waiting.columns = {heading: target for heading, target in said if target}
+        waiting.save()
+        return redirect("import_check", pk, upload)
+    try:
+        found = _read(waiting, shelf)
+    except FileNotFoundError as exc:
+        raise Http404 from exc
+    if "save" in request.POST and found.records:
+        return _save(request, shelf, waiting, found)
+    lists, already = _lists(found), Known(shelf)
+    owners = _owners(shelf, request.user)
+    rows = [{"record": record, "here": already.take(source, record)} for source, record in found.records]
+    context = {
+        "shelf": shelf, "found": found, "lists": lists if len(lists) > 1 else [], "rows": rows[:SHOWN],
+        "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
+        "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
+        "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
+        "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames"),
+        "tagged": any(record.tags for _, record in found.records),
+    }  # fmt: skip
+    return render(request, "import_check.html", context)
+
+
+def _marked(found: Found) -> int:
+    """How many are marked as owned, where the rest doesn't say. Goodreads is like that."""
+    said = [record.owned for _, record in found.records]
+    return sum(owned is True for owned in said) if None in said else 0
+
+
+def _save(request, shelf, waiting: Upload, found: Found):
+    lists = {row["key"] for row in _lists(found)}
+    wanted = set(request.POST.getlist("list")) if len(lists) > 1 else lists
+    records = [(source, record) for source, record in found.records if record.group in wanted]
+    if "marked" in request.POST:
+        records = [(source, record) for source, record in records if record.owned]
+    if not records:
+        messages.error(request, "Tick at least one list with something on it.")
+        return redirect("import_check", shelf.pk, waiting.pk)
+    if "whose" in request.POST:
+        offered = {str(person.pk) if person else "": person for person in _owners(shelf, request.user)}
+        owner = offered.get(request.POST["whose"], _adding_for(request, shelf))
+    else:
+        owner = _adding_for(request, shelf)
+    outcome = bring_in(shelf, records, by=request.user, owner=owner)
+    if "look_up" in request.POST and shelf.type.lookup not in (CollectionType.Lookup.NONE, "barcode"):
+        Unfilled.objects.bulk_create([Unfilled(item=item, user=request.user) for item in outcome.added])
+    waiting.discard()
+    messages.success(request, _told(shelf, outcome, "look_up" in request.POST))
+    return redirect("collection", shelf.pk)
+
+
+def _told(shelf, outcome, looks_up: bool) -> str:
+    noun, added = shelf.type.noun, len(outcome.added)
+    text = f"{added} {noun}{pluralize(added)} added."
+    if outcome.known:
+        text += f" {outcome.known} {pluralize(outcome.known, 'was,were')} here already"
+        text += f", and {outcome.updated} of those got something that was missing." if outcome.updated else "."
+    if added and looks_up:
+        text += " Covers and missing details are being looked up. That goes on by itself, so you can leave this page."
+    return text

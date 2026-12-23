@@ -1,0 +1,147 @@
+"""Trakt and Simkl: they are told what someone has, and tell what was watched of it. Never anything else."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+
+from hoardstuff.connections.models import Connection
+from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.plugins import Account, Status
+from hoardstuff.plugins.included import simkl, trakt
+from hoardstuff.plugins.loading import loaded
+from hoardstuff.tracking import syncing
+from hoardstuff.tracking.accounts import LinkForm
+from hoardstuff.tracking.models import Link, Personal
+
+HEAT = {"title": "Heat", "year": 1995, "ids": {"trakt": 1, "imdb": "tt0113277", "tmdb": 949}}
+DUNE = {"title": "Dune", "year": 2021, "ids": {"trakt": 2, "imdb": "tt1160419", "tmdb": 438631}}
+
+
+@pytest.fixture
+def films(people):
+    return Collection.objects.create(owner=people["robin"], name="Films", type=CollectionType.objects.get(slug="dvds"))
+
+
+@pytest.fixture
+def heat(films, people):
+    return Item.objects.create(
+        collection=films, title="Heat", year=1995, source="tmdb", source_id="movie/949", added_by=people["robin"],
+        data={"format": "Blu-ray"}, acquired_on=date(2020, 1, 2),
+    )  # fmt: skip
+
+
+@pytest.fixture
+def on_trakt(monkeypatch):
+    monkeypatch.setattr(trakt, "PAUSE", 0)
+    kept = {"collection": [], "watched": [], "ratings": [], "sent": []}
+
+    def ask(name, url, *, json=None, headers, statuses):
+        what = url.removeprefix("https://api.trakt.tv/")
+        if json is None:
+            return kept[what.split("/")[1]]
+        assert what == "sync/collection"
+        kept["sent"] += json["movies"]
+        kept["collection"].append({"movie": HEAT})
+        return {"added": {"movies": 1}, "not_found": {"movies": []}}
+
+    monkeypatch.setattr(trakt, "ask", ask)
+    return kept
+
+
+def linked(service, user, **more):
+    held = Connection.objects.create(service=service, user=user, secret="token")
+    return Link.objects.create(connection=held, add=Link.Add.NONE, next_at=timezone.now(), **more)
+
+
+def test_trakt_gets_what_is_owned_and_nothing_else(on_trakt, heat, people):
+    on_trakt["watched"] = [{"plays": 2, "last_watched_at": "2024-05-06T20:00:00.000Z", "movie": DUNE}]
+    Personal.objects.create(item=heat, user=people["robin"], status="read", rating=5)
+    link = linked("trakt", people["robin"])
+    for _ in range(3):
+        syncing.sync(link)
+        assert not link.problem
+    assert on_trakt["sent"] == [
+        {"ids": {"tmdb": 949}, "collected_at": "2020-01-02T12:00:00.000Z", "media_type": "bluray"}
+    ]
+    # Dune was only watched, so it isn't here. What was said about Heat stays, though Trakt knows nothing of it.
+    assert [item.title for item in Item.objects.all()] == ["Heat"]
+    assert Personal.objects.get().status == "read"
+    # Taken out of the collection there, it isn't put back.
+    on_trakt["collection"].clear()
+    syncing.sync(link)
+    assert len(on_trakt["sent"]) == 1
+
+
+def test_what_was_watched_comes_back_for_every_copy(on_trakt, heat, films, people):
+    Item.objects.create(collection=films, title="Heat", source="tmdb", source_id="movie/949", data={"format": "DVD"})
+    series = Item.objects.create(collection=films, title="Heat", source="tmdb", source_id="tv/949", year=1995)
+    Personal.objects.create(item=heat, user=people["robin"], status="read", reads=[{"finished": "2001-01-01"}])
+    on_trakt["collection"] = [{"movie": HEAT}]
+    on_trakt["watched"] = [{"plays": 3, "last_watched_at": "2024-05-06T20:00:00.000Z", "movie": HEAT}]
+    on_trakt["ratings"] = [{"rating": 9, "movie": HEAT}]
+    link = linked("trakt", people["robin"])
+    syncing.sync(link)
+    assert not link.problem and not on_trakt["sent"] and not series.personal.exists()
+    assert Personal.objects.count() == 2
+    mine = heat.personal.get()
+    assert (mine.status, mine.rating, mine.times) == ("read", Decimal("4.5"), 3)
+    assert [read["finished"] for read in mine.reads] == ["2001-01-01", "2024-05-06"]
+    on_trakt["watched"][0]["last_watched_at"] = "2025-01-01T20:00:00.000Z"
+    syncing.sync(link)
+    mine.refresh_from_db()
+    assert [read["finished"] for read in mine.reads] == ["2001-01-01", "2024-05-06", "2025-01-01"]
+
+
+def test_someone_elses_film_is_not_sent(on_trakt, heat, films, people):
+    films.memberships.create(user=people["sam"], role="member")
+    syncing.sync(linked("trakt", people["sam"]))
+    assert not on_trakt["sent"]
+
+
+def test_simkl_asks_only_for_what_changed(monkeypatch, heat, people):
+    row = {
+        "status": "completed", "last_watched_at": "2023-02-03T10:00:00Z", "user_rating": 8,
+        "movie": {"title": "Heat", "year": 1995, "ids": {"simkl": 7, "tmdb": "949"}},
+    }  # fmt: skip
+    asked, times = [], {"all": "1", "movies": {"rated_at": "1"}}
+
+    def ask(name, url, *, json, headers, params):
+        asked.append((url.removeprefix("https://api.simkl.com/"), params.get("date_from")))
+        return dict(times) if url.endswith("activities") else {"movies": [row]}
+
+    monkeypatch.setattr(simkl, "ask", ask)
+    link = linked("simkl", people["robin"])
+    syncing.sync(link)
+    mine = Personal.objects.get()
+    assert (mine.status, mine.rating, mine.reads) == ("read", Decimal(4), [{"finished": "2023-02-03"}])
+    link = Link.objects.get()
+    syncing.sync(link)
+    assert asked == [("sync/activities", None), ("sync/all-items/movies/all", None), ("sync/activities", None)]
+    times["all"] = "2"
+    syncing.sync(link)
+    assert asked[-1] == ("sync/all-items/movies/all", "1")
+    times.update(all="3", movies={"rated_at": "3"})
+    syncing.sync(link)
+    assert asked[-1] == ("sync/all-items/movies/all", None)
+
+
+def test_a_film_simkl_only_wants_is_not_watched(monkeypatch):
+    row = {"status": "plantowatch", "last_watched_at": None, "movie": {"title": "Heat", "ids": {"simkl": 7}}}
+    monkeypatch.setattr(simkl.Simkl, "_ask", lambda self, account, what, **more: {"movies": [row]}
+                        if "all-items" in what else {"all": "1", "movies": {}})  # fmt: skip
+    (record,) = simkl.Simkl().pull(Account("x"))
+    assert record.status is not Status.READ and not record.reads
+
+
+def test_what_people_can_choose(client, people, films):
+    client.force_login(people["robin"])
+    page = client.get("/linked/").text
+    assert "Trakt" not in page and "Simkl" not in page  # HoardStuff isn't registered there yet
+    for service, offered in (("trakt", {"add", "collection", "send"}), ("simkl", set())):
+        plugin = loaded().plugins[service]
+        form = LinkForm(instance=linked(service, people["robin"]), plugin=plugin)
+        assert set(form.fields) == offered
+        if "add" in offered:
+            assert "lists" not in dict(form.fields["add"].choices)

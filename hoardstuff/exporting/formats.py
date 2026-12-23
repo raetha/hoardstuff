@@ -57,6 +57,14 @@ def _parsed(kind, text):
         return text
 
 
+YOURS = [  # what whoever exports it makes of a thing
+    Column("My status", "text", ("yours", "status_name")),
+    Column("My rating", "number", ("yours", "rating")),
+    Column("My review", "long", ("yours", "review")),
+    Column("Last started", "date", ("yours", "last", "started")),
+    Column("Last finished", "date", ("yours", "last", "finished")),
+    Column("Pages read", "number", ("yours", "pages_read")),
+]
 REST = [
     Column("Added", "time", ("added_at",)),
     Column("Added by", "text", ("added_by",)),
@@ -78,6 +86,8 @@ def columns_of(shelf: dict, *, pictures: bool) -> list[Column]:
         )
         for field in shelf["fields"]
     ]
+    if any("yours" in thing for thing in shelf["items"]):
+        found += YOURS
     found += REST
     if pictures:
         found.append(Column("Pictures", "pictures", ("pictures",)))

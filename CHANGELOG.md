@@ -14,6 +14,10 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
 - **Scan with your phone:** open the camera on the page where you add things and hold a barcode in front of it. Without https, where browsers don't allow that, take a photo of the barcode instead.
 - **Search by what you know:** a title, author, artist, director, actor, designer, publisher, label or year, with as many pages of results as there are. For a book, pick the edition you have. A barcode that nobody knows is kept when you then find the thing by name.
+- **Bring in a list:** from Goodreads, StoryGraph, DVD Profiler, BoardGameGeek, Discogs, your EPUB files or any spreadsheet. You see what is in it first, pick which lists to add, and nothing is added twice. Covers and missing details are looked up afterwards.
+- **You and this book:** keep how far you are, when you read it, your rating and your review. Each person has their own, and nobody else sees it. Films and board games have it too.
+- **Link your Hardcover account:** how far you are in a book, when you read it and your ratings stay the same here and there. It never adds a book you don't own unless you ask for that.
+- **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
 - **Your copy:** when and where you bought it, what you paid, its condition, and whether it's signed and by whom.

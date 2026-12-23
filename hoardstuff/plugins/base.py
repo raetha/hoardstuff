@@ -42,6 +42,7 @@ class Plugin:
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
     # and never for the password they use there.
     signin: DeviceSignIn | None = None
+    needs_app = False  # it signs in with a code, but HoardStuff isn't registered there yet, so nobody can
     key_help = ""  # what key to enter
     key_link = ""  # where to get it
 
@@ -58,6 +59,12 @@ class Plugin:
 
         One without a source_id isn't there yet. An empty one is returned when the service doesn't know it."""
         raise NotImplementedError
+
+    # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
+    # the thing, for a service that also tracks what people don't have. Then nobody can add all of its lists here.
+    sends = "progress"
+    knows_owned = True  # whether it can say that someone has a thing
+    every_read = True  # whether it gives every time someone read or watched it, or only the last
 
     # ---- what it can do
 
