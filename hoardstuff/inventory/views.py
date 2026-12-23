@@ -139,6 +139,7 @@ def _collection_page(request, shelf):
     view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
+    views = VIEWS | {"series": "Sets" if shelf.type.series_label == "Set" else VIEWS["series"]}
     if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
         view = shelf.usual_view
     if not shelf.public and "view" in request.GET and request.session.get("view") != view:
@@ -209,7 +210,7 @@ def _collection_page(request, shelf):
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
-            "views": {key: label for key, label in VIEWS.items() if key == view or not missing.get(key)},
+            "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
             "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose, "where": where, "used": used,

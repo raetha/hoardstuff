@@ -361,3 +361,12 @@ def test_columns_of_a_card_list():
     headings = ["Card Name", "Set Name", "Card Number", "Rarity", "Quantity"]
     found = ["title", "series", "series_number", "data.rarity", "copies"]
     assert guess(headings, "cards") == dict(zip(headings, found, strict=True))
+
+
+def test_cards_come_in_sets_and_not_in_series(client, people):
+    binder = _shelf(people["robin"], "card-games")
+    binder.items.create(title="Charizard", maker="Pokémon", series="Base Set", series_number="4")
+    client.force_login(people["robin"])
+    page = client.get(reverse("collection", args=[binder.pk]), {"view": "list"})
+    assert page.context["views"]["series"] == "Sets"
+    assert "Set" in [column.label for column in page.context["columns"]]
