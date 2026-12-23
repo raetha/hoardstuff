@@ -454,6 +454,28 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .found .also { font-size: 15px; margin-top: 4px; }
 .added { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 20px; background: var(--accent); color: var(--on-accent); border-radius: 6px; font-weight: 650; }
 
+/* ---- wish lists */
+.wants { list-style: none; margin: 0; padding: 0; }
+.wants > li { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 26px; padding: 26px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 12px; }
+.wants > li:first-child { padding-top: 0; }
+.wants h2 { font-size: 30px; overflow-wrap: anywhere; }
+.wants p { margin: 6px 0 0; }
+.wants .row { margin-top: 14px; }
+.wants .cover .txt { font-size: 19px; }
+.most { display: inline-block; margin-bottom: 8px; padding: 1px 8px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 650; font-size: 15px; }
+.buy b { font-variant-numeric: tabular-nums; }
+.shops { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; color: var(--soft); font-size: 15px; }
+.shops a { display: inline-flex; align-items: center; min-height: 32px; }
+.gift input { width: 260px; flex: 0 1 auto; }
+.taken .cover { opacity: 0.45; }
+.taken h2 { color: var(--soft); }
+.wants .row:has(> .got-it) { align-items: start; }
+.got-it summary { cursor: pointer; }
+.got-it form { margin-top: 12px; }
+.got-it select { width: auto; }
+.paste { display: flex; flex-wrap: wrap; gap: 10px; max-width: 760px; }
+.paste input { flex: 1 1 300px; width: auto; }
+
 /* ---- narrowing a search */
 .sift { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 36px; align-items: start; }
 @media (min-width: 761px) { .sieve[open] > summary { display: none; } }
@@ -615,7 +637,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 /* Windows' contrast themes replace every background. These say something with theirs. */
 @media (forced-colors: active) {
   .spine, .cover, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
-  .btn, .pick, .callout, .face, .owned, .added, .notes li { border: 2px solid; }
+  .btn, .pick, .callout, .face, .owned, .most, .added, .notes li { border: 2px solid; }
   :is(.pick, .scopes, .facet, .bar nav, .menu > div) a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .chips input:checked + i { outline-color: Highlight; }
   :focus-visible { outline-color: Highlight; }
@@ -648,13 +670,18 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .thing .stage > .cover, .thing .stage > a { width: min(230px, 70%); }
   .thing .facts { padding: 28px var(--gutter) 48px; }
   .door .show { display: none; }
-  .bar nav { margin-left: 0; order: 3; width: 100%; justify-content: space-between; }
-  .bar nav { gap: 0; }
+  /* The account sits beside the name, so that the whole menu fits on the line below. */
+  .bar { position: relative; }
+  .bar:has(nav) .logo { max-width: calc(100% - 64px); overflow-wrap: anywhere; }
+  .bar nav { margin-left: 0; order: 3; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0; }
   .bar nav > a { padding: 0 6px; }
+  .bar .menu { position: absolute; top: 10px; right: var(--gutter); }
   .menu summary { gap: 5px; padding: 0 3px 0 4px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 24px 16px; }
   .found li { grid-template-columns: 62px minmax(0, 1fr); }
   .found .row { grid-column: 1 / -1; }
+  .wants > li { grid-template-columns: 76px minmax(0, 1fr); gap: 8px 16px; }
+  .wants .cover .txt { font-size: 14px; }
   .scan { flex-wrap: wrap; }
   .scan .btn { flex: 1; min-height: 48px; white-space: normal; }
   .frow { grid-template-columns: 1fr 1fr; }
@@ -693,11 +720,12 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .people tr { display: block; border-bottom: 1px solid var(--line); padding: 10px 0; }
   .people td { display: block; border: 0; padding: 4px 0; }
 }
-/* Small phones: the whole top menu still fits on one line. */
-@media (max-width: 400px) { .bar nav > a { padding: 0 4px; font-size: 15px; } }
+@media (min-width: 500px) and (max-width: 760px) { .bar form.find { margin-right: 64px; } }
+/* Small phones: the top menu still fits on one line, or two on the smallest. */
+@media (max-width: 400px) { .bar nav > a { padding: 0 2px; font-size: 14px; } }
 @media (max-width: 350px) {
-  .bar nav > a { padding: 0 2px; font-size: 14px; }
-  .menu summary::after { display: none; }
+  .bar nav { justify-content: flex-start; }
+  .bar nav > a { padding: 0 7px; }
 }
 
 /* On paper: only what the page says, in black on white. */

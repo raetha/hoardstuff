@@ -43,7 +43,7 @@ Once there are published images, copy [examples/docker-compose.yml.example](exam
 
 **[Read the guide](https://raetha.github.io/hoardstuff/guide/)**, or its pages here:
 
-- Using it: [collections](docs/guide/collections.md), [finding things and statistics](docs/guide/finding.md), [adding things](docs/guide/adding.md), [places](docs/guide/places.md), [bringing in a list](docs/guide/importing.md), [linking accounts](docs/guide/linking.md), [types and fields](docs/guide/types.md), [favorites and lists](docs/guide/lists.md), [lending](docs/guide/lending.md), [sharing](docs/guide/sharing.md), [export](docs/guide/export.md), [signing in](docs/guide/signing-in.md), [Authentik and others](docs/guide/single-sign-on.md), [themes](docs/guide/themes.md)
+- Using it: [collections](docs/guide/collections.md), [finding things and statistics](docs/guide/finding.md), [adding things](docs/guide/adding.md), [places](docs/guide/places.md), [bringing in a list](docs/guide/importing.md), [linking accounts](docs/guide/linking.md), [types and fields](docs/guide/types.md), [favorites and lists](docs/guide/lists.md), [wish lists](docs/guide/wishes.md), [lending](docs/guide/lending.md), [sharing](docs/guide/sharing.md), [export](docs/guide/export.md), [signing in](docs/guide/signing-in.md), [Authentik and others](docs/guide/single-sign-on.md), [themes](docs/guide/themes.md)
 - Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [https and proxies](docs/guide/https.md), [safely on the internet](docs/guide/internet.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
 
 HoardStuff has no trackers and sends its makers nothing: see [privacy](docs/guide/privacy.md).

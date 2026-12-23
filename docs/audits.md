@@ -6,7 +6,7 @@ Reviews of the whole project. Repeat before a release and whenever the owner ask
 
 The general checklist is the owner's `repo-review` skill. This project adds:
 
-1. **Access:** every address in `hoardstuff/urls.py` that takes a collection or item is in `_pages` in `tests/test_collections.py`, for each role, and every address that takes a list in `tests/test_lists.py`.
+1. **Access:** every address in `hoardstuff/urls.py` that takes a collection or item is in `_pages` in `tests/test_collections.py`, for each role, every address that takes a list in `tests/test_lists.py`, and every address that takes a wish list in `tests/test_wishes.py`, which also checks that its owner never sees gifts.
 2. **Lookups:** `python3 scripts/check_sources.py` with the keys set, and compare the answers with the samples in `tests/test_lookup.py`.
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
 4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size.
