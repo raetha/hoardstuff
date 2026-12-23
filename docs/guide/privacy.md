@@ -17,6 +17,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
 | Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
 | Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
+| Your favorites and lists: their names, what you wrote about them, what is in them, and who you share them with | To group things, and show them to others if you want | Until you delete them |
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Answers from lookup sources | To not ask twice | A day |
@@ -27,8 +28,8 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
-- **Anyone with a public link** you make sees titles, makers, covers and the type's details, until you stop the link.
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list.
 - **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
 ## What your server sends

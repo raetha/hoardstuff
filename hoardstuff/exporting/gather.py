@@ -17,6 +17,7 @@ from django.utils.text import slugify
 from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.inventory import covers, details, places, private
 from hoardstuff.inventory.models import Collection
+from hoardstuff.lists.keeping import by_item
 from hoardstuff.tracking.models import Personal
 
 from . import linked
@@ -51,7 +52,7 @@ class Export:
 
     def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, mine: bool = False):
         self.user, self.shelves, self.pictures, self.mine = user, shelves, pictures, mine
-        self.places = places.Places(user)
+        self.places, self.lists = places.Places(user), by_item(user)
         self.files: dict[str, str] = {}
         self.document = {
             "@context": linked.CONTEXT,
@@ -119,8 +120,10 @@ class Export:
             found["details"] = own
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
-        if yours := [self._yours(item, personal) for personal in item.yours]:
-            found["yours"] = yours[0]
+        yours = self._yours(item, item.yours[0]) if item.yours else {}
+        yours |= _filled(lists=[found.name for found in self.lists.get(item.pk, ())])
+        if yours or item.yours:
+            found["yours"] = yours
         found |= _filled(added_at=item.added_at, added_by=_person(item.added_by), changed_at=item.changed_at)
         can_change = item.can_change(self.user)
         if item.source:

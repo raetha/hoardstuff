@@ -9,6 +9,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lists.keeping import Lists, put
 
 PASSWORD = "look-around"
 
@@ -258,7 +259,24 @@ class Command(BaseCommand):
         attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")
         for title, age, pieces, state in rows(KITS):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
+
+        self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
+        sunday = self._list(
+            alex, "Rainy Sunday",
+            ["Everdell", "Going Postal", "Journey", "My Neighbor Totoro", "Paddington 2", "The Hobbit",
+             "Ticket to Ride", "Wingspan", "The Princess Bride"],
+        )  # fmt: skip
+        sunday.note, sunday.wall = "For when nobody wants to go out.", "petrol"
+        sunday.save()
+        sunday.memberships.create(user=robin)
+        reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
+        reading.memberships.create(group=family)
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _list(self, person, name, titles):
+        made = Lists(person).named(name)
+        put(made, Item.objects.filter(title__in=titles).order_by("pk").values_list("pk", flat=True))
+        return made
 
     def _add(self, shelf, person, title, maker, year, where, **data):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)

@@ -18,9 +18,8 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Let whoever runs the server delete someone else's account. People can delete their own; others can only be blocked.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
-- Keep a search under a name, and see it as a shelf.
 - A wish list, kept apart from what you own. Importing leaves wanted things out until then.
-- Tags. Imports drop them, and Goodreads' extra shelves, for now.
+- Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).

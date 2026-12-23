@@ -14,6 +14,7 @@ def _pages(shelf, book):
     return [
         (reverse("collection", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
+        (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_find", args=c), "get", "member"),
         (reverse("item_new", args=c), "get", "member"),
         (reverse("item_edit", args=i), "get", "manager"),

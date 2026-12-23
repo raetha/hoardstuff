@@ -304,6 +304,8 @@ class Item(models.Model):
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
     where = None
+    # Set by lists.showing on a thing that the person looking only sees in a list: its page and cover are in there.
+    door = None
     # Set by private.withhold() on one that lacks what the person looking may not know.
     withheld = False
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
@@ -370,11 +372,15 @@ class Item(models.Model):
 
     @property
     def href(self) -> str:
+        if self.door:
+            return self.door.href_of(self)
         if self.collection.public:
             return reverse("public_item", args=[self.collection.public_token, self.pk])
         return reverse("item", args=[self.pk])
 
     def _cover_href(self, name: str) -> str:
+        if self.door:
+            return self.door.cover_href_of(self, name)
         if self.collection.public:
             return reverse("public_cover", args=[self.collection.public_token, self.pk, name])
         return reverse("item_cover", args=[self.pk, name])

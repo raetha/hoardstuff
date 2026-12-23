@@ -525,6 +525,7 @@ def item(request, pk):
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
     private.withhold(request.user, thing)
+    from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
     from .finding_views import linked
@@ -544,7 +545,9 @@ def item(request, pk):
         "can_add": thing.collection.role in ADDS,
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
-    return render(request, "item.html", context | tracking.shown(request.user, thing))
+    return render(
+        request, "item.html", context | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
+    )
 
 
 def _same_work(user, thing) -> dict[str, list[Item]]:

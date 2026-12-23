@@ -115,6 +115,16 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
+## Lists
+
+A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.
+
+- Lists belong to one person. Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
+- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if the list's owner can see it now, and the viewer either can too or it is one that the owner could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
+- Whoever sees a thing only through a list gets it with a copy of its collection that has `public` set, so everything that a public page leaves out stays out. `item.door` makes its links lead into the list.
+- Searching someone else's list looks at titles and makers only, as on a public page.
+- What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
+
 ## When someone leaves
 
 `accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.
@@ -178,6 +188,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Plugins only turn what a service has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
 - A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
 - `importing/saving.py` puts records into a collection. A thing already there is recognised by its number at that service (`OutsideId`), then its barcode, then its title and maker, and each one answers for one record, so two copies stay two. Someone else's copy doesn't answer for one that the list says they own. What a file says counts as the person's own word, so no lookup replaces it.
+- Tags in a file become lists of whoever brings it in, if they want that.
 - What one person made of a thing is a `Personal` row for that person and that thing. Nobody else ever sees it, not even who owns the thing, and anyone who can see the thing may keep one.
 - Uploaded files wait in the data folder until someone has chosen, and at most a day.
 - Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.

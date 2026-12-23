@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "hoardstuff.https",
     "hoardstuff.groups",
     "hoardstuff.inventory",
+    "hoardstuff.lists",
     "hoardstuff.connections",
     "hoardstuff.jobs",
     "hoardstuff.tracking",

@@ -142,10 +142,18 @@ def maker_label(shelves) -> str:
     return labels.pop() if len(labels) == 1 and "" not in labels else "Made by"
 
 
-def facets_of(shelves, places=()) -> list[Facet]:
+def _list_reader(lists: dict):
+    def read(item):
+        return [(str(one.pk), one.name) for one in lists.get(item.pk, ())]
+
+    return read
+
+
+def facets_of(shelves, places=(), listed=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
-    *places* are the ones the person asking may see: anything kept elsewhere stays unsaid."""
+    *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
+    *listed* has the lists that person made, by the number of each thing in them."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
@@ -162,6 +170,7 @@ def facets_of(shelves, places=()) -> list[Facet]:
         Facet("in", "Collection", lambda i: [(str(i.collection_id), i.collection.name)], chosen=True),
         Facet("type", "Type", lambda i: [(i.collection.type.slug, i.collection.type.name)], chosen=True),
         Facet("whose", "Whose", _whose, chosen=True),
+        Facet("list", "Your lists", _list_reader(listed or {}), chosen=True),
         *(fields.pop(key) for key in kinds),
         Facet("maker", maker_label(shelves), lambda i: _makers(i.maker)),
         *(fields.pop(key) for key in lists),

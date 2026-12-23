@@ -7,10 +7,11 @@
       {% if can_edit %}<form method="post" action="{% url 'picture_change' item.pk p.pk %}">{% csrf_token %}{% if p.name != item.cover %}<button>Make it the cover</button>{% endif %}{% if not p.source_url or p.name == item.cover %}<button name="remove" value="1">{% if p.source_url %}Don't show{% else %}Remove{% endif %}</button>{% endif %}</form>{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% if can_edit %}<details class="addpic"><summary>Add a picture</summary><form method="post" action="{% url 'picture_add' item.pk %}" enctype="multipart/form-data" data-once>{% csrf_token %}<input type="file" name="picture" accept="image/*" required aria-label="Picture"><input name="caption" maxlength="120" placeholder="What it shows, such as the signature" aria-label="What it shows"><button class="btn">Add</button></form></details>{% endif %}</div>
   <div class="facts">
-    <p><a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">{{ shelf.name }}</a></p>
+    <p>{% if item.door %}<a href="{{ item.door.href }}">{{ item.door }}</a>{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">{{ shelf.name }}</a>{% endif %}</p>
     <h1>{{ item.title }}</h1>
     <p class="by">{% if makers %}{% for m in makers %}<a href="{{ m.href }}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.maker }}{% endif %}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
     {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">Edit</a><a class="btn" href="{% url 'item_history' item.pk %}">History</a></div>{% endif %}
+    {% if not shelf.public %}{% include "_lists.html" %}{% endif %}
     {% if targets %}<details style="margin-top:14px"><summary>Move it to another collection</summary><form class="row" method="post" action="{% url 'item_move' item.pk %}" style="margin-top:12px">{% csrf_token %}<select name="to" aria-label="Move to" style="width:auto">{% for place in targets %}<option value="{{ place.pk }}">{{ place.name }}{% if place.shared_with %}, shared with {{ place.shared_with|join:", " }}{% else %}, only you{% endif %}</option>{% endfor %}</select><button class="btn">Move</button></form></details>{% endif %}
     {% if not shelf.public %}
     <h2>{% if item.copies > 1 %}These {{ item.copies }} copies{% else %}This copy{% endif %}</h2>
@@ -37,7 +38,7 @@
     {% if facts or item.series or item.identifier and not shelf.public %}
     <h2>Details</h2>
     <dl>
-      {% if item.series %}<dt>Series</dt><dd><a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}?series={{ item.series_key|urlencode:"" }}">{{ item.series }}</a>{% if item.series_number %}, number {{ item.series_number }}{% endif %}</dd>{% endif %}
+      {% if item.series %}<dt>Series</dt><dd>{% if item.door %}{{ item.series }}{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}?series={{ item.series_key|urlencode:"" }}">{{ item.series }}</a>{% endif %}{% if item.series_number %}, number {{ item.series_number }}{% endif %}</dd>{% endif %}
       {% for d in facts %}{% if d.kind != "long" %}<dt>{{ d.label }}</dt><dd>{% if d.linked %}{% for v in d.linked %}<a href="{{ v.href }}">{{ v.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ d.value }}{% if d.unit %} {{ d.unit }}{% endif %}{% endif %}</dd>{% endif %}{% endfor %}
       {% if item.identifier and not shelf.public %}<dt>Barcode or number</dt><dd>{{ item.identifier }}</dd>{% endif %}
     </dl>
