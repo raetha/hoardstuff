@@ -86,6 +86,7 @@ def group_delete(request, pk):
     found = _open(request.user, pk, manage=True)
     with transaction.atomic():
         found.places.update(user=request.user, family=None)
+        found.connections.all().delete()  # first, since MariaDB won't have them without a holder
         found.delete()
     messages.success(request, f"{found} is gone. Its collections are still with whoever owns them.")
     return redirect("groups")
