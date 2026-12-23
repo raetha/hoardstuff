@@ -5,8 +5,9 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 
+from hoardstuff import lookup
 from hoardstuff.inventory import details
-from hoardstuff.inventory.models import ADDS, CollectionType
+from hoardstuff.inventory.models import ADDS
 from hoardstuff.inventory.views import _adding_for, _open, _owners
 from hoardstuff.plugins import BadFile, Record, Status
 from hoardstuff.plugins.loading import loaded
@@ -142,7 +143,7 @@ def check(request, pk, upload):
         "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
-        "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames"),
+        "looks_up": shelf.type.lookup in lookup.ASKS,
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
@@ -169,7 +170,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
     else:
         owner = _adding_for(request, shelf)
     outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
-    if "look_up" in request.POST and shelf.type.lookup not in (CollectionType.Lookup.NONE, "barcode"):
+    if "look_up" in request.POST and shelf.type.lookup in lookup.ASKS:
         Unfilled.objects.bulk_create([Unfilled(item=item, user=request.user) for item in outcome.added])
     waiting.discard()
     messages.success(request, _told(shelf, outcome, "look_up" in request.POST))

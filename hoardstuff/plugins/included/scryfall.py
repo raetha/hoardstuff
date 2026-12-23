@@ -1,0 +1,112 @@
+from urllib.parse import quote
+
+from hoardstuff.plugins import PAGE, Candidate, Plugin, Words, card_words, fetch, read_json, terms, year
+
+ITS_PAGE = 175
+FINISHES = {"nonfoil": "Regular", "foil": "Foil", "etched": "Etched foil"}
+WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
+
+
+class Scryfall(Plugin):
+    """Magic cards. A search gives each card once, and its printings are the editions to pick from."""
+
+    key, name, kinds, only = "scryfall", "Scryfall", ("cards",), "Magic: The Gathering"
+    about = "Magic cards, with every printing."
+    rank = 10
+
+    @classmethod
+    def _get(cls, path: str, **params) -> dict:
+        headers = {"Accept": "application/json;q=0.9,*/*;q=0.8"}
+        address = f"https://api.scryfall.com/{path}"
+        return read_json(cls.name, fetch(cls.name, address, params, headers, pace=1))
+
+    @classmethod
+    def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
+        name, number = card_words(words)
+        # In quotes, since "or" and "not" mean something there.
+        asked = [f'name:"{word}"' for word in terms(name)]
+        if number:
+            asked += [f'number:"{word}"' for word in terms(number)[:1]]
+        if words.publisher:
+            if not (sets := cls._sets(words.publisher)):
+                return []
+            asked.append(f"({' or '.join(f'set:{code}' for code in sets)})")
+        if not asked:
+            return []
+        printings = bool(number or words.publisher)
+        found = cls._cards(asked, "prints" if printings else "cards", (page - 1) * PAGE)
+        return [cls._card(card, printing=printings) for card in found]
+
+    @classmethod
+    def _sets(cls, name: str) -> list[str]:
+        """The codes of the sets called that, or with that code."""
+        wanted, sets = name.casefold().strip(), cls._get("sets").get("data", [])
+        known = [s["code"] for s in sets if wanted in (s["code"], s["name"].casefold())]
+        return known or [s["code"] for s in sets if wanted in s["name"].casefold()][:20]
+
+    @classmethod
+    def _cards(cls, asked: list[str], unique: str, start: int) -> list[dict]:
+        """One of our pages. Theirs hold more, and don't end where ours do."""
+        number, skip = divmod(start, ITS_PAGE)
+        # Without the cards that only exist on a screen.
+        params = {"q": " ".join([*asked, "game:paper"]), "unique": unique, "order": "name"}
+        answer = cls._get("cards/search", **params, page=number + 1)
+        found = answer.get("data", [])[skip : skip + PAGE]
+        if len(found) < PAGE and answer.get("has_more"):
+            more = cls._get("cards/search", **params, page=number + 2)
+            found += more.get("data", [])[: PAGE - len(found)]
+        return found
+
+    @classmethod
+    def has_editions(cls, found: Candidate) -> bool:
+        return found.source_id.startswith(WORK)
+
+    @classmethod
+    def editions(cls, work: Candidate) -> tuple[list[Candidate], int]:
+        asked = {"q": f"oracleid:{work.source_id.removeprefix(WORK)} game:paper", "unique": "prints"}
+        found, total = [], 0
+        for page in (1, 2, 3):
+            answer = cls._get("cards/search", **asked, order="released", page=page)
+            found += answer.get("data", [])
+            total = answer.get("total_cards") or total
+            if not answer.get("has_more"):
+                break
+        return [cls._card(card, printing=True) for card in found], total
+
+    @classmethod
+    def by_id(cls, source_id: str, kind: str) -> Candidate | None:
+        if source_id.startswith(WORK):
+            asked = f"oracleid:{source_id.removeprefix(WORK)}"
+            card = next(iter(cls._get("cards/search", q=asked).get("data", [])), None)
+            return cls._card(card, printing=False) if card else None
+        card = cls._get(f"cards/{quote(source_id)}")
+        return cls._card(card, printing=True) if card.get("id") else None
+
+    @classmethod
+    def _card(cls, card: dict, *, printing: bool) -> Candidate:
+        faces = card.get("card_faces") or [{}]
+        pictures = card.get("image_uris") or faces[0].get("image_uris") or {}
+        oracle = card.get("oracle_id") or faces[0].get("oracle_id") or ""
+        rules = card.get("oracle_text") or "\n\n".join(face.get("oracle_text") or "" for face in faces).strip()
+        found = Candidate(
+            title=card["name"],
+            maker=cls.only,
+            data={"kind": card.get("type_line") or faces[0].get("type_line") or "", "rules": rules},
+            cover_url=pictures.get("normal") or "",
+            cover_full=pictures.get("large") or "",
+            source=cls.key,
+            source_id=f"{WORK}{oracle}" if oracle else card["id"],
+            source_url=(card.get("scryfall_uri") or "").partition("?")[0],
+        )
+        if printing or not oracle:
+            finishes = card.get("finishes") or []
+            found.source_id, found.year = card["id"], year(card.get("released_at"))
+            found.series, found.series_number = card.get("set_name", ""), card.get("collector_number", "")
+            found.data |= {
+                "release": f"{found.series} {found.series_number}",  # only shown among the results
+                "rarity": (card.get("rarity") or "").capitalize(),
+                "artist": card.get("artist") or "",
+                "language": "English" if card.get("lang") == "en" else "",
+                "finish": FINISHES.get(finishes[0], "") if len(finishes) == 1 else "",
+            }
+        return found

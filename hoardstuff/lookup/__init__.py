@@ -5,7 +5,9 @@ stops at the first that answers. A source that fails is named in the result, nev
 
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
+from itertools import zip_longest
 
 from hoardstuff.inventory import identifiers
 
@@ -28,6 +30,8 @@ ASKS = {
     "music": {"title": "Title", "maker": "Artist", "publisher": "Label", "year": "Year"},
     "boardgames": {"title": "Name", "maker": "Designer", "publisher": "Publisher", "year": "Year"},
     "videogames": {"title": "Title", "maker": "Developer", "publisher": "Publisher", "year": "Year"},
+    "lego": {"title": "Name", "number": "Set number", "maker": "Theme", "year": "Year"},
+    "cards": {"title": "Name", "maker": "Game", "publisher": "Set", "number": "Number"},
 }
 
 
@@ -89,15 +93,33 @@ def has_editions(found: Candidate) -> bool:
 
 
 def _first(kind: str, result: Result, how: str, *args) -> list[Candidate]:
-    """What the first source that knows it says."""
+    """What the first source that knows it says. Not of those that know one game: see _by_words()."""
     for plugin in _sources(how, kind):
+        if plugin.only:
+            continue
         if found := result.ask(plugin, how, *args):
             return found
     return []
 
 
 def _by_words(kind: str, words: Words, result: Result) -> list[Candidate]:
-    return _first(kind, result, "search", words, kind, result.page)
+    """What a search gives. Sources that each know one game are all asked, unless someone said which game it is."""
+    apart = [p for p in _sources("search", kind) if p.only and simple(words.maker) in simple(p.only)]
+    pages = [result.ask(plugin, "search", words, kind, result.page) for plugin in apart]
+    if not any(pages):
+        found = _first(kind, result, "search", words, kind, result.page)
+        result.more = len(found) >= PAGE
+        return found
+    result.more = any(len(page) >= PAGE for page in pages)
+    # The best of each first, and before those the ones called exactly what was typed.
+    mixed = [found for row in zip_longest(*pages) for found in row if found]
+    named = simple(words.title or words.text)
+    return sorted(mixed, key=lambda found: simple(found.title) != named)
+
+
+def simple(text: str) -> str:
+    """Only its letters and digits, so that "Pokemon" is in "Pokémon"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text.casefold()) if c.isalnum())
 
 
 FORMATS = (("4k|ultra hd|uhd", "4K Ultra HD"), ("blu-?ray", "Blu-ray"), ("dvd", "DVD"))
@@ -112,6 +134,8 @@ GAME_TAIL = r"\b(for (ages|kids|adults|families|\d)|ages \d|\d+\s*(-|to)\s*\d+ p
 
 def product_title(shop_title: str, kind: str = "") -> str:
     """The name of the work in a shop's title, such as "Heat (Blu-ray + Digital) [1995]"."""
+    if kind == "lego" and (number := set_number(shop_title)):
+        return number
     text = platforms.from_shop(shop_title)[0] if kind == "videogames" else shop_title
     text = re.sub(r"[(\[{].*?[)\]}]", " ", text)
     if kind == "videogames":
@@ -122,6 +146,14 @@ def product_title(shop_title: str, kind: str = "") -> str:
     text = re.sub(SHOP_WORDS, " ", text, flags=re.IGNORECASE)
     text = re.sub(r"\s*[-|/+,:]+(?=\s*$)|\s[-|/+,:]+(?=\s)", " ", text)
     return re.sub(r"\s+", " ", text).strip(" -:,") or shop_title
+
+
+def set_number(shop_title: str) -> str:
+    """The number of a LEGO set in a shop's title, such as "LEGO Star Wars Millennium Falcon 75192 (7541 Pieces)"."""
+    text = re.sub(r"\b[\d,.]+[\s-]*(pcs?|pieces?|piezas|teile)\b", " ", shop_title, flags=re.IGNORECASE)
+    found = re.findall(r"(?<![\d.,$])\d{4,7}(?![\d.,])", text)
+    # A year is only the number when there is nothing else.
+    return next((n for n in found if not re.fullmatch(r"(19|20)\d\d", n)), found[0] if found else "")
 
 
 def _by_shop_title(kind: str, shop_title: str, result: Result) -> list[Candidate]:
@@ -177,7 +209,6 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) ->
     result = Result(str(words), page, identifiers.parse(words.text))
     if not result.identifier:
         result.candidates = _by_words(kind, words, result)
-        result.more = len(result.candidates) >= PAGE
         return result
     code = result.identifier
     found = _first(kind, result, "by_identifier", code, kind)
@@ -203,7 +234,8 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
         return result
     result.total = total if total > len(found) else 0
     if words.publisher:
-        found = [c for c in found if words.publisher.lower() in str(c.data.get("publisher") or "").lower()]
+        wanted = words.publisher.lower()
+        found = [c for c in found if wanted in f"{c.data.get('publisher') or ''}\n{c.series}".lower()]
     if words.year:
         found = [c for c in found if c.year == words.year]
     found.sort(key=lambda c: (not c.cover_url, not c.identifier, -(c.year or 0)))

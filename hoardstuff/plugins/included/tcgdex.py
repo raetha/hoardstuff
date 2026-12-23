@@ -1,0 +1,95 @@
+from urllib.parse import quote
+
+from hoardstuff.plugins import PAGE, Candidate, Plugin, Words, card_words, fetch, joined, read_json, year
+
+FINISHES = {"normal": "Regular", "holo": "Foil", "reverse": "Reverse holo"}
+
+
+def _plain(number: str) -> str:
+    """Cards of newer sets have 004 on them where people type 4."""
+    return number.casefold().lstrip("0")
+
+
+class TcgDex(Plugin):
+    """Pokémon cards in English. Every printing is a card of its own there."""
+
+    key, name, kinds, only = "tcgdex", "TCGdex", ("cards",), "Pokémon"
+    about = "Pokémon cards, by name, set and number."
+    rank = 10
+
+    @classmethod
+    def _get(cls, path: str, kind: type = dict, **params):
+        return read_json(cls.name, fetch(cls.name, f"https://api.tcgdex.net/v2/en/{path}", params), kind)
+
+    @classmethod
+    def _sets(cls) -> dict[str, str]:
+        """The name of each set, by its id. Not those of the game for phones, which has cards nobody can hold."""
+        on_phones = {found["id"] for found in cls._get("series/tcgp").get("sets", [])}
+        return {found["id"]: found["name"] for found in cls._get("sets", list) if found["id"] not in on_phones}
+
+    @classmethod
+    def search(cls, words: Words, kind: str = "", page: int = 1) -> list[Candidate]:
+        name, number = card_words(words)
+        sets, wanted = cls._sets(), words.publisher.casefold().strip()
+        within = {key for key, called in sets.items() if wanted in (key.casefold(), called.casefold())}
+        within = within or {key for key, called in sets.items() if wanted in called.casefold()}
+        if name:
+            found = cls._get("cards", list, name=name)
+        elif wanted:
+            found = [card for key in sorted(within)[:5] for card in cls._get(f"sets/{quote(key)}").get("cards", [])]
+        else:
+            return []
+        found = [
+            card for card in found
+            if card["id"].removesuffix(f"-{card['localId']}") in within
+            and (not number or _plain(str(card["localId"])) == _plain(number))
+        ]  # fmt: skip
+        found.sort(key=lambda card: card["name"].casefold() != name.casefold())
+        return [cls._card(card, sets) for card in found[(page - 1) * PAGE : page * PAGE]]
+
+    @classmethod
+    def by_id(cls, source_id: str, kind: str) -> Candidate | None:
+        card = cls._get(f"cards/{quote(source_id)}")
+        return cls._card(card, {}) if card.get("id") else None
+
+    @classmethod
+    def enrich(cls, found: Candidate) -> Candidate:
+        """A search only gives the name, the number and a picture."""
+        card = cls._get(f"cards/{quote(found.source_id)}")
+        its_set = cls._get(f"sets/{quote((card.get('set') or {}).get('id') or '-')}")
+        rarity, printed = (
+            card.get("rarity") or "",
+            [name for name, there in (card.get("variants") or {}).items() if there],
+        )
+        attacks = [
+            f"{attack.get('name') or ''}: {attack.get('effect') or attack.get('damage') or ''}".strip(": ")
+            for attack in card.get("attacks") or []
+        ]
+        found.year = year(its_set.get("releaseDate"))
+        found.data |= {
+            "rarity": "" if rarity == "None" else rarity,
+            "artist": card.get("illustrator") or "",
+            "language": "English",
+            "kind": joined(
+                [card.get("category"), *(card.get("types") or []), card.get("stage"), card.get("trainerType")]
+            ),
+            "finish": FINISHES.get(printed[0], "") if len(printed) == 1 else "",
+            "rules": card.get("effect") or "\n".join(attacks),
+        }
+        return found
+
+    @classmethod
+    def _card(cls, card: dict, sets: dict) -> Candidate:
+        number, picture = str(card.get("localId") or ""), card.get("image") or ""
+        series = (card.get("set") or {}).get("name") or sets.get(card["id"].removesuffix(f"-{number}"), "")
+        return Candidate(
+            title=card["name"],
+            maker=cls.only,
+            series=series,
+            series_number=number,
+            data={"release": f"{series} {number}"},  # only shown among the results
+            cover_url=f"{picture}/low.webp" if picture else "",
+            cover_full=f"{picture}/high.webp" if picture else "",
+            source=cls.key,
+            source_id=card["id"],
+        )

@@ -1,10 +1,10 @@
 {% for problem in result.problems %}<p class="errorlist">{{ problem }}</p>{% endfor %}
 {% if result.of.platforms %}<h2>{{ result.of.title }}</h2>
 <p>{{ result.of.maker }}{% if result.of.maker %}. {% endif %}Pick the platform yours is for.</p>
-{% elif result.of %}<h2>Editions of {{ result.of.title }}</h2>
-<p>{{ result.of.maker }}{% if result.of.maker %}. {% endif %}Pick the one you have.{% if result.total %} There are {{ result.total }}, and only the first 500 are searched here, so the ISBN is a surer way.{% endif %}</p>
+{% elif result.of %}<h2>{% if shelf.type.lookup == "cards" %}Printings{% else %}Editions{% endif %} of {{ result.of.title }}</h2>
+<p>{{ result.of.maker }}{% if result.of.maker %}. {% endif %}Pick the one you have.{% if result.total %} There are {{ result.total }}, and only the first 500 are searched here, so {% if shelf.type.lookup == "books" %}the ISBN is a surer way{% else %}it is surer to search for the name and the set together{% endif %}.{% endif %}</p>
 <form class="row editions" action="{% url 'item_find' shelf.pk %}#results"><input type="hidden" name="editions" value="{{ result.of.signed }}">{% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}
-  <label>Publisher <input name="publisher" value="{{ words.publisher }}"></label><label>Year <input name="year" value="{{ words.year|default:"" }}" inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"></label><button class="btn">Show these</button></form>{% endif %}
+  <label>{% if shelf.type.lookup == "cards" %}Set{% else %}Publisher{% endif %} <input name="publisher" value="{{ words.publisher }}"></label><label>Year <input name="year" value="{{ words.year|default:"" }}" inputmode="numeric" pattern="[12][0-9]{3}" maxlength="4" title="A year, such as 1995"></label><button class="btn">Show these</button></form>{% endif %}
 {% if code %}<p>What you pick is saved with the barcode {{ code }}.</p>{% endif %}
 {% if result.product %}<p>That barcode is sold as “{{ result.product }}”. Which of these is it?</p>{% endif %}
 {% if result.candidates %}
@@ -21,7 +21,7 @@
     {% for other in found.others %}<p class="also"><a href="{% url 'item' other.pk %}">{% if other.belongs_to == user %}You have it{% elif other.belongs_to %}{{ other.belongs_to }} has it{% else %}It's{% endif %} in {% if other.collection.pk == shelf.pk %}here{% else %}{{ other.collection }}{% endif %}{% if other.kind_value and other.kind_value != found.owned.kind_value %}, {{ other.kind_value }}{% endif %}</a></p>{% endfor %}
   </div>
   <div class="row">
-    {% if found.has_editions %}<form action="{% url 'item_find' shelf.pk %}#results"><input type="hidden" name="editions" value="{{ found.signed }}">{% if words.publisher %}<input type="hidden" name="publisher" value="{{ words.publisher }}">{% endif %}{% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}<button class="btn">{% if found.platforms %}Platforms{% else %}Editions{% endif %}</button></form>{% endif %}
+    {% if found.has_editions %}<form action="{% url 'item_find' shelf.pk %}#results"><input type="hidden" name="editions" value="{{ found.signed }}">{% if words.publisher %}<input type="hidden" name="publisher" value="{{ words.publisher }}">{% endif %}{% if code %}<input type="hidden" name="code" value="{{ code }}">{% endif %}<button class="btn">{% if found.platforms %}Platforms{% elif shelf.type.lookup == "cards" %}Printings{% else %}Editions{% endif %}</button></form>{% endif %}
     <form method="post" action="{% url 'item_new' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn">Check first</button></form>
     <form method="post" action="{% url 'item_quick_add' shelf.pk %}" data-quick data-once>{% csrf_token %}<input type="hidden" name="candidate" value="{{ found.signed }}"><button class="btn{% if not found.one_more %} go{% endif %}">{% if found.one_more %}Add it separately{% elif found.owned %}Add another{% else %}Add{% endif %}</button></form>
     {% if found.one_more %}<form method="post" action="{% url 'item_one_more' found.owned.pk %}" data-quick data-once>{% csrf_token %}<input type="hidden" name="adding" value="1"><button class="btn go">One more copy</button></form>{% endif %}

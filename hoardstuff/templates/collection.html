@@ -48,7 +48,7 @@
 {% elif view == "editions" %}
 {% regroup page.object_list by work_key as works %}
 <div class="wrap">{% for work in works %}<section class="work"><h2>{{ work.list.0.title }}</h2><p class="soft">{{ work.list.0.maker }}</p>
-  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:"Unknown format" }}</strong><small>{{ item.which }}</small>{% if item.collection.pk != shelf.pk %}<small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection }}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
+  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:"Not said" }}</strong><small>{{ item.which }}</small>{% if item.collection.pk != shelf.pk %}<small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection }}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{{ item.copies }} copies</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
 {% include "_pages.html" %}
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">

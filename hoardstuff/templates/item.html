@@ -38,7 +38,7 @@
     {% if facts or item.series or item.identifier and not shelf.public %}
     <h2>Details</h2>
     <dl>
-      {% if item.series %}<dt>Series</dt><dd>{% if item.door %}{{ item.series }}{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}?series={{ item.series_key|urlencode:"" }}">{{ item.series }}</a>{% endif %}{% if item.series_number %}, number {{ item.series_number }}{% endif %}</dd>{% endif %}
+      {% if item.series %}<dt>{{ shelf.type.series_label }}</dt><dd>{% if item.door %}{{ item.series }}{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}?series={{ item.series_key|urlencode:"" }}">{{ item.series }}</a>{% endif %}{% if item.series_number %}, number {{ item.series_number }}{% endif %}</dd>{% endif %}
       {% for d in facts %}{% if d.kind != "long" %}<dt>{{ d.label }}</dt><dd>{% if d.linked %}{% for v in d.linked %}<a href="{{ v.href }}">{{ v.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ d.value }}{% if d.unit %} {{ d.unit }}{% endif %}{% endif %}</dd>{% endif %}{% endfor %}
       {% if item.identifier and not shelf.public %}<dt>Barcode or number</dt><dd>{{ item.identifier }}</dd>{% endif %}
     </dl>

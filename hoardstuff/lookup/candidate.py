@@ -78,6 +78,8 @@ class Candidate:
         keys = (
             "release",
             "platform",
+            "finish",
+            "rarity",
             "format",
             "edition",
             "publisher",

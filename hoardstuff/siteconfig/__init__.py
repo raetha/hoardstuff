@@ -77,6 +77,15 @@ OPTIONS = {
             group="lookup",
         ),
         Option(
+            "brickset_key",
+            "Brickset key",
+            "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
+            "Without it, sets come from Rebrickable.",
+            kind="secret",
+            group="lookup",
+            link="https://brickset.com/tools/webservices/requestkey",
+        ),
+        Option(
             "google_books_key",
             "Google Books key",
             "A second place to look when Open Library doesn't know a book. Works without a key, but is often busy.",

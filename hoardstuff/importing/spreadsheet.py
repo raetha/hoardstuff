@@ -78,6 +78,10 @@ def targets(kind: str) -> dict[str, list[str]]:
         return NAMES
     label = simple(known["maker_label"])
     found = {**NAMES, "maker": [label, f"{label}s", *NAMES["maker"]]}
+    if kind == "cards":
+        found["series"] = ["set", "set name", "edition name", "expansion", *NAMES["series"]]
+        found["series_number"] = ["card number", "collector number", "number", *NAMES["series_number"]]
+        found["title"] = ["card name", "card", *NAMES["title"]]
     for field in known["fields"]:
         if field["key"] not in found:
             with_unit = simple(f"{field['label']} {field.get('unit', '')}")  # as our own export writes it

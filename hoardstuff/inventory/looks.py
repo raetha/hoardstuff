@@ -75,6 +75,8 @@ def of(item) -> Look:
         )
     elif shape == "sleeve":
         height, width = {"CD": (128, 25), "Cassette": (116, 27), '7" single': (136, 23)}.get(fmt, (194, 25))
+    elif shape == "card":
+        height, width = 122 + seed % 7, 22
     else:
         height, width = 136 + seed % 54, 44 + (seed >> 8) % 26
     color = item.cover_color or SPINES[seed % len(SPINES)]

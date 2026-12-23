@@ -11,9 +11,10 @@ class Words:
     maker: str = ""
     publisher: str = ""
     year: int | None = None
+    number: str = ""  # a set's, or a card's in its set
 
     def __str__(self):
-        parts = (self.text, self.title, self.maker, self.publisher, self.year)
+        parts = (self.text, self.title, self.maker, self.publisher, self.number, self.year)
         return ", ".join(str(part) for part in parts if part)
 
     def __bool__(self):

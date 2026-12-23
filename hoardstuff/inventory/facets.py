@@ -23,7 +23,7 @@ from .models import Item, _plain
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
 COLUMNS = (
-    "collection_id", "title", "maker", "year", "series", "series_key", "data", "owner", "place_id", "condition",
+    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "data", "owner", "place_id", "condition",
     "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
     "sort_title", "added_at",
 )  # fmt: skip

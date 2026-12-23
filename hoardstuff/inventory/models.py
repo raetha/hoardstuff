@@ -32,6 +32,7 @@ class CollectionType(models.Model):
         CASE = "case", "Upright, like a film case"
         SLEEVE = "sleeve", "Square and thin, like a record"
         BOX = "box", "Boxed, like a board game"
+        CARD = "card", "Small and flat, like a trading card"
 
     class Lookup(models.TextChoices):
         BOOKS = "books", "Books"
@@ -39,6 +40,9 @@ class CollectionType(models.Model):
         MUSIC = "music", "Music"
         BOARDGAMES = "boardgames", "Board games"
         VIDEOGAMES = "videogames", "Video games"
+        LEGO = "lego", "LEGO sets"
+        CARDS = "cards", "Collectible card games"
+        COINS = "coins", "Coins, which I fill in by hand"
         BARCODE = "barcode", "Any product with a barcode"
         NONE = "none", "Nothing, I fill it in by hand"
 
@@ -64,6 +68,16 @@ class CollectionType(models.Model):
     def one(self) -> str:
         """The noun with its article, as in "Add an album"."""
         return f"{'an' if self.noun[:1].lower() in 'aeiou' else 'a'} {self.noun}"
+
+    @property
+    def series_label(self) -> str:
+        """What a series of these is called. Cards come in sets."""
+        return "Set" if self.builtin and self.slug in ("card-games", "sports-cards") else "Series"
+
+    @property
+    def by_hand(self) -> bool:
+        """Whether there is nowhere to look one up."""
+        return self.lookup in (self.Lookup.NONE, self.Lookup.COINS)
 
     def can_edit(self, user) -> bool:
         return not self.builtin and (user.is_staff or self.created_by_id == user.pk)
@@ -153,6 +167,11 @@ class Collection(models.Model):
         owners = Item.objects.filter(collection=self, owner__isnull=False).order_by().values("owner_id")
         found |= set(get_user_model().objects.filter(pk__in=owners))
         return sorted(found, key=lambda person: (str(person).lower(), person.pk))
+
+    @property
+    def usual_view(self) -> str:
+        """How it opens until someone picks a view. A card is known by its front, and has no spine."""
+        return "covers" if self.type.shape == CollectionType.Shape.CARD else "shelf"
 
     @property
     def shared_with(self) -> list:
@@ -430,7 +449,8 @@ class Item(models.Model):
     @property
     def which(self) -> str:
         """What sets it apart from other editions in the same format."""
-        parts = (self.open_value("edition"), self.open_value("file"), self.year)
+        printing = f"{self.series} {self.series_number}".strip() if self.collection.type.series_label == "Set" else ""
+        parts = (printing, self.open_value("edition"), self.open_value("file"), self.year)
         return ", ".join(str(part) for part in parts if part)
 
     @property

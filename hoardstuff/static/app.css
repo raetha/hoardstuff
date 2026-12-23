@@ -329,7 +329,7 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .cover img { width: 100%; }
 .cover.drawn { aspect-ratio: 1; }
 .cover.drawn.book { aspect-ratio: 2 / 3; }
-.cover.drawn.case { aspect-ratio: 5 / 7; }
+.cover.drawn.case, .cover.drawn.card { aspect-ratio: 5 / 7; }
 .cover.drawn::before { content: ""; position: absolute; inset: 0; }
 .cover.art-0::before { background: linear-gradient(var(--a) 0 0) 0 100% / 100% 34% no-repeat; }
 .cover.art-1::before { background: radial-gradient(circle at 78% 82%, var(--a) 0 34cqw, transparent calc(34cqw + 1px)); }
