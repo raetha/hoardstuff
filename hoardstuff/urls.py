@@ -17,6 +17,7 @@ from hoardstuff.lists import views as lists
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
+from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
     path("", inventory.home, name="home"),
@@ -84,6 +85,24 @@ urlpatterns = [
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
+    path("wishes/", wishes.index, name="wishes"),
+    path("wishes/new/", wishes.start, name="wish_start"),
+    path("wishes/<int:pk>/", wishes.one, name="wish_list"),
+    path("wishes/<int:pk>/settings/", wishes.settings, name="wish_list_settings"),
+    path("wishes/<int:pk>/sharing/", wishes.sharing, name="wish_list_sharing"),
+    path("wishes/<int:pk>/public/", wishes.public_link, name="wish_list_public"),
+    path("wishes/<int:pk>/delete/", wishes.delete, name="wish_list_delete"),
+    path("wishes/<int:pk>/add/", wishes.add, name="wish_add"),
+    path("wishes/<int:pk>/add/form/", wishes.edit, name="wish_new"),
+    path("wishes/<int:pk>/things/<int:wish>/", wishes.edit, name="wish_edit"),
+    path("wishes/<int:pk>/things/<int:wish>/got/", wishes.got, name="wish_got"),
+    path("wishes/<int:pk>/things/<int:wish>/delete/", wishes.wish_delete, name="wish_delete"),
+    path("wishes/<int:pk>/things/<int:wish>/links/", wishes.links, name="wish_links"),
+    path("wishes/<int:pk>/things/<int:wish>/gift/", wishes.gift, name="wish_gift"),
+    path("wishes/<int:pk>/things/<int:wish>/cover/<str:name>", wishes.cover, name="wish_cover"),
+    path("shared/wishes/<str:token>/", wishes.public, name="public_wishes"),
+    path("shared/wishes/<str:token>/<int:wish>/gift/", wishes.public_gift, name="public_gift"),
+    path("shared/wishes/<str:token>/<int:wish>/cover/<str:name>", wishes.public_cover, name="public_wish_cover"),
     path("shared/list/<str:token>/", lists.public_list, name="public_list"),
     path("shared/list/<str:token>/<int:item>/", lists.public_list_item, name="public_list_item"),
     path("shared/list/<str:token>/<int:item>/cover/<str:name>", lists.public_list_cover, name="public_list_cover"),

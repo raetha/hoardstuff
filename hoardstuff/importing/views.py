@@ -8,8 +8,11 @@ from django.template.defaultfilters import pluralize
 from hoardstuff.inventory import details
 from hoardstuff.inventory.models import ADDS, CollectionType
 from hoardstuff.inventory.views import _adding_for, _open, _owners
+from hoardstuff.lists.views import _seen_by
 from hoardstuff.plugins import BadFile, Record, Status
 from hoardstuff.plugins.loading import loaded
+from hoardstuff.wishes import keeping as wishing
+from hoardstuff.wishes.models import WishList
 
 from . import NoTitle, read
 from .models import Unfilled, Upload
@@ -144,6 +147,8 @@ def check(request, pk, upload):
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames", "comics"),
+        "wishable": [row for row in lists if not row["ticked"]],
+        "wish_lists": WishList.objects.filter(owner=request.user), "wish_name": f"{shelf.type.name} I want"[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
@@ -157,10 +162,18 @@ def _marked(found: Found) -> int:
 
 def _save(request, shelf, waiting: Upload, found: Found):
     lists = {row["key"] for row in _lists(found)}
-    wanted = set(request.POST.getlist("list")) if len(lists) > 1 else lists
+    wishes = set(request.POST.getlist("wish")) & lists
+    wanted = (set(request.POST.getlist("list")) if len(lists) > 1 else lists) - wishes
     records = [(source, record) for source, record in found.records if record.group in wanted]
     if "marked" in request.POST:
         records = [(source, record) for source, record in records if record.owned]
+    if wishes:
+        on = wishing.named(request.user, request.POST.get("wish_list", "").strip() or f"{shelf.type.name} I want")
+        wished = wishing.put(on, shelf.type, [record for _, record in found.records if record.group in wishes])
+        messages.success(request, f"{wished} wish{pluralize(wished, 'es')} added to {on}.{_seen_by(on)}")
+    if wishes and not records:
+        waiting.discard()
+        return redirect("wish_list", on.pk)
     if not records:
         messages.error(request, "Tick at least one list with something on it.")
         return redirect("import_check", shelf.pk, waiting.pk)

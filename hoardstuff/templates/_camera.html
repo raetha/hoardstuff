@@ -1,0 +1,7 @@
+    <input class="hide" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-label="Photo of a barcode">
+    <p id="camera-note" role="status" hidden></p>
+    <div id="camera" class="camera" data-reader="{% static 'vendor/zxing-wasm/reader.js' %}" data-wasm="{% static 'vendor/zxing-wasm/reader.wasm' %}"{% if kind.lookup == "comics" %} data-small{% endif %} hidden>
+      <div class="view"><video playsinline muted></video></div>
+      <p role="status"></p>
+      <div class="row"><button class="btn" type="button" data-close>Close the camera</button><button class="btn" type="button" data-light aria-pressed="false" hidden>Light</button></div>
+    </div>
