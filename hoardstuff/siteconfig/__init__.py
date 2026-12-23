@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from hoardstuff import env
+from hoardstuff import clock, env
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,11 @@ class Option:
         return f"{env.PREFIX}{self.key.upper()}"
 
     @property
+    def areas(self) -> list[tuple[str, list]]:
+        """The choices, in the groups the page shows them in. Only time zones have a name for those."""
+        return clock.by_area(self.choices) if self.key == "time_zone" else [("", list(self.choices))]
+
+    @property
     def pinned(self) -> str:
         return "" if self.kind == "file" else env.get(self.key.upper())
 
@@ -29,6 +34,15 @@ OPTIONS = {
     option.key: option
     for option in (
         Option("site_name", "Name of this server", "Shown at the top of every page.", "HoardStuff"),
+        Option(
+            "time_zone",
+            "Time zone",
+            "Decides which day it is. People can pick another for themselves.",
+            clock.DEFAULT_ZONE,
+            kind="choice",
+            choices=clock.ZONES,
+        ),
+        Option("hours", "Clock", "People can pick the other for themselves.", "24", kind="choice", choices=clock.HOURS),
         Option("currency", "Currency symbol", "Shown before what you paid for something.", "$"),
         Option(
             "currency_code",
@@ -216,11 +230,15 @@ OPTIONS = {
 }
 
 
-def values() -> dict[str, str]:
+def saved() -> dict[str, str]:
     from .models import Setting
 
-    saved = dict(Setting.objects.values_list("key", "value"))
-    return {key: option.pinned or saved.get(key, option.default) for key, option in OPTIONS.items()}
+    return dict(Setting.objects.values_list("key", "value"))
+
+
+def values() -> dict[str, str]:
+    found = saved()
+    return {key: option.pinned or found.get(key, option.default) for key, option in OPTIONS.items()}
 
 
 def get(key: str) -> str:

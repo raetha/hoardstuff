@@ -1,0 +1,6 @@
+{% extends "_setup.html" %}{% load i18n %}
+{% block step %}
+<h1>{% translate "Your account" %}</h1>
+<p>{% translate "This first account is yours. It runs the server: you can add people and change settings with it." %}</p>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">{% translate "Create my account" %}</button></form>
+{% endblock %}

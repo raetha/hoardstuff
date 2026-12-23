@@ -1,0 +1,6 @@
+{% extends "_setup.html" %}{% load i18n %}
+{% block step %}
+<h1>{% translate "This server" %}</h1>
+<p>{% translate "You can change all of this later, under Server settings." %}</p>
+<form method="post"{% if guess %} data-guess="{{ guess }}"{% endif %}>{% csrf_token %}{% for row in rows %}{% include "_setting.html" %}{% endfor %}<button class="btn go">{% translate "Continue" %}</button></form>
+{% endblock %}

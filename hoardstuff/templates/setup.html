@@ -1,0 +1,7 @@
+{% extends "_door.html" %}{% load i18n %}
+{% block title %}{% translate "Set up" %} · {% endblock %}
+{% block door %}
+<h1>{% translate "Let's set this up" %}</h1>
+<p>{% translate "A few questions, and then you make the first account. That account runs the server." %}</p>
+<form method="post">{% csrf_token %}{% include "_field.html" with field=form.code %}<button class="btn go">{% translate "Start" %}</button></form>
+{% endblock %}

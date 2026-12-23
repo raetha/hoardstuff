@@ -65,6 +65,17 @@
     for (const button of document.querySelectorAll("[data-once] button")) button.disabled = false;
   });
 
+  // On a new server, the time zone and clock of whoever sets it up are the best guess.
+  const guess = $("[data-guess]");
+  if (guess) {
+    const mine = Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions();
+    const found = { time_zone: mine.timeZone, hours: mine.hour12 ? "12" : "24" };
+    for (const key of guess.dataset.guess.split(" ")) {
+      const list = guess.elements[key];
+      if ([...list.options].some((option) => option.value === found[key])) list.value = found[key];
+    }
+  }
+
   // Passkeys: fetch what the browser needs, let it ask the person, and send its answer as a normal form.
   const bytes = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   const text = (buffer) =>

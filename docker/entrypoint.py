@@ -2,8 +2,10 @@
 to date and serves. With arguments it runs that manage.py command instead, as the same user."""
 
 import os
+import sqlite3
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 DATA = Path(os.environ["HOARDSTUFF_DATA_DIR"])
@@ -35,6 +37,8 @@ def step_down() -> None:
 def wait_for_database() -> None:
     from django.db import OperationalError, connection
 
+    from hoardstuff import env
+
     for attempt in range(30):
         try:
             connection.ensure_connection()
@@ -43,7 +47,20 @@ def wait_for_database() -> None:
             if attempt == 0:
                 print(f"Waiting for the database: {error}", flush=True)
             time.sleep(2)
-    fail("the database didn't answer for a minute. Check HOARDSTUFF_DATABASE_URL.")
+    where = "HOARDSTUFF_DATABASE_URL" if env.get("DATABASE_URL") else f"its address in {DATA / env.CHOSEN_DATABASE}"
+    fail(f"the database didn't answer for a minute. Check {where}.")
+
+
+def left_behind() -> bool:
+    """Whether there are accounts in a SQLite database that isn't used."""
+    path = DATA / "hoardstuff.db"
+    if not path.exists():
+        return False
+    try:
+        with closing(sqlite3.connect(path)) as old:
+            return old.execute("SELECT count(*) FROM accounts_user").fetchone()[0] > 0
+    except sqlite3.Error:
+        return False
 
 
 def main() -> None:
@@ -67,7 +84,7 @@ def main() -> None:
     print(f"HoardStuff {BUILD} starting", flush=True)
     wait_for_database()
     call_command("migrate", interactive=False, verbosity=0)
-    if env.get("DATABASE_URL") and (DATA / "hoardstuff.db").exists():
+    if env.database_address(DATA) and left_behind():
         from hoardstuff.accounts.models import User
 
         if not User.objects.exists():

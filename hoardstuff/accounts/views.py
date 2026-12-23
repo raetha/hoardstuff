@@ -1,5 +1,3 @@
-import logging
-
 import segno
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
@@ -20,12 +18,10 @@ from hoardstuff import mail, siteconfig
 from hoardstuff.siteconfig import branding
 
 from . import addresses, devices, guesses, two_step
-from .access import admin_required, confirm_first, setup_code
-from .forms import AddressForm, FirstAccountForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
+from .access import admin_required, confirm_first
+from .forms import AddressForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .leaving import LeaveForm, only_admin
 from .models import User
-
-log = logging.getLogger("hoardstuff.setup")
 
 
 @method_decorator(login_not_required, name="dispatch")
@@ -51,23 +47,6 @@ class SignIn(LoginView):
             can_recover=mail.ready(),
             **kwargs,
         )
-
-
-@login_not_required
-def setup(request):
-    """Makes the first account, which runs the server. Gone once any account exists."""
-    if User.objects.exists():
-        return redirect("home")
-    form = FirstAccountForm(request.POST or None)
-    if request.method == "GET":
-        log.warning("The first account runs this server. The setup code for it is %s", setup_code())
-    if form.is_valid():
-        with transaction.atomic():
-            form.instance.is_staff = True
-            user = form.save()
-        login(request, user)
-        return redirect("home")
-    return render(request, "signup.html", {"form": form, "first": True})
 
 
 @login_not_required

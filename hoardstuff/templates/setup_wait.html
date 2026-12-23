@@ -1,0 +1,8 @@
+{% extends "_door.html" %}{% load i18n %}
+{% block title %}{% translate "Set up" %} · {% endblock %}
+{% block head %}<meta http-equiv="refresh" content="2">{% endblock %}
+{% block door %}
+<h1>{% translate "Changing to the database" %}</h1>
+<p role="status">{% translate "HoardStuff is starting again with the database you chose. This page goes on by itself." %}</p>
+<p class="soft">{% translate "If that takes longer than a minute, restart the container." %}</p>
+{% endblock %}

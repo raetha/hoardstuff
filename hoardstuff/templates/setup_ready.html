@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% load i18n %}
+{% block title %}{% translate "Ready" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "HoardStuff is ready" %}</h1></div>
+  <p><a class="btn go" href="{% url 'home' %}">{% translate "Put up your first collection" %}</a></p>
+  <section class="ways"><h2>{% translate "When you have a moment" %}</h2>
+  <ul class="plain">
+    <li><a href="{% url 'people' %}">{% translate "Add the people you live with" %}</a></li>
+    <li><a href="{% url 'https' %}">{% translate "Open it with a name and https" %}</a>. {% translate "Passkeys and scanning with a phone need that." %}</li>
+    <li><a href="{% url 'mail' %}">{% translate "Set up email" %}</a>, {% translate "so that people can get a new password by themselves." %}</li>
+    <li><a href="{% url 'account' %}#two-step">{% translate "Turn on two-step sign-in" %}</a> {% translate "for your account, since it can change everything." %}</li>
+    <li><a href="{% url 'settings' %}">{% translate "Add keys for looking things up" %}</a>, {% translate "for posters, box art and more." %}</li>
+  </ul></section>
+</div>
+{% endblock %}

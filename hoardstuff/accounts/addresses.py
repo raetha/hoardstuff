@@ -12,7 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.http import base36_to_int, urlsafe_base64_encode
 
-from hoardstuff import mail
+from hoardstuff import clock, mail
 
 from . import devices, guesses
 from .models import User
@@ -136,7 +136,7 @@ def tell(request, user, what: str, to: str | None = None) -> None:
             "changed",
             person=user,
             what=what,
-            when=timezone.localtime(),
+            when=clock.moment(timezone.now(), user),
             by=None if request.user == user or not request.user.is_authenticated else str(request.user),
             device=devices.describe(request.META.get("HTTP_USER_AGENT", "")),
             address=request.META.get("REMOTE_ADDR", ""),

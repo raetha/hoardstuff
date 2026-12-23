@@ -3,10 +3,10 @@ from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
 
-from hoardstuff import siteconfig
+from hoardstuff import clock, siteconfig
 from hoardstuff.siteconfig import branding
 
-from . import access, addresses, guesses
+from . import addresses, guesses
 from .models import User
 
 
@@ -79,7 +79,7 @@ class PersonForm(forms.ModelForm):
 
 
 class NewAccountForm(PersonForm):
-    """An account someone makes for themselves: the first one, or an open sign-up."""
+    """An account someone makes for themselves: the first one, or in an open sign-up."""
 
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
@@ -100,28 +100,20 @@ class NewAccountForm(PersonForm):
         return super().save(commit)
 
 
-class FirstAccountForm(NewAccountForm):
-    code = forms.CharField(
-        label="Setup code",
-        help_text="It is in the container's log, which only you can read: docker compose logs hoardstuff",
-        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "off", "spellcheck": "false"}),
-    )
-
-    def clean_code(self):
-        if not access.is_setup_code(self.cleaned_data["code"]):
-            raise forms.ValidationError("That isn't the code. Look for the newest one in the log.")
-        return self.cleaned_data["code"]
-
-
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["name", "theme", "mode"]
+        fields = ["name", "theme", "mode", "time_zone", "hours"]
         labels = {"name": "Name"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        choices = branding.theme_choices(siteconfig.values())
+        current = siteconfig.values()
+        choices = branding.theme_choices(current)
+        for key, own in (("time_zone", clock.by_area(clock.ZONES)), ("hours", clock.HOURS)):
+            option = siteconfig.OPTIONS[key]
+            same = f"Same as this server ({dict(option.choices).get(current[key], current[key])})"
+            self.fields[key] = forms.ChoiceField(label=option.label, choices=[("", same), *own], required=False)
         self.kept = self.instance.theme
         self.fields["theme"] = forms.ChoiceField(choices=choices)
         if choices[0][0] == branding.SITE and self.kept != User.Theme.CONTRAST:
