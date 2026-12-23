@@ -29,7 +29,7 @@ def test_members_change_only_their_own_things(client, people, shelf, book):
     mine = Item.objects.create(collection=shelf, title="Dune", owner=people["sam"], added_by=people["sam"])
     assert _can_edit(client, people["sam"], mine)
     assert not _can_edit(client, people["sam"], book)
-    assert client.post(reverse("item_delete", args=[book.pk])).status_code == 403
+    assert client.post(reverse("item_remove", args=[book.pk])).status_code == 403
     assert _can_edit(client, people["robin"], mine)
 
     # Being shown less later doesn't take away what is Sam's.

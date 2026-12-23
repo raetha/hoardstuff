@@ -36,8 +36,8 @@
     </fieldset>
   </form>
   {% if not shelf %}<p>Collecting something else? <a href="{% url 'types' %}">Turn on another type</a>, or <a href="{% url 'type_new' %}">make your own</a>.</p>{% endif %}
-  {% if shelf %}<fieldset style="margin-top:36px"><legend>Delete it</legend>
-    <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>This removes {{ shelf.name }} and its {{ total }} {{ shelf.type.noun }}{{ total|pluralize }} for everyone{% if others %}, including {{ others }} that belong{{ others|pluralize:'s,' }} to someone else{% endif %}, and can't be undone. You can <a href="{% url 'collection_export' shelf.pk %}">export it</a> first.</p>
-    <div class="f"><label for="confirm">Type “{{ shelf.name }}” to confirm</label><input id="confirm" name="confirm" autocomplete="off" required></div><button class="btn bad">Delete this collection</button></form></fieldset>{% endif %}
+  {% if shelf %}<fieldset style="margin-top:36px"><legend>Remove it</legend>
+    <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>This takes {{ shelf.name }} and its {{ total }} {{ shelf.type.noun }}{{ total|pluralize }} away from everyone{% if others %}, including {{ others }} that belong{{ others|pluralize:'s,' }} to someone else{% endif %}. It waits in <a href="{% url 'bin' %}">the bin</a> for 30 days, where only you can put it back, and is then deleted for good.</p>
+    <div class="f"><label for="confirm">Type “{{ shelf.name }}” to confirm</label><input id="confirm" name="confirm" autocomplete="off" required></div><button class="btn bad">Remove this collection</button></form></fieldset>{% endif %}
 </div>
 {% endblock %}

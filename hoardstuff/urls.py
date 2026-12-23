@@ -10,6 +10,7 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
+from hoardstuff.inventory import removing_views as removing
 from hoardstuff.inventory import report
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
@@ -32,6 +33,10 @@ urlpatterns = [
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
     path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
+    path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
+    path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
+    path("removed/", removing.bin_page, name="bin"),
+    path("removed/let-go/", removing.let_go_page, name="let_go"),
     path("collections/<int:pk>/export/", exporting.export, name="collection_export"),
     path("export/", exporting.export, name="export"),
     path("export/mine/", exporting.export, {"mine": True}, name="export_mine"),
@@ -47,7 +52,9 @@ urlpatterns = [
     path("items/<int:pk>/lists/", lists.item_lists, name="item_lists"),
     path("items/<int:pk>/yours/", tracking.personal, name="personal"),
     path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
-    path("items/<int:pk>/delete/", inventory.item_delete, name="item_delete"),
+    path("items/<int:pk>/remove/", removing.item_remove, name="item_remove"),
+    path("items/<int:pk>/put-back/", removing.item_put_back, name="item_put_back"),
+    path("items/<int:pk>/delete/", removing.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", inventory.item_cover, name="item_cover"),
     path("items/<int:pk>/history/", things.item_history, name="item_history"),
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
