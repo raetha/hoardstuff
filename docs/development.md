@@ -6,6 +6,7 @@
 | --- | --- |
 | `hoardstuff/accounts/` | People, signing in, two-step sign-in, first-run setup |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
+| `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
@@ -14,6 +15,7 @@
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
+| `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
@@ -37,7 +39,7 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 
 - Tests use sample answers from each source and never the network.
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
-- `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container.
+- `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
 
 ## The barcode reader
 

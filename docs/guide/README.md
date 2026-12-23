@@ -11,11 +11,13 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Linking accounts](linking.md): keep your reading in step with Hardcover
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types
 - [Sharing](sharing.md): families, friends, single people and public links
+- [Export](export.md): take your collections with you, in Excel, CSV, JSON or YAML
 - [Signing in](signing-in.md): authenticator apps, passkeys and recovery codes
 
 ## Running it
 
 - [Install](install.md): start the container, and open it to the rest of the house
 - [Settings](settings.md): what to set in the browser, and what in the container
+- [HTTPS and proxies](https.md): certificates, and running behind a reverse proxy
 - [Where details come from](lookups.md): the sources, and the keys that get you more
 - [Updates and backups](upkeep.md): keep it current, and keep it safe

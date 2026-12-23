@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}HTTPS and proxies · {% endblock %}
+{% block head %}{% if asking %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>HTTPS and proxies</h1><a class="btn" href="{% url 'settings' %}">All settings</a></div>
+  <p>You have HoardStuff open at <strong>{{ request.scheme }}://{{ request.get_host }}</strong>, from the address <strong>{{ request.META.REMOTE_ADDR }}</strong>.</p>
+  <p>Passkeys and scanning with a phone's camera only work over https. HoardStuff can do https itself with a certificate, or leave it to a reverse proxy. You need one of the two.</p>
+
+  <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>The address people open</legend>
+    {% with o=options.url %}<div class="f"><label for="url">Address</label><input id="url" name="url" value="{{ current.url }}" placeholder="https://hoard.example.org" inputmode="url" autocapitalize="none" spellcheck="false"{% if o.pinned %} disabled{% endif %}><small>{{ o.help }}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small></div>{% if not o.pinned %}<button class="btn go">Save</button>{% endif %}{% endwith %}</fieldset></form>
+
+  <section class="ways" id="certificate"><h2>HTTPS by HoardStuff itself</h2>
+    {% if certificate %}<p>{% if certificate.expired %}<strong>The certificate ran out on {{ certificate.end|date }}.</strong>{% else %}<strong>On, on port 8443 of the container.</strong> The certificate is for {{ certificate.names|join:", " }}, and lasts until {{ certificate.end|date }}.{% endif %} {% if outside %}It comes from the file that HOARDSTUFF_CERT_FILE names, and a new one there is used by itself.{% elif renewing and ours %}It is renewed by itself.{% elif not outside %}You uploaded it, so upload a new one before then.{% endif %}</p>
+      {% if uncovered %}<p class="errorlist">It isn't for {{ host }}, the address above, so browsers will warn people there.</p>{% endif %}
+    {% else %}<p><strong>Off.</strong> {% if outside %}The file that HOARDSTUFF_CERT_FILE names can't be read.{% else %}There is no certificate yet.{% endif %}</p>{% endif %}
+    {% if asking %}<p role="status"><strong>Asking for a certificate…</strong> This takes up to two minutes, and the page updates by itself.</p>
+    {% elif error and renewing %}<p class="errorlist" role="alert">{{ error }}</p><p class="soft">HoardStuff tries again in 12 hours, or when you ask.</p>{% endif %}
+    {% if not fixed %}
+    <h3>From Let's Encrypt</h3>
+    <p>Free, and renewed by itself. Let's Encrypt checks that {{ host|default:"the name above" }} leads here, so port 80 of it must reach port 8000 of the container from the internet. By asking you agree to <a href="https://letsencrypt.org/repository/" rel="noreferrer">its terms</a>.</p>
+    <form method="post">{% csrf_token %}<button class="btn" name="action" value="ask"{% if asking %} disabled{% endif %}>{% if renewing and ours %}Get a new one now{% else %}Get a certificate{% endif %}</button></form>
+    <h3>Your own</h3>
+    <p>Two PEM files, from your own certificate authority or bought. Put any intermediate certificates in the first file too.</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <div class="f"><label for="certificate-file">Certificate</label><input id="certificate-file" type="file" name="certificate" accept=".pem,.crt,.cer" required></div>
+      <div class="f"><label for="key-file">Private key</label><input id="key-file" type="file" name="key" accept=".pem,.key"><small>Leave this empty if the key is in the certificate's file.</small></div>
+      <button class="btn" name="action" value="upload">Upload</button></form>
+    {% if certificate or renewing %}<h3>Turn it off</h3><form method="post">{% csrf_token %}<button class="btn bad" name="action" value="remove">Remove the certificate</button></form>{% endif %}
+    {% elif not outside %}<p class="soft">Set by {{ options.lets_encrypt.variable }} in the container, so it can't be changed here.</p>{% endif %}
+    {% if certificate and not certificate.expired %}{% with o=options.https_only %}
+    <h3>Only https</h3>
+    <form method="post">{% csrf_token %}<div class="f"><label class="tick"><input type="checkbox" name="https_only"{% if https_only %} checked{% endif %}{% if o.pinned or not request.is_secure and not https_only %} disabled{% endif %}><span>{{ o.label }}</span></label><small>{% if o.pinned %}<strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% elif not request.is_secure and not https_only %}To turn this on, open {% if host %}<a href="{{ current.url }}{% url 'https' %}">this page over https</a>{% else %}this page over https{% endif %} first. That proves nobody gets sent somewhere that doesn't work.{% else %}{{ o.help }}{% endif %}</small></div>{% if not o.pinned %}<button class="btn" name="action" value="https_only"{% if not request.is_secure and not https_only %} disabled{% endif %}>Save</button>{% endif %}</form>{% endwith %}{% endif %}
+  </section>
+
+  <form method="post" style="margin-top:36px" id="proxies">{% csrf_token %}<fieldset><legend>Behind a reverse proxy</legend>
+    <p>{% if request.proxy_trusted %}This page came through {{ request.peer }}, a proxy you trust.{% elif request.through_proxy %}<strong>This page came through a proxy at {{ request.peer }} that you don't trust yet</strong>, so everyone seems to have that address. If that proxy is yours, add it below.{% else %}This page didn't come through a proxy.{% endif %}</p>
+    {% with o=options.trusted_proxies %}<div class="f"><label for="trusted_proxies">{{ o.label }}</label><input id="trusted_proxies" name="trusted_proxies" value="{{ current.trusted_proxies }}" placeholder="172.18.0.5" autocapitalize="none" spellcheck="false"{% if o.pinned %} disabled{% endif %}><small>{{ o.help }}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small></div>{% endwith %}
+    {% with o=options.log_requests %}<div class="f"><label class="tick"><input type="checkbox" name="log_requests"{% if log_requests %} checked{% endif %}{% if o.pinned %} disabled{% endif %}><span>{{ o.label }}</span></label><small>{{ o.help }}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small></div>{% endwith %}
+    <input type="hidden" name="proxies" value="1"><button class="btn go">Save</button></fieldset></form>
+</div>
+{% endblock %}

@@ -16,6 +16,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     ports:
       - "${PORT:-8000}:8000"
+      # Answers once HoardStuff has a certificate: Settings, HTTPS and proxies.
+      - "${HTTPS_PORT:-8443}:8443"
     volumes:
       - "${VOL_DATA:-./data}:/data"
       # Plugins from others, for more services. They can do anything HoardStuff can: only add ones you trust.
@@ -25,6 +27,7 @@ services:
       PUID: "${PUID:-1000}"
       PGID: "${PGID:-1000}"
       HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
+      HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
     # depends_on: [db]

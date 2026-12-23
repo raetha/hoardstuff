@@ -8,6 +8,7 @@
   </div>
   <div class="row">
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">Sharing and settings</a>{% endif %}
+    {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">Export</a>{% endif %}
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">Add {{ shelf.type.one }}</a>{% endif %}
   </div>
 </div>

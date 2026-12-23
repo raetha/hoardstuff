@@ -307,6 +307,8 @@ def test_command_turns_it_off(robin):
 )
 def test_passkeys_are_offered_only_where_browsers_allow_them(client, people, host, secure, works):
     client.force_login(people["robin"])
+    if secure:
+        client.cookies["__Host-sessionid"] = client.cookies["sessionid"].value
     page = client.get(reverse("account"), HTTP_HOST=host, secure=secure).text
     assert ('data-passkey="create"' in page) is works
 
