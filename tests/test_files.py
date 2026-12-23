@@ -103,7 +103,7 @@ def test_who_sees_it_can_change(robin, add, book, shelf, people):
     add()
     shelf.memberships.create(user=people["sam"], role="viewer")
     one = book.attachments.get()
-    assert "Show to others" in robin.get(reverse("item", args=[book.pk])).text
+    assert "Change who sees it" in robin.get(reverse("item", args=[book.pk])).text
     robin.post(reverse("file_change", args=[book.pk, one.pk]), {"shared": "1"})
     assert book.attachments.get().shared
     robin.post(reverse("file_change", args=[book.pk, one.pk]), {"shared": "0"})
