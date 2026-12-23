@@ -2,7 +2,7 @@
 {% block title %}Settings · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Settings</h1></div>
+  <div class="head"><h1>Settings</h1><a class="btn" href="{% url 'https' %}">HTTPS and proxies</a></div>
   <form method="post" autocomplete="off">{% csrf_token %}
   {% for name, rows in groups %}<fieldset><legend>{{ name }}</legend>
     {% for row in rows %}{% with o=row.option %}<div class="f">

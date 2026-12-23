@@ -7,8 +7,10 @@ from hoardstuff.accounts.access import admin_required
 
 @admin_required
 def edit(request):
+    # The https ones have a page of their own.
+    shown = {key: option for key, option in siteconfig.OPTIONS.items() if option.group != "https"}
     if request.method == "POST":
-        for key, option in siteconfig.OPTIONS.items():
+        for key, option in shown.items():
             if option.pinned:
                 continue
             value = request.POST.get(key, "").strip()
@@ -33,7 +35,7 @@ def edit(request):
             "saved": bool(current[key]) and option.kind == "secret",
             "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
         }
-        for key, option in siteconfig.OPTIONS.items()
+        for key, option in shown.items()
     ]
     groups = [
         ("This server", [r for r in rows if r["option"].group == "server"]),

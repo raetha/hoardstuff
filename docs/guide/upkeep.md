@@ -2,7 +2,7 @@
 
 ## Back it up
 
-Everything is in the `data` folder next to your Compose file: the SQLite database, the covers and the secret key. Stop the container before copying it, so that the copy is whole:
+Everything is in the `data` folder next to your Compose file: the SQLite database, the covers, the secret key, and the https certificate if HoardStuff has one. Stop the container before copying it, so that the copy is whole:
 
 ```sh
 docker compose stop

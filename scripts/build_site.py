@@ -58,6 +58,8 @@ class Demo:
         client = Client(SERVER_NAME=DEMO_HOST)
         if not address.startswith("/shared/"):
             client.force_login(self.person)
+            # The name it has over https
+            client.cookies["__Host-sessionid"] = client.cookies["sessionid"].value
         return client.get(address, secure=True)
 
     @staticmethod

@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import pymysql
 from django.utils.csp import CSP
@@ -21,15 +20,7 @@ PLUGINS_DIR = Path(env.get("PLUGINS_DIR", "/plugins"))
 DEBUG = env.flag("DEBUG")
 SECRET_KEY = env.secret_key(DATA_DIR)
 
-# The address people open, e.g. https://hoard.example.org. Needed behind an HTTPS proxy.
-PUBLIC_URL = env.get("URL").rstrip("/")
-_public = urlsplit(PUBLIC_URL)
 ALLOWED_HOSTS = [h.strip() for h in env.get("ALLOWED_HOSTS", "*").split(",") if h.strip()]
-if PUBLIC_URL:
-    CSRF_TRUSTED_ORIGINS = [f"{_public.scheme}://{_public.netloc}"]
-if _public.scheme == "https":
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -39,10 +30,13 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "hoardstuff.accounts",
     "hoardstuff.siteconfig",
+    "hoardstuff.https",
     "hoardstuff.groups",
     "hoardstuff.inventory",
 ]
 MIDDLEWARE = [
+    # First: everything after it relies on who a request is from and whether it came over https.
+    "hoardstuff.https.middleware.FrontDoorMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -55,6 +49,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+CSRF_FAILURE_VIEW = "hoardstuff.https.views.form_refused"
 ROOT_URLCONF = "hoardstuff.urls"
 WSGI_APPLICATION = "hoardstuff.wsgi.application"
 TEMPLATES = [
