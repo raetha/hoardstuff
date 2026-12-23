@@ -107,15 +107,17 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
 @pytest.mark.parametrize("name", INTERNET)
 def test_an_internet_example_only_lets_people_in_through_its_proxy(name):
     compose = yaml.safe_load((ROOT / name).read_text())
-    proxy, app = compose["services"]["proxy"], compose["services"]["hoardstuff"]
-    assert "ports" not in app and proxy["ports"] == ["0.0.0.0:80:80", "0.0.0.0:443:443"]
-    assert app["environment"]["HOARDSTUFF_TRUSTED_PROXIES"] == proxy["networks"]["hoard"]["ipv4_address"]
-    assert proxy["read_only"] and proxy["cap_drop"] == ["ALL"]
-    assert not any("docker.sock" in volume for volume in proxy["volumes"])
+    proxy, app = compose["services"].get("proxy"), compose["services"]["hoardstuff"]
+    assert "ports" not in app
+    if proxy:
+        assert proxy.get("ports", []) == ([] if "cloudflared" in name else ["0.0.0.0:80:80", "0.0.0.0:443:443"])
+        assert app["environment"]["HOARDSTUFF_TRUSTED_PROXIES"] == proxy["networks"]["hoard"]["ipv4_address"]
+        assert proxy["read_only"] and proxy["cap_drop"] == ["ALL"]
+        assert not any("docker.sock" in volume for volume in proxy.get("volumes", []))
     bridge = compose["networks"]["hoard"]["driver_opts"]["com.docker.network.bridge.name"]
     assert f"bridge={bridge} " in (ROOT / "examples/internet/keep-in.sh").read_text()
-    settings = [path.read_text() for path in (ROOT / name).parent.iterdir() if path.name != "compose.yaml"]
-    assert any("/setup" in text for text in settings)
+    if "cloudflared" not in name:  # what a tunnel leads to is set at Cloudflare
+        assert any("/setup" in path.read_text() for path in (ROOT / name).parent.iterdir())
 
 
 def test_only_changes_to_the_image_make_a_test_build():

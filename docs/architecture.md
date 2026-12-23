@@ -107,7 +107,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - `X-Forwarded-Proto` is also believed for the https address in Settings. Making that up only gets someone cookies that their own browser won't return.
 - Over https the session and form cookies have names starting `__Host-`, which browsers accept only over https. So http and https at one name don't get in each other's way, and nobody can plant a session over http.
 - There is no strict transport security header (HSTS): it would lock a household out for as long as a certificate is broken. The examples for the internet do send it, from the proxy.
-- `examples/internet` has a setup for Traefik, nginx and Caddy that assumes a break-in: the proxy has no Docker socket, HoardStuff opens no port, and `keep-in.sh` stops both from reaching the home network. The rules are in Docker's own `DOCKER-USER` chain, because Docker's ports go around `ufw`. The proxies refuse `/setup`, since the first visitor would get the server.
+- `examples/internet` has a setup for Traefik, nginx, Caddy and Cloudflare Tunnel that assumes a break-in: the proxy has no Docker socket, HoardStuff opens no port, and `keep-in.sh` stops both from reaching the home network. The rules are in Docker's own `DOCKER-USER` chain, because Docker's ports go around `ufw`. `traefik-you-have` puts HoardStuff on a second network that is its way out, so that the script needn't touch the one Traefik shares with other services. The proxies refuse `/setup`, since the first visitor would get the server.
 
 ## Lookups
 

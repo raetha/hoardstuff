@@ -4,7 +4,7 @@ HoardStuff is built to be opened from anywhere. Still, anything on the internet 
 
 ## Do others need to get in?
 
-If it's only you, or a few people whose phones you can set up, use a VPN such as WireGuard or Tailscale instead. Nobody else can even see that HoardStuff is there, and you can skip the rest of this page.
+If it's only you, or a few people whose phones you can set up, use a VPN such as WireGuard, Tailscale or the one in your router instead. Nobody else can even see that HoardStuff is there, and you can skip the rest of this page.
 
 Go on if you want family and friends to just open an address, or to use [public links](sharing.md).
 
@@ -57,7 +57,7 @@ docker compose exec hoardstuff python3 -c "import socket; socket.create_connecti
 - It's for Docker Engine on Linux, not Docker Desktop, and for home networks with the usual private IPv4 addresses.
 - If your database runs on another machine at home, HoardStuff can't reach it any more. Run it in the same Compose file instead.
 
-Even better is a server that has nothing else on it, on a guest network or VLAN of its own.
+Even better is to also give the server a network (VLAN) of its own on your router, such as a UniFi gateway, with a rule that stops it from starting connections to your other networks. That holds even if someone takes over the whole server.
 
 ## If you already run a proxy
 
@@ -72,34 +72,37 @@ Everything above still counts. Check these in your own setup:
 - **Names you don't use get no answer,** so that people who try every address on the internet find nothing.
 - **The proxy's own dashboard isn't on the internet.** For Traefik that is port 8080, and for Nginx Proxy Manager port 81.
 
-### Traefik with labels
+### The Traefik you have
 
-Add these to HoardStuff, with your own name and entry point, and the `certresolver` you use for others:
+[This example](../../examples/internet/traefik-you-have) has only HoardStuff in it, with labels for a Traefik that finds its services through Docker. It does all that the example with its own Traefik does.
 
-```yaml
-labels:
-  traefik.enable: "true"
-  traefik.http.services.hoardstuff.loadbalancer.server.port: "8000"
-  traefik.http.routers.hoardstuff.rule: "Host(`hoard.example.org`)"
-  traefik.http.routers.hoardstuff.entrypoints: websecure
-  traefik.http.routers.hoardstuff.tls: "true"
-  traefik.http.routers.hoardstuff.service: hoardstuff
-  # Nobody can make the first account from outside
-  traefik.http.routers.hoardstuff-setup.rule: "Host(`hoard.example.org`) && PathPrefix(`/setup`)"
-  traefik.http.routers.hoardstuff-setup.entrypoints: websecure
-  traefik.http.routers.hoardstuff-setup.tls: "true"
-  traefik.http.routers.hoardstuff-setup.service: hoardstuff
-  traefik.http.routers.hoardstuff-setup.middlewares: hoardstuff-nobody
-  traefik.http.middlewares.hoardstuff-nobody.ipallowlist.sourcerange: 127.0.0.1/32
-```
+1. Give Traefik a fixed address on the network it shares with your services, so that HoardStuff can trust that address alone. Set `ipv4_address` for it in Traefik's own Compose file. On the network, set a `subnet`, and an `ip_range` that leaves the address out, or Docker may give it to something else.
+2. Copy `compose.yaml` and [`.env.example`](../../examples/internet/.env.example) (as `.env`) to a folder of their own. Fill in `DOMAIN` and the lines that start with `TRAEFIK_`.
+3. Start it with `docker compose up -d`, and make the first account with `docker compose exec hoardstuff python3 entrypoint.py createsuperuser`.
+4. [Close off your home network](#keep-it-away-from-your-other-devices). HoardStuff's way out is a network of its own, so the script leaves Traefik and your other services as they are. HoardStuff can still reach what shares Traefik's network, so keep things there that ask for a password.
+
+This Traefik most likely has Docker's socket, which gives whoever breaks into Traefik the whole server, even when it's mounted read-only. A socket proxy in between, which only lets Traefik look at containers, makes that much smaller.
 
 ### Nginx Proxy Manager
 
 Make a proxy host that leads to `hoardstuff`, port `8000`, with **Force SSL** and **HSTS** on. Under **Advanced**, add `location /setup { return 403; }`. In its settings, have the default site give no response. We haven't tried this one ourselves.
 
-### Cloudflare Tunnel and the like
+### Cloudflare Tunnel
 
-These need no open port, but the company in between can read everything, passwords included. We haven't tried them. HoardStuff then has to trust the tunnel's container, and `/setup` still needs closing off.
+A tunnel needs no open port, and hides your home's address. In return, Cloudflare can read everything that passes, passwords included, and on its free plan files over 100 MB don't get through.
+
+[This example](../../examples/internet/cloudflared) runs `cloudflared` beside HoardStuff:
+
+1. Copy its `compose.yaml` and [`.env.example`](../../examples/internet/.env.example) (as `.env`) to a folder of their own. Set `DOMAIN`, and set `TUNNEL_TOKEN` to the token of a new tunnel.
+2. Make the first account, as in [Set it up](#set-it-up), before you give the tunnel a name.
+3. [Close off your home network](#keep-it-away-from-your-other-devices). `cloudflared` can then reach HoardStuff and nothing else in your home, whatever is set at Cloudflare.
+4. At Cloudflare, lead your name to `http://hoardstuff:8000`, and start the rest with `docker compose up -d`.
+
+HoardStuff sees who visitors really are, since Cloudflare passes that on. If only a few people need to get in, put Cloudflare Access in front as well: strangers then don't even reach the sign-in page. Public links and linked accounts may need an exception there.
+
+You can also lead a tunnel to your Traefik. Then Traefik has to believe `cloudflared`, with the address of that container in `forwardedHeaders.trustedIPs` of the entry point, or everyone seems to come from the tunnel. Even so, Traefik counts all of the tunnel's visitors as one when it slows down sign-ins.
+
+We tried both ways with a stand-in for Cloudflare, not with a real tunnel.
 
 ## Keep it safe
 
