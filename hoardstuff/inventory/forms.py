@@ -4,6 +4,8 @@ from django import forms
 from django.core.validators import MinValueValidator
 from django.utils import timezone
 from django.utils.text import Truncator, slugify
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff import lookup
 from hoardstuff.accounts.models import User
@@ -11,6 +13,7 @@ from hoardstuff.groups.models import Group
 
 from . import covers, details, places, private, seasons
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
+from .wording import said
 
 YEARS = {"min_value": 1, "max_value": 2999}
 
@@ -19,14 +22,19 @@ class CollectionForm(forms.ModelForm):
     class Meta:
         model = Collection
         fields = ["name", "type", "wall", "joint"]
-        labels = {"name": "Name", "type": "What's in it", "wall": "Wall colour", "joint": "It belongs to all of us"}
-        help_texts = {"joint": "Things in it are everyone's, unless they have someone's name on them."}
+        labels = {
+            "name": gettext_lazy("Name"),
+            "type": gettext_lazy("What's in it"),
+            "wall": gettext_lazy("Wall colour"),
+            "joint": gettext_lazy("It belongs to all of us"),
+        }
+        help_texts = {"joint": gettext_lazy("Things in it are everyone's, unless they have someone's name on them.")}
         widgets = {"wall": forms.RadioSelect}
 
     def __init__(self, *args, kinds=(), groups=(), **kwargs):
         """*kinds* are the types to offer. Any type is accepted. *groups* are the ones to share it with."""
         super().__init__(*args, **kwargs)
-        self.fields["type"].choices = [(kind.pk, kind.name) for kind in kinds]
+        self.fields["type"].choices = [(kind.pk, said(kind.name)) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:
             # Items hold their type's fields, so a collection keeps the type it started with.
@@ -36,7 +44,7 @@ class CollectionForm(forms.ModelForm):
             if groups:
                 self.groups = {str(group.pk): group for group in groups}
                 self.fields["group"] = forms.ChoiceField(
-                    label="Who it's for", required=False, choices=[("", "Only me"), *self.groups.items()]
+                    label=_("Who it's for"), required=False, choices=[("", _("Only me")), *self.groups.items()]
                 )
 
     def share(self) -> None:
@@ -51,8 +59,8 @@ class CollectionForm(forms.ModelForm):
 class ShareForm(forms.Form):
     """Shares with one group or one person: "g3" or "u12"."""
 
-    who = forms.ChoiceField(label="Person or group")
-    role = forms.ChoiceField(choices=Membership.Role, label="What they can do")
+    who = forms.ChoiceField(label=gettext_lazy("Person or group"))
+    role = forms.ChoiceField(choices=Membership.Role, label=gettext_lazy("What they can do"))
 
     def __init__(self, *args, collection, **kwargs):
         super().__init__(*args, **kwargs)
@@ -62,9 +70,9 @@ class ShareForm(forms.Form):
         taken = [collection.owner_id, *(s.user_id for s in shares if s.user_id)]
         people = User.objects.filter(is_active=True).exclude(pk__in=taken).order_by("name")
         self.found = {f"g{group.pk}": group for group in groups} | {f"u{person.pk}": person for person in people}
-        halves = (("Groups", "g"), ("People", "u"))
+        halves = ((_("Groups"), "g"), (_("People"), "u"))
         offered = [(name, [(k, str(v)) for k, v in self.found.items() if k[0] == letter]) for name, letter in halves]
-        self.fields["who"].choices = [("", "Choose who"), *(half for half in offered if half[1])]
+        self.fields["who"].choices = [("", _("Choose who")), *(half for half in offered if half[1])]
 
     def save(self, collection) -> str:
         who = self.found[self.cleaned_data["who"]]
@@ -93,7 +101,7 @@ class SeasonsField(forms.CharField):
         try:
             return seasons.parse(super().to_python(value))
         except seasons.BadSeasons as exc:
-            raise forms.ValidationError("Give the numbers, such as 2, or 1-3, 5.") from exc
+            raise forms.ValidationError(_("Give the numbers, such as 2, or 1-3, 5.")) from exc
 
 
 class PlaceField(forms.TypedChoiceField):
@@ -121,11 +129,11 @@ class NewPlaceField(forms.CharField):
 
 def _read_picture(upload):
     if upload.size > covers.MAX_BYTES:
-        raise forms.ValidationError("That picture is larger than 12 MB.")
+        raise forms.ValidationError(_("That picture is larger than 12 MB."))
     try:
         return covers.read(upload.read())
     except covers.BadPicture as exc:
-        raise forms.ValidationError(f"This picture can't be used: {exc}.") from exc
+        raise forms.ValidationError(_("This picture can't be used: %(why)s.") % {"why": exc}) from exc
 
 
 class PictureForm(forms.Form):
@@ -140,7 +148,7 @@ class ItemForm(forms.ModelForm):
     """The fields every item has, plus the ones its collection adds."""
 
     cover_file = forms.FileField(
-        label="Cover picture", required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
+        label=gettext_lazy("Cover picture"), required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
     )
 
     class Meta:
@@ -165,24 +173,24 @@ class ItemForm(forms.ModelForm):
         for name in [name for name in self.Meta.fields if name not in self.known]:
             del self.fields[name]
         for name, field in self.fields.items():
-            field.label = self.known[name].label if name in self.known else field.label
+            field.label = said(self.known[name].label) if name in self.known else field.label
         if "signed_by" in self.fields:
-            self.fields["signed"].label = "It's signed"
-        self.fields["price"].help_text = "For all copies together."
-        self.fields["value"].help_text = "For all copies together. It counts before any market price."
-        self.fields["valued_on"].help_text = "Today, unless you say otherwise."
+            self.fields["signed"].label = _("It's signed")
+        self.fields["price"].help_text = _("For all copies together.")
+        self.fields["value"].help_text = _("For all copies together. It counts before any market price.")
+        self.fields["valued_on"].help_text = _("Today, unless you say otherwise.")
         self.fields["value"].validators.append(MinValueValidator(0))
         self.fields["value"].widget.attrs["min"] = 0
-        self.fields["year"] = forms.IntegerField(required=False, **YEARS)
+        self.fields["year"] = forms.IntegerField(label=_("Year"), required=False, **YEARS)
         if self.instance.box_id:
             owners = ()
-            self.fields["price"].help_text = "Only if you know what this part cost. The box has a price of its own."
+            self.fields["price"].help_text = _("Only if you know what this part cost. The box has a price of its own.")
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
         if len(owners) > 1:
             field = self.fields["owner"]
             field.queryset = User.objects.filter(pk__in=[person.pk for person in owners if person])
-            field.label, field.empty_label, field.required = "Whose it is", "Everyone's", None not in owners
+            field.label, field.empty_label, field.required = _("Whose it is"), _("Everyone's"), None not in owners
             self.initial["owner"] = getattr(self.instance.belongs_to, "pk", None)
         else:
             del self.fields["owner"]
@@ -195,7 +203,7 @@ class ItemForm(forms.ModelForm):
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
             if spec.get("hint"):
-                field.help_text = spec["hint"]
+                field.help_text = said(spec["hint"])
             if spec.get("only") and not field.initial:
                 field.only = ",".join(spec["only"])  # app.js hides it for the other formats
             self.fields[f"data_{spec['key']}"] = field
@@ -203,16 +211,23 @@ class ItemForm(forms.ModelForm):
         self.suggestions = self._suggest(shelf)
 
     def _ask_where(self):
-        self.fields["place"] = PlaceField(self.seen, label=details.PLACE.label, empty="Not said")
+        self.fields["place"] = PlaceField(self.seen, label=said(details.PLACE.label), empty=_("Not said"))
         here = self.seen.get(self.instance.place_id)
         self.initial["place"] = here.pk if here else ""
         if self.seen.hides(self.instance):
-            self.fields["place"].help_text = "It's somewhere you can't see. That stays, unless you choose a place."
+            self.fields["place"].help_text = _("It's somewhere you can't see. That stays, unless you choose a place.")
         holder = places.usual_holder(self.seen.user)
-        who = "Only you see it" if holder == self.seen.user else f"Everyone in {holder} sees it"
+        who = (
+            _("Only you see it")
+            if holder == self.seen.user
+            else _("Everyone in %(holder)s sees it") % {"holder": holder}
+        )
         self.fields["place_new"] = NewPlaceField(
-            label="A new place in there",
-            help_text=f"Such as Study > Shelf 2. {who}, unless you chose a place above: then it's whoever sees that.",
+            label=_("A new place in there"),
+            help_text=_(
+                "Such as Study > Shelf 2. %(who)s, unless you chose a place above: then it's whoever sees that."
+            )
+            % {"who": who},
         )
 
     def _say_what_the_source_says(self):
@@ -220,7 +235,8 @@ class ItemForm(forms.ModelForm):
         for path in set(self.instance.edited) & set(self.instance.synced) & set(self.known):
             field = self.fields[path.replace("data.", "data_", 1)]
             says = Truncator(self.known[path].shown(self.instance.synced[path])).chars(160)
-            field.help_text = f"{field.help_text} {source} says: {says}".strip()
+            there = _("%(source)s says: %(value)s") % {"source": source, "value": says}
+            field.help_text = f"{field.help_text} {there}".strip()
 
     def _suggest(self, shelf) -> dict[str, list[str]]:
         """What was typed here before, so a store or series is written the same way every time."""
@@ -235,20 +251,20 @@ class ItemForm(forms.ModelForm):
 
     @staticmethod
     def _make(spec: dict) -> forms.Field:
-        label = spec["label"] + (f" ({spec['unit']})" if spec.get("unit") else "")
+        label = said(spec["label"]) + (f" ({said(spec['unit'])})" if spec.get("unit") else "")
         match spec["kind"]:
             case "number":
                 return forms.FloatField(label=label, required=False, widget=forms.NumberInput(attrs={"step": "any"}))
             case "choice":
                 return forms.ChoiceField(
-                    label=label, required=False, choices=[("", "")] + [(o, o) for o in spec.get("options", [])]
+                    label=label, required=False, choices=[("", "")] + [(o, said(o)) for o in spec.get("options", [])]
                 )
             case "date":
                 return forms.DateField(label=label, required=False, widget=forms.DateInput(attrs={"type": "date"}))
             case "list" if spec.get("spans"):
                 return SeasonsField(label=label, required=False, max_length=200)
             case "list":
-                return ListField(label=label, required=False, max_length=2000, help_text="Commas between them.")
+                return ListField(label=label, required=False, max_length=2000, help_text=_("Commas between them."))
             case "long":
                 return forms.CharField(label=label, required=False, widget=forms.Textarea(attrs={"rows": 5}))
             case _:
@@ -302,20 +318,25 @@ class PlaceForm(forms.ModelForm):
     class Meta:
         model = Place
         fields = ["name", "note"]
-        labels = {"name": "Name", "note": "Address or note"}
-        help_texts = {"note": "If it helps you find it. Only people who see the place see this."}
+        labels = {"name": gettext_lazy("Name"), "note": gettext_lazy("Address or note")}
+        help_texts = {"note": gettext_lazy("If it helps you find it. Only people who see the place see this.")}
 
     def __init__(self, *args, seen: places.Places, **kwargs):
         super().__init__(*args, **kwargs)
         self.seen, user, here = seen, seen.user, self.instance
         within = set(seen.within(here)) if here.pk else set()
-        self.fields["parent"] = PlaceField(seen, label="Inside", empty="Nothing, it stands on its own", but=within)
+        self.fields["parent"] = PlaceField(
+            seen, label=_("Inside"), empty=_("Nothing, it stands on its own"), but=within
+        )
         self.initial.setdefault("parent", here.parent_id or "")
         families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
         self.holders = {str(family.pk): family for family in families} | {"me": user}
-        names = [(key, f"Everyone in {who}" if key != "me" else "Only me") for key, who in self.holders.items()]
+        names = [
+            (key, _("Everyone in %(who)s") % {"who": who} if key != "me" else _("Only me"))
+            for key, who in self.holders.items()
+        ]
         self.fields["holder"] = forms.ChoiceField(
-            label="Who sees it", choices=names, help_text="Inside another place, it's whoever sees that one."
+            label=_("Who sees it"), choices=names, help_text=_("Inside another place, it's whoever sees that one.")
         )
         holder = (here.family or here.user) if here.pk else places.usual_holder(user)
         self.initial["holder"] = "me" if holder == user else str(holder.pk)
@@ -326,7 +347,7 @@ class PlaceForm(forms.ModelForm):
         except places.BadPlace as exc:
             raise forms.ValidationError(str(exc)) from exc
         if len(names) != 1:
-            raise forms.ValidationError("Give one name, and choose what it's inside below.")
+            raise forms.ValidationError(_("Give one name, and choose what it's inside below."))
         return names[0]
 
     def clean(self):
@@ -336,10 +357,10 @@ class PlaceForm(forms.ModelForm):
         parent, holder = cleaned["parent"], self.holders[cleaned["holder"]]
         whose = parent.whose if parent else Place.held_by(holder)
         if self.instance.pk and self.instance.whose != whose and not self.seen.manages(self.instance):
-            raise forms.ValidationError("Only someone who manages the family can change who sees this place.")
+            raise forms.ValidationError(_("Only someone who manages the family can change who sees this place."))
         same = Place.objects.filter(parent=parent, name__iexact=cleaned["name"], **whose).exclude(pk=self.instance.pk)
         if same.exists():
-            self.add_error("name", f"There is already a {cleaned['name']} there.")
+            self.add_error("name", _("There is already a %(name)s there.") % {"name": cleaned["name"]})
         return cleaned
 
     def save(self, commit=True):
@@ -351,12 +372,12 @@ class FieldRows:
     """For a form that edits a list of fields, one row each."""
 
     KINDS = [
-        ("text", "Text"),
-        ("number", "Number"),
-        ("choice", "Pick from a list"),
-        ("list", "Several, with commas"),
-        ("date", "Date"),
-        ("long", "Long text"),
+        ("text", gettext_lazy("Text")),
+        ("number", gettext_lazy("Number")),
+        ("choice", gettext_lazy("Pick from a list")),
+        ("list", gettext_lazy("Several, with commas")),
+        ("date", gettext_lazy("Date")),
+        ("long", gettext_lazy("Long text")),
     ]
     MOST = 40
     key_prefix = ""
@@ -380,7 +401,7 @@ class FieldRows:
         for row in self.field_rows():
             label = row["label"].strip()[:60]
             if row["kind"] not in dict(self.KINDS):
-                raise forms.ValidationError("Unknown kind of field.")
+                raise forms.ValidationError(_("Unknown kind of field."))
             # A saved field keeps its key when it is renamed, and with it the values people entered.
             fresh = self.key_prefix + (slugify(label).replace("-", "_") or "field")
             key = row["key"] if row["key"] in known else fresh
@@ -392,7 +413,7 @@ class FieldRows:
             if row["kind"] == "choice":
                 options = list(dict.fromkeys(o.strip() for o in row["options"].split(",") if o.strip()))
                 if not options:
-                    self.add_error(None, f"Give “{label}” some choices, separated by commas.")
+                    self.add_error(None, _("Give “%(label)s” some choices, separated by commas.") % {"label": label})
                 field["options"] = options
             if row["private"]:
                 field["private"] = True
@@ -400,7 +421,7 @@ class FieldRows:
                 field["column"] = True
             fields.append(field)
         if len(fields) > self.MOST:
-            self.add_error(None, f"You can add up to {self.MOST} fields.")
+            self.add_error(None, _("You can add up to %(most)s fields.") % {"most": self.MOST})
         self.instance.fields = fields
         return cleaned
 
@@ -426,17 +447,17 @@ class TypeForm(FieldRows, forms.ModelForm):
         model = CollectionType
         fields = ["name", "noun", "maker_label", "shape", "lookup", "signable"]
         labels = {
-            "name": "Name",
-            "noun": "One of them is a…",
-            "maker_label": "Who made it",
-            "shape": "On the shelf",
-            "lookup": "Fill details in from",
-            "signable": "People collect signed ones",
+            "name": gettext_lazy("Name"),
+            "noun": gettext_lazy("One of them is a…"),
+            "maker_label": gettext_lazy("Who made it"),
+            "shape": gettext_lazy("On the shelf"),
+            "lookup": gettext_lazy("Fill details in from"),
+            "signable": gettext_lazy("People collect signed ones"),
         }
         help_texts = {
-            "name": "For example Fountain pens.",
-            "noun": "For example pen. Used on buttons, as in “Add a pen”.",
-            "maker_label": "For example Mint, Artist or Brand. Leave empty for “Made by”.",
+            "name": gettext_lazy("For example Fountain pens."),
+            "noun": gettext_lazy("For example pen. Used on buttons, as in “Add a pen”."),
+            "maker_label": gettext_lazy("For example Mint, Artist or Brand. Leave empty for “Made by”."),
         }
 
     def __init__(self, *args, **kwargs):

@@ -51,7 +51,9 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - Read a service's key with `connections.key`, never from siteconfig.
-- Text on screen is marked for translation in every new file, and in every file that has started (`docs/development.md`, "Translations"). Never put a value in it with an f-string.
+- Text on screen is marked for translation, never with an f-string (`docs/development.md`, "Translations"). A test finds what isn't.
+- A built-in type's names, labels, choices and units are stored and compared in English. Show them with `said` or `counted` (`inventory/wording.py`), and never save or compare what those give.
+- What `addresses.tell` or an email gets is from `gettext_lazy`: it is written in the language of who gets it.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
 - A day with a time is shown with the filter `moment` (`clock.py`), which knows each person's time zone and 12 or 24 hour clock. In an email it gets the person: `clock.moment(when, person)`.
 - Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").

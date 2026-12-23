@@ -3,6 +3,7 @@ import logging
 from django.contrib import messages
 from django.http import Http404, StreamingHttpResponse
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -24,10 +25,10 @@ def _save(request) -> str:
             continue
         found[key] = request.POST[key].strip()
         if option.choices and found[key] not in dict(option.choices):
-            return "Choose one of the options."
+            return _("Choose one of the options.")
     keep = found.get("backup_keep", "1")
     if not keep.isdecimal() or not 1 <= int(keep) <= 365:
-        return "Keep between 1 and 365 backups."
+        return _("Keep between 1 and 365 backups.")
     for key, value in found.items():
         siteconfig.save(key, value)
     return ""
@@ -44,7 +45,7 @@ def backups(request):
         elif wrong := _save(request):
             messages.error(request, wrong)
         else:
-            messages.success(request, "Saved.")
+            messages.success(request, _("Saved."))
         return redirect("backups")
     current = siteconfig.values()
     return render(

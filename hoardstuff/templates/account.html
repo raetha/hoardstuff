@@ -1,46 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Your account · {% endblock %}
+{% block title %}{% translate "Your account" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Your account</h1></div>
-  <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_field.html" with field=profile.language %}{% include "_themes.html" with form=profile %}<div class="pair">{% include "_field.html" with field=profile.time_zone %}{% include "_field.html" with field=profile.hours %}</div><button class="btn go">Save</button></fieldset></form>
-  <section class="ways" id="email"><h2>Email address</h2>
-    <p>{% if user.email %}<strong>{{ user.email }}</strong> can sign you in, and gets you a new password when you forget yours.{% elif user.new_email %}<strong>{{ user.new_email }}</strong> isn't confirmed yet, so it can't get you back in.{% else %}<strong>None.</strong> With one, you can get back in when you forget your password.{% endif %}</p>
-    <a class="btn" href="{% url 'account_email' %}">Your email address</a></section>
-  <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
-    {% if not user.has_usable_password %}<p>You don't have one: you sign in another way. With a password you can always get in, also when that doesn't work.</p>{% endif %}
+  <div class="head"><h1>{% translate "Your account" %}</h1></div>
+  <form method="post">{% csrf_token %}<fieldset><legend>{% translate "You" %}</legend><p>{% blocktranslate trimmed with name=user.username %}You sign in as “{{ name }}”.{% endblocktranslate %}</p>{% include "_field.html" with field=profile.name %}{% include "_field.html" with field=profile.language %}{% include "_themes.html" with form=profile %}<div class="pair">{% include "_field.html" with field=profile.time_zone %}{% include "_field.html" with field=profile.hours %}</div><button class="btn go">{% translate "Save" %}</button></fieldset></form>
+  <section class="ways" id="email"><h2>{% translate "Email address" %}</h2>
+    <p>{% if user.email %}{% blocktranslate trimmed with address=user.email %}<strong>{{ address }}</strong> can sign you in, and gets you a new password when you forget yours.{% endblocktranslate %}{% elif user.new_email %}{% blocktranslate trimmed with address=user.new_email %}<strong>{{ address }}</strong> isn't confirmed yet, so it can't get you back in.{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}<strong>None.</strong> With one, you can get back in when you forget your password.{% endblocktranslate %}{% endif %}</p>
+    <a class="btn" href="{% url 'account_email' %}">{% translate "Your email address" %}</a></section>
+  <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>{% translate "Password" %}</legend>
+    {% if not user.has_usable_password %}<p>{% translate "You don't have one: you sign in another way. With a password you can always get in, also when that doesn't work." %}</p>{% endif %}
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
-    <button class="btn">{% if user.has_usable_password %}Change password{% else %}Choose this password{% endif %}</button></fieldset></form>
-  <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
-  <p><a href="{% url 'linked' %}">Linked accounts</a>, to keep your collections in step with other services.</p>
-  <p><a href="{% url 'export' %}">Export your collections</a> to a file, to keep or to use elsewhere.</p>
-  <p><a href="{% url 'offline' %}">On your phone</a>: put HoardStuff on the home screen, and keep a copy for when there is no connection.</p>
-  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo, email and HTTPS.</p>{% endif %}
-  <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
-    <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
-    <h3>Authenticator app</h3>
-    {% if user.totp_secret %}<p>You type a code from the app after your password.</p><form method="post" action="{% url 'authenticator_remove' %}">{% csrf_token %}<button class="btn">Remove the app</button></form>
-    {% else %}<p>An app on your phone shows a new code every 30 seconds, and you type it after your password.</p><a class="btn" href="{% url 'authenticator' %}">Set up an app</a>{% endif %}
-    <h3>Passkeys</h3>
-    <p>Sign in with your fingerprint, face, device PIN or a security key, without typing a password.</p>
-    {% if passkeys %}<ul class="keys">{% for key in passkeys %}<li><div><strong>{{ key }}</strong><br><span class="soft">Added {{ key.created|date }}{% if key.last_used %}, last used {{ key.last_used|date }}{% endif %}{% if key.site != site %}. Works only at {{ key.site }}{% endif %}</span></div><form method="post" action="{% url 'passkey_remove' key.pk %}">{% csrf_token %}<button class="btn" aria-label="Remove {{ key }}">Remove</button></form></li>{% endfor %}</ul>{% endif %}
-    {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">Name for a new passkey <span class="soft">(optional)</span></label><input id="passkey-name" name="name" maxlength="60" placeholder="My phone"></div><button class="btn">Add a passkey</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>This browser doesn't offer passkeys.</p>
-    {% else %}<p class="soft">Passkeys can only be added when HoardStuff is open at a name with https, such as https://hoard.example.org. You have it open at {{ request.scheme }}://{{ request.get_host }}.</p>{% endif %}
-    {% if user.two_step %}<h3>Recovery codes</h3><p>Each one signs you in once, for when you don't have your phone or passkey. You have {{ codes_left }} left.</p><form method="post" action="{% url 'recovery_codes' %}">{% csrf_token %}<button class="btn">Make new codes</button></form>{% endif %}
+    <button class="btn">{% if user.has_usable_password %}{% translate "Change password" %}{% else %}{% translate "Choose this password" %}{% endif %}</button></fieldset></form>
+  <p style="margin-top:36px">{% url 'keys' as keys_url %}{% blocktranslate trimmed %}<a href="{{ keys_url }}">Your lookup keys</a>, for places that know about films, games and books.{% endblocktranslate %}</p>
+  <p>{% url 'linked' as linked_url %}{% blocktranslate trimmed %}<a href="{{ linked_url }}">Linked accounts</a>, to keep your collections in step with other services.{% endblocktranslate %}</p>
+  <p>{% url 'export' as export_url %}{% blocktranslate trimmed %}<a href="{{ export_url }}">Export your collections</a> to a file, to keep or to use elsewhere.{% endblocktranslate %}</p>
+  <p>{% url 'offline' as offline_url %}{% blocktranslate trimmed %}<a href="{{ offline_url }}">On your phone</a>: put HoardStuff on the home screen, and keep a copy for when there is no connection.{% endblocktranslate %}</p>
+  {% if user.is_staff %}<p>{% url 'settings' as settings_url %}{% blocktranslate trimmed %}<a href="{{ settings_url }}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo, email and HTTPS.{% endblocktranslate %}</p>{% endif %}
+  <section class="ways" id="two-step"><h2>{% translate "Two-step sign-in" %}</h2>
+    <p>{% if user.two_step %}{% blocktranslate trimmed %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endblocktranslate %}{% endif %}</p>
+    <h3>{% translate "Authenticator app" %}</h3>
+    {% if user.totp_secret %}<p>{% translate "You type a code from the app after your password." %}</p><form method="post" action="{% url 'authenticator_remove' %}">{% csrf_token %}<button class="btn">{% translate "Remove the app" %}</button></form>
+    {% else %}<p>{% translate "An app on your phone shows a new code every 30 seconds, and you type it after your password." %}</p><a class="btn" href="{% url 'authenticator' %}">{% translate "Set up an app" %}</a>{% endif %}
+    <h3>{% translate "Passkeys" %}</h3>
+    <p>{% translate "Sign in with your fingerprint, face, device PIN or a security key, without typing a password." %}</p>
+    {% if passkeys %}<ul class="keys">{% for key in passkeys %}<li><div><strong>{{ key }}</strong><br><span class="soft">{% if key.last_used %}{% blocktranslate trimmed with added=key.created|date used=key.last_used|date %}Added {{ added }}, last used {{ used }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with added=key.created|date %}Added {{ added }}.{% endblocktranslate %}{% endif %}{% if key.site != site %} {% blocktranslate trimmed with site=key.site %}Works only at {{ site }}.{% endblocktranslate %}{% endif %}</span></div><form method="post" action="{% url 'passkey_remove' key.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate trimmed %}Remove {{ key }}{% endblocktranslate %}">{% translate "Remove" %}</button></form></li>{% endfor %}</ul>{% endif %}
+    {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">{% blocktranslate trimmed %}Name for a new passkey <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="passkey-name" name="name" maxlength="60" placeholder="{% translate "My phone" %}"></div><button class="btn">{% translate "Add a passkey" %}</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>{% translate "This browser doesn't offer passkeys." %}</p>
+    {% else %}<p class="soft">{% blocktranslate trimmed with scheme=request.scheme host=request.get_host %}Passkeys can only be added when HoardStuff is open at a name with https, such as https://hoard.example.org. You have it open at {{ scheme }}://{{ host }}.{% endblocktranslate %}</p>{% endif %}
+    {% if user.two_step %}<h3>{% translate "Recovery codes" %}</h3><p>{% translate "Each one signs you in once, for when you don't have your phone or passkey." %} {% blocktranslate trimmed %}You have {{ codes_left }} left.{% endblocktranslate %}</p><form method="post" action="{% url 'recovery_codes' %}">{% csrf_token %}<button class="btn">{% translate "Make new codes" %}</button></form>{% endif %}
   </section>
-  {% if sso or identities %}<section class="ways" id="other-services"><h2>Sign in with another account</h2>
-    <p>Link an account you have at one of these, and it signs you in here.</p>
-    {% if identities %}<ul class="keys">{% for one in identities %}<li><div><strong>{% if one.service %}{{ one.service.name }}{% else %}{{ one.issuer }}{% endif %}</strong><br><span class="soft">{% if one.label %}{{ one.label }}. {% endif %}{% if one.service %}{% if one.last_used %}Last used {{ one.last_used|date }}{% endif %}{% else %}This server doesn't use it any more.{% endif %}</span></div><form method="post" action="{% url 'sso_unlink' one.pk %}">{% csrf_token %}<button class="btn" aria-label="Unlink {{ one }}">Unlink</button></form></li>{% endfor %}</ul>{% endif %}
-    {% if sso %}<p class="row">{% for service in sso %}<a class="btn" href="{% url 'sso_start' service.key %}">Link {{ service.name }}</a>{% endfor %}</p>{% endif %}
+  {% if sso or identities %}<section class="ways" id="other-services"><h2>{% translate "Sign in with another account" %}</h2>
+    <p>{% translate "Link an account you have at one of these, and it signs you in here." %}</p>
+    {% if identities %}<ul class="keys">{% for one in identities %}<li><div><strong>{% if one.service %}{{ one.service.name }}{% else %}{{ one.issuer }}{% endif %}</strong><br><span class="soft">{% if one.label %}{{ one.label }}. {% endif %}{% if one.service %}{% if one.last_used %}{% blocktranslate trimmed with used=one.last_used|date %}Last used {{ used }}.{% endblocktranslate %}{% endif %}{% else %}{% translate "This server doesn't use it any more." %}{% endif %}</span></div><form method="post" action="{% url 'sso_unlink' one.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate trimmed %}Unlink {{ one }}{% endblocktranslate %}">{% translate "Unlink" %}</button></form></li>{% endfor %}</ul>{% endif %}
+    {% if sso %}<p class="row">{% for service in sso %}<a class="btn" href="{% url 'sso_start' service.key %}">{% blocktranslate trimmed with name=service.name %}Link {{ name }}{% endblocktranslate %}</a>{% endfor %}</p>{% endif %}
   </section>{% endif %}
-  <section class="ways" id="devices"><h2>Where you're signed in</h2>
-    <p>Sign out anything you don't recognise, then change your password. A browser you don't use for 60 days is signed out by itself.</p>
-    <ul class="keys">{% for device in devices %}<li><div><strong>{{ device }}</strong>{% if device.token == this_device %} <span class="owned">This one</span>{% endif %}<br><span class="soft">{% if device.token != this_device %}Last used {{ device.last_seen|moment }}{% if device.address %} from {{ device.address }}{% endif %}. {% elif device.address %}At {{ device.address }}. {% endif %}Signed in {{ device.created|date }}.</span></div>{% if device.token != this_device %}<form method="post" action="{% url 'device_end' device.pk %}">{% csrf_token %}<button class="btn" aria-label="Sign out {{ device }}">Sign out</button></form>{% endif %}</li>{% endfor %}</ul>
-    {% if devices|length > 1 %}<form method="post" action="{% url 'devices_end' %}">{% csrf_token %}<button class="btn">Sign out everywhere else</button></form>{% endif %}
+  <section class="ways" id="devices"><h2>{% translate "Where you're signed in" %}</h2>
+    <p>{% translate "Sign out anything you don't recognise, then change your password. A browser you don't use for 60 days is signed out by itself." %}</p>
+    <ul class="keys">{% for device in devices %}<li><div><strong>{{ device }}</strong>{% if device.token == this_device %} <span class="owned">{% translate "This one" %}</span>{% endif %}<br><span class="soft">{% if device.token == this_device %}{% if device.address %}{% blocktranslate trimmed with address=device.address %}At {{ address }}.{% endblocktranslate %}{% endif %}{% elif device.address %}{% blocktranslate trimmed with used=device.last_seen|moment address=device.address %}Last used {{ used }} from {{ address }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with used=device.last_seen|moment %}Last used {{ used }}.{% endblocktranslate %}{% endif %} {% blocktranslate trimmed with day=device.created|date %}Signed in {{ day }}.{% endblocktranslate %}</span></div>{% if device.token != this_device %}<form method="post" action="{% url 'device_end' device.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate trimmed %}Sign out {{ device }}{% endblocktranslate %}">{% translate "Sign out" %}</button></form>{% endif %}</li>{% endfor %}</ul>
+    {% if devices|length > 1 %}<form method="post" action="{% url 'devices_end' %}">{% csrf_token %}<button class="btn">{% translate "Sign out everywhere else" %}</button></form>{% endif %}
   </section>
-  <section class="ways" id="delete"><h2>Delete your account</h2>
-    <p>This removes you and everything that is yours. You see what happens to shared collections first.</p>
-    <a class="btn bad" href="{% url 'account_delete' %}">Delete your account</a>
+  <section class="ways" id="delete"><h2>{% translate "Delete your account" %}</h2>
+    <p>{% translate "This removes you and everything that is yours. You see what happens to shared collections first." %}</p>
+    <a class="btn bad" href="{% url 'account_delete' %}">{% translate "Delete your account" %}</a>
   </section>
 </div>
 {% endblock %}

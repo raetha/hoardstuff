@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Statistics · {% endblock %}
+{% block title %}{% translate "Statistics" %} · {% endblock %}
 {% block main %}
 <div class="wall top figures showy">
-  <h1>Statistics</h1>
-  <nav class="scopes" aria-label="What to count"><a href="?{% if by_year %}by=year{% endif %}"{% if not named %} aria-current="true"{% endif %}>{% if others %}What's yours{% else %}Everything{% endif %}</a>{% if others %}<a href="?in=all{% if by_year %}&amp;by=year{% endif %}"{% if named == "all" %} aria-current="true"{% endif %}>All you can see</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}{% if by_year %}&amp;by=year{% endif %}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
+  <h1>{% translate "Statistics" %}</h1>
+  <nav class="scopes" aria-label="{% translate "What to count" %}"><a href="?{% if by_year %}by=year{% endif %}"{% if not named %} aria-current="true"{% endif %}>{% if others %}{% translate "What's yours" %}{% else %}{% translate "Everything" %}{% endif %}</a>{% if others %}<a href="?in=all{% if by_year %}&amp;by=year{% endif %}"{% if named == "all" %} aria-current="true"{% endif %}>{% translate "All you can see" %}</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}{% if by_year %}&amp;by=year{% endif %}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
 </div>
-{% if not total %}<div class="wrap"><h2>Nothing to count yet</h2><p>{% if others and not named %}Nothing here is yours. <a href="?in=all">Count all you can see</a>.{% else %}Add a few things, and this page fills itself.{% endif %}</p></div>
+{% if not total %}<div class="wrap"><h2>{% translate "Nothing to count yet" %}</h2><p>{% if others and not named %}{% blocktranslate trimmed %}Nothing here is yours. <a href="?in=all">Count all you can see</a>.{% endblocktranslate %}{% else %}{% translate "Add a few things, and this page fills itself." %}{% endif %}</p></div>
 {% else %}
 <div class="wall till showy">
   <dl class="tiles">
-    <div><dt>Things</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{{ copies }} copies</dd>{% endif %}{% if inside %}<dd class="note">{{ inside }} inside box sets</dd>{% endif %}</div>
-    {% if priced %}<div><dt>Paid in 12 months</dt><dd>{{ spent }}</dd><dd class="note">{% if spent_before %}{{ spent_before }} in the 12 before{% else %}since {{ year_since|date:"F Y" }}{% endif %}</dd></div>
-    <div><dt>Paid in all</dt><dd>{{ paid }}</dd><dd class="note">{% if priced != priced_of %}for {{ priced }} of {{ priced_of }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
-    {% if valued %}<div><dt>Worth now</dt><dd>{{ worth }}</dd><dd class="note">{% if valued != valued_of %}for {{ valued }} of {{ valued_of }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
-    {% if got %}<div><dt>Got in 12 months</dt><dd>{{ year }}</dd><dd class="note">since {{ year_since|date:"F Y" }}</dd></div>{% endif %}
+    <div><dt>{% translate "Things" %}</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{% blocktranslate trimmed %}{{ copies }} copies{% endblocktranslate %}</dd>{% endif %}{% if inside %}<dd class="note">{% blocktranslate trimmed %}{{ inside }} inside box sets{% endblocktranslate %}</dd>{% endif %}</div>
+    {% if priced %}<div><dt>{% translate "Paid in 12 months" %}</dt><dd>{{ spent }}</dd><dd class="note">{% if spent_before %}{% blocktranslate trimmed %}{{ spent_before }} in the 12 before{% endblocktranslate %}{% else %}{% blocktranslate trimmed with year_since=year_since|date:"F Y" %}since {{ year_since }}{% endblocktranslate %}{% endif %}</dd></div>
+    <div><dt>{% translate "Paid in all" %}</dt><dd>{{ paid }}</dd><dd class="note">{% if priced != priced_of %}{% blocktranslate trimmed %}for {{ priced }} of {{ priced_of }} things{% endblocktranslate %}{% else %}{% translate "for all of them" %}{% endif %}</dd></div>{% endif %}
+    {% if valued %}<div><dt>{% translate "Worth now" %}</dt><dd>{{ worth }}</dd><dd class="note">{% if valued != valued_of %}{% blocktranslate trimmed %}for {{ valued }} of {{ valued_of }} things{% endblocktranslate %}{% else %}{% translate "for all of them" %}{% endif %}</dd></div>{% endif %}
+    {% if got %}<div><dt>{% translate "Got in 12 months" %}</dt><dd>{{ year }}</dd><dd class="note">{% blocktranslate trimmed with year_since=year_since|date:"F Y" %}since {{ year_since }}{% endblocktranslate %}</dd></div>{% endif %}
   </dl>
-  {% if dated %}<div class="head"><h2>What you paid</h2><div class="pick" role="group" aria-label="Show"><a href="?{% if named %}in={{ named }}{% endif %}"{% if not by_year %} aria-current="true"{% endif %}>12 months</a><a href="?{% if named %}in={{ named }}&amp;{% endif %}by=year"{% if by_year %} aria-current="true"{% endif %}>By year</a></div></div>
-  {% if chart %}{% include "_columns.html" with label="What you paid" counted=1 %}{% else %}<p>Nothing bought in the last 12 months.</p>{% endif %}
-  {% else %}<p>Fill in what you paid and when you got it, under <strong>Edit</strong> on a thing's page, and your spending shows here.</p>{% endif %}
+  {% if dated %}<div class="head"><h2>{% translate "What you paid" %}</h2><div class="pick" role="group" aria-label="{% translate "Show" %}"><a href="?{% if named %}in={{ named }}{% endif %}"{% if not by_year %} aria-current="true"{% endif %}>{% translate "12 months" %}</a><a href="?{% if named %}in={{ named }}&amp;{% endif %}by=year"{% if by_year %} aria-current="true"{% endif %}>{% translate "By year" %}</a></div></div>
+  {% if chart %}{% include "_columns.html" with label=_("What you paid") counted=1 %}{% else %}<p>{% translate "Nothing bought in the last 12 months." %}</p>{% endif %}
+  {% else %}<p>{% blocktranslate trimmed %}Fill in what you paid and when you got it, under <strong>Edit</strong> on a thing's page, and your spending shows here.{% endblocktranslate %}</p>{% endif %}
 </div>
 <div class="wrap">
-  {% if others_money %}<p class="soft">Paid, shops and dates only count what you may see of things that are yours, your family's or everyone's.</p>{% endif %}
-  {% if overall or got or dearest %}<div class="cards">{% if got %}<section class="card"><h3>Got each year</h3>{% include "_columns.html" with chart=got label="Got each year" counted=0 %}{% if undated %}<p class="soft">{{ undated }} thing{{ undated|pluralize }} {{ undated|pluralize:"has,have" }} no date.</p>{% endif %}</section>{% endif %}{% for chart in overall %}{% include "_bars.html" %}{% endfor %}{% if dearest %}<section class="card"><h3>Worth the most</h3><ol class="sums">{% for one in dearest %}<li><a href="{{ one.item.href }}">{{ one.item.title }}</a> <span>{{ one.says }}</span></li>{% endfor %}</ol><p><a href="{{ dearest_all }}">All that have a value</a></p></section>{% endif %}</div>{% endif %}
-  <p style="margin-top:38px"><a class="btn" href="{% url 'report' %}">Insurance report</a></p>
+  {% if others_money %}<p class="soft">{% translate "Paid, shops and dates only count what you may see of things that are yours, your family's or everyone's." %}</p>{% endif %}
+  {% if overall or got or dearest %}<div class="cards">{% if got %}<section class="card"><h3>{% translate "Got each year" %}</h3>{% include "_columns.html" with chart=got label=_("Got each year") counted=0 %}{% if undated %}<p class="soft">{% blocktranslate trimmed count undated=undated %}{{ undated }} thing has no date.{% plural %}{{ undated }} things have no date.{% endblocktranslate %}</p>{% endif %}</section>{% endif %}{% for chart in overall %}{% include "_bars.html" %}{% endfor %}{% if dearest %}<section class="card"><h3>{% translate "Worth the most" %}</h3><ol class="sums">{% for one in dearest %}<li><a href="{{ one.item.href }}">{{ one.item.title }}</a> <span>{{ one.says }}</span></li>{% endfor %}</ol><p><a href="{{ dearest_all }}">{% translate "All that have a value" %}</a></p></section>{% endif %}</div>{% endif %}
+  <p style="margin-top:38px"><a class="btn" href="{% url 'report' %}">{% translate "Insurance report" %}</a></p>
   {% for part in sections %}<section class="part">
-    <h2><a href="{{ part.href }}">{{ part.total }} {{ part.kind.noun }}{{ part.total|pluralize }}</a></h2>
+    <h2><a href="{{ part.href }}">{{ part.kind|counted:part.total }}</a></h2>
     {% if part.facts %}<ul class="facts-row">{% for fact in part.facts %}<li><small>{{ fact.label }}</small>{% if fact.item %} <a href="{{ fact.item.href }}">{{ fact.item.title }}</a>, {% endif %}{{ fact.says }}</li>{% endfor %}</ul>{% endif %}
     {% if part.charts %}<div class="cards">{% for chart in part.charts %}{% include "_bars.html" %}{% endfor %}</div>{% endif %}
   </section>{% endfor %}

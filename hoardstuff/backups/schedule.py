@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.translation import gettext as _
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.models import User
@@ -76,7 +77,7 @@ def start(*, asked: bool = False) -> None:
     def work():
         code = subprocess.run(command, stdin=subprocess.DEVNULL, check=False).returncode
         if code and not state().get("error"):
-            note(asked=0, error="Something stopped it before it was done. The container's log may say what.")
+            note(asked=0, error=_("Something stopped it before it was done. The container's log may say what."))
 
     threading.Thread(target=work, name="backup", daemon=True).start()
 
@@ -90,12 +91,12 @@ def worry() -> str:
     if not days():
         return ""
     if error := state().get("error"):
-        return f"The last backup failed. {error}"
+        return _("The last backup failed. %(error)s") % {"error": error}
     made = every()
     if not made:
         first = User.objects.order_by("date_joined").values_list("date_joined", flat=True).first()
         late = first and timezone.now() - first > timedelta(days=2)
-        return "There is no backup yet." if late else ""
+        return _("There is no backup yet.") if late else ""
     if timezone.now() - made[0].made > timedelta(days=days() + 1):
-        return f"The last backup is from {date_format(timezone.localtime(made[0].made))}."
+        return _("The last backup is from %(day)s.") % {"day": date_format(timezone.localtime(made[0].made))}
     return ""

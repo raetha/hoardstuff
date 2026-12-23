@@ -15,6 +15,7 @@ from urllib.parse import quote_plus, urlencode, urlsplit
 import jwt
 from django.core.cache import cache
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from hoardstuff.plugins.web import ServiceError, send
 
@@ -77,24 +78,33 @@ def about(service: Service, *, fresh: bool = False) -> dict:
     """What a service says about itself: its exact name and its addresses."""
 
     if not service.issuer.startswith("https://"):
-        raise ServiceError(f"The address of {service.name} in Settings has to start with https://.")
+        raise ServiceError(
+            _("The address of %(name)s in Settings has to start with https://.") % {"name": service.name}
+        )
 
     def fetch():
         status, found = _send(service, service.issuer.rstrip("/") + WELL_KNOWN)
         if status != 200:
-            raise ServiceError(f"{service.name} has no sign-in service at {service.issuer} (it answered {status}).")
+            raise ServiceError(
+                _("%(name)s has no sign-in service at %(issuer)s (it answered %(status)s).")
+                % {"name": service.name, "issuer": service.issuer, "status": status}
+            )
         if str(found.get("issuer")).rstrip("/") != service.issuer.rstrip("/"):
             raise ServiceError(
-                f"{service.name} calls itself {str(found.get('issuer'))[:200]}, which isn't the address in Settings."
+                _("%(name)s calls itself %(there)s, which isn't the address in Settings.")
+                % {"name": service.name, "there": str(found.get("issuer"))[:200]}
             )
         for needed in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
             if not str(found.get(needed)).startswith("https://"):
-                raise ServiceError(f"{service.name} doesn't give an https address for its {needed}.")
+                raise ServiceError(
+                    _("%(name)s doesn't give an https address for its %(needed)s.")
+                    % {"name": service.name, "needed": needed}
+                )
         offered = found.get("id_token_signing_alg_values_supported") or ["RS256"]
         if not set(offered) & set(ALGORITHMS):
             raise ServiceError(
-                f"{service.name} doesn't sign with a key of its own. "
-                "In Authentik, choose a signing key in the provider."
+                _("%(name)s doesn't sign with a key of its own. In Authentik, choose a signing key in the provider.")
+                % {"name": service.name}
             )
         return found
 
@@ -105,7 +115,7 @@ def _keys(service: Service, *, fresh: bool = False) -> list[dict]:
     def fetch():
         status, found = _send(service, about(service)["jwks_uri"])
         if status != 200 or not isinstance(found.get("keys"), list):
-            raise ServiceError(f"{service.name} didn't give the keys it signs with.")
+            raise ServiceError(_("%(name)s didn't give the keys it signs with.") % {"name": service.name})
         return [key for key in found["keys"] if isinstance(key, dict) and key.get("use", "sig") == "sig"]
 
     return _cached(service, "keys", fetch, fresh)
@@ -165,15 +175,15 @@ def finish(request, service: Service) -> tuple[Somebody, str]:
         or time.time() - held["at"] > ANSWER_WITHIN
         or not hmac.compare_digest(held["state"].encode(), given.encode())
     ):
-        raise Refused("That took too long, or was started in another tab. Please try again.")
+        raise Refused(_("That took too long, or was started in another tab. Please try again."))
     known = about(service)
     if request.GET.get("iss", known["issuer"]) != known["issuer"]:  # RFC 9207
-        raise Refused(f"That answer didn't come from {service.name}. Please try again.")
+        raise Refused(_("That answer didn't come from %(name)s. Please try again.") % {"name": service.name})
     if error := request.GET.get("error"):
         log.warning("%s refused a sign-in: %r", service.name, error[:100])
         if error == "access_denied":
-            raise Refused(f"{service.name} didn't let you in, or you said no there.")
-        raise Refused(f"{service.name} couldn't sign you in. The container's log says why.")
+            raise Refused(_("%(name)s didn't let you in, or you said no there.") % {"name": service.name})
+        raise Refused(_("%(name)s couldn't sign you in. The container's log says why.") % {"name": service.name})
     tokens = _tokens(service, known, request.GET.get("code", ""), held)
     claims = _claims(service, known, tokens.get("id_token"), held["nonce"])
     return _somebody(service, known, claims, tokens.get("access_token")), held["after"]
@@ -197,8 +207,11 @@ def _tokens(service: Service, known: dict, code: str, held: dict) -> dict:
         problem = str(answer.get("error"))[:100]
         log.warning("%s gave no token (%s, %r)", service.name, status, problem)
         if problem in ("invalid_client", "unauthorized_client"):
-            raise Refused(f"{service.name} doesn't accept HoardStuff's client ID and secret. Check them in Settings.")
-        raise Refused(f"{service.name} couldn't finish signing you in. Please try again.")
+            raise Refused(
+                _("%(name)s doesn't accept HoardStuff's client ID and secret. Check them in Settings.")
+                % {"name": service.name}
+            )
+        raise Refused(_("%(name)s couldn't finish signing you in. Please try again.") % {"name": service.name})
     return answer
 
 
@@ -209,7 +222,10 @@ def _claims(service: Service, known: dict, token, nonce: str) -> dict:
         algorithm = header.get("alg")
         if algorithm not in ALGORITHMS:
             log.warning("%s signs with %r, which needs a signing key instead", service.name, str(algorithm)[:20])
-            raise Refused(f"{service.name} doesn't sign with a key of its own. Whoever runs it has to choose one.")
+            raise Refused(
+                _("%(name)s doesn't sign with a key of its own. Whoever runs it has to choose one.")
+                % {"name": service.name}
+            )
         key = _key(service, header.get("kid"))
         claims = jwt.decode(
             token,
@@ -226,7 +242,9 @@ def _claims(service: Service, known: dict, token, nonce: str) -> dict:
             raise jwt.InvalidTokenError("it is for another sign-in")
     except jwt.PyJWTError as error:
         log.warning("What %s says can't be trusted: %s", service.name, error)
-        raise Refused(f"What {service.name} answered couldn't be checked, so you aren't signed in.") from error
+        raise Refused(
+            _("What %(name)s answered couldn't be checked, so you aren't signed in.") % {"name": service.name}
+        ) from error
     return claims
 
 

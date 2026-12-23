@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}Is it you? · {% endblock %}
+{% block title %}{% translate "Is it you?" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Is it you?</h1></div>
-  <p>You signed in a while ago. Before you go on, show that it's still you.</p>
-  {% if user.has_usable_password %}<form method="post">{% csrf_token %}<input class="hide" name="username" value="{{ user.username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly><div class="f"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>{% if error %}<ul class="errorlist" role="alert"><li>{{ error }}</li></ul>{% endif %}</div><button class="btn go">Go on</button></form>{% elif not passkeys and not sso %}<p>Sign out and in again to go on.</p>{% endif %}
+  <div class="head"><h1>{% translate "Is it you?" %}</h1></div>
+  <p>{% translate "You signed in a while ago. Before you go on, show that it's still you." %}</p>
+  {% if user.has_usable_password %}<form method="post">{% csrf_token %}<input class="hide" name="username" value="{{ user.username }}" autocomplete="username" tabindex="-1" aria-hidden="true" readonly><div class="f"><label for="password">{% translate "Password" %}</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus>{% if error %}<ul class="errorlist" role="alert"><li>{{ error }}</li></ul>{% endif %}</div><button class="btn go">{% translate "Go on" %}</button></form>{% elif not passkeys and not sso %}<p>{% translate "Sign out and in again to go on." %}</p>{% endif %}
   {% if passkeys %}{% include "_passkey.html" %}{% endif %}
-  {% include "_sso.html" with words="Show it with" again=1 %}
+  {% include "_sso.html" with words=_("Show it with") again=1 %}
 </div>
 {% endblock %}

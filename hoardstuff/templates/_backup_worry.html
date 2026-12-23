@@ -1,1 +1,1 @@
-{% if backup_worry %}<div class="callout" role="alert"><h2>Backups need a look</h2><p>{{ backup_worry }}</p>{% if request.resolver_match.url_name != "backups" %}<a class="btn go" href="{% url 'backups' %}">Open Backups</a>{% endif %}</div>{% endif %}
+{% if backup_worry %}<div class="callout" role="alert"><h2>{% translate "Backups need a look" %}</h2><p>{{ backup_worry }}</p>{% if request.resolver_match.url_name != "backups" %}<a class="btn go" href="{% url 'backups' %}">{% translate "Open Backups" %}</a>{% endif %}</div>{% endif %}

@@ -1,33 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Export · {% endblock %}
+{% block title %}{% translate "Export" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
   {% if one %}<p><a href="{% url 'collection' one.pk %}">{{ one.name }}</a></p>{% endif %}
-  <div class="head"><h1>{% if one %}Export {{ one.name }}{% elif mine %}Export your own things{% else %}Export your collections{% endif %}</h1></div>
-  {% if not one %}<div class="pick" role="group" aria-label="What to export" style="margin-bottom:28px"><a href="{% url 'export' %}"{% if not mine %} aria-current="true"{% endif %}>Collections</a><a href="{% url 'export_mine' %}"{% if mine %} aria-current="true"{% endif %}>Only my own things</a></div>{% endif %}
+  <div class="head"><h1>{% if one %}{% blocktranslate trimmed with name=one.name %}Export {{ name }}{% endblocktranslate %}{% elif mine %}{% translate "Export your own things" %}{% else %}{% translate "Export your collections" %}{% endif %}</h1></div>
+  {% if not one %}<div class="pick" role="group" aria-label="{% translate "What to export" %}" style="margin-bottom:28px"><a href="{% url 'export' %}"{% if not mine %} aria-current="true"{% endif %}>{% translate "Collections" %}</a><a href="{% url 'export_mine' %}"{% if mine %} aria-current="true"{% endif %}>{% translate "Only my own things" %}</a></div>{% endif %}
   {% if shelves %}
-  <p>{% if mine %}Everything that belongs to you, from your collections and the ones you share, with all that is known about it. What belongs to everyone isn't in it.{% else %}Get a file with every thing and its details, also the fields you added yourself.{% endif %}</p>
-  {% if partly and not mine %}<p>Of things that aren't yours, in collections you don't manage, you get the basics: not what they cost, when and where they were bought, or their notes.</p>{% endif %}
-  <p style="margin-bottom:28px">Think before you pass the file on: it can say where your things are and what they cost.</p>
+  <p>{% if mine %}{% translate "Everything that belongs to you, from your collections and the ones you share, with all that is known about it. What belongs to everyone isn't in it." %}{% else %}{% translate "Get a file with every thing and its details, also the fields you added yourself." %}{% endif %}</p>
+  {% if partly and not mine %}<p>{% translate "Of things that aren't yours, in collections you don't manage, you get the basics: not what they cost, when and where they were bought, or their notes." %}</p>{% endif %}
+  <p style="margin-bottom:28px">{% translate "Think before you pass the file on: it can say where your things are and what they cost." %}</p>
   <form method="get" action="{% url 'export_file' %}">
     {% if mine %}<input type="hidden" name="mine" value="1">{% endif %}
     {% if one %}<input type="hidden" name="collection" value="{{ one.pk }}">
-    {% if some_yours %}<div class="f"><label class="tick"><input type="checkbox" name="mine" value="1"><span>Only my own things<small>{{ one.yours }} in here {{ one.yours|pluralize:"is,are" }} yours.</small></span></label></div>{% endif %}
-    {% else %}<fieldset><legend>{% if mine %}From which ones{% else %}Which ones{% endif %}</legend>
-      {% for shelf in shelves %}<div class="f"><label class="tick"><input type="checkbox" name="collection" value="{{ shelf.pk }}"{% if mine or shelf.role == "owner" %} checked{% endif %}><span>{{ shelf.name }} <span class="soft">{% if shelf.role != "owner" %}from {{ shelf.owner }}{% endif %}{% if mine %}{% if shelf.role != "owner" %}, {% endif %}{{ shelf.yours }} yours{% endif %}</span></span></label></div>{% endfor %}
+    {% if some_yours %}<div class="f"><label class="tick"><input type="checkbox" name="mine" value="1"><span>{% translate "Only my own things" %}<small>{% blocktranslate trimmed count yours=one.yours %}{{ yours }} in here is yours.{% plural %}{{ yours }} in here are yours.{% endblocktranslate %}</small></span></label></div>{% endif %}
+    {% else %}<fieldset><legend>{% if mine %}{% translate "From which ones" %}{% else %}{% translate "Which ones" %}{% endif %}</legend>
+      {% for shelf in shelves %}<div class="f"><label class="tick"><input type="checkbox" name="collection" value="{{ shelf.pk }}"{% if mine or shelf.role == "owner" %} checked{% endif %}><span>{{ shelf.name }} <span class="soft">{% if shelf.role != "owner" %}{% blocktranslate trimmed with owner=shelf.owner %}from {{ owner }}{% endblocktranslate %}{% endif %}{% if mine %}{% if shelf.role != "owner" %}, {% endif %}{% blocktranslate trimmed with yours=shelf.yours %}{{ yours }} yours{% endblocktranslate %}{% endif %}</span></span></label></div>{% endfor %}
     </fieldset>{% endif %}
-    <fieldset><legend>What kind of file</legend>
+    <fieldset><legend>{% translate "What kind of file" %}</legend>
       {% for key, format in formats.items %}<div class="f"><label class="tick"><input type="radio" name="format" value="{{ key }}"{% if forloop.first %} checked{% endif %}><span><strong>{{ format.name }}</strong><small>{{ format.about }}</small></span></label></div>{% endfor %}
     </fieldset>
-    {% if let_go %}<div class="f"><label class="tick"><input type="checkbox" name="let_go" value="1"><span>Add what was sold, given away or lost<small>It has columns of its own for when it went, to whom and for how much.</small></span></label></div>{% endif %}
-    <fieldset><legend>Pictures and files</legend>
-      <div class="f"><label class="tick"><input type="checkbox" name="pictures" value="1"><span>Add covers and pictures<small>You get a zip file, which can be large.</small></span></label></div>
-      <div class="f"><label class="tick"><input type="checkbox" name="papers" value="1"><span>Add receipts, rules and other files<small>Also in the zip file, as far as you can see them.</small></span></label></div>
+    {% if let_go %}<div class="f"><label class="tick"><input type="checkbox" name="let_go" value="1"><span>{% translate "Add what was sold, given away or lost" %}<small>{% translate "It has columns of its own for when it went, to whom and for how much." %}</small></span></label></div>{% endif %}
+    <fieldset><legend>{% translate "Pictures and files" %}</legend>
+      <div class="f"><label class="tick"><input type="checkbox" name="pictures" value="1"><span>{% translate "Add covers and pictures" %}<small>{% translate "You get a zip file, which can be large." %}</small></span></label></div>
+      <div class="f"><label class="tick"><input type="checkbox" name="papers" value="1"><span>{% translate "Add receipts, rules and other files" %}<small>{% translate "Also in the zip file, as far as you can see them." %}</small></span></label></div>
     </fieldset>
-    <button class="btn go">Download</button>
+    <button class="btn go">{% translate "Download" %}</button>
   </form>
-  {% if one %}<p style="margin-top:28px"><a href="{% url 'export' %}">Export several collections at once</a></p>{% endif %}
-  {% elif mine %}<p>Nothing is yours alone yet.</p>
-  {% else %}<p>You have no collections yet. <a href="{% url 'collection_new' %}">Put up your first shelf</a>.</p>{% endif %}
+  {% if one %}<p style="margin-top:28px"><a href="{% url 'export' %}">{% translate "Export several collections at once" %}</a></p>{% endif %}
+  {% elif mine %}<p>{% translate "Nothing is yours alone yet." %}</p>
+  {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collections yet. <a href="{{ collection_new_url }}">Put up your first shelf</a>.{% endblocktranslate %}</p>{% endif %}
 </div>
 {% endblock %}

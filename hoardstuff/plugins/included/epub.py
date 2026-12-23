@@ -2,6 +2,9 @@ import posixpath
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import BadFile, Plugin, Record, Result, filled, identifier, plain, year
 
 CONTAINER = "META-INF/container.xml"
@@ -17,8 +20,8 @@ class Epub(Plugin):
     """Reads what a publisher wrote about the book, and nothing of its text. Locked books have it in the open."""
 
     key, name, kinds = "epub", "EPUB files", ("books",)
-    about = "Ebooks you have as files. Only the details and the cover are kept, not the book itself."
-    file_help = "Pick one or more .epub files."
+    about = gettext_lazy("Ebooks you have as files. Only the details and the cover are kept, not the book itself.")
+    file_help = gettext_lazy("Pick one or more .epub files.")
 
     def recognises(self, file):
         return CONTAINER in file.names
@@ -29,7 +32,7 @@ class Epub(Plugin):
         package = _xml(file.inside(path))
         about = package.find("opf:metadata", NAMES)
         if about is None:
-            raise BadFile("This ebook doesn't say what it is.")
+            raise BadFile(_("This ebook doesn't say what it is."))
         record = record_of(about)
         if not record.title:
             return Result(self.key, skipped=[1])
@@ -99,4 +102,4 @@ def _xml(content: bytes):
     try:
         return ElementTree.fromstring(content)
     except (ElementTree.ParseError, LookupError, ValueError) as exc:
-        raise BadFile("This ebook is damaged.") from exc
+        raise BadFile(_("This ebook is damaged.")) from exc

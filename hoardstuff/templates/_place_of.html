@@ -1,0 +1,1 @@
+{% if item.whose %}{% blocktranslate trimmed with whose=item.whose place=item.collection %}{{ whose }}, in {{ place }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with place=item.collection %}In {{ place }}{% endblocktranslate %}{% endif %}

@@ -3,6 +3,8 @@ from hashlib import sha256
 from urllib.parse import quote, urlencode
 
 from django.core.cache import cache
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import (
     PAGE,
@@ -30,10 +32,10 @@ class Igdb(Plugin):
     """Video games. Belongs to Twitch, where whoever wants to use it registers an application."""
 
     key, name, kinds = "igdb", "IGDB", ("videogames",)
-    about = "Video games, with box art and platforms."
+    about = gettext_lazy("Video games, with box art and platforms.")
     rank = 10
     lookup_key = LookupKey(
-        "Box art, platforms and more for video games. Free with a Twitch account.",
+        gettext_lazy("Box art, platforms and more for video games. Free with a Twitch account."),
         "https://dev.twitch.tv/console/apps", has_id=True,
     )  # fmt: skip
     FIELDS = (
@@ -58,10 +60,12 @@ class Igdb(Plugin):
             )
         except SourceError as exc:
             if exc.status in (400, 401, 403):
-                raise SourceError("Twitch refused the client ID or secret for IGDB. Check both.", exc.status) from exc
+                raise SourceError(
+                    _("Twitch refused the client ID or secret for IGDB. Check both."), exc.status
+                ) from exc
             raise
         if not (token := answer.get("access_token")):
-            raise SourceError("Twitch sent something that can't be read.")
+            raise SourceError(_("Twitch sent something that can't be read."))
         cache.set(kept, token, max(60, int(answer.get("expires_in") or 0) - 3600))
         return token
 
@@ -115,8 +119,8 @@ class Igdb(Plugin):
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
         if not cls.ready():
-            raise SourceError(f"{cls.name} needs a client ID and secret.")
-        number, _, platform = source_id.partition("@")
+            raise SourceError(_("%(name)s needs a client ID and secret.") % {"name": cls.name})
+        number, _mark, platform = source_id.partition("@")
         return on_platform(next(iter(cls._ask(f"where id = {int(number)};")), None), platform)
 
     @classmethod

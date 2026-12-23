@@ -2,6 +2,8 @@
 
 import re
 
+from django.utils.translation import gettext as _
+
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
 from hoardstuff.plugins import BadFile, Record, Result, amount, day, number_comic, plain, rating, whole, year
@@ -114,7 +116,7 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
         columns = guess(table.headings, kind)
     columns = {heading: target for heading, target in columns.items() if heading in table.headings and target in known}
     if "title" not in columns.values():
-        raise NoTitle("None of the columns looks like a title. Say below which one is.", table.headings)
+        raise NoTitle(_("None of the columns looks like a title. Say below which one is."), table.headings)
     heading_of = {target: heading for heading, target in columns.items()}
     numbers = {
         f"data.{field['key']}"

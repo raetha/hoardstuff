@@ -3,6 +3,8 @@ while, so they are left out."""
 
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -29,7 +31,7 @@ SERIES = 3  # of one name, that are looked in for a number: it allows 30 request
 
 class GrandComicsDatabase(Plugin):
     key, name, kinds = "gcd", "Grand Comics Database", ("comics",)
-    about = "Comics from everywhere and every time, without covers."
+    about = _("Comics from everywhere and every time, without covers.")
     rank = 20
 
     @classmethod

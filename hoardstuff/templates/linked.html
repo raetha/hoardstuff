@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Linked accounts · {% endblock %}
+{% block title %}{% translate "Linked accounts" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{% url 'account' %}">Your account</a></p>
-  <div class="head"><h1>Linked accounts</h1></div>
-  <p>Link an account you have somewhere else, and choose which collections stay in step with it. Only you can use what you link.</p>
+  <p><a href="{% url 'account' %}">{% translate "Your account" %}</a></p>
+  <div class="head"><h1>{% translate "Linked accounts" %}</h1></div>
+  <p>{% translate "Link an account you have somewhere else, and choose which collections stay in step with it. Only you can use what you link." %}</p>
   {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend>{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
     {% if row.link %}
-    <p>Linked{% if row.link.name %} as <strong>{{ row.link.name }}</strong>{% endif %}.{% if row.link.synced_at %} Last synced {{ row.link.synced_at|moment }}.{% endif %}</p>
+    <p>{% if row.link.name %}{% blocktranslate trimmed with name=row.link.name %}Linked as <strong>{{ name }}</strong>.{% endblocktranslate %}{% else %}{% translate "Linked." %}{% endif %}{% if row.link.synced_at %} {% blocktranslate trimmed with when=row.link.synced_at|moment %}Last synced {{ when }}.{% endblocktranslate %}{% endif %}</p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
-    {% if row.synced %}<p>Syncs {% for shelf in row.synced %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% if row.synced %}<p>{% translate "In step:" %} {% for shelf in row.synced %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
     {% endif %}
-    {% if row.others %}<p>{% if row.synced %}You can also sync{% elif row.link %}Nothing syncs yet. Choose a collection:{% else %}Start with a collection:{% endif %} {% for shelf in row.others %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
-    {% elif not row.synced %}<p class="soft">You have no collection that fits.</p>{% endif %}
+    {% if row.others %}<p>{% if row.synced %}{% translate "You can also sync:" %}{% elif row.link %}{% translate "Nothing syncs yet. Choose a collection:" %}{% else %}{% translate "Start with a collection:" %}{% endif %} {% for shelf in row.others %}<a href="{% url 'sync' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+    {% elif not row.synced %}<p class="soft">{% translate "You have no collection that fits." %}</p>{% endif %}
     {% if row.link.stopped %}{% include "_link.html" with shelf=None %}{% endif %}
-    {% if row.link %}<form method="post" action="{% url 'unlink' row.plugin.key %}" data-once>{% csrf_token %}<button class="btn">Unlink {{ row.plugin.name }}</button></form>{% endif %}
+    {% if row.link %}<form method="post" action="{% url 'unlink' row.plugin.key %}" data-once>{% csrf_token %}<button class="btn">{% blocktranslate trimmed with name=row.plugin.name %}Unlink {{ name }}{% endblocktranslate %}</button></form>{% endif %}
   </fieldset>{% endfor %}
 </div>
 {% endblock %}

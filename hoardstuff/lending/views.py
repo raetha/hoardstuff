@@ -6,6 +6,8 @@ from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff.inventory import copies, private
@@ -15,13 +17,13 @@ from . import loans as lending
 from .forms import AnswerForm, LoanForm
 from .models import BorrowRequest, Loan
 
-NO_COPY = "It is lent out already."
+NO_COPY = gettext_lazy("It is lent out already.")
 EARLIER = 10  # past loans to show on a thing's page
 SORTS = {
-    "title": ("What", lambda loan: loan.item.sort_title),
-    "who": ("Who has it", lambda loan: loan.who.casefold()),
-    "since": ("Since", lambda loan: loan.lent_on),
-    "due": ("Back by", lambda loan: (loan.due_on is None, loan.due_on or loan.lent_on)),
+    "title": (gettext_lazy("What"), lambda loan: loan.item.sort_title),
+    "who": (gettext_lazy("Who has it"), lambda loan: loan.who.casefold()),
+    "since": (gettext_lazy("Since"), lambda loan: loan.lent_on),
+    "due": (gettext_lazy("Back by"), lambda loan: (loan.due_on is None, loan.due_on or loan.lent_on)),
 }
 
 
@@ -88,9 +90,17 @@ def _loan_page(request, loan: Loan):
                 lending.keep(form.save(commit=False))
         except lending.NotFree:
             free = lending.free_of(item, but=None if new else loan)
-            form.add_error(None, f"Only {free} of them {'is' if free == 1 else 'are'} here." if free else NO_COPY)
+            form.add_error(
+                None,
+                ngettext("Only %(free)s of them is here.", "Only %(free)s of them are here.", free) % {"free": free}
+                if free
+                else NO_COPY,
+            )
         else:
-            messages.success(request, f"{item.called} is lent to {loan.who}." if new else "Saved.")
+            messages.success(
+                request,
+                _("%(called)s is lent to %(who)s.") % {"called": item.called, "who": loan.who} if new else _("Saved."),
+            )
             return redirect("item", item.pk)
     earlier = {loan.name for loan in lending.lent_by(request.user, _shelves(request.user))}
     earlier |= {loan.name for loan in lending.lent_by(request.user, _shelves(request.user), back=True)}
@@ -117,8 +127,8 @@ def loan_back(request, pk):
     if not loan.returned_on:
         loan.returned_on = max(loan.lent_on, timezone.localdate())
         loan.save(update_fields=["returned_on"])
-    where = f" It goes in {place.path}." if (place := _place_of(request.user, loan.item)) else ""
-    messages.success(request, f"{loan.item.called} is back.{where}")
+    where = _(" It goes in %(path)s.") % {"path": place.path} if (place := _place_of(request.user, loan.item)) else ""
+    messages.success(request, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where})
     return _back(request, loan)
 
 
@@ -133,7 +143,7 @@ def _place_of(user, item):
 def loan_delete(request, pk):
     loan = _open_loan(request.user, pk)
     loan.delete()
-    messages.success(request, f"The loan to {loan.who} is deleted.")
+    messages.success(request, _("The loan to %(who)s is deleted.") % {"who": loan.who})
     return redirect("loans_past") if loan.returned_on else redirect("loans")
 
 
@@ -150,7 +160,7 @@ def item_ask(request, pk):
     if not lending.can_ask(item, request.user):
         raise PermissionDenied
     lending.ask(item, request.user, request.POST.get("message", "").strip()[:300])
-    messages.success(request, "Asked. You'll see the answer on your first page and under Loans.")
+    messages.success(request, _("Asked. You'll see the answer on your first page and under Loans."))
     return redirect("item", pk)
 
 
@@ -168,15 +178,15 @@ def request_answer(request, pk):
     if "yes" not in request.POST:
         asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
         asked.save()
-        messages.success(request, f"{asked.user} will see that you said no.")
+        messages.success(request, _("%(user)s will see that you said no.") % {"user": asked.user})
         return redirect("loans")
     try:
         loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
         lending.lend(loan, by=request.user, reply=reply)
     except lending.NotFree:
-        messages.error(request, f"{item.called} is lent out already. Say yes once it is back.")
+        messages.error(request, _("%(called)s is lent out already. Say yes once it is back.") % {"called": item.called})
     else:
-        messages.success(request, f"{item.called} is lent to {asked.user}.")
+        messages.success(request, _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user})
     return redirect("loans")
 
 
@@ -201,14 +211,28 @@ def of_item(user, item) -> dict:
 def news(user, shelves) -> list[str]:
     """What someone should know on their first page: who asks for something, what the answer was, and what is late."""
     shelves = {shelf.pk: shelf for shelf in shelves}
-    said = [f"{one.user} would like to borrow {one.item.called}." for one in lending.waiting_for(user, shelves)]
+    said = [
+        _("%(user)s would like to borrow %(called)s.") % {"user": one.user, "called": one.item.called}
+        for one in lending.waiting_for(user, shelves)
+    ]
     for one in lending.asked_by(user, shelves):
         if one.answer:
-            said.append(f"{one.answered_by or 'Its owner'} said {one.answer} to lending you {one.item.called}.")
+            said.append(
+                (
+                    _("%(person)s said yes to lending you %(called)s.")
+                    if one.answer == BorrowRequest.Answer.YES
+                    else _("%(person)s said no to lending you %(called)s.")
+                )
+                % {"person": one.answered_by or _("Its owner"), "called": one.item.called}
+            )
     said += [
-        f"{late.item.called} should be back from {late.who}." for late in lending.lent_by(user, shelves) if late.late
+        _("%(called)s should be back from %(who)s.") % {"called": late.item.called, "who": late.who}
+        for late in lending.lent_by(user, shelves)
+        if late.late
     ]
     said += [
-        f"{late.item.called} should go back to its owner." for late in lending.borrowed_by(user, shelves) if late.late
+        _("%(called)s should go back to its owner.") % {"called": late.item.called}
+        for late in lending.borrowed_by(user, shelves)
+        if late.late
     ]
     return said

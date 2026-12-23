@@ -1,4 +1,4 @@
-{% if waiting %}<div class="callout"><h2>Say yes at {{ waiting.name }}</h2>
-    <p style="margin-top:12px">Open <a href="{{ waiting.link }}" target="_blank" rel="noreferrer noopener">{{ waiting.link }}</a>, sign in there, and enter this code:</p>
+{% if waiting %}<div class="callout"><h2>{% blocktranslate trimmed with name=waiting.name %}Say yes at {{ name }}{% endblocktranslate %}</h2>
+    <p style="margin-top:12px">{% blocktranslate trimmed with link=waiting.link %}Open <a href="{{ link }}" target="_blank" rel="noreferrer noopener">{{ link }}</a>, sign in there, and enter this code:{% endblocktranslate %}</p>
     <p><strong class="linkcode">{{ waiting.code }}</strong></p>
-    <form method="post" action="{% url 'link_finish' %}" class="row" data-once>{% csrf_token %}<button class="btn go">I've done that</button><button class="btn" name="stop" value="1">Never mind</button></form></div>{% endif %}
+    <form method="post" action="{% url 'link_finish' %}" class="row" data-once>{% csrf_token %}<button class="btn go">{% translate "I've done that" %}</button><button class="btn" name="stop" value="1">{% translate "Never mind" %}</button></form></div>{% endif %}

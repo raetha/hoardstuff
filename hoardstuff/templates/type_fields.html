@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}{{ kind.name }} · {% endblock %}
+{% block title %}{{ kind.name|said }} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <p><a href="{% url 'types' %}">Types</a></p>
-  <div class="head"><h1>{{ kind.name }}</h1></div>
-  <h2>Details it keeps</h2>
-  <p>{% for f in kind.fields %}{{ f.label }}, {% endfor %}{% if kind.fields %}and what everything has: title{% else %}Title{% endif %}, year, barcode, place, condition, store, price, notes and picture.</p>
+  <p><a href="{% url 'types' %}">{% translate "Types" %}</a></p>
+  <div class="head"><h1>{{ kind.name|said }}</h1></div>
+  <h2>{% translate "Details it keeps" %}</h2>
+  <p>{% for f in kind.fields %}{{ f.label|said }}{% if forloop.last %}. {% else %}, {% endif %}{% endfor %}{% translate "What everything has: title, year, barcode, place, condition, store, price, notes and picture." %}</p>
   <form method="post" style="margin-top:28px">{% csrf_token %}{{ form.non_field_errors }}
-    <fieldset><legend>Your own fields</legend>
-      <p>These show in every “{{ kind.name }}” collection you own, for you and whoever you share it with. Make one private to keep it for whoever owns the thing and the collection's managers. You fill them in yourself: lookups leave them empty.{% if rows %} Removing one hides what was entered in it.{% endif %}</p>
+    <fieldset><legend>{% translate "Your own fields" %}</legend>
+      <p>{% blocktranslate trimmed with name=kind.name|said %}These show in every “{{ name }}” collection you own, for you and whoever you share it with. Make one private to keep it for whoever owns the thing and the collection's managers. You fill them in yourself: lookups leave them empty.{% endblocktranslate %}{% if rows %} {% translate "Removing one hides what was entered in it." %}{% endif %}</p>
       {% include "_type_rows.html" %}
     </fieldset>
-    <button class="btn go">Save your fields</button>
+    <button class="btn go">{% translate "Save your fields" %}</button>
   </form>
 </div>
 {% endblock %}

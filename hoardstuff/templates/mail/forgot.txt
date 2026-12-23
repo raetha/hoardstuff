@@ -1,12 +1,12 @@
-{% autoescape off %}Choose a new password for {{ server_name }}
+{% autoescape off %}{% blocktranslate trimmed %}Choose a new password for {{ server_name }}{% endblocktranslate %}
 
-Hello {{ person }},
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
 
-Someone asked for a new password for your account “{{ person.username }}”. If that was you, choose one here:
+{% blocktranslate trimmed with username=person.username %}Someone asked for a new password for your account “{{ username }}”. If that was you, choose one here:{% endblocktranslate %}
 
 {{ link }}
 
-The link works once, for an hour. If it wasn't you, you don't have to do anything: your password stays as it is, and nobody else got this link.
+{% translate "The link works once, for an hour. If it wasn't you, you don't have to do anything: your password stays as it is, and nobody else got this link." %}
 
 {{ server_name }}
 {{ site }}

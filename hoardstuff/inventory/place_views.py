@@ -8,6 +8,8 @@ from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from . import collecting
@@ -38,12 +40,16 @@ def everywhere(request):
     if form.is_valid():
         with transaction.atomic():
             made = form.save()
-        messages.success(request, f"{made} added.")
+        messages.success(request, _("%(made)s added.") % {"made": made})
         return redirect("places")
     places.count(Item.objects.filter(collection__in=_shelves(request.user)))
     blocks = {}
     for place in places:
-        name = f"Everyone in {place.family} sees these" if place.family else "Only you see these"
+        name = (
+            _("Everyone in %(family)s sees these") % {"family": place.family}
+            if place.family
+            else _("Only you see these")
+        )
         blocks.setdefault((place.family_id or 0, name), []).append(place)
     context = {"form": form, "blocks": [{"name": key[1], "places": found} for key, found in blocks.items()]}
     return render(request, "places.html", context)
@@ -73,7 +79,7 @@ def place_edit(request, pk):
     if form.is_valid():
         with transaction.atomic():
             form.save()
-        messages.success(request, "Saved.")
+        messages.success(request, _("Saved."))
         return redirect("place", pk)
     here.name = name  # not what was typed, which may be refused
     context = {"form": form, "place": here, "around": here.trail[-2] if len(here.trail) > 1 else None}
@@ -87,7 +93,7 @@ def place_delete(request, pk):
         raise PermissionDenied
     with transaction.atomic():
         take_away(here)
-    messages.success(request, f"{here.name} deleted.")
+    messages.success(request, _("%(name)s deleted.") % {"name": here.name})
     return redirect("place", here.parent_id) if here.parent_id else redirect("places")
 
 
@@ -113,9 +119,13 @@ def place_fill(request, pk):
         moved = Item.objects.filter(Q(pk__in=chosen) | Q(box__in=chosen))
         moved.update(place=here, changed_at=timezone.now())
         if chosen:
-            messages.success(request, f"{len(chosen)} thing{'' if len(chosen) == 1 else 's'} put in {here.path}.")
+            messages.success(
+                request,
+                ngettext("%(chosen)s thing put in %(path)s.", "%(chosen)s things put in %(path)s.", len(chosen))
+                % {"chosen": len(chosen), "path": here.path},
+            )
             return redirect("place", pk)
-        messages.error(request, "Tick what to put here.")
+        messages.error(request, _("Tick what to put here."))
     places.tell(*found[:SHOWN])
     context = {
         "place": here, "query": query, "only": only, "loose": loose, "shelves": shelves.values(),

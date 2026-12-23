@@ -1,3 +1,5 @@
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import Candidate, Plugin, fetch, read_json
 
 
@@ -5,7 +7,7 @@ class UpcItemDb(Plugin):
     """What a shop would call the thing with this barcode. 100 requests a day without an account."""
 
     key, name, kinds = "upcitemdb", "UPCitemdb", ()
-    about = "What shops call the thing with a barcode."
+    about = _("What shops call the thing with a barcode.")
     rank = 50
 
     @classmethod

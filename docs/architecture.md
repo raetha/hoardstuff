@@ -413,6 +413,8 @@ A server's own colours are three per mode, chosen by whoever runs it. `siteconfi
 
 Someone sees the language they picked, or else the server's. The browser's own preference isn't used: the server's setting would then do nothing for most people, and a household would get different pages without anyone having chosen that. English text is the key to its translations, so the pages stay readable in the code, and a missing translation is English and not a blank. Compiled files aren't kept in the repository, where they would be in the way of every merge.
 
+The names, labels and choices of the built-in types are kept in English in the database, because things are compared, filtered and synced by them, and two people who share a collection may read different languages. `inventory/wording.py` translates them when they are shown. A name or choice that someone made up isn't in its list, so it stays as they wrote it, even when it happens to be a word in the translations.
+
 ## Accessibility
 
 The aim is WCAG 2.2, level AA. What needs keeping in mind:

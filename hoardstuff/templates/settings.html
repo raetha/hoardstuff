@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Server settings · {% endblock %}
+{% block title %}{% translate "Server settings" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Server settings</h1><div class="row"><a class="btn" href="{% url 'backups' %}">Backups</a><a class="btn" href="{% url 'look' %}">Colours and logo</a><a class="btn" href="{% url 'sso_settings' %}">Signing in</a><a class="btn" href="{% url 'mail' %}">Email</a><a class="btn" href="{% url 'https' %}">HTTPS and proxies</a></div></div>
+  <div class="head"><h1>{% translate "Server settings" %}</h1><div class="row"><a class="btn" href="{% url 'backups' %}">{% translate "Backups" %}</a><a class="btn" href="{% url 'look' %}">{% translate "Colours and logo" %}</a><a class="btn" href="{% url 'sso_settings' %}">{% translate "Signing in" %}</a><a class="btn" href="{% url 'mail' %}">{% translate "Email" %}</a><a class="btn" href="{% url 'https' %}">{% translate "HTTPS and proxies" %}</a></div></div>
   {% include "_backup_worry.html" %}
   <form method="post" autocomplete="off">{% csrf_token %}
-  {% for name, rows in groups %}<fieldset><legend>{{ name }}</legend>{% if name == "Looking things up" %}<p>These keys work for everyone here. People and families can also use <a href="{% url 'keys' %}">keys of their own</a>.</p>{% endif %}
+  {% for group, name, rows in groups %}<fieldset><legend>{{ name }}</legend>{% if group == "lookup" %}<p>{% url 'keys' as keys_url %}{% blocktranslate trimmed %}These keys work for everyone here. People and families can also use <a href="{{ keys_url }}">keys of their own</a>.{% endblocktranslate %}</p>{% endif %}
     {% for row in rows %}{% include "_setting.html" %}{% endfor %}</fieldset>{% endfor %}
-  <button class="btn go">Save</button></form>
+  <button class="btn go">{% translate "Save" %}</button></form>
 </div>
 {% endblock %}

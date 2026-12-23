@@ -7,6 +7,8 @@ from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from hoardstuff.connections.models import Connection
@@ -26,25 +28,29 @@ class SyncedForm(forms.ModelForm):
     class Meta:
         model = Synced
         fields = ["add", "send"]
-        labels = {"add": "What to add from there", "send": "Also change things there"}
-        help_texts = {"send": "What you say here about a thing, such as how far you are, then shows there too."}
+        labels = {"add": gettext_lazy("What to add from there"), "send": gettext_lazy("Also change things there")}
+        help_texts = {
+            "send": gettext_lazy("What you say here about a thing, such as how far you are, then shows there too.")
+        }
 
     def __init__(self, *args, plugin: Plugin, **kwargs):
         super().__init__(*args, **kwargs)
         if not plugin.pushes:
             del self.fields["send"]
         elif plugin.sends in ("owned", "both"):
-            self.fields["send"].label = "Put what I have in my collection there"
-            self.fields["send"].help_text = "Only your own things, and those that belong to everyone you share with."
+            self.fields["send"].label = _("Put what I have in my collection there")
+            self.fields["send"].help_text = _("Only your own things, and those that belong to everyone you share with.")
             if plugin.sends == "both":
-                self.fields["send"].help_text += " When you finished them and your rating go along."
+                self.fields["send"].help_text += " " + _("When you finished them and your rating go along.")
         if plugin.sends == "owned":
             # It also tracks what people never had, so all of its lists would make a collection look too big.
             self.fields["add"].choices = [one for one in Synced.Add.choices if one[0] != Synced.Add.LISTS]
         if not plugin.knows_owned:
             del self.fields["add"]
         elif other := _adding(self.instance):
-            self.fields["add"].help_text = f"Now added to {other.collection}. Only one collection gets what is new."
+            self.fields["add"].help_text = _("Now added to %(collection)s. Only one collection gets what is new.") % {
+                "collection": other.collection
+            }
 
     def save(self, commit=True):
         synced = super().save(commit)
@@ -144,12 +150,12 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
     """Saves the way in once it is known to work."""
     account = Account(tokens.access if tokens else secret)
     name = plugin.check(account)
-    held, _ = Connection.objects.update_or_create(
+    held, _made = Connection.objects.update_or_create(
         service=plugin.key, user=request.user, defaults={"secret": account.secret, "state": {"plugin": account.state}}
     )
     if tokens:
         keep_tokens(held, tokens)
-    link, _ = Link.objects.get_or_create(connection=held)
+    link, _made = Link.objects.get_or_create(connection=held)
     link.name, link.problem = str(name)[:120], ""
     asks = shelf and not link.synced.filter(collection=shelf).exists()
     if asks and not SyncedForm(instance=_new(link, shelf, plugin), plugin=plugin).fields:
@@ -158,11 +164,13 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
     link.next_at = timezone.now() if link.synced.exists() else None
     link.save()
     if asks:
-        messages.success(request, f"{plugin.name} is linked. Say below what should happen, and it starts.")
+        messages.success(
+            request, _("%(name)s is linked. Say below what should happen, and it starts.") % {"name": plugin.name}
+        )
     elif link.next_at:
-        messages.success(request, f"{plugin.name} is linked. It is synced within a minute or two.")
+        messages.success(request, _("%(name)s is linked. It is synced within a minute or two.") % {"name": plugin.name})
     else:
-        messages.success(request, f"{plugin.name} is linked. Now choose a collection to sync.")
+        messages.success(request, _("%(name)s is linked. Now choose a collection to sync.") % {"name": plugin.name})
 
 
 @require_POST
@@ -200,7 +208,9 @@ def link_finish(request):
     try:
         tokens = finish(plugin.name, plugin.signin, pending)
         if tokens is None:
-            messages.error(request, f"{plugin.name} hasn't heard from you yet. Enter the code there first.")
+            messages.error(
+                request, _("%(name)s hasn't heard from you yet. Enter the code there first.") % {"name": plugin.name}
+            )
         else:
             del request.session[WAITING]
             _keep(request, plugin, shelf, tokens=tokens)
@@ -228,7 +238,11 @@ def sync_change(request, pk, service):
             if not link.synced.exists():
                 link.next_at = None
                 link.save(update_fields=["next_at"])
-        messages.success(request, f"{shelf} no longer syncs with {plugin.name}. Everything stays as it is.")
+        messages.success(
+            request,
+            _("%(shelf)s no longer syncs with %(name)s. Everything stays as it is.")
+            % {"shelf": shelf, "name": plugin.name},
+        )
         return _back(pk)
     if "now" not in request.POST or not synced:
         form = SyncedForm(request.POST, instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
@@ -237,10 +251,12 @@ def sync_change(request, pk, service):
             return _back(pk)
         form.save()
     if link.stopped:
-        messages.success(request, f"Saved. Link {plugin.name} again to go on.")
+        messages.success(request, _("Saved. Link %(name)s again to go on.") % {"name": plugin.name})
         return _back(pk)
     _start(link)
-    messages.success(request, f"{shelf} is synced within a minute or two, and every hour from then on.")
+    messages.success(
+        request, _("%(shelf)s is synced within a minute or two, and every hour from then on.") % {"shelf": shelf}
+    )
     return _back(pk)
 
 
@@ -252,7 +268,9 @@ def unlink(request, service):
         raise Http404
     link.connection.delete()
     _forget(request.user, plugin)
-    messages.success(request, f"{plugin.name} is no longer linked. Everything here stays as it is.")
+    messages.success(
+        request, _("%(name)s is no longer linked. Everything here stays as it is.") % {"name": plugin.name}
+    )
     return redirect("linked")
 
 

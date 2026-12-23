@@ -3,20 +3,22 @@ item itself, so a thing keeps its look between pages and visits."""
 
 from dataclasses import dataclass
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.colors import text_on
 
 from . import seasons
 
 # name: (label, paint, darker paint for the board)
 WALLS = {
-    "plum": ("Plum", "#5a2348", "#3f1732"),
-    "petrol": ("Petrol", "#0e5a63", "#083e45"),
-    "brick": ("Brick", "#b5432c", "#852d1c"),
-    "mustard": ("Mustard", "#e0a526", "#ad7a0f"),
-    "cobalt": ("Cobalt", "#2747b8", "#192f82"),
-    "rose": ("Rose", "#e58a9b", "#b95d70"),
-    "moss": ("Moss", "#55692c", "#3a491c"),
-    "slate": ("Slate", "#46505f", "#2f3743"),
+    "plum": (_("Plum"), "#5a2348", "#3f1732"),
+    "petrol": (_("Petrol"), "#0e5a63", "#083e45"),
+    "brick": (_("Brick"), "#b5432c", "#852d1c"),
+    "mustard": (_("Mustard"), "#e0a526", "#ad7a0f"),
+    "cobalt": (_("Cobalt"), "#2747b8", "#192f82"),
+    "rose": (_("Rose"), "#e58a9b", "#b95d70"),
+    "moss": (_("Moss"), "#55692c", "#3a491c"),
+    "slate": (_("Slate"), "#46505f", "#2f3743"),
 }
 WALL_CHOICES = [(key, wall[0]) for key, wall in WALLS.items()]
 
@@ -26,12 +28,14 @@ SPINES = [
 ]  # fmt: skip
 
 # Height and width of the cases games come in, where they differ from a DVD's.
+# not shown from here
 CASES = {
     **dict.fromkeys(("PlayStation 3", "PlayStation 4", "PlayStation 5", "PlayStation Vita"), (162, 27)),
     **dict.fromkeys(("Nintendo Switch", "Nintendo Switch 2"), (166, 23)),
     **dict.fromkeys(("Nintendo DS", "Nintendo 3DS", "PlayStation", "Dreamcast"), (132, 27)),
     **dict.fromkeys(("Game Boy", "Game Boy Color", "Game Boy Advance"), (124, 30)),
 }
+# shown again
 
 
 def wall_style(key: str) -> str:

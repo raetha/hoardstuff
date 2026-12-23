@@ -29,7 +29,7 @@ Known work for later, most useful first within each group.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
-- Mark the rest of the text for translation (`python3 scripts/check_words.py --all` lists it), then translate it. How is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
+- Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site
 

@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}People · {% endblock %}
+{% block title %}{% translate "People" %} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <div class="head"><div><h1>Your people</h1><p style="margin-top:10px">Share a collection with a whole group at once. Being in a group shows nobody your things until you share them.</p></div>{% if user.is_staff %}<a class="btn" href="{% url 'people' %}">Accounts on this server</a>{% endif %}</div>
+  <div class="head"><div><h1>{% translate "Your people" %}</h1><p style="margin-top:10px">{% translate "Share a collection with a whole group at once. Being in a group shows nobody your things until you share them." %}</p></div>{% if user.is_staff %}<a class="btn" href="{% url 'people' %}">{% translate "Accounts on this server" %}</a>{% endif %}</div>
   {% include "_invitations.html" %}
-  {% if groups %}<div class="table"><table><thead><tr><th>Group</th><th>Who's in it</th></tr></thead><tbody>
-  {% for g in groups %}<tr><td><a href="{% url 'group' g.pk %}">{{ g }}</a><br><span class="soft">{% if g.is_family %}Family{% else %}Friends{% endif %}</span></td><td>{% for m in g.people.all %}{{ m.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}
+  {% if groups %}<div class="table"><table><thead><tr><th>{% translate "Group" %}</th><th>{% translate "Who's in it" %}</th></tr></thead><tbody>
+  {% for g in groups %}<tr><td><a href="{% url 'group' g.pk %}">{{ g }}</a><br><span class="soft">{% if g.is_family %}{% translate "Family" %}{% else %}{% translate "Friends" %}{% endif %}</span></td><td>{% for m in g.people.all %}{{ m.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}
   </tbody></table></div>{% endif %}
-  <form method="post" style="margin-top:36px;max-width:640px">{% csrf_token %}<fieldset><legend>Make a group</legend>
+  <form method="post" style="margin-top:36px;max-width:640px">{% csrf_token %}<fieldset><legend>{% translate "Make a group" %}</legend>
     <div class="pair">{% include "_field.html" with field=form.name %}{% include "_field.html" with field=form.kind %}</div>
-    <p class="soft">A family picks together what it collects, and whoever manages it can change everything in the collections it adds to. Friends each look after their own things. People are asked before they are in a family.</p>
+    <p class="soft">{% translate "A family picks together what it collects, and whoever manages it can change everything in the collections it adds to. Friends each look after their own things. People are asked before they are in a family." %}</p>
     {% if form.fields.people.queryset.exists %}<div class="f"><span class="label">{{ form.people.label }}</span>{% for box in form.people %}<label class="tick" style="margin:8px 0">{{ box.tag }}<span>{{ box.choice_label }}</span></label>{% endfor %}{{ form.people.errors }}</div>
-    {% else %}<p>Nobody else has an account yet, so it starts with only you.</p>{% endif %}
-    <button class="btn go">Make it</button></fieldset></form>
+    {% else %}<p>{% translate "Nobody else has an account yet, so it starts with only you." %}</p>{% endif %}
+    <button class="btn go">{% translate "Make it" %}</button></fieldset></form>
 </div>
 {% endblock %}

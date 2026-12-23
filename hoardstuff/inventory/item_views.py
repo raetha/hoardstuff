@@ -3,6 +3,8 @@
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
@@ -23,7 +25,9 @@ def own_values(item) -> list[dict]:
         if path in item.edited and path in known
     ]
     if "cover" in item.edited and covers.the_sources(item):
-        found.append({"field": details.COVER, "mine": "your own" if item.cover else "none", "theirs": "their picture"})
+        found.append(
+            {"field": details.COVER, "mine": _("your own") if item.cover else _("none"), "theirs": _("their picture")}
+        )
     return found
 
 
@@ -65,7 +69,7 @@ def item_restore(request, pk):
             covers.choose(thing, get_object_or_404(thing.pictures, name=old))
         else:
             details.write(thing, path, old)
-    messages.success(request, "Put back.")
+    messages.success(request, _("Put back."))
     return redirect("item_history", pk)
 
 
@@ -74,7 +78,10 @@ def item_go_back(request, pk):
     """Drops someone's own values for the source's."""
     thing = _open_to_change(request.user, pk)
     details.go_back(thing, request.POST.getlist("path"), by=request.user)
-    messages.success(request, f"Now it's what {lookup.source_name(thing.source) or 'the source'} says.")
+    messages.success(
+        request,
+        _("Now it's what %(source_name)s says.") % {"source_name": lookup.source_name(thing.source) or _("the source")},
+    )
     return redirect("item", pk)
 
 
@@ -89,7 +96,12 @@ def item_refresh(request, pk):
     except lookup.SourceError as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, f"Updated from {name}." if changed else f"{name} has nothing new.")
+        messages.success(
+            request,
+            _("Updated from %(name)s.") % {"name": name}
+            if changed
+            else _("%(name)s has nothing new.") % {"name": name},
+        )
     return redirect("item", pk)
 
 
@@ -105,9 +117,11 @@ def item_price(request, pk):
         messages.error(request, str(exc))
     else:
         if found.amount is not None and found.holder in (None, request.user):
-            messages.success(request, f"{lookup.source_name(found.source)} has a price for it.")
+            messages.success(
+                request, _("%(source_name)s has a price for it.") % {"source_name": lookup.source_name(found.source)}
+            )
         else:
-            messages.info(request, "Nobody has a price for it.")
+            messages.info(request, _("Nobody has a price for it."))
     return redirect("item", pk)
 
 
@@ -118,7 +132,7 @@ def item_same(request, pk):
     other = request.POST.get("other", "")
     if "apart" in request.POST:
         thing.same_as = f"apart|{thing.pk}"
-        messages.success(request, "It stands on its own now.")
+        messages.success(request, _("It stands on its own now."))
     else:
         same = _open_item(request.user, int(other) if other.isdecimal() else 0)
         if same.collection.type_id != thing.collection.type_id or not same.work_key:
@@ -128,7 +142,7 @@ def item_same(request, pk):
             # So that they stay together when the other one's title changes.
             same.same_as = same.work_key
             same.save()
-        messages.success(request, f"Now an edition of {same.title}.")
+        messages.success(request, _("Now an edition of %(title)s.") % {"title": same.title})
     thing.save()
     return redirect("item", pk)
 
@@ -152,20 +166,23 @@ def item_contents(request, pk):
         if out := request.POST.get("out"):
             thing = get_object_or_404(box.contents, pk=out if out.isdecimal() else 0)
             boxes.take_out(thing)
-            messages.success(request, f"{thing.called} is out of the box now.")
+            messages.success(request, _("%(called)s is out of the box now.") % {"called": thing.called})
         elif "titles" in request.POST:
             from hoardstuff.importing.models import Unfilled
 
             made = boxes.add_titles(box, request.POST["titles"], by=request.user)
             if shelf.type.lookup not in ("none", "barcode"):
                 Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
-            _said(request, len(made), "added", "Type a title that isn't in there yet.")
+            done = ngettext("%(total)s thing added.", "%(total)s things added.", len(made)) % {"total": len(made)}
+            _said(request, done if made else "", _("Type a title that isn't in there yet."))
         else:
             ticked = [int(pk) for pk in request.POST.getlist("item") if pk.isdecimal()]
             things = list(shelf.items.filter(pk__in=ticked))
             for thing in things:
                 thing.collection = shelf
-            _said(request, boxes.fill(box, things, by=request.user), "put in the box", "Tick what is in the box.")
+            put = boxes.fill(box, things, by=request.user)
+            done = ngettext("%(total)s thing put in the box.", "%(total)s things put in the box.", put) % {"total": put}
+            _said(request, done if put else "", _("Tick what is in the box."))
         return redirect("item_contents", pk)
     contents = list(box.contents.order_by("series_place", "year", "sort_title", "pk"))
     query = request.GET.get("q", "").strip()
@@ -183,9 +200,9 @@ def item_contents(request, pk):
     return render(request, "item_contents.html", context)
 
 
-def _said(request, count: int, what: str, nothing: str) -> None:
-    if count:
-        messages.success(request, f"{count} thing{'' if count == 1 else 's'} {what}.")
+def _said(request, done: str, nothing: str) -> None:
+    if done:
+        messages.success(request, done)
     else:
         messages.error(request, nothing)
 
@@ -195,7 +212,7 @@ def item_out(request, pk):
     """Takes one thing out of the box it is in."""
     thing = _open_to_change(request.user, pk)
     boxes.take_out(thing)
-    messages.success(request, "It stands on its own now.")
+    messages.success(request, _("It stands on its own now."))
     return redirect("item", pk)
 
 
@@ -208,7 +225,9 @@ def item_one_more(request, pk):
     copies.count_one_more(thing)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": thing, "counted": True})
-    messages.success(request, f"That makes {thing.copies} copies of {thing.title}.")
+    messages.success(
+        request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
+    )
     return redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
 
 
@@ -217,9 +236,9 @@ def item_apart(request, pk):
     """Takes one out of several copies, to say how that one differs."""
     apart = copies.set_apart(_open_to_change(request.user, pk), by=request.user)
     if apart is None:
-        messages.error(request, "There is only one copy.")
+        messages.error(request, _("There is only one copy."))
         return redirect("item", pk)
-    messages.success(request, "This copy stands on its own now. Say how it differs from the rest.")
+    messages.success(request, _("This copy stands on its own now. Say how it differs from the rest."))
     return redirect("item_edit", apart.pk)
 
 
@@ -228,15 +247,17 @@ def picture_add(request, pk):
     thing = _open_to_change(request.user, pk)
     form = PictureForm(request.POST, request.FILES)
     if thing.pictures.count() >= covers.MOST:
-        messages.error(request, f"A thing can have up to {covers.MOST} pictures. Remove one first.")
+        messages.error(
+            request, _("A thing can have up to %(most)s pictures. Remove one first.") % {"most": covers.MOST}
+        )
     elif form.is_valid():
         picture = covers.add(thing, form.cleaned_data["picture"], by=request.user, caption=form.cleaned_data["caption"])
         if not thing.cover:
             with details.changing(thing, by=request.user):
                 covers.choose(thing, picture)
-        messages.success(request, "Picture added.")
+        messages.success(request, _("Picture added."))
     else:
-        messages.error(request, " ".join(form.errors.get("picture", ["Choose a picture."])))
+        messages.error(request, " ".join(form.errors.get("picture", [_("Choose a picture.")])))
     return redirect("item", pk)
 
 
@@ -250,5 +271,5 @@ def picture_change(request, pk, picture):
             covers.drop(thing, chosen)
         else:
             covers.choose(thing, chosen)
-    messages.success(request, "Picture removed." if "remove" in request.POST else "That's the cover now.")
+    messages.success(request, _("Picture removed.") if "remove" in request.POST else _("That's the cover now."))
     return redirect("item", pk)

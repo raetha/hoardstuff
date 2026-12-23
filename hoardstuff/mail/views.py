@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 
 from hoardstuff import languages, mail, siteconfig
 from hoardstuff.accounts import guesses
@@ -12,12 +13,12 @@ from hoardstuff.siteconfig.views import rows, save_rows
 def _wrong(given: dict[str, str]) -> str:
     port = given.get("mail_port", "")
     if port and not (port.isascii() and port.isdigit() and 0 < int(port) < 65536):
-        return "The port has to be a number, such as 587."
+        return _("The port has to be a number, such as 587.")
     if sender := given.get("mail_from", ""):
         try:
             validate_email(sender)
         except ValidationError:
-            return "“Send from” has to be one email address, such as hoard@example.org."
+            return _("“Send from” has to be one email address, such as hoard@example.org.")
     return ""
 
 
@@ -26,17 +27,19 @@ def _test(request) -> None:
     try:
         validate_email(to)
     except ValidationError:
-        messages.error(request, "Fill in the address the test should go to.")
+        messages.error(request, _("Fill in the address the test should go to."))
         return
     if guesses.count(f"mail-test:{request.user.pk}") > 20:
-        messages.error(request, "That's a lot of tests. Try again in 15 minutes.")
+        messages.error(request, _("That's a lot of tests. Try again in 15 minutes."))
         return
     try:
         mail.send(to, "test", languages.of(request.user))
     except mail.Unsent as error:
-        messages.error(request, f"The test wasn't sent. {error}")
+        messages.error(request, _("The test wasn't sent. %(error)s") % {"error": error})
     else:
-        messages.success(request, f"The mail server took the test for {to}. Look for it there, also under spam.")
+        messages.success(
+            request, _("The mail server took the test for %(to)s. Look for it there, also under spam.") % {"to": to}
+        )
 
 
 @admin_required
@@ -48,7 +51,7 @@ def edit(request):
             messages.error(request, wrong)
         else:
             save_rows(request, "mail")
-            messages.success(request, "Saved. Send yourself a test to see that it works.")
+            messages.success(request, _("Saved. Send yourself a test to see that it works."))
         return redirect("mail")
     current = siteconfig.values()
     lacks = mail.missing(current)

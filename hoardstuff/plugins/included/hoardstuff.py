@@ -1,6 +1,9 @@
 import json
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import BadFile, Plugin, Read, Record, Result, Status, day
 
 NEWEST = 1  # the format_version this reads: see exporting/gather.py
@@ -13,8 +16,8 @@ class HoardStuff(Plugin):
         "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
         "barcode", "none",
     )  # fmt: skip
-    about = "An export from this server or another one, with the pictures when it is the zip file."
-    file_help = "There: open the account page, then Export your collections. Choose JSON."
+    about = gettext_lazy("An export from this server or another one, with the pictures when it is the zip file.")
+    file_help = gettext_lazy("There: open the account page, then Export your collections. Choose JSON.")
 
     def recognises(self, file):
         return b'"hoardstuff-export"' in self._json(file)[:20_000]
@@ -23,9 +26,9 @@ class HoardStuff(Plugin):
         try:
             document = json.loads(self._json(file))
         except ValueError as exc:
-            raise BadFile("This export is damaged. Try exporting it again.") from exc
+            raise BadFile(_("This export is damaged. Try exporting it again.")) from exc
         if document["format_version"] > NEWEST:
-            raise BadFile("This export is from a newer HoardStuff. Update this one first.")
+            raise BadFile(_("This export is from a newer HoardStuff. Update this one first."))
         currency = document.get("currency", "")
         found = Result(self.key)
         for shelf in document["collections"]:
@@ -44,7 +47,7 @@ class HoardStuff(Plugin):
 def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record:
     yours, source = thing.get("yours", {}), thing.get("source", {})
     gone = thing.get("gone", {})
-    kind, _, number = source.get("id", "").partition("/")
+    kind, _mark, number = source.get("id", "").partition("/")
     cover = next((picture["file"] for picture in thing.get("pictures", []) if {"cover", "file"} <= set(picture)), "")
     return Record(
         title=thing["title"], line=line, maker=thing.get("maker", ""), year=thing.get("year"),

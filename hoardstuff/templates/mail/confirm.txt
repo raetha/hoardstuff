@@ -1,12 +1,12 @@
-{% autoescape off %}Is this your address?
+{% autoescape off %}{% translate "Is this your address?" %}
 
-Hello,
+{% translate "Hello," %}
 
-Open this link to use this address for your account on {{ server_name }}. It works for three days, and may ask you to sign in first:
+{% blocktranslate trimmed %}Open this link to use this address for your account on {{ server_name }}. It works for three days, and may ask you to sign in first:{% endblocktranslate %}
 
 {{ link }}
 
-If this isn't you, someone probably made a typing mistake. You don't have to do anything.
+{% translate "If this isn't you, someone probably made a typing mistake. You don't have to do anything." %}
 
 {{ server_name }}
 {{ site }}

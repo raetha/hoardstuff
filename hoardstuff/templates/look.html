@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% block title %}Colours and logo · {% endblock %}
+{% block title %}{% translate "Colours and logo" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Colours and logo</h1><a class="btn" href="{% url 'settings' %}">All settings</a></div>
-  {% if wrong %}<p class="errorlist" role="alert" style="margin-bottom:20px">Nothing is saved yet. See below what to change.</p>{% endif %}
+  <div class="head"><h1>{% translate "Colours and logo" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  {% if wrong %}<p class="errorlist" role="alert" style="margin-bottom:20px">{% translate "Nothing is saved yet. See below what to change." %}</p>{% endif %}
   <form method="post" enctype="multipart/form-data">{% csrf_token %}
-  <fieldset><legend>Colours</legend>
-    <div class="f"><label class="tick"><input type="checkbox" name="{{ switch.key }}" aria-describedby="colors-help"{% if on %} checked{% endif %}{% if switch.pinned %} disabled{% endif %}><span>{{ switch.label }}</span></label><small id="colors-help">{{ switch.help }}{% if switch.pinned %} <strong>Set by {{ switch.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small></div>
-    <div class="modes">{% for mode in modes %}<div role="group" aria-labelledby="{{ mode.key }}-colors"><h2 id="{{ mode.key }}-colors" style="font-size:24px;margin-bottom:14px">{% if mode.key == "light" %}Light version{% else %}Dark version{% endif %}</h2>
-      {% for c in mode.colors %}{% with o=c.option %}<div class="f"><div class="paint"><input type="color" id="{{ o.key }}" name="{{ o.key }}" value="{{ c.value }}"{% if c.wrong %} aria-invalid="true" aria-describedby="{{ o.key }}-wrong"{% endif %}{% if o.pinned %} disabled{% endif %}><label for="{{ o.key }}">{{ o.label }}</label></div>{% if c.wrong %}<p class="errorlist" id="{{ o.key }}-wrong">{{ c.wrong }}</p>{% endif %}{% if o.pinned %}<small>Set by {{ o.variable }} in the container, so it can't be changed here.</small>{% endif %}</div>{% endwith %}{% endfor %}</div>{% endfor %}</div>
-    <p class="soft">HoardStuff works out the colours of words, lines and error messages from these, so that they can always be read.</p>
+  <fieldset><legend>{% translate "Colours" %}</legend>
+    <div class="f"><label class="tick"><input type="checkbox" name="{{ switch.key }}" aria-describedby="colors-help"{% if on %} checked{% endif %}{% if switch.pinned %} disabled{% endif %}><span>{{ switch.label }}</span></label><small id="colors-help">{{ switch.help }}{% if switch.pinned %} <strong>{% blocktranslate trimmed with variable=switch.variable %}Set by {{ variable }} in the container, so it can't be changed here.{% endblocktranslate %}</strong>{% endif %}</small></div>
+    <div class="modes">{% for mode in modes %}<div role="group" aria-labelledby="{{ mode.key }}-colors"><h2 id="{{ mode.key }}-colors" style="font-size:24px;margin-bottom:14px">{% if mode.key == "light" %}{% translate "Light version" %}{% else %}{% translate "Dark version" %}{% endif %}</h2>
+      {% for c in mode.colors %}{% with o=c.option %}<div class="f"><div class="paint"><input type="color" id="{{ o.key }}" name="{{ o.key }}" value="{{ c.value }}"{% if c.wrong %} aria-invalid="true" aria-describedby="{{ o.key }}-wrong"{% endif %}{% if o.pinned %} disabled{% endif %}><label for="{{ o.key }}">{{ o.label }}</label></div>{% if c.wrong %}<p class="errorlist" id="{{ o.key }}-wrong">{{ c.wrong }}</p>{% endif %}{% if o.pinned %}<small>{% blocktranslate trimmed with variable=o.variable %}Set by {{ variable }} in the container, so it can't be changed here.{% endblocktranslate %}</small>{% endif %}</div>{% endwith %}{% endfor %}</div>{% endfor %}</div>
+    <p class="soft">{% translate "HoardStuff works out the colours of words, lines and error messages from these, so that they can always be read." %}</p>
   </fieldset>
-  <fieldset><legend>Logo</legend>
-    <p>It takes the dragon's place at the top of every page, on the sign-in page, in the browser's tab and on a phone's home screen, whichever colours people use. A square PNG with a see-through background works best. With only one, it is used on light and dark pages alike.</p>
+  <fieldset><legend>{% translate "Logo" %}</legend>
+    <p>{% translate "It takes the dragon's place at the top of every page, on the sign-in page, in the browser's tab and on a phone's home screen, whichever colours people use. A square PNG with a see-through background works best. With only one, it is used on light and dark pages alike." %}</p>
     <div class="modes">{% for mode in modes %}<div>
       <div class="f"><label for="{{ mode.logo.key }}">{{ mode.logo.label }}</label>
-      {% if mode.saved %}<div class="shown-logo" data-mode="{{ mode.key }}"><img src="{% url 'logo' mode.saved %}" alt="The logo in use on {{ mode.key }} pages"></div>{% endif %}
+      {% if mode.saved %}<div class="shown-logo" data-mode="{{ mode.key }}"><img src="{% url 'logo' mode.saved %}" alt="{% blocktranslate with key=mode.key %}The logo in use on {{ key }} pages{% endblocktranslate %}"></div>{% endif %}
       <input type="file" id="{{ mode.logo.key }}" name="{{ mode.logo.key }}" accept="image/png,image/webp,image/jpeg,image/gif"{% if mode.wrong %} aria-invalid="true" aria-describedby="{{ mode.logo.key }}-wrong"{% endif %}>
       {% if mode.wrong %}<p class="errorlist" id="{{ mode.logo.key }}-wrong">{{ mode.wrong }}</p>{% endif %}</div>
-      {% if mode.saved %}<label class="tick"><input type="checkbox" name="{{ mode.logo.key }}_clear"><span>Remove it</span></label>{% endif %}
+      {% if mode.saved %}<label class="tick"><input type="checkbox" name="{{ mode.logo.key }}_clear"><span>{% translate "Remove it" %}</span></label>{% endif %}
     </div>{% endfor %}</div>
   </fieldset>
-  <button class="btn go">Save for everyone</button></form>
+  <button class="btn go">{% translate "Save for everyone" %}</button></form>
 </div>
 {% endblock %}

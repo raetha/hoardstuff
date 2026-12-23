@@ -15,6 +15,7 @@ from django.core.management import call_command
 from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from psycopg import IsolationLevel
 
 from hoardstuff import BUILD, env
@@ -68,7 +69,7 @@ def _same(one: Path, other: Path) -> bool:
 
 def _need(room: int, where: Path) -> None:
     if shutil.disk_usage(where).free < room + SPARE:
-        raise Failed("There isn't enough room on the disk.")
+        raise Failed(_("There isn't enough room on the disk."))
 
 
 def put(source: Path, target: Path, *others: Path) -> None:
@@ -109,7 +110,7 @@ def _copy_database(into: Path) -> None:
     if connection.vendor == "sqlite":
         connection.ensure_connection()
         with connection.cursor() as cursor:
-            cursor.execute("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()")
+            cursor.execute("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()")  # not shown
             _need(cursor.fetchone()[0], into)
         with closing(sqlite3.connect(into / DATABASE)) as copy:
             connection.connection.backup(copy)
@@ -135,7 +136,7 @@ def check(database: Path) -> None:
                 return
     except sqlite3.DatabaseError:
         pass
-    raise Failed("The database is damaged.")
+    raise Failed(_("The database is damaged."))
 
 
 def _count(database: Path, table: str) -> int:
@@ -193,7 +194,11 @@ def make(why: str) -> Backup | None:
         if isinstance(error, OSError):
             reason = f"{error.strerror or error}: {error.filename}" if error.filename else str(error)
         else:
-            reason = f"The database couldn't be read: {error}" if isinstance(error, DatabaseError) else str(error)
+            reason = (
+                _("The database couldn't be read: %(error)s") % {"error": error}
+                if isinstance(error, DatabaseError)
+                else str(error)
+            )
         try:
             note(asked=0, error=reason)
         except OSError:
@@ -211,7 +216,7 @@ def before_an_update() -> None:
         return
     try:
         if schedule.days():
-            print("Making a backup before the update", flush=True)
+            print("Making a backup before the update", flush=True)  # not shown
             make("before an update")
     except (Failed, DatabaseError) as error:
         log.warning("There is no backup from before this update: %s", error)

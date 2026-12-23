@@ -2,6 +2,9 @@ import posixpath
 import re
 from xml.etree import ElementTree
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import (
     BadFile,
     Plugin,
@@ -27,8 +30,12 @@ class ComicFiles(Plugin):
     """Reads ComicInfo.xml, which most programs for digital comics put in a CBZ file, and the first page."""
 
     key, name, kinds = "comicinfo", "Comic files (CBZ)", ("comics",)
-    about = "Digital comics you have as files. Only the details and the cover are kept, not the comic itself."
-    file_help = "Pick one or more .cbz files. They need details inside, as ComicTagger, Kavita and Mylar write them."
+    about = gettext_lazy(
+        "Digital comics you have as files. Only the details and the cover are kept, not the comic itself."
+    )
+    file_help = gettext_lazy(
+        "Pick one or more .cbz files. They need details inside, as ComicTagger, Kavita and Mylar write them."
+    )
 
     def recognises(self, file):
         return any(_is_about(name) for name in file.names)
@@ -37,7 +44,7 @@ class ComicFiles(Plugin):
         try:
             about = ElementTree.fromstring(file.inside(next(name for name in file.names if _is_about(name))))
         except (ElementTree.ParseError, LookupError, ValueError) as exc:
-            raise BadFile("The details in this comic are damaged.") from exc
+            raise BadFile(_("The details in this comic are damaged.")) from exc
         record = record_of(about)
         if not record.title:
             return Result(self.key, skipped=[1])

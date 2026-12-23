@@ -1,5 +1,7 @@
 from urllib.parse import quote
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -15,7 +17,7 @@ from hoardstuff.plugins import (
 
 class MusicBrainz(Plugin):
     key, name, kinds = "musicbrainz", "MusicBrainz", ("music",)
-    about = "Albums by barcode, title and artist, with their tracks."
+    about = _("Albums by barcode, title and artist, with their tracks.")
     rank = 10
     ADDRESS = "https://musicbrainz.org/ws/2/release"
 

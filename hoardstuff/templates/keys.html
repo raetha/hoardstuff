@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Lookup keys · {% endblock %}
+{% block title %}{% translate "Lookup keys" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>Lookup keys</h1></div>
-  <p>Some places that know about films, games and books ask for a key. Your own key is used first, then your family's, then this server's.{% if user.is_staff %} The server's keys are in <a href="{% url 'settings' %}">Server settings</a>.{% endif %}</p>
-  {% for block in blocks %}<fieldset style="margin-top:28px"><legend>{% if block.mine %}Yours{% else %}{{ block.holder }}{% endif %}</legend>
-    <p>{% if block.mine %}Only used for what you look up, and to keep your own collections up to date.{% else %}Used for everyone in {{ block.holder }}. You see this because you manage it.{% endif %}</p>
+  <div class="head"><h1>{% translate "Lookup keys" %}</h1></div>
+  <p>{% translate "Some places that know about films, games and books ask for a key. Your own key is used first, then your family's, then this server's." %}{% if user.is_staff %} {% url 'settings' as settings_url %}{% blocktranslate trimmed %}The server's keys are in <a href="{{ settings_url }}">Server settings</a>.{% endblocktranslate %}{% endif %}</p>
+  {% for block in blocks %}<fieldset style="margin-top:28px"><legend>{% if block.mine %}{% translate "Yours" %}{% else %}{{ block.holder }}{% endif %}</legend>
+    <p>{% if block.mine %}{% translate "Only used for what you look up, and to keep your own collections up to date." %}{% else %}{% blocktranslate trimmed with holder=block.holder %}Used for everyone in {{ holder }}. You see this because you manage it.{% endblocktranslate %}{% endif %}</p>
     {% for row in block.rows %}<form method="post" class="f" autocomplete="off">{% csrf_token %}<input type="hidden" name="holder" value="{{ block.key }}"><input type="hidden" name="service" value="{{ row.service.key }}">
-      {% if row.service.has_id %}<label for="{{ block.key }}-{{ row.service.key }}-id">{{ row.service.name }} client ID</label>
+      {% if row.service.has_id %}<label for="{{ block.key }}-{{ row.service.key }}-id">{% blocktranslate trimmed with name=row.service.name %}{{ name }} client ID{% endblocktranslate %}</label>
       <input id="{{ block.key }}-{{ row.service.key }}-id" name="id" value="{{ row.id }}" autocomplete="off" style="margin-bottom:12px">{% endif %}
-      <label for="{{ block.key }}-{{ row.service.key }}">{{ row.service.name }}{% if row.service.has_id %} client secret{% endif %}</label>
-      <div class="copy"><input id="{{ block.key }}-{{ row.service.key }}" name="secret" type="password" autocomplete="new-password" placeholder="{% if row.saved %}Saved{% if row.tail %}, ends in {{ row.tail }}{% endif %}{% else %}Not set{% endif %}"><button class="btn">Save</button>{% if row.saved %}<button class="btn" name="forget" value="1">Forget</button>{% endif %}</div>
-      <small>{{ row.service.help }} <a href="{{ row.service.link }}" rel="noreferrer">Get one</a>.{% if not row.saved and row.otherwise %} {{ row.otherwise }} has one, so this can stay empty.{% endif %}</small>
+      <label for="{{ block.key }}-{{ row.service.key }}">{% if row.service.has_id %}{% blocktranslate trimmed with name=row.service.name %}{{ name }} client secret{% endblocktranslate %}{% else %}{{ row.service.name }}{% endif %}</label>
+      <div class="copy"><input id="{{ block.key }}-{{ row.service.key }}" name="secret" type="password" autocomplete="new-password" placeholder="{% if not row.saved %}{% translate "Not set" %}{% elif row.tail %}{% blocktranslate with tail=row.tail %}Saved, ends in {{ tail }}{% endblocktranslate %}{% else %}{% translate "Saved" %}{% endif %}"><button class="btn">{% translate "Save" %}</button>{% if row.saved %}<button class="btn" name="forget" value="1">{% translate "Forget" %}</button>{% endif %}</div>
+      <small>{% blocktranslate trimmed with help=row.service.help link=row.service.link %}{{ help }} <a href="{{ link }}" rel="noreferrer">Get one</a>.{% endblocktranslate %}{% if not row.saved and row.otherwise %} {% blocktranslate trimmed with otherwise=row.otherwise %}{{ otherwise }} has one, so this can stay empty.{% endblocktranslate %}{% endif %}</small>
     </form>{% endfor %}
   </fieldset>{% endfor %}
 </div>

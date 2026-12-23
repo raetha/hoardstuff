@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
 from hoardstuff import https, siteconfig
@@ -36,13 +37,15 @@ def _save(request) -> str:
 def _upload(request) -> None:
     given = [request.FILES.get(name) for name in ("certificate", "key")]
     if not given[0]:
-        raise certificate.Unusable("Choose the certificate's file.")
+        raise certificate.Unusable(_("Choose the certificate's file."))
     if any(file and file.size > MAX_UPLOAD for file in given):
-        raise certificate.Unusable("That file is too large for a certificate.")
+        raise certificate.Unusable(_("That file is too large for a certificate."))
     chain = given[0].read()
     details = certificate.save(chain, given[1].read() if given[1] else chain, certificate.UPLOADED)
     siteconfig.save("lets_encrypt", "")
-    messages.success(request, f"HoardStuff now has a certificate for {', '.join(details.names)}.")
+    messages.success(
+        request, _("HoardStuff now has a certificate for %(names)s.") % {"names": ", ".join(details.names)}
+    )
 
 
 def form_refused(request, reason=""):
@@ -58,7 +61,7 @@ def edit(request):
         action = request.POST.get("action")
         fixed = certificate.outside() or bool(options["lets_encrypt"].pinned)
         if action in ("upload", "ask", "remove") and fixed:
-            messages.error(request, "The certificate is set in the container, so it can't be changed here.")
+            messages.error(request, _("The certificate is set in the container, so it can't be changed here."))
         elif action == "upload":
             try:
                 _upload(request)
@@ -75,16 +78,16 @@ def edit(request):
             if not options["https_only"].pinned:
                 siteconfig.save("https_only", "")
             certificate.remove()
-            messages.success(request, "Certificate removed. HoardStuff no longer answers over https by itself.")
+            messages.success(request, _("Certificate removed. HoardStuff no longer answers over https by itself."))
         elif action == "https_only" and not options["https_only"].pinned:
             # Only from a page that is open over https, which proves that everyone sent there arrives.
             on = "https_only" in request.POST and request.is_secure()
             siteconfig.save("https_only", "true" if on else "")
-            messages.success(request, "Saved.")
+            messages.success(request, _("Saved."))
         elif error := _save(request):
             messages.error(request, error)
         else:
-            messages.success(request, "Saved.")
+            messages.success(request, _("Saved."))
         return redirect("https")
     current = siteconfig.values()
     host, details, state = https.host(), certificate.current(), certificate.state()

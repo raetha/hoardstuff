@@ -8,10 +8,11 @@ from django.db import models
 from django.db.models import Q
 from django.urls import reverse
 from django.utils.functional import cached_property
+from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.groups.models import Group, GroupMember
 
-from . import identifiers, looks, seasons
+from . import identifiers, looks, seasons, wording
 
 
 def _plain(text: str) -> str:
@@ -28,27 +29,27 @@ class CollectionType(models.Model):
     """What kind of thing a collection holds, and which details each thing has."""
 
     class Shape(models.TextChoices):
-        BOOK = "book", "Upright, like a book"
-        CASE = "case", "Upright, like a film case"
-        SLEEVE = "sleeve", "Square and thin, like a record"
-        BOX = "box", "Boxed, like a board game"
-        CARD = "card", "Small and flat, like a trading card"
+        BOOK = "book", _("Upright, like a book")
+        CASE = "case", _("Upright, like a film case")
+        SLEEVE = "sleeve", _("Square and thin, like a record")
+        BOX = "box", _("Boxed, like a board game")
+        CARD = "card", _("Small and flat, like a trading card")
 
     class Lookup(models.TextChoices):
-        BOOKS = "books", "Books"
-        SCREEN = "screen", "Films and TV"
-        MUSIC = "music", "Music"
-        BOARDGAMES = "boardgames", "Board games"
-        VIDEOGAMES = "videogames", "Video games"
-        COMICS = "comics", "Comics"
+        BOOKS = "books", _("Books")
+        SCREEN = "screen", _("Films and TV")
+        MUSIC = "music", _("Music")
+        BOARDGAMES = "boardgames", _("Board games")
+        VIDEOGAMES = "videogames", _("Video games")
+        COMICS = "comics", _("Comics")
         LEGO = "lego", "LEGO sets"
-        CARDS = "cards", "Collectible card games"
+        CARDS = "cards", _("Collectible card games")
         # Nothing looks these up. Their name says which fields a list can fill, and what may know their price.
-        SPORTSCARDS = "sportscards", "Sports cards, by hand"
-        COINS = "coins", "Coins and banknotes, by hand"
-        STAMPS = "stamps", "Stamps, by hand"
-        BARCODE = "barcode", "Any product with a barcode"
-        NONE = "none", "Nothing, I fill it in by hand"
+        SPORTSCARDS = "sportscards", _("Sports cards, by hand")
+        COINS = "coins", _("Coins and banknotes, by hand")
+        STAMPS = "stamps", _("Stamps, by hand")
+        BARCODE = "barcode", _("Any product with a barcode")
+        NONE = "none", _("Nothing, I fill it in by hand")
 
     BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS)
 
@@ -73,12 +74,12 @@ class CollectionType(models.Model):
     @property
     def one(self) -> str:
         """The noun with its article, as in "Add an album"."""
-        return f"{'an' if self.noun[:1].lower() in 'aeiou' else 'a'} {self.noun}"
+        return wording.one(self)
 
     @property
     def series_label(self) -> str:
-        """What a series of these is called. Cards come in sets."""
-        return "Set" if self.builtin and self.slug in ("card-games", "sports-cards") else "Series"
+        """What a series of these is called, in English: `wording.said` translates it. Cards come in sets."""
+        return wording.SET if self.builtin and self.slug in ("card-games", "sports-cards") else wording.SERIES
 
     @property
     def by_hand(self) -> bool:
@@ -202,9 +203,9 @@ class Membership(models.Model):
     """One person or one group a collection is shared with."""
 
     class Role(models.TextChoices):  # from least to most
-        VIEWER = "viewer", "Can look"
-        MEMBER = "member", "Can add things, and change their own"
-        MANAGER = "manager", "Can change everything"
+        VIEWER = "viewer", _("Can look")
+        MEMBER = "member", _("Can add things, and change their own")
+        MANAGER = "manager", _("Can change everything")
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="memberships")
@@ -289,19 +290,19 @@ class Item(models.Model):
     signature are items of their own: see copies.py."""
 
     class Condition(models.TextChoices):
-        NEW = "new", "New"
-        FINE = "fine", "Like new"
-        GOOD = "good", "Good"
-        WORN = "worn", "Worn"
-        DAMAGED = "damaged", "Damaged"
+        NEW = "new", _("New")
+        FINE = "fine", _("Like new")
+        GOOD = "good", _("Good")
+        WORN = "worn", _("Worn")
+        DAMAGED = "damaged", _("Damaged")
 
     # What always goes with the box that a thing is in.
     FOLLOWS = ("collection_id", "owner_id", "place_id", "copies", "added_by_id")
 
     class Gone(models.TextChoices):
-        SOLD = "sold", "Sold"
-        GIVEN = "given", "Given away"
-        LOST = "lost", "Lost"
+        SOLD = "sold", _("Sold")
+        GIVEN = "given", _("Given away")
+        LOST = "lost", _("Lost")
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="items")
     # The box set it came in, which is never in another one. See boxes.py.
@@ -529,7 +530,7 @@ class Item(models.Model):
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
-        return self.data.get(field["key"], "") if field else ""
+        return wording.said(self.data.get(field["key"], "")) if field else ""
 
     @property
     def which(self) -> str:
@@ -549,6 +550,7 @@ class Item(models.Model):
                 if field.get("spans"):
                     value = seasons.shown(seasons.read(self.data))
                 value = ", ".join(value) if isinstance(value, list) else value
+                value = wording.said(value) if field["kind"] == "choice" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown
 

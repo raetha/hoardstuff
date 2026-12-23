@@ -83,7 +83,12 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "hoardstuff.siteconfig.context",
             ],
-            "builtins": ["django.templatetags.static", "django.templatetags.i18n", "hoardstuff.clock"],
+            "builtins": [
+                "django.templatetags.static",
+                "django.templatetags.i18n",
+                "hoardstuff.clock",
+                "hoardstuff.inventory.wording",
+            ],
         },
     }
 ]

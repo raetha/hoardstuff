@@ -8,6 +8,8 @@ from urllib.parse import urlencode
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
@@ -19,7 +21,10 @@ ROWS = 7  # bars in a list before the rest is only a number
 YEARS = 15  # the most years in one chart
 LABELS = 8  # what fits under a small chart
 # Details that mean something added up, by key: what the sum is called, and what the largest one is.
-SUMS = {"pages": ("pages in all", "The longest"), "runtime": ("hours in all", "The longest")}
+SUMS = {
+    "pages": (gettext_lazy("Pages in all"), gettext_lazy("The longest")),
+    "runtime": (gettext_lazy("Hours in all"), gettext_lazy("The longest")),
+}
 # Shown for the whole page, so not again under each type.
 OVERALL = ("in", "type", "whose", "place", "store", "got", "again", "box", "seasons")
 # Only shown for a type when there is room, which is when it is the only one.
@@ -127,7 +132,10 @@ class Page:
             known = {int(pile.key): pile for pile in found}
             step = 10 if facet.key == "decade" else 1
             steps = range(min(known), max(known) + 1, step)[-YEARS:]  # with the empty ones in between
-            found = [known.get(n) or facets.Pile(str(n), f"{n}s" if step == 10 else str(n)) for n in steps]
+            found = [
+                known.get(n) or facets.Pile(str(n), _("%(year)ss") % {"year": n} if step == 10 else str(n))
+                for n in steps
+            ]
             periods = [(p.name, p.name, p.items, self.href(*scope, (facet.key, p.key))) for p in found]
             return chart | {"chart": self.columns(periods, lambda things: Decimal(len(things)), lambda n: f"{n:,.0f}")}
         rows = [
@@ -171,21 +179,21 @@ class Page:
         found = []
         works = len({item.work_key for item in items if item.work_key}) + sum(1 for item in items if not item.work_key)
         if works < len(items):
-            found.append({"label": "Different works", "says": f"{works:,}"})
+            found.append({"label": _("Different works"), "says": f"{works:,}"})
         for key, (called, largest) in SUMS.items():
             known = [item for item in items if isinstance(item.data.get(key), int | float)]
             if len(known) < 2:
                 continue
             total = sum(item.data[key] for item in known)
             most = max(known, key=lambda item: item.data[key])
-            unit = "pages" if key == "pages" else "minutes"
+            says = _("%(number)s pages") if key == "pages" else _("%(number)s minutes")
             total = total if key == "pages" else total / 60
-            found.append({"label": called.capitalize(), "says": f"{total:,.0f}"})
-            found.append({"label": largest, "item": most, "says": f"{most.data[key]:,.0f} {unit}"})
+            found.append({"label": called, "says": f"{total:,.0f}"})
+            found.append({"label": largest, "item": most, "says": says % {"number": f"{most.data[key]:,.0f}"}})
         dated = [item for item in items if item.year]
         if len(dated) > 1:
             oldest = min(dated, key=lambda item: (item.year, item.sort_title))
-            found.append({"label": "The oldest", "item": oldest, "says": str(oldest.year)})
+            found.append({"label": _("The oldest"), "item": oldest, "says": str(oldest.year)})
         return found
 
 

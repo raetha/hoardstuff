@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Delete {{ person }}'s account · {% endblock %}
+{% block title %}{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{% url 'people' %}">People</a></p>
-  <div class="head"><h1>Delete {{ person }}'s account</h1></div>
-  <p>This can't be undone, and {{ person }} isn't told. To only keep them out, block them on the People page: that can be undone, and everything of theirs stays.</p>
+  <p><a href="{% url 'people' %}">{% translate "People" %}</a></p>
+  <div class="head"><h1>{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %}</h1></div>
+  <p>{% blocktranslate trimmed %}This can't be undone, and {{ person }} isn't told. To only keep them out, block them on the People page: that can be undone, and everything of theirs stays.{% endblocktranslate %}</p>
   <form method="post">{% csrf_token %}
     {% for field in form.questions %}{% include "_field.html" %}{% endfor %}
-    <fieldset><legend>What happens</legend>
+    <fieldset><legend>{% translate "What happens" %}</legend>
       <ul class="plain">
-        <li>{% if form.total %}{{ form.total }} thing{{ form.total|pluralize }} of theirs, and the collections with only their things in them, are deleted{% if form.questions %}, apart from what you leave to their family{% endif %}.{% else %}They have no things of their own.{% endif %}</li>
-        <li>So are their lists, ratings, reviews, private places, lookup keys, linked accounts and ways to sign in.</li>
-        <li>What belongs to others or to everyone stays. A collection or group that they looked after goes to someone else in it.</li>
-        <li>Backups still have all of it, until newer ones take their place.</li>
+        <li>{% if form.total %}{% if form.questions %}{% blocktranslate trimmed count total=form.total %}{{ total }} thing of theirs, and the collections with only their things in them, are deleted, apart from what you leave to their family.{% plural %}{{ total }} things of theirs, and the collections with only their things in them, are deleted, apart from what you leave to their family.{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=form.total %}{{ total }} thing of theirs, and the collections with only their things in them, are deleted.{% plural %}{{ total }} things of theirs, and the collections with only their things in them, are deleted.{% endblocktranslate %}{% endif %}{% else %}{% translate "They have no things of their own." %}{% endif %}</li>
+        <li>{% translate "So are their lists, ratings, reviews, private places, lookup keys, linked accounts and ways to sign in." %}</li>
+        <li>{% translate "What belongs to others or to everyone stays. A collection or group that they looked after goes to someone else in it." %}</li>
+        <li>{% translate "Backups still have all of it, until newer ones take their place." %}</li>
       </ul>
     </fieldset>
     {% include "_field.html" with field=form.confirm %}
-    <div class="row"><button class="btn bad">Delete the account</button><a class="btn" href="{% url 'people' %}">Keep it</a></div>
+    <div class="row"><button class="btn bad">{% translate "Delete the account" %}</button><a class="btn" href="{% url 'people' %}">{% translate "Keep it" %}</a></div>
   </form>
 </div>
 {% endblock %}

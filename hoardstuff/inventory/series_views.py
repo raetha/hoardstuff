@@ -7,6 +7,7 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
@@ -55,17 +56,17 @@ def series_page(request, pk):
         spot.add = _to_add(shelf, spot, layout) if can_add else ""
         spot.wish = _to_wish(shelf, spot, layout)
     groups = [
-        ("Missing", "missing", layout.of("missing")),
-        ("Not out yet", "coming", layout.of("coming")),
-        ("Beside the series", "beside", layout.of("beside")),
-        ("Left out", "left", layout.of("left")),
+        (_("Missing"), "missing", layout.of("missing")),
+        (_("Not out yet"), "coming", layout.of("coming")),
+        (_("Beside the series"), "beside", layout.of("beside")),
+        (_("Left out"), "left", layout.of("left")),
     ]
     context = {
         "shelf": shelf, "layout": layout, "groups": [group for group in groups if group[2]], "can_add": can_add,
         "row": layout.on_shelf(shelf, together=20), "elsewhere": layout.of("elsewhere"),
         "can_ask": series.can_ask(shelf),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,
-        "source_name": layout.row and lookup.source_name(layout.row.source) or "the source",
+        "source_name": layout.row and lookup.source_name(layout.row.source) or _("the source"),
     }  # fmt: skip
     return render(request, "series.html", context)
 
@@ -85,13 +86,15 @@ def series_change(request, pk):
             messages.error(request, str(exc))
         else:
             if not (row and row.source):
-                messages.error(request, "No source lists this series.")
+                messages.error(request, _("No source lists this series."))
             else:
-                messages.success(request, f"This is what {lookup.source_name(row.source)} lists.")
+                messages.success(
+                    request, _("This is what %(source_name)s lists.") % {"source_name": lookup.source_name(row.source)}
+                )
         return _to_page(shelf, key)
     with transaction.atomic():
         Collection.objects.select_for_update().get(pk=pk)  # so that two people leaving things out don't undo each other
-        row, _ = shelf.series.get_or_create(series_key=key, defaults={"name": first.series})
+        row, _made = shelf.series.get_or_create(series_key=key, defaults={"name": first.series})
         if "off" in request.POST or "on" in request.POST:
             row.off = "off" in request.POST
         elif leave := request.POST.get("leave"):

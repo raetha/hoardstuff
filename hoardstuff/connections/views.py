@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import values
@@ -19,7 +20,7 @@ def _otherwise(service, user, holder) -> str:
         shared = Connection.objects.filter(service=service.key, family__in=_families(user)).order_by("family_id")
         if found := shared.select_related("family").first():
             return str(found.family)
-    return "This server" if SERVER in service.levels and of_server(service.key)[1] else ""
+    return _("This server") if SERVER in service.levels and of_server(service.key)[1] else ""
 
 
 def _save_login(request, service, whose, given, secret) -> None:
@@ -28,10 +29,10 @@ def _save_login(request, service, whose, given, secret) -> None:
     kept.settings = {**kept.settings, "id": given or kept.settings.get("id", "")}
     kept.secret = secret or kept.secret
     if not (kept.settings["id"] and kept.secret):
-        messages.error(request, f"{service.name} needs both the client ID and the client secret.")
+        messages.error(request, _("%(name)s needs both the client ID and the client secret.") % {"name": service.name})
     elif given or secret:
         kept.save()
-        messages.success(request, f"The {service.name} key is saved.")
+        messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
 
 
 def keys(request):
@@ -49,12 +50,12 @@ def keys(request):
         secret = request.POST.get("secret", "").strip()
         if "forget" in request.POST:
             Connection.objects.filter(service=service.key, **whose).delete()
-            messages.success(request, f"The {service.name} key is forgotten.")
+            messages.success(request, _("The %(name)s key is forgotten.") % {"name": service.name})
         elif service.has_id:
             _save_login(request, service, whose, request.POST.get("id", "").strip(), secret)
         elif secret:
             Connection.objects.update_or_create(service=service.key, **whose, defaults={"secret": secret})
-            messages.success(request, f"The {service.name} key is saved.")
+            messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
         values.key_changed(service.key, holder if level == PERSON else None)
         return redirect("keys")
     blocks = []

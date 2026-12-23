@@ -13,16 +13,18 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext_noop as _
 
-from . import identifiers, seasons
+from . import identifiers, seasons, wording
 
 LONGEST_TEXT = 500
+NUMBER_IN = {wording.SERIES: _("Number in series"), wording.SET: _("Number in set")}
 
 
 @dataclass(frozen=True)
 class Field:
     path: str
-    label: str
+    label: str  # in English, for `wording.said` to translate
     kind: str  # text, long, number, choice, date, list, money, tick or person
     part: str  # "thing" and "details" describe it, "own" was added by the collection's owner, "copy" is about yours
     options: tuple = ()
@@ -41,7 +43,8 @@ class Field:
         if self.spans:
             return seasons.shown(value)
         text = ", ".join(value) if isinstance(value, list) else str(value)
-        return f"{text} {self.unit}".strip()
+        text = wording.said(text) if self.kind == "choice" else text
+        return f"{text} {wording.said(self.unit)}".strip()
 
     @property
     def described(self) -> bool:
@@ -50,38 +53,43 @@ class Field:
 
 
 # Not among fields_of(), since it is a picture. It has a history all the same.
-COVER = Field("cover", "Cover", "picture", "thing")
+COVER = Field("cover", _("Cover"), "picture", "thing")
 # Not among them either: only some of the people who see a thing may know where it is. See places.py.
-PLACE = Field("place", "Where it is", "place", "copy")
+PLACE = Field("place", _("Where it is"), "place", "copy")
 
 
 def _thing(kind) -> list[Field]:
     return [
-        Field("title", "Title", "text", "thing"),
-        Field("maker", kind.maker_label or "Made by", "text", "thing"),
-        Field("year", "Year", "number", "thing"),
-        Field("identifier", "Barcode or number", "text", "thing"),
+        Field("title", _("Title"), "text", "thing"),
+        Field("maker", kind.maker_label or _("Made by"), "text", "thing"),
+        Field("year", _("Year"), "number", "thing"),
+        Field("identifier", _("Barcode or number"), "text", "thing"),
         Field("series", kind.series_label, "text", "thing"),
-        Field("series_number", f"Number in {kind.series_label.lower()}", "text", "thing"),
+        Field("series_number", NUMBER_IN[kind.series_label], "text", "thing"),
     ]
 
 
 def _copy(kind) -> list[Field]:
     from .models import Item
 
-    signed = [Field("signed", "Signed", "tick", "copy"), Field("signed_by", "Signed by", "text", "copy")]
+    signed = [Field("signed", _("Signed"), "tick", "copy"), Field("signed_by", _("Signed by"), "text", "copy")]
     return [
-        Field("owner", "Whose it is", "person", "copy"),
-        Field("condition", "Condition", "choice", "copy", tuple(Item.Condition.values)),
-        Field("copies", "Copies", "number", "copy"),
+        Field("owner", _("Whose it is"), "person", "copy"),
+        Field("condition", _("Condition"), "choice", "copy", tuple(Item.Condition.values)),
+        Field("copies", _("Copies"), "number", "copy"),
         *(signed if kind.signable else []),
-        Field("acquired_on", "Got it on", "date", "copy", private=True),
-        Field("store", "Bought from", "text", "copy", private=True),
-        Field("price", "Paid", "money", "copy", private=True),
-        Field("value", "Worth now", "money", "copy", private=True),
-        Field("valued_on", "Valued on", "date", "copy", private=True),
-        Field("notes", "Notes", "long", "copy", private=True),
+        Field("acquired_on", _("Got it on"), "date", "copy", private=True),
+        Field("store", _("Bought from"), "text", "copy", private=True),
+        Field("price", _("Paid"), "money", "copy", private=True),
+        Field("value", _("Worth now"), "money", "copy", private=True),
+        Field("valued_on", _("Valued on"), "date", "copy", private=True),
+        Field("notes", _("Notes"), "long", "copy", private=True),
     ]
+
+
+def of_every(kind) -> list[Field]:
+    """The details that everything has, and those that aren't among fields_of()."""
+    return [*_thing(kind), *_copy(kind), COVER, PLACE]
 
 
 def fields_of(collection) -> list[Field]:

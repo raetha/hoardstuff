@@ -1,14 +1,17 @@
 import re
 from decimal import Decimal
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, gettext_noop
+
 from hoardstuff.plugins import LookupKey, Plugin, SourceError, Thing, Worth, fetch, read_json
 
-# What someone has: the key of its price there, and what to call that.
+# What someone has: the key of its price there, and what to call that, which is kept in English.
 PRICES = {
     "Sealed": ("new-price", "Sealed"),
-    "Complete": ("cib-price", "Complete in its box"),
-    "Box, no manual": ("loose-price", "Only the game"),
-    "Game only": ("loose-price", "Only the game"),
+    "Complete": ("cib-price", gettext_noop("Complete in its box")),
+    "Box, no manual": ("loose-price", gettext_noop("Only the game")),
+    "Game only": ("loose-price", gettext_noop("Only the game")),
 }
 
 
@@ -20,10 +23,10 @@ class PriceCharting(Plugin):
     """What video games sell for. Its data is for the subscriber's own use, and has to go when they leave."""
 
     key, name, kinds = "pricecharting", "PriceCharting", ("videogames",)
-    about = "What video games are worth, going by recent sales."
+    about = gettext_lazy("What video games are worth, going by recent sales.")
     rank = 20
     lookup_key = LookupKey(
-        "What your video games are worth. Needs a paid subscription there, and only you see the prices.",
+        gettext_lazy("What your video games are worth. Needs a paid subscription there, and only you see the prices."),
         "https://www.pricecharting.com/api-documentation", personal=True,
     )  # fmt: skip
 
@@ -63,5 +66,5 @@ class PriceCharting(Plugin):
         if answer.get("status") == "success":
             return answer
         if re.search(r"token|subscri", str(answer.get("error-message", "")), re.IGNORECASE):
-            raise SourceError("PriceCharting refused the key. Check it, and whether the subscription still runs.")
+            raise SourceError(_("PriceCharting refused the key. Check it, and whether the subscription still runs."))
         return {}

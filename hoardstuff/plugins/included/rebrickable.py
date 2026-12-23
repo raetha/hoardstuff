@@ -4,6 +4,9 @@ import io
 from functools import lru_cache
 from urllib.parse import quote
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import PAGE, Candidate, Plugin, SourceError, Words, fetch, terms, whole
 
 MOST = 60 * 1024 * 1024  # unpacked
@@ -15,9 +18,9 @@ def _rows(packed: bytes) -> list[dict]:
         with gzip.open(io.BytesIO(packed)) as file:
             text = file.read(MOST + 1)
     except (OSError, EOFError) as exc:
-        raise SourceError("Rebrickable sent something that can't be read.") from exc
+        raise SourceError(_("Rebrickable sent something that can't be read.")) from exc
     if len(text) > MOST:
-        raise SourceError("Rebrickable sent more than expected.")
+        raise SourceError(_("Rebrickable sent more than expected."))
     return list(csv.DictReader(io.StringIO(text.decode("utf-8-sig"))))
 
 
@@ -26,7 +29,7 @@ class Rebrickable(Plugin):
     people look for never leaves the server."""
 
     key, name, kinds = "rebrickable", "Rebrickable", ("lego",)
-    about = "LEGO sets by name or number, with pictures and pieces."
+    about = gettext_lazy("LEGO sets by name or number, with pictures and pieces.")
     rank = 20
 
     @classmethod

@@ -222,7 +222,7 @@ def test_a_list_does_not_pass_on_what_someone_else_shared(client, people, best, 
     client.force_login(people["robin"])
     assert _titles(client, best) == ["Dune", "The Hobbit", "Secret Diary"]
     told = client.get(reverse("list_settings", args=[best.pk])).text
-    assert "1 thing in it isn&#x27;t yours to show" in told
+    assert "1 thing in it isn't yours to show" in told
     client.force_login(people["sam"])
     assert _titles(client, best) == ["Dune", "The Hobbit"]
     assert "2 things" in client.get(reverse("lists")).text

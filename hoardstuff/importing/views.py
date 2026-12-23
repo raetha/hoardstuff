@@ -3,12 +3,14 @@ from dataclasses import dataclass, field
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import pluralize
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import lookup
 from hoardstuff.inventory import details
 from hoardstuff.inventory.models import ADDS
 from hoardstuff.inventory.views import _adding_for, _open, _owners
+from hoardstuff.inventory.wording import counted, said
 from hoardstuff.lists.views import _seen_by
 from hoardstuff.plugins import BadFile, Record, Status
 from hoardstuff.plugins.loading import loaded
@@ -23,13 +25,19 @@ from .spreadsheet import targets
 MOST_FILES = 100  # what Django takes in one form
 MOST_BYTES = 200 * 1024 * 1024
 SHOWN = 100
-NO_LIST = "No list"
+NO_LIST = gettext_lazy("No list")
 # What a column can be besides a detail of the thing itself.
 OTHER_COLUMNS = {
-    "group": "List or shelf", "copies": "Copies", "location": "Where it is", "acquired_on": "Got it on",
-    "store": "Bought from", "price": "Paid", "value": "Worth now", "valued_on": "Valued on",
-    "notes": "Notes", "tags": "Tags", "rating": "Your rating",
-    "review": "Your review",
+    "group": gettext_lazy("List or shelf"),
+    "copies": gettext_lazy("Copies"),
+    "location": gettext_lazy("Where it is"),
+    "acquired_on": gettext_lazy("Got it on"),
+    "store": gettext_lazy("Bought from"),
+    "price": gettext_lazy("Paid"),
+    "value": gettext_lazy("Worth now"),
+    "valued_on": gettext_lazy("Valued on"),
+    "notes": gettext_lazy("Notes"), "tags": gettext_lazy("Tags"), "rating": gettext_lazy("Your rating"),
+    "review": gettext_lazy("Your review"),
 }  # fmt: skip
 
 
@@ -66,9 +74,12 @@ def _read(upload: Upload, shelf) -> Found:
             continue
         plugin = loaded().plugins.get(result.source)
         if plugin and _kind_of(shelf) not in plugin.kinds:
-            found.problems.append(f"{name} is from {plugin.name}, which isn't for a collection like this one.")
+            found.problems.append(
+                _("%(file)s is from %(plugin)s, which isn't for a collection like this one.")
+                % {"file": name, "plugin": plugin.name}
+            )
             continue
-        source_name = plugin.name if plugin else "a spreadsheet"
+        source_name = plugin.name if plugin else _("a spreadsheet")
         if source_name not in found.sources:
             found.sources.append(source_name)
         found.records += [(result.source, record) for record in result.records]
@@ -84,7 +95,7 @@ def _read(upload: Upload, shelf) -> Found:
 def _lists(found: Found, kind: str) -> list[dict]:
     """The lists in the files. One is ticked unless everything on it is only wanted, gone, or of another kind."""
     lists = {}
-    for _, record in found.records:
+    for _name, record in found.records:
         row = lists.setdefault(record.group, {"key": record.group, "total": 0, "ticked": False, "fits": False})
         row["name"] = record.group or NO_LIST
         row["total"] += 1
@@ -100,9 +111,12 @@ def _to_choose(lists: list[dict]) -> bool:
 
 def _choices(shelf) -> list[tuple[str, str]]:
     """What a column can be for this kind of collection."""
-    known = {spec.path: spec.label for spec in details.fields_of(shelf)}
+    known = {spec.path: said(spec.label) for spec in details.fields_of(shelf)}
     names = {**known, **OTHER_COLUMNS}
-    return [("", "Leave it out"), *((target, names[target]) for target in targets(_kind_of(shelf)) if target in names)]
+    return [
+        ("", _("Leave it out")),
+        *((target, names[target]) for target in targets(_kind_of(shelf)) if target in names),
+    ]
 
 
 def upload(request, pk):
@@ -112,9 +126,9 @@ def upload(request, pk):
     if request.method == "POST":
         files = request.FILES.getlist("files")
         if not files:
-            problem = "Choose a file first."
+            problem = _("Choose a file first.")
         elif sum(file.size for file in files) > MOST_BYTES:
-            problem = "That is more than 200 MB. Bring in fewer files at a time."
+            problem = _("That is more than 200 MB. Bring in fewer files at a time.")
         else:
             waiting = Upload(user=request.user, collection=shelf, names=[file.name[:200] for file in files])
             waiting.keep(files)
@@ -135,8 +149,8 @@ def check(request, pk, upload):
         waiting.discard()
         return redirect("item_find", pk)
     if "columns" in request.POST:
-        said = zip(request.POST.getlist("heading"), request.POST.getlist("is"), strict=False)
-        waiting.columns = {heading: target for heading, target in said if target}
+        meant = zip(request.POST.getlist("heading"), request.POST.getlist("is"), strict=False)
+        waiting.columns = {heading: target for heading, target in meant if target}
         waiting.save()
         return redirect("import_check", pk, upload)
     try:
@@ -160,7 +174,8 @@ def check(request, pk, upload):
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in lookup.ASKS,
         "wishable": [row for row in lists if row["fits"] and not row["ticked"]],
-        "wish_lists": WishList.objects.filter(owner=request.user), "wish_name": f"{shelf.type.name} I want"[:60],
+        "wish_lists": WishList.objects.filter(owner=request.user),
+        "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name)})[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
@@ -168,8 +183,8 @@ def check(request, pk, upload):
 
 def _marked(found: Found) -> int:
     """How many are marked as owned, where the rest doesn't say. Goodreads is like that."""
-    said = [record.owned for _, record in found.records]
-    return sum(owned is True for owned in said) if None in said else 0
+    owned = [record.owned for _row, record in found.records]
+    return sum(one is True for one in owned) if None in owned else 0
 
 
 def _save(request, shelf, waiting: Upload, found: Found):
@@ -181,14 +196,22 @@ def _save(request, shelf, waiting: Upload, found: Found):
     if "marked" in request.POST:
         records = [(source, record) for source, record in records if record.owned]
     if wishes:
-        on = wishing.named(request.user, request.POST.get("wish_list", "").strip() or f"{shelf.type.name} I want")
+        on = wishing.named(
+            request.user,
+            request.POST.get("wish_list", "").strip() or _("%(name)s I want") % {"name": said(shelf.type.name)},
+        )
         wished = wishing.put(on, shelf.type, [record for _, record in found.records if record.group in wishes])
-        messages.success(request, f"{wished} wish{pluralize(wished, 'es')} added to {on}.{_seen_by(on)}")
+        messages.success(
+            request,
+            ngettext("%(wished)s wish added to %(on)s.", "%(wished)s wishes added to %(on)s.", wished)
+            % {"wished": wished, "on": on}
+            + _seen_by(on),
+        )
     if wishes and not records:
         waiting.discard()
         return redirect("wish_list", on.pk)
     if not records:
-        messages.error(request, "Tick at least one list with something on it.")
+        messages.error(request, _("Tick at least one list with something on it."))
         return redirect("import_check", shelf.pk, waiting.pk)
     if "whose" in request.POST:
         offered = {str(person.pk) if person else "": person for person in _owners(shelf, request.user)}
@@ -206,13 +229,30 @@ def _save(request, shelf, waiting: Upload, found: Found):
 
 
 def _told(shelf, outcome, looks_up: bool) -> str:
-    noun, added = shelf.type.noun, len(outcome.added)
-    text = f"{added} {noun}{pluralize(added)} added."
-    if outcome.known:
-        text += f" {outcome.known} {pluralize(outcome.known, 'was,were')} here already"
-        text += f", and {outcome.updated} of those got something that was missing." if outcome.updated else "."
-    if outcome.gone:
-        text += f" {outcome.gone} {pluralize(outcome.gone, 'was,were')} left out, as sold, given away or lost."
+    added, known, gone = len(outcome.added), outcome.known, outcome.gone
+    text = [_("%(things)s added.") % {"things": counted(shelf.type, added)}]
+    if known and outcome.updated:
+        text.append(
+            ngettext(
+                "%(known)s was here already, and %(updated)s of those got something that was missing.",
+                "%(known)s were here already, and %(updated)s of those got something that was missing.",
+                known,
+            )
+            % {"known": known, "updated": outcome.updated}
+        )
+    elif known:
+        text.append(ngettext("%(known)s was here already.", "%(known)s were here already.", known) % {"known": known})
+    if gone:
+        text.append(
+            ngettext(
+                "%(gone)s was left out, as sold, given away or lost.",
+                "%(gone)s were left out, as sold, given away or lost.",
+                gone,
+            )
+            % {"gone": gone}
+        )
     if added and looks_up:
-        text += " Covers and missing details are being looked up. That goes on by itself, so you can leave this page."
-    return text
+        text.append(
+            _("Covers and missing details are being looked up. That goes on by itself, so you can leave this page.")
+        )
+    return " ".join(text)

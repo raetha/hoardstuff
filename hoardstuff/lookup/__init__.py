@@ -9,6 +9,9 @@ import unicodedata
 from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.inventory import identifiers, seasons
 
 from . import platforms
@@ -27,14 +30,53 @@ log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
 # What a search can be narrowed by, and what each is called.
 ASKS = {
-    "books": {"title": "Title", "maker": "Author", "publisher": "Publisher", "year": "Year"},
-    "screen": {"title": "Title", "maker": "Director or actor", "year": "Year"},
-    "music": {"title": "Title", "maker": "Artist", "publisher": "Label", "year": "Year"},
-    "boardgames": {"title": "Name", "maker": "Designer", "publisher": "Publisher", "year": "Year"},
-    "videogames": {"title": "Title", "maker": "Developer", "publisher": "Publisher", "year": "Year"},
-    "comics": {"title": "Series", "number": "Number", "publisher": "Publisher", "year": "Year"},
-    "lego": {"title": "Name", "number": "Set number", "maker": "Theme", "year": "Year"},
-    "cards": {"title": "Name", "maker": "Game", "publisher": "Set", "number": "Number"},
+    "books": {
+        "title": gettext_lazy("Title"),
+        "maker": gettext_lazy("Author"),
+        "publisher": gettext_lazy("Publisher"),
+        "year": gettext_lazy("Year"),
+    },
+    "screen": {
+        "title": gettext_lazy("Title"),
+        "maker": gettext_lazy("Director or actor"),
+        "year": gettext_lazy("Year"),
+    },
+    "music": {
+        "title": gettext_lazy("Title"),
+        "maker": gettext_lazy("Artist"),
+        "publisher": gettext_lazy("Label"),
+        "year": gettext_lazy("Year"),
+    },
+    "boardgames": {
+        "title": gettext_lazy("Name"),
+        "maker": gettext_lazy("Designer"),
+        "publisher": gettext_lazy("Publisher"),
+        "year": gettext_lazy("Year"),
+    },
+    "videogames": {
+        "title": gettext_lazy("Title"),
+        "maker": gettext_lazy("Developer"),
+        "publisher": gettext_lazy("Publisher"),
+        "year": gettext_lazy("Year"),
+    },
+    "comics": {
+        "title": gettext_lazy("Series"),
+        "number": gettext_lazy("Number"),
+        "publisher": gettext_lazy("Publisher"),
+        "year": gettext_lazy("Year"),
+    },
+    "lego": {
+        "title": gettext_lazy("Name"),
+        "number": gettext_lazy("Set number"),
+        "maker": gettext_lazy("Theme"),
+        "year": gettext_lazy("Year"),
+    },
+    "cards": {
+        "title": gettext_lazy("Name"),
+        "maker": gettext_lazy("Game"),
+        "publisher": gettext_lazy("Set"),
+        "number": gettext_lazy("Number"),
+    },
 }
 
 
@@ -61,7 +103,7 @@ class Result:
             self.problems.append(str(exc))
         except Exception:  # a service that changed its answers, or a plugin with a mistake in it
             log.exception("%s failed", plugin.name)
-            self.problems.append(f"{plugin.name} sent something that can't be read.")
+            self.problems.append(_("%(name)s sent something that can't be read.") % {"name": plugin.name})
         return []
 
     @property
@@ -245,7 +287,10 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
         return result
     except Exception:
         log.exception("%s failed", work.source)
-        result.problems.append(f"{source_name(work.source) or 'The source'} sent something that can't be read.")
+        result.problems.append(
+            _("%(source_name)s sent something that can't be read.")
+            % {"source_name": source_name(work.source) or _("The source")}
+        )
         return result
     result.total = total if total > len(found) else 0
     if words.publisher:
@@ -281,7 +326,7 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     Unlike find() and enrich() this raises SourceError, so the caller knows to try later."""
     plugin = _plugins().get(source)
     if not plugin or not plugin.can("by_id"):
-        raise SourceError("The plugin this came from is no longer here.")
+        raise SourceError(_("The plugin this came from is no longer here."))
     try:
         found = plugin.by_id(source_id, kind) if source_id else None
         return plugin.enrich(found) if found else None
@@ -289,7 +334,7 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
         raise
     except Exception as exc:
         log.exception("%s failed", plugin.name)
-        raise SourceError(f"{plugin.name} sent something that can't be read.") from exc
+        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
 
 
 def _listing_series(kind: str = "") -> list:
@@ -317,7 +362,7 @@ def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries |
             continue
         except Exception:
             log.exception("%s failed", plugin.name)
-            trouble = trouble or SourceError(f"{plugin.name} sent something that can't be read.")
+            trouble = trouble or SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name})
             continue
         if whole and whole.members:
             whole.source = plugin.key

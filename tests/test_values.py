@@ -387,7 +387,7 @@ def test_what_is_worth_little_is_only_added_up(client, people, home):
     client.force_login(people["alex"])
     page = client.get("/report/?least=50")
     assert _rooms(page) == {"Home › Study": ["Old atlas"], "": ["Loose page"]} and page.context["sum"] == 905
-    assert "And 1 thing under $50 each, $5.00 together." in page.text
+    assert "And 1 thing under $50, $5.00." in page.text
 
 
 @pytest.mark.parametrize("query", ["least=x", "least=-3", "least=NaN", "in=999", "in=x", "by=x"])

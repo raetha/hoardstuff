@@ -10,6 +10,7 @@ from asgiref.local import Local
 from django import template
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 register = template.Library()  # settings.py makes its filters known to every template
@@ -79,4 +80,4 @@ def moment(value, person=None) -> str:
         value = value.astimezone(ZoneInfo(zone))
     else:
         value = timezone.localtime(value)
-    return f"{date_format(value, 'j F Y')}, {date_format(value, FORMATS[hours])}"
+    return f"{date_format(value, gettext('j F Y'))}, {date_format(value, FORMATS[hours])}"

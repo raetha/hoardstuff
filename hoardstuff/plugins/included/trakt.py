@@ -1,5 +1,8 @@
 import time
 
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
 from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError, Status, ask, day, rating
 
 ADDRESS = "https://api.trakt.tv"
@@ -27,7 +30,9 @@ ICON = (  # from Simple Icons, CC0
 
 class Trakt(Plugin):
     key, name, kinds = "trakt", "Trakt", ("screen",)
-    about = "Marks the films you have as watched, and keeps your collection there up to date. Films only, not series."
+    about = gettext_lazy(
+        "Marks the films you have as watched, and keeps your collection there up to date. Films only, not series."
+    )
     signin = SIGNIN
     icon = ICON
     sends, every_read = "owned", False
@@ -87,7 +92,7 @@ class Trakt(Plugin):
         }  # fmt: skip
         answer = ask(self.name, f"{ADDRESS}/{what}", json=json, headers=headers, params=params, statuses=(200, 201))
         if not isinstance(answer, dict | list):
-            raise ServiceError("Trakt sent something that can't be read.")
+            raise ServiceError(_("Trakt sent something that can't be read."))
         return answer
 
 

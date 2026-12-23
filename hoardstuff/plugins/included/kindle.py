@@ -1,5 +1,7 @@
 import re
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import Plugin, Record, Status, number_comic, read_rows
 
 OWNED = {"Purchase", "Free"}
@@ -10,8 +12,8 @@ class Kindle(Plugin):
     """The list that a script by Responsive Muse makes in Kindle's web reader. Amazon has no export of its own."""
 
     key, name, kinds = "kindle", "Kindle and ComiXology", ("comics", "books")
-    about = "Your Kindle comics or books. What was in ComiXology is in Kindle now."
-    file_help = "Amazon has no export. The guide says how to make a list in your browser."
+    about = _("Your Kindle comics or books. What was in ComiXology is in Kindle now.")
+    file_help = _("Amazon has no export. The guide says how to make a list in your browser.")
 
     def recognises(self, file):
         return file.has("Title", "Author", "Acquired as", "Type", "ASIN")

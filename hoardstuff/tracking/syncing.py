@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff import jobs
 from hoardstuff.connections.models import Connection
@@ -289,7 +290,7 @@ def sync(link: Link) -> None:
     problem, wait, asked_for = "", EVERY, link.next_at
     try:
         if not plugin or not plugin.pulls:
-            raise ServiceError("This server doesn't have the plugin for it any more.")
+            raise ServiceError(_("This server doesn't have the plugin for it any more."))
         turn = Turn(link, plugin, time.monotonic() + LONGEST)
         if turn.shelves:
             turn.run()
@@ -306,7 +307,7 @@ def sync(link: Link) -> None:
         problem = str(exc)
     except Exception:
         log.exception("%s could not be synced", link.connection.service)
-        problem = "Something went wrong. The server's log says what."
+        problem = _("Something went wrong. The server's log says what.")
     # Someone can unlink the account during a run, link it again with other tokens, or add a collection and so ask
     # for another run. That then stands.
     held = link.connection

@@ -57,7 +57,10 @@ Text that people see is marked where it is written:
 - **Scripts:** `gettext("…")`, which `app.js` provides.
 - **Not marked:** the log, commands, what is saved in the database, and the column names in exported files, which have to be read back in by a server in any language.
 
-`scripts/check_words.py` finds text that isn't marked, and the tests run it. It looks at each file that has anything marked in it, and then wants all of it to be.
+- **The words of the built-in types**, their fields and their choices are compared with, and people can type their own. So they are kept in English everywhere, and translated where they are shown: `{{ field.label|said }}` in a page, `said(…)` in Python (`hoardstuff/inventory/wording.py`). `{{ kind|counted:total }}` says “1 book” or “3 books”.
+- **Days** are written as `|date:_("j F Y")`, so that a translation can put the parts in another order.
+
+`scripts/check_words.py` finds text that isn't marked, and the tests run it. What it takes for text and isn't gets `# not shown` at the end of its line.
 
 ## The barcode reader
 

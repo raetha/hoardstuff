@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
@@ -33,9 +34,16 @@ def item_remove(request, pk):
     if form.is_valid():
         gone = form.save(by=request.user)
         if gone.binned_at:
-            messages.success(request, f"{gone.called} is in the bin for {removing.KEPT.days} days.")
+            messages.success(
+                request,
+                _("%(called)s is in the bin for %(days)s days.") % {"called": gone.called, "days": removing.KEPT.days},
+            )
         else:
-            messages.success(request, f"{gone.called} is marked as {gone.get_gone_display().lower()}.")
+            messages.success(
+                request,
+                _("%(called)s is marked as %(gone)s.")
+                % {"called": gone.called, "gone": gone.get_gone_display().lower()},
+            )
         return (
             redirect("let_go") if form.initial["why"] != removing.BIN else redirect("collection", thing.collection_id)
         )
@@ -75,10 +83,14 @@ def item_put_back(request, pk):
     removing.put_back(thing)
     if thing.gone:
         messages.success(
-            request, f"{thing.called} is out of the bin, and still marked as {thing.get_gone_display().lower()}."
+            request,
+            _("%(called)s is out of the bin, and still marked as %(gone)s.")
+            % {"called": thing.called, "gone": thing.get_gone_display().lower()},
         )
         return redirect("let_go")
-    messages.success(request, f"{thing.called} is back in {thing.collection}.")
+    messages.success(
+        request, _("%(called)s is back in %(collection)s.") % {"called": thing.called, "collection": thing.collection}
+    )
     return redirect("item", pk)
 
 
@@ -89,7 +101,7 @@ def item_delete(request, pk):
     if not removing.may_delete(thing, request.user):
         raise PermissionDenied
     thing.delete()
-    messages.success(request, f"{thing.called} is deleted for good.")
+    messages.success(request, _("%(called)s is deleted for good.") % {"called": thing.called})
     return redirect("bin")
 
 
@@ -101,7 +113,7 @@ def _binned_shelf(user, pk) -> Collection:
 def collection_put_back(request, pk):
     shelf = _binned_shelf(request.user, pk)
     removing.put_back(shelf)
-    messages.success(request, f"{shelf} is back, and shared as it was.")
+    messages.success(request, _("%(shelf)s is back, and shared as it was.") % {"shelf": shelf})
     return redirect("collection", pk)
 
 
@@ -109,5 +121,5 @@ def collection_put_back(request, pk):
 def collection_erase(request, pk):
     shelf = _binned_shelf(request.user, pk)
     shelf.delete()
-    messages.success(request, f"{shelf} is deleted for good.")
+    messages.success(request, _("%(shelf)s is deleted for good.") % {"shelf": shelf})
     return redirect("bin")

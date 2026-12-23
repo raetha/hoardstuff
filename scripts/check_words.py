@@ -1,11 +1,11 @@
 """Finds text people see that isn't marked for translation. "Translations" in docs/development.md has the rules.
 
-    python3 scripts/check_words.py            # the files that have started
-    python3 scripts/check_words.py --all      # every file
+    .venv/bin/python scripts/check_words.py
 
-A file has started once anything in it is marked: from then on all of it has to be. It can't know everything. In
-Python it looks for sentences, and for what is given to a label, a help text, a message or a form's error. A line
-that ends in "# not shown" is left alone."""
+It can't know everything. In Python it looks for sentences, and for what is given to a label, a help text, a message
+or a form's error. A line that ends in "# not shown" is left alone, and so is everything between
+"# not shown from here" and "# shown again". The plugins are full of names that other services use, so only whole
+sentences count there."""
 
 import ast
 import re
@@ -20,16 +20,31 @@ ROOT = Path(__file__).resolve().parent.parent / "hoardstuff"
 # Names that are the same in every language, longest first.
 NAMES = re.compile(
     r"\b(HoardStuff|BoardGameGeek|MusicBrainz|Open Library|Google Books|Cover Art Archive|Wikidata|UPCitemdb|TMDB|IGDB"
-    r"|Trakt|Simkl|Hardcover|PriceCharting|BrickEconomy|Numista|HTTPS|ISBN|CSV|JSON|YAML|Excel|PDF)\b|&\w+;"
+    r"|Trakt|Simkl|Hardcover|PriceCharting|BrickEconomy|Numista|HTTPS|ISBN|Aa|CSV|JSON|YAML|Excel|PDF)\b|&\w+;"
 )
-SHOWN_ATTRIBUTES = {"title", "alt", "placeholder", "aria-label", "aria-description", "aria-roledescription", "label"}
+SHOWN_ATTRIBUTES = {
+    "title",
+    "alt",
+    "placeholder",
+    "aria-label",
+    "aria-description",
+    "aria-roledescription",
+    "label",
+    "data-label",
+}
 MARKERS = {"_", "gettext", "gettext_lazy", "ngettext", "ngettext_lazy", "pgettext", "pgettext_lazy", "npgettext"}
 MARKERS |= {"npgettext_lazy", "gettext_noop"}
 SHOWN_ARGUMENTS = {"label", "help_text", "help", "placeholder", "empty_label", "verbose_name"}
 SHOWN_CALLS = {"ValidationError", "add_error", "success", "error", "warning", "info", "Refused", "Unsent", "BadLook"}
 LOGGERS = {"log", "logger", "logging"}
-# Started, but not finished: other work is changing them too. Empty this once they are done.
-UNFINISHED = {"accounts/forms.py", "siteconfig/__init__.py"}
+# These have nothing to translate.
+LEFT_ALONE = {
+    "templates/500.html",  # shown when nothing works, translations included
+    "backups/restoring.py",  # for commands, which are in English like the log
+    "siteconfig/copying.py",
+    "env.py",
+    "lookup/platforms.py",  # names
+}
 SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
 
 
@@ -136,7 +151,9 @@ class _Code(ast.NodeVisitor):
             "two_step",
         )
         for place, given in enumerate(node.args):
-            (self._shown if shown or (name == "Option" and place in (1, 2)) else self.visit)(given)
+            field = name == "add_error" and place == 0  # the name of a field, or None
+            option = name == "Option" and place in (1, 2)
+            (self._shown if option or (shown and not field) else self.visit)(given)
         for given in node.keywords:
             (self._shown if given.arg in SHOWN_ARGUMENTS else self.visit)(given.value)
 
@@ -152,8 +169,16 @@ class _Code(ast.NodeVisitor):
 def in_code(source: str) -> list[tuple[int, str]]:
     reader = _Code()
     reader.visit(ast.parse(source))
-    lines = source.splitlines()
-    return [(line, text) for line, text in reader.found if not lines[line - 1].rstrip().endswith("# not shown")]
+    left, off = set(), False
+    for number, line in enumerate(source.splitlines(), 1):
+        off = (off or line.strip() == "# not shown from here") and line.strip() != "# shown again"
+        if off or line.rstrip().endswith("# not shown"):
+            left.add(number)
+    return [(line, text) for line, text in reader.found if line not in left]
+
+
+def in_plugin(source: str) -> list[tuple[int, str]]:
+    return [(line, text) for line, text in in_code(source) if re.search(r"[.!?]['\"]?$", text)]
 
 
 def in_script(source: str) -> list[tuple[int, str]]:
@@ -166,33 +191,28 @@ def in_script(source: str) -> list[tuple[int, str]]:
     return found
 
 
-KINDS = {
-    ".html": (in_template, re.compile(r"{% (translate|blocktranslate)\b|\b_\([\"']")),
-    ".txt": (in_template, re.compile(r"{% (translate|blocktranslate)\b")),
-    ".py": (in_code, re.compile(r"^from django\.utils\.translation import .*gettext", re.MULTILINE)),
-    ".js": (in_script, re.compile(r"\bn?gettext\(\"")),
-}
+KINDS = {".html": in_template, ".txt": in_template, ".py": in_code, ".js": in_script}
 
 
-def check(every: bool = False) -> list[str]:
+def check() -> list[str]:
     problems = []
     for path in sorted(ROOT.rglob("*")):
+        inside = path.relative_to(ROOT)
         if (
             path.suffix not in KINDS
             or not path.is_file()
-            or {"vendor", "fonts", "migrations", "management", "locale"} & set(path.parts)
+            or str(inside) in LEFT_ALONE
+            or {"vendor", "fonts", "migrations", "management", "locale"} & set(inside.parts)
         ):
             continue
-        find, started = KINDS[path.suffix]
-        source, inside = path.read_text(), str(path.relative_to(ROOT))
-        if every or inside not in UNFINISHED and started.search(source):
-            problems += [
-                f"hoardstuff/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(source)
-            ]
+        find = in_plugin if path.parent.name == "included" else KINDS[path.suffix]
+        problems += [
+            f"hoardstuff/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(path.read_text())
+        ]
     return problems
 
 
 if __name__ == "__main__":
-    problems = check("--all" in sys.argv)
+    problems = check()
     print("\n".join(problems) or "Everything is marked.")
     sys.exit(bool(problems))

@@ -4,10 +4,14 @@ from pathlib import Path
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
+from django.utils.translation import gettext_lazy
 
 from hoardstuff import languages, mail, siteconfig
 from hoardstuff.accounts import addresses
+from hoardstuff.inventory import wording
+from hoardstuff.inventory.models import CollectionType
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -158,3 +162,31 @@ def test_words_in_code_that_are_not_marked(code, found):
 def test_words_in_a_script_that_are_not_marked():
     script = '// A note\na = gettext("Hold it still");\nb = "Hold it still";\n$("a b");'
     assert check_words.in_script(script) == [(3, "Hold it still")]
+
+
+def test_words_of_a_type_are_translated_and_peoples_own_are_not(db, monkeypatch):
+    monkeypatch.setattr(wording, "gettext", str.upper)
+    books = CollectionType.objects.get(slug="books")
+    assert wording.said(books.name) == "BOOKS" and wording.said("Paperback") == "PAPERBACK"
+    assert wording.said("Fountain pens") == "Fountain pens" and wording.said("Save") == "Save"
+    assert wording.said("") == wording.said(None) == ""
+
+
+def test_things_are_counted_in_words(db):
+    books = CollectionType.objects.get(slug="books")
+    pens = CollectionType(name="Pens", noun="pen")
+    assert [wording.counted(books, total) for total in (1, 2)] == ["1 book", "2 books"]
+    assert [wording.counted(pens, total) for total in (0, 1)] == ["0 pens", "1 pen"]
+    assert wording.one(books) == "a book" and wording.one(pens) == "a pen"
+
+
+def test_a_warning_is_in_the_language_of_who_gets_it(client, people, translated, rf, monkeypatch):
+    sent = {}
+    monkeypatch.setattr(mail, "ready", lambda: True)
+    monkeypatch.setattr(mail, "later", lambda send, to, template, **about: sent.update(about))
+    request = rf.get("/")
+    request.user = people["alex"]
+    addresses.tell(request, people["robin"], gettext_lazy("%(name)s was added."), to="r@example.org", name="A key")
+    with translation.override("de"):
+        assert date_format(timezone.now(), "F") in str(sent["when"])
+    assert str(sent["what"]) == "A key was added."

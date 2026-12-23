@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.management import call_command
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from hoardstuff.jobs import every
 
@@ -22,7 +23,7 @@ SEEN_EVERY = timedelta(minutes=5)
 BROWSERS = (
     ("Edg", "Edge"),
     ("OPR/", "Opera"),
-    ("SamsungBrowser/", "Samsung Internet"),
+    ("SamsungBrowser/", "Samsung Internet"),  # not shown
     ("Firefox/|FxiOS/", "Firefox"),
     ("Chrome/|CriOS/", "Chrome"),
     ("Safari/", "Safari"),
@@ -33,7 +34,7 @@ SYSTEMS = (
     ("Android", "Android"),
     ("Windows", "Windows"),
     ("CrOS", "Chromebook"),
-    ("Mac OS X", "Mac"),
+    ("Mac OS X", "Mac"),  # not shown
     ("Linux", "Linux"),
 )
 
@@ -43,7 +44,7 @@ def describe(agent: str) -> str:
     browser, system = (
         next((name for pattern, name in known if re.search(pattern, agent)), "") for known in (BROWSERS, SYSTEMS)
     )
-    return " on ".join(filter(None, (browser, system))) or "Unknown browser"
+    return " on ".join(filter(None, (browser, system))) or _("Unknown browser")
 
 
 def _about(request) -> dict:

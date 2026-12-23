@@ -6,6 +6,7 @@ import time
 
 import requests
 from django.core.cache import cache
+from django.utils.translation import gettext as _
 
 from hoardstuff import VERSION, siteconfig
 
@@ -35,7 +36,7 @@ def _wait_turn(name: str, seconds: int) -> None:
     deadline = time.monotonic() + 8
     while not cache.add("pace:" + name.replace(" ", ""), 1, seconds):
         if time.monotonic() > deadline:
-            raise SourceError(f"{name} is busy with other searches. Try again in a moment.")
+            raise SourceError(_("%(name)s is busy with other searches. Try again in a moment.") % {"name": name})
         time.sleep(0.1)
 
 
@@ -52,18 +53,26 @@ def _ask(name: str, asked: str, headers: dict, last: bool, body: bytes | None = 
             if answer.status_code in BUSY and not last:
                 return None
             if answer.status_code in (401, 403):
-                raise SourceError(f"{name} refused the request. Check its key.", answer.status_code)
+                raise SourceError(
+                    _("%(name)s refused the request. Check its key.") % {"name": name}, answer.status_code
+                )
             if answer.status_code == 429:
-                raise SourceError(f"{name} has had too many requests for now. Try again later.", 429)
+                raise SourceError(
+                    _("%(name)s has had too many requests for now. Try again later.") % {"name": name}, 429
+                )
             if answer.status_code != 200:
-                raise SourceError(f"{name} answered with an error ({answer.status_code}).", answer.status_code)
+                raise SourceError(
+                    _("%(name)s answered with an error (%(status_code)s).")
+                    % {"name": name, "status_code": answer.status_code},
+                    answer.status_code,
+                )
             found = answer.raw.read(MAX_BYTES + 1, decode_content=True)
     except requests.RequestException as exc:
         # Only the kind of failure: the address can hold a key.
         log.warning("%s could not be reached: %s", name, type(exc).__name__)
-        raise SourceError(f"{name} could not be reached.") from exc
+        raise SourceError(_("%(name)s could not be reached.") % {"name": name}) from exc
     if len(found) > MAX_BYTES:
-        raise SourceError(f"{name} sent more than expected.")
+        raise SourceError(_("%(name)s sent more than expected.") % {"name": name})
     return found
 
 

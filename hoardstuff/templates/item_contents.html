@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}What is in {{ item }} · {% endblock %}
+{% block title %}{% blocktranslate trimmed %}What is in {{ item }}{% endblocktranslate %} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
   <p><a href="{% url 'item' item.pk %}">{{ item }}</a></p>
-  <div class="head"><h1>What is in the box</h1></div>
-  <p>Each thing in a box has a page, a rating and a history of its own, and search finds it. On the shelf you see the box.</p>
-  {% if contents %}<ul class="plain with-button">{% for one in contents %}<li><span><a href="{% url 'item' one.pk %}">{{ one.called }}</a> <span class="soft">{{ one.year|default:"" }}</span></span><form method="post" data-once>{% csrf_token %}<button class="btn" name="out" value="{{ one.pk }}" aria-label="Take out {{ one.called }}">Take out</button></form></li>{% endfor %}</ul>{% endif %}
-  {% if can_look %}<section class="spaced"><h2>Look it up</h2>
-  <p>With details and a cover, one at a time.</p>
-  <p><a class="btn go" href="{% url 'item_find' shelf.pk %}?box={{ item.pk }}">Look up what is in it</a></p></section>{% endif %}
-  <section class="spaced"><h2>Type the titles</h2>
-  <form method="post" data-once>{% csrf_token %}<div class="f"><label for="titles">One on each line</label><textarea id="titles" name="titles" rows="4" required aria-describedby="titles-help"></textarea><small id="titles-help">{% if can_find %}Details and covers are looked up in the next few minutes. A year helps to find the right one: Alien (1979).{% else %}You can fill in the rest on each thing's own page.{% endif %}</small></div><button class="btn">Add these</button></form></section>
-  <section class="spaced"><h2>Put in what you have here already</h2>
-  <form class="pick-things"><label class="hide" for="box-q">Title or name</label><input id="box-q" type="search" name="q" value="{{ query }}" placeholder="Title or name"><button class="btn">Show</button></form>
+  <div class="head"><h1>{% translate "What is in the box" %}</h1></div>
+  <p>{% translate "Each thing in a box has a page, a rating and a history of its own, and search finds it. On the shelf you see the box." %}</p>
+  {% if contents %}<ul class="plain with-button">{% for one in contents %}<li><span><a href="{% url 'item' one.pk %}">{{ one.called }}</a> <span class="soft">{{ one.year|default:"" }}</span></span><form method="post" data-once>{% csrf_token %}<button class="btn" name="out" value="{{ one.pk }}" aria-label="{% blocktranslate with called=one.called %}Take out {{ called }}{% endblocktranslate %}">{% translate "Take out" %}</button></form></li>{% endfor %}</ul>{% endif %}
+  {% if can_look %}<section class="spaced"><h2>{% translate "Look it up" %}</h2>
+  <p>{% translate "With details and a cover, one at a time." %}</p>
+  <p><a class="btn go" href="{% url 'item_find' shelf.pk %}?box={{ item.pk }}">{% translate "Look up what is in it" %}</a></p></section>{% endif %}
+  <section class="spaced"><h2>{% translate "Type the titles" %}</h2>
+  <form method="post" data-once>{% csrf_token %}<div class="f"><label for="titles">{% translate "One on each line" %}</label><textarea id="titles" name="titles" rows="4" required aria-describedby="titles-help"></textarea><small id="titles-help">{% if can_find %}{% translate "Details and covers are looked up in the next few minutes. A year helps to find the right one: Alien (1979)." %}{% else %}{% translate "You can fill in the rest on each thing's own page." %}{% endif %}</small></div><button class="btn">{% translate "Add these" %}</button></form></section>
+  <section class="spaced"><h2>{% translate "Put in what you have here already" %}</h2>
+  <form class="pick-things"><label class="hide" for="box-q">{% translate "Title or name" %}</label><input id="box-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Title or name" %}"><button class="btn">{% translate "Show" %}</button></form>
   {% if found %}<form method="post" data-once>{% csrf_token %}
     <ul class="plain">{% for one in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ one.pk }}"> <span>{{ one.called }} <span class="soft">{{ one.maker }}{% if one.maker and one.year %}, {% endif %}{{ one.year|default:"" }}</span></span></label></li>{% endfor %}</ul>
-    {% if more > 0 %}<p>And {{ more }} more. Search to find them.</p>{% endif %}
-    <button class="btn">Put the ticked ones in the box</button></form>
-  {% else %}<p>Nothing {% if query %}matches{% else %}else here could go in{% endif %}.</p>{% endif %}</section>
+    {% if more > 0 %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to find them.{% endblocktranslate %}</p>{% endif %}
+    <button class="btn">{% translate "Put the ticked ones in the box" %}</button></form>
+  {% else %}<p>{% if query %}{% translate "Nothing matches." %}{% else %}{% translate "Nothing else here could go in." %}{% endif %}</p>{% endif %}</section>
 </div>
 {% endblock %}

@@ -1,13 +1,13 @@
 {% autoescape off %}{{ what }}
 
-Hello {{ person }},
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
 
-{{ what }} This is about your account “{{ person.username }}” on {{ server_name }}.
+{{ what }} {% blocktranslate trimmed with name=person.username %}This is about your account “{{ name }}” on {{ server_name }}.{% endblocktranslate %}
 
-When: {{ when }}
-{% if by %}By: {{ by }}, who runs this server{% else %}From: {{ device }}, at {{ address }}{% endif %}
+{% blocktranslate trimmed %}When: {{ when }}{% endblocktranslate %}
+{% if by %}{% blocktranslate trimmed %}By: {{ by }}, who runs this server{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}From: {{ device }}, at {{ address }}{% endblocktranslate %}{% endif %}
 
-If you know about this, you don't have to do anything. If not, someone else may be in your account: tell whoever runs {{ server_name }} right away.
+{% blocktranslate trimmed %}If you know about this, you don't have to do anything. If not, someone else may be in your account: tell whoever runs {{ server_name }} right away.{% endblocktranslate %}
 
 {{ server_name }}
 {{ site }}

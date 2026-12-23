@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import LookupKey, Plugin, SourceError, Thing, Worth, fetch, read_json
 
 
@@ -8,11 +10,11 @@ class BrickEconomy(Plugin):
     """What LEGO sets sell for. Its terms allow personal use."""
 
     key, name, kinds = "brickeconomy", "BrickEconomy", ("lego",)
-    about = "What LEGO sets are worth, sealed or opened."
+    about = _("What LEGO sets are worth, sealed or opened.")
     rank = 20
     lookup_key = LookupKey(
-        "What your LEGO sets are worth. Needs a premium account there, which can ask about 100 sets a day. "
-        "Only you see the prices.",
+        _("What your LEGO sets are worth. Needs a premium account there, which can ask about 100 sets a day. "
+        "Only you see the prices."),
         "https://www.brickeconomy.com/premium", personal=True,
     )  # fmt: skip
 

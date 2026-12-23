@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.inventory.models import Item
 
@@ -40,8 +41,8 @@ class BorrowRequest(models.Model):
     """Someone asks to borrow a thing. An answer stays until they have seen it."""
 
     class Answer(models.TextChoices):
-        YES = "yes", "Yes"
-        NO = "no", "No"
+        YES = "yes", _("Yes")
+        NO = "no", _("No")
 
     item = models.ForeignKey(Item, models.CASCADE, related_name="borrow_requests")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="borrow_requests")

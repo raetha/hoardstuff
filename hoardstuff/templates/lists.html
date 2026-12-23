@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Lists · {% endblock %}
+{% block title %}{% translate "Lists" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><h1>Lists</h1>
-    <form class="row" method="post">{% csrf_token %}<input name="name" maxlength="60" required autocomplete="off" aria-label="Name of the new list" placeholder="Best of the year" style="flex:1 1 200px;width:auto"><button class="btn go">Start a list</button></form></div>
-  <p>Put anything together, from any of your collections: what to play on a rainy Sunday, or the best of the year. A list works like a tag, and you can share it without sharing the collections.</p>
-  {% if not yours %}<p>Open a thing and choose <strong>Favorite</strong> or <strong>Add to a list</strong>. After a search, you can put everything it found in a list at once.</p>{% endif %}
+  <div class="head"><h1>{% translate "Lists" %}</h1>
+    <form class="row" method="post">{% csrf_token %}<input name="name" maxlength="60" required autocomplete="off" aria-label="{% translate "Name of the new list" %}" placeholder="{% translate "Best of the year" %}" style="flex:1 1 200px;width:auto"><button class="btn go">{% translate "Start a list" %}</button></form></div>
+  <p>{% translate "Put anything together, from any of your collections: what to play on a rainy Sunday, or the best of the year. A list works like a tag, and you can share it without sharing the collections." %}</p>
+  {% if not yours %}<p>{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong> or <strong>Add to a list</strong>. After a search, you can put everything it found in a list at once.{% endblocktranslate %}</p>{% endif %}
 </div>
 {% for list in yours %}{% include "_list_bay.html" %}{% endfor %}
-{% if given %}<div class="wrap" style="padding-block:44px 24px"><h2>Shared with you</h2></div>
+{% if given %}<div class="wrap" style="padding-block:44px 24px"><h2>{% translate "Shared with you" %}</h2></div>
 {% for list in given %}{% include "_list_bay.html" %}{% endfor %}{% endif %}
 {% endblock %}

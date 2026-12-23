@@ -2,10 +2,12 @@ from django.contrib import messages
 from django.db.models import Count
 from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
+from django.utils.translation import gettext as _
 
+from hoardstuff import languages
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import CHANGES_ALL, Item
 from hoardstuff.inventory.views import _collections, _open
@@ -40,22 +42,25 @@ def export_file(request):
     back = "export_mine" if mine else "export"
     asked = {int(pk) for pk in request.GET.getlist("collection") if pk.isdecimal()}
     if not asked:
-        messages.error(request, "Choose at least one collection.")
+        messages.error(request, _("Choose at least one collection."))
         return redirect(back)
     shelves = list(_collections(request.user).filter(pk__in=asked))
     form = FORMATS.get(request.GET.get("format", ""))
     if len(shelves) != len(asked) or not form:
         raise Http404
     wanted = {name: name in request.GET for name in ("pictures", "papers", "let_go")}
-    made = Export(request.user, shelves, **wanted, mine=mine)
     what = (slugify(shelves[0].name) or "collection") if len(shelves) == 1 else "collections"
     what = f"my-things-{what}" if mine and len(shelves) == 1 else "my-things" if mine else what
     name = f"hoardstuff-{what}-{timezone.localdate():%Y-%m-%d}"
-    written = form.write(made, name) if made.document["collections"] else []
+    with translation.override(languages.OURS):  # so that every export reads the same, here and elsewhere
+        made = Export(request.user, shelves, **wanted, mine=mine)
+        written = form.write(made, name) if made.document["collections"] else []
     if not written:
         messages.error(
             request,
-            "There are no books in that." if shelves and form is FORMATS["goodreads"] else "Nothing in there is yours.",
+            _("There are no books in that.")
+            if shelves and form is FORMATS["goodreads"]
+            else _("Nothing in there is yours."),
         )
         return redirect(back)
     if made.pictures or made.papers or len(written) > 1:

@@ -96,7 +96,7 @@
       const alone = small && code && code !== last.code && /^(?!97[89])\d{12,13}$/.test(code);
       bare = alone ? bare || now : 0;
       if (alone && now - bare < WAIT_FOR_SMALL) {
-        tell(line, "If there is a small barcode beside it, keep that in the frame too.");
+        tell(line, gettext("If there is a small barcode beside it, keep that in the frame too."));
         continue;
       }
       if (code && code === last.code && now - last.seen < FORGET_AFTER) {
@@ -106,7 +106,7 @@
         last = { code, seen: now };
         waiting = true;
         navigator.vibrate?.(60);
-        tell(line, "Got it. Looking it up…");
+        tell(line, gettext("Got it. Looking it up…"));
         lookUp(code);
       }
       candidate = code ?? "";
@@ -119,7 +119,7 @@
     tell(note, "");
     opener.hidden = true;
     panel.hidden = false;
-    tell(line, "Starting the camera…");
+    tell(line, gettext("Starting the camera…"));
     try {
       const [camera] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
@@ -139,7 +139,7 @@
       light.hidden = !track.getCapabilities?.().torch;
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
-      tell(line, "Hold a barcode in the frame.");
+      tell(line, gettext("Hold a barcode in the frame."));
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
     } catch (error) {
@@ -147,8 +147,8 @@
       close();
       tell(
         note,
-        { NotAllowedError: "This site isn't allowed to use the camera. You can change that in your browser's settings for this site.", NotFoundError: "No camera was found.", NotReadableError: "Another app is using the camera. Close it and try again." }[error.name] ??
-          "The camera couldn't be started. Check your connection and try again.",
+        { NotAllowedError: gettext("This site isn't allowed to use the camera. You can change that in your browser's settings for this site."), NotFoundError: gettext("No camera was found."), NotReadableError: gettext("Another app is using the camera. Close it and try again.") }[error.name] ??
+          gettext("The camera couldn't be started. Check your connection and try again."),
       );
     }
   };
@@ -157,17 +157,17 @@
     const [file] = photo.files;
     photo.value = "";
     if (!file) return;
-    tell(note, "Reading the photo…");
+    tell(note, gettext("Reading the photo…"));
     try {
       const picture = await createImageBitmap(file);
       const { width, height } = picture;
       let code;
       // Small first, which is quick and evens out grain, then in more detail.
       for (const most of [1280, 2600]) code ||= await read(picture, 0, 0, width, height, most);
-      tell(note, code ? "" : "No barcode found in that photo. Fill the picture with the barcode and try again.");
+      tell(note, code ? "" : gettext("No barcode found in that photo. Fill the picture with the barcode and try again."));
       if (code) lookUp(code);
     } catch {
-      tell(note, "That photo couldn't be read. Try again.");
+      tell(note, gettext("That photo couldn't be read. Try again."));
     }
   };
 
@@ -186,9 +186,14 @@
     if (!("scanned" in finder.dataset)) return;
     if (stream) {
       waiting = false;
-      tell(line, `${event.detail ?? "It"} is added. Next one.`);
+      tell(
+        line,
+        event.detail
+          ? interpolate(gettext("%(title)s is added. Next one."), { title: event.detail }, true)
+          : gettext("It is added. Next one."),
+      );
     } else {
-      opener.textContent = "Scan the next one";
+      opener.textContent = gettext("Scan the next one");
       opener.focus();
       opener.scrollIntoView({ block: "center" });
     }
@@ -204,7 +209,7 @@
 
   const show = () => {
     opener.hidden = false;
-    if (!live) opener.textContent = "Scan with a photo";
+    if (!live) opener.textContent = gettext("Scan with a photo");
   };
   if (touch) {
     show();

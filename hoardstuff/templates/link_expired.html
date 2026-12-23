@@ -1,3 +1,3 @@
 {% extends "_door.html" %}
-{% block title %}Link no longer works · {% endblock %}
-{% block door %}<h1>This link no longer works</h1><p>It was used already, or it is too old. {% if can_recover %}<a href="{% url 'forgot' %}">Get a new one</a>, or ask whoever runs this server.{% else %}Ask whoever runs this server for a new one.{% endif %}</p><a class="btn" href="{% url 'login' %}">Sign in</a>{% endblock %}
+{% block title %}{% translate "Link no longer works" %} · {% endblock %}
+{% block door %}<h1>{% translate "This link no longer works" %}</h1><p>{% translate "It was used already, or it is too old." %} {% if can_recover %}{% url 'forgot' as forgot_url %}{% blocktranslate trimmed %}<a href="{{ forgot_url }}">Get a new one</a>, or ask whoever runs this server.{% endblocktranslate %}{% else %}{% translate "Ask whoever runs this server for a new one." %}{% endif %}</p><a class="btn" href="{% url 'login' %}">{% translate "Sign in" %}</a>{% endblock %}

@@ -1,7 +1,9 @@
 // Small helpers for pages that also work without them.
 
-// What the scripts say. The page loads the translation, if there is one, before this file.
+// What the scripts say, in English. The page loads a translation, if there is one, before this file.
 window.gettext ??= (words) => words;
+window.ngettext ??= (one, several, count) => (count === 1 ? one : several);
+window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, name) => String(values[name]));
 {
   const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -45,9 +47,9 @@ window.gettext ??= (words) => words;
       // The clipboard is only there on https and localhost; the text is selected either way.
       try {
         await navigator.clipboard.writeText(field.value);
-        button.textContent = "Copied";
+        button.textContent = gettext("Copied");
       } catch {
-        button.textContent = "Press Ctrl+C";
+        button.textContent = gettext("Press Ctrl+C");
       }
     });
   }
@@ -113,8 +115,8 @@ window.gettext ??= (words) => words;
       } catch (error) {
         button.disabled = false;
         problem.textContent =
-          { NotAllowedError: "No passkey was used. Try again when you're ready.", InvalidStateError: "This device already has a passkey for your account." }[error.name] ??
-          "The passkey didn't work. Check your connection and try again.";
+          { NotAllowedError: gettext("No passkey was used. Try again when you're ready."), InvalidStateError: gettext("This device already has a passkey for your account.") }[error.name] ??
+          gettext("The passkey didn't work. Check your connection and try again.");
       }
     });
   }
@@ -187,7 +189,7 @@ window.gettext ??= (words) => words;
           $("#recent-area").hidden = false;
         }
       } catch {
-        say("That couldn't be added. Check your connection and try again.");
+        say(gettext("That couldn't be added. Check your connection and try again."));
       }
       input.value = "";
       history.replaceState(null, "", finder.action);
@@ -200,7 +202,7 @@ window.gettext ??= (words) => words;
       const query = input.value.trim();
       if (!query) return;
       const mine = ++turn;
-      say("Looking…");
+      say(gettext("Looking…"));
       try {
         const address = `${finder.action}?q=${encodeURIComponent(query)}`;
         const markup = await ask(address);
@@ -212,7 +214,7 @@ window.gettext ??= (words) => words;
         const certain = $("[data-certain] form[data-quick]", results);
         if (auto.checked && certain) return await add(certain);
       } catch {
-        if (mine === turn) say("The search didn't work. Check your connection and try again.");
+        if (mine === turn) say(gettext("The search didn't work. Check your connection and try again."));
       }
       if (mine === turn) finder.dispatchEvent(new Event("choose"));
     });

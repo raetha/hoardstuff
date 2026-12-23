@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal
 
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import LookupKey, Plugin, Thing, Worth, fetch, read_json
 
 GRADES = {
@@ -14,11 +16,11 @@ class Numista(Plugin):
     others, so nothing but the price is taken from it."""
 
     key, name, kinds = "numista", "Numista", ("coins",)
-    about = "What coins are worth in the grade they are in."
+    about = _("What coins are worth in the grade they are in.")
     rank = 20
     lookup_key = LookupKey(
-        "What your coins are worth, for those with their Numista number, year and grade filled in. "
-        "Free for a private collection. Only you see the prices.",
+        _("What your coins are worth, for those with their Numista number, year and grade filled in. "
+        "Free for a private collection. Only you see the prices."),
         "https://en.numista.com/api/index.php", personal=True,
     )  # fmt: skip
 

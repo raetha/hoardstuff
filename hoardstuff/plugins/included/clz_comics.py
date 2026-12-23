@@ -1,3 +1,5 @@
+from django.utils.translation import gettext_lazy as _
+
 from hoardstuff.plugins import (
     Plugin,
     Read,
@@ -25,8 +27,8 @@ class ClzComics(Plugin):
     """The columns are those its users describe: people choose which of them go in the file."""
 
     key, name, kinds = "clz-comics", "CLZ Comics", ("comics",)
-    about = "Your comics, with grades, boxes and what you paid."
-    file_help = "At CLZ Cloud or in CLZ Comics Web: the menu, then Export to CSV/TXT, with every field ticked."
+    about = _("Your comics, with grades, boxes and what you paid.")
+    file_help = _("At CLZ Cloud or in CLZ Comics Web: the menu, then Export to CSV/TXT, with every field ticked.")
 
     def recognises(self, file):
         return file.has("Series", "Issue", "Core ComicID")

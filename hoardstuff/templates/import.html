@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Bring in a list · {% endblock %}
+{% block title %}{% translate "Bring in a list" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
-  <div class="head"><h1>Bring in a list</h1></div>
-  <p>Choose a file that another app or website gave you. You see what is in it before anything is added.</p>
+  <div class="head"><h1>{% translate "Bring in a list" %}</h1></div>
+  <p>{% translate "Choose a file that another app or website gave you. You see what is in it before anything is added." %}</p>
   <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}
-    <div class="f"><label for="files">File</label><input id="files" type="file" name="files" multiple required{% if problem %} aria-describedby="problem"{% endif %}>
-      <small>Up to {{ most }} files at once, and 200 MB together.</small>
+    <div class="f"><label for="files">{% translate "File" %}</label><input id="files" type="file" name="files" multiple required{% if problem %} aria-describedby="problem"{% endif %}>
+      <small>{% blocktranslate trimmed %}Up to {{ most }} files at once, and 200 MB together.{% endblocktranslate %}</small>
       {% if problem %}<ul class="errorlist" id="problem"><li>{{ problem }}</li></ul>{% endif %}</div>
-    <button class="btn go">See what's in it</button>
+    <button class="btn go">{% translate "See what's in it" %}</button>
   </form>
-  <h2 style="margin:44px 0 6px">Where to get the file</h2>
+  <h2 style="margin:44px 0 6px">{% translate "Where to get the file" %}</h2>
   <dl class="files">{% for service in services %}<dt>{{ service.name }}</dt><dd>{{ service.about }}{% if service.file_help %}<br><span class="soft">{{ service.file_help }}</span>{% endif %}</dd>{% endfor %}
-    <dt>Anything else</dt><dd>Any spreadsheet saved as CSV, with one {{ shelf.type.noun }} on each line and headings at the top.</dd></dl>
+    <dt>{% translate "Anything else" %}</dt><dd>{% blocktranslate trimmed with noun=shelf.type.noun|said %}Any spreadsheet saved as CSV, with one {{ noun }} on each line and headings at the top.{% endblocktranslate %}</dd></dl>
 </div>
 {% endblock %}
