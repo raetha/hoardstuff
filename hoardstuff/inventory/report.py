@@ -59,6 +59,8 @@ def _about(item) -> list[str]:
         found.append(f"Signed by {item.signed_by}" if item.signed_by else "Signed")
     if item.condition:
         found.append(item.get_condition_display())
+    if item.holds:
+        found.append(f"In it: {', '.join(item.holds)}")
     return [text for text in found if text]
 
 
@@ -106,7 +108,22 @@ def things(user, shelves: dict, family: bool) -> list[Item]:
     items = [i for i in items if not i.withheld and (i.belongs_to is None or i.belongs_to.pk in theirs)]
     values.tell(user, *items)
     Places(user).tell(*items)
-    return items
+    return _in_boxes(items)
+
+
+def _in_boxes(items) -> list[Item]:
+    """What is in a box set was mostly bought with it. Without a price of its own it is named under its box, rather
+    than as one more thing that nobody put a price on."""
+    known = {item.pk: item for item in items}
+    left = []
+    for item in items:
+        item.holds = []
+    for item in sorted(items, key=lambda item: item.pk):
+        if item.box_id in known and item.worth is None and item.price is None:
+            known[item.box_id].holds.append(item.called)
+        else:
+            left.append(item)
+    return left
 
 
 def report(request):

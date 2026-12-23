@@ -15,9 +15,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
-from hoardstuff.inventory import columns, looks, private
+from hoardstuff.inventory import boxes, columns, looks, private
 from hoardstuff.inventory.finding_views import Found
-from hoardstuff.inventory.models import CollectionType, Item
+from hoardstuff.inventory.models import HERE, CollectionType, Item
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.views import PER_PAGE, _cover, _matching, _open_item, _seen_in_public, _unlisted
 
@@ -79,7 +79,9 @@ def lists(request):
             shelves[found.owner_id] = shelves_of(found.owner)
     showing = {found.pk: Showing(found, request.user, theirs=mine, owners=shelves[found.owner_id]) for found in known}
     rows: dict[int, list[int]] = {found.pk: [] for found in known}
-    own = Q(list__owner=request.user, item__collection__in=list(mine))
+    own = Q(
+        list__owner=request.user, item__collection__in=list(mine), **{f"item__{name}": v for name, v in HERE.items()}
+    )
     for number, item in (
         ListEntry.objects.filter(own).order_by("item__sort_title", "item_id").values_list("list", "item")
     ):
@@ -95,6 +97,7 @@ def lists(request):
         # Its own copy for each list, since what a thing leads to can differ between them.
         found.shown = [copy.copy(shown[pk]) for pk in rows[found.pk][:IN_INDEX] if pk in shown]
         showing[found.pk].ready(*found.shown)
+    boxes.tell(*(item for found in known for item in found.shown))
     context = {
         "yours": [found for found in known if found.owner_id == request.user.pk],
         "given": [found for found in known if found.owner_id != request.user.pk],
@@ -131,6 +134,7 @@ def _list_page(request, showing: Showing):
         only = ""
     page = Paginator(items.order_by(*SORTS[sort][1]), PER_PAGE).get_page(request.GET.get("page"))
     showing.ready(*page)
+    boxes.tell(*page)
     table = {}
     if view == "list":
         # Things of one type have their own columns. With several, there is only room for what they all have.

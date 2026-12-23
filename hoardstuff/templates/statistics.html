@@ -9,10 +9,10 @@
 {% else %}
 <div class="wall till showy">
   <dl class="tiles">
-    <div><dt>Things</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{{ copies }} copies</dd>{% endif %}</div>
+    <div><dt>Things</dt><dd><a href="{{ all }}">{{ total }}</a></dd>{% if copies != total %}<dd class="note">{{ copies }} copies</dd>{% endif %}{% if inside %}<dd class="note">{{ inside }} inside box sets</dd>{% endif %}</div>
     {% if priced %}<div><dt>Paid in 12 months</dt><dd>{{ spent }}</dd><dd class="note">{% if spent_before %}{{ spent_before }} in the 12 before{% else %}since {{ year_since|date:"F Y" }}{% endif %}</dd></div>
-    <div><dt>Paid in all</dt><dd>{{ paid }}</dd><dd class="note">{% if priced != ours %}for {{ priced }} of {{ ours }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
-    {% if valued %}<div><dt>Worth now</dt><dd>{{ worth }}</dd><dd class="note">{% if valued != ours %}for {{ valued }} of {{ ours }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
+    <div><dt>Paid in all</dt><dd>{{ paid }}</dd><dd class="note">{% if priced != priced_of %}for {{ priced }} of {{ priced_of }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
+    {% if valued %}<div><dt>Worth now</dt><dd>{{ worth }}</dd><dd class="note">{% if valued != valued_of %}for {{ valued }} of {{ valued_of }} things{% else %}for all of them{% endif %}</dd></div>{% endif %}
     {% if got %}<div><dt>Got in 12 months</dt><dd>{{ year }}</dd><dd class="note">since {{ year_since|date:"F Y" }}</dd></div>{% endif %}
   </dl>
   {% if dated %}<div class="head"><h2>What you paid</h2><div class="pick" role="group" aria-label="Show"><a href="?{% if named %}in={{ named }}{% endif %}"{% if not by_year %} aria-current="true"{% endif %}>12 months</a><a href="?{% if named %}in={{ named }}&amp;{% endif %}by=year"{% if by_year %} aria-current="true"{% endif %}>By year</a></div></div>

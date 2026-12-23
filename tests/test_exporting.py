@@ -19,8 +19,15 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item, Person
 # What an Item has that an export leaves out, and why it may. A new column has to be exported or named here.
 LEFT_OUT = {
     "collection": "the item is inside it",
+    "box": "only there for what is in a box set: see test_boxes.py",
     "cover": "the picture marked as the cover",
     "cover_color": "worked out from the cover",
+    "gone": "only for what was sold, given away or lost: see test_removing.py",
+    "gone_on": "the same",
+    "gone_to": "the same",
+    "gone_for": "the same",
+    "binned_at": "what is in the bin is never exported",
+    "binned_by": "the same",
     "retry_at": "only for asking the source again",
     "sort_title": "worked out from the title",
     "series_key": "worked out from the series",

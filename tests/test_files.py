@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+from datetime import timedelta
 
 import pytest
 from django.core.files.storage import default_storage
@@ -11,7 +12,7 @@ from PIL import Image
 from hoardstuff import siteconfig
 from hoardstuff.files import keeping, reading
 from hoardstuff.files.models import Attachment, StoredFile
-from hoardstuff.inventory import copies
+from hoardstuff.inventory import copies, removing
 from hoardstuff.inventory.models import Collection, Item
 from hoardstuff.plugins.files import BadFile
 
@@ -146,6 +147,37 @@ def test_a_copy_set_apart_keeps_the_receipt(add, book, people):
     Item.objects.filter(pk=book.pk).update(copies=2)
     apart = copies.set_apart(book, by=people["robin"])
     assert apart.attachments.get().file == book.attachments.get().file
+
+
+@pytest.mark.parametrize("how", ["bin", "sold"])
+def test_files_of_a_removed_thing(robin, add, book, shelf, people, how, django_capture_on_commit_callbacks):
+    other = Item.objects.create(collection=shelf, title="Dune")
+    add(shared="1")
+    [one], [path] = book.attachments.all(), stored()
+    if how == "bin":
+        removing.put_in_bin(book, by=people["robin"])
+    else:
+        removing.let_go(book, "sold")
+    assert robin.get(one.href).status_code == 404
+    assert "receipt.pdf" not in robin.get(reverse("item", args=[other.pk])).text  # nor to pick for another thing
+    removing.put_back(book)
+    assert robin.get(one.href).getvalue() == PDF
+
+    removing.put_in_bin(book, by=people["robin"])
+    Item.everything.filter(pk=book.pk).update(binned_at=book.binned_at - removing.KEPT - timedelta(days=1))
+    with django_capture_on_commit_callbacks(execute=True):
+        removing.empty_bin()
+    assert not StoredFile.objects.exists() and not default_storage.exists(path)
+
+
+def test_a_box_set_apart_keeps_the_files_in_it(add, book, shelf, people):
+    book.copies = 2
+    book.save()
+    inside = Item.objects.create(collection=shelf, title="Dune", box=book)
+    add(), add(inside, what="rules", file=upload("rules.pdf", PDF + b"2"))
+    apart = copies.set_apart(book, by=people["robin"])
+    assert [one.title for one in apart.attachments.all()] == ["receipt.pdf"]
+    assert [one.title for one in apart.contents.get().attachments.all()] == ["rules.pdf"]
 
 
 @pytest.mark.parametrize("name", ["page.html", "picture.svg", "receipt.pdf", "run.exe", "notes.txt"])

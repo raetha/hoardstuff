@@ -62,6 +62,30 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares the things that the words in the search box found, before other filters narrow them. Statistics leave it out, since they may count fewer things than that.
 
+## Box sets and seasons
+
+What is in a box is an item of its own that points to the box (`Item.box`), one level deep. A list of titles in the box's `data` would have been less work, but then a film in it could have no rating, cover, list or place in its series.
+
+- Whose it is, where it is, its collection and the number of copies are the box's: `Item.FOLLOWS`. Saving a box copies them to what is in it, and saving something in a box takes them from it, so every rule about access and places works without knowing about boxes. A bulk `.update()` of one of these columns has to include what is inside (`Q(pk__in=...) | Q(box__in=...)`).
+- Pages that show a shelf as it stands ask for `box=None`. Search, statistics, series and editions look at everything, since they are about what someone has rather than what stands there. Price is on the box, or on each thing in it for who knows it, and never worked out from the other.
+- All changes to what is in a box go through `inventory/boxes.py`. Removing a box and bringing it back is in `inventory/removing.py`: what is in it goes to the bin at the very same time as the box, which tells it from what was removed before.
+- Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
+
+A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
+
+## What was removed
+
+`inventory/removing.py` puts things and collections in the bin (`binned_at`), marks things as sold, given away or lost (`Item.gone`), and brings both back. A job deletes what has been in the bin for 30 days.
+
+- `Item.objects`, a collection's `items` and `Collection.objects` give only what is there now. Every page, count, search, list and share is built on those, so a removed thing can't turn up in one that forgot about it. A new query is safe by default, and one that needs the rest says so with `everything`.
+- **Two traps.** Following a key the other way, such as `Personal.item`, or filtering another table through `item__…`, does reach removed things: add the conditions in `HERE`. And whatever has to reach every row, such as deleting an account, a type or a place, needs `everything`.
+- A thing in a collection that is in the bin isn't marked itself, so that putting the collection back restores exactly what was in it. Nobody reaches it meanwhile, since pages start from the collections someone can see.
+- A thing that was sold and then removed is in the bin as sold, and is sold again when it is put back.
+- Anyone who may change a thing may put it in the bin and bring it back. Deleting it for good before its time follows `can_move`, since a manager shouldn't be able to destroy what is someone else's.
+- What was sold, for how much and to whom follows `private.knows`, like what was paid. A total only adds up what is one's own or everyone's.
+- Some copies out of a count become a thing of their own first (`copies.set_apart`), with their share of the price.
+- Syncing remembers what someone removed here as something not to add again (`Link.added`), so that it stays away after the bin is emptied.
+
 ## Which database
 
 SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already runs it. Looked at again in December 2026, open to anything, including document stores. Measured in one household with 10,000 things, on a server that held 310,000 for 3,000 people. The times are for the queries alone, in milliseconds.
@@ -193,6 +217,7 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 
 `accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.
 
+- What is in the bin, and what was sold, given away or lost, is deleted with the account, straight away. An heir only gets what is there. What others have in the bin outlives the account of the collection's owner, also when the whole collection was in the bin.
 - Only a family is asked whether things stay. Friends each look after their own things, so there they always go.
 - A collection's owner can't take other people's things along. The collection then goes to whoever can already do most in it among those who add to it or have things in it, so that nobody gets to see prices and notes who didn't have to. Splitting it into one collection for each person was the other way, and would break up a club's library because one person left.
 - The fields that its owner had added go to the new owner's type, if a thing left in it uses them.

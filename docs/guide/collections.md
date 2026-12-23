@@ -18,6 +18,8 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, or a run of Discworld books. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own.
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
+A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
+
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
 
 ## Find something
@@ -54,6 +56,10 @@ What you change stays, even when the source has something newer. **Changed here*
 
 **Move it to another collection** appears under a thing you own when there is another collection of the same type that you can add to.
 
-## Delete a collection
+## Remove a thing
 
-Under **Sharing and settings**, type the collection's name to delete it. That removes everything in it, for everyone it is shared with, and can't be undone. [Export it](export.md) first if you want to keep a copy.
+Open it, choose **Edit** and then **Remove** at the bottom. You can say that you sold it, gave it away or lost it, and change your mind later: see [Removing things](removing.md).
+
+## Remove a collection
+
+Under **Sharing and settings**, type the collection's name to remove it, with everything in it, for everyone it is shared with. It waits in [the bin](removing.md) for 30 days.

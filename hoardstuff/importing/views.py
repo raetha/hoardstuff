@@ -16,7 +16,7 @@ from hoardstuff.wishes.models import WishList
 
 from . import NoTitle, read
 from .models import Unfilled, Upload
-from .saving import Known, bring_in, whose_in
+from .saving import LET_GO, Known, bring_in, whose_in
 from .spreadsheet import targets
 
 MOST_FILES = 100  # what Django takes in one form
@@ -140,10 +140,15 @@ def check(request, pk, upload):
         return _save(request, shelf, waiting, found)
     lists, already = _lists(found), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
     owners = _owners(shelf, request.user)
-    rows = [{"record": record, "here": already.take(source, record)} for source, record in found.records]
+    past = Known(shelf, whose=already.whose, among=LET_GO)
+    rows = []
+    for source, record in found.records:
+        here = None if record.gone else already.take(source, record)
+        rows.append({"record": record, "here": here, "gone": None if here else past.take(source, record)})
     context = {
         "shelf": shelf, "found": found, "lists": lists if len(lists) > 1 else [], "rows": rows[:SHOWN],
         "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
+        "gone": sum(bool(row["gone"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames"),
@@ -184,7 +189,9 @@ def _save(request, shelf, waiting: Upload, found: Found):
         owner = _adding_for(request, shelf)
     outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
     if "look_up" in request.POST and shelf.type.lookup not in (CollectionType.Lookup.NONE, "barcode"):
-        Unfilled.objects.bulk_create([Unfilled(item=item, user=request.user) for item in outcome.added])
+        Unfilled.objects.bulk_create(
+            [Unfilled(item=item, user=request.user) for item in outcome.added if not item.gone]
+        )
     waiting.discard()
     messages.success(request, _told(shelf, outcome, "look_up" in request.POST))
     return redirect("collection", shelf.pk)
@@ -196,6 +203,8 @@ def _told(shelf, outcome, looks_up: bool) -> str:
     if outcome.known:
         text += f" {outcome.known} {pluralize(outcome.known, 'was,were')} here already"
         text += f", and {outcome.updated} of those got something that was missing." if outcome.updated else "."
+    if outcome.gone:
+        text += f" {outcome.gone} {pluralize(outcome.gone, 'was,were')} left out, as sold, given away or lost."
     if added and looks_up:
         text += " Covers and missing details are being looked up. That goes on by itself, so you can leave this page."
     return text

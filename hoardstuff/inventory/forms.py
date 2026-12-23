@@ -9,7 +9,7 @@ from hoardstuff import lookup
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details, places, private
+from . import covers, details, places, private, seasons
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 
 YEARS = {"min_value": 1, "max_value": 2999}
@@ -81,6 +81,19 @@ class ListField(forms.CharField):
 
     def to_python(self, value):
         return details.split(super().to_python(value))
+
+
+class SeasonsField(forms.CharField):
+    """The seasons of a series: "1-3, 5"."""
+
+    def prepare_value(self, value):
+        return seasons.shown(value).replace("–", "-").replace(" and ", ", ") if isinstance(value, list) else value
+
+    def to_python(self, value):
+        try:
+            return seasons.parse(super().to_python(value))
+        except seasons.BadSeasons as exc:
+            raise forms.ValidationError("Give the numbers, such as 2, or 1-3, 5.") from exc
 
 
 class PlaceField(forms.TypedChoiceField):
@@ -161,6 +174,9 @@ class ItemForm(forms.ModelForm):
         self.fields["value"].validators.append(MinValueValidator(0))
         self.fields["value"].widget.attrs["min"] = 0
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
+        if self.instance.box_id:
+            owners = ()
+            self.fields["price"].help_text = "Only if you know what this part cost. The box has a price of its own."
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
         if len(owners) > 1:
@@ -171,7 +187,9 @@ class ItemForm(forms.ModelForm):
         else:
             del self.fields["owner"]
         self.seen = seen
-        if seen.can_put(self.instance):
+        if self.instance.box_id:
+            del self.fields["copies"]
+        elif seen.can_put(self.instance):
             self._ask_where()
         for spec in self.specs:
             field = self._make(spec)
@@ -227,6 +245,8 @@ class ItemForm(forms.ModelForm):
                 )
             case "date":
                 return forms.DateField(label=label, required=False, widget=forms.DateInput(attrs={"type": "date"}))
+            case "list" if spec.get("spans"):
+                return SeasonsField(label=label, required=False, max_length=200)
             case "list":
                 return ListField(label=label, required=False, max_length=2000, help_text="Commas between them.")
             case "long":
@@ -397,7 +417,7 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
 
     def save(self, commit=True):
         saved = super().save(commit)
-        private.file_again(Collection.objects.filter(owner=saved.user, type=saved.type).select_related("type"))
+        private.file_again(Collection.everything.filter(owner=saved.user, type=saved.type).select_related("type"))
         return saved
 
 
@@ -427,5 +447,5 @@ class TypeForm(FieldRows, forms.ModelForm):
                 slug, n = f"{base}-{n}", n + 1
             self.instance.slug = slug
         saved = super().save(commit)
-        private.file_again(saved.collections.select_related("type"))
+        private.file_again(saved.collections(manager="everything").select_related("type"))
         return saved

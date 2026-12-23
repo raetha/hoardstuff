@@ -26,6 +26,7 @@ Known work for later, most useful first within each group.
 - Market prices for books, music, films, board games and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
+- Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
 
 ## For a public site

@@ -6,7 +6,7 @@ from django.utils.csp import CSP
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
-from hoardstuff.inventory.models import Collection
+from hoardstuff.inventory.models import HERE, Collection
 from hoardstuff.inventory.views import _open_item, _open_to_change
 from hoardstuff.plugins.files import BadFile
 
@@ -36,7 +36,8 @@ def _recent(user, item) -> list[Attachment]:
         return []
     shelves = list(Collection.objects.visible_to(user).order_by().values_list("pk", flat=True))
     found = {}
-    for one in mine.filter(item__collection__in=shelves).select_related("item").order_by("-pk")[: RECENT * 5]:
+    mine = mine.filter(item__collection__in=shelves, **{f"item__{name}": value for name, value in HERE.items()})
+    for one in mine.select_related("item__box").order_by("-pk")[: RECENT * 5]:
         found.setdefault(one.file_id, one)
     return list(found.values())[:RECENT]
 
