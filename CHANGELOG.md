@@ -18,7 +18,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **You and this book:** keep how far you are, when you read it, your rating and your review. Each person has their own, and nobody else sees it. Films, board games and video games have it too.
 - **Link your Hardcover account** to a collection of books: how far you are in a book, when you read it and your ratings stay the same here and there. It never adds a book you don't own unless you ask for that.
 - **Link your Trakt or Simkl account** to a collection of films: the films in it are marked as watched, with the date and your rating. Films you watched but don't have are never added. Your films go into your collection at Trakt if you want that, and nothing is changed at Simkl.
-- **See what syncs:** a collection that you sync shows the service's icon, with a mark when the service wants you to sign in again. Your other collections are left alone.
+- **See what syncs:** a collection that you sync shows the service's icon, with a mark when the service wants you to sign in again. One collection can sync with several services, and your other collections are left alone.
 - **Privacy:** no trackers, and nothing is sent to HoardStuff's makers. A page in the guide lists what is kept and what goes to which service, and the footer links to it.
 - **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder: to look things up, to read a list or to link an account.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
@@ -44,6 +44,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
 - **Ready for the internet:** example setups for Traefik (its own or the one you have), nginx, Caddy and Cloudflare Tunnel, with a script that keeps them away from the rest of your home network, and a guide to opening HoardStuff to others safely.
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
+- **Delete your account:** it takes everything that is yours along, also out of shared collections. In a family you can leave your things to someone instead, and what belongs to others always stays.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
 - **A locked-down image:** it holds Python and HoardStuff and no shell or installers, runs as an ordinary user without special rights, and with the example Compose file can write only to its data folder. Each month it is rebuilt with current security fixes, tested, and published again.

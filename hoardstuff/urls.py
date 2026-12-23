@@ -76,6 +76,7 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
+    path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
     path("account/authenticator/remove/", accounts.authenticator_remove, name="authenticator_remove"),

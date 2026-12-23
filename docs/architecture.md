@@ -87,12 +87,23 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
+## When someone leaves
+
+`accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.
+
+- Only a family is asked whether things stay. Friends each look after their own things, so there they always go.
+- A collection's owner can't take other people's things along. The collection then goes to whoever can already do most in it among those who add to it or have things in it, so that nobody gets to see prices and notes who didn't have to. Splitting it into one collection for each person was the other way, and would break up a club's library because one person left.
+- The fields that its owner had added go to the new owner's type, if a thing left in it uses them.
+- A server with other accounts always keeps someone who runs it. The last account may go, and then the server starts as if new, with its settings.
+- Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
+- Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
+
 ## Signing in
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
 - Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
-- Changing how you sign in needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Changing how you sign in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
 
@@ -143,7 +154,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Uploaded files wait in the data folder until someone has chosen, and at most a day.
 - Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
 - Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
-- An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. No service so far has collections of its own that match ours; one that has, such as Discogs with its folders, could be linked as a whole, with each folder a collection.
+- An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. What stands in a collection that syncs with nothing isn't added either, but one kept for another service may overlap. No service so far has collections of its own that match ours; one that has, such as Discogs with its folders, could be linked as a whole, with each folder a collection.
 - Only the person who linked an account learns that a collection syncs: `accounts.signs` puts the icons on a page for whoever is looking, and a public page never asks it.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
