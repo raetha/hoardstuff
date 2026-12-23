@@ -19,6 +19,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Link your Hardcover account** to a collection of books: how far you are in a book, when you read it and your ratings stay the same here and there. It never adds a book you don't own unless you ask for that.
 - **Link your Trakt or Simkl account** to a collection of films: the films in it are marked as watched, with the date and your rating. Films you watched but don't have are never added. Your films go into your collection at Trakt if you want that, and nothing is changed at Simkl.
 - **See what syncs:** a collection that you sync shows the service's icon, with a mark when the service wants you to sign in again. Your other collections are left alone.
+- **Privacy:** no trackers, and nothing is sent to HoardStuff's makers. A page in the guide lists what is kept and what goes to which service, and the footer links to it.
 - **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder: to look things up, to read a list or to link an account.
 - **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
 - **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.

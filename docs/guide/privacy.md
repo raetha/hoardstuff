@@ -1,0 +1,82 @@
+# Privacy
+
+Last changed on 23 December 2026.
+
+HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
+
+Whoever runs the server you use decides who gets in and how long things are kept. In this page that is *your server's owner*. In many homes that is you. Ask them first about anything concerning your data, since only they can reach it.
+
+This page says what the software itself keeps and sends. It is about HoardStuff as published at [github.com/raetha/hoardstuff](https://github.com/raetha/hoardstuff) and about this website. A server's owner can add plugins or change the software, and is responsible for what those do.
+
+## What your server keeps
+
+| What | Why | How long |
+| --- | --- | --- |
+| Your username, the name others see, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
+| An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
+| The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
+| Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
+| Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
+| Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
+| Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
+| Answers from lookup sources | To not ask twice | A day |
+
+The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs and backups are kept is up to them.
+
+Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. None of them are for following you.
+
+## Who sees it
+
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Anyone with a public link** you make sees titles, makers, covers and the type's details, until you stop the link.
+- **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
+
+## What your server sends
+
+Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
+
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+
+Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+
+**Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
+
+**Accounts you link** are next. Nothing happens there until you link one yourself.
+
+## Accounts you link
+
+You approve HoardStuff at the service itself, and it never sees your password there. You choose which of your collections sync with it. While at least one does, your server asks the service for changes about every hour. While none does, it asks nothing.
+
+| Service | Read from there | Sent there |
+| --- | --- | --- |
+| **Trakt** | Your username, the films in your collection, what you watched and when, and your ratings | If you leave that on for a collection, the films in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the date you got them and the kind of disc |
+| **Simkl** | Your name, your film lists, what you watched and when, and your ratings | Nothing |
+| **Hardcover** | Your username and your books with status, dates, progress, ratings, reviews and notes | If you leave that on for a collection, the books in it that you have said something about: ISBN, status, dates, progress and rating |
+
+The service gives your whole list, whichever collections sync, and never hears about the collections that don't.
+
+**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt or Hardcover you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
+
+**To stop** for one collection, open it and choose **Sync**, then **Stop syncing**. To stop altogether, open **Your account → Linked accounts** and choose **Unlink**. The way in, your username there and any remembered lists are deleted straight away. Your dates, ratings and other changes to your own things stay, with the numbers those things have at the service, and what was sent there stays there. You can also take away HoardStuff's access in your account at the service, and remove things there.
+
+What these services do with your data is in their own privacy policies.
+
+HoardStuff uses Trakt but is not endorsed or certified by Trakt.
+
+## See, take or delete your data
+
+- **See and take it:** it is all on your own pages, and [Export](export.md) gives you your collections as files.
+- **Correct it:** change your things and your account at any time.
+- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. There is no button yet that deletes a whole account, so ask your server's owner. They can block the account at once, and have to take it out of the database by hand. Copies can stay in their backups for as long as they keep those.
+
+HoardStuff's makers can't do any of this for you, because they have none of it.
+
+## This website
+
+This website and its demo set no cookies and count no visitors. Nothing you type in the demo leaves your browser. The site is hosted by GitHub Pages, and [GitHub logs visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) for security. What you write in an issue on GitHub is public.
+
+## Changes and questions
+
+When HoardStuff starts to keep or send something else, this page changes with it. [Its history](https://github.com/raetha/hoardstuff/commits/dev/docs/guide/privacy.md) shows every change.
+
+For questions about HoardStuff itself, [open an issue on GitHub](https://github.com/raetha/hoardstuff/issues). Issues are public, so leave personal details out.

@@ -33,4 +33,6 @@ Trakt and Simkl know everything you ever watched, also what you don't have. A fi
 
 In a shared collection, each person links their own account. Nobody else can use it or see that you did, and a public page doesn't show the icon either.
 
-**Your account → Linked accounts** lists every account and the collections it is for. **Unlink** there stops all of them and forgets the way in. Everything stays as it is on both sides.
+**Your account → Linked accounts** lists every account and the collections it is for. **Unlink** there stops all of them and forgets the way in. Everything stays as it is on both sides. [Privacy](privacy.md#accounts-you-link) lists exactly what is read, sent and kept.
+
+HoardStuff uses Trakt but is not endorsed or certified by Trakt.
