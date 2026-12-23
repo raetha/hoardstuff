@@ -4,6 +4,8 @@ import csv
 import html
 import io
 import re
+import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -32,9 +34,41 @@ class File:
     def __init__(self, content: bytes):
         self.content = content
 
+    @property
+    def is_zip(self) -> bool:
+        return self.content.startswith(b"PK\x03\x04")
+
+    @cached_property
+    def names(self) -> list[str]:
+        """The files in a zip file, and nothing for any other."""
+        return self._zip.namelist() if self.is_zip else []
+
+    def inside(self, name: str, most: int = 10 * 1024 * 1024) -> bytes:
+        """One file in a zip file, or b"" when it isn't there. Nothing is written to disk, and *most* bytes are
+        unpacked however small the zip file is."""
+        try:
+            with self._zip.open(name) as member:
+                content = member.read(most + 1)
+        except KeyError:
+            return b""
+        except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, OSError) as exc:
+            raise BadFile("This file is damaged, or locked with a password.") from exc
+        if len(content) > most:
+            raise BadFile("There is a file in this one that is far too big.")
+        return content
+
+    @cached_property
+    def _zip(self) -> zipfile.ZipFile:
+        try:
+            return zipfile.ZipFile(io.BytesIO(self.content))
+        except (zipfile.BadZipFile, ValueError, OSError) as exc:
+            raise BadFile("This file is damaged.") from exc
+
     @cached_property
     def root(self) -> str:
         """The name of the outermost element, or nothing when this isn't XML."""
+        if self.is_zip:
+            return ""
         start = self.content.lstrip(b"\xef\xbb\xbf \t\r\n")[:4]
         if not start.startswith(b"<") and start not in (b"\xff\xfe<\0", b"\xfe\xff\0<"):
             return ""
@@ -50,7 +84,7 @@ class File:
 
     def has(self, *headings: str) -> bool:
         """Whether this is a table with all of these headings."""
-        return not self.root and set(headings) <= set(self.table.headings)
+        return not self.is_zip and not self.root and set(headings) <= set(self.table.headings)
 
     def elements(self, tag: str):
         """Each *tag* right below the outermost element, or that one itself. An element is emptied once the
