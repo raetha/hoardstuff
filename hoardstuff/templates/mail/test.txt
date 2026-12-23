@@ -1,0 +1,4 @@
+{% autoescape off %}{{ server_name }} can send email
+
+This is the test you asked for. {{ server_name }} at {{ site }} can send email now.
+{% endautoescape %}

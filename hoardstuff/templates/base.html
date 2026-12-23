@@ -26,6 +26,7 @@
   <nav aria-label="Main">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>Shelves</a>
     <a href="{% url 'lists' %}"{% if here == 'lists' or here == 'list' or here == 'list_settings' %} aria-current="page"{% endif %}>Lists</a>
+    <a href="{% url 'wishes' %}"{% if here == 'wishes' or here == 'wish_list' or here == 'wish_list_settings' or here == 'wish_add' or here == 'wish_edit' or here == 'wish_new' or here == 'wish_start' %} aria-current="page"{% endif %}>Wishes</a>
     <a href="{% url 'loans' %}"{% if here == 'loans' or here == 'loans_past' or here == 'loan' %} aria-current="page"{% endif %}>Loans</a>
     <a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>Statistics</a>
     <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>Places</a>
@@ -35,7 +36,7 @@
       <div>
         <a href="{% url 'account' %}"{% if here == 'account' %} aria-current="page"{% endif %}>Your account</a>
         <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>Types</a>
-        {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'look' or here == 'https' %} aria-current="page"{% endif %}>Server settings</a>{% endif %}
+        {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'look' or here == 'https' or here == 'mail' %} aria-current="page"{% endif %}>Server settings</a>{% endif %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>

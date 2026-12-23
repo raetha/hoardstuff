@@ -18,7 +18,8 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Let whoever runs the server delete someone else's account. People can delete their own; others can only be blocked.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
-- A wish list, kept apart from what you own. Importing leaves wanted things out until then.
+- Wish lists in exports.
+- Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - What a collection was worth over time. Only the last value and market price are kept.
@@ -30,7 +31,7 @@ Known work for later, most useful first within each group.
 ## For a public site
 
 - Authenticator keys encrypted with a key kept apart from the database.
-- Email: confirming addresses and resetting passwords.
+- Email: signing in to the mail server with OAuth, which Microsoft is moving to, and trying again when the mail server is away. Emails about loans, requests to borrow and invitations to a group (`addresses` and `mail.later` are ready for them).
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.

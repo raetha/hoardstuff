@@ -15,9 +15,11 @@ from hoardstuff.inventory import report
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
+from hoardstuff.mail import views as mail
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
+from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
     path("", inventory.home, name="home"),
@@ -88,6 +90,24 @@ urlpatterns = [
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
+    path("wishes/", wishes.index, name="wishes"),
+    path("wishes/new/", wishes.start, name="wish_start"),
+    path("wishes/<int:pk>/", wishes.one, name="wish_list"),
+    path("wishes/<int:pk>/settings/", wishes.settings, name="wish_list_settings"),
+    path("wishes/<int:pk>/sharing/", wishes.sharing, name="wish_list_sharing"),
+    path("wishes/<int:pk>/public/", wishes.public_link, name="wish_list_public"),
+    path("wishes/<int:pk>/delete/", wishes.delete, name="wish_list_delete"),
+    path("wishes/<int:pk>/add/", wishes.add, name="wish_add"),
+    path("wishes/<int:pk>/add/form/", wishes.edit, name="wish_new"),
+    path("wishes/<int:pk>/things/<int:wish>/", wishes.edit, name="wish_edit"),
+    path("wishes/<int:pk>/things/<int:wish>/got/", wishes.got, name="wish_got"),
+    path("wishes/<int:pk>/things/<int:wish>/delete/", wishes.wish_delete, name="wish_delete"),
+    path("wishes/<int:pk>/things/<int:wish>/links/", wishes.links, name="wish_links"),
+    path("wishes/<int:pk>/things/<int:wish>/gift/", wishes.gift, name="wish_gift"),
+    path("wishes/<int:pk>/things/<int:wish>/cover/<str:name>", wishes.cover, name="wish_cover"),
+    path("shared/wishes/<str:token>/", wishes.public, name="public_wishes"),
+    path("shared/wishes/<str:token>/<int:wish>/gift/", wishes.public_gift, name="public_gift"),
+    path("shared/wishes/<str:token>/<int:wish>/cover/<str:name>", wishes.public_cover, name="public_wish_cover"),
     path("shared/list/<str:token>/", lists.public_list, name="public_list"),
     path("shared/list/<str:token>/<int:item>/", lists.public_list_item, name="public_list_item"),
     path("shared/list/<str:token>/<int:item>/cover/<str:name>", lists.public_list_cover, name="public_list_cover"),
@@ -109,8 +129,11 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
+    path("settings/email/", mail.edit, name="mail"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
+    path("account/email/", accounts.account_email, name="account_email"),
+    path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
@@ -122,6 +145,7 @@ urlpatterns = [
     path("account/devices/<int:pk>/end/", accounts.device_end, name="device_end"),
     path("account/recovery-codes/", accounts.recovery_codes, name="recovery_codes"),
     path("login/", accounts.SignIn.as_view(), name="login"),
+    path("login/forgot/", accounts.forgot, name="forgot"),
     path("login/check/", accounts.login_check, name="login_check"),
     path("login/passkey/", accounts.passkey_use, name="passkey_use"),
     path("login/passkey/options/", accounts.passkey_options, name="passkey_options"),

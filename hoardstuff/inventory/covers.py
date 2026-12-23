@@ -63,7 +63,7 @@ def download(url: str) -> bytes:
     raise BadPicture("too many redirects")
 
 
-def _spine_color(picture: Image.Image) -> str:
+def spine_color(picture: Image.Image) -> str:
     """The most telling colour: common, but favouring a strong one over grey."""
     small = picture.resize((48, 48)).quantize(8)
     palette = small.getpalette()
@@ -103,8 +103,9 @@ def remove(name: str) -> None:
         default_storage.delete(path(name, suffix))
 
 
-def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: str = ""):
-    """Keeps a picture with a saved item, in every size. Only pixels are kept, so not where a photo was taken."""
+def keep(picture: Image.Image) -> tuple[str, Image.Image]:
+    """Stores a picture in every size, and gives its name and the largest one. Only pixels are kept, so not where
+    a photo was taken."""
     name = f"{uuid.uuid4().hex}.jpg"
     largest = picture
     for suffix, size in SIZES.items():
@@ -114,8 +115,14 @@ def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: s
         out = io.BytesIO()
         copy.save(out, "JPEG", quality=86, progressive=True)
         default_storage.save(path(name, suffix), ContentFile(out.getvalue()))
+    return name, largest
+
+
+def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: str = ""):
+    """Keeps a picture with a saved item."""
+    name, largest = keep(picture)
     return item.pictures.create(
-        name=name, color=_spine_color(picture), width=largest.width, height=largest.height,
+        name=name, color=spine_color(picture), width=largest.width, height=largest.height,
         added_by=by, source_url=source_url[:500], caption=caption,
     )  # fmt: skip
 
