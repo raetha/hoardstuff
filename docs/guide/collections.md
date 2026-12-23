@@ -22,9 +22,9 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 
 ## Find something
 
-The box at the top of every page searches all the collections you can see. Type part of a title or a name, a year, a place, something from your notes, or a barcode. It is the quick way to answer “do we already have this?” in a shop.
+[Finding things and statistics](finding.md) has more on this. The box at the top of every page searches all the collections you can see. Type part of a title or a name, a year, a place, something from your notes, or a barcode. It is the quick way to answer “do we already have this?” in a shop.
 
-Inside a collection you can search just that one, narrow it by format, by place or by whose things they are, and sort it by title, maker, year or newest.
+Inside a collection you can search just that one, narrow it by format, by place or by whose things they are, and sort it by title, maker, year or newest. **More filters** opens the full search for just that collection.
 
 ## Change a thing
 

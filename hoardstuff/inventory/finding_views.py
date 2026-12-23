@@ -1,0 +1,113 @@
+"""Search, and statistics. Both look across every collection someone can see."""
+
+from urllib.parse import urlencode
+
+from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import render
+from django.urls import reverse
+
+from hoardstuff import siteconfig
+
+from . import collecting, facets, identifiers, statistics
+from .models import Item
+from .places import Places
+from .views import PER_PAGE, _collections, _matching
+
+FEW = 6  # choices to show of each facet before "more"
+MOST = 200
+SORTS = {
+    "title": ("Title", lambda i: ()),
+    "maker": ("Made by", lambda i: (not i.maker, i.maker.casefold(), i.year or 0)),
+    "old": ("Oldest", lambda i: (i.year is None, i.year or 0)),
+    "young": ("Most recent", lambda i: -(i.year or -9999)),
+    "new": ("Newest here", lambda i: -i.added_at.timestamp()),
+    "got": ("Last bought", lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
+    "price": ("Most paid", lambda i: -(i.price if i.price is not None else -1)),
+}
+
+
+def _shelves(user, named=()) -> dict:
+    """The collections to look in, by number: not those of a type someone turned off, unless they name one."""
+    off = collecting.turned_off(user)
+    return {s.pk: s for s in _collections(user) if s.type_id not in off or str(s.pk) in named}
+
+
+def in_order(items, sort: str) -> list:
+    return sorted(items, key=lambda i: (SORTS[sort][1](i), i.sort_title, i.pk))
+
+
+def search(request):
+    query = request.GET.get("q", "").strip()
+    mine = _shelves(request.user, request.GET.getlist("in"))
+    places = Places(request.user)
+    items = Item.objects.filter(collection__in=mine)
+    if identifier := identifiers.parse(query):
+        items = items.filter(identifier=identifier)
+    else:
+        items = _matching(items, query, places)
+    ways, ranges = facets.facets_of(mine.values(), places), facets.ranges_of(mine.values())
+    found = facets.Narrowed(facets.things(items, mine), ways, ranges, request.GET)
+    choices = found.choices()
+    sort = request.GET.get("sort", "title")
+    sort = sort if sort in SORTS else "title"
+    page = Paginator(in_order(found.items, sort), PER_PAGE).get_page(request.GET.get("page"))
+    whole = Item.objects.in_bulk([item.pk for item in page])
+    page.object_list = [whole[item.pk] for item in page]
+    for item in page.object_list:
+        item.collection = mine[item.collection_id]
+    # What the form keeps while its own boxes are changed.
+    own = {"q", "sort", "page", *(f"{end}.{r.key}" for r in ranges for end in ("from", "to"))}
+    context = {
+        "query": query, "page": page, "chips": found.chips(choices), "kept": found.address().removeprefix("?"),
+        "facets": [
+            {"facet": facet, "first": options[:FEW], "rest": options[FEW:MOST], "open": any(o.on for o in options)}
+            for facet, options in choices
+        ],
+        "ranges": [
+            {"range": r, "from": request.GET.get(f"from.{r.key}", ""), "to": request.GET.get(f"to.{r.key}", "")}
+            for r in ranges
+            if r.key in found.between or any(r.read(item) is not None for item in found.items)
+        ],
+        "between": bool(found.between),
+        "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
+        "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
+    }  # fmt: skip
+    return render(request, "search.html", context)
+
+
+def linked(item) -> dict:
+    """The details of a thing that others can share, each with a link to everything that has it."""
+    page = reverse("search")
+    found = {}
+    for facet in facets.facets_of([item.collection]):
+        if facet.key == "maker" or facet.key.startswith("data."):
+            found[facet.key] = [
+                {"name": name, "href": f"{page}?{urlencode({facet.key: key})}"} for key, name in facet.read(item)
+            ]
+    return found
+
+
+def statistics_page(request):
+    named = request.GET.get("in", "")
+    everything = _shelves(request.user, [named])
+    if named.isdecimal() and int(named) in everything:
+        shelves = {int(named): everything[int(named)]}
+    elif named in ("", "all"):
+        shelves = everything
+    else:
+        raise Http404
+    items = facets.things(Item.objects.filter(collection__in=shelves), shelves)
+    others = not named.isdecimal() and any(item.belongs_to not in (None, request.user) for item in items)
+    scope = [("in", named)] if named.isdecimal() else []
+    if not named:
+        items = [item for item in items if item.belongs_to in (None, request.user)]
+        if others:
+            scope = [("whose", str(request.user.pk)), ("whose", facets.EVERYONE)]
+    context = statistics.gather(
+        items, shelves.values(), viewer=request.user, scope=scope, places=Places(request.user),
+        currency=siteconfig.get("currency"), by_year=request.GET.get("by") == "year",
+    )  # fmt: skip
+    context |= {"named": named, "shelves": list(everything.values()), "others": others or named == "all"}
+    context["shelf"] = shelves[int(named)] if named.isdecimal() else None
+    return render(request, "statistics.html", context)

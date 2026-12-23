@@ -7,6 +7,7 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 **[Look around the demo](https://raetha.github.io/hoardstuff/demo/)**, with sample collections and nothing to install.
 
 - **Scan it in.** Point your phone at a barcode, or type a title, author or publisher, and the details and the cover are filled in.
+- **Find it, and count it.** Narrow everything you own by author, genre, shop or any other detail, and see what you spend and collect in numbers.
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
 - **Yours, ours or public.** Share with a family, friends or one person. Everyone looks after their own things, and a public link lets others look.
@@ -41,7 +42,7 @@ Once there are published images, copy [examples/docker-compose.yml.example](exam
 
 **[Read the guide](https://raetha.github.io/hoardstuff/guide/)**, or its pages here:
 
-- Using it: [collections](docs/guide/collections.md), [adding things](docs/guide/adding.md), [types and fields](docs/guide/types.md), [sharing](docs/guide/sharing.md), [signing in](docs/guide/signing-in.md)
+- Using it: [collections](docs/guide/collections.md), [finding things and statistics](docs/guide/finding.md), [adding things](docs/guide/adding.md), [types and fields](docs/guide/types.md), [sharing](docs/guide/sharing.md), [signing in](docs/guide/signing-in.md)
 - Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [https and proxies](docs/guide/https.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
