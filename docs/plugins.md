@@ -1,0 +1,95 @@
+# Writing a plugin
+
+A plugin connects HoardStuff to one other service. It can read a file that people take out of there, keep someone's account there in step, or both. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
+
+This is new, and can still change until the first release. HoardStuff has no screen that uses plugins yet: importing files comes first, then linking accounts.
+
+## Adding one to your server
+
+Put the plugin in a folder, mount that as `/plugins`, and restart:
+
+```yaml
+    volumes:
+      - ./data:/data
+      - ./plugins:/plugins:ro
+```
+
+`HOARDSTUFF_PLUGINS_DIR` names another folder. A plugin is a `.py` file, or a folder with an `__init__.py`. Names that start with `_` are skipped. If one can't be loaded, the container's log says why.
+
+**A plugin can do anything HoardStuff can,** including reading everyone's collections. Only add ones you trust.
+
+## Reading a file
+
+```python
+from hoardstuff.plugins import Plugin, Record, amount, day, filled, identifier, read_rows, whole
+
+
+class Shelfie(Plugin):
+    key = "shelfie"  # names it in the database, so never change it
+    name = "Shelfie"
+    about = "Your books, and what you paid."
+    kinds = ("books",)  # any of books, screen, music, boardgames
+    file_help = "In Shelfie: Settings, then Export."
+
+    def recognises(self, file):
+        # Pick headings that no other service has together.
+        return file.has("Shelfie ID", "Book")
+
+    def read_file(self, file):
+        return read_rows(self.key, file, record_of)
+
+
+def record_of(row, line):
+    return Record(
+        title=row["Book"],
+        line=line,
+        maker=row.get("Writer", ""),
+        identifier=identifier(row.get("ISBN", "")) or "",
+        data=filled(pages=whole(row.get("Pages", ""))),
+        acquired_on=day(row.get("Bought", "")),
+        price=amount(row.get("Paid", "")),
+        source_id=row["Shelfie ID"],
+    )
+```
+
+- `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
+- `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
+- `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it.
+- Raise `BadFile` with a message for the person when a file can't be used.
+
+## Keeping an account in step
+
+```python
+from hoardstuff.plugins import Plugin, ask
+
+
+class Shelfie(Plugin):
+    ...
+    account_help = "In Shelfie, under Developers, make a key."
+    account_link = "https://shelfie.example/developers"
+
+    def check(self, account):
+        return self._ask(account, "me")["name"]
+
+    def pull(self, account):
+        for book in self._ask(account, "books"):
+            yield record_of_book(book)
+
+    def push(self, account, record):
+        ...
+        return record.source_id
+
+    def _ask(self, account, what):
+        return ask(self.name, f"https://api.shelfie.example/{what}", headers={"Authorization": account.secret})
+```
+
+- `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
+- `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
+- `account.state` is a dictionary to remember things in between runs.
+- Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
+
+[`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.
+
+## Versions
+
+`API` in `hoardstuff.plugins` goes up when existing plugins would stop working. Set `api = 1` in your class to say what yours was written for: a server with another version leaves it out and says so in its log.

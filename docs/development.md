@@ -9,6 +9,8 @@
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
+| `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
+| `hoardstuff/importing/` | Reading an uploaded list, by plugin or as a plain spreadsheet |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
 | `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test |
