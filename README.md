@@ -55,4 +55,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). HoardStuff's source is available under t
 - Don't sell it, or a paid service that does the same job.
 - Each version becomes available under Apache 2.0 two years after it comes out.
 
-The licence itself is what counts, not this summary. Its typeface, Sofia Sans, is under the [SIL Open Font License](hoardstuff/static/fonts/OFL.txt).
+The licence itself is what counts, not this summary. Its typeface, Sofia Sans, is under the [SIL Open Font License](hoardstuff/static/fonts/OFL.txt). The icons of services come from [Simple Icons](https://simpleicons.org) and stay the trademarks of those services.
