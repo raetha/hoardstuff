@@ -21,6 +21,7 @@ The address of a search holds all of it, so you can bookmark one. **Put all of t
 **Statistics**, at the top of every page, shows your collections in numbers:
 
 - **What you paid**, by month or by year. This needs the price and the date you got something, which you fill in under **Edit**.
+- **What it's worth now**, and what is [worth the most](values.md)
 - **Where you buy**, with how many things came from each shop and what you spent there
 - **What you got each year**, and where it is kept
 - **For each type**, what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from

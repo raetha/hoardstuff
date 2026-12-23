@@ -198,6 +198,8 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
     family = family_of(viewer)
     ours = [item for item in items if not item.withheld and (item.belongs_to is None or item.belongs_to.pk in family)]
     priced = [item for item in ours if item.price is not None]
+    valued = [item for item in ours if item.worth is not None]
+    dearest = sorted(valued, key=lambda item: (-item.worth, item.sort_title, item.pk))[:ROWS]
     if len(ours) < len(items):
         whose = [("whose", facets.EVERYONE), *(("whose", pk) for pk in sorted(family))]
         page_ours = Page(scope=[*scope, *whose], currency=currency)
@@ -224,6 +226,9 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
         "year": len(year), "year_since": _month(page.today, 11),
         "spent": page.money(spent), "spent_before": page.money(spent_before) if spent_before else "",
         "paid": page.money(page.spent(priced)), "priced": len(priced), "ours": len(ours),
+        "worth": page.money(sum((item.worth for item in valued), Decimal(0))), "valued": len(valued),
+        "dearest": [{"item": item, "says": page.money(item.worth)} for item in dearest],
+        "dearest_all": page_ours.href(("from.worth", 0), ("sort", "worth")),
         "chart": page.columns(periods, page.spent, page.money), "by_year": by_year,
         "dated": any(item.acquired_on for item in priced),
         "overall": [chart for chart in overall if chart], "got": got,

@@ -25,6 +25,7 @@ SORTS = {
     "new": ("Newest here", lambda i: -i.added_at.timestamp()),
     "got": ("Last bought", lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
     "price": ("Most paid", lambda i: -(i.price if i.price is not None else -1)),
+    "worth": ("Worth the most", lambda i: -(i.worth if i.worth is not None else -1)),
 }
 
 

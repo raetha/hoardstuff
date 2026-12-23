@@ -9,6 +9,8 @@
 | Video games | Wikidata: facts, no box art | [IGDB](https://dev.twitch.tv/console/apps): box art, series, summary; free for personal use, see [below](#video-games) |
 | Any barcode | UPCitemdb, 100 lookups a day | |
 
+What things are worth comes from other places: see [market prices](values.md#market-prices).
+
 Film and game databases don't know barcodes, so those are looked up as a product first, and you pick the right one from the titles found.
 
 ## Add a key
