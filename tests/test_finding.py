@@ -169,6 +169,37 @@ def test_what_friends_paid_isnt_counted(ask, people, shelf, book):
     assert "Rare Books" not in page.text and "$99" not in page.text
 
 
+def test_the_choices_on_the_statistics_page_stay_put(ask, people, shelf, book, family):
+    """Whichever is picked, the heading and the choices are the same, and only the mark moves."""
+
+    def look(query, person):
+        text = ask(query, person, "statistics").text
+        choices = re.search(r'<nav class="scopes".*?</nav>', text)[0]
+        return re.search(r"<h1>.*?</h1>", text)[0], re.findall(r">([^<]+)</a>", choices), choices.count("aria-current")
+
+    mine = Collection.objects.create(owner=people["sam"], name="Sam's", type=shelf.type)
+    Item.objects.create(collection=mine, title="Dune")
+    for name, others in (("alone", False), ("shared", True), ("everyone's", False), ("Robin's in it", True)):
+        if name == "shared":
+            shelf.memberships.create(user=people["sam"], role="viewer")
+        elif name == "everyone's":
+            Collection.objects.filter(pk=shelf.pk).update(joint=True)
+        elif name == "Robin's in it":
+            Item.objects.filter(pk=book.pk).update(owner=people["robin"])
+        first = look("", "sam")
+        assert first[0] == "<h1>Statistics</h1>" and first[2] == 1, name
+        assert ("All you can see" in first[1]) == others and ("Everything" in first[1]) != others, name
+        # With one collection there is nothing to pick.
+        picks = [] if name == "alone" else [f"in={mine.pk}", f"in={shelf.pk}"] + ["in=all"] * others
+        for query in picks:
+            assert look(query, "sam") == first, (name, query)
+
+
+def test_another_choice_keeps_the_chart_by_year(ask, shelf, book, games):
+    assert f'href="?in={games.pk}&amp;by=year"' in ask("by=year", page="statistics").text
+    assert f'href="?in={games.pk}"' in ask("", page="statistics").text
+
+
 def test_statistics_need_access(ask, shelf, book):
     assert ask(f"in={shelf.pk}", "sam", "statistics").status_code == 404
     assert ask("in=nonsense", "sam", "statistics").status_code == 404

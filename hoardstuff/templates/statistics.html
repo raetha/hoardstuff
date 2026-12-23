@@ -2,8 +2,8 @@
 {% block title %}Statistics · {% endblock %}
 {% block main %}
 <div class="wall top figures showy">
-  <h1>{% if shelf %}{{ shelf.name }} in numbers{% else %}Statistics{% endif %}</h1>
-  <nav class="scopes" aria-label="What to count"><a href="?"{% if not named %} aria-current="true"{% endif %}>{% if others %}What's yours{% else %}Everything{% endif %}</a>{% if others %}<a href="?in=all"{% if named == "all" %} aria-current="true"{% endif %}>All you can see</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
+  <h1>Statistics</h1>
+  <nav class="scopes" aria-label="What to count"><a href="?{% if by_year %}by=year{% endif %}"{% if not named %} aria-current="true"{% endif %}>{% if others %}What's yours{% else %}Everything{% endif %}</a>{% if others %}<a href="?in=all{% if by_year %}&amp;by=year{% endif %}"{% if named == "all" %} aria-current="true"{% endif %}>All you can see</a>{% endif %}{% if shelves|length > 1 %}{% for s in shelves %}<a href="?in={{ s.pk }}{% if by_year %}&amp;by=year{% endif %}"{% if s == shelf %} aria-current="true"{% endif %}>{{ s.name }}</a>{% endfor %}{% endif %}</nav>
 </div>
 {% if not total %}<div class="wrap"><h2>Nothing to count yet</h2><p>{% if others and not named %}Nothing here is yours. <a href="?in=all">Count all you can see</a>.{% else %}Add a few things, and this page fills itself.{% endif %}</p></div>
 {% else %}

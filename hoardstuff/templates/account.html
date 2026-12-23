@@ -10,6 +10,7 @@
   <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
   <p><a href="{% url 'linked' %}">Linked accounts</a>, to keep your collections in step with other services.</p>
   <p><a href="{% url 'export' %}">Export your collections</a> to a file, to keep or to use elsewhere.</p>
+  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, lookup keys, colours, logo and HTTPS.</p>{% endif %}
   <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
     <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
     <h3>Authenticator app</h3>

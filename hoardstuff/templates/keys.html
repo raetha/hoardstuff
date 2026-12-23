@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>Lookup keys</h1></div>
-  <p>Some places that know about films, games and books ask for a key. Your own key is used first, then your family's, then this server's.{% if user.is_staff %} The server's keys are in <a href="{% url 'settings' %}">Settings</a>.{% endif %}</p>
+  <p>Some places that know about films, games and books ask for a key. Your own key is used first, then your family's, then this server's.{% if user.is_staff %} The server's keys are in <a href="{% url 'settings' %}">Server settings</a>.{% endif %}</p>
   {% for block in blocks %}<fieldset style="margin-top:28px"><legend>{% if block.mine %}Yours{% else %}{{ block.holder }}{% endif %}</legend>
     <p>{% if block.mine %}Only used for what you look up, and to keep your own collections up to date.{% else %}Used for everyone in {{ block.holder }}. You see this because you manage it.{% endif %}</p>
     {% for row in block.rows %}<form method="post" class="f" autocomplete="off">{% csrf_token %}<input type="hidden" name="holder" value="{{ block.key }}"><input type="hidden" name="service" value="{{ row.service.key }}">

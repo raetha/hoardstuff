@@ -2,7 +2,7 @@
 
 Browsers only allow [passkeys](signing-in.md) and a phone's camera over https, and without it passwords travel in the open. There are two ways to get it. If you already run a reverse proxy, use that; otherwise let HoardStuff do it. Before you let people in from outside your home, read [Safely on the internet](internet.md).
 
-Whoever runs the server finds all of this under **Settings → HTTPS and proxies**. Start with **The address people open** there, such as `https://hoard.example.org`.
+Whoever runs the server finds all of this under **Server settings → HTTPS and proxies**. Start with **The address people open** there, such as `https://hoard.example.org`.
 
 ## HoardStuff's own https
 
