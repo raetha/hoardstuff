@@ -10,6 +10,7 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | StoryGraph | Books | Manage Account, then Export StoryGraph Library |
 | EPUB files | Books | Choose the .epub files themselves, up to 100 at once. The details and cover are kept, not the book |
 | CLZ Comics | Comics | In CLZ: Export to CSV or text. Take along as many columns as you like, at least Series and Issue |
+| Kindle and ComiXology | Comics, books | Amazon has no export, but a script makes a list in your browser, see [below](#kindle-and-comixology) |
 | Comic files | Comics | Choose the .cbz files themselves, up to 100 at once. They need the details that programs such as ComicTagger write in them. The details and the cover are kept, not the comic |
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
 | Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
@@ -18,6 +19,18 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | Anything else | Any collection | A spreadsheet saved as CSV, with one thing on each line and headings at the top |
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.
+
+## Kindle and ComiXology
+
+ComiXology's app went into Kindle in 2023, and the comics bought there are now among your Kindle books. Amazon gives no other program access to them, so the list takes a few steps, on a computer:
+
+1. Open [this page by Responsive Muse](https://responsive-muse.com/amazon-tools/export-kindle-library/) and follow it to add its bookmark to your browser. It is made by others, runs where you are signed in to Amazon, and can break when Amazon changes something.
+2. Sign in to Kindle's web reader, choose the bookmark, and save the list as CSV.
+3. Bring that file in, once in a collection of comics and once in one of books, if you want both.
+
+HoardStuff ticks only what you bought and what fits the collection. What you borrowed, such as with Kindle Unlimited, is there to tick too. The list says how far you read, and HoardStuff takes the series and number out of names such as "Batman (2016-) #50". It has no dates or prices.
+
+Lists that other browser extensions make can be read as a spreadsheet.
 
 ## What gets added
 

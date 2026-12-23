@@ -34,6 +34,7 @@ def test_included_plugins(tmp_path):
     assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub", "hoardstuff"} | {
         "clz-comics",
         "comicinfo",
+        "kindle",
     }
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {
         "hardcover",

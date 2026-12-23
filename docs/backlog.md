@@ -6,6 +6,7 @@ Known work for later, most useful first within each group.
 
 - Check TMDB, BoardGameGeek, IGDB, Metron and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan from the search box at the top too, to check in a shop whether you already have something.
+- Read Amazon's own data download for Kindle and ComiXology, once there is a real one to look at (`docs/integrations.md`, "ComiXology and Kindle").
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.

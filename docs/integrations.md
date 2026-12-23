@@ -20,7 +20,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **LibraryThing** | Tab-separated file | No. Its [API](https://www.librarything.it/developer/documentation/bookjson) is for showing books in a browser | Read as any spreadsheet |
 | **Open Library** | API, [three public lists](https://openlibrary.org/dev/docs/api/mybooks) | From there only, without progress | |
 | **EPUB files** | The files themselves, several at once | | Raetha has some. Reads them: details and cover, not the text |
-| **Kindle** | A spreadsheet, from [a script or browser extension](https://responsive-muse.com/amazon-tools/export-kindle-library/) that others made | No API found | Raetha uses it. Read as any spreadsheet. Whether Amazon's own data download has the list isn't checked |
+| **Kindle** | The list that [a script](https://responsive-muse.com/amazon-tools/export-kindle-library/) by others makes | No API found | Raetha uses it. Reads that file, and those of browser extensions as any spreadsheet. See [below](#comixology-and-kindle) |
 | Literal, BookWyrm, Libib, CLZ Books, Calibre, Audiobookshelf, Kavita | | | Not checked |
 
 ## DVDs and Blu-rays
@@ -49,7 +49,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **Grand Comics Database** | | Not yet: its [source](https://github.com/GrandComicsDatabase/gcd-django) has a place for collections in the API, still empty | Used for details, without a key: [its API](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) allows 30 requests an hour. Facts are CC BY-SA 4.0. Its covers aren't, and their addresses expire, so they are left out |
 | **Marvel Comics, Marvel Unlimited** | No | No | See [below](#marvel) |
 | **DC Universe Infinite** | No | No | See [below](#dc) |
-| **Kindle**, with what was ComiXology | A spreadsheet, as for [books](#books) | No API found | Read as any spreadsheet |
+| **ComiXology**, now in Kindle | The list that [a script](https://responsive-muse.com/amazon-tools/export-kindle-library/) by others makes in Kindle's web reader | No API found | Raetha asked for it. Reads that file, going by the page's description, not yet tried with a real one. See [below](#comixology-and-kindle) |
 | **CLZ Comics** | CSV or text, with columns people choose | No | Reads its file, going by [a description of its columns](https://versedb.com/support/import-export/import-from-clz-comics) |
 | **CBZ files** | The files themselves, several at once | | Reads the `ComicInfo.xml` in them, and the first page as the cover. CBR files are RAR archives, which needs a program the image doesn't have |
 | **League of Comic Geeks** | A spreadsheet | No API found | Read as any spreadsheet. Its columns aren't checked |
@@ -144,11 +144,18 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 - We found no API and no export for either. Reading the app's own traffic would need someone's password, which we don't ask for.
 - Marvel's old developer API only had facts about comics, never someone's library, and is reported to be gone.
 
+## ComiXology and Kindle
+
+- ComiXology's own app [closed in December 2023](https://en.wikipedia.org/wiki/ComiXology). What people bought there is in Kindle.
+- We found no API that lets another program see someone's Kindle list, so nothing can be kept in step.
+- The script says which things are comics, how someone got them (bought, Kindle Unlimited, shared by family) and how far they read.
+- **Amazon's own data download** has files on what someone owns (`Digital.Content.Ownership`) and [comes within days](https://blog.hackerific.net/2026/03/26/exploring-amazon-data-exports/) of asking. Amazon doesn't describe their contents, so reading them waits for a real one. It isn't known whether they tell comics from books.
+
 ## DC
 
 - **DC Universe Infinite** is DC's own app. It is [a subscription](https://lowkeycomics.com/digital-comics-platforms-compared/): what is in it is for reading, and nobody owns it. So there is no collection to bring in, only what someone read.
 - We found no API and no export for that either. [DC's terms](https://dc.com/terms) forbid taking data out of the service by program, and letting anyone else use an account.
-- **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those stand among someone's Kindle books, and come along in the same spreadsheet.
+- **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those come along in the list from [Kindle](#comixology-and-kindle).
 
 ## Order to build in
 

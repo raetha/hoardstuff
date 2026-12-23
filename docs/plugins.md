@@ -54,6 +54,7 @@ def record_of(row, line):
 
 - `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
 - `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
+- Set `kind` when one file has things for several kinds of collections, such as `"comics"` and `"books"`. Lists of another kind than the collection start unticked.
 - `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it. For a zip file, `file.names` lists what is in it and `file.inside(name)` unpacks one.
 - Raise `BadFile` with a message for the person when a file can't be used.
 

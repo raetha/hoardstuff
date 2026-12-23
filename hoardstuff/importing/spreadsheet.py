@@ -4,13 +4,13 @@ import re
 
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
-from hoardstuff.plugins import BadFile, Record, Result, amount, day, plain, rating, whole, year
+from hoardstuff.plugins import BadFile, Record, Result, amount, day, number_comic, plain, rating, whole, year
 from hoardstuff.plugins.files import Table, day_form
 
 # What a Record keeps outside data, with other names for it. Earlier names are preferred.
 NAMES = {
     "title": ["title", "full title", "name", "item", "album", "movie", "game"],
-    "maker": ["maker", "creator", "creators", "primary author"],
+    "maker": ["maker", "creator", "creators", "primary author", "author", "authors"],
     "year": ["year", "release year", "publication year", "movie release year", "released", "release date"],
     "identifier": [
         "isbn13",
@@ -73,6 +73,7 @@ class NoTitle(BadFile):
 
 
 def simple(heading: str) -> str:
+    heading = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", heading)  # PurchaseDate
     return re.sub(r"[^a-z0-9]+", " ", heading.lower()).strip()
 
 
@@ -158,6 +159,8 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
                 review=plain(value.get("review", "")),
             )
         )
+        if kind == "comics" and not (value.get("series") or value.get("series_number")):
+            number_comic(result.records[-1])
     return result
 
 

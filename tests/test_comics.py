@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 import requests
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
@@ -22,6 +23,7 @@ from hoardstuff.plugins import File
 from hoardstuff.plugins.comics import comic_format, comic_title
 from hoardstuff.plugins.included.clz_comics import ClzComics
 from hoardstuff.plugins.included.comic_files import ComicFiles
+from hoardstuff.plugins.included.kindle import Kindle
 from hoardstuff.plugins.included.metron import Metron
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link, OutsideId, Personal
@@ -251,6 +253,52 @@ def test_any_other_list_with_full_titles():
     record = read_spreadsheet(file.table, "comics").records[0]
     assert (record.title, record.series, record.year) == ("Saga #1", "Saga", 2012)
     assert record.data["publisher"] == "Image"
+
+
+# As the script writes it: https://responsive-muse.com/amazon-tools/export-kindle-library/
+KINDLE = """\ufeff"Title","Author","Acquired as","Type","Read","ASIN","Store page","Read online"
+"Batman (2016-) #50 (Batman (2016-))","King, Tom:Janin, Mikel:","Purchase","Comic","100%","B07D1","",""
+"Hawkeye Vol. 1: My Life as a Weapon (Hawkeye)","Fraction, Matt & Aja, David","Purchase","Comic","40%","B00D2","",""
+"Watchmen (2019 Edition)","Moore, Alan","Purchase","Comic","","B07W3","",""
+"Saga #1","Vaughan, Brian K.","Kindle Unlimited","Comic","0%","B00E4","",""
+"Piranesi","Clarke, Susanna","Purchase","Ebook","100%","B08P5","",""
+"""
+
+
+def test_comics_from_kindle():
+    file = File(KINDLE.encode())
+    assert Kindle().recognises(file)
+    batman, hawkeye, watchmen, saga, piranesi = Kindle().read_file(file).records
+    assert (batman.title, batman.series, batman.series_number) == ("Batman #50", "Batman (2016)", "50")
+    assert (batman.maker, batman.status, batman.source_id) == ("Tom King", "read", "B07D1")
+    assert batman.data == {"format": "Digital", "file": "Kindle"}
+    assert (hawkeye.title, hawkeye.series_number) == ("Hawkeye Vol. 1: My Life as a Weapon", "1")
+    assert (hawkeye.maker, hawkeye.status) == ("Matt Fraction", "reading")
+    assert (watchmen.title, watchmen.series, watchmen.status) == ("Watchmen (2019 Edition)", "", None)
+    assert (saga.group, saga.owned, saga.status) == ("Comics: kindle unlimited", False, None)
+    assert (piranesi.maker, piranesi.data["format"], piranesi.kind) == ("Susanna Clarke", "Ebook", "books")
+
+
+@pytest.mark.parametrize(("lines", "added"), [(slice(5), 3), (slice(4, 5), 0)])
+def test_only_bought_comics_are_ticked(client, people, comics, lines, added):
+    head, *rest = KINDLE.splitlines(keepends=True)
+    client.force_login(people["robin"])
+    upload = SimpleUploadedFile("kindle-library.csv", (head + "".join(rest[lines])).encode())
+    page = client.post(reverse("import", args=[comics.pk]), {"files": [upload]}, follow=True)
+    lists = {row["name"]: row["ticked"] for row in page.context["lists"]}
+    assert lists.pop("Ebooks: purchase") is False
+    assert lists == ({"Comics: purchase": True, "Comics: kindle unlimited": False} if added else {})
+    assert "Ebooks: purchase" not in [row["name"] for row in page.context["wishable"]]
+    address = page.redirect_chain[-1][0]
+    client.post(address, {"save": 1, "list": [name for name, ticked in lists.items() if ticked]})
+    assert comics.items.count() == added
+
+
+def test_a_plain_list_of_titles_has_the_numbers_in_them():
+    file = File(b"ASIN,Title,Authors,PurchaseDate\nB1,Batman (2016-) #50 (English Edition),Tom King,2018-07-04\n")
+    record = read_spreadsheet(file.table, "comics").records[0]
+    assert (record.title, record.series, record.series_number) == ("Batman #50", "Batman (2016)", "50")
+    assert (record.maker, record.acquired_on) == ("Tom King", date(2018, 7, 4))
 
 
 def test_a_comic_file():

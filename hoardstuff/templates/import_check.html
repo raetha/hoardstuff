@@ -16,7 +16,7 @@
   {% if total %}<form method="post" data-once>{% csrf_token %}
     {% if lists %}<fieldset><legend>Which lists</legend><div class="ticks">{% for row in lists %}
       <label class="tick"><input type="checkbox" name="list" value="{{ row.key }}"{% if row.ticked %} checked{% endif %}> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
-      <p class="soft" style="margin-top:14px">Lists of things you only want are left out unless you tick them.</p></fieldset>{% endif %}
+      <p class="soft" style="margin-top:14px">Lists of things you only want, don't own, or that belong in another kind of collection are left out unless you tick them.</p></fieldset>{% endif %}
     {% if wishable %}<fieldset><legend>What you only want</legend>
       <p>Tick what should go on a wish list of yours instead of in {{ shelf.name }}.</p>
       <div class="ticks">{% for row in wishable %}<label class="tick"><input type="checkbox" name="wish" value="{{ row.key }}"> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
