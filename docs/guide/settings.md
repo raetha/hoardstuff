@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Settings**: the server's name, the currency symbol, whether anyone can make an account, whether people may make public links, and the [keys for lookups](lookups.md).
+Whoever runs the server finds these under **Settings**: the server's name, the currency symbol, whether anyone can make an account, whether people may make public links, how often details are checked again, and the [keys for lookups](lookups.md).
 
 Accounts are under **People → Accounts on this server**.
 
@@ -26,7 +26,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 ## Fix a browser setting in the container
 
-Everything on the Settings page has a variable too. One that is set there can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_LOOKUP_CONTACT`.
+Everything on the Settings page has a variable too. One that is set there can't be changed in the browser: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_LOOKUP_CONTACT`.
 
 ## Keep secrets in files
 
