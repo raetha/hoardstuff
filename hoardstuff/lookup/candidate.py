@@ -35,7 +35,7 @@ class Candidate:
         return signing.dumps(asdict(self), salt=SALT, compress=True)
 
     @classmethod
-    def unsign(cls, value: str) -> "Candidate":
+    def unsign(cls, value: str) -> Candidate:
         try:
             return cls(**signing.loads(value, salt=SALT, max_age=MAX_AGE))
         except (signing.BadSignature, TypeError) as exc:

@@ -75,7 +75,8 @@ def main() -> None:
     os.execvp(
         "gunicorn",
         ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
-         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--forwarded-allow-ips", "*"],
+         "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--forwarded-allow-ips", "*",
+         "--no-control-socket"],
     )  # fmt: skip
 
 

@@ -7,6 +7,13 @@ services:
     container_name: hoardstuff
     image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
+    # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
     ports:
       - "${PORT:-8000}:8000"
     volumes:
