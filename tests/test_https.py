@@ -37,6 +37,7 @@ def _own_folder(tmp_path, settings, monkeypatch):
         raise OSError("tests don't use the network")
 
     monkeypatch.setattr(lets_encrypt.client.ClientV2, "get_directory", refuse)
+    monkeypatch.setattr(lets_encrypt, "look_now", lambda: None)
 
 
 def make(*names, days=60, age=1, password=None):

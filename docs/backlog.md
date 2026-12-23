@@ -5,7 +5,7 @@ Known work for later, most useful first within each group.
 ## Next for home use
 
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
-- Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
+- Scan from the search box at the top too, to check in a shop whether you already have something.
 - Lending: who has it and since when; later, requests between accounts, sent to the thing's owner.
 - The import screen, then linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - The lookup sources as plugins too, so that others can add those.
@@ -20,6 +20,7 @@ Known work for later, most useful first within each group.
 - A wish list, kept apart from what you own.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
+- What is missing from a series, from the sources that know all of it (TMDB, Wikidata).
 - Interface translations. All text is in the templates and Python code, not yet marked for translation.
 
 ## For a public site
@@ -29,7 +30,7 @@ Known work for later, most useful first within each group.
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, loan and borrow requests.
-- Limits per account on storage and lookups; lookups in the background.
+- Limits per account on storage and lookups.
 - Full-text search in PostgreSQL. Searching now reads each item's text, which is fine for thousands.
 - Commercial agreements with TMDB and BoardGameGeek.
 

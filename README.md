@@ -6,7 +6,7 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 
 **[Look around the demo](https://raetha.github.io/hoardstuff/demo/)**, with sample collections and nothing to install.
 
-- **Scan it in.** A barcode, ISBN or title fills in the details and the cover.
+- **Scan it in.** Point your phone at a barcode, or type a title, author or publisher, and the details and the cover are filled in.
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
 - **Yours, ours or public.** Share with a family, friends or one person. Everyone looks after their own things, and a public link lets others look.

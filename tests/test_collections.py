@@ -5,6 +5,8 @@ from hoardstuff.inventory import covers, identifiers, looks
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
 
+THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "picture_add")
+
 
 def _pages(shelf, book):
     """Every address about one collection: name, whether it changes something, who may use it."""
@@ -17,6 +19,9 @@ def _pages(shelf, book):
         (reverse("item_edit", args=i), "get", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
         (reverse("item_delete", args=i), "post", "manager"),
+        (reverse("item_history", args=i), "get", "manager"),
+        *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
+        (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("collection_settings", args=c), "get", "owner"),
         (reverse("collection_sharing", args=c), "post", "owner"),
         (reverse("collection_public", args=c), "post", "owner"),
@@ -141,7 +146,7 @@ def test_cover_upload_is_reencoded_and_private(client, people, shelf, book, pict
 
 
 def test_a_bad_picture_leaves_the_old_cover(client, people, book, picture, tmp_path):
-    covers.attach(book, covers.read(picture()))
+    covers.show(book, covers.add(book, covers.read(picture())))
     book.save()
     client.force_login(people["robin"])
     upload = tmp_path / "cover.png"
@@ -282,7 +287,7 @@ def test_a_home_made_type_goes_straight_to_the_form(client, people):
     assert "Mugs" not in _offered(client)
 
 
-def _own_fields(client, slug="books", label="Signed by", key="", kind="text", options=""):
+def _own_fields(client, slug="books", label="Bookplate", key="", kind="text", options=""):
     row = {"field_key": key, "field_label": label, "field_kind": kind, "field_options": options}
     return client.post(reverse("type_fields", args=[_kind(slug).pk]), row)
 
@@ -291,22 +296,22 @@ def test_own_fields_on_a_built_in_type(client, people, shelf, book):
     client.force_login(people["robin"])
     _own_fields(client)
     edit = reverse("item_edit", args=[book.pk])
-    client.post(edit, _form(title="The Hobbit") | {"data_my-signed_by": "Tolkien himself"})
+    client.post(edit, _form(title="The Hobbit") | {"data_my-bookplate": "Tolkien himself"})
     book.refresh_from_db()
-    assert book.data["my-signed_by"] == "Tolkien himself"
+    assert book.data["my-bookplate"] == "Tolkien himself"
 
     # Whoever the collection is shared with sees them. Their own collections are unchanged.
     shelf.memberships.create(user=people["sam"], role="viewer")
     client.force_login(people["sam"])
     assert "Tolkien himself" in client.get(reverse("item", args=[book.pk])).text
     other = Collection.objects.create(owner=people["sam"], name="Sam's", type=shelf.type)
-    assert "Signed by" not in client.get(reverse("item_new", args=[other.pk])).text
+    assert "Bookplate" not in client.get(reverse("item_new", args=[other.pk])).text
 
     # A new name keeps the values.
     client.force_login(people["robin"])
-    _own_fields(client, label="Autograph", key="my-signed_by")
+    _own_fields(client, label="Ex libris", key="my-bookplate")
     page = client.get(reverse("item", args=[book.pk])).text
-    assert "Autograph" in page and "Tolkien himself" in page
+    assert "Ex libris" in page and "Tolkien himself" in page
 
 
 def test_a_lookup_never_fills_someones_own_field(client, people, shelf):

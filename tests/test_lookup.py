@@ -1,16 +1,15 @@
 """The sources' answers here follow their documentation, cut down to what is read from them."""
 
-import io
-import json
 import socket
 
 import pytest
-import requests
 from django.urls import reverse
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
+
+from .conftest import Answer
 
 ISBN, UPC = "9780441013593", "036000291452"
 
@@ -48,7 +47,9 @@ TMDB_SEARCH = {"results": [
      "poster_path": "/heat.jpg"},
 ]}  # fmt: skip
 TMDB_MOVIE = {
-    "id": 949, "runtime": 170, "genres": [{"id": 80, "name": "Crime"}], "production_companies": [{"name": "Regency"}],
+    "id": 949, "title": "Heat", "release_date": "1995-12-15", "poster_path": "/heat.jpg",
+    "belongs_to_collection": {"id": 1, "name": "Heat Collection"}, "runtime": 170,
+    "genres": [{"id": 80, "name": "Crime"}], "production_companies": [{"name": "Regency"}],
     "credits": {"cast": [{"name": "Al Pacino"}, {"name": "Robert De Niro"}],
                 "crew": [{"job": "Director", "name": "Michael Mann"}, {"job": "Editor", "name": "Someone"}]},
 }  # fmt: skip
@@ -73,47 +74,6 @@ WIKIDATA_GAME = {"id": "Q17271", "labels": {"en": {"value": "Catan"}}, "claims":
     "P1873": [_claim({"amount": "+9", "unit": "1"}, rank="deprecated"), _claim({"amount": "+4", "unit": "1"})],
     "P577": [_claim({"time": "+1995-00-00T00:00:00Z"}), {"mainsnak": {"snaktype": "somevalue"}, "rank": "normal"}],
 }}  # fmt: skip
-
-
-class Answer:
-    def __init__(self, body, status=200, headers=None):
-        self.body = body if isinstance(body, bytes) else json.dumps(body).encode()
-        self.status_code, self.headers = status, headers or {}
-        self.raw = self
-        self.is_redirect = status in (301, 302, 307)
-
-    def read(self, size, decode_content=True):
-        return self.body[:size]
-
-    def iter_content(self, size):
-        body = io.BytesIO(self.body)
-        yield from iter(lambda: body.read(size), b"")
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_):
-        pass
-
-
-@pytest.fixture
-def web(monkeypatch):
-    """Answers by the start of the address. Notes every request."""
-    answers, asked = {}, []
-
-    def get(url, headers=None, **_):
-        asked.append((url, headers))
-        for start, answer in answers.items():
-            if start in url:
-                return answer if isinstance(answer, Answer) else Answer(answer)
-        return Answer(b"", 404)
-
-    monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr("hoardstuff.lookup.http._wait_turn", lambda *_: None)
-    monkeypatch.setattr("hoardstuff.lookup.http.BUSY_WAITS", (0, 0))
-    monkeypatch.setattr(covers, "_public_address", lambda url: url.startswith("https://"))
-    get.answers, get.asked = answers, asked
-    return get
 
 
 pytestmark = pytest.mark.django_db
@@ -154,7 +114,8 @@ def test_the_disc_comes_before_a_download_with_its_barcode(web):
     assert [c.data["format"] for c in lookup.find("music", UPC).candidates] == ["CD", "Digital"]
 
 
-def test_a_busy_source_is_asked_again(web, monkeypatch):
+@pytest.mark.parametrize("status", [503, 504])
+def test_a_busy_source_is_asked_again(web, monkeypatch, status):
     waits = []
 
     def sleep(seconds):
@@ -162,7 +123,7 @@ def test_a_busy_source_is_asked_again(web, monkeypatch):
         web.answers["ws/2/release"] = MUSICBRAINZ
 
     monkeypatch.setattr("hoardstuff.lookup.http.time.sleep", sleep)
-    web.answers["ws/2/release"] = Answer(b"", 503)
+    web.answers["ws/2/release"] = Answer(b"", status)
     assert lookup.find("music", UPC).candidates[0].title == "Homogenic"
     assert len(waits) == 1
 
@@ -262,6 +223,66 @@ def test_checking_first_fills_the_form(client, people, shelf, web):
     client.post(url, {"candidate": signed, "save": "1", "title": "Dune!", "copies": "1", "data_pages": "5"})
     item = shelf.items.get()
     assert (item.title, item.source, item.data) == ("Dune!", "openlibrary", {"pages": 5})
+
+
+def test_an_edition_says_more_than_its_search_result(web):
+    web.answers |= {
+        "openlibrary.org/api/books": OPEN_LIBRARY,
+        "openlibrary.org/books/OL1M.json": {
+            "physical_format": "Mass Market Paperback", "edition_name": "40th anniversary", "series": ["Dune ; bk. 1"],
+            "languages": [{"key": "/languages/eng"}], "works": [{"key": "/works/OL2W"}],
+        },
+        "openlibrary.org/works/OL2W.json": {"description": {"type": "/type/text", "value": "Sand."}},
+    }  # fmt: skip
+    found = lookup.enrich(lookup.find("books", ISBN).candidates[0])
+    assert (found.series, found.series_number, found.data["edition"]) == ("Dune", "1", "40th anniversary")
+    assert (found.data["format"], found.data["language"], found.data["summary"]) == ("Paperback", "English", "Sand.")
+    assert found.pictures[:2] == [
+        "https://covers.example/L.jpg",
+        f"https://covers.openlibrary.org/b/isbn/{ISBN}-L.jpg?default=false",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Discworld ; 8", ("Discworld", "8")), ("Discworld (Book 8)", ("Discworld", "8")),
+        ("Discworld, #8.5", ("Discworld", "8.5")), ("Discworld vol. 8", ("Discworld", "8")),
+        ("Penguin 60s", ("Penguin 60s", "")), ("Area 51", ("Area 51", "")), ("", ("", "")),
+    ],
+)  # fmt: skip
+def test_series_statements(text, expected):
+    assert lookup.sources._series(text) == expected
+
+
+def test_each_source_can_be_asked_again(web):
+    siteconfig.save("tmdb_key", "k")
+    siteconfig.save("bgg_token", "t")
+    volume = {"id": "g1", "volumeInfo": {
+        "title": "Dune", "description": "<p>Sand &amp; worms</p>", "language": "en",
+        "imageLinks": {"thumbnail": "http://b.example/t", "large": "http://b.example/l"},
+    }}  # fmt: skip
+    web.answers |= {
+        "openlibrary.org/api/books": {"OLID:OL1M": OPEN_LIBRARY[f"ISBN:{ISBN}"]},
+        "books/v1/volumes/g1": volume,
+        "ws/2/release/b84": MUSICBRAINZ_ONE,
+        "api.themoviedb.org/3/movie/949": TMDB_MOVIE,
+        "xmlapi2/thing": BGG_THING,
+        "action=wbgetentities": {"entities": {"Q17271": WIKIDATA_GAME}},
+    }
+    assert lookup.again("openlibrary", "OL1M", "books").title == "Dune"
+    book = lookup.again("googlebooks", "g1", "books")
+    assert (book.data["summary"], book.pictures) == ("Sand & worms", ["https://b.example/l", "https://b.example/t"])
+    assert "Hunter" in lookup.again("musicbrainz", MUSICBRAINZ_ONE["id"], "music").data["tracks"]
+    film = lookup.again("tmdb", "movie/949", "screen")
+    assert (film.title, film.maker, film.series) == ("Heat", "Michael Mann", "Heat")
+    assert film.pictures[0].endswith("/original/heat.jpg")
+    assert lookup.again("bgg", "13", "boardgames").title == "CATAN"
+    assert lookup.again("wikidata", "Q17271", "boardgames").title == "Catan"
+    assert "upcitemdb" not in lookup.ASKED_AGAIN
+    web.answers.clear()
+    lookup.http.cache.clear()
+    assert lookup.again("musicbrainz", "gone", "music") is None
 
 
 def test_a_made_up_result_is_refused(client, people, shelf):

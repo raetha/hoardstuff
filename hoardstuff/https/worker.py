@@ -35,5 +35,5 @@ class Connection(gthread.TConn):
 class Worker(gthread.ThreadWorker):
     def run(self):  # called once the app is loaded
         gthread.TConn = Connection
-        lets_encrypt.start()
+        lets_encrypt.look_now()
         super().run()

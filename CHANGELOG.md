@@ -12,6 +12,14 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital) and board games, plus types you make yourself, filled in by hand with the fields you choose. You can add your own fields to the built-in types too.
 - **Only what you collect:** turn types on or off for yourself, or on for your whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, TMDB, BoardGameGeek, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
+- **Scan with your phone:** open the camera on the page where you add things and hold a barcode in front of it. Without https, where browsers don't allow that, take a photo of the barcode instead.
+- **Search by what you know:** a title, author, artist, director, actor, designer, publisher, label or year, with as many pages of results as there are. For a book, pick the edition you have. A barcode that nobody knows is kept when you then find the thing by name.
+- **Details that stay fresh:** each thing's source is asked again every 30 days, or as often as you say. What you filled in or changed yourself is never overwritten: you see it beside what the source says, and can go back to that.
+- **History:** see what a thing's details used to be, who or what changed them, and put an earlier value back.
+- **Your copy:** when and where you bought it, what you paid, its condition and place, and whether it's signed and by whom.
+- **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
+- **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
+- **Your own lookup keys:** keys for TMDB, BoardGameGeek and Google Books can belong to one person, a family or the whole server.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
@@ -20,6 +28,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
+- **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
 - **A locked-down image:** it holds Python and HoardStuff and no shell or installers, runs as an ordinary user without special rights, and with the example Compose file can write only to its data folder. Each month it is rebuilt with current security fixes, tested, and published again.

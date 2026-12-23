@@ -4,7 +4,7 @@
 <div class="wrap narrow">
   <div class="head"><h1>Settings</h1><a class="btn" href="{% url 'https' %}">HTTPS and proxies</a></div>
   <form method="post" autocomplete="off">{% csrf_token %}
-  {% for name, rows in groups %}<fieldset><legend>{{ name }}</legend>
+  {% for name, rows in groups %}<fieldset><legend>{{ name }}</legend>{% if name == "Looking things up" %}<p>These keys work for everyone here. People and families can also use <a href="{% url 'keys' %}">keys of their own</a>.</p>{% endif %}
     {% for row in rows %}{% with o=row.option %}<div class="f">
       {% if o.kind == "switch" %}<label class="tick"><input type="checkbox" name="{{ o.key }}"{% if row.on %} checked{% endif %}{% if o.pinned %} disabled{% endif %}><span>{{ o.label }}</span></label>
       {% else %}<label for="{{ o.key }}">{{ o.label }}</label><input id="{{ o.key }}" name="{{ o.key }}" value="{{ row.value }}"{% if o.kind == "secret" %} type="password" autocomplete="new-password" placeholder="{% if row.saved %}Saved{% if row.tail %}, ends in {{ row.tail }}{% endif %}{% else %}Not set{% endif %}"{% endif %}{% if o.pinned %} disabled{% endif %}>{% endif %}

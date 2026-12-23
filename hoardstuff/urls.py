@@ -2,8 +2,10 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 
 from hoardstuff.accounts import views as accounts
+from hoardstuff.connections import views as connections
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
+from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import views as inventory
 from hoardstuff.siteconfig import views as siteconfig
 
@@ -23,6 +25,12 @@ urlpatterns = [
     path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", inventory.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", inventory.item_cover, name="item_cover"),
+    path("items/<int:pk>/history/", things.item_history, name="item_history"),
+    path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
+    path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
+    path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
+    path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
+    path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
     path("types/", inventory.types, name="types"),
     path("types/new/", inventory.type_edit, name="type_new"),
     path("types/<int:pk>/", inventory.type_edit, name="type_edit"),
@@ -38,6 +46,7 @@ urlpatterns = [
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
+    path("keys/", connections.keys, name="keys"),
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
@@ -47,6 +56,8 @@ urlpatterns = [
     path("account/passkeys/new/", accounts.passkey_new, name="passkey_new"),
     path("account/passkeys/new/options/", accounts.passkey_new_options, name="passkey_new_options"),
     path("account/passkeys/<int:pk>/remove/", accounts.passkey_remove, name="passkey_remove"),
+    path("account/devices/others/end/", accounts.devices_end, name="devices_end"),
+    path("account/devices/<int:pk>/end/", accounts.device_end, name="device_end"),
     path("account/recovery-codes/", accounts.recovery_codes, name="recovery_codes"),
     path("login/", accounts.SignIn.as_view(), name="login"),
     path("login/check/", accounts.login_check, name="login_check"),

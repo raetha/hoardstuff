@@ -1,7 +1,8 @@
 """Certificates from Let's Encrypt, or another service that speaks ACME.
 
-A thread in each worker process looks once a minute at whether a certificate is wanted, and a lock
-in the data folder leaves the work to one of them. The proof that the name leads here is a file that
+Whether a certificate is wanted is looked at when the container starts, when someone asks, and twice
+an hour. A lock in the data folder leaves the work to one worker process.
+The proof that the name leads here is a file that
 Let's Encrypt fetches over plain http, from port 80 of the name.
 """
 
@@ -24,19 +25,17 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 from django.db import connections
 
 from hoardstuff import VERSION, env, https, siteconfig
+from hoardstuff.jobs import every
 
 from . import certificate
 
 log = logging.getLogger(__name__)
 
 DIRECTORY = "https://acme-v02.api.letsencrypt.org/directory"
-LOOK_EVERY = 60
 # After a failure. Let's Encrypt allows five an hour, and a wrong port or name won't mend itself sooner.
 RETRY_AFTER = 12 * 60 * 60
 ASK_ABOUT_RENEWAL_EVERY = 6 * 60 * 60
 PRIVATE_NAMES = ("local", "localhost", "lan", "internal", "home", "arpa", "test", "invalid")
-
-_wake = threading.Event()
 
 
 class Failed(Exception):
@@ -211,6 +210,7 @@ def _alone():
             yield True
 
 
+@every(minutes=30)
 def look() -> None:
     """One look at whether a certificate is wanted, and getting it."""
     if certificate.outside() or not siteconfig.enabled("lets_encrypt"):
@@ -229,24 +229,22 @@ def look() -> None:
 def ask() -> None:
     """Asks now, whatever happened before. `asked` is cleared once there is an answer."""
     certificate.note(asked=time.time(), error="")
-    _wake.set()
+    look_now()
 
 
 def asking() -> bool:
     return 0 <= time.time() - certificate.state().get("asked", 0) < 180
 
 
-def _keep_looking() -> None:
-    while True:
+def look_now() -> None:
+    """Looks without waiting for the next turn, and without holding up a page."""
+
+    def work():
         try:
             look()
         except Exception:
             log.exception("Looking after the certificate failed")
         finally:
             connections.close_all()
-        _wake.wait(LOOK_EVERY)
-        _wake.clear()
 
-
-def start() -> None:
-    threading.Thread(target=_keep_looking, name="certificate", daemon=True).start()
+    threading.Thread(target=work, name="certificate", daemon=True).start()

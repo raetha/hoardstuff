@@ -1,34 +1,40 @@
+import re
 import secrets
 from datetime import timedelta
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
 from django.db import connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.defaultfilters import pluralize
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.csp import CSP
+from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, covers, identifiers, looks
+from . import collecting, covers, details, identifiers, looks
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 
-VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List"}
+VIEWS = {"shelf": "Shelf", "covers": "Covers", "list": "List", "series": "Series"}
 SORTS = {
     "title": ("Title", ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
     "year": ("Year", ["year", "sort_title"]),
     "new": ("Newest here", ["-added_at", "-pk"]),
 }
+IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
 ON_HOME = 60
 
@@ -146,9 +152,14 @@ def _collection_page(request, shelf):
         items = items.filter(Q(owner=whose) | unmarked)
     else:
         whose = ""
-    page = Paginator(items.select_related("owner").order_by(*SORTS[sort][1]), PER_PAGE).get_page(
-        request.GET.get("page")
-    )
+    has_series = shelf.items.exclude(series_key="").exists()
+    series = request.GET.get("series", "").strip().lower()
+    if series:
+        items = items.filter(series_key=series)
+    if view == "series":
+        items = items.exclude(series_key="")
+    order = IN_SERIES if series or view == "series" else SORTS[sort][1]
+    page = Paginator(items.select_related("owner").order_by(*order), PER_PAGE).get_page(request.GET.get("page"))
     for item in page:
         item.collection = shelf
     kept = request.GET.copy()
@@ -159,7 +170,9 @@ def _collection_page(request, shelf):
         request,
         "collection.html",
         {
-            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": VIEWS,
+            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
+            "views": {key: label for key, label in VIEWS.items() if key != "series" or has_series or view == key},
+            "series": series,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.count(), "whose": whose,
             "people": people if len(people) > 1 else [],
@@ -269,10 +282,7 @@ def collection_delete(request, pk):
     if request.POST.get("confirm", "").strip() != shelf.name:
         messages.error(request, "Type the collection's name to delete it.")
         return redirect("collection_settings", pk)
-    pictures = list(shelf.items.exclude(cover="").values_list("cover", flat=True))
     shelf.delete()
-    for name in pictures:
-        covers.remove(name)
     messages.success(request, f"{shelf.name} deleted.")
     return redirect("home")
 
@@ -308,18 +318,58 @@ def _adding_for(request, shelf):
     return offered.get(request.session.get(key), None if shelf.joint else request.user)
 
 
+def _page(request) -> int:
+    asked = request.GET.get("page", "")
+    return max(1, min(int(asked), 50)) if re.fullmatch(r"\d{1,3}", asked, re.ASCII) else 1
+
+
+def _words(request) -> lookup.Words:
+    """What someone typed about a thing they are looking for."""
+    typed = {name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year")}
+    year = int(typed["year"]) if re.fullmatch(r"[12]\d{3}", typed["year"], re.ASCII) else None
+    return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year)
+
+
+def _scans(view):
+    """Lets the page run the barcode reader, which is WebAssembly, and nothing else that isn't allowed already."""
+    return csp_override(settings.SECURE_CSP | {"script-src": [CSP.SELF, CSP.WASM_UNSAFE_EVAL]})(view)
+
+
+@_scans
 def item_find(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     if shelf.type.lookup == CollectionType.Lookup.NONE:
         return redirect("item_new", pk)
-    query = request.GET.get("q", "").strip()[:200]
+    words, page = _words(request), _page(request)
+    # A barcode nothing was found for stays with the thing when it is then found by name.
+    code = identifiers.parse(request.GET.get("code", ""))
     result = None
-    if query:
-        result = lookup.find(shelf.type.lookup, query)
+    if "editions" in request.GET:
+        result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
+    elif words:
+        result = lookup.find(shelf.type.lookup, words, page)
+    if result:
+        for found in result.candidates if code else []:
+            found.identifier = found.identifier or code
         _owned(shelf, result.candidates)
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
-    context = {"shelf": shelf, "query": query, "result": result, "wall_style": looks.wall_style(shelf.wall)}
+    asks = lookup.ASKS.get(shelf.type.lookup, {})
+    context = {
+        "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
+        "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
+        "narrowed": any(getattr(words, name) for name in asks),
+    }  # fmt: skip
+    if result:
+        kept = request.GET.copy()
+        kept.pop("page", None)
+        context["kept"] = kept.urlencode()
+        by_hand = {"identifier": result.identifier or code, "title": words.title or words.text, "maker": words.maker}
+        if result.identifier:
+            by_hand.pop("title")
+        elif result.of:
+            by_hand |= {"title": result.of.title, "maker": result.of.maker}
+        context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = _owners(shelf, request.user)
     context |= {"whose": _adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
     if request.headers.get("X-Fragment"):
@@ -333,19 +383,20 @@ def item_find(request, pk):
 
 def _candidate(request) -> lookup.Candidate:
     """The result someone picked. It is signed, so it is one this server found."""
+    return lookup.enrich(_unsigned(request.POST.get("candidate", "")))
+
+
+def _unsigned(value: str) -> lookup.Candidate:
     try:
-        return lookup.enrich(lookup.Candidate.unsign(request.POST.get("candidate", "")))
+        return lookup.Candidate.unsign(value)
     except lookup.BadCandidate as exc:
         raise Http404("This result is too old. Search again.") from exc
 
 
-def _fill(item: Item, found: lookup.Candidate) -> None:
-    # Only the type's own fields. The ones people added are theirs to fill in.
-    allowed = {field["key"] for field in item.collection.type.fields}
-    item.title, item.maker = found.title[:300], found.maker[:300]
-    item.year, item.identifier = found.year, found.identifier
-    item.data = {key: value for key, value in found.data.items() if key in allowed and value not in (None, "")}
-    item.source, item.source_id, item.source_url = found.source, found.source_id, found.source_url
+def _add_cover(item: Item, found: lookup.Candidate) -> None:
+    if fetched := covers.fetch(found.pictures):
+        covers.take(item, found.pictures, fetched)
+        item.save()
 
 
 @require_POST
@@ -353,10 +404,9 @@ def item_quick_add(request, pk):
     shelf = _open(request.user, pk, *ADDS)
     found = _candidate(request)
     item = Item(collection=shelf, added_by=request.user, owner=_adding_for(request, shelf))
-    _fill(item, found)
-    if found.cover_url:
-        covers.attach_from(item, found.cover_url)
+    details.take(item, found)
     item.save()
+    _add_cover(item, found)
     if request.headers.get("X-Fragment"):
         return render(request, "_added.html", {"item": item})
     messages.success(request, f"{item.title} added.")
@@ -370,17 +420,21 @@ def item_new(request, pk):
     found = None
     if request.POST.get("candidate"):
         found = _candidate(request)
-        _fill(item, found)
+        details.take(item, found)
     saving = request.method == "POST" and "save" in request.POST
     if not saving and not found:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
-        item.title = request.GET.get("title", "")[:300]
+        item.title, item.maker = request.GET.get("title", "")[:300], request.GET.get("maker", "")[:300]
     owners = _owners(shelf, request.user)
+    before = details.snapshot(item)
     form = ItemForm(request.POST if saving else None, request.FILES or None, instance=item, shelf=shelf, owners=owners)
     if saving and form.is_valid():
-        if found and found.cover_url and not form.cleaned_data["cover_file"]:
-            covers.attach_from(item, found.cover_url)
-        form.save()
+        details.save(item, before, by=request.user)
+        if found:
+            _add_cover(item, found)
+        if form.cleaned_data["cover_file"]:
+            covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
+            item.save()
         if "another" in request.POST:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
         messages.success(request, f"{item.title} added.")
@@ -396,16 +450,37 @@ def item(request, pk):
     thing = _open_item(request.user, pk)
     others = Item.objects.none()
     if thing.maker:
-        others = thing.collection.items.filter(maker=thing.maker).exclude(pk=pk).order_by("year", "sort_title")[:12]
-    others = list(others)
-    for other in others:
+        others = thing.collection.items.filter(maker=thing.maker).exclude(pk=pk).order_by("year", "sort_title")
+    series = Item.objects.none()
+    if thing.series_key:
+        series = thing.collection.items.filter(series_key=thing.series_key).order_by(*IN_SERIES)
+        others = others.exclude(series_key=thing.series_key)
+        series = list(series[:40])
+    others = list(others[:12])
+    for other in [*others, *series]:
         other.collection = thing.collection
+    can_edit = thing.can_change(request.user)
+    from .item_views import own_values
+
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": thing.can_change(request.user),
+        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
+        "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
+        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.ASKED_AGAIN,
+        "own_values": own_values(thing) if can_edit else [],
         "several": len(thing.collection.people) > 1, "places": _places(request.user, thing),
     }  # fmt: skip
     return render(request, "item.html", context)
+
+
+def _editions(user, thing) -> list[Item]:
+    """The same work in another edition or format, in any collection this person can see."""
+    shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
+    same = Item.objects.filter(collection__in=shelves, sort_title=thing.sort_title, maker=thing.maker)
+    found = list(same.exclude(pk=thing.pk)[:12]) if thing.maker else []
+    for other in found:
+        other.collection = shelves[other.collection_id]
+    return found
 
 
 def _places(user, thing) -> list[Collection]:
@@ -438,12 +513,14 @@ def item_edit(request, pk):
     owners = _owners(thing.collection, request.user)
     if thing.belongs_to not in owners:
         owners = []
+    before = details.snapshot(thing)
     form = ItemForm(request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection, owners=owners)
     if request.method == "POST" and form.is_valid():
-        if "cover_clear" in request.POST and not form.cleaned_data["cover_file"]:
-            covers.remove(thing.cover)
-            thing.cover = thing.cover_color = ""
-        form.save()
+        if form.cleaned_data["cover_file"]:
+            covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
+        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
+            covers.drop(thing, shown)
+        details.save(thing, before, by=request.user)
         messages.success(request, "Saved.")
         return redirect("item", pk)
     return render(request, "item_form.html", {"form": form, "shelf": thing.collection, "item": thing})
@@ -453,7 +530,6 @@ def item_edit(request, pk):
 def item_delete(request, pk):
     thing = _open_to_change(request.user, pk)
     thing.delete()
-    covers.remove(thing.cover)
     messages.success(request, f"{thing.title} removed.")
     return redirect("collection", thing.collection_id)
 
@@ -463,11 +539,13 @@ def item_cover(request, pk, name):
 
 
 def _cover(thing, name):
-    small = name.endswith("-s.jpg")
-    if not thing.cover or name.replace("-s.jpg", ".jpg") != thing.cover:
+    stem, size = re.fullmatch(r"(\w*)(-[sm])?\.jpg", name).groups() if name.endswith(".jpg") else ("", "")
+    whole = f"{stem}.jpg"
+    # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
+    if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
     try:
-        picture = default_storage.open(covers.path(thing.cover, "-s" if small else ""))
+        picture = default_storage.open(covers.path(whole, size or ""))
     except FileNotFoundError as exc:
         raise Http404 from exc
     # A new picture gets a new name, so a browser can keep this one.

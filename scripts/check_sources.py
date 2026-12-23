@@ -5,6 +5,7 @@ The tests use sample answers, so this is what notices a source that changed. Goo
 TMDB and BoardGameGeek are only asked when their HOARDSTUFF_ key is set."""
 
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -20,25 +21,33 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
-from hoardstuff.lookup import enrich, find, sources  # noqa: E402
+from hoardstuff.lookup import ASKED_AGAIN, Words, again, editions, find, sources  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
 QUESTIONS = [
     (sources.OpenLibrary.by_identifier, ["9780441013593"], "dune", ["publisher", "pages"], True),
-    (sources.OpenLibrary.search, ["The Left Hand of Darkness"], "darkness", [], True),
+    (sources.OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
     (sources.MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
-    (sources.MusicBrainz.search, ["Homogenic Björk"], "homogenic", ["format", "tracks"], False),
-    (sources.Wikidata.search, ["Blade Runner", "screen"], "blade runner", ["runtime", "cast"], False),
-    (sources.Wikidata.search, ["Catan", "boardgames"], "catan", ["max_players", "maker"], False),
+    (sources.MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
+    (sources.Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
+    (sources.Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
+    (sources.OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
+    (sources.OpenLibrary.search, [Words(title="dune", maker="herbert", year=1965)], "dune", [], True),
+    (sources.MusicBrainz.search, [Words(title="homogenic", maker="björk", year=1997)], "homogenic", ["format"], False),
+    (sources.MusicBrainz.search, [Words(publisher="4AD", maker="cocteau twins")], "", ["label"], False),
+    (sources.Wikidata.search, [Words(title="heat", maker="michael mann"), "screen"], "heat", ["runtime"], False),
+    (sources.Wikidata.search, [Words(title="heat", year=1995), "screen"], "heat", ["runtime"], False),
+    (sources.Wikidata.search, [Words(maker="klaus teuber"), "boardgames"], "", ["maker"], False),
+    (sources.Wikidata.search, [Words(publisher="kosmos"), "boardgames"], "", ["publisher"], False),
     (sources.UpcItemDb.by_identifier, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
     QUESTIONS.append((sources.GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
 if os.environ.get("HOARDSTUFF_TMDB_KEY"):
-    QUESTIONS.append((sources.Tmdb.search, ["Blade Runner"], "blade runner", ["runtime", "cast"], True))
+    QUESTIONS.append((sources.Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
 if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
-    QUESTIONS.append((sources.BoardGameGeek.search, ["Catan"], "catan", ["max_players", "complexity"], True))
+    QUESTIONS.append((sources.BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -48,38 +57,61 @@ def problem(ask, words, title, details, cover) -> str:
         return str(error)
     if not found:
         return "nothing found"
-    first = enrich(found[0])
+    first = found[0]
+    if more := getattr(ask.__self__, "enrich", None):
+        # Not lookup.enrich, which keeps quiet about a source that is busy.
+        try:
+            first = more(first)
+        except SourceError as error:
+            return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
     if missing := [key for key in details if not (first.data.get(key) or getattr(first, key, ""))]:
         return f"missing {', '.join(missing)}"
-    if cover or first.cover_url:
+    if first.pictures:
+        address, picture = covers.fetch(first.pictures) or ("", None)
+        print(f"  cover: {picture.size} from {address}" if picture else "  no cover")
+        if cover and not picture:
+            return "the cover didn't load"
+    if first.source in ASKED_AGAIN:
         try:
-            print("  cover:", covers.read(covers.download(first.cover_url)).size)
-        except (covers.BadPicture, OSError) as error:
-            print(f"  no cover: {error}")
-            if cover:
-                return "the cover didn't load"
+            now = again(first.source, first.source_id, words[-1])
+        except SourceError as error:
+            return f"asked again: {error}"
+        if not now or title not in now.title.lower():
+            return f"asked again for {first.source_id}, it gave {now}"
     return ""
 
 
 def main() -> None:
     call_command("migrate", verbosity=0)
-    failed = 0
+    failed, answered, hiccups = 0, set(), []
     for ask, words, *expected in QUESTIONS:
-        print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(words)}")
-        if wrong := problem(ask, words, *expected):
-            # MusicBrainz often turns away the shared addresses GitHub's machines have.
-            if "(503)" in wrong:
-                print(f"::warning title={ask.__self__.name}::{wrong}")
-                continue
+        print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")
+        name, wrong = ask.__self__.name, problem(ask, words, *expected)
+        if not wrong:
+            answered.add(name)
+        elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load", wrong):
+            hiccups.append((name, wrong))
+        else:
             failed += 1
-            print(f"::error title={ask.__self__.name}::{ask.__name__}({', '.join(words)}): {wrong}")
+            print(f"::error title={name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
+    # A source that answered something else in this run was only slow or busy. One that answered
+    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses.
+    for name, wrong in hiccups:
+        passing = name in answered or "(503)" in wrong
+        failed += not passing
+        print(f"::{'warning' if passing else 'error'} title={name}::{wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
     failed += not result.product
+    # From a book's title to the copy in hand.
+    work = find("books", "The Hobbit Tolkien").candidates[0]
+    copies = editions(work, Words(publisher="Houghton"))
+    print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
+    failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
     sys.exit(1 if failed else 0)
 
 

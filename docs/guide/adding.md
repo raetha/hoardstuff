@@ -1,10 +1,14 @@
 # Adding things
 
-Open a collection and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN or a title.
+Open a collection and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.
 
 ## Scan a barcode
 
-A USB or Bluetooth scanner types the number and presses Enter, so it works in the box without any setup. HoardStuff looks the number up and shows what it found:
+**With a phone:** choose **Scan with the camera** and hold a barcode in the frame. The picture is read on the phone and isn't sent anywhere. Browsers only show a page the live camera when HoardStuff is open [over https](https.md), or at `localhost`. At a plain `http://` address the button says **Scan with a photo** instead: take a picture of the barcode, and it is read from that.
+
+**With a scanner:** a USB or Bluetooth scanner types the number and presses Enter, so it works in the box without any setup.
+
+HoardStuff looks the number up and shows what it found:
 
 - **Add** saves it straight away.
 - **Check first** opens the full form, filled in, so you can change something before saving.
@@ -12,18 +16,28 @@ A USB or Bluetooth scanner types the number and presses Enter, so it works in th
 
 Film and game databases don't know barcodes. For those, the barcode gives the product's name in the shops, and you pick the right title from what that finds.
 
+A book's own barcode starts with 978 or 979. Older paperbacks often have a shop's barcode on the back, and their own inside the front cover.
+
+If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick.
+
 ## Scan a whole stack
 
-Tick **Add it straight away when the barcode is a sure match**, then keep scanning. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.
+Tick **Add it straight away when the barcode is a sure match**, then keep scanning. A phone's camera stays open for the next one. Anything that needs a choice waits for you. What you added today stands on a shelf at the bottom of the page.
 
 In a shared collection, set **These belong to** once, and it goes on everything you add next.
 
-## Search by title
+## Search by what you know
 
-Type a title, or a title and a name. The first good results come from the [source for that type](lookups.md).
+Type a title, a name, or both. To be more exact, open **Search by title, author, publisher or year** under the box. What it offers depends on the type: artist and label for music, director or actor for films, designer and publisher for board games. Results come from the [source for that type](lookups.md), and **More results** shows the next page.
+
+A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN.
 
 ## Fill it in by hand
 
 Choose **Fill one in by hand**. Only the title is required. Things of a type you made yourself are always added this way, unless you chose a source for that type.
 
-You can add your own picture, up to 12 MB, here or later under **Edit**.
+You can add your own picture, up to 12 MB, here or later on the thing's own page.
+
+## Different editions
+
+Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Each one's page lists the other editions you can see. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.

@@ -26,6 +26,8 @@ def _save(request) -> str:
                 return str(error)
     for key, value in found.items():
         siteconfig.save(key, value)
+    if "url" in found:
+        lets_encrypt.look_now()  # the certificate may have to be for another name now
     if "proxies" in request.POST and not siteconfig.OPTIONS["log_requests"].pinned:
         siteconfig.save("log_requests", "true" if "log_requests" in request.POST else "")
     return ""

@@ -69,6 +69,14 @@ OPTIONS = {
             link="https://developers.google.com/books/docs/v1/using#APIKey",
         ),
         Option(
+            "refresh_days",
+            "Look for newer details every so many days",
+            "Each thing's source is asked again after this long. What someone filled in or changed "
+            "themselves stays. 0 turns it off.",
+            "30",
+            group="lookup",
+        ),
+        Option(
             "lookup_contact",
             "Contact address for lookups",
             "Open Library and MusicBrainz ask apps to say who runs them, and Open Library then allows more "

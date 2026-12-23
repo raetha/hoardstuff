@@ -10,6 +10,8 @@
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/lookup/` | Outside sources |
+| `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
+| `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Reading an uploaded list, by plugin or as a plain spreadsheet |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
@@ -36,6 +38,10 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 - Tests use sample answers from each source and never the network.
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
+
+## The barcode reader
+
+Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
 
 ## The image
 

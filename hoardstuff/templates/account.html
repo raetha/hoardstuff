@@ -7,6 +7,7 @@
   <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
     <button class="btn">Change password</button></fieldset></form>
+  <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
   <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
     <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
     <h3>Authenticator app</h3>
@@ -18,6 +19,11 @@
     {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">Name for a new passkey <span class="soft">(optional)</span></label><input id="passkey-name" name="name" maxlength="60" placeholder="My phone"></div><button class="btn">Add a passkey</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>This browser doesn't offer passkeys.</p>
     {% else %}<p class="soft">Passkeys can only be added when HoardStuff is open at a name with https, such as https://hoard.example.org. You have it open at {{ request.scheme }}://{{ request.get_host }}.</p>{% endif %}
     {% if user.two_step %}<h3>Recovery codes</h3><p>Each one signs you in once, for when you don't have your phone or passkey. You have {{ codes_left }} left.</p><form method="post" action="{% url 'recovery_codes' %}">{% csrf_token %}<button class="btn">Make new codes</button></form>{% endif %}
+  </section>
+  <section class="ways" id="devices"><h2>Where you're signed in</h2>
+    <p>Sign out anything you don't recognise, then change your password. A browser you don't use for 60 days is signed out by itself.</p>
+    <ul class="keys">{% for device in devices %}<li><div><strong>{{ device }}</strong>{% if device.token == this_device %} <span class="owned">This one</span>{% endif %}<br><span class="soft">{% if device.token != this_device %}Last used {{ device.last_seen|date:"DATETIME_FORMAT" }}{% if device.address %} from {{ device.address }}{% endif %}. {% elif device.address %}At {{ device.address }}. {% endif %}Signed in {{ device.created|date }}.</span></div>{% if device.token != this_device %}<form method="post" action="{% url 'device_end' device.pk %}">{% csrf_token %}<button class="btn" aria-label="Sign out {{ device }}">Sign out</button></form>{% endif %}</li>{% endfor %}</ul>
+    {% if devices|length > 1 %}<form method="post" action="{% url 'devices_end' %}">{% csrf_token %}<button class="btn">Sign out everywhere else</button></form>{% endif %}
   </section>
 </div>
 {% endblock %}

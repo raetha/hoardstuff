@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "hoardstuff.https",
     "hoardstuff.groups",
     "hoardstuff.inventory",
+    "hoardstuff.connections",
+    "hoardstuff.jobs",
 ]
 MIDDLEWARE = [
     # First: everything after it relies on who a request is from and whether it came over https.
@@ -44,7 +46,9 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "hoardstuff.accounts.middleware.DeviceMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
+    "hoardstuff.connections.middleware.AskerMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
