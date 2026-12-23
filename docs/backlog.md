@@ -9,7 +9,7 @@ Known work for later, most useful first within each group.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Bring the history, loans and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
+- Bring the history, loans, receipts and other files, and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
 - Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -36,7 +36,8 @@ Known work for later, most useful first within each group.
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.
-- Limits per account on storage and lookups.
+- Limits per account on pictures and lookups. Files have one.
+- Files and pictures in object storage such as S3 (`docs/architecture.md`, "Files").
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
 - Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all.
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").

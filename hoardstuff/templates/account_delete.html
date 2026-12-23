@@ -31,7 +31,7 @@
         {% for stake in form.passed_on %}<li><strong>{{ stake.shelf.name }}</strong>, with what isn't only yours. It goes to {{ stake.next }}.</li>{% endfor %}
         {% for group, person in form.new_managers %}<li><strong>{{ group }}</strong>. {{ person }} manages it after you.</li>{% endfor %}
         <li>Your name with what you have borrowed and not given back, so that its owner knows who has it.</li>
-        <li>Details and pictures you added to other people's things, without your name.</li>
+        <li>Details, pictures and files you added to other people's things, without your name.</li>
       </ul>
     </fieldset>{% endif %}
     {% include "_field.html" with field=form.confirm %}

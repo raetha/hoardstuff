@@ -212,6 +212,8 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
     if not 0 < count < item.copies or item.box_id:
         return None
+    from hoardstuff.files import keeping as files
+
     apart = _twin(item, by=by)
     apart.copies = count
     for name in ("price", "value"):
@@ -223,11 +225,13 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     item.save()
     apart.save()
     copy_cover(apart, item)
+    files.copy_all(apart, item)  # the receipt was for all of them
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
         inside.save()
         copy_cover(inside, thing)
+        files.copy_all(inside, thing)
     return apart
 
 

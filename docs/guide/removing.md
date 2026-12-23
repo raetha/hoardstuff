@@ -27,6 +27,8 @@ Open the menu under your initial and choose **Removed**. It has two pages:
 - The bin shows a thing to those who can change it. They can put it back, but only its owner can delete it before the 30 days are over. For a thing that is everyone's, whoever can change it can.
 - What was sold, given away or lost shows only to a thing's owner and those who manage the collection, like what you paid for it.
 
+- A thing's [receipt and other files](collections.md#keep-the-receipt-the-rules-and-other-files) can't be opened while it is removed. They are there again when you put it back, and are deleted with it when it leaves the bin for good.
+
 ## Whole collections
 
 Remove a collection under its **Sharing and settings**. It waits in the bin too, where only you see it. When you put it back, it is shared as it was, and its public link works again.

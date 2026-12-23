@@ -36,6 +36,16 @@ Open it and choose **Edit**. Besides its details, you can keep [where it is](pla
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
 
+## Keep the receipt, the rules and other files
+
+**Add a receipt, rules or another file** on a thing's page keeps a paper with it: the receipt, the rules or manual, a warranty, an appraisal. A thing can have up to 20 files, each up to 50 MB.
+
+- **What you can add:** PDF, pictures, text, and Word, Excel and OpenDocument files without macros. The place a phone writes into a photo is left out.
+- **Who sees it:** in a collection you share, a file is private at first. Like the price, only the thing's owner and the collection's managers see it, or everyone who adds to the collection if the thing belongs to all of you. Tick **Show it to everyone who sees this**, or choose **Change who sees it** later, for something like the rules. Files are never on a public page or in a shared list.
+- **One receipt for several things:** add it to the first, then pick it for the others under **Or one you added before**. It takes up room once.
+
+Removing a thing removes its files, except those that another thing has too.
+
 ## See what changed
 
 What you change stays, even when the source has something newer. **Changed here** on a thing's page shows your value beside the source's, and **Use theirs** goes back to that.

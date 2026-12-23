@@ -1,12 +1,16 @@
 """Fills an empty server with two sample people and their collections, to look around in."""
 
+import io
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.db.models import Q
+from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff.accounts.models import User
+from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import boxes, copies, details, places, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -188,6 +192,11 @@ Lion Knights' Castle|18|4514|In pieces
 Tree House|16|3036|Sealed
 """
 
+# what | file name | whether the others see it | text
+PAPERS = [
+    ("rules", "House rules.pdf", True, "HOUSE RULES\n\nThe youngest starts.\nWhoever wins puts it away."),
+    ("receipt", "Game Haven.pdf", False, "GAME HAVEN\n\nTicket to Ride   38.50\nCard sleeves   4.00\n\nTotal   42.50"),
+]
 # type, or nothing | title | maker | year | how many | note | one of the most wanted | shop and price
 CHRISTMAS = """
 |Wool socks|||3|Size 42, any colour but grey||Corner Knits, 12.50
@@ -307,6 +316,8 @@ class Command(BaseCommand):
         for title, age, pieces, state in rows(KITS):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
 
+        for what, name, shared, text in PAPERS:
+            self._paper(alex, "Ticket to Ride", what, name, text=text, shared=shared)
         for title, how, days, to, got in (
             ("Ticket to Ride", "sold", 40, "A neighbour", 15), ("The Hobbit", "given", 200, "Robin's sister", None),
         ):  # fmt: skip
@@ -345,6 +356,13 @@ class Command(BaseCommand):
         catan = Item.objects.get(title="Catan")
         BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _paper(self, person, title, what, name, *, text, shared):
+        page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()
+        ImageDraw.Draw(page).text((70, 80), text, "black", ImageFont.load_default(30), spacing=14)
+        page.save(out, "PDF")
+        item = Item.objects.get(title=title)
+        keeping.add(item, SimpleUploadedFile(name, out.getvalue()), by=person, what=what, shared=shared)
 
     def _list(self, person, name, titles):
         made = Lists(person).named(name)

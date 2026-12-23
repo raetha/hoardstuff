@@ -25,6 +25,32 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
 
+## Files
+
+`hoardstuff/files` keeps receipts, rules, warranties and other papers with a thing. The content is in the data folder, beside the pictures, and what is known about it is in the database: `StoredFile` for the content, `Attachment` for a thing having it.
+
+Keeping the content in the database was the other option. Then one copy of the database is a whole backup, and a file can't be lost apart from its row. Measured on SQLite with 300 files of 3 MB beside 10,000 things:
+
+| | In the database | In the data folder |
+| --- | --- | --- |
+| Size of the database | 921 MB | 21 MB |
+| Copy the database while it runs | 1.7 seconds | 0.05 seconds |
+| Add one file | 10 ms | 1 ms |
+| Longest that someone else's change waits for a 50 MB file | 79 ms | 2 ms |
+
+- **Backups decide it.** A file never changes once it is kept, so a backup tool that skips what it has copies only new ones. A SQLite database that holds them changes as a whole. Deleting files doesn't make it smaller either, until it is rebuilt.
+- **Moving is no harder.** The data folder has to come along anyway, for pictures and the secret key. `copy_database` moves the rows between any two databases, and says how many files aren't in the folder.
+- **Memory:** Django reads a value from the database whole. A file is sent piece by piece.
+- **A large site** keeps files in object storage such as S3. All reading and writing goes through Django's `default_storage`, so that is a setting and a library, not a redesign.
+- **What it costs:** the database and the folder can differ. Content is written before its row and deleted after it, so what a crash can leave is content that nothing uses. Nothing sweeps that up by itself: a server started with the wrong or an older database would then delete everybody's files. A backup copies the database first and the folder after it, for the same reason.
+
+How it works:
+
+- The same content from one person is kept once, and any number of things can have it: one receipt for five games. It goes when the last of them lets go (`keeping.let_go`), however that thing was deleted. Two people never share one, so nobody can find out that someone else has a file.
+- A file is for those whom `private.knows` names, like the price, until someone who may change the thing shows it to everyone who sees that in its collection. `keeping.seen_by` has the rule. Public pages and lists never show files, also because rules usually have a copyright.
+- `reading.py` decides what may be kept, by its content: PDF, pictures, text, and Word, Excel and OpenDocument files without macros. No HTML or SVG, which could run scripts as this site. A picture is written anew, without the place where it was taken. Only PDF, pictures and text open in the browser, under a page policy that allows nothing. The rest is downloaded.
+- What someone added counts towards their room (`files_mb`), 1000 MB unless the server's owner says otherwise.
+
 ## The same thing more than once
 
 Two people who share collections can both have Dune, and one person can have it twice. Each of those is an item, and nothing ties them together in the database: `inventory/copies.py` works out which items are copies of one edition when a page asks, among the things that person may see. A table of editions that items point to was the other option. It would let one person's correction change someone else's thing, and tell people that a copy they can't see exists.

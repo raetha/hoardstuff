@@ -40,6 +40,7 @@
     {% if can_price %}<form method="post" action="{% url 'item_price' item.pk %}" style="margin:14px 0 28px" data-once>{% csrf_token %}<button class="btn">Check the market price</button></form>{% endif %}
     {% include "_lending.html" %}
     {% endif %}
+    {% include "_files.html" %}
     {% if twins %}<h2>Other cop{{ twins|length|pluralize:"y,ies" }}</h2>
     <ul class="plain">{% for other in twins %}<li><a href="{{ other.href }}">{{ other.whose|default:"Yours" }}</a> <span class="soft">in {{ other.collection }}{% if other.box_id %}, in the box set {{ other.box }}{% endif %}{% if other.copies > 1 %}, {{ other.copies }} copies{% endif %}{% if other.condition %}, {{ other.get_condition_display|lower }}{% endif %}{% if other.signed %}, signed{% endif %}{% if other.where %}, at {{ other.where.path }}{% endif %}{% if other.lent %}, {{ other.lent.says|lower }}{% endif %}{% if other.yours.status_name %}. You said: {{ other.yours.status_name|lower }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
     {% if can_edit and not box or can_add %}<details class="yours"><summary>Another copy</summary><div class="row" style="margin-top:12px">

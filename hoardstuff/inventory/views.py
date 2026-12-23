@@ -616,6 +616,7 @@ def item(request, pk):
     borrowing = lending.of_item(request.user, thing)
     private.withhold(request.user, thing)
     values.tell(request.user, thing)
+    from hoardstuff.files import views as files
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
@@ -637,6 +638,7 @@ def item(request, pk):
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
         "contents": _contents(request.user, thing), "box": _box_of(thing),
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
+        **files.shown(request.user, thing, can_edit=can_edit),
     }  # fmt: skip
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
     return render(request, "item.html", context)

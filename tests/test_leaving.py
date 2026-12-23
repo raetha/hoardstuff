@@ -9,6 +9,8 @@ from PIL import Image
 from hoardstuff.accounts import two_step
 from hoardstuff.accounts.models import User
 from hoardstuff.connections.models import Connection
+from hoardstuff.files import keeping
+from hoardstuff.files.models import StoredFile
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import covers
@@ -58,16 +60,18 @@ def test_everything_of_theirs_goes(client, people, shelf, book, django_capture_o
     Link.objects.create(connection=Connection.objects.create(service="trakt", user=robin, secret="token"))
     upload = Upload.objects.create(user=robin, collection=shelf, names=["a.csv"])
     upload.keep([SimpleUploadedFile("a.csv", b"Title")])
-    assert default_storage.exists(covers.path(picture.name))
+    receipt = keeping.add(book, SimpleUploadedFile("a.pdf", b"%PDF-1.7"), by=robin, what="receipt").file
+    paper = keeping.path(receipt.name)
+    assert default_storage.exists(covers.path(picture.name)) and default_storage.exists(paper)
 
     with django_capture_on_commit_callbacks(execute=True):
         answer = _leave(client, robin)
     assert answer.url == reverse("login")
     assert _gone(robin)
-    for model in (Collection, Item, Place, Personal, OutsideId, Connection, Link, Upload):
+    for model in (Collection, Item, Place, Personal, OutsideId, Connection, Link, Upload, StoredFile):
         assert not model.objects.exists(), model
     assert not CollectionType.objects.filter(pk=kind.pk).exists()
-    assert not default_storage.exists(covers.path(picture.name))
+    assert not default_storage.exists(covers.path(picture.name)) and not default_storage.exists(paper)
     assert not upload.folder.exists()
     assert client.get(reverse("home")).status_code == 302
     assert "are deleted" in client.get(reverse("login")).text
