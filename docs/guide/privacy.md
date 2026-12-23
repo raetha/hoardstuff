@@ -65,7 +65,7 @@ HoardStuff uses Trakt but is not endorsed or certified by Trakt.
 
 - **See and take it:** it is all on your own pages, and [Export](export.md) gives you your collections as files.
 - **Correct it:** change your things and your account at any time.
-- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. There is no button yet that deletes a whole account, so ask your server's owner. They can block the account at once, and have to take it out of the database by hand. Copies can stay in their backups for as long as they keep those.
+- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. **Your account → Delete your account** removes you and everything that is yours at once: see [what goes and what stays](signing-in.md#delete-your-account). What you added to other people's things stays without your name, and your things stay in a family's collection only if you leave them to someone there. The sign-in log and backups aren't changed by it: copies can stay there for as long as your server's owner keeps those.
 
 HoardStuff's makers can't do any of this for you, because they have none of it.
 
