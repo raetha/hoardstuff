@@ -123,6 +123,17 @@ def test_filter_search_and_sort(client, people, shelf, book):
         assert "The Hobbit" in client.get(url, {"view": view}).text
 
 
+def test_a_search_of_a_thousand_words_is_answered(client, people, shelf, book):
+    """The database refuses that many conditions, and anyone may search a public collection."""
+    shelf.public_token = "open"
+    shelf.save()
+    words = "hobbit " * 1000
+    assert "The Hobbit" in client.get(reverse("public", args=["open"]), {"q": words}).text
+    client.force_login(people["robin"])
+    assert "The Hobbit" in client.get(reverse("collection", args=[shelf.pk]), {"q": words}).text
+    assert "The Hobbit" in client.get(reverse("search"), {"q": words}).text
+
+
 def test_search_finds_a_barcode_however_it_is_written(client, people, book):
     client.force_login(people["robin"])
     for written in ("0261102214", "978-0-261-10221-7"):

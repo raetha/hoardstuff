@@ -26,6 +26,7 @@ class AccountsConfig(AppConfig):
         from . import devices, two_step
 
         def signed_in(request, user, **kwargs):
+            request.session.set_expiry(None)
             two_step.confirm(request)
             devices.begin(request, user)
 

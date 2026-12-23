@@ -17,7 +17,7 @@ Set these in your Compose file, or in a `.env` file next to it.
 | `HOARDSTUFF_DATABASE_URL` | SQLite in `/data` | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. |
 | `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. A household doesn't need it; it is for running several workers. |
 | `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
-| `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `8` | How many requests run at once. More than one worker needs Redis or Valkey. |
+| `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `16` | How many requests run at once. More than one worker needs Redis or Valkey. |
 | `HOARDSTUFF_SECRET_KEY` | made on first start | Signs sessions. Kept in `/data/secret_key`. |
 | `HOARDSTUFF_LOG_LEVEL` | `INFO` | `DEBUG` to `ERROR`. |
 | `PUID`, `PGID` | `1000` | Who owns the files in `/data` on the host. |

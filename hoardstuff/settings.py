@@ -49,6 +49,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "hoardstuff.accounts.middleware.DeviceMiddleware",
+    "hoardstuff.accounts.middleware.BodyLimitMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
@@ -78,23 +79,24 @@ TEMPLATES = [
 DATABASES = {"default": env.database(env.get("DATABASE_URL"), DATA_DIR)}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Holds lookup answers, the pace of outside requests and failed sign-ins. Several workers need the
-# shared one to agree on those.
+# "default" holds lookup answers and the pace of outside requests, "guesses" the wrong passwords. Several workers
+# need the shared one to agree on those.
 if _redis := env.get("REDIS_URL"):
-    CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": _redis,
-            "KEY_PREFIX": "hoardstuff",
-        }
+    _cache = {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": _redis,
+        "KEY_PREFIX": "hoardstuff",
     }
+    CACHES = {"default": _cache, "guesses": {**_cache, "KEY_PREFIX": "hoardstuff-guesses"}}
     SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 else:
     CACHES = {
-        "default": {
+        name: {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "OPTIONS": {"MAX_ENTRIES": 2000},
+            "LOCATION": name,
+            "OPTIONS": {"MAX_ENTRIES": most},
         }
+        for name, most in (("default", 2000), ("guesses", 100_000))
     }
 
 AUTH_USER_MODEL = "accounts.User"

@@ -1,7 +1,12 @@
+import hashlib
+import hmac
 from functools import wraps
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.urls import reverse
 
 from . import two_step
 
@@ -16,14 +21,32 @@ def admin_required(view):
     return wrapped
 
 
-def confirm_first(view):
+def confirm_first(view=None, *, back: str = "account"):
     """For pages that change how someone signs in. A session lasts for weeks, so an open browser
-    isn't proof enough: after a quarter of an hour they give their password or passkey again."""
+    isn't proof enough: after a quarter of an hour they give their password or passkey again,
+    and go on to the page called *back*."""
+    if view is None:
+        return lambda view: confirm_first(view, back=back)
 
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         if not two_step.confirmed(request):
-            return redirect("confirm")
+            return redirect(f"{reverse('confirm')}?{urlencode({'next': reverse(back)}, safe='/')}")
         return view(request, *args, **kwargs)
 
     return wrapped
+
+
+def setup_code() -> str:
+    """What the first account needs. Only whoever can read the container's log knows it, so a stranger who finds
+    a new server first can't take it. It comes from the secret key, so every worker process has the same one."""
+    letters = "abcdefghjkmnpqrstuvwxyz23456789"  # without those that look alike
+    digest = hmac.digest(settings.SECRET_KEY.encode(), b"hoardstuff: the first account", hashlib.sha256)
+    code = "".join(letters[byte % len(letters)] for byte in digest[:12])
+    return "-".join(code[i : i + 4] for i in range(0, 12, 4))
+
+
+def is_setup_code(given: str) -> bool:
+    """However it is typed: capitals, spaces and dashes don't matter."""
+    plain = "".join(c for c in given.lower() if c.isalnum())
+    return hmac.compare_digest(plain.encode(), setup_code().replace("-", "").encode())
