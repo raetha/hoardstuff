@@ -189,6 +189,81 @@ def email_confirm(request, token):
     return redirect("account")
 
 
+@login_not_required
+def forgot(request):
+    """Says the same whoever is asked for, and takes as long, so that nobody learns who has an account here."""
+    if not mail.ready():
+        return redirect("login")
+    form, sent = ForgotForm(request.POST or None), False
+    if form.is_valid():
+        if guesses.may_ask_for_password(request):
+            mail.later(addresses.recover, form.cleaned_data["who"], request.META.get("REMOTE_ADDR", ""))
+            sent = True
+        else:
+            form.add_error(None, "That was asked many times from your address. Try again in 15 minutes.")
+    return render(request, "forgot.html", {"form": form, "sent": sent})
+
+
+def _ask(request, user) -> None:
+    if addresses.ask(user):
+        messages.success(request, f"We sent a link to {user.new_email}. Open it to confirm that address.")
+    else:
+        messages.error(request, "That's a lot of emails. Try again in 15 minutes.")
+
+
+@confirm_first
+def account_email(request):
+    user, form = request.user, AddressForm()
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "again" and user.new_email and mail.ready():
+            _ask(request, user)
+            return redirect("account_email")
+        if action == "drop":
+            user.new_email = ""
+            user.save(update_fields=["new_email"])
+            messages.success(request, "Forgotten.")
+            return redirect("account_email")
+        if action == "remove":
+            before, user.email, user.new_email = user.email, None, ""
+            user.save(update_fields=["email", "new_email"])
+            if before:
+                addresses.tell(request, user, "Your email address was removed.", to=before)
+            messages.success(request, "Your email address is removed.")
+            return redirect("account_email")
+        form = AddressForm(request.POST)
+        if form.is_valid():
+            address = form.cleaned_data["address"]
+            if address == user.email:
+                messages.success(request, "That is your address already.")
+                return redirect("account_email")
+            user.new_email = address
+            user.save(update_fields=["new_email"])
+            if mail.ready():
+                _ask(request, user)
+            else:
+                messages.warning(request, "Kept, but it can't be confirmed until this server can send email.")
+            return redirect("account_email")
+    return render(request, "account_email.html", {"form": form, "can_send": mail.ready()})
+
+
+def email_confirm(request, token):
+    """Where the link in an email leads. It only works for whoever is signed in to the account that asked for
+    it, so nobody can have their own address confirmed for someone else's account."""
+    user = request.user
+    if not user.new_email or not addresses.CONFIRM.check_token(user, token):
+        messages.error(request, f"That link no longer works, or isn't for “{user.username}”.")
+        return redirect("account")
+    before, address = user.email, user.new_email
+    if addresses.confirm(user, address):
+        if before:
+            addresses.tell(request, user, f"Your email address was changed to {address}.", to=before)
+        messages.success(request, f"{address} is confirmed. You can sign in and get a new password with it.")
+    else:
+        messages.error(request, f"Another account here already uses {address}, so it can't be used for this one.")
+    return redirect("account")
+
+
 def _ways_in(request) -> dict:
     return {
         "passkeys": request.user.passkeys.all(),
