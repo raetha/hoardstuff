@@ -1,6 +1,7 @@
 # HoardStuff: docker-compose example
 # Copy this file to docker-compose.yml, and .env.example to .env if you want to change anything.
 # Everything has a default: as it stands, this keeps its data in ./data with SQLite.
+# For PostgreSQL or MariaDB, with Valkey, use a compose.yaml from examples/databases/ instead.
 
 services:
   hoardstuff:
@@ -31,37 +32,3 @@ services:
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
-    # depends_on: [db]
-
-  # ── Optional: PostgreSQL ─────────────────────────────────────────────────
-  # HOARDSTUFF_DATABASE_URL=postgres://hoardstuff:${DB_PASSWORD}@db/hoardstuff
-  #
-  # db:
-  #   image: postgres:18-alpine
-  #   restart: unless-stopped
-  #   environment:
-  #     POSTGRES_USER: hoardstuff
-  #     POSTGRES_PASSWORD: "${DB_PASSWORD}"
-  #   volumes:
-  #     - ./db:/var/lib/postgresql
-
-  # ── Optional: MariaDB ────────────────────────────────────────────────────
-  # HOARDSTUFF_DATABASE_URL=mariadb://hoardstuff:${DB_PASSWORD}@db/hoardstuff
-  #
-  # db:
-  #   image: mariadb:11.8
-  #   restart: unless-stopped
-  #   environment:
-  #     MARIADB_DATABASE: hoardstuff
-  #     MARIADB_USER: hoardstuff
-  #     MARIADB_PASSWORD: "${DB_PASSWORD}"
-  #     MARIADB_RANDOM_ROOT_PASSWORD: "1"
-  #   volumes:
-  #     - ./db:/var/lib/mysql
-
-  # ── Optional: Valkey (or Redis) ──────────────────────────────────────────
-  # HOARDSTUFF_REDIS_URL=redis://valkey:6379
-  #
-  # valkey:
-  #   image: valkey/valkey:9-alpine
-  #   restart: unless-stopped

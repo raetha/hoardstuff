@@ -31,6 +31,7 @@ from hoardstuff.groups.models import Group  # noqa: E402
 from hoardstuff.importing.saving import bring_in  # noqa: E402
 from hoardstuff.inventory import places  # noqa: E402
 from hoardstuff.inventory.models import Collection, CollectionType, Item  # noqa: E402
+from hoardstuff.lists.keeping import Lists, put  # noqa: E402
 from hoardstuff.plugins import Record  # noqa: E402
 
 TIMES = 5
@@ -89,6 +90,11 @@ def main() -> None:
 
         return get
 
+    best = Lists(alex).named("Best")
+    put(best, shelf.items.values_list("pk", flat=True))
+    best.public_token = "open"
+    best.save()
+
     here, thing = f"/collections/{shelf.pk}/", shelf.items.first().pk
     pages = {
         "Home": "/", "A collection": here, "A collection, as a list": f"{here}?view=list",
@@ -96,7 +102,9 @@ def main() -> None:
         "A collection, searched": f"{here}?q=book+42", "A thing": f"/items/{thing}/",
         "Editing a thing": f"/items/{thing}/edit/",
         "Search": "/search/?q=book+42", "Search, everything": "/search/", "Statistics": "/statistics/",
-        "Places": "/places/", "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
+        "Places": "/places/", "Lists": "/lists/", "A list": f"/lists/{best.pk}/",
+        "A list, by its link": "/shared/list/open/", "A list, by its link, searched": "/shared/list/open/?q=book+42",
+        "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
         "Export, Excel": f"/export/file/?collection={shelf.pk}&format=xlsx",
     }  # fmt: skip
     print(f"With {total:,} things in one collection")

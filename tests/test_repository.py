@@ -15,6 +15,7 @@ import rebuild  # noqa: E402
 import release_notes  # noqa: E402
 
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
+DATABASES = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "examples/databases").glob("*/compose.yaml"))
 INTERNET = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "examples/internet").glob("*/compose.yaml"))
 
 
@@ -98,12 +99,25 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
         "cap_add": ["CHOWN", "DAC_READ_SEARCH", "SETGID", "SETUID"],
         "security_opt": ["no-new-privileges:true"],
     }
-    for name in ("compose.yaml", "examples/docker-compose.yml.example", *INTERNET):
+    for name in ("compose.yaml", "examples/docker-compose.yml.example", *DATABASES, *INTERNET):
         service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
         assert {key: service.get(key) for key in limits} == limits, name
     smoke_test = (ROOT / "scripts/test_image.sh").read_text()
     assert f"--tmpfs {limits['tmpfs'][0]} " in smoke_test
     assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
+
+
+@pytest.mark.parametrize("name", DATABASES)
+def test_nothing_outside_reaches_an_examples_database(name):
+    """HoardStuff unpickles what Valkey holds, so whoever can write there could run code in it."""
+    text = (ROOT / name).read_text()
+    compose = yaml.safe_load(text)
+    assert compose["networks"]["data"] == {"internal": True}
+    for service in ("db", "valkey"):
+        found = compose["services"][service]
+        assert found["networks"] == ["data"] and "ports" not in found
+        assert found["read_only"] and found["cap_drop"] == ["ALL"]
+    assert "${DB_PASSWORD:?" in text and "${VALKEY_PASSWORD:?" in text
 
 
 @pytest.mark.parametrize("name", INTERNET)

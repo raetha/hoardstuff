@@ -120,6 +120,22 @@ def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: s
     )  # fmt: skip
 
 
+def copy(picture, item):
+    """The same picture for another saved item, with files of its own. None when they are gone."""
+    name = f"{uuid.uuid4().hex}.jpg"
+    try:
+        for suffix in SIZES:
+            with default_storage.open(path(picture.name, suffix)) as stored:
+                default_storage.save(path(name, suffix), ContentFile(stored.read()))
+    except FileNotFoundError:
+        remove(name)
+        return None
+    return item.pictures.create(
+        name=name, color=picture.color, width=picture.width, height=picture.height, added_by=picture.added_by,
+        source_url=picture.source_url, caption=picture.caption,
+    )  # fmt: skip
+
+
 def show(item, picture) -> None:
     """Makes one of its pictures the cover, or none. The caller saves the item."""
     item.cover, item.cover_color = (picture.name, picture.color) if picture else ("", "")

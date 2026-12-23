@@ -23,6 +23,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="item",
-            index=models.Index(fields=["work_key"], name="inventory_i_work_ke_8f6fd5_idx"),
+            index=models.Index(fields=["collection", "work_key"], name="inventory_i_collect_fa885d_idx"),
         ),
     ]

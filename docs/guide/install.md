@@ -36,9 +36,24 @@ Everyone can read that password here, so don't put this on the internet. To star
 
 ## Use another database
 
-SQLite is built in, and a household needs nothing else. To use PostgreSQL or MariaDB, set `HOARDSTUFF_DATABASE_URL` before the first start. The [example Compose file](../../examples/docker-compose.yml.example) has both ready to switch on, and [Settings](settings.md) shows how the address is written.
+SQLite is built in, and it is the best choice for a household: the quickest of the three for one server, with nothing to look after and one folder to back up. We tried it with 10,000 things in one household, and with 310,000 on one server.
 
-There is no tool yet to move from one database to another.
+Choose **PostgreSQL** when many people use the server at the same time, or when you want it to grow into a public one. **MariaDB** works just as well at home, if you already run it. There is a ready setup for each, with Valkey beside it so that HoardStuff can use several processor cores:
+
+| Setup | Holds |
+| --- | --- |
+| [postgres/compose.yaml](../../examples/databases/postgres/compose.yaml) | HoardStuff, PostgreSQL 18, Valkey 9 |
+| [mariadb/compose.yaml](../../examples/databases/mariadb/compose.yaml) | HoardStuff, MariaDB 11.8, Valkey 9 |
+
+1. Copy one of them to a folder of its own, with [.env.example](../../examples/databases/.env.example) beside it as `.env`.
+2. Set the two passwords in `.env`.
+3. Run `docker compose up -d`.
+
+The database and Valkey are on a network of their own that nothing outside can reach, and have no open ports. Keep it that way: whoever can write to Valkey can take over HoardStuff.
+
+For a database you already have, set `HOARDSTUFF_DATABASE_URL` before the first start. [Settings](settings.md) shows how the address is written.
+
+Choose before you fill your shelves: there is no tool yet to move from one database to another.
 
 ## How the container is locked down
 

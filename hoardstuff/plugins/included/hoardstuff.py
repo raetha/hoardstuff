@@ -55,6 +55,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
         reads=[Read(day(read.get("started", "")), day(read.get("finished", ""))) for read in yours.get("reads", [])],
         read_count=yours.get("times", 0), pages_read=yours.get("pages_read"), seconds_heard=yours.get("seconds_heard"),
         rating=Decimal(str(yours["rating"])) if "rating" in yours else None, review=yours.get("review", ""),
+        tags=yours.get("lists", []),
         cover=file.inside(cover) if cover else b"",
         ids={"tmdb": number} if source.get("key") == "tmdb" and kind == "movie" and number else {},
         # Not its number there: another server's thing can have the same one.

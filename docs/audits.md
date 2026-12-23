@@ -6,7 +6,7 @@ Reviews of the whole project. Repeat before a release and whenever the owner ask
 
 The general checklist is the owner's `repo-review` skill. This project adds:
 
-1. **Access:** every address in `hoardstuff/urls.py` that takes a collection or item is in `_pages` in `tests/test_collections.py`, for each role.
+1. **Access:** every address in `hoardstuff/urls.py` that takes a collection or item is in `_pages` in `tests/test_collections.py`, for each role, and every address that takes a list in `tests/test_lists.py`.
 2. **Lookups:** `python3 scripts/check_sources.py` with the keys set, and compare the answers with the samples in `tests/test_lookup.py`.
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
 4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size.
@@ -17,7 +17,7 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 
 ## 2026-12-23, everything built so far, before 0.1.0
 
-At the owner's request, the whole project with every step of the general checklist, and security first: HoardStuff as a server that is open to the internet from someone's home. Reviewed at `7a8c423`, and later with account deletion (`f85d246`).
+At the owner's request, the whole project with every step of the general checklist, and security first: HoardStuff as a server that is open to the internet from someone's home. Reviewed at `7a8c423`, later with account deletion (`f85d246`), and with copies, lists and the database setups (`e6aa5c5`).
 
 1. **Pull requests and versions:** every Python package, action, scanner library and base image is the newest. Each action's commit is the tag it claims.
 2. **Security:** fixed. Nobody got in. As a stranger it was possible to:
@@ -30,7 +30,7 @@ At the owner's request, the whole project with every step of the general checkli
     With someone's open browser it was possible to change other people's accounts without a password. That asks for one now. Covers could be asked for at any port, and told their server the contact address. The version showed to strangers. CodeQL (Python, JavaScript, workflows) found nothing else that holds: the old TLS versions it warns about are refused, which was tried. pip-audit has only CVE-2026-137940 in Pillow, in a part that isn't used, and there is no fix yet. Workflow permissions, pins and secrets are as they should be. The alerts on GitHub can't be read from a session.
 3. **Correctness:** fixed, each with a test that failed before. Privacy, where features meet: a home-made type's private choice field showed on shared and public pages and could be filtered by; an imported location that was too long went into the notes, which managers outside the family can read; friends turned into a family gave its managers power over what others had shared; private details and other people's things went to a linked service. Others: one failing thing stopped all look-ups and refreshes after it, damaged pictures and a plugin's mistake gave an error page, and long numbers from a service weren't recognised again. Coverage is 96%. On `dev` two runs had failed, and both causes were fixed in the next push.
 4. **Tests and tooling:** the check of who reaches which page left out several addresses. It now has all, and fails when a new one is missing.
-5. **Performance:** good. With 5,000 things and SQLite, in milliseconds: home 27, a collection 32, its search 35, a thing 26, search 69, search with everything in it 381, statistics 388, places 13, export as JSON 815 and as Excel 1,389, importing 1,000 more 2,353. With 10,000: search 103, search with everything 751, statistics 791, Excel 2,698. The number of queries is the same.
+5. **Performance:** good. With 5,000 things and SQLite, in milliseconds: home 27, a collection 32, its search 35, a thing 26, search 69, search with everything in it 381, statistics 388, places 13, export as JSON 815 and as Excel 1,389, importing 1,000 more 2,353. With 10,000: search 103, search with everything 751, statistics 791, Excel 2,698. The number of queries is the same. A list with all 5,000 takes about as long as a collection, also by its public link.
 6. **Quality bar:** doesn't apply, since there is no outside one for this kind of project.
 7. **Upstream:** the lookup sources answer as expected in the weekly check. TMDB, BoardGameGeek, IGDB and Google Books need keys, so they weren't tried.
 8. **Translations:** don't apply, since there is only English. It is in the backlog.

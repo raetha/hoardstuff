@@ -28,6 +28,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Find anything by what it is:** search every collection at once and narrow it by author, genre, format, decade, series, shop, place, number of players or any field you added, and by ranges such as games of up to an hour. Each choice says how many things it leaves. An author, genre or publisher on a thing's page leads to the rest like it.
 - **Statistics:** what you paid by month or year, where you buy the most, what you got each year, and your collections by author, genre, format, decade and more. Every bar opens the things it counts.
 - **Editions and series:** keep each edition of a book, film, album or game apart, and see a whole series together, such as all the Ghostbusters films.
+- **The same thing twice:** count copies that are the same, and keep one that is signed, worn or somewhere else apart. When you scan something, you see whether you have it already, and whether someone who shares with you does. A thing's page lists every copy you can see and whose it is, and a search filter finds your doubles.
 - **Ebooks and audiobooks** stand with your other books, with the file or app they are in, who reads them and how long they are. A book you own in several editions or formats shows them all in one place, whichever of your collections they are in.
 - **Video games by platform:** pick the platform your copy is for, from the Atari 2600 to the Switch 2, note whether it's sealed, complete or only the game, and look at one platform at a time.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
@@ -36,6 +37,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
 - **What you paid stays between you:** people you share with see what is in a collection. Only a thing's owner and the collection's managers also see its price, shop, date and notes, and any field you make private.
+- **Favorites and lists:** mark what you love, and put things together under any name, across all your collections and types: the best of the year, or what to play on a rainy Sunday. Put everything a search finds in a list at once, and turn the tags of an imported file into lists.
+- **Share a list by itself:** show it to a person, a group or anyone with a link, without opening the collections behind it. Prices, places, notes and owners stay hidden, and things that others only showed to you aren't passed on.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
 - **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
@@ -47,5 +50,5 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **Delete your account:** it takes everything that is yours along, also out of shared collections. In a family you can leave your things to someone instead, and what belongs to others always stays.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
-- **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.
+- **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported, with a ready Compose setup for each database. Settings, people and lookup keys are managed in the browser.
 - **A locked-down image:** it holds Python and HoardStuff and no shell or installers, runs as an ordinary user without special rights, and with the example Compose file can write only to its data folder. Each month it is rebuilt with current security fixes, tested, and published again.

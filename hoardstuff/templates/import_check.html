@@ -5,7 +5,7 @@
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
   <div class="head"><h1>{% if total %}{{ total }} {{ shelf.type.noun }}{{ total|pluralize }} from {{ found.sources|join:", " }}{% else %}Nothing to bring in yet{% endif %}</h1></div>
   {% if found.problems %}<ul class="errorlist" style="margin-bottom:24px">{% for problem in found.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
-  {% if total %}<p>{% if here %}{{ here }} {{ here|pluralize:"is,are" }} in {{ shelf.name }} already, and won't be added twice. What is missing there gets filled in.{% else %}None of them {{ total|pluralize:"is,are" }} in {{ shelf.name }} yet.{% endif %}{% if found.skipped %} {{ found.skipped }} line{{ found.skipped|pluralize }} without a title {{ found.skipped|pluralize:"is,are" }} left out.{% endif %}{% if tagged %} Tags and extra shelves aren't kept, since HoardStuff has no tags yet.{% endif %}</p>{% endif %}
+  {% if total %}<p>{% if here %}{{ here }} {{ here|pluralize:"is,are" }} in {{ shelf.name }} already, and won't be added twice. What is missing there gets filled in.{% else %}None of them {{ total|pluralize:"is,are" }} in {{ shelf.name }} yet.{% endif %}{% if found.skipped %} {{ found.skipped }} line{{ found.skipped|pluralize }} without a title {{ found.skipped|pluralize:"is,are" }} left out.{% endif %}</p>{% endif %}
 
   {% if found.headings %}<details class="callout"{% if found.title_missing %} open{% endif %}><summary>What the columns mean</summary>
     <form method="post" style="margin-top:16px">{% csrf_token %}
@@ -20,6 +20,7 @@
     <fieldset><legend>How to add them</legend>
       {% if marked %}<div class="f"><label class="tick"><input type="checkbox" name="marked"> <span>Only the {{ marked }} marked as owned. The file doesn't say it for the rest.</span></label></div>{% endif %}
       {% if looks_up %}<div class="f"><label class="tick"><input type="checkbox" name="look_up" checked> <span>Look up covers and missing details afterwards. What the file says stays as it is.</span></label></div>{% endif %}
+      {% if tagged %}<div class="f"><label class="tick"><input type="checkbox" name="tagged" checked> <span>Make {{ tagged }} list{{ tagged|pluralize }} from {{ tagged|pluralize:"its tag,the tags" }} and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.</span></label></div>{% endif %}
       {% if owners %}<div class="f"><label for="whose">These belong to</label><select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:"everyone" }}</option>{% endfor %}</select></div>{% endif %}
     </fieldset>
     <div class="row"><button class="btn go" name="save" value="1">Add them</button><button class="btn" name="stop" value="1">Don't add anything</button></div>

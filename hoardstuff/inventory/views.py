@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, siteconfig
 from hoardstuff.groups.models import Group
 
-from . import collecting, covers, details, identifiers, looks, private
+from . import collecting, copies, covers, details, identifiers, looks, private
 from .forms import CollectionForm, ItemForm, OwnFieldsForm, ShareForm, TypeForm
 from .models import ADDS, CHANGES_ALL, Collection, CollectionType, Item, Membership, PersonalType
 from .places import Places
@@ -78,10 +78,13 @@ def home(request):
     from hoardstuff.groups.views import invitations_for
     from hoardstuff.tracking.accounts import signs
 
-    everything = list(_collections(request.user).annotate(total=Count("items", distinct=True)))
+    everything = list(_collections(request.user))
+    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything]).order_by()
+    totals = dict(held.values_list("collection_id").annotate(total=Count("pk")))
     off = collecting.turned_off(request.user)
     shelves = [shelf for shelf in everything if shelf.type_id not in off]
     for shelf in shelves:
+        shelf.total = totals.get(shelf.pk, 0)
         shelf.role = shelf.role_of(request.user)
         shelf.wall_style = looks.wall_style(shelf.wall)
         shelf.shown = list(shelf.items.order_by("sort_title", "pk")[:ON_HOME])
@@ -184,6 +187,8 @@ def _collection_page(request, shelf):
         item.collection = elsewhere.get(item.collection_id, shelf)
     if places:
         places.tell(*page)
+    if view == "editions" and not shelf.public:
+        copies.tell_whose(request.user, *page)
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -206,7 +211,8 @@ def _alongside(user, shelf):
     """The things to compare editions with: of this type, in every collection someone sees. In public, only here."""
     if shelf.public:
         return shelf.items.all()
-    return Item.objects.filter(collection__in=Collection.objects.visible_to(user).filter(type=shelf.type_id))
+    shelves = Collection.objects.visible_to(user).filter(type=shelf.type_id).order_by()
+    return Item.objects.filter(collection__in=list(shelves.values_list("pk", flat=True)))
 
 
 def _in_editions(user, shelf):
@@ -326,19 +332,6 @@ def collection_delete(request, pk):
 # ---- adding things
 
 
-def _owned(shelf, candidates) -> None:
-    """Marks the candidates this collection already has."""
-    for found in candidates:
-        same = Q(source=found.source, source_id=found.source_id) if found.source_id else Q(pk=None)
-        if found.platforms:
-            same |= Q(source=found.source, source_id__startswith=f"{found.source_id}@")
-        if found.identifier:
-            same |= Q(identifier=found.identifier)
-        found.owned = shelf.items.filter(same).select_related("owner").first()
-        if found.owned:
-            found.owned.collection = shelf
-
-
 def _owners(shelf, user) -> list:
     """Who this person may say a thing belongs to. None is everyone."""
     people = shelf.people if shelf.role in CHANGES_ALL else [user]
@@ -397,7 +390,8 @@ def item_find(request, pk):
     if result:
         for found in result.candidates if code else []:
             found.identifier = found.identifier or code
-        _owned(shelf, result.candidates)
+        others = _collections(request.user).filter(type=shelf.type_id)
+        copies.find(request.user, shelf, others, result.candidates, _adding_for(request, shelf))
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     asks = lookup.ASKS.get(shelf.type.lookup, {})
@@ -482,8 +476,12 @@ def item_new(request, pk):
     if request.POST.get("candidate"):
         found = _candidate(request)
         details.take(item, found)
+    copy_of = request.POST.get("copy_of") or request.GET.get("copy_of", "")
+    copied = _open_item(request.user, int(copy_of)) if copy_of.isdecimal() and not found else None
+    if copied:
+        copies.start_like(item, copied, by=request.user)
     saving = request.method == "POST" and "save" in request.POST
-    if not saving and not found:
+    if not saving and not found and not copied:
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         item.title, item.maker = request.GET.get("title", "")[:300], request.GET.get("maker", "")[:300]
         if request.GET.get("like", "").isdecimal():
@@ -497,6 +495,8 @@ def item_new(request, pk):
         details.save(item, before, by=request.user)
         if found:
             _add_cover(item, found)
+        elif copied and not form.cleaned_data["cover_file"]:
+            copies.copy_cover(item, copied)
         if form.cleaned_data["cover_file"]:
             covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
             item.save()
@@ -506,6 +506,7 @@ def item_new(request, pk):
         messages.success(request, f"{item.title} added.")
         return redirect("item_find", pk) if "another" in request.POST else redirect("item", item.pk)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": request.POST.get("candidate", "")}
+    context["copied"] = copied
     return render(request, "item_form.html", context)
 
 
@@ -529,6 +530,7 @@ def item(request, pk):
     can_edit = thing.can_change(request.user)
     Places(request.user).tell(thing)
     private.withhold(request.user, thing)
+    from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
 
     from .finding_views import linked
@@ -541,23 +543,41 @@ def item(request, pk):
         "makers": links["maker"],
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
-        "series": series if len(series) > 1 else [], "editions": _editions(request.user, thing),
+        "series": series if len(series) > 1 else [], **_same_work(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(request.user, thing) if can_edit else [],
         "can_add": thing.collection.role in ADDS,
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
     }  # fmt: skip
-    return render(request, "item.html", context | tracking.shown(request.user, thing))
+    return render(
+        request, "item.html", context | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
+    )
 
 
-def _editions(user, thing) -> list[Item]:
-    """The same work in another edition or format, in any collection this person can see."""
+def _same_work(user, thing) -> dict[str, list[Item]]:
+    """The other copies of this very edition, and the other editions and formats, in any collection this person can
+    see."""
+    from hoardstuff.tracking.models import Personal
+
     shelves = {shelf.pk: shelf for shelf in _collections(user).filter(type=thing.collection.type_id)}
-    same = Item.objects.filter(collection__in=shelves, work_key=thing.work_key).exclude(pk=thing.pk)
-    found = list(same.order_by("year", "pk")[:24]) if thing.work_key else []
-    for other in found:
+    near = Item.objects.filter(copies.near(thing), collection__in=list(shelves)).exclude(pk=thing.pk)
+    found = {"twins": [], "editions": []}
+    for other in near.select_related("owner").order_by("year", "pk")[:100]:
         other.collection = shelves[other.collection_id]
+        private.withhold(user, other)
+        if copies.same(thing, other):
+            found["twins"].append(other)
+        elif thing.work_key and other.work_key == thing.work_key:
+            found["editions"].append(other)
+    found = {name: items[:24] for name, items in found.items()}
+    said = {mine.item_id: mine for mine in Personal.objects.filter(user=user, item__in=found["twins"])}
+    for other in found["twins"]:
+        if other.pk in said:
+            said[other.pk].item = other
+            other.yours = said[other.pk]
+    Places(user).tell(*found["twins"])
+    copies.tell_whose(user, *found["twins"], *found["editions"])
     return found
 
 

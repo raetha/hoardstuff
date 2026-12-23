@@ -11,6 +11,8 @@ A new collection is yours alone. Open it, choose **Sharing and settings**, and p
 | **One person** | Showing someone your books | The same as friends, for one |
 | A **public link** | Anyone | Looking only, without an account |
 
+To show only some of your things, or a mix from several collections, [share a list](lists.md) instead.
+
 Make families and groups of friends under **People**. Being in a group shows nobody your things until you share a collection with it. People are asked before they are in a family, because in one you share where things are and its managers can change what belongs to it. The question is on their first page. For the same reason a group of friends can't become a family once others are in it.
 
 Only a family sees where its things are kept. Friends and single people you share with never do, whatever else they can do: see [Places](places.md).

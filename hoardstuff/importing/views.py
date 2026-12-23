@@ -13,7 +13,7 @@ from hoardstuff.plugins.loading import loaded
 
 from . import NoTitle, read
 from .models import Unfilled, Upload
-from .saving import Known, bring_in
+from .saving import Known, bring_in, whose_in
 from .spreadsheet import targets
 
 MOST_FILES = 100  # what Django takes in one form
@@ -134,7 +134,7 @@ def check(request, pk, upload):
         raise Http404 from exc
     if "save" in request.POST and found.records:
         return _save(request, shelf, waiting, found)
-    lists, already = _lists(found), Known(shelf)
+    lists, already = _lists(found), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
     owners = _owners(shelf, request.user)
     rows = [{"record": record, "here": already.take(source, record)} for source, record in found.records]
     context = {
@@ -143,7 +143,7 @@ def check(request, pk, upload):
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in ("books", "screen", "music", "boardgames", "videogames"),
-        "tagged": any(record.tags for _, record in found.records),
+        "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
     }  # fmt: skip
     return render(request, "import_check.html", context)
 
@@ -168,7 +168,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
         owner = offered.get(request.POST["whose"], _adding_for(request, shelf))
     else:
         owner = _adding_for(request, shelf)
-    outcome = bring_in(shelf, records, by=request.user, owner=owner)
+    outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
     if "look_up" in request.POST and shelf.type.lookup not in (CollectionType.Lookup.NONE, "barcode"):
         Unfilled.objects.bulk_create([Unfilled(item=item, user=request.user) for item in outcome.added])
     waiting.discard()

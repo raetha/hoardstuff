@@ -8,7 +8,9 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item, Person
 from hoardstuff.lookup import Candidate
 from hoardstuff.urls import urlpatterns
 
-THING_ACTIONS = ("item_restore", "item_go_back", "item_refresh", "item_same", "picture_add")
+THING_ACTIONS = (
+    "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
+)  # fmt: skip
 
 
 def _pages(shelf, book):
@@ -18,6 +20,7 @@ def _pages(shelf, book):
     return [
         (reverse("collection", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
+        (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_find", args=c), "get", "member"),
         (reverse("item_new", args=c), "get", "member"),
         (reverse("collection_export", args=c), "get", "viewer"),

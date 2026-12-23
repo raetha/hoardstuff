@@ -187,7 +187,8 @@ def test_a_member_does_not_change_what_belongs_to_someone_else(client, people, s
     Item.objects.create(collection=shelf, title="Dune", identifier="9780441013593", added_by=people["robin"])
     shelf.memberships.create(user=people["sam"], role=Membership.Role.MEMBER)
     client.force_login(people["sam"])
-    client.post(choose(client, shelf, WITH_REVIEW), {"save": 1, "list": ["read"]})
+    only_read = WITH_REVIEW.replace(b"Lent to Sam,2,1", b"Lent to Sam,2,0")
+    client.post(choose(client, shelf, only_read), {"save": 1, "list": ["read"]})
     dune = shelf.items.get()
     assert dune.maker == "" and dune.personal.get().user == people["sam"]
 

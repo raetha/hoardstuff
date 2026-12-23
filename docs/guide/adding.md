@@ -12,7 +12,8 @@ HoardStuff looks the number up and shows what it found:
 
 - **Add** saves it straight away.
 - **Check first** opens the full form, filled in, so you can change something before saving.
-- **You already have this** marks what is in the collection already.
+- **You already have this** marks what is in the collection already. **One more copy** counts a second one that is just the same, and **Add it separately** keeps it as a thing of its own.
+- **Sam has it in Film night** tells you about copies of other people, and those in your other collections, as far as you can see them. You can still add yours.
 
 Film and game databases don't know barcodes. For those, the barcode gives the product's name in the shops, and you pick the right title from what that finds.
 
@@ -46,11 +47,24 @@ If you keep a list in another app, [bring in its file](importing.md) instead of 
 
 ## Different editions and formats
 
-Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers. Two copies that differ in price, condition or signature are also best added separately. For copies that are all the same, set **Copies**.
+Add each edition as its own thing: a paperback and a hardcover of The Hobbit have different ISBNs, pages and covers.
 
 **Add another edition or format** on a thing's page starts a new one with the title, author and series filled in. Each thing's page lists its other editions, also those in other collections you can see.
 
 HoardStuff knows two things are the same work by their title and first author, artist or maker. When that isn't enough, such as for a translation, open **Editions that don't match up** and put the two together. The same place takes apart two that only share a name.
+
+## More than one copy
+
+Copies that are the same are one thing with a number. Raise it with **One more just like it**, under **Another copy** on the thing's page, or set **Copies** under **Edit**. What you paid is for all of them together.
+
+A copy that is signed, in another condition or in another place is best kept as a thing of its own:
+
+- **Add one that differs** starts a new one with all the details and the cover filled in.
+- **One of these 3 differs** takes one out of a number you already have, with its share of the price.
+
+**Other copies** on a thing's page lists every copy you can see: yours, and those of people who share a collection with you, with whose each one is. What someone else paid, their notes and where they keep it stay [hidden](sharing.md), and you never hear of a copy in a collection you can't open.
+
+HoardStuff takes two things for copies of each other by their ISBN, barcode or number at the source. Without those, title and maker have to be the same, and nothing else may differ, such as the format or the publisher.
 
 ## Ebooks and audiobooks
 

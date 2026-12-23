@@ -11,6 +11,7 @@ from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
+from hoardstuff.lists import views as lists
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
@@ -18,6 +19,7 @@ from hoardstuff.tracking import views as tracking
 urlpatterns = [
     path("", inventory.home, name="home"),
     path("search/", finding.search, name="search"),
+    path("search/list/", lists.search_to_list, name="search_to_list"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
     path("collections/<int:pk>/", inventory.collection, name="collection"),
@@ -37,6 +39,7 @@ urlpatterns = [
     path("collections/<int:pk>/sync/", links.sync, name="sync"),
     path("collections/<int:pk>/sync/<slug:service>/", links.sync_change, name="sync_change"),
     path("items/<int:pk>/", inventory.item, name="item"),
+    path("items/<int:pk>/lists/", lists.item_lists, name="item_lists"),
     path("items/<int:pk>/yours/", tracking.personal, name="personal"),
     path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
     path("items/<int:pk>/delete/", inventory.item_delete, name="item_delete"),
@@ -45,6 +48,8 @@ urlpatterns = [
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
     path("items/<int:pk>/same/", things.item_same, name="item_same"),
+    path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
+    path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
@@ -59,6 +64,17 @@ urlpatterns = [
     path("types/<int:pk>/fields/", inventory.type_fields, name="type_fields"),
     path("types/<int:pk>/delete/", inventory.type_delete, name="type_delete"),
     path("items/<int:pk>/move/", inventory.item_move, name="item_move"),
+    path("lists/", lists.lists, name="lists"),
+    path("lists/<int:pk>/", lists.one, name="list"),
+    path("lists/<int:pk>/settings/", lists.list_settings, name="list_settings"),
+    path("lists/<int:pk>/sharing/", lists.list_sharing, name="list_sharing"),
+    path("lists/<int:pk>/public/", lists.list_public, name="list_public"),
+    path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
+    path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
+    path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
+    path("shared/list/<str:token>/", lists.public_list, name="public_list"),
+    path("shared/list/<str:token>/<int:item>/", lists.public_list_item, name="public_list_item"),
+    path("shared/list/<str:token>/<int:item>/cover/<str:name>", lists.public_list_cover, name="public_list_cover"),
     path("shared/<str:token>/", inventory.public, name="public"),
     path("shared/<str:token>/<int:pk>/", inventory.public_item, name="public_item"),
     path("shared/<str:token>/<int:pk>/cover/<str:name>", inventory.public_cover, name="public_cover"),

@@ -11,19 +11,25 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+from typing import NamedTuple
 from urllib.parse import urlencode
 
-from . import details, private
+from django.contrib.auth import get_user_model
+
+from . import copies, details, private
 from .models import Item, _plain
 
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
 COLUMNS = (
     "collection_id", "title", "maker", "year", "series", "series_key", "data", "owner", "place_id", "condition",
-    "copies", "signed", "work_key", "acquired_on", "store", "price", "sort_title", "added_at",
+    "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
+    "sort_title", "added_at",
 )  # fmt: skip
 
 
+@lru_cache(maxsize=65536)  # the same few names come by for every thing, on every page
 def plain(text: str) -> str:
     """The same for every way of writing a name: "J. R. R. Tolkien" and "J.R.R. Tolkien" are one."""
     return _plain(text) or text.casefold()
@@ -35,6 +41,7 @@ class Facet:
     label: str
     read: Callable[[Item], list[tuple[str, str]]]  # the piles a thing goes in, as (key, name)
     ordered: str = ""  # "up" or "down" when the piles have an order of their own, or else the largest comes first
+    some: bool = False  # it marks only some things, so one pile that isn't all of them already splits them
     chosen: bool = False  # the values come from a list, so each one counts, also when it holds only one thing
 
 
@@ -60,8 +67,21 @@ class Pile:
         return len(self.items)
 
 
+class Tally(NamedTuple):
+    """A pile without its things."""
+
+    key: str
+    name: str
+    total: int
+
+
 def _names(texts) -> list[tuple[str, str]]:
     return [(plain(text), text) for text in texts if text]
+
+
+@lru_cache(maxsize=65536)
+def _makers(text: str) -> list[tuple[str, str]]:
+    return _names(details.split(text))
 
 
 def _whose(item):
@@ -82,12 +102,19 @@ def _players(item):
     return [(str(n), str(n)) for n in range(max(least, 1), min(most, 12) + 1)]
 
 
+def _again(item):
+    """Whether there are more copies: see copies.mark()."""
+    return [("own", "By the same owner")] * item.again + [("others", "By someone else too")] * item.elsewhere
+
+
 def _data_reader(key: str, having: set[int]):
     """Reads one of the fields, in the collections that still have it."""
 
     def read(item):
         value = item.data.get(key) if item.collection_id in having else None
-        return _names(str(v) for v in (value if isinstance(value, list) else [value] if value else []))
+        if not value:
+            return []
+        return _names([str(v) for v in value] if isinstance(value, list) else [str(value)])
 
     return read
 
@@ -115,10 +142,18 @@ def maker_label(shelves) -> str:
     return labels.pop() if len(labels) == 1 and "" not in labels else "Made by"
 
 
-def facets_of(shelves, places=()) -> list[Facet]:
+def _list_reader(lists: dict):
+    def read(item):
+        return [(str(one.pk), one.name) for one in lists.get(item.pk, ())]
+
+    return read
+
+
+def facets_of(shelves, places=(), listed=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
-    *places* are the ones the person asking may see: anything kept elsewhere stays unsaid."""
+    *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
+    *listed* has the lists that person made, by the number of each thing in them."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
@@ -135,8 +170,9 @@ def facets_of(shelves, places=()) -> list[Facet]:
         Facet("in", "Collection", lambda i: [(str(i.collection_id), i.collection.name)], chosen=True),
         Facet("type", "Type", lambda i: [(i.collection.type.slug, i.collection.type.name)], chosen=True),
         Facet("whose", "Whose", _whose, chosen=True),
+        Facet("list", "Your lists", _list_reader(listed or {}), chosen=True),
         *(fields.pop(key) for key in kinds),
-        Facet("maker", maker_label(shelves), lambda i: _names(details.split(i.maker))),
+        Facet("maker", maker_label(shelves), lambda i: _makers(i.maker)),
         *(fields.pop(key) for key in lists),
         Facet("series", "Series", lambda i: [(i.series_key, i.series)] if i.series_key else []),
         Facet("decade", "Decade", _decade, ordered="down"),
@@ -149,7 +185,8 @@ def facets_of(shelves, places=()) -> list[Facet]:
             "condition", "Condition", lambda i: [(i.condition, i.get_condition_display())] if i.condition else [],
             chosen=True,
         ),
-        Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True),
+        Facet("signed", "Signed", lambda i: [("yes", "Signed")] if i.signed else [], chosen=True, some=True),
+        Facet("again", "Had more than once", _again, chosen=True, some=True),
     ]  # fmt: skip
 
 
@@ -171,10 +208,13 @@ def ranges_of(shelves) -> list[Range]:
 def things(items, shelves: dict, user) -> list[Item]:
     """These things, ready for facets to read, without what this person may not know. *shelves* are their
     collections, by number."""
-    found = list(items.select_related("owner").only(*COLUMNS))
+    found = list(items.only(*COLUMNS))
+    owners = get_user_model().objects.in_bulk({item.owner_id for item in found} - {None})
     for item in found:
         item.collection = shelves[item.collection_id]
+        item.owner = owners.get(item.owner_id)
     private.withhold(user, *found)
+    copies.mark(found)
     return found
 
 
@@ -183,16 +223,42 @@ def piles(items, facet: Facet) -> list[Pile]:
     found, names = {}, {}
     for item in items:
         for key, name in dict(facet.read(item)).items():
-            found.setdefault(key, Pile(key, name)).items.append(item)
-            names.setdefault(key, Counter())[name] += 1
+            pile = found.get(key)
+            if pile is None:
+                pile = found[key] = Pile(key, name)
+                names[key] = Counter()
+            pile.items.append(item)
+            names[key][name] += 1
     for key, pile in found.items():
         pile.name = names[key].most_common(1)[0][0]
+    return _in_order(facet, list(found.values()))
+
+
+def tally(items, facet: Facet) -> list[Tally]:
+    """The same piles as piles(), only counted, which is quicker."""
+    read, seen = facet.read, Counter()
+    for item in items:
+        if found := read(item):
+            seen.update(found if len(found) == 1 else dict(found).items())
+    found = {}
+    for (key, name), total in seen.items():
+        known = found.get(key)
+        if known is None:
+            found[key] = [name, total, total]  # its name so far, how many use that, how many there are
+            continue
+        known[2] += total
+        if total > known[1]:
+            known[:2] = name, total
+    return _in_order(facet, [Tally(key, name, total) for key, (name, _, total) in found.items()])
+
+
+def _in_order(facet: Facet, found: list) -> list:
     if facet.ordered:
-        return sorted(found.values(), key=lambda pile: int(pile.key), reverse=facet.ordered == "down")
-    return sorted(found.values(), key=lambda pile: (-pile.total, pile.name.casefold()))
+        return sorted(found, key=lambda pile: int(pile.key), reverse=facet.ordered == "down")
+    return sorted(found, key=lambda pile: (-pile.total, pile.name.casefold()))
 
 
-def telling(facet: Facet, found: list[Pile]) -> bool:
+def telling(facet: Facet, found: list) -> bool:
     """Whether the piles say anything. When every thing has a value of its own, such as a catalogue number,
     they don't."""
     return len(found) > 1 and (facet.chosen or bool(facet.ordered) or any(pile.total > 1 for pile in found))
@@ -216,8 +282,16 @@ class Choice:
     name: str
     total: int
     on: bool
-    href: str
     key: str
+    facet: Facet
+    page: Narrowed
+
+    @property
+    def href(self) -> str:
+        """Only worked out for the ones that are shown."""
+        if self.on:
+            return self.page.address(without=[(self.facet.key, self.key)])
+        return self.page.address(**{self.facet.key: self.key})
 
 
 class Narrowed:
@@ -234,12 +308,11 @@ class Narrowed:
             if low is not None or high is not None:
                 self.between[r.key] = (low, high)
         self.items, self._pool = [], {f.key: [] for f in facets}
+        asking = [f for f in facets if self.picked[f.key]]
         for item in items:
             if not self._between(item):
                 continue
-            misses = [
-                f.key for f in facets if self.picked[f.key] and not self.picked[f.key] & dict(f.read(item)).keys()
-            ]
+            misses = [f.key for f in asking if not self.picked[f.key] & dict(f.read(item)).keys()]
             if not misses:
                 self.items.append(item)
             elif len(misses) == 1:  # it would fit with another value of that one facet
@@ -260,18 +333,14 @@ class Narrowed:
         pairs = [(k, v) for k, vs in self.asked.lists() for v in vs if v and k != "page" and (k, v) not in without]
         return "?" + urlencode([*pairs, *more.items()])
 
-    def _choice(self, facet: Facet, pile: Pile) -> Choice:
-        on = pile.key in self.picked[facet.key]
-        href = self.address(without=[(facet.key, pile.key)]) if on else self.address(**{facet.key: pile.key})
-        return Choice(pile.name, pile.total, on, href, pile.key)
-
     def choices(self) -> list[tuple[Facet, list[Choice]]]:
         """Every facet that splits these things, with what else could be picked."""
         shown = []
         for facet in self.facets:
-            found = piles([*self.items, *self._pool[facet.key]], facet)
-            if self.picked[facet.key] or telling(facet, found):
-                shown.append((facet, [self._choice(facet, pile) for pile in found]))
+            found, picked = tally([*self.items, *self._pool[facet.key]], facet), self.picked[facet.key]
+            splits = facet.some and len(found) == 1 and found[0].total < len(self.items)
+            if picked or splits or telling(facet, found):
+                shown.append((facet, [Choice(p.name, p.total, p.key in picked, p.key, facet, self) for p in found]))
         return shown
 
     def chips(self, choices) -> list[tuple[str, str]]:

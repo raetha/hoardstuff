@@ -55,7 +55,7 @@ docker compose exec hoardstuff python3 -c "import socket; socket.create_connecti
 
 - Looking up names (port 53) is still allowed, since your router often does that.
 - It's for Docker Engine on Linux, not Docker Desktop, and for home networks with the usual private IPv4 addresses.
-- If your database runs on another machine at home, HoardStuff can't reach it any more. Run it in the same Compose file instead.
+- If your database runs on another machine at home, HoardStuff can't reach it any more. Run it in the same Compose file instead: from a [setup with a database](install.md#use-another-database), copy the services `db` and `valkey` and the network `data`, give `hoardstuff` the `HOARDSTUFF_DATABASE_URL`, `HOARDSTUFF_REDIS_URL` and `HOARDSTUFF_WORKERS` lines and `depends_on`, and add `data` to its networks. Don't add `default`, which the script doesn't close off.
 
 Even better is to also give the server a network (VLAN) of its own on your router, such as a UniFi gateway, with a rule that stops it from starting connections to your other networks. That holds even if someone takes over the whole server.
 

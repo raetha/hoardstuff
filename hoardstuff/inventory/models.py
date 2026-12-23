@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.functional import cached_property
 
-from hoardstuff.groups.models import Group
+from hoardstuff.groups.models import Group, GroupMember
 
 from . import identifiers, looks
 
@@ -91,8 +91,13 @@ class PersonalType(models.Model):
 
 class CollectionQuerySet(models.QuerySet):
     def visible_to(self, user):
-        """The collections *user* owns or has been given, themselves or through a group."""
-        given = Membership.objects.filter(Q(user=user) | Q(group__people__user=user)).values("collection_id")
+        """The collections *user* owns or has been given, themselves or through a group.
+
+        To find things in them, fetch their numbers first and ask for those. With this inside the query for the
+        things, PostgreSQL and MariaDB read every thing on the server."""
+        shares = Membership.objects.values_list("collection_id", flat=True)
+        groups = GroupMember.objects.filter(user=user).values("group_id")
+        given = list(shares.filter(user=user).union(shares.filter(group__in=groups)))
         return self.filter(Q(owner=user) | Q(pk__in=given))
 
     def with_people(self):
@@ -189,8 +194,8 @@ class Membership(models.Model):
 class PlaceQuerySet(models.QuerySet):
     def visible_to(self, user):
         """Someone's own places, and those of the families they are in now. Nobody else's, whatever is shared."""
-        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
-        return self.filter(Q(user=user) | Q(family__in=families))
+        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user).order_by()
+        return self.filter(Q(user=user) | Q(family__in=list(families.values_list("pk", flat=True))))
 
 
 class Place(models.Model):
@@ -236,7 +241,7 @@ CHANGES_ALL = ("owner", "manager")
 
 class Item(models.Model):
     """One thing: one edition of a book, one pressing of an album. Copies that differ in condition, price or
-    signature are items of their own."""
+    signature are items of their own: see copies.py."""
 
     class Condition(models.TextChoices):
         NEW = "new", "New"
@@ -300,8 +305,12 @@ class Item(models.Model):
 
     # Its place, for the person looking. Stays empty until places.Places.tell() says they may know.
     where = None
+    # Set by lists.showing on a thing that the person looking only sees in a list: its page and cover are in there.
+    door = None
     # Set by private.withhold() on one that lacks what the person looking may not know.
     withheld = False
+    # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
+    whose = ""
 
     class Meta:
         ordering = ["sort_title", "pk"]
@@ -310,7 +319,7 @@ class Item(models.Model):
             models.Index(fields=["collection", "-added_at"]),
             models.Index(fields=["collection", "series_key", "series_place"]),
             models.Index(fields=["source", "checked_at"]),
-            models.Index(fields=["work_key"]),
+            models.Index(fields=["collection", "work_key"]),
         ]
 
     def __str__(self):
@@ -364,11 +373,15 @@ class Item(models.Model):
 
     @property
     def href(self) -> str:
+        if self.door:
+            return self.door.href_of(self)
         if self.collection.public:
             return reverse("public_item", args=[self.collection.public_token, self.pk])
         return reverse("item", args=[self.pk])
 
     def _cover_href(self, name: str) -> str:
+        if self.door:
+            return self.door.cover_href_of(self, name)
         if self.collection.public:
             return reverse("public_cover", args=[self.collection.public_token, self.pk, name])
         return reverse("item_cover", args=[self.pk, name])

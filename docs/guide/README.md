@@ -6,6 +6,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 
 - [Collections](collections.md): put up a shelf, find things on it, and move them
 - [Finding things and statistics](finding.md): narrow a search, and see your collections in numbers
+- [Favorites and lists](lists.md): group things across your collections, and share just those
 - [Adding things](adding.md): scan, search or type
 - [Places](places.md): keep track of where things are
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, ebooks or a spreadsheet

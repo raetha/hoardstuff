@@ -9,6 +9,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import details, places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lists.keeping import Lists, put
 
 PASSWORD = "look-around"
 
@@ -64,6 +65,7 @@ Circe|Madeline Miller|2018|393|Hardcover|
 Pachinko|Min Jin Lee|2017|490|Paperback|
 Rebecca|Daphne du Maurier|1938|449|Paperback|
 Middlemarch|George Eliot|1871|880|Paperback|
+Dune|Frank Herbert|1965|412|Paperback|Dune
 """
 # title | director | year | minutes | format | genre
 FILMS = """
@@ -205,8 +207,9 @@ class Command(BaseCommand):
                 books, alex, title, maker, year, where, format=fmt, pages=int(pages) if pages else "", series=series
             )
         hers = shelf(robin, "Robin's books", "books", "rose")
-        for title, maker, year, pages, fmt, _ in rows(COOKBOOKS):
-            self._add(hers, robin, title, maker, year, "Study > Shelf over the desk", format=fmt, pages=int(pages))
+        for title, maker, year, pages, fmt, series in rows(COOKBOOKS):
+            where = "Study > Shelf over the desk"
+            self._add(hers, robin, title, maker, year, where, format=fmt, pages=int(pages), series=series)
         hers.memberships.create(user=alex, role="viewer")
 
         films = shelf(alex, "Film night", "dvds", "brick")
@@ -256,7 +259,24 @@ class Command(BaseCommand):
         attic = Collection.objects.create(owner=alex, name="Kits in the attic", type=kits, wall="moss")
         for title, age, pieces, state in rows(KITS):
             self._add(attic, alex, title, "LEGO", "", "Attic", state=state, pieces=int(pieces), min_age=int(age))
+
+        self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
+        sunday = self._list(
+            alex, "Rainy Sunday",
+            ["Everdell", "Going Postal", "Journey", "My Neighbor Totoro", "Paddington 2", "The Hobbit",
+             "Ticket to Ride", "Wingspan", "The Princess Bride"],
+        )  # fmt: skip
+        sunday.note, sunday.wall = "For when nobody wants to go out.", "petrol"
+        sunday.save()
+        sunday.memberships.create(user=robin)
+        reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
+        reading.memberships.create(group=family)
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+
+    def _list(self, person, name, titles):
+        made = Lists(person).named(name)
+        put(made, Item.objects.filter(title__in=titles).order_by("pk").values_list("pk", flat=True))
+        return made
 
     def _add(self, shelf, person, title, maker, year, where, **data):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
@@ -270,12 +290,16 @@ class Command(BaseCommand):
             item.store, usual = STORES[item.seed % len(STORES)]
             item.price = usual + item.seed % 7 + 0.5
             item.acquired_on = date.today() - timedelta(days=item.seed % 1500)
-        if title == "Dune":
-            item.identifier, item.condition, item.acquired_on = "9780441013593", "worn", date(2009, 6, 14)
+        if title == "The Princess Bride":
+            item.copies = 2
+        if title == "Dune":  # both of them have it
+            item.identifier = "9780441013593"
+            item.data |= {"publisher": "Ace", "language": "English"}
+        if title == "Dune" and person.username == "alex":
+            item.condition, item.acquired_on = "worn", date(2009, 6, 14)
             item.price, item.store, item.notes = (
                 4,
                 "Library sale",
                 "Found at a library sale. Someone's margin notes in chapter 3.",
             )
-            item.data |= {"publisher": "Ace", "language": "English"}
         item.save()
