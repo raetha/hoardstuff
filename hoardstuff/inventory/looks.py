@@ -76,14 +76,14 @@ def _number(value, default: int) -> int:
 def of(item) -> Look:
     seed = item.seed
     shape = item.collection.type.shape
-    fmt = str(item.data.get("format", ""))
+    fmt = str(item.open_value("format") or "")
     if shape == "book":
         small = 14 if fmt == "Paperback" else 0
         height = 166 - small + seed % 29
-        width = min(56, max(24, round(_number(item.data.get("pages"), 250 + seed % 200) / 13)))
+        width = min(56, max(24, round(_number(item.open_value("pages"), 250 + seed % 200) / 13)))
     elif shape == "case":
         height, width = (
-            (162, 27) if fmt in ("Blu-ray", "4K Ultra HD") else CASES.get(item.data.get("platform"), (178, 29))
+            (162, 27) if fmt in ("Blu-ray", "4K Ultra HD") else CASES.get(item.open_value("platform"), (178, 29))
         )
     elif shape == "sleeve":
         height, width = {"CD": (128, 25), "Cassette": (116, 27), '7" single': (136, 23)}.get(fmt, (194, 25))

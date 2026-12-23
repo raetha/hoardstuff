@@ -11,8 +11,20 @@ class GroupForm(forms.ModelForm):
         fields = ["name", "kind"]
         labels = {"name": "Name", "kind": "Who they are"}
 
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
     def clean_kind(self):
         kind = self.cleaned_data["kind"]
+        if self.instance.pk and kind == Group.Kind.FAMILY != self.initial["kind"]:
+            # People say yes to a family themselves, and friends weren't asked. Nor was whoever shared with them.
+            others = self.instance.people.exclude(user=self.user)
+            if others.exists() or self.instance.collections.exclude(collection__owner=self.user).exists():
+                raise forms.ValidationError(
+                    "Others joined or shared with these friends, and people are asked before they are in a family."
+                    " Make a new group for the family instead."
+                )
         if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
             # Friends never see where things are, so nobody would see these any more.
             raise forms.ValidationError("This family has places. Delete them, or make them yours, before it's friends.")
@@ -25,7 +37,7 @@ class NewGroupForm(GroupForm):
     )
 
     def __init__(self, *args, user, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(*args, user=user, **kwargs)
         self.fields["people"].queryset = User.objects.filter(is_active=True).exclude(pk=user.pk).order_by("name")
 
 
@@ -35,4 +47,6 @@ class AddPersonForm(forms.Form):
     def __init__(self, *args, group, **kwargs):
         super().__init__(*args, **kwargs)
         inside = group.people.values("user_id")
-        self.fields["user"].queryset = User.objects.filter(is_active=True).exclude(pk__in=inside).order_by("name")
+        asked = group.invitations.values("user_id")
+        others = User.objects.filter(is_active=True).exclude(pk__in=inside).exclude(pk__in=asked)
+        self.fields["user"].queryset = others.order_by("name")

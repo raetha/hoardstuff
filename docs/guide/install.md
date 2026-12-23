@@ -12,7 +12,11 @@ cd hoardstuff
 docker compose up -d --build
 ```
 
-Open `http://localhost:8000`, or the server's address with `:8000`, and make the first account. **That account runs the server, and whoever comes first gets it**, so do this straight away if others can reach the address.
+Open `http://localhost:8000`, or the server's address with `:8000`, and make the first account. That account runs the server, so the page asks for a setup code that only you can read. It is in the container's log once you have opened the page:
+
+```sh
+docker compose logs hoardstuff
+```
 
 Then put up [your first collection](collections.md), and add the rest of the household under **People → Accounts on this server**.
 

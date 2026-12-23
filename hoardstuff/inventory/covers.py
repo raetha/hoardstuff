@@ -12,6 +12,8 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from PIL import Image, ImageOps
 
+from hoardstuff import VERSION
+
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 12 * 1024 * 1024
@@ -27,23 +29,23 @@ class BadPicture(Exception):
 def _public_address(url: str) -> bool:
     """False for anything that could lead to this server's own network."""
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname:
-        return False
     try:
-        found = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
-    except OSError:
+        if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
+            return False
+        found = socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP)
+    except OSError, ValueError:
         return False
     return bool(found) and all(ipaddress.ip_address(entry[4][0]).is_global for entry in found)
 
 
 def download(url: str) -> bytes:
-    from hoardstuff.lookup.http import user_agent
-
+    # Without the contact address in Settings: that is for the sources, and a picture can be anywhere.
+    agent = f"HoardStuff/{VERSION} (+https://github.com/raetha/hoardstuff)"
     for _ in range(5):
         if not _public_address(url):
             raise BadPicture(f"not a public https address: {urlsplit(url).hostname}")
         with requests.get(
-            url, headers={"User-Agent": user_agent()}, timeout=(5, 15), stream=True, allow_redirects=False
+            url, headers={"User-Agent": agent}, timeout=(5, 15), stream=True, allow_redirects=False
         ) as answer:
             if answer.is_redirect:
                 url = urljoin(url, answer.headers["Location"])
@@ -84,7 +86,9 @@ def read(raw: bytes) -> Image.Image:
             if min(opened.size) < 20:
                 raise BadPicture("too small to be a cover")
             return ImageOps.exif_transpose(opened).convert("RGB")
-    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+    except BadPicture:
+        raise
+    except Exception as exc:  # each format's reader has errors of its own for a file that is damaged
         raise BadPicture("not a picture") from exc
 
 

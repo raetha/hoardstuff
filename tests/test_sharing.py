@@ -258,3 +258,60 @@ def test_a_public_link_can_be_stopped(client, link, people, shelf):
     client.post(reverse("collection_public", args=[shelf.pk]), {"stop": "1"})
     client.logout()
     assert client.get(link).status_code == 404
+
+
+def test_friends_do_not_become_a_family_without_being_asked(client, people):
+    club = Group.objects.create(name="Club", kind="friends")
+    club.people.create(user=people["alex"], manager=True)
+    sam = club.people.create(user=people["sam"])
+    client.force_login(people["alex"])
+    page = reverse("group", args=[club.pk])
+    assert "Others joined" in client.post(page, {"name": "Club", "kind": "family"}).text
+    club.refresh_from_db()
+    assert club.kind == "friends"
+    sam.delete()  # but not the collection that Sam shared
+    share = Collection.objects.create(owner=people["sam"], name="Games", type=CollectionType.objects.first())
+    share.memberships.create(group=club, role="member")
+    assert "Others joined" in client.post(page, {"name": "Club", "kind": "family"}).text
+    share.delete()
+    client.post(page, {"name": "Club", "kind": "family"})
+    club.refresh_from_db()
+    assert club.kind == "family"
+
+
+def test_nobody_is_in_a_family_before_they_say_yes(client, people):
+    client.force_login(people["alex"])
+    asked = [people["robin"].pk, people["sam"].pk]
+    client.post(reverse("groups"), {"name": "Home", "kind": "family", "people": asked})
+    home = Group.objects.get()
+    answer, person = (reverse(name, args=[home.pk]) for name in ("group_answer", "group_person"))
+    assert [one.user for one in home.people.all()] == [people["alex"]]
+    assert "answered yet" in client.get(reverse("group", args=[home.pk])).text
+    client.post(person, {"user": people["robin"].pk})  # asked already
+    assert home.invitations.count() == 2
+
+    client.force_login(people["robin"])
+    assert "Join Home?" in client.get("/").text
+    assert client.get(reverse("group", args=[home.pk])).status_code == 404
+    client.post(answer, {"yes": "1"})
+    assert home.people.filter(user=people["robin"], manager=False).exists()
+    assert "Join Home?" not in client.get("/").text
+    client.post(person, {"asked": home.invitations.get().pk})
+    assert home.invitations.exists() and not home.people.filter(user=people["sam"]).exists()  # Robin doesn't manage it
+
+    client.force_login(people["sam"])
+    client.post(answer, {"no": "1"})
+    assert client.post(answer, {"yes": "1"}).status_code == 404
+    assert not home.invitations.exists() and home.people.count() == 2
+
+    client.force_login(people["alex"])
+    client.post(person, {"user": people["sam"].pk})
+    client.post(person, {"asked": home.invitations.get().pk})
+    client.force_login(people["sam"])
+    assert client.post(answer, {"yes": "1"}).status_code == 404
+
+
+def test_a_made_up_share_is_not_found(client, people, shelf):
+    client.force_login(people["robin"])
+    page = reverse("collection_sharing", args=[shelf.pk])
+    assert client.post(page, {"member": "x", "remove": "1"}).status_code == 404

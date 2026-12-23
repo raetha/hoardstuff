@@ -34,3 +34,16 @@ class GroupMember(models.Model):
     class Meta:
         ordering = ["user__name", "pk"]
         constraints = [models.UniqueConstraint(fields=["group", "user"], name="once_in_a_group")]
+
+
+class Invitation(models.Model):
+    """Someone who was asked to join a family and hasn't said yes yet. Until then nothing about them changes: in a
+    family they would share where their things are, so nobody else decides that for them."""
+
+    group = models.ForeignKey(Group, models.CASCADE, related_name="invitations")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="invitations")
+    asked_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
+
+    class Meta:
+        ordering = ["user__name", "pk"]
+        constraints = [models.UniqueConstraint(fields=["group", "user"], name="asked_once_for_a_group")]

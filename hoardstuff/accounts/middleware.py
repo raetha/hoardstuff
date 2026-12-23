@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import logout
+from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
@@ -32,4 +33,24 @@ class DeviceMiddleware:
     def __call__(self, request):
         if request.user.is_authenticated and not devices.still_signed_in(request):
             logout(request)
+        return self.get_response(request)
+
+
+class BodyLimitMiddleware:
+    """Refuses to take in more than a page here can use. Without it a stranger could fill the server's memory
+    by sending the sign-in page something huge, since Django puts whatever comes aside before asking who sent it."""
+
+    STRANGER = 1024 * 1024
+    KNOWN = 210 * 1024 * 1024  # an import, which has a limit of its own just below this
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        try:
+            length = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            length = 0  # Django then reads nothing
+        if length > (self.KNOWN if request.user.is_authenticated else self.STRANGER):
+            return HttpResponse("That is more than HoardStuff takes at once.", status=413, content_type="text/plain")
         return self.get_response(request)

@@ -9,7 +9,10 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.management import call_command
 from django.utils import timezone
+
+from hoardstuff.jobs import every
 
 from .models import Device
 
@@ -87,3 +90,8 @@ def still_signed_in(request) -> bool:
         # The session lasts as long from now, so `current` knows when it runs out.
         request.session.modified = True
     return True
+
+
+@every(minutes=24 * 60)
+def clear_sessions() -> None:
+    call_command("clearsessions")

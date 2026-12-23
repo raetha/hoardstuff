@@ -17,7 +17,6 @@ from urllib.parse import quote, urlencode
 
 import webauthn
 from django.contrib.auth import login
-from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url, options_to_json
@@ -29,6 +28,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
+from . import guesses
 from .models import Passkey, RecoveryCode, User
 
 STEP = 30  # seconds an authenticator code lasts
@@ -37,7 +37,6 @@ PENDING_FOR = 10 * 60  # how long a right password waits for the second step
 CHALLENGE_FOR = 5 * 60
 CONFIRMED_FOR = 15 * 60  # how long after signing in security settings can be changed
 MAX_TRIES = 5
-TRIES_WINDOW = 15 * 60
 ALGORITHMS = [
     COSEAlgorithmIdentifier.EDDSA,
     COSEAlgorithmIdentifier.ECDSA_SHA_256,
@@ -54,19 +53,12 @@ class Refused(Exception):
 
 def count_try(user) -> None:
     """Counts before checking, so guesses sent at the same moment can't slip past the limit."""
-    key = f"second-step:{user.pk}"
-    cache.add(key, 0, TRIES_WINDOW)
-    try:
-        tries = cache.incr(key)
-    except ValueError:  # it expired in between
-        cache.set(key, 1, TRIES_WINDOW)
-        tries = 1
-    if tries > MAX_TRIES:
+    if guesses.count(f"second-step:{user.pk}") > MAX_TRIES:
         raise Refused("Too many wrong tries. Wait 15 minutes, then try again.")
 
 
 def clear_tries(user) -> None:
-    cache.delete(f"second-step:{user.pk}")
+    guesses.forget(f"second-step:{user.pk}")
 
 
 # ---- authenticator apps (RFC 6238)
@@ -291,6 +283,9 @@ def passkey_use_options(request) -> str:
     options = webauthn.generate_authentication_options(
         rp_id=site(request), user_verification=UserVerificationRequirement.REQUIRED
     )
+    if not request.user.is_authenticated:
+        # Anyone can ask for this, so what is kept for them doesn't stay for weeks. Signing in undoes it.
+        request.session.set_expiry(PENDING_FOR)
     return _hold(request, "use", options)
 
 

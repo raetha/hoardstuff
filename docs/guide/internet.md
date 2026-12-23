@@ -65,7 +65,7 @@ Everything above still counts. Check these in your own setup:
 
 - **HoardStuff has no `ports:`.** Put it on a Docker network with the proxy. A port that Docker opens is open to all, even when a firewall such as `ufw` says it's closed.
 - **[Trust](https.md#behind-a-reverse-proxy) the proxy's own address,** not a whole range. Give it a fixed one, as the examples do. Without this everyone seems to come from one address, so one stranger's wrong passwords can lock the whole family out for a while. The proxy must also replace or add to `X-Forwarded-For`, which the usual ones do.
-- **Nobody can open `/setup` from outside.** Whoever makes the first account runs the server.
+- **Nobody can open `/setup` from outside.** Whoever makes the first account runs the server. The page asks for a code from the container's log, and this is a second lock on it.
 - **Files up to 210 MB get through,** or imports and pictures fail. nginx allows 1 MB unless you set `client_max_body_size`.
 - **The proxy waits until a request is whole before it passes it on,** and limits how many one address can have open. Otherwise a few that never end can keep HoardStuff busy. nginx waits by itself, Traefik needs its `buffering` middleware, and Caddy needs `request_buffers`.
 - **The proxy sends HSTS,** which keeps browsers on https. HoardStuff doesn't.

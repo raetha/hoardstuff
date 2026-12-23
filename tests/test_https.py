@@ -314,6 +314,32 @@ def test_the_worker_encrypts_only_its_https_port():
     theirs.close()
 
 
+def test_half_a_request_cannot_keep_others_waiting(monkeypatch):
+    """Someone who never finishes what they send is cut off, and can still be answered."""
+    pytest.importorskip("gunicorn")
+    from gunicorn.config import Config
+
+    from hoardstuff.https import worker
+
+    ours, theirs = socket.socketpair()
+    connection = worker.Connection(Config(), ours, ("127.0.0.1", 1), ("0.0.0.0", 8000))
+    connection.init()
+    theirs.sendall(b"GET /lo")
+    assert ours.recv(100) == b"GET /lo"
+    connection.hurry()  # there is time left
+    ours.setblocking(False)
+    with pytest.raises(BlockingIOError):
+        ours.recv(100)
+    connection.until = 0
+    connection.hurry()
+    ours.setblocking(True)
+    assert ours.recv(100) == b""
+    ours.sendall(b"bye")
+    assert theirs.recv(3) == b"bye"
+    connection.close()
+    theirs.close()
+
+
 # ---- Let's Encrypt. scripts/test_image.sh gets a certificate from its test server for real.
 
 

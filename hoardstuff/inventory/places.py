@@ -41,6 +41,19 @@ def from_text(text: str, holder, inside: Place | None = None) -> Place | None:
     return found
 
 
+def from_a_list(text: str, holder) -> Place | None:
+    """The place a list from elsewhere names. A text that can't be one is kept whole in the note of a place with
+    a shorter name, and never with the thing, where others could read it."""
+    try:
+        return from_text(text, holder)
+    except BadPlace:
+        text, whose = " ".join(text.split()), Place.held_by(holder)
+        name, note = f"{text[: Place.LONGEST - 1]}…", text[: Place.LONGEST_NOTE]
+        return Place.objects.filter(parent=None, name=name, note=note, **whose).first() or Place.objects.create(
+            name=name, note=note, **whose
+        )
+
+
 def usual_holder(user):
     """Who a new place is for unless someone says otherwise: their family, when there is just one."""
     families = list(Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)[:2])

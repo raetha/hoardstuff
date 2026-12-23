@@ -7,7 +7,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | Choice | Why | What it costs |
 | --- | --- | --- |
 | **Django**, server-rendered pages | Accounts, permissions, migrations, and SQLite, PostgreSQL and MariaDB from one set of models, all long-lived and well known | Highly interactive screens need more hand-written JavaScript |
-| **No front-end build** | One stylesheet and one small script. Nothing to compile, and pages stay fast on old phones | No component library |
+| **No front-end build** | One stylesheet and two small scripts. Nothing to compile, and pages stay fast on old phones | No component library |
 | **SQLite by default** | A household needs nothing else, and it is the quickest of the three here. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL. See "Which database" |
 | **Redis or Valkey optional** | One worker keeps lookup answers and request pacing in memory. Several workers need to share them | Without it, those are forgotten on restart |
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
@@ -15,7 +15,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 
 ## Data
 
-- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The four built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
+- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
 - A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when a family they are in collects it (`Group.types`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
@@ -87,7 +87,7 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
-- `places.from_text` turns "Study > Shelf 2" into places, for typing and for files from other trackers.
+- `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
 
 ## Finding and counting
 
@@ -117,9 +117,9 @@ One set of rules covers one person, a family, friends and the public. A collecti
 | Manager | yes | yes | everything | what they own, and everyone's things |
 | Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
 
-- The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them.
+- The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them. People join a family only by saying yes (`Invitation`), because a family shares where things are, and new places are its own by default. Nothing counts them as in it before that. A group of friends can't be turned into a family once others are in it or share with it, since they weren't asked.
 - Only its owner can move a thing that has one, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
-- What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it.
+- What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it. A type's private field is never what a collection is narrowed by. Whatever is shown without `withhold`, such as a format on a list, is read with `item.open_value`.
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
@@ -148,10 +148,21 @@ A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner s
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.
 - A passkey is both steps at once, since the server insists that the device checked the person. It belongs to the host name it was made at.
+- The first account needs a code from the container's log (`access.setup_code`), because addresses with a new certificate are found and tried within minutes. It comes from the secret key, so every worker has the same one and nothing has to be stored.
+- Wrong passwords are counted three ways (`accounts/guesses.py`): for a name from one address, for any name from one address, and for a name from anywhere. The last can't lock someone out where they are signed in already. An IPv6 address counts as its /64 network. While a proxy isn't trusted yet, everyone has its address, so the second count is left out then. The counts have a cache of their own, which lookups can't push them out of.
 - Five wrong codes stop further tries for a quarter of an hour, counted per person and not per address. An authenticator code works once.
-- Changing how you sign in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
+- Changing how you or someone else signs in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
+## What strangers can use up
+
+A home server has little to spare, so what someone without an account can take is limited.
+
+- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `https/worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Many machines together can still fill the threads. That is a proxy's work.
+- `BodyLimitMiddleware` refuses more than 1 MB from someone who isn't signed in. Django puts uploads in `/tmp` before a view asks who sent them, and there that is memory. The Compose files also give `/tmp` a size.
+- A search looks for 30 words at most, since a public collection can be searched by anyone and SQLite refuses thousands of conditions.
+- Pictures are fetched only over https, on its usual port, from public addresses. The name could lead elsewhere a moment later, but then its certificate doesn't fit.
 
 ## HTTPS and proxies
 
@@ -164,7 +175,7 @@ A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner s
 - `X-Forwarded-Proto` is also believed for the https address in Settings. Making that up only gets someone cookies that their own browser won't return.
 - Over https the session and form cookies have names starting `__Host-`, which browsers accept only over https. So http and https at one name don't get in each other's way, and nobody can plant a session over http.
 - There is no strict transport security header (HSTS): it would lock a household out for as long as a certificate is broken. The examples for the internet do send it, from the proxy.
-- `examples/internet` has a setup for Traefik, nginx, Caddy and Cloudflare Tunnel that assumes a break-in: the proxy has no Docker socket, HoardStuff opens no port, and `keep-in.sh` stops both from reaching the home network. The rules are in Docker's own `DOCKER-USER` chain, because Docker's ports go around `ufw`. `traefik-you-have` puts HoardStuff on a second network that is its way out, so that the script needn't touch the one Traefik shares with other services. The proxies refuse `/setup`, since the first visitor would get the server.
+- `examples/internet` has a setup for Traefik, nginx, Caddy and Cloudflare Tunnel that assumes a break-in: the proxy has no Docker socket, HoardStuff opens no port, and `keep-in.sh` stops both from reaching the home network. The rules are in Docker's own `DOCKER-USER` chain, because Docker's ports go around `ufw`. `traefik-you-have` puts HoardStuff on a second network that is its way out, so that the script needn't touch the one Traefik shares with other services. The proxies refuse `/setup`, as a second lock besides the setup code.
 
 ## Lookups
 

@@ -75,6 +75,7 @@ def health(request):
 
 
 def home(request):
+    from hoardstuff.groups.views import invitations_for
     from hoardstuff.tracking.accounts import signs
 
     everything = list(_collections(request.user))
@@ -91,6 +92,7 @@ def home(request):
             item.collection = shelf
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
+    context["invitations"] = invitations_for(request.user)
     if not shelves:
         context["types"] = _offered(request.user)
     return render(request, "home.html", context)
@@ -102,11 +104,14 @@ def _offered(user) -> list[CollectionType]:
     return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
 
 
+MOST_WORDS = 30  # of a search that are looked for. Thousands would be more than a database takes.
+
+
 def _matching(items, query: str, places: Places, shelves):
     """The things in these collections with every word of the query in them, as far as this person may know, or in
     the name of a place that they may see."""
     known = private.known_to(places.user, shelves) if query else Q()
-    for word in query.lower().split():
+    for word in query.lower().split()[:MOST_WORDS]:
         found = Q(search_text__contains=word) | known & Q(private_text__contains=word)
         items = items.filter(found | places.called(word))
     return items
@@ -114,7 +119,7 @@ def _matching(items, query: str, places: Places, shelves):
 
 def _seen_in_public(items, query: str):
     """Like _matching, but only in what a public page shows, so searching can't uncover the rest."""
-    for word in query.split():
+    for word in query.split()[:MOST_WORDS]:
         items = items.filter(Q(title__icontains=word) | Q(maker__icontains=word))
     return items
 
@@ -282,7 +287,7 @@ def _stranded(shelf) -> str:
 def collection_sharing(request, pk):
     shelf = _open(request.user, pk, "owner")
     if member := request.POST.get("member"):
-        membership = get_object_or_404(shelf.memberships, pk=member)
+        membership = get_object_or_404(shelf.memberships, pk=member if member.isdecimal() else 0)
         if "remove" in request.POST:
             who = membership.group or membership.user
             membership.delete()
@@ -644,13 +649,15 @@ def item_cover(request, pk, name):
 
 
 def _cover(thing, name):
-    stem, size = re.fullmatch(r"(\w*)(-[sm])?\.jpg", name).groups() if name.endswith(".jpg") else ("", "")
-    whole = f"{stem}.jpg"
+    parts = re.fullmatch(r"(\w+)(-[sm])?\.jpg", name)
+    if not parts:
+        raise Http404
+    whole, size = f"{parts[1]}.jpg", parts[2] or ""
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404
     try:
-        picture = default_storage.open(covers.path(whole, size or ""))
+        picture = default_storage.open(covers.path(whole, size))
     except FileNotFoundError as exc:
         raise Http404 from exc
     # A new picture gets a new name, so a browser can keep this one.
