@@ -261,6 +261,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .yours { margin-bottom: 28px; }
 .yours summary { cursor: pointer; min-height: 44px; text-decoration: underline; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; }
+.linkcode { font: 700 34px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; overflow-wrap: anywhere; }
 .callout summary { cursor: pointer; font-weight: 650; }
 
 .plain { list-style: none; margin: 0 0 28px; padding: 0; }

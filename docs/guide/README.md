@@ -8,6 +8,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Adding things](adding.md): scan, search or type
 - [Places](places.md): keep track of where things are
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, ebooks or a spreadsheet
+- [Linking accounts](linking.md): keep your reading in step with Hardcover
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types
 - [Sharing](sharing.md): families, friends, single people and public links
 - [Signing in](signing-in.md): authenticator apps, passkeys and recovery codes

@@ -92,8 +92,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 
 ## Order to build in
 
-1. Linking a Hardcover account, both ways with progress.
-2. Trakt and Simkl, for owned films only.
-3. BoardGameGeek, from there to here.
-4. A file for Goodreads to take in, along with export.
-5. Discogs, both ways.
+1. Trakt and Simkl, for owned films only.
+2. BoardGameGeek, from there to here.
+3. A file for Goodreads to take in, along with export.
+4. Discogs, both ways.

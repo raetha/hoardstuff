@@ -108,6 +108,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - What one person made of a thing is a `Personal` row for that person and that thing. Nobody else ever sees it, not even who owns the thing, and anyone who can see the thing may keep one.
 - Uploaded files wait in the data folder until someone has chosen, and at most a day.
 - Things from a list are looked up afterwards, a few a minute (`importing/filling.py`). A match by title alone doesn't say which edition it is, so for books and music only the cover and what holds for every edition is taken from it.
+- Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
 

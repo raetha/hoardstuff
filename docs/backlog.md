@@ -7,7 +7,7 @@ Known work for later, most useful first within each group.
 - Check TMDB, BoardGameGeek and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Scan with a phone's camera. Browsers only allow it over HTTPS, and Safari needs a bundled barcode reader.
 - Lending: who has it and since when, while its place stays where it goes back to; later, requests between accounts, sent to the thing's owner.
-- Linking accounts and syncing on a schedule. Services are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
+- More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - The lookup sources as plugins too, so that others can add those.
 - Export as CSV and other formats.
 - Change several things at once (putting them in a place works), and move things between types.

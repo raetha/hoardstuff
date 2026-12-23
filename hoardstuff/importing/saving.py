@@ -25,18 +25,22 @@ def first_maker(names: str) -> str:
 
 
 class Known:
-    """What a collection has already. Each thing answers for one record, so two copies in a list stay two."""
+    """What collections have already. Each thing answers for one record, so two copies in a list stay two."""
 
-    def __init__(self, shelf):
+    def __init__(self, *shelves):
         self._by_id, self._by_number, self._by_title = defaultdict(list), defaultdict(list), defaultdict(list)
         self._taken = set()
-        items = {item.pk: item for item in shelf.items.select_related("owner")}
-        for item in items.values():
-            item.collection = shelf
+        items = {}
+        for shelf in shelves:
+            for item in shelf.items.select_related("owner"):
+                item.collection = shelf
+                items[item.pk] = item
+        self.items = list(items.values())
+        for item in self.items:
             if item.identifier:
                 self._by_number[item.identifier].append(item)
             self._by_title[simple(item.title)].append(item)
-        for found in OutsideId.objects.filter(item__collection=shelf):
+        for found in OutsideId.objects.filter(item__collection__in=shelves).exclude(remote_id=""):
             self._by_id[found.service, found.remote_id].append(items[found.item_id])
 
     def take(self, source: str, record: Record) -> Item | None:
@@ -161,7 +165,8 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None) -> Out
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
         if record.source_id:
-            OutsideId.objects.update_or_create(item=item, service=source, defaults={"remote_id": record.source_id[:80]})
+            number = {"remote_id": record.source_id[:80]}
+            OutsideId.objects.update_or_create(item=item, service=source, user=by, defaults=number)
         mine = Personal.objects.filter(item=item, user=by).first() or Personal(item=item, user=by)
         if mine.take(record):
             mine.save()

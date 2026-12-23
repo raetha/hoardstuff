@@ -70,12 +70,37 @@ class Personal(models.Model):
 
 
 class OutsideId(models.Model):
-    """The number a thing has at another service, to recognise it there the next time."""
+    """The number a thing has at another service, to recognise it there the next time.
+
+    Some services number each person's own list, so it is kept for whoever brought it in."""
 
     item = models.ForeignKey("inventory.Item", models.CASCADE, related_name="outside_ids")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="+")
     service = models.CharField(max_length=30)  # the key of a plugin
-    remote_id = models.CharField(max_length=80)
+    remote_id = models.CharField(max_length=80, blank=True)  # empty when the service doesn't know the thing
+    synced = models.JSONField(default=dict)  # what both sides said the last time, for syncing.py
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["item", "service"], name="one_outside_id_each")]
+        constraints = [models.UniqueConstraint(fields=["item", "service", "user"], name="one_outside_id_each")]
         indexes = [models.Index(fields=["service", "remote_id"])]
+
+
+class Link(models.Model):
+    """How one person's account at a service stays in step with their collections. The key or token to get in is
+    in the connection."""
+
+    class Add(models.TextChoices):
+        OWNED = "owned", "What is marked as owned there"
+        LISTS = "lists", "Everything there, except what I only want"
+        NONE = "none", "Nothing. Only keep in step what is here already"
+
+    connection = models.OneToOneField("connections.Connection", models.CASCADE, related_name="link")
+    name = models.CharField(max_length=120, blank=True)  # the account's, over there
+    collection = models.ForeignKey("inventory.Collection", models.SET_NULL, null=True, related_name="+")
+    add = models.CharField(max_length=5, choices=Add, default=Add.OWNED)
+    send = models.BooleanField(default=True)
+    # The numbers of what was added from there, so that a thing someone takes away here doesn't come back.
+    added = models.JSONField(default=list)
+    next_at = models.DateTimeField(null=True, db_index=True)  # None until it is set up, and once it can't get in
+    synced_at = models.DateTimeField(null=True)
+    problem = models.CharField(max_length=300, blank=True)

@@ -1,0 +1,239 @@
+"""Keeps linked accounts in step with what people have here.
+
+Only one person's side of a thing goes back and forth: how far they are, dates and ratings. What changed since
+the last time counts, on either side, and when both changed the same, what was said here stands."""
+
+import logging
+import time
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from hoardstuff import jobs
+from hoardstuff.importing.models import Unfilled
+from hoardstuff.importing.saving import Known, bring_in
+from hoardstuff.inventory.models import ADDS, Collection
+from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
+from hoardstuff.plugins.loading import loaded
+from hoardstuff.plugins.signin import Tokens, renew
+
+from .models import Link, OutsideId, Personal
+
+log = logging.getLogger(__name__)
+EVERY = timedelta(hours=1)
+SOON = timedelta(minutes=1)
+LONGEST = 40  # seconds for each turn
+ASK_AGAIN = timedelta(days=30)  # about a thing the service didn't know
+FIELDS = ("status", "rating", "reads", "pages_read", "seconds_heard")
+
+
+class OutOfTime(Exception):
+    pass
+
+
+# ---- the account
+
+
+def account_of(link: Link, plugin: Plugin) -> Account:
+    """The account, with a token that works."""
+    held = link.connection
+    state = held.state
+    if plugin.signin and state.get("refresh"):
+        tokens = Tokens(held.secret, state["refresh"], state.get("expires_at", 0))
+        if tokens.old:
+            keep_tokens(held, renew(plugin.name, plugin.signin, tokens))
+    return Account(held.secret, state.setdefault("plugin", {}))
+
+
+def keep_tokens(connection, tokens: Tokens) -> None:
+    """Saves them straight away: the ones before may not work a second time."""
+    connection.secret = tokens.access
+    connection.state = {**connection.state, "refresh": tokens.refresh, "expires_at": tokens.expires_at}
+    connection.save()
+
+
+# ---- both sides, in the same words
+
+
+def there(record: Record) -> dict:
+    known = Personal()
+    known.take(record)
+    return _said(known)
+
+
+def _said(mine: Personal) -> dict:
+    return {
+        "status": mine.status, "rating": str(Decimal(mine.rating).normalize()) if mine.rating else "",
+        "reads": mine.reads, "pages_read": mine.pages_read, "seconds_heard": mine.seconds_heard,
+    }  # fmt: skip
+
+
+def _same(name: str, one, other) -> bool:
+    if name == "rating" and one and other:
+        # Services round to half stars, which isn't someone changing their mind.
+        return abs(Decimal(one) - Decimal(other)) <= Decimal("0.25")
+    if name == "reads":
+        return [read.get("finished") for read in one] == [read.get("finished") for read in other]
+    return (one or None) == (other or None)
+
+
+def settle(before: dict, here: dict, theirs: dict) -> dict:
+    """What both should say. *before* has what each said the last time, or nothing the first time: then the service
+    counts, since that is where someone kept it until now, and what it doesn't have is filled in from here."""
+    if not before:
+        return {name: theirs[name] or here[name] for name in FIELDS}
+    return {
+        name: theirs[name]
+        if _same(name, here[name], before["here"][name]) and not _same(name, theirs[name], before["there"][name])
+        else here[name]
+        for name in FIELDS
+    }
+
+
+def _record_of(item, said: dict, remote_id: str) -> Record:
+    def day(value):
+        return date.fromisoformat(value) if value else None
+
+    return Record(
+        title=item.title, maker=item.maker, year=item.year, identifier=item.identifier, series=item.series,
+        series_number=item.series_number, data=item.data, copies=item.copies, owned=True,
+        status=Status(said["status"]) if said["status"] else None,
+        rating=Decimal(said["rating"]) if said["rating"] else None,
+        reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
+        pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
+    )  # fmt: skip
+
+
+# ---- one turn
+
+
+class Turn:
+    def __init__(self, link: Link, plugin: Plugin, until: float):
+        self.link, self.plugin, self.until = link, plugin, until
+        self.user = link.connection.user
+        shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
+        self.shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
+
+    def run(self) -> None:
+        self.account = account_of(self.link, self.plugin)
+        records = list(self.plugin.pull(self.account))
+        known, new, met = Known(*self.shelves), [], set()
+        ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
+        self.ids = {found.item_id: found for found in ids}
+        for record in records:
+            if item := known.take(self.plugin.key, record):
+                met.add(item.pk)
+                self._agree(item, record)
+            elif self._wanted(record):
+                new.append(record)
+        self._add(new)
+        if self.link.send:
+            for item in known.items:
+                if item.pk not in met:
+                    self._send_new(item)
+
+    def _wanted(self, record: Record) -> bool:
+        if record.source_id in self.link.added:
+            return False
+        match self.link.add:
+            case Link.Add.OWNED:
+                return record.owned is True
+            case Link.Add.LISTS:
+                return record.owned is True or record.status not in (None, Status.WANTED)
+        return False
+
+    def _add(self, records: list[Record]) -> None:
+        shelf = next((shelf for shelf in self.shelves if shelf.pk == self.link.collection_id), None)
+        if not records or not shelf:
+            return
+        owner = None if shelf.joint else self.user
+        with transaction.atomic():
+            made = bring_in(shelf, [(self.plugin.key, record) for record in records], by=self.user, owner=owner)
+            Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
+            self.link.added = [*self.link.added, *(record.source_id for record in records)]
+            self.link.save(update_fields=["added"])
+
+    def _agree(self, item, record: Record) -> None:
+        found = self.ids.get(item.pk) or OutsideId(item=item, user=self.user, service=self.plugin.key)
+        theirs = there(record)
+        with transaction.atomic():
+            mine = Personal.objects.select_for_update().filter(item=item, user=self.user).first()
+            mine = mine or Personal(item=item, user=self.user)
+            here = _said(mine)
+            agreed = settle(found.synced, here, theirs)
+            if agreed != here:
+                for name in FIELDS:
+                    setattr(mine, name, agreed[name] or ([] if name == "reads" else None if name != "status" else ""))
+                mine.times = max(mine.times, record.read_count, sum("finished" in read for read in mine.reads))
+            if record.review and not mine.review:
+                mine.review = record.review
+            if mine.pk or any(agreed.values()) or mine.review:
+                mine.save()
+        send = self.link.send and any(not _same(name, agreed[name], theirs[name]) for name in FIELDS)
+        if send:
+            self._push(item, agreed, record.source_id)
+        says = {"here": agreed, "there": agreed if send else theirs}
+        if (found.synced, found.remote_id) != (says, record.source_id):
+            found.synced, found.remote_id = says, record.source_id
+            found.save()
+
+    def _send_new(self, item) -> None:
+        """Something here that isn't on their list. It only goes when this person said something about it."""
+        found = self.ids.get(item.pk)
+        if found and found.synced.get("asked", "") > (timezone.now() - ASK_AGAIN).isoformat():
+            return
+        if found and found.remote_id and found.synced:
+            return  # it was there and they took it off, so it stays off
+        mine = Personal.objects.filter(item=item, user=self.user).exclude(status="").first()
+        if not mine:
+            return
+        said = _said(mine)
+        remote_id = self._push(item, said, "")
+        synced = {"here": said, "there": said} if remote_id else {"asked": timezone.now().isoformat()}
+        OutsideId.objects.update_or_create(
+            item=item, user=self.user, service=self.plugin.key, defaults={"remote_id": remote_id, "synced": synced}
+        )
+
+    def _push(self, item, said: dict, remote_id: str) -> str:
+        if time.monotonic() > self.until:
+            raise OutOfTime
+        return self.plugin.push(self.account, _record_of(item, said, remote_id))[:80]
+
+
+def sync(link: Link) -> None:
+    """One turn for one account. Says how it went on the link itself, and never raises."""
+    plugin, now = loaded().plugins.get(link.connection.service), timezone.now()
+    problem, wait = "", EVERY
+    try:
+        if not plugin or not plugin.pulls:
+            raise ServiceError("This server doesn't have the plugin for it any more.")
+        Turn(link, plugin, time.monotonic() + LONGEST).run()
+        link.synced_at = now
+    except OutOfTime:
+        wait = SOON
+    except SignInNeeded as exc:
+        problem, wait = str(exc), None
+    except Busy as exc:
+        wait = max(SOON, timedelta(seconds=min(exc.wait, 86400)))
+    except ServiceError as exc:
+        problem = str(exc)
+    except Exception:
+        log.exception("%s could not be synced", link.connection.service)
+        problem = "Something went wrong. The server's log says what."
+    if plugin:
+        link.connection.save(update_fields=["state"])
+    link.problem = problem[:300]
+    link.next_at = None if wait is None else timezone.now() + wait
+    link.save(update_fields=["problem", "next_at", "synced_at"])
+
+
+@jobs.every(minutes=1)
+def sync_accounts() -> None:
+    until = time.monotonic() + LONGEST
+    due = Link.objects.filter(next_at__lte=timezone.now(), connection__user__is_active=True)
+    for link in due.select_related("connection__user").order_by("next_at"):
+        sync(link)
+        if time.monotonic() > until:
+            return

@@ -9,6 +9,7 @@ from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
 from hoardstuff.siteconfig import views as siteconfig
+from hoardstuff.tracking import accounts as links
 from hoardstuff.tracking import views as tracking
 
 urlpatterns = [
@@ -57,6 +58,10 @@ urlpatterns = [
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
     path("keys/", connections.keys, name="keys"),
+    path("linked/", links.linked, name="linked"),
+    path("linked/finish/", links.link_finish, name="link_finish"),
+    path("linked/<slug:service>/", links.link, name="link"),
+    path("linked/<slug:service>/change/", links.link_change, name="link_change"),
     path("settings/", siteconfig.edit, name="settings"),
     path("account/", accounts.account, name="account"),
     path("account/confirm/", accounts.confirm, name="confirm"),
