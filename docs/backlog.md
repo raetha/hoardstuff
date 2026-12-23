@@ -14,6 +14,8 @@ Known work for later, most useful first within each group.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Built-in types for video games, Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
+- Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
+- https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - A wish list, kept apart from what you own.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.

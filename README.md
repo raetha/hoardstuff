@@ -42,7 +42,7 @@ Once there are published images, copy [examples/docker-compose.yml.example](exam
 **[Read the guide](https://raetha.github.io/hoardstuff/guide/)**, or its pages here:
 
 - Using it: [collections](docs/guide/collections.md), [adding things](docs/guide/adding.md), [types and fields](docs/guide/types.md), [sharing](docs/guide/sharing.md), [signing in](docs/guide/signing-in.md)
-- Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
+- Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [https and proxies](docs/guide/https.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
 

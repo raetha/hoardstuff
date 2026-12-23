@@ -4,6 +4,7 @@ from django.urls import path
 from hoardstuff.accounts import views as accounts
 from hoardstuff.connections import views as connections
 from hoardstuff.groups import views as groups
+from hoardstuff.https import views as https
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
@@ -53,6 +54,7 @@ urlpatterns = [
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
     path("keys/", connections.keys, name="keys"),
     path("settings/", siteconfig.edit, name="settings"),
+    path("settings/https/", https.edit, name="https"),
     path("account/", accounts.account, name="account"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),

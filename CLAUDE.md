@@ -25,6 +25,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
+- `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
+- A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.

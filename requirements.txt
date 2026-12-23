@@ -1,3 +1,5 @@
+acme==5.12.1
+cryptography==51.0.1
 Django==6.1.4
 gunicorn==27.0.1
 pillow==13.0.0

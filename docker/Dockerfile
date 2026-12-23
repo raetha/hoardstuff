@@ -42,7 +42,7 @@ ENV PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 PYTHONUNBUFFERED=1 PYTHONDONT
     HOARDSTUFF_DATA_DIR=/data HOARDSTUFF_STATIC_ROOT=/app/staticfiles
 
 VOLUME /data
-EXPOSE 8000
+EXPOSE 8000 8443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD ["python3", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health/', timeout=4)"]
