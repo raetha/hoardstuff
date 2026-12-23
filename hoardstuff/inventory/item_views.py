@@ -80,7 +80,7 @@ def item_go_back(request, pk):
 @require_POST
 def item_refresh(request, pk):
     thing = _open_to_change(request.user, pk)
-    if thing.source not in lookup.ASKED_AGAIN:
+    if thing.source not in lookup.asked_again():
         raise Http404
     name = lookup.source_name(thing.source)
     try:

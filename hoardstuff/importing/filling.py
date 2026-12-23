@@ -33,7 +33,7 @@ def _same_work(item: Item, found) -> bool:
 def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     """What a source has for this very thing, and whether it is about this edition. Raises lookup.SourceError."""
     kind = item.collection.type.lookup
-    for known in item.outside_ids.filter(service__in=lookup.ASKED_AGAIN).exclude(remote_id=""):
+    for known in item.outside_ids.filter(service__in=lookup.asked_again()).exclude(remote_id=""):
         if lookup.ready(known.service):
             return lookup.again(known.service, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.

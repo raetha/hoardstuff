@@ -5,13 +5,13 @@ import logging
 
 import requests
 
-from hoardstuff.lookup.http import user_agent
+from hoardstuff.lookup.http import SourceError, user_agent
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 20 * 1024 * 1024
 
 
-class ServiceError(Exception):
+class ServiceError(SourceError):
     """The service couldn't do it. The message is shown to the person."""
 
 

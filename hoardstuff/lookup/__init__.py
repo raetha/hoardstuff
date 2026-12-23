@@ -1,8 +1,9 @@
 """Finds a thing's details from its barcode, ISBN or title.
 
-find() asks the sources that suit a kind of collection, in order of how much they know, and stops
-at the first that answers. A source that fails is named in the result, never raised."""
+The sources are plugins. find() asks those that suit a kind of collection, in order of their rank, and
+stops at the first that answers. A source that fails is named in the result, never raised."""
 
+import logging
 import re
 from dataclasses import dataclass, field
 
@@ -11,16 +12,15 @@ from hoardstuff.inventory import identifiers
 from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
-from .sources import ALL, FEW, BoardGameGeek, GoogleBooks, Igdb, MusicBrainz, OpenLibrary, Tmdb, UpcItemDb, Wikidata
 from .words import Words
 
 __all__ = [
-    "ASKED_AGAIN", "ASKS", "BadCandidate", "Candidate", "Result", "SourceError", "Words", "again", "editions",
-    "enrich", "find", "ready", "source_name",
+    "ASKS", "BadCandidate", "Candidate", "Result", "SourceError", "Words", "again", "asked_again", "editions", "enrich",
+    "find", "ready", "source_name",
 ]  # fmt: skip
 
-# The sources whose own record of a thing can be asked for again.
-ASKED_AGAIN = [key for key, source in ALL.items() if hasattr(source, "by_id")]
+log = logging.getLogger(__name__)
+PAGE = 10  # results to a page
 # What a search can be narrowed by, and what each is called.
 ASKS = {
     "books": {"title": "Title", "maker": "Author", "publisher": "Publisher", "year": "Year"},
@@ -43,12 +43,18 @@ class Result:
     of: Candidate | None = None  # the book or game these are editions of
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
-    def ask(self, call, *args) -> list[Candidate]:
+    def ask(self, plugin, how: str, *args) -> list[Candidate]:
         try:
-            return call(*args)
+            found = list(getattr(plugin, how)(*args) or [])
+            for candidate in found:
+                candidate.source = plugin.key
+            return found
         except SourceError as exc:
             self.problems.append(str(exc))
-            return []
+        except Exception:  # a service that changed its answers, or a plugin with a mistake in it
+            log.exception("%s failed", plugin.name)
+            self.problems.append(f"{plugin.name} sent something that can't be read.")
+        return []
 
     @property
     def certain(self) -> bool:
@@ -56,25 +62,42 @@ class Result:
         return len(self.candidates) == 1 and self.candidates[0].exact and not self.product
 
 
+def _plugins() -> dict:
+    from hoardstuff.plugins.loading import loaded  # they import from this package
+
+    return loaded().plugins
+
+
+def _sources(how: str, kind: str = "") -> list:
+    """The plugins that can be asked in this way, the one that knows most first."""
+    found = [p for p in _plugins().values() if p.can(how) and (not kind or kind in p.kinds) and p.ready()]
+    return sorted(found, key=lambda p: p.rank)
+
+
+def asked_again() -> list[str]:
+    """The sources whose own record of a thing can be asked for again."""
+    return [key for key, plugin in _plugins().items() if plugin.can("by_id")]
+
+
 def source_name(key: str) -> str:
-    return ALL[key].name if key in ALL else ""
+    return _plugins()[key].name if key in _plugins() else ""
+
+
+def has_editions(found: Candidate) -> bool:
+    plugin = _plugins().get(found.source)
+    return bool(plugin and plugin.can("editions") and plugin.has_editions(found))
+
+
+def _first(kind: str, result: Result, how: str, *args) -> list[Candidate]:
+    """What the first source that knows it says."""
+    for plugin in _sources(how, kind):
+        if found := result.ask(plugin, how, *args):
+            return found
+    return []
 
 
 def _by_words(kind: str, words: Words, result: Result) -> list[Candidate]:
-    page = result.page
-    if kind == "books":
-        return result.ask(OpenLibrary.search, words, page) or result.ask(GoogleBooks.search, words, page)
-    if kind == "music":
-        return result.ask(MusicBrainz.search, words, page)
-    if kind == "screen":
-        return (Tmdb.ready() and result.ask(Tmdb.search, words, page)) or result.ask(Wikidata.search, words, kind, page)
-    if kind == "boardgames":
-        return (BoardGameGeek.ready() and result.ask(BoardGameGeek.search, words, page)) or result.ask(
-            Wikidata.search, words, kind, page
-        )
-    if kind == "videogames":
-        return (Igdb.ready() and result.ask(Igdb.search, words, page)) or result.ask(Wikidata.search, words, kind, page)
-    return []
+    return _first(kind, result, "search", words, kind, result.page)
 
 
 FORMATS = (("4k|ultra hd|uhd", "4K Ultra HD"), ("blu-?ray", "Blu-ray"), ("dvd", "DVD"))
@@ -119,7 +142,7 @@ def _product_format(shop_title: str) -> str:
 
 def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     """For sources that don't know barcodes: ask what the product is called, then look for that."""
-    products = result.ask(UpcItemDb.by_identifier, barcode)
+    products = _first("", result, "in_shops", barcode)
     if not products or kind == "barcode":
         return products
     shop_title = products[0].title
@@ -142,7 +165,8 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
 
 def ready(source: str) -> bool:
     """Whether it can be asked: some need a key first."""
-    return getattr(ALL[source], "ready", lambda: True)()
+    plugin = _plugins().get(source)
+    return bool(plugin and plugin.ready())
 
 
 def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) -> Result:
@@ -153,13 +177,10 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) ->
     result = Result(str(words), page, identifiers.parse(words.text))
     if not result.identifier:
         result.candidates = _by_words(kind, words, result)
-        result.more = len(result.candidates) >= FEW
+        result.more = len(result.candidates) >= PAGE
         return result
-    code, found = result.identifier, []
-    if kind == "books" and identifiers.is_isbn(code):
-        found = result.ask(OpenLibrary.by_identifier, code) or result.ask(GoogleBooks.by_identifier, code)
-    elif kind == "music":
-        found = result.ask(MusicBrainz.by_identifier, code)
+    code = result.identifier
+    found = _first(kind, result, "by_identifier", code, kind)
     result.candidates = found or (_by_product(kind, code, result) if shops else [])
     return result
 
@@ -172,7 +193,7 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
         result.candidates = [work.on(platform) for platform in work.platforms]
         return result
     try:
-        found, total = OpenLibrary.editions(work)
+        found, total = _plugins()[work.source].editions(work)
     except SourceError as exc:
         result.problems.append(str(exc))
         return result
@@ -182,19 +203,21 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
     if words.year:
         found = [c for c in found if c.year == words.year]
     found.sort(key=lambda c: (not c.cover_url, not c.identifier, -(c.year or 0)))
-    result.candidates = found[(page - 1) * FEW : page * FEW]
-    result.more = len(found) > page * FEW
+    result.candidates = found[(page - 1) * PAGE : page * PAGE]
+    result.more = len(found) > page * PAGE
     return result
 
 
 def enrich(found: Candidate) -> Candidate:
     """Adds what the source only gives for one thing at a time. Without it, what was found still counts."""
-    more = getattr(ALL.get(found.source), "enrich", None)
-    if more:
+    plugin = _plugins().get(found.source)
+    if plugin:
         try:
-            return more(found)
+            return plugin.enrich(found)
         except SourceError:
             pass
+        except Exception:
+            log.exception("%s failed", plugin.name)
     return found
 
 
@@ -202,6 +225,14 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     """What a source says now about something it found before. None when it no longer has it.
 
     Unlike find() and enrich() this raises SourceError, so the caller knows to try later."""
-    asked = ALL[source]
-    found = asked.by_id(source_id, kind) if source_id else None
-    return asked.enrich(found) if found and hasattr(asked, "enrich") else found
+    plugin = _plugins().get(source)
+    if not plugin or not plugin.can("by_id"):
+        raise SourceError("The plugin this came from is no longer here.")
+    try:
+        found = plugin.by_id(source_id, kind) if source_id else None
+        return plugin.enrich(found) if found else None
+    except SourceError:
+        raise
+    except Exception as exc:
+        log.exception("%s failed", plugin.name)
+        raise SourceError(f"{plugin.name} sent something that can't be read.") from exc

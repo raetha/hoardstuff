@@ -53,7 +53,7 @@ def refresh_details() -> None:
     if (age := period()) is None:
         return
     now = timezone.now()
-    due = Item.objects.filter(source__in=lookup.ASKED_AGAIN, checked_at__lt=now - age).exclude(retry_at__gt=now)
+    due = Item.objects.filter(source__in=lookup.asked_again(), checked_at__lt=now - age).exclude(retry_at__gt=now)
     failed = set()
     for item in due.order_by("checked_at", "pk")[:AT_A_TIME]:
         if item.source in failed:
