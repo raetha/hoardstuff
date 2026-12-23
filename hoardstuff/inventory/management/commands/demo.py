@@ -183,6 +183,8 @@ class Command(BaseCommand):
         for title, maker, year, low, high, minutes, age, kind in rows(GAMES):
             details = {"min_players": int(low), "max_players": int(high), "minutes": int(minutes), "min_age": int(age)}
             self._add(games, alex, title, maker, year, "Hall cupboard", format=kind, **details)
+        games.items.filter(maker__in=["Elizabeth Hargrave", "Cole Wehrle"]).update(owner=robin)
+        games.items.filter(maker__in=["Klaus Teuber", "Isaac Childres"]).update(owner=alex)
         for shared, other in ((films, robin), (music, alex), (games, robin)):
             shared.memberships.create(user=other, role="editor")
 

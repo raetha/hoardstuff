@@ -48,7 +48,7 @@ class ItemForm(forms.ModelForm):
         model = Item
         fields = [
             "title", "maker", "year", "identifier",
-            "location", "condition", "copies", "acquired_on", "price", "notes",
+            "owner", "location", "condition", "copies", "acquired_on", "price", "notes",
         ]  # fmt: skip
         widgets = {
             "notes": forms.Textarea(attrs={"rows": 3}),
@@ -62,6 +62,11 @@ class ItemForm(forms.ModelForm):
         self.fields["year"] = forms.IntegerField(required=False, **YEARS)
         self.fields["copies"].min_value = 1
         self.fields["copies"].widget.attrs["min"] = 1
+        if len(shelf.people) > 1:
+            self.fields["owner"].queryset = User.objects.filter(pk__in=[person.pk for person in shelf.people])
+            self.fields["owner"].label, self.fields["owner"].empty_label = "Whose it is", "Everyone's"
+        else:
+            del self.fields["owner"]
         for spec in self.specs:
             field = self._make(spec)
             field.initial = (self.instance.data or {}).get(spec["key"])
@@ -91,7 +96,8 @@ class ItemForm(forms.ModelForm):
         return [self[name] for name in self.fields if name.startswith("data_")]
 
     def mine(self):
-        return [self[n] for n in ("location", "condition", "copies", "acquired_on", "price", "notes")]
+        names = ("owner", "location", "condition", "copies", "acquired_on", "price", "notes")
+        return [self[name] for name in names if name in self.fields]
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]
