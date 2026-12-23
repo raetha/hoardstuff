@@ -80,7 +80,7 @@ img { max-width: 100%; display: block; }
   padding: 10px var(--gutter); background: var(--bar); color: #fff;
 }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 30px/1 var(--tall); }
-.logo svg { width: 34px; height: 30px; }
+.logo svg { width: 48px; height: 43px; flex: none; }
 .bar form.find { flex: 1 1 200px; max-width: 420px; }
 .bar .find input { width: 100%; background: #35263f; border-color: transparent; color: #fff; }
 .bar .find input::placeholder { color: #c8bcd2; opacity: 1; }
@@ -321,6 +321,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .door .show { --wall: #5a2348; --board: #3f1732; --on-wall: #fff; background: var(--wall); display: grid; align-content: center; overflow: hidden; }
 .door .show .shelf { padding: 0; flex-wrap: nowrap; height: var(--row); overflow: hidden; }
 .door .logo { color: var(--ink); }
+.door .logo svg { box-sizing: border-box; width: 56px; height: 56px; padding: 7px; border-radius: 12px; background: var(--bar); }
 
 @media (max-width: 760px) {
   .bay { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
