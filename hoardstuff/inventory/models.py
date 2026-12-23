@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.functional import cached_property
 
-from hoardstuff.groups.models import Group
+from hoardstuff.groups.models import Group, GroupMember
 
 from . import identifiers, looks
 
@@ -90,8 +90,13 @@ class PersonalType(models.Model):
 
 class CollectionQuerySet(models.QuerySet):
     def visible_to(self, user):
-        """The collections *user* owns or has been given, themselves or through a group."""
-        given = Membership.objects.filter(Q(user=user) | Q(group__people__user=user)).values("collection_id")
+        """The collections *user* owns or has been given, themselves or through a group.
+
+        To find things in them, fetch their numbers first and ask for those. With this inside the query for the
+        things, PostgreSQL and MariaDB read every thing on the server."""
+        shares = Membership.objects.values_list("collection_id", flat=True)
+        groups = GroupMember.objects.filter(user=user).values("group_id")
+        given = list(shares.filter(user=user).union(shares.filter(group__in=groups)))
         return self.filter(Q(owner=user) | Q(pk__in=given))
 
     def with_people(self):
@@ -188,8 +193,8 @@ class Membership(models.Model):
 class PlaceQuerySet(models.QuerySet):
     def visible_to(self, user):
         """Someone's own places, and those of the families they are in now. Nobody else's, whatever is shared."""
-        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user)
-        return self.filter(Q(user=user) | Q(family__in=families))
+        families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user).order_by()
+        return self.filter(Q(user=user) | Q(family__in=list(families.values_list("pk", flat=True))))
 
 
 class Place(models.Model):
@@ -309,7 +314,7 @@ class Item(models.Model):
             models.Index(fields=["collection", "-added_at"]),
             models.Index(fields=["collection", "series_key", "series_place"]),
             models.Index(fields=["source", "checked_at"]),
-            models.Index(fields=["work_key"]),
+            models.Index(fields=["collection", "work_key"]),
         ]
 
     def __str__(self):

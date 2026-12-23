@@ -212,6 +212,34 @@ def test_more_things_take_no_more_queries(ask, shelf, book, page):
     assert queries() <= one + 1  # the page's own things, once there are any
 
 
+def test_things_are_counted_as_they_are_sorted(shelf, book):
+    for title, maker in (("A", "J.R.R. Tolkien"), ("B", "J.R.R. Tolkien, J. R. R. Tolkien"), ("C", "Ann Lee")):
+        Item.objects.create(
+            collection=shelf, title=title, maker=maker, year=1950, data={"subjects": ["Elves", "elves"]}
+        )
+    items = list(shelf.items.select_related("collection__type"))
+    for facet in facets.facets_of([shelf]):
+        sorted_out = [(pile.key, pile.name, pile.total) for pile in facets.piles(items, facet)]
+        assert sorted_out == [tuple(pile) for pile in facets.tally(items, facet)], facet.key
+
+
+@pytest.mark.parametrize("page", ["home", "search", "statistics", "collection", "editions", "item"])
+def test_no_query_for_things_works_out_who_may_see_them(client, people, shelf, book, family, page):
+    """PostgreSQL and MariaDB read every thing on the server for one that does."""
+    shelf.memberships.create(group=family, role="viewer")
+    Item.objects.create(collection=shelf, title="The Hobbit", maker="J.R.R. Tolkien", data={"format": "Ebook"})
+    client.force_login(people["sam"])
+    address = {
+        "collection": reverse("collection", args=[shelf.pk]),
+        "editions": reverse("collection", args=[shelf.pk]) + "?view=editions",
+        "item": reverse("item", args=[book.pk]),
+    }.get(page) or reverse(page)
+    with CaptureQueriesContext(connection) as seen:
+        assert "The Hobbit" in client.get(address).text or page == "statistics"
+    asked = [query["sql"] for query in seen if "inventory_item" in query["sql"]]
+    assert asked and not [sql for sql in asked if "inventory_membership" in sql or "groups_groupmember" in sql]
+
+
 def test_a_thing_links_to_others_like_it(client, people, shelf, book):
     client.force_login(people["robin"])
     page = client.get(reverse("item", args=[book.pk])).text

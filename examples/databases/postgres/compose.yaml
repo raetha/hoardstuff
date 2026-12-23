@@ -1,0 +1,88 @@
+# HoardStuff with PostgreSQL and Valkey, each in a container of its own. A household doesn't need this:
+# docs/guide/install.md, "Use another database", says when it helps.
+#
+# Copy this file and ../.env.example (as .env) to a folder of their own, and set both passwords in .env.
+
+services:
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
+    # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${PORT:-8000}:8000"
+      # Answers once HoardStuff has a certificate: Settings, HTTPS and proxies.
+      - "${HTTPS_PORT:-8443}:8443"
+    volumes:
+      # Pictures and the secret key stay here, so back this up as well as the database.
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
+      HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
+      HOARDSTUFF_DATABASE_URL: "postgres://hoardstuff:${DB_PASSWORD:?Set DB_PASSWORD in .env}@db/hoardstuff"
+      HOARDSTUFF_REDIS_URL: "redis://:${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}@valkey:6379"
+      # Each worker answers people on a processor core of its own. They need Valkey to work together.
+      HOARDSTUFF_WORKERS: "${WORKERS:-2}"
+    networks: [default, data]
+    depends_on:
+      db: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+
+  db:
+    # Moving to a newer number before the dash needs a backup that is read back in: docs/guide/upkeep.md.
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hoardstuff
+      POSTGRES_PASSWORD: "${DB_PASSWORD}"
+    volumes:
+      - "${VOL_DB:-./db}:/var/lib/postgresql"
+    shm_size: 128mb
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "hoardstuff"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    user: valkey
+    # Only holds what can be fetched again, so nothing is written to disk, and the oldest goes when it is full.
+    command: ["valkey-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    # Whoever can write here can take over HoardStuff, hence the password and the closed network.
+    environment:
+      VALKEY_EXTRA_FLAGS: "--requirepass ${VALKEY_PASSWORD}"
+      REDISCLI_AUTH: "${VALKEY_PASSWORD}"
+    read_only: true
+    tmpfs: [/data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+networks:
+  default:
+  # The database and Valkey are only on this one: nothing outside reaches them, and they reach nothing outside.
+  data:
+    internal: true

@@ -8,7 +8,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | --- | --- | --- |
 | **Django**, server-rendered pages | Accounts, permissions, migrations, and SQLite, PostgreSQL and MariaDB from one set of models, all long-lived and well known | Highly interactive screens need more hand-written JavaScript |
 | **No front-end build** | One stylesheet and one small script. Nothing to compile, and pages stay fast on old phones | No component library |
-| **SQLite by default** | A household needs nothing else. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL |
+| **SQLite by default** | A household needs nothing else, and it is the quickest of the three here. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL. See "Which database" |
 | **Redis or Valkey optional** | One worker keeps lookup answers and request pacing in memory. Several workers need to share them | Without it, those are forgotten on restart |
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
 | **Type fields as JSON** on each item | Built-in and home-made types work the same, without a migration per type | The database can't check them; the form does |
@@ -24,6 +24,23 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **work** isn't kept anywhere: things of one type with the same `work_key`, made from the plain title and first maker, are editions of one. It is worked out on save too. `same_as` holds what someone said instead, to join a translation or part two that only share a name. Ebooks and audiobooks are formats of a book rather than types of their own, so one search, one count and one page cover every way someone owns it, and the lookups are the same. A type's field can be marked `work` (the same for every edition, copied when adding another) or `only` (for some formats).
 - A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
+
+## Which database
+
+SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already runs it. Looked at again in December 2026, open to anything, including document stores. Measured in one household with 10,000 things, on a server that held 310,000 for 3,000 people. The times are for the queries alone, in milliseconds.
+
+| | SQLite | PostgreSQL 18 | MariaDB 11.8 | MongoDB 8.2 |
+| --- | --- | --- | --- | --- |
+| A page of 120 things in order | 1 | 7 | 4 | 3 |
+| Count the things with two words in them | 16 | 47 | 46 | 27 |
+| Read all 10,000 for the filters | 24 | 117 | 43 | 54 |
+
+- **The store isn't what takes the time.** A page asks for one person's things, and an index finds those in any of them. Building the page takes longer.
+- **Most of the data is relations:** who is in which family, what is shared with whom, whose a thing is, where it stands. The only part that differs by type is `data`, and a JSON column holds that. A document store would make the easy part easier and the access rules harder.
+- **MongoDB in particular** has no foreign keys. Its Django backend lacks nested transactions, and transactions need a replica set. It needs a processor with AVX, which small home servers can lack, and a container of its own at every home.
+- **A table of facets**, with a row for each author, genre and so on of each thing, was tried too. It counts a household's 10,000 things in 26 to 117 ms, where Python takes most of a second for the whole page. It also held 3.3 million rows for 310,000 things, more than half as much again on disk, and would have to follow every change to a field, a share or what is private. That is worth it once people with tens of thousands of things are common, not before.
+
+**Fetch the numbers of the collections someone sees first, and then their things.** `Collection.objects.visible_to` inside a query for things made PostgreSQL and MariaDB read every thing on the server: a second for Editions on the one, almost seven on the other, now about a tenth. A test looks for it.
 
 ## Whose word a detail is
 
@@ -57,7 +74,7 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 
 `inventory/facets.py` sorts things into piles by any detail: author, genre, decade, shop, place, or a field someone added. Search narrows by the piles and statistics count them, so both read a thing the same way, and each bar on the statistics page links to a search for exactly what it counted. The tests follow every one of those links.
 
-- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about half a second.
+- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about 0.7 seconds, and with 100 about 0.05. "Which database" says what would be next.
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
