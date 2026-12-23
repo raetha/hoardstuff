@@ -8,8 +8,16 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-if [ ! -x .venv/bin/python ]; then
-    python3 -m venv .venv
+# The Python the image has. Where it isn't installed, uv fetches it.
+if ! .venv/bin/python -c 'import sys; sys.exit(sys.version_info < (3, 15))' 2> /dev/null; then
+    if command -v python3.15 > /dev/null; then
+        python3.15 -m venv --clear .venv
+    elif command -v uvx > /dev/null; then
+        uvx uv@latest venv -q --clear --seed --python 3.15 .venv
+    else
+        echo "Python 3.15 is needed: install it, or uv (https://docs.astral.sh/uv/)." >&2
+        exit 1
+    fi
     .venv/bin/pip install -q -r requirements.txt -r requirements-dev.txt
 fi
 .venv/bin/ruff check .
