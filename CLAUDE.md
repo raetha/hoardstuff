@@ -1,6 +1,6 @@
 # Notes for Claude sessions
 
-HoardStuff is a self-hosted web app for a household's collections: Django with server-rendered pages, one container, SQLite by default. The guide is `docs/development.md`, the design and its reasons are in `docs/architecture.md`, and later work is in `docs/backlog.md`.
+HoardStuff is a self-hosted web app for a household's collections: Django with server-rendered pages, one container, SQLite by default. The guide is `docs/development.md`, the design and its reasons are in `docs/architecture.md`, later work is in `docs/backlog.md`, and what other trackers allow is in `docs/integrations.md`.
 
 ## How we work
 
