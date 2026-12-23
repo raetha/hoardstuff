@@ -1,0 +1,13 @@
+{% autoescape off %}Choose a new password for {{ server_name }}
+
+Hello {{ person }},
+
+Someone asked for a new password for your account “{{ person.username }}”. If that was you, choose one here:
+
+{{ link }}
+
+The link works once, for an hour. If it wasn't you, you don't have to do anything: your password stays as it is, and nobody else got this link.
+
+{{ server_name }}
+{{ site }}
+{% endautoescape %}

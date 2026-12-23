@@ -20,7 +20,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
 - An **item** is one edition of a thing: a hardcover and a paperback of The Hobbit are two, each with its own ISBN. It has the columns everything shares and `data` for its collection's fields. Copies that differ in price, condition or signature are items of their own; `copies` counts the ones that don't, and `price` is what all of them cost together. See "The same thing more than once". `search_text`, `sort_title` and `series_key` are worked out on save, so searching and sorting behave the same on every database.
-- An item can name an `owner`, who a loan request will go to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things.
+- An item can name an `owner`, who a request to borrow it goes to. `belongs_to` works out whose it is: with no owner, a `joint` collection's thing is everyone's, and any other's is the collection's owner's. Someone who loses access keeps their name on their things.
 - A **work** isn't kept anywhere: things of one type with the same `work_key`, made from the plain title and first maker, are editions of one. It is worked out on save too. `same_as` holds what someone said instead, to join a translation or part two that only share a name. Ebooks and audiobooks are formats of a book rather than types of their own, so one search, one count and one page cover every way someone owns it, and the lookups are the same. A type's field can be marked `work` (the same for every edition, copied when adding another) or `only` (for some formats).
 - A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
@@ -80,7 +80,7 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 
 ## Where things are
 
-A **place** is a name inside another place, to any depth: Home › Study › Shelf 2. That is how museums record it. CIDOC's [guidelines on location](https://cidoc.ics.forth.gr/docs/guideloc.htm) ask for units from general to specific, and for keeping them from the public, against theft. They fix no set of levels, so there are none here either: a box can be in a room or on a shelf, and an address is a note on whichever place has one. The guidelines also tell where a thing is now from where it normally is. That waits for lending.
+A **place** is a name inside another place, to any depth: Home › Study › Shelf 2. That is how museums record it. CIDOC's [guidelines on location](https://cidoc.ics.forth.gr/docs/guideloc.htm) ask for units from general to specific, and for keeping them from the public, against theft. They fix no set of levels, so there are none here either: a box can be in a room or on a shelf, and an address is a note on whichever place has one. The guidelines also tell where a thing is now from where it normally is. Here its place is where it belongs, and a loan says that it isn't there now (see "Lending").
 
 - A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
 - A new place is the family's when someone is in just one, and otherwise only theirs.
@@ -133,6 +133,17 @@ A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner s
 - Searching someone else's list looks at titles and makers only, as on a public page.
 - What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
 
+## Lending
+
+A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when. It is out while `returned_on` is empty. `lending/loans.py` has the rules, and every page goes through it.
+
+- Loans are rows of their own rather than columns on an item, so a thing can be out in part, when there are several copies, and keeps who had it before. `keep` locks the item, so that one copy can't go to two people.
+- Who has a thing is known to the same people as its price (`private.knows`), and to the borrower. Whoever else can open the collection learns that it is out, since they would look for it otherwise. `loans.tell(person, *items)` gives each thing `lent` accordingly. Public pages never call it.
+- The borrower sees the title of what they have even when they can't see its collection, because they are holding it. Nothing leads from there to its page.
+- Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
+- A person has one request for a thing at a time. The answer stays on it until they put it away, which is how they hear of it without email. Noting a loan to someone who had asked answers them too.
+- When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
+
 ## When someone leaves
 
 `accounts/leaving.py` deletes an account in one transaction, or not at all. The rule: what is someone's goes with them, and what is someone else's, or everyone's, stays.
@@ -154,6 +165,20 @@ A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner s
 - Changing how you or someone else signs in, or deleting your account, needs a sign-in, password or passkey from the last quarter of an hour, because sessions last for weeks.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
+
+## Email
+
+Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
+
+- `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
+- Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
+- Each kind of link has its own token (`accounts/addresses.py`), worked out from the account as it is, so nothing is stored and using one ends it. An hour for a reset, which anyone can ask for, and three days for what someone who runs the server sends. A reset doesn't skip the second step.
+- A confirmation only works for whoever is signed in to the account it is for. Otherwise a stranger could type someone's address, and that person's click would tie it to the stranger's account.
+- An emailed invitation confirms the address it went to. The same link shown on the People page proves nothing about an address, so it has a token of another kind.
+- "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
+- The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
+- Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up
 
@@ -251,4 +276,4 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.

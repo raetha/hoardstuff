@@ -224,6 +224,7 @@ def test_the_second_step_is_only_left_out_if_the_service_does_it(client, there, 
     siteconfig.save("sso_both_steps", "true" if trusted else "")
     assert there.visit(client, start="?next=/types/").url == ("/types/" if trusted else reverse("login_check"))
     assert (who(client) == "robin") is trusted
+    assert bool(client.session.get("sso_both_steps")) is trusted
     if not trusted:
         code = two_step.totp(robin.totp_secret, int(time.time()) // 30)
         assert client.post(reverse("login_check"), {"code": code}).url == "/types/"
@@ -371,6 +372,23 @@ def test_an_invited_person_needs_no_password(client, there, people):
     assert client.get(invitation).status_code == 410
     there.visit(client)
     assert who(client) == "kim"
+
+
+def test_an_address_the_service_checked_needs_no_email(client, there, people):
+    siteconfig.save("sso_new_accounts", "true")
+    for checked, name in ((True, "kim"), (False, "lee"), ("true", "max")):
+        there.visit(client, sub=name, email=f"{name}@Example.org", email_verified=checked)
+        page = client.get(reverse("sso_new")).text
+        assert f'value="{name}@Example.org"' in page
+        client.post(reverse("sso_new"), {"name": name, "username": name, "address": f"{name}@example.org"})
+        made = User.objects.get(username=name)
+        assert (made.email, made.new_email) == (
+            (f"{name}@example.org", "") if checked is True else (None, f"{name}@example.org")
+        )
+        client.logout()
+    there.visit(client, sub="b", email="ann@example.org", email_verified=True)
+    client.post(reverse("sso_new"), {"name": "Ann", "username": "ann", "address": "other@example.org"})
+    assert User.objects.get(username="ann").email is None
 
 
 def test_a_used_invitation_gives_nothing(client, there, people):

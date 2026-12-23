@@ -9,26 +9,29 @@ from hoardstuff.accounts.access import admin_required
 from . import branding
 
 
-def save_options(given, options: dict) -> None:
-    """Saves a form with these settings on it."""
-    for key, option in options.items():
+def _of(group: str) -> dict:
+    return {key: option for key, option in siteconfig.OPTIONS.items() if option.group == group}
+
+
+def save_rows(request, group: str) -> None:
+    for key, option in _of(group).items():
         if option.pinned:
             continue
-        value = given.get(key, "").strip()
+        value = request.POST.get(key, "").strip()
         if option.kind == "secret":
             # An empty box means "keep what is saved", since the page never shows it.
-            if f"{key}_clear" in given:
+            if f"{key}_clear" in request.POST:
                 siteconfig.save(key, "")
             elif value:
                 siteconfig.save(key, value)
         elif option.kind == "switch":
-            siteconfig.save(key, "true" if key in given else "")
-        else:
+            siteconfig.save(key, "true" if key in request.POST else "")
+        elif option.kind != "choice" or value in dict(option.choices):
             siteconfig.save(key, value or option.default)
 
 
-def options_to_show(options: dict) -> list[dict]:
-    """What _option.html needs for each of these settings."""
+def rows(group: str) -> list[dict]:
+    """What _setting.html shows for each option."""
     current = siteconfig.values()
     return [
         {
@@ -38,24 +41,20 @@ def options_to_show(options: dict) -> list[dict]:
             "saved": bool(current[key]) and option.kind == "secret",
             "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
         }
-        for key, option in options.items()
+        for key, option in _of(group).items()
     ]
 
 
 @admin_required
 def edit(request):
     # The others have a page of their own.
-    shown = {key: option for key, option in siteconfig.OPTIONS.items() if option.group in ("server", "lookup")}
+    shown = {"This server": "server", "Looking things up": "lookup"}
     if request.method == "POST":
-        save_options(request.POST, shown)
+        for group in shown.values():
+            save_rows(request, group)
         messages.success(request, "Settings saved.")
         return redirect("settings")
-    rows = options_to_show(shown)
-    groups = [
-        ("This server", [r for r in rows if r["option"].group == "server"]),
-        ("Looking things up", [r for r in rows if r["option"].group == "lookup"]),
-    ]
-    return render(request, "settings.html", {"groups": groups})
+    return render(request, "settings.html", {"groups": [(name, rows(group)) for name, group in shown.items()]})
 
 
 def _save_look(request) -> dict[str, str]:

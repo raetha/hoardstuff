@@ -13,11 +13,14 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | What | Why | How long |
 | --- | --- | --- |
 | Your username, the name others see, the theme you picked, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
+| Your email address, if you give one | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you remove it |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
 | Your collections: what is in them, places, prices, notes, pictures, and earlier values | That is what HoardStuff is for | Until you delete them |
 | Your side of a thing: whether and when you read or watched it, your rating and review | To show it to you | Until you clear it or the thing is deleted |
 | Your favorites and lists: their names, what you wrote about them, what is in them, and who you share them with | To group things, and show them to others if you want | Until you delete them |
+| What you lent and borrowed: the thing, who has it, the dates, and your note. The borrower can be someone without an account, by the name you type | To know who has what | Until you delete the loan or the thing |
+| What you asked to borrow, your message and the answer | To pass it on to the thing's owner | Until you take it back or put the answer away |
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
 | Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
 | Answers from lookup sources | To not ask twice | A day |
@@ -28,9 +31,9 @@ Your browser keeps a cookie that signs you in, one that protects forms, and one 
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it and its notes show only to its owner and those who manage the collection. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What a thing cost, where you got it, its notes and who borrowed it show only to its owner and those who manage the collection. A borrower with an account sees what they have, and others you share with see only that it is lent out. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers and the type's details, until you stop the link. They also see your name, and what you wrote about the list.
-- **Your server's owner** has no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
+- **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database, the files and the backups. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.
 
 ## What your server sends
 
@@ -39,6 +42,8 @@ Your server only contacts others for what you or its owner use. They see the ser
 **Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, TMDB, BoardGameGeek, IGDB (through Twitch), Wikidata and UPCitemdb. This happens when you search, when you bring in a list, and now and then to see whether details have changed. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
 Covers in search results are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
+
+**Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
 
 **Certificates.** If your server's owner turns on Let's Encrypt, it is told the server's address on the internet. Certificates are public.
 
@@ -68,7 +73,7 @@ HoardStuff uses Trakt but is not endorsed or certified by Trakt.
 
 - **See and take it:** it is all on your own pages, and [Export](export.md) gives you your collections as files.
 - **Correct it:** change your things and your account at any time.
-- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. **Your account → Delete your account** removes you and everything that is yours at once: see [what goes and what stays](signing-in.md#delete-your-account). What you added to other people's things stays without your name, and your things stay in a family's collection only if you leave them to someone there. The sign-in log and backups aren't changed by it: copies can stay there for as long as your server's owner keeps those.
+- **Delete it:** delete things and collections yourself, clear what you said about a thing, unlink accounts and remove sign-in methods. **Your account → Delete your account** removes you and everything that is yours at once: see [what goes and what stays](signing-in.md#delete-your-account). What you added to other people's things stays without your name, and your things stay in a family's collection only if you leave them to someone there. If you still have something you borrowed, its owner keeps your name with it until it is back. The sign-in log and backups aren't changed by it: copies can stay there for as long as your server's owner keeps those.
 
 HoardStuff's makers can't do any of this for you, because they have none of it.
 

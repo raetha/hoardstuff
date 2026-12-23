@@ -22,7 +22,7 @@
     <div>
       {% if page.paginator.count %}<details class="to-list"><summary>Put {{ page.paginator.count|pluralize:"it,all of these" }} in a list</summary><form class="row" method="post" action="{% url 'search_to_list' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}">{% include "_list_name.html" with lists=your_lists %}<button class="btn">Add {{ page.paginator.count }}</button></form></details>{% endif %}
       {% if not page.paginator.count %}<p>{% if chips %}Nothing you can see fits all of that. Take something out to see more.{% else %}Your shelves are still empty.{% endif %}</p>{% endif %}
-      <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection.name }}</small>{% if item.copies > 1 %}<small>{{ item.copies }} copies</small>{% endif %}</span></a>{% endfor %}</div>
+      <div class="grid">{% for item in page %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.title }}</strong><small>{{ item.maker }}</small><small>{% if item.whose %}{{ item.whose }}, in{% else %}In{% endif %} {{ item.collection.name }}</small>{% if item.copies > 1 %}<small>{{ item.copies }} copies</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div>
       {% include "_pages.html" %}
     </div>
   </div>

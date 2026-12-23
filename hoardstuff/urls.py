@@ -11,7 +11,9 @@ from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import views as inventory
+from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
+from hoardstuff.mail import views as mail
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.sso import views as sso
 from hoardstuff.tracking import accounts as links
@@ -65,6 +67,14 @@ urlpatterns = [
     path("types/<int:pk>/fields/", inventory.type_fields, name="type_fields"),
     path("types/<int:pk>/delete/", inventory.type_delete, name="type_delete"),
     path("items/<int:pk>/move/", inventory.item_move, name="item_move"),
+    path("items/<int:pk>/lend/", lending.item_lend, name="item_lend"),
+    path("items/<int:pk>/ask/", lending.item_ask, name="item_ask"),
+    path("loans/", lending.loans, name="loans"),
+    path("loans/past/", lending.past, name="loans_past"),
+    path("loans/<int:pk>/", lending.loan_edit, name="loan"),
+    path("loans/<int:pk>/back/", lending.loan_back, name="loan_back"),
+    path("loans/<int:pk>/delete/", lending.loan_delete, name="loan_delete"),
+    path("loans/requests/<int:pk>/", lending.request_answer, name="request_answer"),
     path("lists/", lists.lists, name="lists"),
     path("lists/<int:pk>/", lists.one, name="list"),
     path("lists/<int:pk>/settings/", lists.list_settings, name="list_settings"),
@@ -94,9 +104,12 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
+    path("settings/email/", mail.edit, name="mail"),
     path("settings/https/", https.edit, name="https"),
     path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),
+    path("account/email/", accounts.account_email, name="account_email"),
+    path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/authenticator/", accounts.authenticator, name="authenticator"),
@@ -108,6 +121,7 @@ urlpatterns = [
     path("account/devices/<int:pk>/end/", accounts.device_end, name="device_end"),
     path("account/recovery-codes/", accounts.recovery_codes, name="recovery_codes"),
     path("login/", accounts.SignIn.as_view(), name="login"),
+    path("login/forgot/", accounts.forgot, name="forgot"),
     path("login/check/", accounts.login_check, name="login_check"),
     path("login/passkey/", accounts.passkey_use, name="passkey_use"),
     path("login/passkey/options/", accounts.passkey_options, name="passkey_options"),

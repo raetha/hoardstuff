@@ -9,6 +9,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Favorites and lists](lists.md): group things across your collections, and share just those
 - [Adding things](adding.md): scan, search or type
 - [Places](places.md): keep track of where things are
+- [Lending](lending.md): see who has your things, and ask to borrow theirs
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, ebooks or a spreadsheet
 - [Linking accounts](linking.md): keep your reading in step with Hardcover
 - [Types and fields](types.md): turn types on and off, add your own details, and make your own types

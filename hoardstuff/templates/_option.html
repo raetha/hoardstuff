@@ -1,6 +1,0 @@
-{% with o=row.option %}<div class="f">
-      {% if o.kind == "switch" %}<label class="tick"><input type="checkbox" name="{{ o.key }}"{% if row.on %} checked{% endif %}{% if o.pinned %} disabled{% endif %}><span>{{ o.label }}</span></label>
-      {% else %}<label for="{{ o.key }}">{{ o.label }}</label><input id="{{ o.key }}" name="{{ o.key }}" value="{{ row.value }}"{% if o.kind == "secret" %} type="password" autocomplete="new-password" placeholder="{% if row.saved %}Saved{% if row.tail %}, ends in {{ row.tail }}{% endif %}{% else %}Not set{% endif %}"{% endif %}{% if o.pinned %} disabled{% endif %}>{% endif %}
-      <small>{{ o.help }}{% if o.link %} <a href="{{ o.link }}" rel="noreferrer">Get one</a>.{% endif %}{% if o.pinned %} <strong>Set by {{ o.variable }} in the container, so it can't be changed here.</strong>{% endif %}</small>
-      {% if row.saved and not o.pinned %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="{{ o.key }}_clear"><span>Forget it</span></label>{% endif %}
-    </div>{% endwith %}

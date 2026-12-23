@@ -4,6 +4,9 @@
 <div class="wrap narrow">
   <div class="head"><h1>Your account</h1></div>
   <form method="post">{% csrf_token %}<fieldset><legend>You</legend><p>You sign in as “{{ user.username }}”.</p>{% include "_field.html" with field=profile.name %}{% include "_themes.html" with form=profile %}<button class="btn go">Save</button></fieldset></form>
+  <section class="ways" id="email"><h2>Email address</h2>
+    <p>{% if user.email %}<strong>{{ user.email }}</strong> can sign you in, and gets you a new password when you forget yours.{% elif user.new_email %}<strong>{{ user.new_email }}</strong> isn't confirmed yet, so it can't get you back in.{% else %}<strong>None.</strong> With one, you can get back in when you forget your password.{% endif %}</p>
+    <a class="btn" href="{% url 'account_email' %}">Your email address</a></section>
   <form method="post" style="margin-top:36px">{% csrf_token %}<input type="hidden" name="form" value="password"><fieldset><legend>Password</legend>
     {% if not user.has_usable_password %}<p>You don't have one: you sign in another way. With a password you can always get in, also when that doesn't work.</p>{% endif %}
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
@@ -11,7 +14,7 @@
   <p style="margin-top:36px"><a href="{% url 'keys' %}">Your lookup keys</a>, for places that know about films, games and books.</p>
   <p><a href="{% url 'linked' %}">Linked accounts</a>, to keep your collections in step with other services.</p>
   <p><a href="{% url 'export' %}">Export your collections</a> to a file, to keep or to use elsewhere.</p>
-  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo and HTTPS.</p>{% endif %}
+  {% if user.is_staff %}<p><a href="{% url 'settings' %}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo, email and HTTPS.</p>{% endif %}
   <section class="ways" id="two-step"><h2>Two-step sign-in</h2>
     <p>{% if user.two_step %}<strong>On.</strong> Your password alone doesn't let anyone in. A passkey does by itself.{% else %}<strong>Off.</strong> Add an authenticator app or a passkey, and your password alone won't let anyone in any more.{% endif %}</p>
     <h3>Authenticator app</h3>

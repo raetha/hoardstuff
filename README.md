@@ -11,6 +11,7 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 - **Share it, or don't.** Everyone gets an account. Keep your own books, share the films, and decide who may look and who may edit.
 - **Anything goes.** Make your own types of collection with your own fields, and add fields to the built-in ones.
 - **Yours, ours or public.** Share with a family, friends or one person. Everyone looks after their own things, and a public link lets others look. Or share just a list, such as your favorites.
+- **Lend it, and get it back.** One page shows what is out, who has it and what is late. People you share with can ask to borrow.
 - **Nothing in the way.** Turn off what you or your family don't collect.
 - **One container.** SQLite is built in; PostgreSQL, MariaDB, and Redis or Valkey are there if you want them.
 
@@ -42,7 +43,7 @@ Once there are published images, copy [examples/docker-compose.yml.example](exam
 
 **[Read the guide](https://raetha.github.io/hoardstuff/guide/)**, or its pages here:
 
-- Using it: [collections](docs/guide/collections.md), [finding things and statistics](docs/guide/finding.md), [adding things](docs/guide/adding.md), [places](docs/guide/places.md), [bringing in a list](docs/guide/importing.md), [linking accounts](docs/guide/linking.md), [types and fields](docs/guide/types.md), [favorites and lists](docs/guide/lists.md), [sharing](docs/guide/sharing.md), [export](docs/guide/export.md), [signing in](docs/guide/signing-in.md), [themes](docs/guide/themes.md)
+- Using it: [collections](docs/guide/collections.md), [finding things and statistics](docs/guide/finding.md), [adding things](docs/guide/adding.md), [places](docs/guide/places.md), [bringing in a list](docs/guide/importing.md), [linking accounts](docs/guide/linking.md), [types and fields](docs/guide/types.md), [favorites and lists](docs/guide/lists.md), [lending](docs/guide/lending.md), [sharing](docs/guide/sharing.md), [export](docs/guide/export.md), [signing in](docs/guide/signing-in.md), [themes](docs/guide/themes.md)
 - Running it: [install](docs/guide/install.md), [settings](docs/guide/settings.md), [https and proxies](docs/guide/https.md), [safely on the internet](docs/guide/internet.md), [where details come from](docs/guide/lookups.md), [updates, backups and test builds](docs/guide/upkeep.md)
 
 HoardStuff has no trackers and sends its makers nothing: see [privacy](docs/guide/privacy.md).

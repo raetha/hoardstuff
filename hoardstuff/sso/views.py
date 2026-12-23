@@ -3,7 +3,6 @@ import time
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_not_required
-from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -14,13 +13,13 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import https, siteconfig
-from hoardstuff.accounts import guesses, two_step
+from hoardstuff import https, mail, siteconfig
+from hoardstuff.accounts import addresses, guesses, two_step
 from hoardstuff.accounts.access import admin_required, confirm_first
 from hoardstuff.accounts.forms import PersonForm
 from hoardstuff.accounts.models import User
 from hoardstuff.plugins.web import ServiceError
-from hoardstuff.siteconfig.views import options_to_show, save_options
+from hoardstuff.siteconfig.views import rows, save_rows
 
 from . import Service, issuer, openid, services, ways_left
 from .models import Identity
@@ -90,6 +89,7 @@ def back(request, service):
 def _sign_in(request, service: Service, user, after: str = "", just_now: bool = False):
     if service.both_steps:
         two_step.finish(request, user)
+        request.session["sso_both_steps"] = True  # for whoever asks whether this session had a second step
     elif not two_step.start(request, user, after):
         return redirect("login_check")
     if not _proof_enough(user, just_now):
@@ -126,6 +126,8 @@ def _hold(request, service: Service, somebody: openid.Somebody, digest: str) -> 
         "label": somebody.label,
         "username": somebody.username,
         "name": somebody.name,
+        "email": somebody.email,
+        "email_checked": somebody.email_checked,
         "just_now": somebody.just_now,
         "at": time.time(),
     }
@@ -159,7 +161,7 @@ def invite(request, user, token: str) -> None:
 def _invited(request):
     held = request.session.get(INVITED) or {}
     user = User.objects.filter(pk=held.get("user"), is_active=True).first()
-    if user and not user.has_usable_password() and default_token_generator.check_token(user, held["token"]):
+    if user and not user.has_usable_password() and addresses.opens(user, held["token"]):
         return user
     return None
 
@@ -186,19 +188,27 @@ def new(request):
     invited, form = _invited(request), None
     if invited:
         if request.method == "POST":
+            proven = addresses.used(invited, request.session[INVITED]["token"])
             if _link(request, invited, held):
                 request.session.pop(INVITED)
+                if proven:
+                    addresses.confirm(invited, proven)
                 return _sign_in(request, service, invited, just_now=held["just_now"])
             messages.error(request, "That account was linked already. Sign in with it.")
             return redirect("login")
     elif service.new_accounts:
-        first = {"name": held["name"][:80], "username": _free_username(held["username"])}
+        first = {"name": held["name"][:80], "username": _free_username(held["username"]), "address": held["email"]}
         form = PersonForm(request.POST or None, initial=first)
         if form.is_valid():
             if not guesses.may_sign_up(request):
                 form.add_error(None, "Too many new accounts came from your address. Try again in 15 minutes.")
             elif user := _new_account(request, form, held):
                 login(request, user)
+                if user.new_email == held["email"].lower() and held["email_checked"]:
+                    addresses.confirm(user, user.new_email)
+                elif user.new_email and mail.ready():
+                    addresses.ask(user)
+                    messages.success(request, f"We sent a link to {user.new_email}. Open it to confirm that address.")
                 return redirect("home")
             else:
                 messages.error(request, "That account was linked already. Sign in with it.")
@@ -229,6 +239,7 @@ def link(request):
         if "no" in request.POST:
             del request.session[NEWCOMER]
         elif _link(request, request.user, held):
+            addresses.tell(request, request.user, f"{service.name} was added to your ways to sign in.")
             messages.success(request, f"You can sign in with {service.name} now.")
         else:
             messages.error(request, f"That {service.name} account is linked already.")
@@ -244,6 +255,7 @@ def unlink(request, pk):
         messages.error(request, "That is your only way in. Choose a password or add a passkey first.")
     else:
         identity.delete()
+        addresses.tell(request, request.user, f"“{identity}” was removed from your ways to sign in.")
         messages.success(request, f"“{identity}” no longer signs you in here.")
     return redirect("account")
 
@@ -270,15 +282,16 @@ def for_account(user) -> dict:
 @admin_required
 @confirm_first(back="sso_settings")
 def settings(request):
-    shown = {key: option for key, option in siteconfig.OPTIONS.items() if option.group in ("sso", "google")}
     if request.method == "POST":
-        given = request.POST.copy()
         try:
-            given["sso_issuer"] = issuer(given.get("sso_issuer", ""))
+            address = issuer(request.POST.get("sso_issuer", ""))
         except ValueError as error:
             messages.error(request, str(error))
             return redirect("sso_settings")
-        save_options(given, shown)
+        for group in ("sso", "google"):
+            save_rows(request, group)
+        if not siteconfig.OPTIONS["sso_issuer"].pinned:
+            siteconfig.save("sso_issuer", address)
         messages.success(request, "Settings saved.")
         for service in services().values():
             try:
@@ -286,15 +299,14 @@ def settings(request):
             except ServiceError as error:
                 messages.error(request, f"Signing in with it doesn't work yet. {error}")
         return redirect("sso_settings")
-    rows = options_to_show(shown)
     here = f"{request.scheme}://{request.get_host()}"
     public = siteconfig.get("url") if https.host() else ""
     return render(
         request,
         "sso_settings.html",
         {
-            "own": [row for row in rows if row["option"].group == "sso"],
-            "google": [row for row in rows if row["option"].group == "google"],
+            "own": rows("sso"),
+            "google": rows("google"),
             "bases": list(dict.fromkeys(filter(None, (public.rstrip("/"), here)))),
         },
     )

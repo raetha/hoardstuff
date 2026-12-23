@@ -45,6 +45,7 @@ class Somebody:
     username: str = ""
     name: str = ""
     email: str = ""
+    email_checked: bool = False  # the service made sure that it is theirs
     just_now: bool = False  # they proved it there a moment ago, not some day in a browser that is still open
 
     @property
@@ -260,5 +261,6 @@ def _somebody(service: Service, known: dict, claims: dict, access) -> Somebody:
         username=text("preferred_username"),
         name=text("name"),
         email=text("email"),
+        email_checked=says.get("email_verified") is True,
         just_now=service.asks_again and isinstance(proved, int | float) and abs(time.time() - proved) < JUST_NOW,
     )
