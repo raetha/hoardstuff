@@ -41,3 +41,7 @@ The proxy must pass on the `Host` and `X-Forwarded-Proto` headers.
 SQLite is built in, and a household needs nothing else. To use PostgreSQL or MariaDB, set `HOARDSTUFF_DATABASE_URL` before the first start. The [example Compose file](../../examples/docker-compose.yml.example) has both ready to switch on, and [Settings](settings.md) shows how the address is written.
 
 There is no tool yet to move from one database to another.
+
+## How the container is locked down
+
+The image has no shell, and the Compose files make everything in it read-only except `/data`. It starts as root only to hand `/data` to `PUID` and `PGID`. To avoid even that, add `user: "1000:1000"`, remove `cap_add`, and give that user the data folder yourself.

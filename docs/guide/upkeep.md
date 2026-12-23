@@ -23,6 +23,16 @@ git pull
 docker compose up -d --build
 ```
 
+## Security updates
+
+Once there are releases, `latest` and `X.Y` (such as `0.1`) always point to a tested image with recent fixes: each month the latest release is rebuilt with current system packages. Update with:
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+`X.Y.Z` stays exactly as released, and each rebuild also has a tag that never moves, such as `0.1.0.1`.
+
 ## Test builds
 
 Each change on the `dev` branch that affects the app publishes `ghcr.io/raetha/hoardstuff:dev`. To run it instead of building, start from the [example Compose file](../../examples/docker-compose.yml.example) and set `IMAGE_TAG=dev`.

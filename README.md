@@ -1,4 +1,4 @@
-# HoardStuff
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg"><img src="docs/images/logo.svg" alt="HoardStuff" height="72"></picture></h1>
 
 Self-hosted shelves for everything your household collects: books, DVDs, music, board games, and whatever else you hoard.
 

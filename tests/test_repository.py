@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import dev_build  # noqa: E402
+import rebuild  # noqa: E402
 import release_notes  # noqa: E402
 
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
@@ -49,6 +50,57 @@ def test_test_builds_are_counted_per_version():
     assert dev_build.next_build("0.1.0", tags) == "0.1.0-dev.13"
     assert dev_build.next_build("0.3.0", tags) == "0.3.0-dev.1"
     assert dev_build.base_version("1.2.3", released=True) == "1.2.4"
+
+
+def test_rebuilds_are_numbered_per_release():
+    tags = ["latest", "0.1", "0.1.0", "0.1.0-dev.7", "0.1.0.2", "0.1.0.10", "0.1.01.50"]
+    assert rebuild.next_rebuild("0.1.0", tags) == "0.1.0.11"
+    assert rebuild.next_rebuild("0.1.1", tags) == "0.1.1.1"
+
+
+def test_a_rebuild_lists_what_changed():
+    old = {"python": "3.15.3", "musl (Alpine)": "1.2.6-r7", "gone (Alpine)": "1-r0"}
+    new = {"python": "3.15.3", "musl (Alpine)": "1.2.6-r8", "idna (Python)": "3.11"}
+    assert rebuild.differences(old, new) == [
+        ("gone (Alpine)", "1-r0", "removed"),
+        ("idna (Python)", "not included", "3.11"),
+        ("musl (Alpine)", "1.2.6-r7", "1.2.6-r8"),
+    ]
+    assert rebuild.differences(old, old) == []
+
+
+def test_a_rebuild_is_only_published_after_the_tests():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/rebuild.yml").read_text())["jobs"]
+    assert "test" in jobs["publish"]["needs"] and "if" not in jobs["publish"]
+    tested = [run["platform"] for run in jobs["test"]["strategy"]["matrix"]["include"]]
+    build = next(step for step in jobs["build"]["steps"] if step.get("id") == "image")
+    assert tested == build["with"]["platforms"].split(",")
+
+
+def test_everything_uses_the_python_of_the_image():
+    image = re.search(r"python:([\d.]+)-alpine", (ROOT / "docker/Dockerfile").read_text())[1]
+    for path in WORKFLOWS:
+        for _name, _job, step in _steps(yaml.safe_load(path.read_text())):
+            if (step.get("uses") or "").startswith("actions/setup-python@"):
+                assert step["with"]["python-version"] == image, path.name
+    assert f'target-version = "py{image.replace(".", "")}"' in (ROOT / ".ruff.toml").read_text()
+    assert f"python{image} " in (ROOT / "scripts/run_tests.sh").read_text()
+    assert f"Python {image}" in (ROOT / ".grype.yaml").read_text()
+
+
+def test_every_compose_file_gives_the_container_the_same_few_rights():
+    limits = {
+        "read_only": True,
+        "tmpfs": ["/tmp"],
+        "cap_drop": ["ALL"],
+        "cap_add": ["CHOWN", "DAC_READ_SEARCH", "SETGID", "SETUID"],
+        "security_opt": ["no-new-privileges:true"],
+    }
+    for name in ("compose.yaml", "examples/docker-compose.yml.example"):
+        service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
+        assert {key: service.get(key) for key in limits} == limits, name
+    smoke_test = (ROOT / "scripts/test_image.sh").read_text()
+    assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
 
 
 def test_only_changes_to_the_image_make_a_test_build():
