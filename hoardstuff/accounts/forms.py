@@ -6,15 +6,21 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from hoardstuff import siteconfig
 from hoardstuff.siteconfig import branding
 
-from . import access, guesses
+from . import access, addresses, guesses
 from .models import User
 
 
 class LoginForm(AuthenticationForm):
-    """Refuses more tries for a while after too many wrong passwords."""
+    """Takes a username or a confirmed address. Refuses more tries for a while after too many wrong passwords."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Username or email address"
 
     def clean(self):
         username = self.cleaned_data.get("username", "")
+        if "@" in username and (person := addresses.find(username)):
+            username = self.cleaned_data["username"] = person.username
         if not guesses.may_sign_in(self.request, username):
             raise forms.ValidationError("Too many wrong passwords. Try again in 15 minutes.")
         cleaned = super().clean()
@@ -22,7 +28,32 @@ class LoginForm(AuthenticationForm):
         return cleaned
 
 
+class ForgotForm(forms.Form):
+    who = forms.CharField(
+        label="Username or email address",
+        max_length=254,
+        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "username", "spellcheck": "false"}),
+    )
+
+
+class AddressForm(forms.Form):
+    address = forms.EmailField(
+        label="Email address", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "email"})
+    )
+
+    def clean_address(self):
+        return User.objects.normalize_email(self.cleaned_data["address"])
+
+
 class PersonForm(forms.ModelForm):
+    address = forms.EmailField(
+        label="Email address (optional)",
+        max_length=254,
+        required=False,
+        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+        help_text="For getting back in without a password.",
+    )
+
     class Meta:
         model = User
         fields = ["name", "username"]
@@ -40,6 +71,11 @@ class PersonForm(forms.ModelForm):
         if User.objects.filter(username=username).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("Someone already has that username.")
         return username
+
+    def save(self, commit=True):
+        # Whether someone else has it is only told to whoever gets its email.
+        self.instance.new_email = User.objects.normalize_email(self.cleaned_data["address"]) or ""
+        return super().save(commit)
 
 
 class NewAccountForm(PersonForm):

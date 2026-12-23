@@ -32,6 +32,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth").
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
+- `User.email` is confirmed, and written only by `addresses.confirm` or emptied. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.

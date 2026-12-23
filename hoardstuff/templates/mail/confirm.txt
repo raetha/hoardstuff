@@ -1,0 +1,13 @@
+{% autoescape off %}Is this your address?
+
+Hello,
+
+Open this link to use this address for your account on {{ server_name }}. It works for three days, and may ask you to sign in first:
+
+{{ link }}
+
+If this isn't you, someone probably made a typing mistake. You don't have to do anything.
+
+{{ server_name }}
+{{ site }}
+{% endautoescape %}

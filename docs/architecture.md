@@ -185,6 +185,20 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Each session names a `Device` (`accounts/devices.py`), checked on every request, so deleting the row signs that browser out whether sessions are in the database or Redis. The entry is refreshed at most every five minutes, and the session's 60 days start again then. Changing a password, or choosing one through a link, ends the other devices. The address shown is `REMOTE_ADDR`, and only the person sees it.
 - Recovery codes are kept as hashes. Authenticator keys are stored as they are: a code can't be checked against a hash, and encrypting them with the secret key would lock everyone out if that key were lost, while it usually sits beside the database anyway.
 
+## Email
+
+Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
+
+- `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
+- Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
+- Each kind of link has its own token (`accounts/addresses.py`), worked out from the account as it is, so nothing is stored and using one ends it. An hour for a reset, which anyone can ask for, and three days for what someone who runs the server sends. A reset doesn't skip the second step.
+- A confirmation only works for whoever is signed in to the account it is for. Otherwise a stranger could type someone's address, and that person's click would tie it to the stranger's account.
+- An emailed invitation confirms the address it went to. The same link shown on the People page proves nothing about an address, so it has a token of another kind.
+- "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
+- The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
+- Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
+
 ## What strangers can use up
 
 A home server has little to spare, so what someone without an account can take is limited.
@@ -285,4 +299,4 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: email, finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.
