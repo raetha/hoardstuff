@@ -55,6 +55,8 @@ class Record:
     rating: Decimal | None = None  # out of 5
     review: str = ""
 
+    cover: bytes = field(default=b"", repr=False)  # a picture that was in the file
+
     source_id: str = ""  # its number at the tracker, for recognising it the next time
 
 

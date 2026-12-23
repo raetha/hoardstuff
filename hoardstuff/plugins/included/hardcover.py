@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from hoardstuff.plugins import (
+    DeviceSignIn,
     Plugin,
     Read,
     Record,
@@ -18,6 +19,13 @@ from hoardstuff.plugins import (
 )  # fmt: skip
 
 ADDRESS = "https://api.hardcover.app/v1/graphql"
+CLIENT_ID = ""  # empty until the app is registered; people enter a key until then
+SIGNIN = DeviceSignIn(
+    CLIENT_ID,
+    start="https://api.hardcover.app/oauth2/device",
+    token="https://api.hardcover.app/oauth2/token",
+    scope="read:me:content read:library write:library",
+)
 PAGE = 100
 STATUSES = {1: Status.WANTED, 2: Status.READING, 3: Status.READ, 4: Status.READING, 5: Status.STOPPED}
 NUMBERS = {Status.WANTED: 1, Status.READING: 2, Status.READ: 3, Status.STOPPED: 5}
@@ -54,14 +62,15 @@ CHANGE_READ = """mutation ChangeRead($id: Int!, $new: DatesReadInput!) {
 class Hardcover(Plugin):
     key, name, kinds = "hardcover", "Hardcover", ("books",)
     about = "Keeps your books, reading dates, ratings and progress the same here and there."
-    account_help = "In your Hardcover settings, under Hardcover API, make a key that may read and write your library."
-    account_link = "https://hardcover.app/account/api"
+    key_help = "In your Hardcover settings, under Hardcover API, make a key that may read and write your library."
+    key_link = "https://hardcover.app/account/api"
+    signin = SIGNIN if CLIENT_ID else None
 
     def check(self, account):
         found = _ask(account, "query Me { me { id username } }")["me"]
         me = found[0] if isinstance(found, list) and found else found
         if not me:
-            raise SignInNeeded("Hardcover doesn't say whose key this is. Make a new one there and enter it here.")
+            raise SignInNeeded("Hardcover doesn't say whose key this is. Link your account again.")
         account.state["user"] = me["id"]
         return me["username"]
 
