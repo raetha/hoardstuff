@@ -71,10 +71,10 @@ class Server:
     def why(self, error: Exception) -> str:
         """What the server or its driver said, with a hint for the mistake that is easily made in a container."""
         said = str(error.args[-1] if isinstance(error, pymysql.MySQLError) and error.args else error)
-        said = " ".join(said.split()) or type(error).__name__
+        said = said.strip().partition("\n")[0].strip() or type(error).__name__
         if self.host in ("localhost", "127.0.0.1", "::1"):
             here = _("In a container, localhost is that container itself. Use the database's own name or address.")
-            return f"{said} {here}"
+            return f"{said.rstrip('.')}. {here}"
         return said
 
 

@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, and [email](#email) behind **Email**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, how often details and [market prices](values.md) are checked again, which Amazon [wish lists](wishes.md) search (eBay follows its country), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, and [email](#email) behind **Email**.
 
 ### Your own colours and logo
 
@@ -39,20 +39,20 @@ Set these in your Compose file, or in a `.env` file next to it.
 | --- | --- | --- |
 | `HOARDSTUFF_CERT_FILE`, `HOARDSTUFF_KEY_FILE` | | A [certificate](https.md) that something else keeps up to date: where its two PEM files are in the container. Leave the second out if both are in one file. |
 | `HOARDSTUFF_ACME_DIRECTORY` | Let's Encrypt | Another certificate service that speaks ACME, such as your own step-ca. |
-| `HOARDSTUFF_DATABASE_URL` | SQLite in `/data` | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. |
+| `HOARDSTUFF_DATABASE_URL` | what you chose at the first start | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. |
 | `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. A household doesn't need it; it is for running several workers. |
 | `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
 | `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `16` | How many requests run at once. More than one worker needs Redis or Valkey. |
 | `HOARDSTUFF_SECRET_KEY` | made on first start | Signs sessions. Kept in `/data/secret_key`. |
 | `HOARDSTUFF_LOG_LEVEL` | `INFO` | `DEBUG` to `ERROR`. |
 | `PUID`, `PGID` | `1000` | Who owns the files in `/data` on the host. |
-| `TZ` | `UTC` | Time zone for dates. |
+| `TZ` | `UTC` | Time zone of the log, and of everything else until you pick one in the browser. |
 
 The Compose files pass on only some of these. Add the others under `environment:`.
 
 ## Fix a browser setting in the container
 
-Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
+Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`.
 
 The ones for email are `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`.
 

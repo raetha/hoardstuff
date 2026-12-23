@@ -188,6 +188,18 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
 
+## Setting up
+
+The steps on a new server (`setup/`) are open until there is an account.
+
+- **The code first.** The steps can reach other machines and decide where everything is kept, so a stranger may not even see them. Whoever gave the code from the log has a signed cookie for a day. The session wouldn't do, since it is in the database that may be about to change.
+- **The database's address is a file,** `database_url` in the data folder, because it can't be in the database. The container's own `HOARDSTUFF_DATABASE_URL` goes before it. The file is private like `secret_key`.
+- **HoardStuff always starts with SQLite,** and that serves the steps. When another database is chosen, it is checked, brought up to date and given the settings so far, and only then is the file written. Then gunicorn gets a HUP and replaces its workers, which read the settings anew. Its main process never loads them, so the container doesn't stop. A process that sees that the file isn't what it uses shows a page that waits.
+- **An administrator's password is used once** and is in no file, page or log. The user that HoardStuff makes with it can only use its own database. If anything fails halfway, what was made is taken away again; a name that is taken is refused, so nothing of anyone else's is ever changed.
+- A database with something else's tables, or from a newer version, is refused. One with HoardStuff accounts needs a tick.
+- The time zone and clock are filled in from the browser, unless someone chose them already.
+- `clock.py` has each person's time zone and clock, and `ClockMiddleware` puts them in place for each request. Work that happens by itself goes by the server's.
+
 ## Signing in
 
 - Two-step sign-in is each person's choice, and is on as soon as they have an authenticator app or a passkey (`accounts/two_step.py`). A right password then only starts a ten-minute wait for the second step. The same goes for a password link, so whoever makes one can't use it to skip the second step unnoticed: turning two-step off is a separate action on the People page.

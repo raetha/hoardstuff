@@ -56,7 +56,7 @@ The old database, `data/hoardstuff.db`, isn't changed. Delete it once you're hap
 
 If anything doesn't fit, the command says what, and copies nothing. It also refuses a new database that already has accounts in it. If you started HoardStuff and made an account there first, stop it, empty the `db` folder and try again.
 
-To go back to SQLite, or to move from any other database, give the command the old one's address. The new database is always the one HoardStuff is set up with, and an empty `HOARDSTUFF_DATABASE_URL` means SQLite. An old `hoardstuff.db` has to be out of the way first:
+To go back to SQLite, or to move from any other database, give the command the old one's address. The new database is always the one HoardStuff is set up with, and without an address that is SQLite. An old `hoardstuff.db` has to be out of the way first, and so does `database_url` if you [chose the database when you set HoardStuff up](install.md#a-database-server-you-already-have):
 
 ```sh
 docker compose stop hoardstuff

@@ -42,7 +42,7 @@ class MakeForm(ServerForm):
 
     admin = forms.CharField(label=_("Administrator"), max_length=80, widget=forms.TextInput(attrs=PLAIN))
     admin_password = forms.CharField(
-        label=_("Its password"),
+        label=_("Administrator's password"),
         required=False,
         strip=False,
         help_text=_("Used once, to make the database, and not kept."),

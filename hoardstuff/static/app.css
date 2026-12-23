@@ -611,7 +611,7 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .door .logo img { height: 56px; max-width: 220px; }
 
 /* ---- setting up */
-.way { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.way.tick { padding: 14px 0; font-weight: 400; border-bottom: 1px solid var(--line); }
 .way input { margin-top: 3px; }
 .sql { margin: 0 0 22px; padding: 12px 14px; border: 1px solid var(--field); border-radius: 6px; background: var(--panel); font: 15px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
