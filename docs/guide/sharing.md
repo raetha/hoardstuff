@@ -37,7 +37,7 @@ For things that belong to all of you, that is everyone who can add to the collec
 
 In a shared collection, each thing belongs to someone. Set it under **Edit**, or for a whole pile while adding. When a collection belongs to all of you, a thing without a name on it is everyone's.
 
-Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If you stop sharing with someone, their things stay behind with their name on them, and HoardStuff tells you how many.
+Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If you stop sharing with someone, their things stay behind with their name on them, and HoardStuff tells you how many. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
 
 ## Public links
 
