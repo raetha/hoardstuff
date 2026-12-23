@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from hoardstuff import siteconfig
 
-from . import collecting, facets, identifiers, statistics
+from . import collecting, copies, facets, identifiers, statistics
 from .models import Item
 from .places import Places
 from .views import PER_PAGE, _collections, _matching
@@ -56,6 +56,7 @@ def search(request):
     page.object_list = [whole[item.pk] for item in page]
     for item in page.object_list:
         item.collection = mine[item.collection_id]
+    copies.tell_whose(request.user, *page.object_list)
     # What the form keeps while its own boxes are changed.
     own = {"q", "sort", "page", *(f"{end}.{r.key}" for r in ranges for end in ("from", "to"))}
     context = {

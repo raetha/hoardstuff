@@ -145,19 +145,21 @@ class Turn:
     def run(self) -> None:
         self.account = account_of(self.link, self.plugin)
         records = list(self.plugin.pull(self.account))
-        known, new, met = Known(*self.shelves), [], set()
-        others = Known(
-            *self.others
-        )  # what someone has in a collection that syncs with nothing isn't added a second time
+        known, new, met = Known(*self.shelves, whose=self.user), [], set()
+        # What someone has in a collection that syncs with nothing isn't added a second time.
+        others = Known(*self.others, whose=self.user)
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
         for record in records:
-            if item := known.take(self.plugin.key, record):
-                for one in (item, *known.twins(record)):
-                    met.add(one.pk)
-                    self._agree(one, record)
-            elif self._wanted(record) and not others.take(self.plugin.key, record):
+            item = known.take(self.plugin.key, record)
+            if not item and self._wanted(record) and not others.take(self.plugin.key, record):
                 new.append(record)
+                continue
+            # Without a copy of their own, how far they are goes on someone else's.
+            item = item or known.take(self.plugin.key, record, anyones=True)
+            for one in (item, *known.twins(record)) if item else ():
+                met.add(one.pk)
+                self._agree(one, record)
         self._add(new)
         if self.plugin.pushes:
             for item in known.items:
