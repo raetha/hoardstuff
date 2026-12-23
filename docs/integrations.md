@@ -92,6 +92,7 @@ Two-way sync isn't possible, and neither is reading progress.
 
 Both keep what someone has watched anywhere: at the cinema, with friends, or streamed. Bringing that in would make a collection look far bigger than it is.
 
+- **Trakt's client ID is a developer one,** which at most 16 people can sign in with. Before a release for everyone, ask Trakt for a production one, which is separate. It wants a privacy policy on the website, and to be named there.
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.

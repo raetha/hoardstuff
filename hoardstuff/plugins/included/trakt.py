@@ -3,7 +3,7 @@ import time
 from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError, Status, ask, day, rating
 
 ADDRESS = "https://api.trakt.tv"
-CLIENT_ID = "ozzdGQgm96oT91tPoNEemL5elnv_yF-hr-jpwPVkj7M"  # HoardStuff at Trakt. It is no secret
+CLIENT_ID = "ozzdGQgm96oT91tPoNEemL5elnv_yF-hr-jpwPVkj7M"  # no secret, but a developer's: for 16 people
 SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://auth.trakt.tv/oauth/device/code",
