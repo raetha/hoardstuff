@@ -397,6 +397,10 @@ Each theme is one block of colours in `app.css`, every one written as `light-dar
 
 A server's own colours are three per mode, chosen by whoever runs it. `siteconfig/branding.py` works out the others and moves each until it has the contrast that WCAG asks for, since nobody checks a colour picker for that. They go in a `style` attribute, because the page policy forbids `<style>`. They replace the themes except high contrast, for people who can't read them: `theme_choices` and `look` are where that is decided. Logos are drawn again as PNG like any uploaded picture. SVG is refused, because it can hold scripts.
 
+## Languages
+
+Someone sees the language they picked, or else the server's. The browser's own preference isn't used: the server's setting would then do nothing for most people, and a household would get different pages without anyone having chosen that. English text is the key to its translations, so the pages stay readable in the code, and a missing translation is English and not a blank. Compiled files aren't kept in the repository, where they would be in the way of every merge.
+
 ## Accessibility
 
 The aim is WCAG 2.2, level AA. What needs keeping in mind:

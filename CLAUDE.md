@@ -51,6 +51,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - Read a service's key with `connections.key`, never from siteconfig.
+- Text on screen is marked for translation in every new file, and in every file that has started (`docs/development.md`, "Translations"). Never put a value in it with an f-string.
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A form with `data-autosubmit` needs a button with `data-go`, for the keyboard.

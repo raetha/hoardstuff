@@ -5,3 +5,4 @@
 !docker/entrypoint.py
 !hoardstuff
 **/__pycache__
+**/*.mo

@@ -1,0 +1,198 @@
+"""Finds text people see that isn't marked for translation. "Translations" in docs/development.md has the rules.
+
+    python3 scripts/check_words.py            # the files that have started
+    python3 scripts/check_words.py --all      # every file
+
+A file has started once anything in it is marked: from then on all of it has to be. It can't know everything. In
+Python it looks for sentences, and for what is given to a label, a help text, a message or a form's error. A line
+that ends in "# not shown" is left alone."""
+
+import ast
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+
+from django.template.base import Lexer, TokenType
+
+ROOT = Path(__file__).resolve().parent.parent / "hoardstuff"
+
+# Names that are the same in every language, longest first.
+NAMES = re.compile(
+    r"\b(HoardStuff|BoardGameGeek|MusicBrainz|Open Library|Google Books|Cover Art Archive|Wikidata|UPCitemdb|TMDB|IGDB"
+    r"|Trakt|Simkl|Hardcover|PriceCharting|BrickEconomy|Numista|HTTPS|ISBN|CSV|JSON|YAML|Excel|PDF)\b|&\w+;"
+)
+SHOWN_ATTRIBUTES = {"title", "alt", "placeholder", "aria-label", "aria-description", "aria-roledescription", "label"}
+MARKERS = {"_", "gettext", "gettext_lazy", "ngettext", "ngettext_lazy", "pgettext", "pgettext_lazy", "npgettext"}
+MARKERS |= {"npgettext_lazy", "gettext_noop"}
+SHOWN_ARGUMENTS = {"label", "help_text", "help", "placeholder", "empty_label", "verbose_name"}
+SHOWN_CALLS = {"ValidationError", "add_error", "success", "error", "warning", "info", "Refused", "Unsent", "BadLook"}
+LOGGERS = {"log", "logger", "logging"}
+# Started, but not finished: other work is changing them too. Empty this once they are done.
+UNFINISHED = {"accounts/forms.py", "siteconfig/__init__.py"}
+SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
+
+
+def _letters(text: str) -> bool:
+    return bool(re.search(r"[^\W\d_]", NAMES.sub("", text)))
+
+
+class _Page(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.found, self.skip = [], None
+
+    def handle_starttag(self, tag, attributes):
+        if tag in ("script", "style"):
+            self.skip = tag
+        given = dict(attributes)
+        for name, value in given.items():
+            button = name == "value" and tag == "input" and given.get("type") in ("submit", "button")
+            if (name in SHOWN_ATTRIBUTES or button) and value and _letters(value):
+                self.found.append((self.getpos()[0], value))
+
+    def handle_endtag(self, tag):
+        if tag == self.skip:
+            self.skip = None
+
+    def handle_data(self, data):
+        if not self.skip and _letters(data):
+            lead = len(data) - len(data.lstrip())
+            self.found.append((self.getpos()[0] + data[:lead].count("\n"), data.strip()))
+
+
+def in_template(source: str) -> list[tuple[int, str]]:
+    """What is written in a page outside {% translate %} and {% blocktranslate %}."""
+    kept, found, inside, line = [], [], "", 1
+    for token in Lexer(source).tokenize():
+        # The tokens don't hold the line breaks of comments and blocks alike, so lines are counted from the lexer's.
+        gap = max(0, token.lineno - line)
+        kept.append("\n" * gap)
+        line += gap
+        first = token.contents.split()[0] if token.contents.split() else ""
+        if inside:
+            if token.token_type == TokenType.BLOCK and first == inside:
+                inside = ""
+            elif inside.startswith("endblocktrans") and token.token_type == TokenType.BLOCK and first != "plural":
+                found.append((token.lineno, f"{{% {token.contents} %}} inside a translated text"))
+        elif token.token_type == TokenType.TEXT:
+            kept.append(token.contents)
+            line += token.contents.count("\n")
+        elif token.token_type == TokenType.BLOCK and first in ("blocktranslate", "blocktrans", "comment"):
+            inside = f"end{first}"
+        elif token.token_type != TokenType.COMMENT and first not in ("translate", "trans", "url", "static"):
+            text = re.sub(r"_\((\"[^\"]*\"|'[^']*')\)", "", token.contents)
+            if "|pluralize" in text:
+                found.append((token.lineno, f"{token.contents}: use {{% blocktranslate count %}}"))
+            for words in re.findall(r"\"([^\"]*)\"", text):
+                if SENTENCE.match(words) or (first in ("include", "with") and re.match(r"[A-Z][a-z]", words)):
+                    found.append((token.lineno, words))
+    page = _Page()
+    page.feed("".join(kept))
+    page.close()
+    return sorted(found + page.found)
+
+
+def _name(node) -> str:
+    return getattr(node, "attr", "") or getattr(node, "id", "")
+
+
+class _Code(ast.NodeVisitor):
+    def __init__(self):
+        self.found = []
+
+    def visit_Expr(self, node):
+        if not isinstance(node.value, ast.Constant):  # a docstring, or a note
+            self.generic_visit(node)
+
+    def _shown(self, node):
+        """Something given to what people see: any words count, not only sentences."""
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _letters(node.value):
+            self.found.append((node.lineno, node.value))
+        elif isinstance(node, ast.JoinedStr) and any(
+            isinstance(part, ast.Constant) and _letters(part.value) for part in node.values
+        ):
+            self.found.append((node.lineno, ast.unparse(node)))
+        else:
+            self.visit(node)
+
+    def visit_Call(self, node):
+        name, owner = _name(node.func), _name(getattr(node.func, "value", None))
+        if name in MARKERS:
+            for given in node.args:
+                if isinstance(given, ast.JoinedStr):
+                    self.found.append((given.lineno, f"{ast.unparse(given)}: put values in after translating"))
+            return
+        if owner in LOGGERS:
+            return
+        shown = name in SHOWN_CALLS and owner in (
+            "",
+            "messages",
+            "forms",
+            "form",
+            "self",
+            "mail",
+            "branding",
+            "two_step",
+        )
+        for place, given in enumerate(node.args):
+            (self._shown if shown or (name == "Option" and place in (1, 2)) else self.visit)(given)
+        for given in node.keywords:
+            (self._shown if given.arg in SHOWN_ARGUMENTS else self.visit)(given.value)
+
+    def visit_JoinedStr(self, node):
+        if any(isinstance(part, ast.Constant) and SENTENCE.match(part.value) for part in node.values):
+            self.found.append((node.lineno, ast.unparse(node)))
+
+    def visit_Constant(self, node):
+        if isinstance(node.value, str) and SENTENCE.match(node.value):
+            self.found.append((node.lineno, node.value))
+
+
+def in_code(source: str) -> list[tuple[int, str]]:
+    reader = _Code()
+    reader.visit(ast.parse(source))
+    lines = source.splitlines()
+    return [(line, text) for line, text in reader.found if not lines[line - 1].rstrip().endswith("# not shown")]
+
+
+def in_script(source: str) -> list[tuple[int, str]]:
+    found = []
+    for number, line in enumerate(source.splitlines(), 1):
+        if line.lstrip().startswith("//"):
+            continue
+        rest = re.sub(r"\bn?gettext\((\"[^\"]*\"|\s|,)*", "", line)
+        found += [(number, words) for words in re.findall(r"[\"`]([^\"`]*)[\"`]", rest) if SENTENCE.match(words)]
+    return found
+
+
+KINDS = {
+    ".html": (in_template, re.compile(r"{% (translate|blocktranslate)\b|\b_\([\"']")),
+    ".txt": (in_template, re.compile(r"{% (translate|blocktranslate)\b")),
+    ".py": (in_code, re.compile(r"^from django\.utils\.translation import .*gettext", re.MULTILINE)),
+    ".js": (in_script, re.compile(r"\bn?gettext\(\"")),
+}
+
+
+def check(every: bool = False) -> list[str]:
+    problems = []
+    for path in sorted(ROOT.rglob("*")):
+        if (
+            path.suffix not in KINDS
+            or not path.is_file()
+            or {"vendor", "fonts", "migrations", "management", "locale"} & set(path.parts)
+        ):
+            continue
+        find, started = KINDS[path.suffix]
+        source, inside = path.read_text(), str(path.relative_to(ROOT))
+        if every or inside not in UNFINISHED and started.search(source):
+            problems += [
+                f"hoardstuff/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(source)
+            ]
+    return problems
+
+
+if __name__ == "__main__":
+    problems = check("--all" in sys.argv)
+    print("\n".join(problems) or "Everything is marked.")
+    sys.exit(bool(problems))

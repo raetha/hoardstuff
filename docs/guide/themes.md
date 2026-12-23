@@ -1,9 +1,15 @@
-# Themes
+# Themes and language
 
 Under **Your account**, in the menu under your initial, you choose how HoardStuff looks to you. Nobody else sees a difference.
 
 - **Theme:** HoardStuff, Library, Harbour or High contrast. Collections keep their own wall colours in the first three.
 - **Light or dark:** each theme has both. **Same as my device** changes along with your phone or computer.
+
+## Language
+
+**Language** is on the same page. Whoever runs the server picks one under **Server settings** for everyone who hasn't chosen, for the page where people sign in and for public pages. Emails come in the language of whoever they are for. What people type, such as titles and notes, stays as it is.
+
+There is only English so far. Others will show in both lists by themselves once they are translated.
 
 ## High contrast
 

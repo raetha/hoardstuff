@@ -12,7 +12,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.http import base36_to_int, urlsafe_base64_encode
 
-from hoardstuff import mail
+from hoardstuff import languages, mail
 
 from . import devices, guesses
 from .models import User
@@ -100,7 +100,7 @@ def ask(user) -> bool:
         return False
     link = mail.link("email_confirm", CONFIRM.make_token(user))
     # Without their name: anyone can make up both that and the address, and send strangers a message that way.
-    mail.later(mail.send, user.new_email, "confirm", link=link)
+    mail.later(mail.send, user.new_email, "confirm", languages.of(user), link=link)
     return True
 
 

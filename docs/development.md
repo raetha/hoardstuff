@@ -23,7 +23,7 @@
 | `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
-| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test, timing the pages |
+| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test, timing the pages, translations |
 | `docs/guide/` | The guide for people who use or run HoardStuff, on the website and on GitHub |
 | `site/` | The website's own parts: its front page, page frame, styles and what makes the demo work |
 | `examples/` | Compose files for people who install a published image; `databases/` has PostgreSQL and MariaDB, each with Valkey; `internet/` has one for each proxy, for a server that is open to the internet |
@@ -45,6 +45,19 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 - Tests use sample answers from each source and never the network.
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
+
+## Translations
+
+A folder in `hoardstuff/locale/` is a language: it shows up in the lists by itself (`hoardstuff/languages.py`). To add one, or to bring it up to date after the text changed, run `bash scripts/translate.sh de` with its code. That needs GNU gettext. Translate the `.po` files it writes and run it again to try them. Only those are committed: the image compiles them, and doesn't build when a translation lost a placeholder. What isn't translated shows in English.
+
+Text that people see is marked where it is written:
+
+- **Pages:** `{% translate "…" %}`, or `{% blocktranslate trimmed %}` when there are values or tags in the sentence, with `count` for one and many. They need no `{% load %}`. Keep a sentence whole, since other languages put its parts in another order.
+- **Python:** `_("… %(name)s") % {"name": …}`, never an f-string. Take `gettext_lazy` for what is made when the app starts, such as labels, and for what is passed to an email, which may go to someone who speaks another language. Otherwise `gettext`.
+- **Scripts:** `gettext("…")`, which `app.js` provides.
+- **Not marked:** the log, commands, what is saved in the database, and the column names in exported files, which have to be read back in by a server in any language.
+
+`scripts/check_words.py` finds text that isn't marked, and the tests run it. It looks at each file that has anything marked in it, and then wants all of it to be.
 
 ## The barcode reader
 

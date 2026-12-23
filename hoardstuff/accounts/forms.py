@@ -1,9 +1,11 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.validators import UnicodeUsernameValidator
+from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import siteconfig
+from hoardstuff import languages, siteconfig
 from hoardstuff.siteconfig import branding
 
 from . import access, addresses, guesses
@@ -116,11 +118,16 @@ class FirstAccountForm(NewAccountForm):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ["name", "theme", "mode"]
+        fields = ["name", "language", "theme", "mode"]
         labels = {"name": "Name"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        names = dict(settings.LANGUAGES)
+        same = _("Same as this server (%(language)s)") % {"language": names[languages.default()]}
+        self.fields["language"] = forms.ChoiceField(
+            label=_("Language"), choices=[("", same), *names.items()], required=False
+        )
         choices = branding.theme_choices(siteconfig.values())
         self.kept = self.instance.theme
         self.fields["theme"] = forms.ChoiceField(choices=choices)

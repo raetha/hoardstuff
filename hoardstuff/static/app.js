@@ -1,4 +1,7 @@
 // Small helpers for pages that also work without them.
+
+// What the scripts say. The page loads the translation, if there is one, before this file.
+window.gettext ??= (words) => words;
 {
   const $ = (selector, root = document) => root.querySelector(selector);
 

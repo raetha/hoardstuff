@@ -11,6 +11,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers, and a table with the details that matter for each type, are one click away.
 - **Themes:** pick HoardStuff, Library, Harbour or High contrast under your account. Each has a light and a dark version, and changes with your device unless you choose one.
 - **For every eye and hand:** everything works with the keyboard, words stand out enough to read in every theme, and screen readers get names for what is only a picture. Stronger contrast set on your device is followed.
+- **Languages:** whoever runs the server picks the language it starts in, and each person can pick another one for themselves. English is the only one so far; others appear in the list as they are translated.
 - **Your own look:** whoever runs the server can give it its own colours and logo, for light and for dark pages.
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital), comics, board games, video games, LEGO sets, collectible card games, sports cards, coins and stamps, plus types you make yourself, filled in by hand with the fields you choose, and with the columns you choose in the table. You can add your own fields to the built-in types too.
 - **Only what you collect:** turn types on or off for yourself, or on for your whole family. What you don't collect stays off your shelves, out of search and out of the lists you pick from, and nothing is deleted.
