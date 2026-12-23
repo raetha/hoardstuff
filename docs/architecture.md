@@ -61,6 +61,10 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Covers are only fetched from public https addresses, checked again at each redirect, and re-encoded before they are stored.
 - To add a source: a class in `lookup/sources.py` that returns `Candidate`s, and its place in `lookup/__init__.py`.
 
+## Lists from other trackers
+
+`importing.read(content, kind)` turns an uploaded file into records without touching the database or the network, so people can see what is in it and pick which shelves or folders to bring in. A file is recognised by its headings, not its name. A record keeps facts about the thing apart from what one person made of it: reading status, dates, rating and review. `docs/integrations.md` says what each service allows.
+
 ## Look
 
 Controls are plain and the same everywhere: ink, white, and lime for the one main action. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.

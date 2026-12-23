@@ -1,0 +1,70 @@
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+
+class Status(StrEnum):
+    """How far someone is with a book."""
+
+    WANTED = "wanted"
+    READING = "reading"
+    READ = "read"
+    STOPPED = "stopped"
+
+
+@dataclass
+class Read:
+    started: date | None = None
+    finished: date | None = None
+
+
+@dataclass
+class Record:
+    """One thing in a file. data uses the field keys of the built-in type it is for."""
+
+    title: str
+    line: int  # where it is in the file, for telling people about it
+    maker: str = ""
+    year: int | None = None
+    identifier: str = ""
+    series: str = ""
+    series_number: str = ""
+    data: dict = field(default_factory=dict)
+
+    # The list it was on over there, such as a shelf or folder. People pick which lists to bring in.
+    group: str = ""
+    owned: bool | None = None  # None when the tracker doesn't say
+    copies: int = 1
+    condition: str = ""  # a value of Item.Condition
+    location: str = ""
+    acquired_on: date | None = None
+    store: str = ""
+    price: Decimal | None = None  # for all copies
+    currency: str = ""
+    notes: str = ""
+    tags: list[str] = field(default_factory=list)
+
+    # What one person made of it, not facts about the thing.
+    status: Status | None = None
+    reads: list[Read] = field(default_factory=list)
+    read_count: int = 0
+    rating: Decimal | None = None  # out of 5
+    review: str = ""
+
+    source_id: str = ""  # its number at the tracker, for recognising it the next time
+
+
+@dataclass
+class Result:
+    source: str  # goodreads, storygraph, dvd-profiler, discogs, bgg or spreadsheet
+    records: list[Record] = field(default_factory=list)
+    skipped: list[int] = field(default_factory=list)  # lines without a title
+    columns: dict[str, str] = field(default_factory=dict)  # what a spreadsheet's columns were taken for
+    unused: list[str] = field(default_factory=list)  # its columns that mean nothing to us
+
+    @property
+    def groups(self) -> dict[str, int]:
+        """How many things are on each list, biggest first."""
+        return dict(Counter(record.group for record in self.records).most_common())
