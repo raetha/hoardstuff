@@ -1,0 +1,42 @@
+# DOMAIN comes from .env, through compose.yaml.
+http:
+  routers:
+    hoardstuff:
+      rule: 'Host(`{{ env "DOMAIN" }}`)'
+      entryPoints: [https]
+      service: hoardstuff
+      middlewares: [headers]
+      tls: {certResolver: letsencrypt}
+    # Slows down anyone guessing passwords, on top of HoardStuff's own limit.
+    sign-in:
+      rule: 'Host(`{{ env "DOMAIN" }}`) && PathRegexp(`^/(login|signup|welcome|account/confirm)/`)'
+      entryPoints: [https]
+      service: hoardstuff
+      middlewares: [headers, slow]
+      tls: {certResolver: letsencrypt}
+    # Whoever makes the first account runs the server, so that can't be done from outside.
+    first-account:
+      rule: 'Host(`{{ env "DOMAIN" }}`) && PathPrefix(`/setup`)'
+      entryPoints: [https]
+      service: hoardstuff
+      middlewares: [nobody]
+      tls: {certResolver: letsencrypt}
+
+  middlewares:
+    headers:
+      headers: {stsSeconds: 31536000}
+    slow:
+      rateLimit: {average: 30, period: 1m, burst: 20}
+    nobody:
+      ipAllowList: {sourceRange: [127.0.0.1/32]}
+
+  services:
+    hoardstuff:
+      loadBalancer:
+        servers: [{url: "http://hoardstuff:8000"}]
+
+tls:
+  options:
+    default:
+      # Nothing for visitors who don't know the name, such as those trying every address.
+      sniStrict: true

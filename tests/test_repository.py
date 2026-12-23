@@ -15,6 +15,7 @@ import rebuild  # noqa: E402
 import release_notes  # noqa: E402
 
 WORKFLOWS = sorted((ROOT / ".github/workflows").glob("*.yml"))
+INTERNET = sorted(str(path.relative_to(ROOT)) for path in (ROOT / "examples/internet").glob("*/compose.yaml"))
 
 
 def _steps(workflow):
@@ -96,11 +97,25 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
         "cap_add": ["CHOWN", "DAC_READ_SEARCH", "SETGID", "SETUID"],
         "security_opt": ["no-new-privileges:true"],
     }
-    for name in ("compose.yaml", "examples/docker-compose.yml.example"):
+    for name in ("compose.yaml", "examples/docker-compose.yml.example", *INTERNET):
         service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
         assert {key: service.get(key) for key in limits} == limits, name
     smoke_test = (ROOT / "scripts/test_image.sh").read_text()
     assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
+
+
+@pytest.mark.parametrize("name", INTERNET)
+def test_an_internet_example_only_lets_people_in_through_its_proxy(name):
+    compose = yaml.safe_load((ROOT / name).read_text())
+    proxy, app = compose["services"]["proxy"], compose["services"]["hoardstuff"]
+    assert "ports" not in app and proxy["ports"] == ["0.0.0.0:80:80", "0.0.0.0:443:443"]
+    assert app["environment"]["HOARDSTUFF_TRUSTED_PROXIES"] == proxy["networks"]["hoard"]["ipv4_address"]
+    assert proxy["read_only"] and proxy["cap_drop"] == ["ALL"]
+    assert not any("docker.sock" in volume for volume in proxy["volumes"])
+    bridge = compose["networks"]["hoard"]["driver_opts"]["com.docker.network.bridge.name"]
+    assert f"bridge={bridge} " in (ROOT / "examples/internet/keep-in.sh").read_text()
+    settings = [path.read_text() for path in (ROOT / name).parent.iterdir() if path.name != "compose.yaml"]
+    assert any("/setup" in text for text in settings)
 
 
 def test_only_changes_to_the_image_make_a_test_build():

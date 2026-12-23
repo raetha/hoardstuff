@@ -42,6 +42,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **HTTPS built in:** upload a certificate, or have HoardStuff get a free one from Let's Encrypt and renew it.
 - **Works behind a reverse proxy:** name the proxies you trust, and HoardStuff knows the real address of everyone who comes through them. The log has every sign-in and wrong password with its address, and every request if you like.
+- **Ready for the internet:** example setups for Traefik, nginx and Caddy, with a script that keeps them away from the rest of your home network, and a guide to opening HoardStuff to others safely.
 - **Where you're signed in:** your account page lists every browser and device you're signed in with, when it was last used and from which address, and signs out any of them, or all the others at once.
 - **A dragon asleep on its books** is the logo, in the browser tab and on a phone's home screen.
 - **One container,** with SQLite built in. PostgreSQL, MariaDB, and Redis or Valkey are supported. Settings, people and lookup keys are managed in the browser.

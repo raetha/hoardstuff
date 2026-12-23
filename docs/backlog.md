@@ -15,6 +15,7 @@ Known work for later, most useful first within each group.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Built-in types for Lego kits, collectible cards (Magic: The Gathering, Pokémon, baseball and other sports cards), stamps and coins, with their own sources. Services for each are in `docs/integrations.md`.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
+- A code from the container's log to make the first account with, so that being first isn't enough. The internet examples refuse `/setup` from outside instead.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - A setting that makes two-step sign-in a must for everyone, or for those who run the server.
 - Keep a search under a name, and see it as a shelf.
