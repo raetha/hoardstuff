@@ -48,11 +48,13 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **Metron** | API | Both ways, see [below](#metron) | Used for details, with a token. Plugin for collections written, not yet tried with a real account. No OAuth |
 | **Grand Comics Database** | | Not yet: its [source](https://github.com/GrandComicsDatabase/gcd-django) has a place for collections in the API, still empty | Used for details, without a key: [its API](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) allows 30 requests an hour. Facts are CC BY-SA 4.0. Its covers aren't, and their addresses expire, so they are left out |
 | **Marvel Comics, Marvel Unlimited** | No | No | See [below](#marvel) |
+| **DC Universe Infinite** | No | No | See [below](#dc) |
+| **Kindle**, with what was ComiXology | A spreadsheet, as for [books](#books) | No API found | Read as any spreadsheet |
 | **CLZ Comics** | CSV or text, with columns people choose | No | Reads its file, going by [a description of its columns](https://versedb.com/support/import-export/import-from-clz-comics) |
 | **CBZ files** | The files themselves, several at once | | Reads the `ComicInfo.xml` in them, and the first page as the cover. CBR files are RAR archives, which needs a program the image doesn't have |
 | **League of Comic Geeks** | A spreadsheet | No API found | Read as any spreadsheet. Its columns aren't checked |
 | **Comic Vine** | | | Another source of details, not used: [its API](https://comicvine.gamespot.com/api/) is for non-commercial use only |
-| Kindle and ComiXology, DC Universe Infinite, GlobalComix, Komga, Kavita, Key Collector | | | Not checked |
+| GlobalComix, Komga, Kavita, Key Collector | | | Not checked |
 
 ## Board games
 
@@ -141,6 +143,12 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 - Marvel Unlimited [stops at the end of December 2026](https://www.online-tech-tips.com/marvel-unlimited-shutting-down-webtoon-replacement/). The Marvel Comics app, which WEBTOON runs, [takes its place](https://comicsdeck.com/marvel-comics-app-webtoon-migration-guide/), and takes over a library once if its owner asks.
 - We found no API and no export for either. Reading the app's own traffic would need someone's password, which we don't ask for.
 - Marvel's old developer API only had facts about comics, never someone's library, and is reported to be gone.
+
+## DC
+
+- **DC Universe Infinite** is DC's own app. It is [a subscription](https://lowkeycomics.com/digital-comics-platforms-compared/): what is in it is for reading, and nobody owns it. So there is no collection to bring in, only what someone read.
+- We found no API and no export for that either. [DC's terms](https://dc.com/terms) forbid taking data out of the service by program, and letting anyone else use an account.
+- **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those stand among someone's Kindle books, and come along in the same spreadsheet.
 
 ## Order to build in
 

@@ -11,7 +11,7 @@ Do you also keep track of your books, films or comics at another service? Link y
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
-The Marvel Comics app and Marvel Unlimited let no other program see your library either, and have no file to take out. [Add those comics by name](adding.md#comics), as **Digital**.
+The Marvel Comics app, Marvel Unlimited and DC Universe Infinite let no other program see your library either, and have no file to take out. [Add those comics by name](adding.md#comics), as **Digital**.
 
 ## Sync a collection
 
