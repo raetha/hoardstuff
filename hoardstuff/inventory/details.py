@@ -75,6 +75,8 @@ def _copy(kind) -> list[Field]:
         Field("acquired_on", "Got it on", "date", "copy", private=True),
         Field("store", "Bought from", "text", "copy", private=True),
         Field("price", "Paid", "money", "copy", private=True),
+        Field("value", "Worth now", "money", "copy", private=True),
+        Field("valued_on", "Valued on", "date", "copy", private=True),
         Field("notes", "Notes", "long", "copy", private=True),
     ]
 
