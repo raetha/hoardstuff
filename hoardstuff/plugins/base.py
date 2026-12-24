@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from hoardstuff import connections
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.series import WholeSeries
+from hoardstuff.lookup.spine import Spine
 from hoardstuff.lookup.words import Words
 
 from .files import File
@@ -145,6 +146,11 @@ class Plugin:
         """The seasons of a series that came out, each with its year. For a candidate with show=True.
 
         Once someone picked one of them, its number stands after an @ in the source_id that enrich and by_id get."""
+        raise NotImplementedError
+
+    def spine(self, source_id: str) -> Spine | None:
+        """Where it has a picture of this thing's spine, or of the side of its box. Asked after the thing was added,
+        and again now and then while there is none."""
         raise NotImplementedError
 
     # ---- what things are worth

@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, removing
+from hoardstuff.inventory import boxes, copies, details, places, removing, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -264,6 +264,15 @@ music|Ágætis byrjun|Sigur Rós|1999|1|On LP, please|yes|
 |Cast iron pan|||1|26 cm||Kitchen Corner, 45
 books|Vegetable Kingdom|Bryant Terry|2020|1|||
 """
+# title | colour of its box or cover | of the words | of a band | how long and how wide its side is, in millimetres
+SPINES = """
+Catan|#b3261e|#ffd34d|#7c1712|295|75
+Wingspan|#dfe9ec|#1d4b5a|#7fb2bd|296|74
+Dune|#e08a2b|#2b1405|#c25a12|178|27
+Piranesi|#1f2a44|#e8c37a|#b5482f|222|28
+The Hobbit|#24513a|#f3e3b0|#c9a13d|198|26
+Homogenic|#c7ccd1|#7a1320|#a4adb5|118|6.5
+"""
 # What some of them are worth now, by someone's own estimate.
 WORTH = {
     "NASA Apollo Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
@@ -273,6 +282,18 @@ WORTH = {
 
 def rows(block: str) -> list[list[str]]:
     return [line.split("|") for line in block.strip().splitlines()]
+
+
+def _side(title, color, ink, band, long, wide):
+    """Stands in for a photo of a spine, lying on its side."""
+    size = round(5 * long), round(5 * wide)
+    side = Image.new("RGB", size, color)
+    pen = ImageDraw.Draw(side)
+    for x in (0.04, 0.9):
+        pen.rectangle((size[0] * x, 0, size[0] * (x + 0.06), size[1]), band)
+    font = ImageFont.load_default(min(size[1] * 0.62, 1.2 * size[0] / len(title)))
+    pen.text((size[0] * 0.47, size[1] / 2), title, ink, font, anchor="mm")
+    return spines.cut(side)
 
 
 class Command(BaseCommand):
@@ -399,6 +420,11 @@ class Command(BaseCommand):
         pens = Collection.objects.create(owner=alex, name="Pens in the drawer", type=pen, wall="rose")
         for title, brand, nib, ink in rows(PENS):
             self._add(pens, alex, title, brand, "", "Study > Drawer", nib=nib, ink=ink)
+
+        for title, color, ink, band, long, wide in rows(SPINES):
+            for item in Item.objects.filter(title=title):
+                if not item.look.digital:
+                    spines.keep(item, _side(title, color, ink, band, float(long), float(wide)), own=True)
 
         for what, name, shared, text in PAPERS:
             self._paper(alex, "Ticket to Ride", what, name, text=text, shared=shared)

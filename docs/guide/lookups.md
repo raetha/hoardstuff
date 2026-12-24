@@ -3,7 +3,7 @@
 | Collection | Without a key | With a key |
 | --- | --- | --- |
 | Books | Open Library, then Google Books | More [Google Books](keys.md#google-books) requests |
-| Music | MusicBrainz and the Cover Art Archive | [Discogs](keys.md#discogs): pressings that MusicBrainz doesn't have; free, see [below](#music) |
+| Music | MusicBrainz and the Cover Art Archive, which also has some [spines](collections.md#show-the-real-spine) | [Discogs](keys.md#discogs): pressings that MusicBrainz doesn't have; free, see [below](#music) |
 | DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](keys.md#tmdb): posters and more; free for personal use |
 | Comics | Grand Comics Database: facts, no covers, 30 requests an hour | [Metron](keys.md#metron): covers, variants, characters and full barcodes; free, see [below](#comics) |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](keys.md#boardgamegeek): box art, complexity, mechanics; it approves each application |

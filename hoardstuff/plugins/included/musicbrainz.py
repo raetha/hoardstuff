@@ -6,6 +6,7 @@ from hoardstuff.plugins import (
     PAGE,
     Candidate,
     Plugin,
+    Spine,
     Words,
     fetch,
     joined,
@@ -125,3 +126,19 @@ class MusicBrainz(Plugin):
             found.data["tracks"] = cls._tracks(release.get("media") or [])
             found.amazon = release.get("asin") or found.amazon
         return found
+
+    # The paper in the back of a CD case is 151 by 118 mm, and its two edges, 6.5 mm each, are the spines.
+    CD_BACK, CD_EDGE = 151 / 118, 6.5 / 151 * 100
+
+    @classmethod
+    def spine(cls, source_id: str) -> Spine | None:
+        """People scan a spine by itself, or as the edge of the back of a CD."""
+        # Where https://coverartarchive.org/release/…/ sends us, but over http.
+        where = f"https://archive.org/download/mbid-{quote(source_id)}/index.json"
+        images = read_json("Cover Art Archive", fetch("Cover Art Archive", where, pace=1)).get("images", [])
+        shown = {frozenset(image.get("types") or ()): image for image in reversed(images)}
+        for types, more in (({"Spine"}, {}), ({"Back", "Spine"}, {"edge": cls.CD_EDGE, "whole": cls.CD_BACK})):
+            if image := shown.get(frozenset(types)):
+                address = (image.get("thumbnails") or {}).get("1200") or image["image"]
+                return Spine(address.replace("http://", "https://", 1), **more)
+        return None
