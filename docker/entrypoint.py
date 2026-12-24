@@ -142,8 +142,10 @@ def main() -> None:
             )  # fmt: skip
     if workers > 1 and not env.get("REDIS_URL"):
         print(
-            "HOARDSTUFF_WORKERS is above 1 without HOARDSTUFF_REDIS_URL: outside lookups may go too fast.", flush=True
-        )
+            "HOARDSTUFF_WORKERS is above 1 without HOARDSTUFF_REDIS_URL, so each worker counts wrong passwords and "
+            "paces outside lookups by itself. More guesses at a password get through, and lookups may go too fast. "
+            "Use one worker, or add Valkey.", flush=True,
+        )  # fmt: skip
     os.execvp(
         "gunicorn",
         ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),

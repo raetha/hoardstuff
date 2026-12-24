@@ -20,6 +20,7 @@ services:
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+      HOARDSTUFF_WORKERS: "${HOARDSTUFF_WORKERS:-}"
     restart: unless-stopped
     # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
     # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.

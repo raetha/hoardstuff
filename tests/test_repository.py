@@ -124,11 +124,13 @@ def test_nothing_outside_reaches_an_examples_database(name):
     text = (ROOT / name).read_text()
     compose = yaml.safe_load(text)
     assert compose["networks"]["data"] == {"internal": True}
-    for service in ("db", "valkey"):
+    passwords = {"valkey": "VALKEY_PASSWORD"} | ({} if "sqlite" in name else {"db": "DB_PASSWORD"})
+    assert set(compose["services"]) == {"hoardstuff", *passwords}
+    for service, password in passwords.items():
         found = compose["services"][service]
         assert found["networks"] == ["data"] and "ports" not in found
         assert found["read_only"] and found["cap_drop"] == ["ALL"]
-    assert "${DB_PASSWORD:?" in text and "${VALKEY_PASSWORD:?" in text
+        assert f"${{{password}:?" in text
 
 
 @pytest.mark.parametrize("name", INTERNET)

@@ -2,7 +2,7 @@
 #   docker compose up -d
 # To change something, put .env.example beside it as .env.
 # Everything has a default: as it stands, this keeps its data in ./data with SQLite.
-# For PostgreSQL or MariaDB, with Valkey, use a compose.yaml from examples/databases/ instead.
+# For PostgreSQL, MariaDB or more than one worker, with Valkey, use a compose.yaml from examples/databases/ instead.
 
 services:
   hoardstuff:
@@ -36,3 +36,4 @@ services:
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+      HOARDSTUFF_WORKERS: "${HOARDSTUFF_WORKERS:-}"
