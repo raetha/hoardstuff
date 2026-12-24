@@ -133,6 +133,12 @@ def _offered(user) -> list[CollectionType]:
     return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
 
 
+def _not_offered(user, offered: list[CollectionType]) -> list[CollectionType]:
+    """The other built-in types, such as those that came with an update. Not the ones they turned off."""
+    off = collecting.turned_off(user) | {kind.pk for kind in offered}
+    return [kind for kind in CollectionType.objects.filter(builtin=True) if kind.pk not in off]
+
+
 MOST_WORDS = 30  # of a search that are looked for. Thousands would be more than a database takes.
 
 
@@ -312,7 +318,8 @@ def collection_new(request):
             form.share()
         collecting.turn_on(request.user, shelf.type)
         return redirect("item_find", shelf.pk)
-    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS})
+    more = _not_offered(request.user, kinds)
+    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS, "more": more})
 
 
 def collection_settings(request, pk):
