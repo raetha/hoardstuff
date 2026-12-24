@@ -7,11 +7,15 @@ from hoardstuff.plugins import DeviceSignIn, Plugin, Read, Record, ServiceError,
 
 ADDRESS = "https://api.trakt.tv"
 CLIENT_ID = "ozzdGQgm96oT91tPoNEemL5elnv_yF-hr-jpwPVkj7M"  # no secret, but a developer's: for 16 people
+HEADERS = {"trakt-api-version": "2", "trakt-api-key": CLIENT_ID}
 SIGNIN = DeviceSignIn(
     CLIENT_ID,
     start="https://auth.trakt.tv/oauth/device/code",
     token="https://auth.trakt.tv/oauth/device/token",
     refresh="https://auth.trakt.tv/oauth/token",
+    json=True,
+    code_name="code",
+    headers=HEADERS,
 )
 MOST, LEAST = 250, 100  # films on a page: what is asked for, and what it gives when it won't go that far
 PAGES = 200  # more than anyone has, so that a list without an end stops somewhere
@@ -87,9 +91,7 @@ class Trakt(Plugin):
                 return
 
     def _ask(self, account, what: str, json=None, params=None):
-        headers = {
-            "Authorization": f"Bearer {account.secret}", "trakt-api-version": "2", "trakt-api-key": CLIENT_ID,
-        }  # fmt: skip
+        headers = {"Authorization": f"Bearer {account.secret}", **HEADERS}
         answer = ask(self.name, f"{ADDRESS}/{what}", json=json, headers=headers, params=params, statuses=(200, 201))
         if not isinstance(answer, dict | list):
             raise ServiceError(_("Trakt sent something that can't be read."))

@@ -25,6 +25,8 @@ One collection can sync with several services, such as your films with both Trak
 
 When a service wants you to sign in again, choose **Link … again**. Your collections, choices and history stay as they were.
 
+If linking or syncing doesn't work, the Sync page says why, and [the container's log](upkeep.md#when-something-goes-wrong) says more.
+
 A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
 
 Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it. Series are left alone for now.

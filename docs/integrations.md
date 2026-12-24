@@ -30,8 +30,8 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **DVD Profiler** | XML | No, a Windows program without an API | Raetha uses it. Reads its file, going by examples: Invelos [never described it](http://www.invelos.com/Forums.aspx?task=viewtopic&topicID=1109232&messageID=3500280). How it marks what is in a box set is a guess that no real file has confirmed |
 | **Letterboxd** | CSV | Not clear who gets API access | A diary of films seen, not of discs owned |
 | **CLZ Movies** | CSV or text, with columns people choose | No | Read as any spreadsheet |
-| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
-| **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Plugin written, not yet tried with a real account. Signs in with a code: HoardStuff is registered there. [Free](https://api.simkl.org/api-rules) for non-commercial use |
+| **Trakt** | Not wanted, see [below](#trakt-and-simkl) | Owned films there, watched ones back | Raetha uses it. Plugin written. Linking failed with a real account and is fixed since, not yet tried again. [Signs in with a code](https://developer.trakt.tv/docs/authentication-oauth): HoardStuff is registered there |
+| **Simkl** | Not wanted, see [below](#trakt-and-simkl) | Watched ones back | Raetha uses it. Plugin written. Linking failed with a real account and is fixed since, not yet tried again. Signs in with a code: HoardStuff is registered there. [Free](https://api.simkl.org/api-rules) for non-commercial use |
 | My Movies, Blu-ray.com, Plex, Jellyfin | | | Not checked |
 
 ## Music
@@ -142,6 +142,7 @@ Two-way sync isn't possible, and neither is reading progress.
 Both keep what someone has watched anywhere: at the cinema, with friends, or streamed. Bringing that in would make a collection look far bigger than it is.
 
 - **Trakt's client ID is a developer one,** which at most 16 people can sign in with. Before a release for everyone, ask Trakt for a production one, which is separate. It wants a privacy policy on the website, and to be named there.
+- **Signing in differs.** Trakt wants JSON, calls the device code `code`, and answers a bare 400 both while someone hasn't said yes and when the request is wrong. So a mistake there looks like waiting. Simkl follows the standard, and gives an account's name only to a GET. Raetha tried both on 23 December 2026: neither got past that, and both are fixed since.
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.

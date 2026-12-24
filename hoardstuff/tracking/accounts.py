@@ -1,5 +1,6 @@
 """Linking accounts at other services, and which collections stay in step with them."""
 
+import logging
 from dataclasses import asdict
 
 from django import forms
@@ -21,6 +22,7 @@ from hoardstuff.plugins.signin import Pending, begin, finish
 from .models import Link, OutsideId, Synced
 from .syncing import keep_tokens
 
+log = logging.getLogger(__name__)
 WAITING = "linking"  # in the session
 
 
@@ -147,16 +149,31 @@ def _new(link: Link, shelf: Collection, plugin: Plugin) -> Synced:
 
 
 def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = "", tokens=None) -> None:
-    """Saves the way in once it is known to work."""
+    """Saves the way in. A key only once it is known to work. A code can't be used twice, so what came of it is
+    always kept, and the page then says what is wrong."""
     account = Account(tokens.access if tokens else secret)
-    name = plugin.check(account)
+    name = problem = ""
+    try:
+        name = str(plugin.check(account) or "")
+    except Exception as exc:
+        if not tokens:
+            raise
+        log.warning("%s doesn't say whose account was linked", plugin.name, exc_info=not isinstance(exc, ServiceError))
+        if isinstance(exc, SignInNeeded):
+            problem = str(exc)
     held, _made = Connection.objects.update_or_create(
         service=plugin.key, user=request.user, defaults={"secret": account.secret, "state": {"plugin": account.state}}
     )
     if tokens:
         keep_tokens(held, tokens)
     link, _made = Link.objects.get_or_create(connection=held)
-    link.name, link.problem = str(name)[:120], ""
+    link.name, link.problem = name[:120], problem[:300]
+    log.info("%r linked %s", request.user.get_username(), plugin.name)
+    if problem:
+        link.next_at = None
+        link.save()
+        messages.error(request, problem)
+        return
     asks = shelf and not link.synced.filter(collection=shelf).exists()
     if asks and not SyncedForm(instance=_new(link, shelf, plugin), plugin=plugin).fields:
         _new(link, shelf, plugin).save()
@@ -267,6 +284,7 @@ def unlink(request, service):
     if not link:
         raise Http404
     link.connection.delete()
+    log.info("%r unlinked %s", request.user.get_username(), plugin.name)
     _forget(request.user, plugin)
     messages.success(
         request, _("%(name)s is no longer linked. Everything here stays as it is.") % {"name": plugin.name}

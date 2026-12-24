@@ -93,7 +93,7 @@ class Shelfie(Plugin):
         )
 ```
 
-- **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Never ask for the password they use there.
+- **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Never ask for the password they use there. For a service from before the standard, `DeviceSignIn` also takes `json=True`, `headers` and `code_name`, which is what it calls the device code when someone asks for the tokens: see [`trakt.py`](../hoardstuff/plugins/included/trakt.py).
 
 - `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
@@ -104,6 +104,8 @@ class Shelfie(Plugin):
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
 - `ask` sends a POST when it gets `json`, and anything else with `method="PATCH"`.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
+
+- `ask` puts in the container's log which address answered with an error, and which one, without what was asked for or answered.
 
 [`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.
 

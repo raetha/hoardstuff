@@ -32,7 +32,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Answers from lookup sources | To not ask twice | A day |
 | What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 
-The server's log has each sign-in and each wrong password, with the username and IP address. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
+The server's log has each sign-in and each wrong password, with the username and IP address. It also has when someone links or unlinks an account elsewhere and each sync, with the username, the service and how many things there were, but not which. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
 
 **Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
 

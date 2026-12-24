@@ -2,6 +2,7 @@
 
 import json as jsonlib
 import logging
+from urllib.parse import urlsplit
 
 import requests
 from django.utils.translation import gettext as _
@@ -44,6 +45,7 @@ def send(
             allow_redirects=False, verify=verify,
         ) as answer:  # fmt: skip
             if answer.status_code == 429:
+                log.warning("%s has had too many requests", name)
                 wait = answer.headers.get("Retry-After", "")
                 raise Busy(
                     _("%(name)s has had too many requests for now.") % {"name": name},
@@ -70,6 +72,9 @@ def ask(
     """What a service answers when all is well, read as JSON. With *json* this is a POST, unless *method* says
     otherwise."""
     status, answer = send(name, url, json=json, headers=headers, params=params, method=method)
+    if status not in statuses:
+        # Without what was asked for or answered, which is someone's own.
+        log.warning("%s answered %s to %s", name, status, urlsplit(url).path)
     if status in (401, 403):
         raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     if status not in statuses:
