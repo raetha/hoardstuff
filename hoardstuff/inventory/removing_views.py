@@ -2,7 +2,6 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.db.models import Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,12 +9,13 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
+from hoardstuff.asked import page_of
 
 from . import private, removing
+from .access import open_to_change
 from .models import Collection, Item
 from .removing import Removed, RemoveForm, open_removed
 from .statistics import money
-from .views import _open_to_change
 
 PER_PAGE = 60
 
@@ -23,7 +23,7 @@ PER_PAGE = 60
 def item_remove(request, pk):
     """Asks what happened to a thing, and takes it off the shelf. For one that was let go, changes what was said."""
     if Item.objects.filter(pk=pk).exists():
-        thing = _open_to_change(request.user, pk)
+        thing = open_to_change(request.user, pk)
     else:
         thing = open_removed(request.user, pk)
         if thing.binned_at:
@@ -52,7 +52,7 @@ def item_remove(request, pk):
 
 def bin_page(request):
     seen = Removed(request.user)
-    page = Paginator(seen.binned(), PER_PAGE).get_page(request.GET.get("page"))
+    page = page_of(request, seen.binned(), PER_PAGE)
     shelves = seen.collections()
     for thing in [*page, *shelves]:
         thing.until = removing.until(thing)
@@ -65,7 +65,7 @@ def bin_page(request):
 def let_go_page(request):
     seen = Removed(request.user)
     found = seen.let_go()
-    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    page = page_of(request, found, PER_PAGE)
     seen.shown(page)
     # What a friend got for theirs isn't this person's money, also when they manage the collection.
     ours = private.belonging_to(request.user) | Q(owner=None, collection__joint=True)

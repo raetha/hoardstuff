@@ -11,6 +11,7 @@ from django.contrib.auth import get_user_model
 from hoardstuff import kept
 
 from . import copies, private, seasons, values
+from .access import shelves_of
 from .models import Collection, Item
 
 # What is read of each. Not its notes or its text for searching.
@@ -50,7 +51,7 @@ def seen_by(user) -> Seen:
     """What someone can see. Everyone who asks gets the same ones, so nothing here may be changed."""
     from hoardstuff.tracking import progress
 
-    shelves = {shelf.pk: shelf for shelf in Collection.objects.visible_to(user).with_people()}
+    shelves = shelves_of(user)
     here = Item.objects.filter(collection__in=shelves)
     things = [Thing(*row) for row in here.values_list(*COLUMNS)]
     owners = get_user_model().objects.in_bulk({thing.owner_id for thing in things} - {None})

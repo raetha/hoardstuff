@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from hoardstuff import lookup, siteconfig
 
 from . import private, statistics, values
-from .finding_views import _shelves
+from .access import shelve, shelves_of
 from .models import Item
 from .places import Places
 
@@ -101,9 +101,7 @@ def _least(text: str) -> Decimal | None:
 
 def things(user, shelves: dict, family: bool) -> list[Item]:
     """What belongs in it, without what this person may not know."""
-    items = list(Item.objects.filter(collection__in=shelves).select_related("owner"))
-    for item in items:
-        item.collection = shelves[item.collection_id]
+    items = shelve(Item.objects.filter(collection__in=shelves).select_related("owner"), shelves)
     private.withhold(user, *items)
     theirs = statistics.family_of(user) if family else {user.pk}
     items = [i for i in items if not i.withheld and (i.belongs_to is None or i.belongs_to.pk in theirs)]
@@ -129,7 +127,7 @@ def _in_boxes(items) -> list[Item]:
 
 def report(request):
     asked = request.GET
-    everything = _shelves(request.user)
+    everything = shelves_of(request.user)
     named = {int(pk) for pk in asked.getlist("in") if pk.isdecimal()} & everything.keys()
     shelves = {pk: shelf for pk, shelf in everything.items() if not named or pk in named}
     by = "collection" if asked.get("by") == "collection" else "room"

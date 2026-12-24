@@ -9,13 +9,12 @@ from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import https, mail, siteconfig
+from hoardstuff import asked, https, mail, siteconfig
 from hoardstuff.accounts import addresses, guesses, two_step
 from hoardstuff.accounts.access import admin_required, confirm_first
 from hoardstuff.accounts.forms import PersonForm
@@ -49,9 +48,7 @@ def start(request, service):
     if not guesses.may_go_elsewhere(request):
         messages.error(request, _("Too many tries. Wait 15 minutes, then try again."))
         return redirect("account" if known else "login")
-    after = request.GET.get("next", "")
-    if not url_has_allowed_host_and_scheme(after, {request.get_host()}, require_https=request.is_secure()):
-        after = ""
+    after = asked.after(request)
     try:
         there = openid.start(request, service, after, again=known and "again" in request.GET)
     except ServiceError as error:

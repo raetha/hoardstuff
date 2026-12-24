@@ -596,11 +596,7 @@ class Restorer:
                 continue
             if url and sourced or len(here) + len(found) >= 2 * covers.MOST:
                 continue
-            raw = self.export.file(one.text("file"), covers.MAX_BYTES)
-            try:
-                picture = covers.read(raw) if raw else None
-            except covers.BadPicture:
-                picture = None
+            picture = self._picture(one, covers.read)
             if picture is None:
                 self.outcome["without_pictures"] += 1
                 lacking.append((one, url))
@@ -624,6 +620,14 @@ class Restorer:
                 Unfilled.objects.get_or_create(item=item, defaults={"user": self.person})
         return found
 
+    def _picture(self, part: Part, read):
+        """The picture a part of the export names, or None when it isn't there or is damaged."""
+        raw = self.export.file(part.text("file"), covers.MAX_BYTES)
+        try:
+            return read(raw) if raw else None
+        except covers.BadPicture:
+            return None
+
     def _spine(self, item: Item, part: Part, *, new: bool) -> None:
         if item.spine or not part or item.spine_own and not new:
             return
@@ -632,12 +636,7 @@ class Restorer:
             if new and own:
                 spines.stay_drawn(item)
             return
-        raw = self.export.file(part.text("file"), covers.MAX_BYTES)
-        try:
-            spine = spines.read(raw) if raw else None
-        except covers.BadPicture:
-            spine = None
-        if spine:
+        if spine := self._picture(part, spines.read):
             spines.keep(item, spine, own=own)
         elif own:  # a source can be asked for its own again
             self.outcome["without_pictures"] += 1

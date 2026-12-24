@@ -1,12 +1,10 @@
 """The pages of lists. Every one gets its list through _open or _open_public, and its things through Showing."""
 
 import copy
-import secrets
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,16 +13,19 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import lookup, public_links
+from hoardstuff.asked import kept, number, page_of
 from hoardstuff.inventory import boxes, columns, looks, private
-from hoardstuff.inventory.finding_views import Found
+from hoardstuff.inventory.access import open_item
+from hoardstuff.inventory.finding import Found
 from hoardstuff.inventory.models import HERE, CollectionType, Item
+from hoardstuff.inventory.picture_views import cover_of
 from hoardstuff.inventory.places import Places
-from hoardstuff.inventory.views import PER_PAGE, _cover, _matching, _open_item, _seen_in_public, _unlisted
+from hoardstuff.inventory.searching import matching, seen_in_public
 
 from .forms import ADD, ROLES, ListForm, ThingListShareForm
-from .keeping import Lists, favorites_of, open_lists, put
-from .models import ListEntry, NamedList, ThingList
+from .keeping import Lists, favorites_of, open_lists, put, removable, seen_by
+from .models import ListEntry, ThingList
 from .showing import Shelves, Showing, adders_of
 
 VIEWS = {"shelf": gettext_lazy("Shelf"), "covers": gettext_lazy("Covers"), "list": gettext_lazy("List")}
@@ -52,13 +53,7 @@ def _open_own(user, pk: int) -> ThingList:
 
 
 def _open_public(token: str) -> ThingList:
-    if not siteconfig.enabled("public_links"):
-        raise Http404
-    found = get_object_or_404(
-        ThingList.objects.filter(owner__is_active=True).select_related("owner"), public_token=token
-    )
-    found.public = True
-    return found
+    return public_links.opened(ThingList.objects, token)
 
 
 def lists(request):
@@ -85,10 +80,8 @@ def lists(request):
         list__in=alone, added_by=None, item__collection__in=list(shelves[request.user]),
         **{f"item__{name}": v for name, v in HERE.items()},
     )  # fmt: skip
-    for number, item in (
-        ListEntry.objects.filter(own).order_by("item__sort_title", "item_id").values_list("list", "item")
-    ):
-        rows[number].append(item)
+    for one, item in ListEntry.objects.filter(own).order_by("item__sort_title", "item_id").values_list("list", "item"):
+        rows[one].append(item)
     for found in known:
         if found.pk not in alone:
             rows[found.pk] = list(showing[found.pk].items.order_by("sort_title", "pk").values_list("pk", flat=True))
@@ -130,16 +123,16 @@ def _list_page(request, showing: Showing):
     items = everything
     if query:  # what someone only sees in here is found by what everyone sees, so that searching can't uncover more
         inside = Q(collection__in=list(showing.theirs))
-        found_by = Q(pk__in=_seen_in_public(everything.exclude(inside), query).values("pk"))
+        found_by = Q(pk__in=seen_in_public(everything.exclude(inside), query).values("pk"))
         if showing.theirs:
-            known = _matching(everything.filter(inside), query, Places(request.user), showing.theirs.values())
+            known = matching(everything.filter(inside), query, Places(request.user), showing.theirs.values())
             found_by |= Q(pk__in=known.values("pk"))
         items = items.filter(found_by)
     if only in {kind.slug for kind in kinds}:
         items = items.filter(collection__type__slug=only)
     else:
         only = ""
-    page = Paginator(items.order_by(*SORTS[sort][1]), PER_PAGE).get_page(request.GET.get("page"))
+    page = page_of(request, items.order_by(*SORTS[sort][1]))
     showing.ready(*page)
     boxes.tell(*page)
     table = {}
@@ -154,15 +147,12 @@ def _list_page(request, showing: Showing):
             showing.tell_adders(*page)
             table["adders"] = bool(showing.adders)
             table["takes"] = showing.mine or any(item.can_take_out for item in page)
-    kept = request.GET.copy()
-    kept.pop("page", None)
-    kept.pop("view", None)
     context = {
         "list": found, "mine": showing.mine, "adds": _adds(showing),
         "page": page, "total": everything.count(), "view": view, "views": VIEWS,
         "wall_style": looks.wall_style(found.wall), "kinds": kinds if len(kinds) > 1 else [], "only": only,
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()], "query": query,
-        "kept": kept.urlencode(), **table,
+        "kept": kept(request, "page", "view"), **table,
     }  # fmt: skip
     return render(request, "list.html", context)
 
@@ -197,23 +187,23 @@ def list_item(request, pk, item):
 
 
 def list_cover(request, pk, item, name):
-    return _cover(_thing(Showing(_open(request.user, pk), request.user), item), name)
+    return cover_of(_thing(Showing(_open(request.user, pk), request.user), item), name)
 
 
 @login_not_required
 def public_list(request, token):
-    return _unlisted(_list_page(request, Showing(_open_public(token))))
+    return public_links.unlisted(_list_page(request, Showing(_open_public(token))))
 
 
 @login_not_required
 def public_list_item(request, token, item):
     showing = Showing(_open_public(token))
-    return _unlisted(_thing_page(request, showing, _thing(showing, item)))
+    return public_links.unlisted(_thing_page(request, showing, _thing(showing, item)))
 
 
 @login_not_required
 def public_list_cover(request, token, item, name):
-    return _unlisted(_cover(_thing(Showing(_open_public(token)), item), name))
+    return public_links.unlisted(cover_of(_thing(Showing(_open_public(token)), item), name))
 
 
 # ---- what its owner can do
@@ -226,11 +216,10 @@ def list_settings(request, pk):
         form.save()
         messages.success(request, _("Saved."))
         return redirect("list", pk)
-    link = found.public_token and request.build_absolute_uri(reverse("public_list", args=[found.public_token]))
     context = {
         "form": form, "list": ThingList.objects.get(pk=pk), "share": ThingListShareForm(found=found),
         "walls": looks.WALLS,
-        "public_allowed": siteconfig.enabled("public_links"), "public_link": link, "roles": ROLES, "add": ADD,
+        **public_links.shown(request, found, "public_list"), "roles": ROLES, "add": ADD,
         "kept_back": Showing(found, request.user).kept_back,
     }  # fmt: skip
     return render(request, "list_form.html", context)
@@ -240,7 +229,7 @@ def list_settings(request, pk):
 def list_sharing(request, pk):
     found = _open_own(request.user, pk)
     if member := request.POST.get("member"):
-        share = get_object_or_404(found.memberships, pk=member if member.isdecimal() else 0)
+        share = get_object_or_404(found.memberships, pk=number(member))
         if "remove" in request.POST:
             share.delete()
             messages.success(
@@ -261,16 +250,8 @@ def list_sharing(request, pk):
 
 @require_POST
 def list_public(request, pk):
-    """Makes a public link, or stops it for good: the next one is different."""
     found = _open_own(request.user, pk)
-    make = "stop" not in request.POST
-    if make and not siteconfig.enabled("public_links"):
-        raise PermissionDenied
-    found.public_token = secrets.token_urlsafe(24) if make else ""
-    found.save(update_fields=["public_token"])
-    messages.success(
-        request, _("Anyone with the link can look now.") if make else _("The public link has stopped working.")
-    )
+    public_links.change(request, found)
     return redirect("list_settings", pk)
 
 
@@ -289,7 +270,7 @@ def list_delete(request, pk):
 
 def of_item(user, item: Item) -> dict:
     """What a thing's page shows of the lists of whoever looks at it."""
-    there = set(_removable(user, item).values_list("list_id", flat=True))
+    there = set(removable(user, item).values_list("list_id", flat=True))
     # Also one that they could add to once, for what they added then.
     lists = open_lists(user)
     lists += ThingList.objects.visible_to(user).filter(pk__in=there - {found.pk for found in lists})
@@ -298,23 +279,6 @@ def of_item(user, item: Item) -> dict:
         "on_lists": [found for found in lists if found.pk in there and not found.favorites],
         "other_lists": [found for found in lists if found.pk not in there and not found.favorites][:ON_ITEM],
     }
-
-
-def _removable(user, *items: Item):
-    """The entries of these things that this person can take out: what is in their lists, and what they added to
-    others' lists that they can still open."""
-    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item__in=items)
-
-
-def _seen_by(found: NamedList, user=None) -> str:
-    """Says who else sees what was just added, since a list may have been shared long ago. *user* added it, or the
-    list's owner if it isn't given."""
-    who = [str(one) for one in found.shared_with if one != user]
-    if user and found.owner_id != user.pk:
-        who.insert(0, str(found.owner))
-    if found.public_token and siteconfig.enabled("public_links"):
-        who.append(_("anyone with its public link"))
-    return " " + _("It is shared with %(who)s.") % {"who": ", ".join(who)} if who else ""
 
 
 def _only_some(thing: Item, user) -> str:
@@ -330,14 +294,14 @@ def _only_some(thing: Item, user) -> str:
 def item_lists(request, pk):
     """Puts a thing in one of this person's lists or one they can add to, or takes it out. Anyone who sees a thing
     may: it changes nothing about the thing."""
-    thing = _open_item(request.user, pk)
+    thing = open_item(request.user, pk)
     out = request.POST.get("out", "")
     if out:
         if out == "favorite":
             found = favorites_of(request.user)
         else:
-            entries = _removable(request.user, thing)
-            found = get_object_or_404(entries.select_related("list"), list=out if out.isdecimal() else 0).list
+            entries = removable(request.user, thing)
+            found = get_object_or_404(entries.select_related("list"), list=number(out)).list
         found.entries.filter(item=thing).delete()
         messages.success(request, _("%(title)s is out of %(list)s.") % {"title": thing.title, "list": found})
         return redirect("item", pk)
@@ -349,11 +313,11 @@ def item_lists(request, pk):
         messages.error(request, _("Choose a list, or type a name for a new one."))
     else:
         put(found, [thing.pk], by=request.user)
-        seen_by = _seen_by(found, request.user)
+        others = seen_by(found, request.user)
         messages.success(
             request,
             _("%(title)s is in %(list)s.") % {"title": thing.title, "list": found}
-            + (seen_by and seen_by + _only_some(thing, request.user)),
+            + (others and others + _only_some(thing, request.user)),
         )
     return redirect("item", pk)
 
@@ -387,6 +351,6 @@ def search_to_list(request):
         request,
         ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
         % {"new": new, "list": found}
-        + _seen_by(found, request.user),
+        + seen_by(found, request.user),
     )
     return redirect("list", found.pk)

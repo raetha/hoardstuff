@@ -3,6 +3,7 @@
 from django.db.models import Count, Q
 from django.utils.text import slugify
 
+from . import looks
 from .models import Collection, CollectionType, PersonalType
 
 
@@ -50,3 +51,9 @@ def offer(ticked: set[str], shown: set[str]) -> None:
         if str(kind.pk) in shown and kind.offered != wanted:
             kind.offered = wanted
             kind.save(update_fields=["offered"])
+
+
+def next_wall(user) -> str:
+    """The paint this person's collections use least."""
+    used = list(Collection.objects.filter(owner=user).values_list("wall", flat=True))
+    return min(looks.WALLS, key=used.count)

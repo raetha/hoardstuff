@@ -10,8 +10,8 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import languages
 from hoardstuff.inventory import private
+from hoardstuff.inventory.access import collections_of, open_collection
 from hoardstuff.inventory.models import CHANGES_ALL, Item
-from hoardstuff.inventory.views import _collections, _open
 
 from .formats import FORMATS, zipped
 from .gather import Export
@@ -19,8 +19,8 @@ from .gather import Export
 
 def export(request, pk=None, mine=False):
     """Choosing what to take, and how: one collection, several, or only someone's own things from all of them."""
-    one = _open(request.user, pk) if pk else None
-    shelves = [one] if one else list(_collections(request.user))
+    one = open_collection(request.user, pk) if pk else None
+    shelves = [one] if one else list(collections_of(request.user))
     own = Item.objects.filter(private.belonging_to(request.user), collection__in=shelves).order_by()
     counts = dict(own.values_list("collection").annotate(Count("pk")))
     for shelf in shelves:
@@ -43,7 +43,7 @@ def export_everything(request):
     """All that someone can see, in the one form that can be brought back."""
     name = f"hoardstuff-everything-{timezone.localdate():%Y-%m-%d}"
     with translation.override(languages.OURS):
-        shelves = list(_collections(request.user))
+        shelves = list(collections_of(request.user))
         made = Export(request.user, shelves, pictures=True, papers=True, let_go=True, whole=True)
         written = FORMATS["json"].write(made, name)
     response = StreamingHttpResponse(zipped(written, made.files), content_type="application/zip")
@@ -63,7 +63,7 @@ def export_file(request):
     if not asked:
         messages.error(request, _("Choose at least one collection."))
         return redirect(back)
-    shelves = list(_collections(request.user).filter(pk__in=asked))
+    shelves = list(collections_of(request.user).filter(pk__in=asked))
     form = FORMATS.get(request.GET.get("format", ""))
     if len(shelves) != len(asked) or not form:
         raise Http404

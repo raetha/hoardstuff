@@ -13,17 +13,10 @@ from operator import or_
 from django.contrib.auth import get_user_model
 from django.db.models import Q, QuerySet
 
+from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item
 
 from .models import ListEntry, ThingList
-
-
-def shelves_of(user) -> dict:
-    """The collections someone can see, by number."""
-    found = {shelf.pk: shelf for shelf in Collection.objects.visible_to(user).with_people()}
-    for shelf in found.values():
-        shelf.role = shelf.role_of(user)
-    return found
 
 
 class Shelves(dict):

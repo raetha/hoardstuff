@@ -135,7 +135,7 @@ jobs:
       - name: Tests
         env:
           HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
-        run: pytest -q --cov=hoardstuff --cov-report=term --cov-fail-under=90
+        run: pytest -q -n auto --cov=hoardstuff --cov-report=term --cov-fail-under=90
 
       - name: A database from the build before can be brought up to date
         env:

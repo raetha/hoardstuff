@@ -230,7 +230,8 @@ class Demo:
 
     def shelve_search(self) -> None:
         """Writes down every thing for the search page, with what demo.js needs to narrow and sort them."""
-        from hoardstuff.inventory import facets, finding_views, things
+        from hoardstuff.asked import PER_PAGE
+        from hoardstuff.inventory import facets, finding, things
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
         from hoardstuff.lending.loans import out
@@ -239,7 +240,7 @@ class Demo:
         shelves, items = (known := things.seen_by(self.person)).shelves, known.things
         seen = Item.objects.filter(collection__in=shelves)
         cards: dict[int, str] = {}
-        for number in range(1, seen.count() // finding_views.PER_PAGE + 2):
+        for number in range(1, seen.count() // PER_PAGE + 2):
             page = self.get(f"/search/?page={number}").text
             for card, pk in re.findall(r'(<a href="/items/(\d+)/">.*?</a>)', page, re.DOTALL):
                 cards[int(pk)] = card.replace('href="/items/', 'href="../items/')
@@ -248,7 +249,7 @@ class Demo:
         texts, lent = self.texts(seen), out(self.person, items)
         ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person), lent)
         ranges = facets.ranges_of(shelves.values())
-        orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
+        orders = {sort: [i.pk for i in finding.in_order(items, sort)] for sort in finding.SORTS}
         found = [
             {
                 "text": texts[item.pk], "card": cards[item.pk],

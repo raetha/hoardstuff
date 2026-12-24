@@ -1,10 +1,12 @@
 """Putting things in lists. Whoever calls this has made sure that the person can see the things."""
 
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
+from hoardstuff import public_links
 from hoardstuff.inventory.models import Item
 
-from .models import FAVORITES, ListEntry, ThingList
+from .models import FAVORITES, ListEntry, NamedList, ThingList
 from .showing import Showing, may_open
 
 
@@ -98,3 +100,20 @@ def by_item(user, **narrowed) -> dict[int, list[ThingList]]:
     for mine in found.values():
         mine.sort(key=lambda one: (not one.favorites, one.name.casefold(), one.pk))
     return found
+
+
+def removable(user, *items: Item):
+    """The entries of these things that this person can take out: what is in their lists, and what they added to
+    others' lists that they can still open."""
+    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item__in=items)
+
+
+def seen_by(found: NamedList, user=None) -> str:
+    """Says who else sees what was just added, since a list may have been shared long ago. *user* added it, or the
+    list's owner if it isn't given."""
+    who = [str(one) for one in found.shared_with if one != user]
+    if user and found.owner_id != user.pk:
+        who.insert(0, str(found.owner))
+    if found.public_token and public_links.allowed():
+        who.append(_("anyone with its public link"))
+    return " " + _("It is shared with %(who)s.") % {"who": ", ".join(who)} if who else ""

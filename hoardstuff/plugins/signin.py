@@ -95,24 +95,28 @@ def _reason(answer) -> str:
     )
 
 
-def _form(answer) -> dict[str, str]:
-    return dict(parse_qsl(answer)) if isinstance(answer, str) else {}
+def _with_secret(name: str, signin: SecretSignIn, url: str, *held: str, **more):
+    """The status, and what was answered: a token and its secret when all is well."""
+    headers = {
+        "Authorization": signed(signin.client_id, signin.client_secret, *held, **more),
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    status, answer = send(name, url, headers=headers, method="POST" if held else "GET", text=True)
+    if status != 200:
+        return status, answer
+    given = dict(parse_qsl(answer))
+    if not given.get("oauth_token") or not given.get("oauth_token_secret"):
+        raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
+    return status, (given["oauth_token"], given["oauth_token_secret"])
 
 
 def _begin_with_secret(name: str, signin: SecretSignIn) -> Pending:
-    headers = {
-        "Authorization": signed(signin.client_id, signin.client_secret),
-        "Content-Type": "application/x-www-form-urlencoded",
-    }
-    status, answer = send(name, signin.start, headers=headers, text=True)
+    status, answer = _with_secret(name, signin, signin.start)
     if status == 200:
-        given = _form(answer)
-        if not given.get("oauth_token") or not given.get("oauth_token_secret"):
-            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
         return Pending(
             code="",
-            link=f"{signin.approve}?{urlencode({'oauth_token': given['oauth_token']})}",
-            device_code=f"{given['oauth_token']} {given['oauth_token_secret']}",
+            link=f"{signin.approve}?{urlencode({'oauth_token': answer[0]})}",
+            device_code=" ".join(answer),
             expires_at=time.time() + 15 * 60,
         )
     log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
@@ -130,16 +134,9 @@ def _finish_with_secret(name: str, signin: SecretSignIn, pending: Pending, code:
     if time.time() > pending.expires_at:
         raise SignInNeeded(_("That took too long. Start again for a new code."))
     token, _space, secret = pending.device_code.partition(" ")
-    headers = {
-        "Authorization": signed(signin.client_id, signin.client_secret, token, secret, oauth_verifier=code),
-        "Content-Type": "application/x-www-form-urlencoded",
-    }
-    status, answer = send(name, signin.token, headers=headers, method="POST", text=True)
+    status, answer = _with_secret(name, signin, signin.token, token, secret, oauth_verifier=code)
     if status == 200:
-        given = _form(answer)
-        if not given.get("oauth_token") or not given.get("oauth_token_secret"):
-            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
-        return Tokens(f"{given['oauth_token']} {given['oauth_token_secret']}")
+        return Tokens(" ".join(answer))
     log.warning("%s didn't finish a sign-in (%s, %s)", name, status, _reason(answer))
     if status in (400, 401, 403):
         raise ServiceError(_("%(name)s doesn't take that code. Check it, or start again.") % {"name": name})

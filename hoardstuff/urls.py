@@ -8,19 +8,25 @@ from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
 from hoardstuff.files import views as files
 from hoardstuff.groups import views as groups
+from hoardstuff.health import health
 from hoardstuff.https import views as https
 from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
+from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import home_views as first
+from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import labels, report
 from hoardstuff.inventory import parting_views as parting
+from hoardstuff.inventory import picture_views as pictures
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
 from hoardstuff.inventory import series_views as series
+from hoardstuff.inventory import settings_views as setting
 from hoardstuff.inventory import several_views as several
-from hoardstuff.inventory import views as inventory
+from hoardstuff.inventory import shelf_views as shelf
+from hoardstuff.inventory import type_views as types
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
@@ -44,15 +50,15 @@ urlpatterns = [
     path("several/change/", several.change, name="several_change"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("report/", report.report, name="report"),
-    path("collections/new/", inventory.collection_new, name="collection_new"),
-    path("collections/<int:pk>/", inventory.collection, name="collection"),
+    path("collections/new/", setting.collection_new, name="collection_new"),
+    path("collections/<int:pk>/", shelf.collection, name="collection"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
-    path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
-    path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
-    path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
+    path("collections/<int:pk>/settings/", setting.collection_settings, name="collection_settings"),
+    path("collections/<int:pk>/sharing/", setting.collection_sharing, name="collection_sharing"),
+    path("collections/<int:pk>/public/", setting.collection_public, name="collection_public"),
     path("collections/<int:pk>/leave/", parting.collection_leave, name="collection_leave"),
-    path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
+    path("collections/<int:pk>/delete/", setting.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
     path("removed/", removing.bin_page, name="bin"),
@@ -65,21 +71,21 @@ urlpatterns = [
     path("export/everything/", exporting.export_everything, name="export_everything"),
     path("export/back/", restoring.bring_back, name="bring_back"),
     path("export/back/<uuid:pk>/", restoring.bring_back_check, name="bring_back_check"),
-    path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
-    path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),
-    path("collections/<int:pk>/add/form/", inventory.item_new, name="item_new"),
+    path("collections/<int:pk>/add/", adding.item_find, name="item_find"),
+    path("collections/<int:pk>/add/quick/", adding.item_quick_add, name="item_quick_add"),
+    path("collections/<int:pk>/add/form/", adding.item_new, name="item_new"),
     path("collections/<int:pk>/import/", importing.upload, name="import"),
     path("collections/<int:pk>/import/<uuid:upload>/", importing.check, name="import_check"),
     path("collections/<int:pk>/sync/", links.sync, name="sync"),
     path("collections/<int:pk>/sync/<slug:service>/", links.sync_change, name="sync_change"),
-    path("items/<int:pk>/", inventory.item, name="item"),
+    path("items/<int:pk>/", thing.item, name="item"),
     path("items/<int:pk>/lists/", lists.item_lists, name="item_lists"),
     path("items/<int:pk>/yours/", tracking.personal, name="personal"),
-    path("items/<int:pk>/edit/", inventory.item_edit, name="item_edit"),
+    path("items/<int:pk>/edit/", things.item_edit, name="item_edit"),
     path("items/<int:pk>/remove/", removing.item_remove, name="item_remove"),
     path("items/<int:pk>/put-back/", removing.item_put_back, name="item_put_back"),
     path("items/<int:pk>/delete/", removing.item_delete, name="item_delete"),
-    path("items/<int:pk>/cover/<str:name>", inventory.item_cover, name="item_cover"),
+    path("items/<int:pk>/cover/<str:name>", pictures.item_cover, name="item_cover"),
     path("items/<int:pk>/history/", things.item_history, name="item_history"),
     path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
@@ -104,12 +110,12 @@ urlpatterns = [
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
     path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),
     path("places/<int:pk>/delete/", places.place_delete, name="place_delete"),
-    path("types/", inventory.types, name="types"),
-    path("types/new/", inventory.type_edit, name="type_new"),
-    path("types/<int:pk>/", inventory.type_edit, name="type_edit"),
-    path("types/<int:pk>/fields/", inventory.type_fields, name="type_fields"),
-    path("types/<int:pk>/delete/", inventory.type_delete, name="type_delete"),
-    path("items/<int:pk>/move/", inventory.item_move, name="item_move"),
+    path("types/", types.types, name="types"),
+    path("types/new/", types.type_edit, name="type_new"),
+    path("types/<int:pk>/", types.type_edit, name="type_edit"),
+    path("types/<int:pk>/fields/", types.type_fields, name="type_fields"),
+    path("types/<int:pk>/delete/", types.type_delete, name="type_delete"),
+    path("items/<int:pk>/move/", things.item_move, name="item_move"),
     path("items/<int:pk>/lend/", lending.item_lend, name="item_lend"),
     path("items/<int:pk>/ask/", lending.item_ask, name="item_ask"),
     path("loans/", lending.loans, name="loans"),
@@ -148,9 +154,9 @@ urlpatterns = [
     path("shared/list/<str:token>/", lists.public_list, name="public_list"),
     path("shared/list/<str:token>/<int:item>/", lists.public_list_item, name="public_list_item"),
     path("shared/list/<str:token>/<int:item>/cover/<str:name>", lists.public_list_cover, name="public_list_cover"),
-    path("shared/<str:token>/", inventory.public, name="public"),
-    path("shared/<str:token>/<int:pk>/", inventory.public_item, name="public_item"),
-    path("shared/<str:token>/<int:pk>/cover/<str:name>", inventory.public_cover, name="public_cover"),
+    path("shared/<str:token>/", shelf.public, name="public"),
+    path("shared/<str:token>/<int:pk>/", thing.public_item, name="public_item"),
+    path("shared/<str:token>/<int:pk>/cover/<str:name>", pictures.public_cover, name="public_cover"),
     path("groups/", groups.groups, name="groups"),
     path("groups/<int:pk>/", groups.group, name="group"),
     path("groups/<int:pk>/people/", groups.group_person, name="group_person"),
@@ -168,7 +174,7 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/sources/", siteconfig.sources, name="sources"),
     path("settings/look/", siteconfig.look, name="look"),
-    path("settings/types/", inventory.server_types, name="server_types"),
+    path("settings/types/", types.server_types, name="server_types"),
     path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
@@ -218,5 +224,5 @@ urlpatterns = [
     path("offline/copy/", phone.offline_copy, name="offline_copy"),
     path("worker.js", phone.worker, name="worker"),
     path("app.webmanifest", phone.manifest, name="manifest"),
-    path("health/", inventory.health, name="health"),
+    path("health/", health, name="health"),
 ]

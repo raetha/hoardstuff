@@ -13,24 +13,26 @@ from django.views.decorators.cache import never_cache
 
 from hoardstuff import languages, siteconfig
 from hoardstuff.accounts import two_step
-from hoardstuff.inventory import boxes, copies, finding_views, identifiers, labels, looks
+from hoardstuff.inventory import boxes, copies, identifiers, labels, looks
+from hoardstuff.inventory.access import collections_of, shelve, shelves_of
+from hoardstuff.inventory.looking_up import may_scan
 from hoardstuff.inventory.models import ADDS, CollectionType, Item
 from hoardstuff.inventory.places import Places
-from hoardstuff.inventory.views import _collections, _scans
 from hoardstuff.lending import loans
 from hoardstuff.siteconfig import branding
 
+MOST = 200  # things to show for one barcode
 WORKER = Path(__file__).with_name("worker.js")
 
 # ---- do we have this?
 
 
-@_scans
+@may_scan
 def scan(request):
     """Whether a barcode is on any shelf, and if not, which collections it could go in. A place's label opens
     the place."""
     asked = request.GET.get("q", "").strip()[:200]
-    shelves = {shelf.pk: shelf for shelf in _collections(request.user)}
+    shelves = shelves_of(request.user)
     small = _has_comics(shelves.values())
     if not asked:
         return render(request, "scan.html", {"small": small, "labels": True})
@@ -38,17 +40,16 @@ def scan(request):
         return redirect("at", label)
     code = identifiers.parse(asked)
     things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
-    found = list(things.filter(identifier=code or asked)[: finding_views.MOST])
+    found = list(things.filter(identifier=code or asked)[:MOST])
     issues = False
     if not found and small and code and len(code) in (12, 13) and not identifiers.is_isbn(code):
         # Without the small barcode it says which comic it is, but not which issue.
         with_small = Q(identifier__regex=rf"^{code}([0-9]{{2}}|[0-9]{{5}})$")
-        found = list(things.filter(with_small)[: finding_views.MOST])
+        found = list(things.filter(with_small)[:MOST])
         issues = bool(found)
     if not found and not code:  # a title, most likely
         return redirect(f"{reverse('search')}?{urlencode({'q': asked})}")
-    for item in found:
-        item.collection = shelves[item.collection_id]
+    shelve(found, shelves)
     Places(request.user).tell(*found)
     copies.tell_whose(request.user, *found)
     boxes.tell(*found)
@@ -67,7 +68,7 @@ def _has_comics(shelves) -> bool:
 def _could_hold(user, code: str) -> list:
     """The collections this person may add it to, the likely ones first: books for an ISBN, comics for a
     barcode with a small one beside it, and the others for anything else."""
-    fitting = [shelf for shelf in finding_views._shelves(user).values() if shelf.role_of(user) in ADDS]
+    fitting = [shelf for shelf in shelves_of(user).values() if shelf.role_of(user) in ADDS]
     for shelf in fitting:
         by_hand = shelf.type.lookup == CollectionType.Lookup.NONE
         address, name = ("item_new", "identifier") if by_hand else ("item_find", "q")
@@ -123,10 +124,10 @@ def worker(request):
 
 
 @never_cache
-@_scans
+@may_scan
 def offline(request):
     """Turns the copy on and off, and is what shows the copy: the browser keeps this page with it."""
-    return render(request, "offline.html", {"small": _has_comics(_collections(request.user))})
+    return render(request, "offline.html", {"small": _has_comics(collections_of(request.user))})
 
 
 @login_not_required
@@ -141,7 +142,7 @@ def offline_copy(request):
         return JsonResponse({"signed_in": False}, status=401)
     if two_step.must_add(request):  # TwoStepMiddleware lets every page through that is for anyone
         return JsonResponse({"signed_in": True}, status=403)
-    shelves = finding_views._shelves(request.user)
+    shelves = shelves_of(request.user)
     things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
     things = list(
         things.only(
@@ -149,8 +150,7 @@ def offline_copy(request):
             "cover_color", "owner", "box__title",
         )
     )  # fmt: skip
-    for item in things:
-        item.collection = shelves[item.collection_id]
+    shelve(things, shelves)
     copies.tell_whose(request.user, *things)
     numbers = {pk: number for number, pk in enumerate(shelves)}
     return JsonResponse(

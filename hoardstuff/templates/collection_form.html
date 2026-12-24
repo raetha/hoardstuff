@@ -15,13 +15,10 @@
     {% elif user.is_staff %}<p>{% url 'people' as people_url %}{% blocktranslate trimmed %}<a href="{{ people_url }}">Add someone to this server</a> to share with them.{% endblocktranslate %}</p>{% endif %}
     <p class="soft" style="margin-top:14px">{% url 'groups' as groups_url %}{% blocktranslate trimmed %}A thing's owner can always change it, and only they can move it elsewhere. Sharing with several people? <a href="{{ groups_url }}">Make a group</a>.{% endblocktranslate %}</p>
   </fieldset>
-  {% if public_allowed %}<fieldset><legend>{% translate "Public link" %}</legend>
-    <form method="post" action="{% url 'collection_public' shelf.pk %}">{% csrf_token %}
-    {% if public_link %}<p>{% translate "Anyone with this link can look, without an account. They see titles, makers, covers and the type's details. They don't see where things are, whose they are, what you paid, notes, barcodes or your own fields." %}</p>
-    <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="{% translate "Public link" %}"><button type="button" class="btn go" data-copy="link">{% translate "Copy" %}</button></div>
-    <p style="margin-top:14px"><button class="btn" name="stop" value="1">{% translate "Stop the link" %}</button></p>
-    {% else %}<p>{% translate "Let anyone with a link look, without an account. Where things are, whose they are, what you paid, notes, barcodes and your own fields stay hidden." %}</p><button class="btn">{% translate "Make a public link" %}</button>{% endif %}</form>
-  </fieldset>{% endif %}
+  {% url 'collection_public' shelf.pk as public_url %}
+  {% translate "Anyone with this link can look, without an account. They see titles, makers, covers and the type's details. They don't see where things are, whose they are, what you paid, notes, barcodes or your own fields." as public_shows %}
+  {% translate "Let anyone with a link look, without an account. Where things are, whose they are, what you paid, notes, barcodes and your own fields stay hidden." as public_offers %}
+  {% include "_public_link.html" %}
   {% endif %}
   {% if none %}<p>{% translate "This server offers no types at the moment. Make one of your own, or ask whoever runs it." %}</p>{% endif %}
   <form method="post">{% csrf_token %}
@@ -30,9 +27,7 @@
     {% include "_field.html" with field=form.name %}
     {% if form.group %}{% include "_field.html" with field=form.group %}{% endif %}
     {% if form.joint %}<div class="f"><label class="tick">{{ form.joint }}<span>{{ form.joint.label }}</span></label><small>{{ form.joint.help_text }}</small></div>{% endif %}
-    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">{% translate "Wall colour" %}</span><div class="chips">
-      {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
-    </div>{{ form.wall.errors }}</div>
+    {% include "_walls.html" %}
     <button class="btn go">{% if shelf %}{% translate "Save" %}{% else %}{% translate "Put it up" %}{% endif %}</button>
     </fieldset>
   </form>

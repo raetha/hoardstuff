@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from hoardstuff.asked import number
 from hoardstuff.inventory.models import Collection
 from hoardstuff.inventory.parting import PartingForm, left_behind, lost_without
 from hoardstuff.notices import telling
@@ -128,7 +129,7 @@ def group_person(request, pk):
     found = _open(request.user, pk)
     member = None
     if "member" in request.POST:
-        member = get_object_or_404(found.people, pk=request.POST["member"] if request.POST["member"].isdecimal() else 0)
+        member = get_object_or_404(found.people, pk=number(request.POST["member"]))
     if member and member.user_id == request.user.pk and "remove" in request.POST:
         return redirect("group_leave", pk)
     if not found.managed:

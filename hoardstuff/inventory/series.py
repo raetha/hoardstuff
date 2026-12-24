@@ -10,7 +10,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -18,11 +18,13 @@ from hoardstuff import connections, jobs, lookup
 from hoardstuff.lookup.series import plain_title
 
 from . import looks
+from .access import shelve, shelves_of
 from .models import ADDS, Collection, Item, Series, _without_article
 from .refresh import period
 
 log = logging.getLogger(__name__)
 AT_A_TIME = 10
+IN_ORDER = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 ASKED_ABOUT = 5  # things that a source is told of, to find the right series by
 
 
@@ -102,23 +104,23 @@ class Layout:
         return found
 
 
-def lay_out(user, shelf, keys) -> dict[str, Layout]:
-    """These series in one collection, by their series_key, as far as this person may know."""
+def lay_out(user, shelf, keys, shelves: dict | None = None) -> dict[str, Layout]:
+    """These series in one collection, by their series_key, as far as this person may know. *shelves* are the
+    collections of its type that they see, when they are fetched already."""
     from hoardstuff.lending import loans
 
     rows = {row.series_key: row for row in shelf.series.filter(series_key__in=keys)}
-    shelves = {s.pk: s for s in Collection.objects.visible_to(user).filter(type=shelf.type_id).with_people()}
-    shelves[shelf.pk] = shelf
+    if shelves is None:
+        shelves = shelves_of(user, type=shelf.type_id) | {shelf.pk: shelf}
     listed = {key: row.whole() for key, row in rows.items() if not row.off}
     wanted = Q(series_key__in=keys)
     for whole in listed.values():
         wanted |= Q(sort_title__in={_without_article(member.title) for member in whole.members})
         wanted |= Q(source=whole.source, source_id__in={member.source_id for member in whole.members})
     near = Item.objects.filter(wanted, collection__in=list(shelves)).select_related("owner")
-    near = list(near.defer("search_text", "private_text").order_by("year", "sort_title", "pk"))
+    near = shelve(near.defer("search_text", "private_text").order_by("year", "sort_title", "pk"), shelves)
     by_title, by_key = defaultdict(list), defaultdict(list)
     for item in near:
-        item.collection = shelves[item.collection_id]
         by_title[plain_title(item.title)].append(item)
         by_key[item.series_key].append(item)
     loans.tell(user, *near)

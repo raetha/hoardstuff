@@ -24,8 +24,8 @@ from hoardstuff.tracking.accounts import signs
 from hoardstuff.tracking.models import Personal
 
 from . import boxes, collecting, looks
+from .access import collections_of, shelve
 from .models import HERE, Collection, Item
-from .views import _collections
 
 ON_SHELF = 60
 FACING = 12  # things that show their cover in a section
@@ -95,16 +95,13 @@ def _going(user, shelves: dict) -> list[Personal]:
     here = {f"item__{name}": value for name, value in HERE.items()}
     found = Personal.objects.filter(user=user, status=Status.READING, item__collection__in=list(shelves), **here)
     found = list(found.select_related("item").order_by("-changed_at", "-pk")[:FACING])
-    for one in found:
-        one.item.collection = shelves[one.item.collection_id]
+    shelve((one.item for one in found), shelves)
     return found
 
 
 def _lately(shelves: dict) -> list[Item]:
     found = Item.objects.filter(collection__in=list(shelves), box=None, added_at__gte=timezone.now() - LATELY)
-    found = list(found.order_by("-added_at", "-pk")[:ON_SHELF])
-    for item in found:
-        item.collection = shelves[item.collection_id]
+    found = shelve(found.order_by("-added_at", "-pk")[:ON_SHELF], shelves)
     boxes.tell(*found)
     return found
 
@@ -124,7 +121,7 @@ def _on_loan(user, shelves: dict) -> list:
 
 def home(request):
     user = request.user
-    shelves = list(_collections(user))
+    shelves = list(collections_of(user))
     parts = _arranged(user, shelves)
     shown = [part for part in parts if part.shown]
     _fill([part.shelf for part in shown if part.shelf], user)
@@ -165,7 +162,7 @@ def arrange(request):
     """The parts in a list. Without scripts, a button that moves one brings the page back in the new order. Nothing
     is kept until someone saves."""
     user = request.user
-    shelves = list(_collections(user))
+    shelves = list(collections_of(user))
     context = {}
     if "reset" in request.POST:
         user.home = {}

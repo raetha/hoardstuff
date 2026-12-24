@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from hoardstuff import VERSION
+from hoardstuff.lookup.http import body_of
 
 log = logging.getLogger(__name__)
 
@@ -57,12 +58,10 @@ def download(url: str) -> bytes:
                 raise BadPicture(
                     _("%(host)s answered %(code)s") % {"host": urlsplit(url).hostname, "code": answer.status_code}
                 )
-            body = bytearray()
-            for chunk in answer.iter_content(65536):
-                body += chunk
-                if len(body) > MAX_BYTES:
-                    raise BadPicture(_("larger than 12 MB"))
-            return bytes(body)
+            body = body_of(answer, MAX_BYTES, within=30)
+            if len(body) > MAX_BYTES:
+                raise BadPicture(_("larger than 12 MB"))
+            return body
     raise BadPicture(_("too many redirects"))
 
 

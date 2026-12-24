@@ -13,6 +13,7 @@ from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
 from . import covers, details, identifiers, seasons
+from .access import shelve
 from .models import Item, _plain
 
 MOST = 9999
@@ -133,18 +134,13 @@ def tell_whose(user, *items) -> None:
 
 
 def find(user, shelf, shelves, candidates, whose) -> None:
-    """Marks the lookup results that someone has. *shelves* are the collections of this type that *user* sees, and
-    *whose* is who the next thing will belong to, None for everyone.
+    """Marks the lookup results that someone has. *shelves* are the collections of this type that *user* sees, by
+    number, and *whose* is who the next thing will belong to, None for everyone.
 
     `owned` is their own copy in this collection, `one_more` says whether that copy can simply be counted twice, and
     `others` are the copies of other people and those in other collections."""
-    shelves = {other.pk: other for other in shelves} | {shelf.pk: shelf}
-    asked = Q(pk=None)
-    for found in candidates:
-        asked |= _found_as(found)
-    known = list(Item.objects.filter(asked, collection__in=list(shelves)).select_related("owner").order_by("pk"))
-    for item in known:
-        item.collection = shelves[item.collection_id]
+    shelves = shelves | {shelf.pk: shelf}
+    known = _known(shelves, candidates)
     whose = whose or (None if shelf.joint else shelf.owner)
     for found in candidates:
         same = [item for item in known if _is(item, found)]
@@ -167,15 +163,18 @@ def _series(source_id: str) -> str:
 
 def find_anywhere(user, shelves, candidates) -> None:
     """Marks the lookup results that someone has in any of these collections, as `others`."""
-    shelves = {shelf.pk: shelf for shelf in shelves}
-    asked = Q(pk=None)
-    for found in candidates:
-        asked |= _found_as(found)
-    known = list(Item.objects.filter(asked, collection__in=list(shelves)).select_related("owner").order_by("pk"))
-    for item in known:
-        item.collection = shelves[item.collection_id]
+    known = _known(shelves, candidates)
     for found in candidates:
         found.others = [item for item in known if _is(item, found) and item.belongs_to in (user, None)][:3]
+
+
+def _known(shelves: dict, candidates) -> list[Item]:
+    """The things in these collections that could be one of the lookup results."""
+    wanted = Q(pk=None)
+    for found in candidates:
+        wanted |= _found_as(found)
+    known = Item.objects.filter(wanted, collection__in=shelves).select_related("owner")
+    return shelve(known.order_by("pk"), shelves)
 
 
 def _found_as(found) -> Q:

@@ -13,8 +13,8 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup
 
 from . import looks, series
+from .access import open_collection
 from .models import ADDS, Collection, CollectionType, Item
-from .views import _open
 
 
 def _to_page(shelf, key: str):
@@ -44,7 +44,7 @@ def _to_wish(shelf, spot, layout) -> str:
 
 
 def series_page(request, pk):
-    shelf = _open(request.user, pk)
+    shelf = open_collection(request.user, pk)
     key = request.GET.get("series", "").strip().lower()
     layout = series.lay_out(request.user, shelf, [key]).get(key) if key else None
     if layout is None or not any(spot.items for spot in layout.spots):
@@ -74,7 +74,7 @@ def series_page(request, pk):
 @require_POST
 def series_change(request, pk):
     """Asks the sources, or says what should count."""
-    shelf = _open(request.user, pk, *ADDS)
+    shelf = open_collection(request.user, pk, *ADDS)
     key = request.POST.get("series", "")[:200]
     first = shelf.items.filter(series_key=key).first() if key else None
     if first is None:

@@ -12,9 +12,10 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from hoardstuff.asked import refused
 from hoardstuff.connections.models import Connection
+from hoardstuff.inventory.access import open_collection
 from hoardstuff.inventory.models import ADDS, Collection
-from hoardstuff.inventory.views import _open
 from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
@@ -178,7 +179,7 @@ def linked(request):
 
 def sync(request, pk):
     """The services that one collection can stay in step with."""
-    shelf = _open(request.user, pk, *ADDS)
+    shelf = open_collection(request.user, pk, *ADDS)
     rows = []
     for plugin in _pulling(shelf.type.lookup):
         link = _link(request.user, plugin)
@@ -249,7 +250,7 @@ def link(request, service):
     """Starts signing in with a code, or takes a key where a service has nothing better."""
     plugin, shelf = _plugin(service), None
     if (wanted := request.POST.get("for", "")).isdecimal():
-        shelf = _open(request.user, int(wanted), *ADDS)
+        shelf = open_collection(request.user, int(wanted), *ADDS)
         if shelf.type.lookup not in plugin.kinds:
             raise Http404
     try:
@@ -300,7 +301,7 @@ def link_finish(request):
 @require_POST
 def sync_change(request, pk, service):
     """Sync a collection, change what happens, sync now, or stop."""
-    shelf, plugin = _open(request.user, pk, *ADDS), _plugin(service)
+    shelf, plugin = open_collection(request.user, pk, *ADDS), _plugin(service)
     link = _link(request.user, plugin)
     if not link or shelf.type.lookup not in plugin.kinds:
         raise Http404
@@ -322,7 +323,7 @@ def sync_change(request, pk, service):
     if "now" not in request.POST or not synced or synced.done_at:
         form = SyncedForm(request.POST, instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
         if not form.is_valid():
-            messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
+            refused(request, form)
             return _back(pk)
         synced = form.save()
     if link.stopped:

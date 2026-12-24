@@ -18,7 +18,8 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.plugins.looking import Thing, Worth
 
 from . import private, rates
-from .models import Collection, Item, MarketPrice
+from .access import for_a_job
+from .models import Item, MarketPrice
 
 log = logging.getLogger(__name__)
 AT_A_TIME = 40
@@ -147,9 +148,7 @@ def _try_later(item, now) -> None:
 
 def period() -> timedelta | None:
     """How old a market price may get. None is never asking."""
-    days = siteconfig.get("price_days")
-    days = int(days) if days.isdecimal() else 7
-    return timedelta(days=min(days, 3650)) if days else None
+    return siteconfig.days("price_days", 7)
 
 
 def _priced() -> Q:
@@ -182,10 +181,7 @@ def refresh_prices() -> None:
     age, now = period(), timezone.now()
     if age is None or not rates.ours():
         return
-    items = list(due(age, now).select_related("owner")[:AT_A_TIME])
-    shelves = Collection.objects.select_related("type", "owner").in_bulk({item.collection_id for item in items})
-    for item in items:
-        item.collection = shelves[item.collection_id]
+    for item in for_a_job(due(age, now).select_related("owner")[:AT_A_TIME]):
         try:
             ask(item)
         except lookup.SourceError as exc:

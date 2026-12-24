@@ -4,7 +4,8 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from hoardstuff.inventory.views import _open_item
+from hoardstuff.asked import refused
+from hoardstuff.inventory.access import open_item
 
 from .forms import PersonalForm
 from .models import WORDS, Personal
@@ -30,11 +31,11 @@ def shown(user, item) -> dict:
 @require_POST
 def personal(request, pk):
     """Anyone who can see a thing may keep their own notes on it: that changes nothing for others."""
-    item = _open_item(request.user, pk)
+    item = open_item(request.user, pk)
     form = PersonalForm(request.POST, instance=of(request.user, item))
     if form.is_valid():
         form.save()
         messages.success(request, _("Saved. Only you see this."))
     else:
-        messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
+        refused(request, form)
     return redirect("item", pk)
