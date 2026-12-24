@@ -147,3 +147,12 @@ def test_changing_name_colours_and_password(client, people):
     people["robin"].refresh_from_db()
     assert people["robin"].check_password("another-long-one") and people["robin"].name == "Rob"
     assert client.get("/").status_code == 200  # still signed in
+
+
+def test_a_form_sent_after_being_signed_out_says_so_and_leads_back(client, people, book):
+    page, move = f"http://testserver{reverse('item', args=[book.pk])}", reverse("item_move", args=[book.pk])
+    answer = client.post(move, headers={"referer": page})
+    assert answer.url == f"{reverse('login')}?next={reverse('item', args=[book.pk])}"
+    assert "You were signed out, so nothing is changed" in client.get(answer.url).text
+    for elsewhere in ("https://evil.example/x", "http://testserver//evil.example", ""):
+        assert client.post(move, headers={"referer": elsewhere}).url == f"{reverse('login')}?next=/"
