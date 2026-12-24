@@ -7,11 +7,11 @@ from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import lookup
+from hoardstuff import lookup, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details, places, private, seasons
+from . import amazon, covers, details, places, private, seasons, spines
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
 
@@ -32,8 +32,9 @@ class CollectionForm(forms.ModelForm):
         widgets = {"wall": forms.RadioSelect}
 
     def __init__(self, *args, kinds=(), groups=(), **kwargs):
-        """*kinds* are the types to offer. Any type is accepted. *groups* are the ones to share it with."""
+        """*kinds* are the types to pick from. *groups* are the ones to share it with."""
         super().__init__(*args, **kwargs)
+        self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
         self.fields["type"].choices = [(kind.pk, said(kind.name)) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:
@@ -144,6 +145,40 @@ class PictureForm(forms.Form):
         return _read_picture(self.cleaned_data["picture"])
 
 
+class CutForm(forms.Form):
+    """Which part of a picture is the spine, in percent from its left and its top."""
+
+    left = forms.FloatField(label=gettext_lazy("Left edge"), min_value=0, max_value=100, initial=0)
+    right = forms.FloatField(label=gettext_lazy("Right edge"), min_value=0, max_value=100, initial=100)
+    top = forms.FloatField(label=gettext_lazy("Top edge"), min_value=0, max_value=100, initial=0)
+    bottom = forms.FloatField(label=gettext_lazy("Bottom edge"), min_value=0, max_value=100, initial=100)
+    over = forms.BooleanField(label=gettext_lazy("Turn it upside down"), required=False)
+
+    def __init__(self, *args, picture=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.picture = picture
+        for name in ("left", "right", "top", "bottom"):
+            self.fields[name].widget = forms.NumberInput(
+                attrs={"type": "range", "min": 0, "max": 100, "step": 0.1, "autocomplete": "off"}
+            )
+
+    @property
+    def edges(self):
+        return [self[name] for name in ("left", "right", "top", "bottom")]
+
+    def clean(self):
+        given = super().clean()
+        if self.errors:
+            return given
+        if given["left"] >= given["right"] or given["top"] >= given["bottom"]:
+            raise forms.ValidationError(_("The left edge goes left of the right one, and the top above the bottom."))
+        try:
+            self.spine = spines.cut(self.picture, **given)
+        except covers.BadPicture as exc:
+            raise forms.ValidationError(_("This part can't be used: %(why)s.") % {"why": exc}) from exc
+        return given
+
+
 class ItemForm(forms.ModelForm):
     """The fields every item has, plus the ones its collection adds."""
 
@@ -154,7 +189,7 @@ class ItemForm(forms.ModelForm):
     class Meta:
         model = Item
         fields = [
-            "title", "maker", "year", "identifier", "series", "series_number",
+            "title", "maker", "year", "identifier", "series", "series_number", "amazon",
             "owner", "condition", "copies", "acquired_on", "store", "price", "value", "valued_on",
             "signed", "signed_by", "notes",
         ]  # fmt: skip
@@ -176,6 +211,11 @@ class ItemForm(forms.ModelForm):
             field.label = said(self.known[name].label) if name in self.known else field.label
         if "signed_by" in self.fields:
             self.fields["signed"].label = _("It's signed")
+        # Longer than what is kept of it, since a copied address has all sorts of things behind the number.
+        self.fields["amazon"] = forms.CharField(
+            label=self.fields["amazon"].label, required=False, max_length=2000,
+            help_text=_("Paste the address of its page there. Leave empty for the one HoardStuff finds, if any."),
+        )  # fmt: skip
         self.fields["price"].help_text = _("For all copies together.")
         self.fields["value"].help_text = _("For all copies together. It counts before any market price.")
         self.fields["valued_on"].help_text = _("Today, unless you say otherwise.")
@@ -271,7 +311,7 @@ class ItemForm(forms.ModelForm):
                 return forms.CharField(label=label, required=False, max_length=500)
 
     def common(self):
-        return [self[name] for name in ("title", "maker", "year", "identifier", "series", "series_number")]
+        return [self[name] for name in ("title", "maker", "year", "identifier", "series", "series_number", "amazon")]
 
     def specific(self):
         return [self[name] for name in self.fields if name.startswith("data_")]
@@ -279,6 +319,22 @@ class ItemForm(forms.ModelForm):
     def mine(self):
         names = [path for path, field in self.known.items() if field.part == "copy" and path in self.fields]
         return [self[name] for name in ("place", "place_new", *names) if name in self.fields]
+
+    def clean_amazon(self):
+        text = self.cleaned_data["amazon"]
+        if not text or text == self.instance.amazon:
+            return text
+        found = amazon.parse(text)
+        if not found:
+            raise forms.ValidationError(
+                _(
+                    "Open the product at Amazon and copy the whole address from the top of the browser. "
+                    "A short link won't do."
+                )
+            )
+        # A number that someone typed is for the Amazon that this server uses.
+        site = amazon.country(siteconfig.get("amazon_site")) or "com"
+        return found if "/" in found else f"amazon.{site}/dp/{found}"
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]

@@ -140,14 +140,14 @@ def test_who_runs_the_server_can_check_and_repair(client, people, run):
     assert CollectionType.objects.filter(slug="stamps").exists()
 
 
-def test_types_that_came_with_an_update_are_offered(client, shelf, people):
-    """Robin collects books only, and never said anything about the rest but stamps."""
+def test_types_that_came_with_an_update_are_offered(client, people):
+    """An administrator turned some off, and a newer version brings another."""
+    CollectionType.objects.filter(slug="stamps").update(offered=False)
+    CollectionType.objects.filter(slug__in=["lego", "books"]).delete()
+    builtin_types.save("default")
     client.force_login(people["robin"])
-    stamps = CollectionType.objects.get(slug="stamps")
-    PersonalType.objects.create(user=people["robin"], type=stamps, on=False)
     page = client.get(reverse("collection_new")).text
-    assert "More you can collect" in page and "?type=lego" in page
-    assert "?type=stamps" not in page and "?type=books" not in page
+    assert "LEGO sets" in page and "Stamps" not in page
 
 
 def test_each_app_names_its_newest_migration():

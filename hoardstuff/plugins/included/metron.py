@@ -39,7 +39,7 @@ from hoardstuff.plugins import (
 )  # fmt: skip
 
 API = "https://metron.cloud/api"
-TOKENS = "https://metron.cloud/accounts/tokens/"
+TOKENS = "https://raetha.github.io/hoardstuff/guide/keys.html#metron"
 MOST_CLOSER = 3  # with one barcode, that are looked at closer
 WRITERS = {"writer", "script", "story", "plot"}
 ARTISTS = {"artist", "penciller", "illustrator", "breakdowns"}
@@ -207,6 +207,11 @@ class MetronCollection(Plugin):
         "An API token, which you make on your account page at Metron. It has no other way to sign in yet."
     )
     key_link = TOKENS
+    reads = gettext_lazy("The comics in your collection, the days you read them, and your ratings and their grade.")
+    changes = gettext_lazy(
+        "Adds the comics you have here to your collection, with the days you read them and your rating. Takes nothing "
+        "away."
+    )
     sends = "both"
     whole_stars = True
     says_all = False

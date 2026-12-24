@@ -6,13 +6,25 @@ A collection holds one kind of thing: books, films, music, comics, board games, 
 
 Choose **New collection** at the bottom of your home page. Pick what's in it, give it a name and a wall colour, and choose who it's for if you are in a [group](sharing.md). Then start [adding things](adding.md).
 
-A collection keeps the type it started with. If what you collect isn't in the list, [turn on another type](types.md) or make one.
+A collection keeps the type it started with. If what you collect isn't in the list, [make a type of your own](types.md#your-own-types).
+
+## Arrange your home page
+
+Choose **Arrange this page** at the bottom of your home page. Drag a row by its dots, or use the arrows, and untick what you don't want there. Then choose **Save**. Only you see it that way, also when you share the collections. Links at the bottom of your home page still open the collections you left out.
+
+Besides your shelves, there are three parts you can move or leave out. Each only shows when there is something in it.
+
+- **In progress** has what you are reading, watching or playing, and how far you are. Say so on a thing's own page. Nobody else sees it.
+- **Added lately** has what came in the last 30 days on the shelves you show, also what others added.
+- **On loan** has what you [lent](lending.md) and what you have from others, with what is due first in front.
+
+A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the shelves by name, then what is on loan.
 
 ## Look at it
 
 Every collection can be seen in these views, and HoardStuff remembers the one you used last:
 
-- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline.
+- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one.
 - **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series).
@@ -48,9 +60,50 @@ Inside a collection you can search just that one, narrow it by format, by place 
 
 Open it and choose **Edit**. Besides its details, you can keep [where it is](places.md), its condition, how many copies you have, when and where you got it, what you paid, whether it's signed and by whom, and notes.
 
+## Change several at once
+
+Choose **Change several** at the top of a collection, a list or a [search](finding.md). It starts with what you were looking at, so narrow that down first if you like.
+
+1. **Tick the things.** With Shift held down, a click ticks everything since the last one. **Change all** takes everything that was found, up to 2,000 things.
+2. **Fill in what should be the same for all of them**: where they are, their condition, what you paid, whose they are, a format, an author, or a field of your own. What you leave empty stays as it is on each thing. Under a field you see what the things have now, and **Empty it** clears it.
+3. Choose **Change**.
+
+- For something with several values, such as subjects or genres, choose whether to add yours, take it out, or have only that. Notes get your text added at the end, unless you choose otherwise.
+- When the things are of different types, you see only the fields that all of them have.
+- On the same page you can put them in one of your [lists](lists.md) or take them out, say that you read or watched them, move them to another collection of the same type, or [remove](removing.md) them.
+- You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
+- What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
+
+Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
+
+## Its page at Amazon
+
+A thing's page links to its product page at Amazon, under **Details**. HoardStuff knows which one that is:
+
+- **for printed books**, from an ISBN that starts with 978. Amazon uses the same number.
+- **for other things**, when the source has Amazon's number: MusicBrainz for many albums, Open Library for some books, UPCitemdb for many films and games whose barcode you scan, and your Kindle list.
+
+Otherwise the link searches at Amazon. When the number came from a source, you get both, because a product can have another number in your country, or not be sold there.
+
+To choose the page yourself, open the product at Amazon, copy the whole address, and paste it under **Edit → Amazon page**. Short links such as `amzn.to` don't work there. That page is then used as it is, also when it's in another country.
+
+HoardStuff never asks Amazon anything, so it can't check that the page exists. The links earn nobody a commission. Whoever runs the server chooses the country, or leaves Amazon out, in [Server settings](settings.md). Public pages of a collection don't have the link.
+
 ## Add pictures
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
+
+## Show the real spine
+
+**Its spine on the shelf**, under a thing's pictures, puts a photo of the spine in place of the drawn one. For a board game, take the side of the box that you see on the shelf.
+
+1. Take a photo straight from the front, or pick a picture the thing already has, such as a scan of the whole wrapper.
+2. Draw a box around the spine, or move its four edges. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
+3. Choose **Put it on the shelf**.
+
+It gets the width it has in the picture, and the height of the drawn ones of its kind. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
+
+**Music:** some spines come by themselves from the Cover Art Archive, a few minutes after you add an album. Of the other sources, none has spines that HoardStuff may use, so for books, films and games they are your own photos. **Go back to a drawn one** takes any of them away.
 
 ## Keep the receipt, the rules and other files
 

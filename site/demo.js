@@ -103,6 +103,16 @@
         : query ? `${found.length} for “${query}”` : `${found.length} thing${found.length === 1 ? "" : "s"}`;
       $(".grid").innerHTML = found.map(({ card }) => card).join("");
       $(".pages")?.remove();
+      const pick = $("[data-pick]");
+      if (pick) {
+        pick.removeAttribute("data-off");
+        pick.hidden = !found.length;
+        pick.addEventListener("click", (event) => {
+          event.preventDefault();
+          const things = $(".grid").children;
+          location.href = things[Math.floor(Math.random() * things.length)].href;
+        });
+      }
 
       const chips = query ? [[`“${query}”`, link([["q", query]])]] : [];
       for (const facet of facets) {

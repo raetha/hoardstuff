@@ -19,51 +19,97 @@ from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
 
-from .models import Link, OutsideId, Synced
-from .syncing import keep_tokens
+from .models import Link, OutsideId, Synced, Way
+from .syncing import keep_tokens, learn_folders
 
 log = logging.getLogger(__name__)
 WAITING = "linking"  # in the session
 
 
+def ways(plugin: Plugin) -> list[tuple[str, str]]:
+    """The kinds of sync that a service has, each with what it means."""
+    found = [
+        (Way.ONCE, _("Once: bring in what is there now, and then leave it")),
+        (Way.IN, _("Every hour, from there to here: nothing is changed there")),
+    ]
+    if plugin.pushes and plugin.sends == "owned":
+        found.append((Way.BOTH, _("Every hour, both ways: what you have here is also put in your collection there")))
+    elif plugin.pushes:
+        found.append((Way.BOTH, _("Every hour, both ways: what you change here is also changed there")))
+    return found
+
+
 class SyncedForm(forms.ModelForm):
+    way = forms.ChoiceField(label=gettext_lazy("How to sync"), widget=forms.RadioSelect)
+    field_order = ["way", "folder", "add"]
+
     class Meta:
         model = Synced
-        fields = ["add", "send"]
-        labels = {"add": gettext_lazy("What to add from there"), "send": gettext_lazy("Also change things there")}
+        fields = ["folder", "add"]
+        labels = {
+            "folder": gettext_lazy("Folder there"),
+            "add": gettext_lazy("What to add from there"),
+        }
         help_texts = {
-            "send": gettext_lazy("What you say here about a thing, such as how far you are, then shows there too.")
+            "folder": gettext_lazy(
+                "With a folder for each collection, what you add here goes in that folder too. "
+                "Moving something later on one side doesn't move it on the other."
+            ),
         }
 
     def __init__(self, *args, plugin: Plugin, **kwargs):
         super().__init__(*args, **kwargs)
-        if not plugin.pushes:
-            del self.fields["send"]
-        elif plugin.sends in ("owned", "both"):
-            self.fields["send"].label = _("Put what I have in my collection there")
-            self.fields["send"].help_text = _("Only your own things, and those that belong to everyone you share with.")
-            if plugin.sends == "both":
-                self.fields["send"].help_text += " " + _("When you finished them and your rating go along.")
+        self.fields["way"].choices = ways(plugin)
+        self.initial["way"] = self.instance.way if self.instance.pk and plugin.pushes else Way.IN
+        if self.instance.once:
+            self.initial["way"] = Way.ONCE
+        if plugin.pushes and plugin.sends in ("owned", "both"):
+            self.fields["way"].help_text = _(
+                "Only your own things, and those that belong to everyone you share with, are put there."
+            )
         if plugin.sends == "owned":
             # It also tracks what people never had, so all of its lists would make a collection look too big.
             self.fields["add"].choices = [one for one in Synced.Add.choices if one[0] != Synced.Add.LISTS]
+        if plugin.can("folders"):
+            self._offer_folders()
+            self.fields["add"].choices = [
+                (Synced.Add.OWNED, _("What is there and not here")), (Synced.Add.NONE, Synced.Add.NONE.label)
+            ]  # fmt: skip
+        else:
+            del self.fields["folder"]
         if not plugin.knows_owned:
             del self.fields["add"]
         elif other := _adding(self.instance):
-            self.fields["add"].help_text = _("Now added to %(collection)s. Only one collection gets what is new.") % {
-                "collection": other.collection
-            }
+            said = _("Now added to %(collection)s. Only one collection gets what is new.")
+            if "folder" in self.fields:
+                said = _("Now added to %(collection)s. Only one collection gets what is new in a folder.")
+            self.fields["add"].help_text = said % {"collection": other.collection}
+
+    def _offer_folders(self) -> None:
+        known = dict(self.instance.link.connection.state.get("folders") or {})
+        if self.instance.folder:
+            known.setdefault(self.instance.folder, _("A folder that is gone"))
+        choices = [("", _("Every folder")), *sorted(known.items(), key=lambda one: one[1].lower())]
+        self.fields["folder"] = forms.ChoiceField(
+            label=self.fields["folder"].label, help_text=self.fields["folder"].help_text, choices=choices,
+            required=False,
+        )  # fmt: skip
 
     def save(self, commit=True):
+        way = self.cleaned_data["way"]
+        self.instance.once, self.instance.send = way == Way.ONCE, way == Way.BOTH
+        self.instance.done_at = None
         synced = super().save(commit)
         if synced.add != Synced.Add.NONE:
-            synced.link.synced.exclude(pk=synced.pk).update(add=Synced.Add.NONE)
+            synced.link.synced.exclude(pk=synced.pk).filter(folder=synced.folder).update(add=Synced.Add.NONE)
         return synced
 
 
 def _adding(synced: Synced) -> Synced | None:
-    """The other collection that gets what is new at the service."""
-    others = synced.link.synced.exclude(pk=synced.pk).exclude(add=Synced.Add.NONE)
+    """The other collection that gets what is new at the service, or in that folder there."""
+    others = (
+        synced.link.synced.exclude(pk=synced.pk).exclude(add=Synced.Add.NONE).filter(folder=synced.folder, done_at=None)
+    )
     return others.select_related("collection").first()
 
 
@@ -76,9 +122,9 @@ def _pulling(kind: str = "") -> list[Plugin]:
 def signs(user, shelves) -> None:
     """Puts on each collection what this person syncs it with, and whether they could."""
     found = {}
-    for synced in Synced.objects.filter(link__connection__user=user, collection__in=shelves).select_related(
-        "link__connection"
-    ):
+    for synced in Synced.objects.filter(
+        link__connection__user=user, collection__in=shelves, done_at=None
+    ).select_related("link__connection"):
         if plugin := loaded().plugins.get(synced.link.connection.service):
             found.setdefault(synced.collection_id, []).append({"plugin": plugin, "stopped": synced.link.stopped})
     for shelf in shelves:
@@ -119,7 +165,7 @@ def linked(request):
     rows = []
     for plugin in _pulling():
         link = _link(request.user, plugin)
-        syncing = set(link.synced.values_list("collection_id", flat=True)) if link else set()
+        syncing = set(link.active.values_list("collection_id", flat=True)) if link else set()
         shelves = _fitting(request.user, plugin)
         rows.append({
             "plugin": plugin, "link": link,
@@ -137,7 +183,7 @@ def sync(request, pk):
         link = _link(request.user, plugin)
         synced = link and link.synced.filter(collection=shelf).first()
         form = link and SyncedForm(instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
-        rows.append({"plugin": plugin, "link": link, "synced": synced, "form": form})
+        rows.append({"plugin": plugin, "link": link, "synced": synced, "form": form, "ways": ways(plugin)})
     return render(request, "sync.html", {"shelf": shelf, "rows": rows, "waiting": request.session.get(WAITING)})
 
 
@@ -166,6 +212,12 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
     )
     if tokens:
         keep_tokens(held, tokens)
+    if not problem:
+        try:
+            learn_folders(held, plugin, account)
+            held.save(update_fields=["state"])
+        except Exception as exc:  # the first sync asks again
+            log.warning("%s doesn't say which folders there are (%s)", plugin.name, type(exc).__name__)
     link, _made = Link.objects.get_or_create(connection=held)
     link.name, link.problem = name[:120], problem[:300]
     log.info("%r linked %s", request.user.get_username(), plugin.name)
@@ -174,11 +226,8 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
         link.save()
         messages.error(request, problem)
         return
-    asks = shelf and not link.synced.filter(collection=shelf).exists()
-    if asks and not SyncedForm(instance=_new(link, shelf, plugin), plugin=plugin).fields:
-        _new(link, shelf, plugin).save()
-        asks = False
-    link.next_at = timezone.now() if link.synced.exists() else None
+    asks = shelf and not link.active.filter(collection=shelf).exists()
+    link.next_at = timezone.now() if link.active.exists() else None
     link.save()
     if asks:
         messages.success(
@@ -225,7 +274,9 @@ def link_finish(request):
     shelf = next((shelf for shelf in _fitting(request.user, plugin) if shelf.pk == waiting["shelf"]), None)
     pending = Pending(**{key: value for key, value in waiting.items() if key not in ("service", "name", "shelf")})
     try:
-        tokens = finish(plugin.name, plugin.signin, pending)
+        if not plugin.signin:  # its key was taken out of the settings in the meantime
+            raise SignInNeeded(_("That took too long. Start again for a new code."))
+        tokens = finish(plugin.name, plugin.signin, pending, request.POST.get("code", "").strip()[:200])
         if tokens is None:
             messages.error(
                 request, _("%(name)s hasn't heard from you yet. Enter the code there first.") % {"name": plugin.name}
@@ -254,7 +305,7 @@ def sync_change(request, pk, service):
             synced.delete()
             # Syncing it again starts afresh.
             _forget(request.user, plugin, item__collection=shelf)
-            if not link.synced.exists():
+            if not link.active.exists():
                 link.next_at = None
                 link.save(update_fields=["next_at"])
         messages.success(
@@ -263,19 +314,20 @@ def sync_change(request, pk, service):
             % {"shelf": shelf, "name": plugin.name},
         )
         return _back(pk)
-    if "now" not in request.POST or not synced:
+    if "now" not in request.POST or not synced or synced.done_at:
         form = SyncedForm(request.POST, instance=synced or _new(link, shelf, plugin), plugin=plugin, prefix=plugin.key)
         if not form.is_valid():
             messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
             return _back(pk)
-        form.save()
+        synced = form.save()
     if link.stopped:
         messages.success(request, _("Saved. Link %(name)s again to go on.") % {"name": plugin.name})
         return _back(pk)
     _start(link)
-    messages.success(
-        request, _("%(shelf)s is synced within a minute or two, and every hour from then on.") % {"shelf": shelf}
-    )
+    said = _("%(shelf)s is synced within a minute or two, and every hour from then on.")
+    if synced.once:
+        said = _("What is there comes to %(shelf)s within a minute or two. After that, nothing syncs.")
+    messages.success(request, said % {"shelf": shelf})
     return _back(pk)
 
 

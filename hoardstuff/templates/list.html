@@ -8,7 +8,7 @@
     {% if adds %}<p>{% blocktranslate trimmed with owner=list.owner %}You can add things, and take out what you added. {{ owner }} decides who else sees the list.{% endblocktranslate %}</p>{% endif %}
     {% if list.note %}<p>{{ list.note|linebreaksbr }}</p>{% endif %}
   </div>
-  {% if mine %}<div class="row"><a class="btn" href="{% url 'list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
+  {% if mine %}<div class="row">{% if total %}<a class="btn" href="{% url 'pick' %}?list={{ list.pk }}">{% translate "Pick one for me" %}</a><a class="btn" href="{% url 'several' %}?list={{ list.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">{% translate "Change several" %}</a>{% endif %}<a class="btn" href="{% url 'list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
 </div>
 {% if total %}
 <div class="wall tools" style="{{ wall_style }}">

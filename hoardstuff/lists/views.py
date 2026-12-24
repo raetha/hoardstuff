@@ -182,7 +182,7 @@ def _thing(showing: Showing, item: int) -> Item:
 def _thing_page(request, showing: Showing, thing: Item):
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(showing.list.wall),
-        "source_name": lookup.source_name(thing.source), "facts": thing.details,
+        "source_name": lookup.source_name(thing.source), "credit": lookup.credit(thing.source), "facts": thing.details,
     }  # fmt: skip
     if showing.viewer:
         showing.tell_adders(thing)
@@ -300,10 +300,10 @@ def of_item(user, item: Item) -> dict:
     }
 
 
-def _removable(user, item: Item):
-    """The entries of a thing that this person can take out: what is in their lists, and what they added to
+def _removable(user, *items: Item):
+    """The entries of these things that this person can take out: what is in their lists, and what they added to
     others' lists that they can still open."""
-    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item=item)
+    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item__in=items)
 
 
 def _seen_by(found: NamedList, user=None) -> str:

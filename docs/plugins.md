@@ -32,6 +32,7 @@ class Shelfie(Plugin):
         "books",
     )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
     file_help = "In Shelfie: Settings, then Export."
+    file_link = "https://shelfie.example/settings/export"  # if everyone gets it from the same page
 
     def recognises(self, file):
         # Pick headings that no other service has together.
@@ -56,7 +57,8 @@ def record_of(row, line):
 
 - `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
 - `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
-- Set `kind` when one file has things for several kinds of collections, such as `"comics"` and `"books"`. Lists of another kind than the collection start unticked.
+- Set `kind` when one file has things for several kinds of collections, such as `"comics"` and `"books"`. Things of another kind than the collection start unticked.
+- Set `owned` when the service says whether someone has a thing. Leave it at `None` when it only knows what they read or watched: people then tick what they own themselves.
 - For box sets, `key` is a thing's number in the file, and `box` the `key` of the box it is in. The order doesn't matter.
 - `file.table` has the rows of a CSV or tab-separated file. For XML, `file.root` is the name of the outermost element and `file.elements("Item")` gives each `Item` right below it. For a zip file, `file.names` lists what is in it and `file.inside(name)` unpacks one.
 - Raise `BadFile` with a message for the person when a file can't be used.
@@ -95,12 +97,17 @@ class Shelfie(Plugin):
 
 - **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Never ask for the password they use there. For a service from before the standard, `DeviceSignIn` also takes `json=True`, `headers` and `code_name`, which is what it calls the device code when someone asks for the tokens: see [`trakt.py`](../hoardstuff/plugins/included/trakt.py).
 
+- **OAuth 1.0a:** for a service that has only that, give `signin` a `SecretSignIn`. It needs a secret, which each server's owner enters for themselves, so make `signin` a property that reads it with `server_login` and gives `None` without one: see [`discogs.py`](../hoardstuff/plugins/included/discogs.py). `signed` makes the header for each request.
+- **Folders:** when people sort their things into collections at the service, fill in `folders`, which gives `{number: name}`, and set `folder` on each record. People can then sync each folder with a collection of its own, and `push` gets the number in `record.folder`, or nothing for a collection that syncs with everything.
+- `details_from` names the plugin that looks things up by the same numbers. What comes from an account is then filled in from exactly that thing.
 - `check` says whose account it is, and `pull` gives everything on that person's lists. Leave out `push` when the service can't be written to.
+- A series is one record with `show=True`. Put the seasons someone owns in `data["seasons"]`, as `["1", "2"]`, and something in `version` that differs once they watched more. `watched` then says how many episodes each season has and how many they saw. It is only called for series they have here. HoardStuff works out what that means for each set of discs, and `push` gets a set, also with `show=True`.
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
 - Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `sends = "both"` when it keeps a collection and also what someone made of the things in it; `whole_stars = True` when it rounds ratings, so that four and a half here isn't replaced by its four; `says_all = False` when something can be missing there because it has no room for it, such as being halfway, and not because someone took it out; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
 - `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
-- `icon` is what a collection that syncs shows: the `d` of one SVG path in a 24 by 24 box, drawn in the colour of the text. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use.
+- `icon` shows beside your service's name, and on a collection that syncs with it: the `d` of one SVG path in a 24 by 24 box, drawn in black on white, or a tuple of several, each with its colour: `(("M0 0h24v24z", "#ba478f"), …)`. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use. Check that the service allows it, as [ours](integrations.md#icons) were.
+- `reads` and `changes` tell people what HoardStuff reads in their account and what it changes there, before they link it. Mark both for translation if you can. People then choose to bring things in once, every hour, or both ways. The last is only offered with `push`, which is never called for the other two.
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
 - `ask` sends a POST when it gets `json`, and anything else with `method="PATCH"`.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.
@@ -153,17 +160,21 @@ Every method is optional: fill in what the service can do.
 
 - `search` gets the `Words` someone typed: `text` for anything, or `title`, `maker`, `publisher` and `year`. Give `PAGE` results at a time, best first.
 - `by_identifier` gets a barcode or ISBN without spaces or dashes. Set `exact=True`, so that a single result can be added without asking.
+- `amazon` in a `Candidate` or `Record` is Amazon's number (ASIN) for this very edition, if the service has it. Leave it out when it is only about the work.
 - `in_shops` is for a service that only knows what shops call a thing. HoardStuff then looks for that name.
 - `by_id` gives the same thing again, and keeps its details up to date.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
 - `whole_series` gets the name of a series, a few `things` that someone has of it as `Candidate`s, and the kind. Give a `WholeSeries` with a `Member` for everything in it, or `None`. Find the series through those things where you can, since a name can stand for several. Fill in `number` if the series has them, `date` as a year or a whole date, and `announced=True` for what isn't out and has no date. HoardStuff puts them in order and drops a list that has none of the things in it. `series_kinds` names the kinds you can do this for, if they aren't the same as `kinds`.
 - **Comics:** `comics_in(text)` gives what "Batman (2016) #50" can mean, as a name, a number and the year the series began, likeliest first. Name a series with `series_name(name, began)` and an issue with `comic_title`, so that the same comic is called the same whichever source it comes from. A comic's barcode has 14 or 17 digits with the small one beside it.
+- `spine` gets the `source_id` of something that was added, and says where a picture of its spine or the side of its box is: `Spine(url)`. When the spine is only the right edge of a larger picture, `edge` is how much of the width that is, in percent, and `whole` the width of that picture over its height. Asked by itself, some minutes later.
 - `seasons` is for series on disc. Give the candidate `show=True`, and `seasons` returns the ones that came out, each with its year. Once someone picked a single one, its number stands after an `@` in the `source_id` that `enrich` and `by_id` get, as in `1438@2`.
 - **Order:** plugins for the same kind are asked from the lowest `rank` to the highest, until one answers. The best source for each kind that comes with HoardStuff has 10, a second one 20, and Wikidata 90. Yours has 50 unless you say otherwise.
 - **Sources of one card game** set `only = "Disney Lorcana"`, the name of the game. All of those are asked at once, and their results are mixed. Give the game as `maker`, the set as `series` and the number as `series_number`. `card_words(words)` tells a name from a number.
+- `offered = True` shows a button to search your service too when another one answered. It is for a source that knows other things, not the same ones.
+- `credit` is what stands beside your service's results when its terms want certain words, and links to `source_url`. `fetch` takes `keep`, in seconds, when a service doesn't let you keep answers for a day.
 - `words.number` is a set's or a card's number.
-- **Keys:** with `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
+- **Keys:** `LookupKey` takes what the key gets people, and the address of a page that says how to get one. With `lookup_key`, a person or a family can enter one under Your lookup keys. One for the whole server goes in `HOARDSTUFF_PLUGIN_SHELFIE_KEY`: your plugin's key in capitals, with `_` for each dash. `has_id=True` asks for a client id too, which is `HOARDSTUFF_PLUGIN_SHELFIE_ID`. Without a key the plugin isn't asked, unless `needed=False`. A plugin can't have both a `lookup_key` and someone's account, so make two.
 - `fetch` keeps answers for a day and leaves `pace` seconds between requests. It gives nothing for a page that isn't there, and raises `SourceError` when the service can't answer. Raise that yourself for what only you can tell.
 
 [`musicbrainz.py`](../hoardstuff/plugins/included/musicbrainz.py) is a full example.

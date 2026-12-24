@@ -374,16 +374,18 @@ def test_a_typed_price_stays(client, people, xmas, dune, web):
 
 def test_searches_at_shops(dune, people, xmas, books):
     def urls(wish, site="www.amazon.com"):
-        return {shop.name: shop.url for shop in stores.shops_for(wish, site)}
+        return {shop.name: shop.url for shop in stores.of_wish(wish, site)[1]}
 
-    assert urls(dune)["Amazon"] == "https://www.amazon.com/s?k=9780441013593"
+    assert "Amazon" not in urls(dune)  # its page is known
+    dune.identifier = "9798640841732"
+    assert urls(dune)["Amazon"] == "https://www.amazon.com/s?k=9798640841732"
     assert "uk.bookshop.org" in urls(dune, "amazon.co.uk")["Bookshop.org"]
     assert "ebay.co.uk" in urls(dune, "amazon.co.uk")["eBay"] and "Bookshop.org" not in urls(dune, "amazon.de")
     assert "Amazon" not in urls(dune, "none") and "Amazon" not in urls(dune, "amazon.com.evil.example")
-    game = Wish(title="Portal & 2", type=CollectionType.objects.get(slug="video-games"))
+    game = Wish.objects.create(list=xmas, title="Portal & 2", type=CollectionType.objects.get(slug="video-games"))
     game.found = {"data": {"platform": "Windows"}}
     assert urls(game)["Steam"].endswith("term=Portal+%26+2+Windows")
-    assert set(urls(Wish(title="Socks"))) == {"Amazon", "eBay"}
+    assert set(urls(Wish.objects.create(list=xmas, title="Socks"))) == {"Amazon", "eBay"}
 
 
 def test_a_long_list_takes_no_more_queries(client, people, xmas, dune, shared, django_assert_max_num_queries):

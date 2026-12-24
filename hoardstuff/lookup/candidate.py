@@ -22,6 +22,7 @@ class Candidate:
     maker: str = ""
     year: int | None = None
     identifier: str = ""
+    amazon: str = ""  # its number at Amazon, for this very edition
     data: dict = field(default_factory=dict)
     series: str = ""
     series_number: str = ""
@@ -58,6 +59,12 @@ class Candidate:
         from . import source_name
 
         return source_name(self.source)
+
+    @property
+    def credit(self) -> str:
+        from . import credit
+
+        return credit(self.source)
 
     @property
     def has_editions(self) -> bool:

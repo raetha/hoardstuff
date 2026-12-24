@@ -15,7 +15,7 @@ The thing stays in its collection and keeps its [place](places.md), which its pa
 **Loans**, at the top of every page, is one list of everything that is out: what, who has it, since when and when it should be back. What is late or due first is on top, and each heading sorts the list. Below it is what you have from others.
 
 - **Earlier loans** keeps what came back. To undo **It's back**, open the loan there with **Change** and empty **Came back on**.
-- Your first page tells you when something should be back. HoardStuff sends no email.
+- Your first page tells you when something should be back.
 - In a [search](finding.md), **Lending** narrows to what is lent out, or what should be back. Covers and lists mark it too.
 
 ## Ask to borrow
@@ -25,6 +25,17 @@ When someone shares a collection with you, open a thing in it and choose **Ask t
 Saying yes notes the loan as starting that day. If the thing is out already, the request waits. A thing that belongs to everyone in a collection can be lent by anyone who adds to that collection, so they don't need to ask.
 
 People who only see a thing in a [shared list](lists.md) or through a public link can't ask for it.
+
+## Get an email about it
+
+If your server can [send email](settings.md#email) and your [address is confirmed](signing-in.md#your-email-address), you also hear by email when:
+
+- someone asks to borrow something of yours, or something that belongs to all of you
+- someone answers when you asked, or notes that you have something of theirs
+- something you borrowed should go back within two days, and once more when it is late
+- something you lent out is late
+
+Reminders come in the morning, after eight on the server's clock, with everything there is to say in one email. Each loan gets them once, and again if you change its **Back by**. Choose which of these you get under **Your account → Emails you get**. Someone without an account gets none.
 
 ## Who sees a loan
 

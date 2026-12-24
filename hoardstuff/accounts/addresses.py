@@ -80,6 +80,12 @@ def confirm(user, address: str) -> bool:
     return True
 
 
+def offer(user, address: str) -> None:
+    """Uses an address that another service says is theirs, for someone who has none here yet."""
+    if not user.email and user.new_email in ("", User.objects.normalize_email(address)):
+        confirm(user, address)
+
+
 def used(user, token: str) -> str:
     """The address that opening an invitation proves, or nothing. Call it before the password changes."""
     return user.new_email if user.invited and not user.email and INVITE.check_token(user, token) else ""

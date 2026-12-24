@@ -1,0 +1,4 @@
+{% with plugin=source.plugin wants=source.plugin.lookup_key %}<h3 class="with-mark" id="{{ plugin.key }}">{% service_mark plugin %}{{ plugin.name }}</h3>
+    <p class="soft">{{ source.gives }}{% if source.covers %} · {{ source.covers }}{% endif %} · {% if not wants %}{% translate "No key needed" %}{% elif not wants.needed %}{% translate "Works without a key" %}{% else %}{% translate "Needs a key" %}{% endif %}</p>
+    {% if not row.rows %}<p>{% if wants %}{{ wants.help }}{% else %}{{ plugin.about }}{% endif %}</p>{% endif %}
+    {% if wants %}<p><a href="{{ wants.link }}" rel="noreferrer">{% if wants.has_id %}{% blocktranslate trimmed with name=plugin.name %}How to get a client ID and secret for {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with name=plugin.name %}How to get a key for {{ name }}{% endblocktranslate %}{% endif %}</a></p>{% endif %}{% endwith %}

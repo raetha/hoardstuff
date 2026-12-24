@@ -7,14 +7,13 @@ class Group(models.Model):
     """People to share with in one go. Being in a group shares nothing by itself."""
 
     class Kind(models.TextChoices):
-        # A family decides together what it collects, and its managers can change
-        # everything in the collections it adds to. Friends each look after their own things.
+        # A family's managers can change everything in the collections it adds to. Friends each look after
+        # their own things.
         FAMILY = "family", _("A family or household")
         FRIENDS = "friends", _("Friends, a club or anyone else")
 
     name = models.CharField(max_length=60)
     kind = models.CharField("who they are", max_length=8, choices=Kind, default=Kind.FAMILY)
-    types = models.ManyToManyField("inventory.CollectionType", related_name="+", blank=True)  # what a family collects
 
     class Meta:
         ordering = ["name", "pk"]

@@ -2,12 +2,13 @@
 
 import re
 from collections import defaultdict
+from contextlib import suppress
 from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.db.models import Q
 
-from hoardstuff.inventory import boxes, covers, details, places, removing, seasons
+from hoardstuff.inventory import boxes, covers, details, places, removing, seasons, spines
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -32,7 +33,15 @@ def ids_of(item: Item) -> dict[str, str]:
     kind, _, number = item.source_id.partition("/")
     if item.source == "metron" and item.source_id:
         return {"metron": item.source_id.partition("@")[0]}  # whichever cover it has
+    if item.source == "discogs" and item.source_id:
+        return {"discogs": item.source_id}
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
+
+
+def show_of(item: Item) -> str:
+    """The number TMDB knows its series by. Films there have numbers of their own, which can be the same."""
+    kind, _, number = item.source_id.partition("/")
+    return number.partition("@")[0] if item.source == "tmdb" and kind == "tv" else ""
 
 
 LET_GO = ~Q(gone="") & Q(binned_at=None)
@@ -72,9 +81,9 @@ class Known:
         """Whether it may be the copy that a list of theirs is about."""
         return self.whose is None or item.belongs_to in (self.whose, None)
 
-    def take(self, source: str, record: Record, *, anyones: bool = False) -> Item | None:
+    def take(self, source: str, record: Record, *, anyones: bool = False, within: int = 0) -> Item | None:
         """The thing a record is about, their own copy before someone else's. *anyones* also takes someone else's
-        for a record that says they have it."""
+        for a record that says they have it. *within* is the number of the only collection to look in."""
         ways = [
             self._by_id[source, record.source_id[:LONGEST_ID]] if record.source_id else (),
             [item for number in record.ids.items() for item in self._by_id[number]],
@@ -82,10 +91,14 @@ class Known:
             [item for item in self._by_title[simple(record.title)] if self._alike(item, record)],
         ]
         found = [item for way in ways for item in sorted(way, key=lambda item: not self.theirs(item))]
+        if record.show:  # a series has one number, however many sets of it there are
+            found = [item for item in found if seasons.read(item.data) == seasons.read(record.data) != []]
         # A tracker that only says what someone read may well mean a book they borrowed.
         has = record.owned or record.owned is None and record.status is None
         if has and not anyones:
             found = [item for item in found if self.theirs(item)]
+        if within:
+            found = [item for item in found if item.collection_id == within]
         item = next((item for item in found if item.pk not in self._taken), None)
         if item:
             self._taken.add(item.pk)
@@ -103,7 +116,8 @@ class Known:
         """The same title isn't enough: it may be another edition, or another film of that name."""
         if item.identifier and record.identifier:
             return False
-        if item.source == "tmdb" and record.ids.get("tmdb") and ids_of(item) != {"tmdb": record.ids["tmdb"]}:
+        number = show_of(item) if record.show else ids_of(item).get("tmdb")
+        if item.source == "tmdb" and record.ids.get("tmdb") and number != record.ids["tmdb"]:
             return False
         if seasons.read(item.data) != seasons.read(record.data):
             return False
@@ -203,6 +217,11 @@ def _add_cover(item: Item, raw: bytes, *, by) -> None:
     item.save()
 
 
+def _add_spine(item: Item, raw: bytes) -> None:
+    with suppress(covers.BadPicture):
+        spines.keep(item, spines.cut(covers.read(raw)), own=True)
+
+
 def whose_in(shelf, owner):
     """Who a thing with this owner belongs to in a collection, None for everyone."""
     return owner or (None if shelf.joint else shelf.owner)
@@ -238,6 +257,8 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
             made[record.key] = item
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
+        if record.spine and not item.spine and item.can_change(by):
+            _add_spine(item, record.spine)
         if record.source_id:
             number = {"remote_id": record.source_id[:LONGEST_ID]}
             OutsideId.objects.update_or_create(item=item, service=source, user=by, defaults=number)

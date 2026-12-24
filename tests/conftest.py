@@ -45,7 +45,9 @@ def outbox(monkeypatch, db):
 def people(db):
     made = {}
     for name, staff in (("alex", True), ("robin", False), ("sam", False)):
-        made[name] = User.objects.create_user(name, password="a-long-secret", name=name.title(), is_staff=staff)
+        made[name] = User.objects.create_user(
+            name, f"{name}@example.org", "a-long-secret", name=name.title(), is_staff=staff
+        )
     return made
 
 

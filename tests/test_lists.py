@@ -1,6 +1,7 @@
 """Favorites and lists: who sees what in them, and that a list opens nothing its owner couldn't open anyway."""
 
 import json
+import re
 
 import pytest
 from django.core.management import call_command
@@ -27,6 +28,11 @@ def best(people, book):
 
 def _titles(client, found, **query):
     return [item.title for item in client.get(reverse("list", args=[found.pk]), query).context["page"]]
+
+
+def _words(page) -> str:
+    """The page without its form tokens, whose random letters can spell a short name."""
+    return re.sub(r'(name="csrfmiddlewaretoken" value=)"\w+"', r"\1", page.text).replace("&#x27;", "'")
 
 
 # ---- keeping them
@@ -189,7 +195,7 @@ def test_a_list_shows_no_more_than_a_public_link(client, people, best, private_b
         page = client.get(url)
         assert page.status_code == 200 and "The Hobbit" in page.text, url
         assert ("noindex" in page.get("X-Robots-Tag", "")) == public
-        text = page.text.replace("&#x27;", "'")
+        text = _words(page)
         assert f"/items/{private_book.pk}/" not in text and f"/collections/{private_book.collection_id}/" not in text
         assert not [secret for secret in SECRETS if secret in text], url
     assert "Middle-earth" in client.get(best.href_of(private_book)).text
@@ -244,7 +250,7 @@ def test_a_thing_is_gone_once_the_lists_owner_cannot_see_it(client, people, best
     ThingList.objects.update(public_token="token")
     best.memberships.create(user=people["alex"])  # who can see the thing, and still doesn't find it in the list
     share.delete()
-    public = client.get(reverse("public_list", args=["token"])).text
+    public = _words(client.get(reverse("public_list", args=["token"])))
     assert "Dune" not in public and "1 thing" in public
     for name in ("robin", "alex"):
         client.force_login(people[name])
@@ -459,13 +465,13 @@ def test_what_others_add_shows_no_more_than_a_public_link(client, people, best, 
     pages = [f"{best.href}?view={view}" for view in ("shelf", "covers", "list")] + [best.href_of(sams)]
     pages += [reverse("lists")] if viewer else []
     for url in pages:
-        text = client.get(url).text.replace("&#x27;", "'")
+        text = _words(client.get(url))
         assert "Dune" in text and f"/items/{sams.pk}/" not in text, url
         assert not [secret for secret in (*SECRETS, "Sam's books") if secret in text.replace("Robin's books", "")], url
     for query, count in (("dune", 1), ("herbert", 1), ("blackwell", 0), ("drawer", 0)):
         assert client.get(best.href, {"q": query}).context["page"].paginator.count == count
     for url in (f"{best.href}?view=list", best.href_of(sams)):
-        assert ("Sam" in client.get(url).text) == bool(viewer)
+        assert ("Sam" in _words(client.get(url))) == bool(viewer)
     assert client.get(reverse("item", args=[sams.pk])).status_code in (302, 404)
 
 
@@ -542,7 +548,7 @@ def test_what_someone_added_goes_when_they_lose_the_list(client, people, best, f
     assert best not in client.get(sams.href).context["on_lists"]
     client.force_login(people["robin"])
     assert _titles(client, best) == ["The Hobbit"]
-    assert "Dune" not in client.get(reverse("lists")).text
+    assert "Dune" not in _words(client.get(reverse("lists")))
 
 
 def test_a_thing_goes_by_whoever_can_show_it_to_more_people(client, people, best, sams):

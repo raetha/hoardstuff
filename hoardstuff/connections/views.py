@@ -6,7 +6,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import values
 
-from . import FAMILY, PERSON, SERVER, of_server, services
+from . import FAMILY, PERSON, SERVER, of_server, services, sources
 from .models import Connection
 
 
@@ -37,6 +37,24 @@ def _save_login(request, service, whose, given, secret) -> None:
         messages.info(request, _("The boxes were empty, so nothing was changed."))
 
 
+def _boxes(user, holders: dict) -> dict[str, list[dict]]:
+    """For each service, a box for the key of each holder that may have one."""
+    found = {service.key: [] for service in services().values()}
+    for name, holder in holders.items():
+        level = PERSON if holder == user else FAMILY
+        saved = {c.service: c for c in Connection.objects.filter(**{"user" if level == PERSON else "family": holder})}
+        for service in services().values():
+            if level not in service.levels:
+                continue
+            kept = saved.get(service.key)
+            found[service.key].append({
+                "holder": holder, "key": name, "mine": level == PERSON, "service": service, "saved": kept is not None,
+                "tail": kept.secret[-4:] if kept and len(kept.secret) > 12 else "",
+                "id": kept.settings.get("id", "") if kept else "", "otherwise": _otherwise(service, user, holder),
+            })  # fmt: skip
+    return found
+
+
 def keys(request):
     """The keys a person holds, and those of the families they manage. The server's are in Settings."""
     holders = {"me": request.user} | {
@@ -61,17 +79,12 @@ def keys(request):
         else:
             messages.error(request, _("Fill in the %(name)s key first.") % {"name": service.name})
         values.key_changed(service.key, holder if level == PERSON else None)
-        return redirect("keys")
-    blocks = []
-    for name, holder in holders.items():
-        level = PERSON if holder == request.user else FAMILY
-        whose = {"user": holder} if level == PERSON else {"family": holder}
-        saved = list(Connection.objects.filter(**whose))
-        held, ids = {c.service: c.secret for c in saved}, {c.service: c.settings.get("id", "") for c in saved}
-        rows = [
-            {"service": s, "saved": s.key in held, "tail": held[s.key][-4:] if len(held.get(s.key, "")) > 12 else "",
-             "id": ids.get(s.key, ""), "otherwise": _otherwise(s, request.user, holder)}
-            for s in services().values() if level in s.levels
-        ]  # fmt: skip
-        blocks.append({"key": name, "holder": holder, "mine": level == PERSON, "rows": rows})
-    return render(request, "keys.html", {"blocks": blocks})
+        return redirect(f"{request.get_full_path()}#{service.key}")
+    kind, kinds = sources.choices(request.GET.get("type", ""))
+    boxes = _boxes(request.user, holders)
+    parts = [
+        (name, [{"source": source, "boxes": boxes.get(source.plugin.key, [])} for source in found])
+        for name, found in sources.sections(kind)
+    ]
+    families = [holder for holder in holders.values() if holder != request.user]
+    return render(request, "keys.html", {"parts": parts, "kind": kind, "kinds": kinds, "families": families})

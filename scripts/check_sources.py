@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek, IGDB, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB, Discogs, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -20,11 +20,13 @@ django.setup()
 
 from django.core.management import call_command  # noqa: E402
 
-from hoardstuff.inventory import covers  # noqa: E402
+from hoardstuff.inventory import amazon, covers  # noqa: E402
+from hoardstuff.inventory.spines import fetch as fetch_spine  # noqa: E402
 from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
+from hoardstuff.plugins.included.discogs import Discogs  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
 from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
@@ -83,6 +85,8 @@ if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
     QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
     QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+if os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_ID") and os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_SECRET"):
+    QUESTIONS.append((Discogs.search, [Words(title="homogenic", maker="björk")], "homogenic", ["tracks"], False))
 if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
     QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
 
@@ -162,6 +166,27 @@ def check_series() -> int:
     return failed
 
 
+def check_amazon() -> int:
+    """How many sources no longer give Amazon's number for any of the editions of something well known."""
+    failed = 0
+    for source, look in (
+        (MusicBrainz, lambda: MusicBrainz.search(Words(title="nevermind", maker="nirvana", year=1991))),
+        (OpenLibrary, lambda: OpenLibrary.editions(OpenLibrary.search(Words("The Hobbit Tolkien"))[0])[0]),
+        (UpcItemDb, lambda: UpcItemDb.in_shops("029877030712")),
+    ):
+        try:
+            found = look()
+        except SourceError as error:
+            print(f"::warning title={source.name}::Amazon's numbers: {error}")
+            continue
+        known = [(one.title, one.amazon) for one in found if amazon.parse(one.amazon)]
+        print(f"Amazon's numbers from {source.name}: {len(known)} of {len(found)}, such as {known[:3]}")
+        if not known:
+            failed += 1
+            print(f"::error title={source.name}::no numbers of Amazon's")
+    return failed
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
@@ -191,6 +216,20 @@ def main() -> None:
     game = next((c for c in find("videogames", "Breath of the Wild").candidates if c.platforms), None)
     print("Platforms:", game and game.platforms)
     failed += not game or "Nintendo Switch" not in game.platforms
+    # Spines of a few albums. Not every one has a picture of it, but the archive should answer and some should.
+    spines, asked = 0, 0
+    for words in ("Homogenic Björk", "OK Computer Radiohead", "Nevermind Nirvana", "Discovery Daft Punk"):
+        try:
+            for album in MusicBrainz.search(Words(words)):
+                where, picture, asked = MusicBrainz.spine(album.source_id), None, asked + 1
+                if where:
+                    picture = fetch_spine("musicbrainz", album.source_id)
+                    spines += bool(picture)
+                    print(f"Spine of {album.title} ({album.source_id}): {picture and picture.size}, {where}")
+        except SourceError as error:
+            print(f"::warning title=Spines::{words}: {error}")
+    print(f"{spines} spines for {asked} albums")
+    failed += asked > 20 and not spines
     # A card in all three games, and its printings.
     result = find("cards", "dragon")
     print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)
@@ -220,6 +259,7 @@ def main() -> None:
     print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
     failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
     failed += check_series()
+    failed += check_amazon()
     sys.exit(1 if failed else 0)
 
 

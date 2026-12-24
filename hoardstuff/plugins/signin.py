@@ -5,8 +5,10 @@ It suits servers at home: the service never has to reach this one, there is no a
 server, and nobody copies a key or gives us a password."""
 
 import logging
+import secrets
 import time
 from dataclasses import dataclass, field
+from urllib.parse import parse_qsl, quote, urlencode
 
 from django.utils.translation import gettext as _
 
@@ -31,6 +33,32 @@ class DeviceSignIn:
     headers: dict = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class SecretSignIn:
+    """OAuth 1.0a, for a service that never went further. The person says yes there and gets a code to bring back here,
+    so this too works for a server that the service can't reach. It wants a secret of the app, which each server's
+    owner gets for themselves: one of ours would be for all to read.
+
+    What comes of it is a token and its secret with a space between them, which never expire."""
+
+    client_id: str
+    client_secret: str = field(repr=False)
+    start: str
+    approve: str
+    token: str
+
+
+def signed(client_id: str, client_secret: str, token: str = "", token_secret: str = "", **more) -> str:
+    """The Authorization header of OAuth 1.0a. Over https the secrets themselves are the signature."""
+    said = {
+        "oauth_consumer_key": client_id, "oauth_nonce": secrets.token_hex(16),
+        "oauth_signature": f"{quote(client_secret, safe='')}&{quote(token_secret, safe='')}",
+        "oauth_signature_method": "PLAINTEXT", "oauth_timestamp": str(int(time.time())), "oauth_version": "1.0",
+        **({"oauth_token": token} if token else {}), **more,
+    }  # fmt: skip
+    return "OAuth " + ", ".join(f'{name}="{quote(value, safe="")}"' for name, value in said.items())
+
+
 @dataclass
 class Tokens:
     access: str = field(repr=False)
@@ -47,7 +75,7 @@ class Tokens:
 class Pending:
     """A sign-in that waits for the person."""
 
-    code: str  # what they enter
+    code: str  # what they enter there. Empty when they get one there, to enter here
     link: str  # where
     device_code: str = field(repr=False)
     interval: int = 5  # seconds to leave between asking whether they did
@@ -62,12 +90,65 @@ def _reason(answer) -> str:
     """What a service says went wrong, for the log. Never the rest of an answer, which can hold tokens."""
     if not isinstance(answer, dict):
         return "no reason given"
-    return " ".join(str(answer[key]) for key in ("error", "error_description") if answer.get(key))[:200] or (
+    return " ".join(str(answer[key]) for key in ("error", "error_description", "message") if answer.get(key))[:200] or (
         "no reason given"
     )
 
 
-def begin(name: str, signin: DeviceSignIn) -> Pending:
+def _form(answer) -> dict[str, str]:
+    return dict(parse_qsl(answer)) if isinstance(answer, str) else {}
+
+
+def _begin_with_secret(name: str, signin: SecretSignIn) -> Pending:
+    headers = {
+        "Authorization": signed(signin.client_id, signin.client_secret),
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    status, answer = send(name, signin.start, headers=headers, text=True)
+    if status == 200:
+        given = _form(answer)
+        if not given.get("oauth_token") or not given.get("oauth_token_secret"):
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
+        return Pending(
+            code="",
+            link=f"{signin.approve}?{urlencode({'oauth_token': given['oauth_token']})}",
+            device_code=f"{given['oauth_token']} {given['oauth_token_secret']}",
+            expires_at=time.time() + 15 * 60,
+        )
+    log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
+    if status in (400, 401, 403):
+        raise ServiceError(
+            _("%(name)s doesn't know this server. Its owner has to check the key and secret in Server settings.")
+            % {"name": name}
+        )
+    raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
+
+
+def _finish_with_secret(name: str, signin: SecretSignIn, pending: Pending, code: str) -> Tokens:
+    if not code:
+        raise ServiceError(_("Enter the code that %(name)s shows you once you said yes.") % {"name": name})
+    if time.time() > pending.expires_at:
+        raise SignInNeeded(_("That took too long. Start again for a new code."))
+    token, _space, secret = pending.device_code.partition(" ")
+    headers = {
+        "Authorization": signed(signin.client_id, signin.client_secret, token, secret, oauth_verifier=code),
+        "Content-Type": "application/x-www-form-urlencoded",
+    }
+    status, answer = send(name, signin.token, headers=headers, method="POST", text=True)
+    if status == 200:
+        given = _form(answer)
+        if not given.get("oauth_token") or not given.get("oauth_token_secret"):
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
+        return Tokens(f"{given['oauth_token']} {given['oauth_token_secret']}")
+    log.warning("%s didn't finish a sign-in (%s, %s)", name, status, _reason(answer))
+    if status in (400, 401, 403):
+        raise ServiceError(_("%(name)s doesn't take that code. Check it, or start again.") % {"name": name})
+    raise ServiceError(_("%(name)s couldn't finish signing in (%(status)s).") % {"name": name, "status": status})
+
+
+def begin(name: str, signin: DeviceSignIn | SecretSignIn) -> Pending:
+    if isinstance(signin, SecretSignIn):
+        return _begin_with_secret(name, signin)
     form = {"client_id": signin.client_id, **({"scope": signin.scope} if signin.scope else {})}
     status, answer = _post(name, signin, signin.start, form)
     try:
@@ -88,9 +169,11 @@ def begin(name: str, signin: DeviceSignIn) -> Pending:
     raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
 
 
-def finish(name: str, signin: DeviceSignIn, pending: Pending) -> Tokens | None:
+def finish(name: str, signin: DeviceSignIn | SecretSignIn, pending: Pending, code: str = "") -> Tokens | None:
     """The tokens once the person has said yes, or None while they haven't. Raises SignInNeeded when they said
-    no or took too long. Asking too fast makes pending.interval longer."""
+    no or took too long. Asking too fast makes pending.interval longer. *code* is what they got there, if anything."""
+    if isinstance(signin, SecretSignIn):
+        return _finish_with_secret(name, signin, pending, code)
     form = {"grant_type": GRANT, signin.code_name: pending.device_code, "client_id": signin.client_id}
     status, answer = _post(name, signin, signin.token, form)
     if status == 200:

@@ -18,7 +18,7 @@ class LookupKey:
     """The key a service wants from whoever looks things up there. A person, a family or the server can have one."""
 
     help: str  # what it gets them
-    link: str  # where to get one
+    link: str  # the page that says how to get one
     has_id: bool = False  # it comes in two parts: a client id and a secret
     needed: bool = True  # without it, the service isn't asked
     personal: bool = False  # its terms allow only a person's own use, so no family or server can hold one

@@ -157,6 +157,10 @@ class Export:
                 found["source"] |= self._source_says(item)
         if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
             found["pictures"] = pictures
+        if self.pictures and item.spine and default_storage.exists(stored := covers.path(item.spine)):
+            name = f"pictures/{slugify(item.title)[:60] or 'thing'}-{item.pk}-spine.jpg"
+            found["spine"] = {"file": name}
+            self.files[name] = stored
         if papers := [self._paper(item, one) for one in item.attachments.all() if one.shared or not item.withheld]:
             found["files"] = papers
         if can_change:  # it can name something that only they may know of
