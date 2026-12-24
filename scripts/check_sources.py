@@ -20,7 +20,7 @@ django.setup()
 
 from django.core.management import call_command  # noqa: E402
 
-from hoardstuff.inventory import covers  # noqa: E402
+from hoardstuff.inventory import amazon, covers  # noqa: E402
 from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
@@ -101,7 +101,6 @@ def problem(ask, words, title, details, cover) -> str:
     except SourceError as error:
         return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
-    print(f"  Amazon: {first.amazon or 'no number'}")
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
     if missing := [key for key in details if not (first.data.get(key) or getattr(first, key, ""))]:
@@ -163,6 +162,27 @@ def check_series() -> int:
     return failed
 
 
+def check_amazon() -> int:
+    """How many sources no longer give Amazon's number for any of the editions of something well known."""
+    failed = 0
+    for source, look in (
+        (MusicBrainz, lambda: MusicBrainz.search(Words(title="nevermind", maker="nirvana", year=1991))),
+        (OpenLibrary, lambda: OpenLibrary.editions(OpenLibrary.search(Words("The Hobbit Tolkien"))[0])[0]),
+        (UpcItemDb, lambda: UpcItemDb.in_shops("029877030712")),
+    ):
+        try:
+            found = look()
+        except SourceError as error:
+            print(f"::warning title={source.name}::Amazon's numbers: {error}")
+            continue
+        known = [(one.title, one.amazon) for one in found if amazon.parse(one.amazon)]
+        print(f"Amazon's numbers from {source.name}: {len(known)} of {len(found)}, such as {known[:3]}")
+        if not known:
+            failed += 1
+            print(f"::error title={source.name}::no numbers of Amazon's")
+    return failed
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
@@ -221,6 +241,7 @@ def main() -> None:
     print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
     failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
     failed += check_series()
+    failed += check_amazon()
     sys.exit(1 if failed else 0)
 
 
