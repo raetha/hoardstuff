@@ -2,7 +2,7 @@
 {% block title %}{% translate "Search" %} · {% endblock %}
 {% block main %}
 <div class="wrap">
-  <div class="head"><h1>{% if page.paginator.count %}{% if query %}{% blocktranslate trimmed with total=page.paginator.count %}{{ total }} for “{{ query }}”{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=page.paginator.count %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% endif %}{% elif query %}{% blocktranslate trimmed %}No “{{ query }}” yet{% endblocktranslate %}{% else %}{% translate "Nothing here" %}{% endif %}</h1></div>
+  <div class="head"><h1>{% if page.paginator.count %}{% if query %}{% blocktranslate trimmed with total=page.paginator.count %}{{ total }} for “{{ query }}”{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=page.paginator.count %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% endif %}{% elif query %}{% blocktranslate trimmed %}No “{{ query }}” yet{% endblocktranslate %}{% else %}{% translate "Nothing here" %}{% endif %}</h1>{% if page.paginator.count %}<a class="btn" href="{% url 'several' %}{% if asked %}?{{ asked }}{% endif %}">{% translate "Change several" %}</a>{% endif %}</div>
   {% if chips %}<ul class="narrowed" aria-label="{% translate "Narrowed by" %}">{% for text, href in chips %}<li><a href="{{ href }}" title="{% translate "Take this out" %}">{% blocktranslate trimmed %}{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span>{% endblocktranslate %}</a></li>{% endfor %}{% if chips|length > 1 %}<li><a class="clear" href="?">{% translate "Start again" %}</a></li>{% endif %}</ul>{% endif %}
   <div class="sift">
     <details class="sieve" data-sieve>

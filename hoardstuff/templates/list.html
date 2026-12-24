@@ -5,9 +5,10 @@
   <div>
     <h1>{{ list }}</h1>
     <p>{% blocktranslate trimmed count total=total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% if not mine %}{% blocktranslate trimmed with owner=list.owner %}, from {{ owner }}{% endblocktranslate %}{% elif list.shared_with %}{% blocktranslate trimmed with shared_with=list.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}{% if list.public_token and list.owner == user %}{% translate ", has a public link" %}{% endif %}</p>
+    {% if adds %}<p>{% blocktranslate trimmed with owner=list.owner %}You can add things, and take out what you added. {{ owner }} decides who else sees the list.{% endblocktranslate %}</p>{% endif %}
     {% if list.note %}<p>{{ list.note|linebreaksbr }}</p>{% endif %}
   </div>
-  {% if mine %}<div class="row">{% if total %}<a class="btn" href="{% url 'pick' %}?list={{ list.pk }}">{% translate "Pick one for me" %}</a>{% endif %}<a class="btn" href="{% url 'list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
+  {% if mine %}<div class="row">{% if total %}<a class="btn" href="{% url 'pick' %}?list={{ list.pk }}">{% translate "Pick one for me" %}</a><a class="btn" href="{% url 'several' %}?list={{ list.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">{% translate "Change several" %}</a>{% endif %}<a class="btn" href="{% url 'list_settings' list.pk %}">{% translate "Sharing and settings" %}</a></div>{% endif %}
 </div>
 {% if total %}
 <div class="wall tools" style="{{ wall_style }}">
@@ -26,7 +27,7 @@
 </div>
 {% endif %}
 {% if not page.object_list %}
-<div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "Nothing on this list yet" %}</h2>{% if mine %}<p>{% if list.favorites %}{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong>.{% endblocktranslate %}{% else %}{% url 'search' as search_url %}{% blocktranslate trimmed %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{{ search_url }}">search</a> and put everything it finds in here.{% endblocktranslate %}{% endif %}</p>{% endif %}{% endif %}</div>
+<div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "Nothing on this list yet" %}</h2>{% if mine or adds %}<p>{% if list.favorites %}{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong>.{% endblocktranslate %}{% else %}{% url 'search' as search_url %}{% blocktranslate trimmed %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{{ search_url }}">search</a> and put everything it finds in here.{% endblocktranslate %}{% endif %}</p>{% endif %}{% endif %}</div>
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
   <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>

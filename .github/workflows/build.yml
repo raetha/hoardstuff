@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # with what this is merged into
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -74,6 +75,9 @@ jobs:
       - name: Migrations match the models
         run: python manage.py makemigrations --check --dry-run
 
+      - name: Migrations are only added
+        run: python scripts/check_migrations.py HEAD^1
+
       # Also run on pull requests, where nothing uses the answer, so a problem in it shows there.
       - name: Is there a test build to publish?
         id: test_build
@@ -99,6 +103,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # with what this is merged into
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -131,6 +136,11 @@ jobs:
         env:
           HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
         run: pytest -q --cov=hoardstuff --cov-report=term --cov-fail-under=90
+
+      - name: A database from the build before can be brought up to date
+        env:
+          HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
+        run: python scripts/test_upgrade.py HEAD^1
 
   # Builds what `image` publishes, so a change that breaks it can't merge or be published.
   image-checks:
