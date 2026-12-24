@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed with title=item.title %}The spine of {{ title }}{% endblocktranslate %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'item' item.pk %}">{{ item.called }}</a></p>
+  <div class="head"><h1>{% translate "Its spine on the shelf" %}</h1></div>
+  <div class="stand wall" style="{{ wall_style }}"><div class="books">{% include "_spine.html" %}</div></div>
+  <p>{% if item.spine %}{% if item.spine_own %}{% translate "This is from a picture of yours." %}{% else %}{% translate "This is from the source of its details." %}{% endif %}{% else %}{% translate "This one is drawn. A photo of the spine, or of the side of the box, can take its place." %}{% endif %}</p>
+  {% if item.spine %}<form method="post">{% csrf_token %}<button class="btn" name="remove" value="1">{% translate "Go back to a drawn one" %}</button></form>{% endif %}
+  <h2 style="margin-top:32px">{% translate "Take a photo or pick a file" %}</h2>
+  {% if full %}<p>{% blocktranslate trimmed %}A thing can have up to {{ most }} pictures, and this one does. Remove one on its page first, or use one of these.{% endblocktranslate %}</p>
+  {% else %}<form method="post" enctype="multipart/form-data" class="f" data-once>{% csrf_token %}
+    <label for="spine-picture">{% translate "Picture of the spine" %}</label>
+    <input id="spine-picture" type="file" name="picture" accept="image/*" required{% if form.picture.errors %} aria-invalid="true" aria-describedby="spine-wrong"{% endif %}>
+    {% if form.picture.errors %}<p class="err" id="spine-wrong">{{ form.picture.errors.0 }}</p>{% endif %}
+    <small>{% translate "Straight from the front works best. On the next page you cut away what is around it. The photo itself stays with the thing's pictures." %}</small>
+    <div class="row" style="margin-top:14px"><button class="btn go">{% translate "Next" %}</button></div></form>{% endif %}
+  {% if pictures %}<h2 style="margin-top:32px">{% translate "Or use a picture it has" %}</h2>
+  <p>{% translate "Good for a scan of the whole wrapper, or the back of a CD with its edges." %}</p>
+  <ul class="pictures from">{% for p in pictures %}<li><a href="{% url 'spine_cut' item.pk p.pk %}"><img src="{% url 'item_cover' item.pk p.small %}" alt="{{ p.caption|default:_("Picture") }}" loading="lazy"></a>{% if p.caption %}<small>{{ p.caption }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endblock %}

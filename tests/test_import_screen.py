@@ -14,6 +14,7 @@ from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled, Upload, clear_uploads, folder
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Membership
 from hoardstuff.tracking.models import OutsideId, Personal
+from hoardstuff.wishes.models import Wish
 
 from .test_importing import DVD_PROFILER, GOODREADS
 
@@ -51,7 +52,8 @@ def test_a_goodreads_list(robin, shelf, people):
     seen = robin.get(page)
     assert "3 books from Goodreads" in seen.text and not shelf.items.exists()
     ticked = {row["key"]: row["ticked"] for row in seen.context["lists"]}
-    assert ticked == {"read": True, "currently-reading": True, "to-read": False}
+    assert ticked == {"read": True, "currently-reading": False, "to-read": False}
+    assert [row["ticked"] for row in seen.context["rows"]] == [True, False, False]
 
     answer = robin.post(page, {"save": 1, "list": ["read", "currently-reading"], "look_up": "on"}, follow=True)
     assert "2 books added." in answer.text
@@ -65,6 +67,40 @@ def test_a_goodreads_list(robin, shelf, people):
     assert mine.reads == [{"finished": "2024-03-09"}] and mine.review.startswith("Sand.")
     assert dune.outside_ids.get().remote_id == "44767458"
     assert Unfilled.objects.count() == 2 and not Upload.objects.exists() and not list(folder().iterdir())
+
+
+def test_reading_is_not_owning(robin, shelf):
+    """What someone read may be borrowed, so they tick what they have."""
+    page = choose(robin, shelf, WITH_REVIEW.replace(b"Lent to Sam,2,1", b"Lent to Sam,2,0"))
+    seen = robin.get(page)
+    assert "not always what you own" in seen.text and not any(row["ticked"] for row in seen.context["rows"])
+    assert "Tick something first." in robin.post(page, {"save": 1, "ticking": 1}, follow=True).text
+    # Without JavaScript the button for a whole list loads the page again, and keeps what was ticked.
+    seen = robin.post(page, {"tick": "read", "ticking": 1, "one": ["2"]})
+    assert [row["ticked"] for row in seen.context["rows"]] == [True, False, True] and not shelf.items.exists()
+    robin.post(page, {"save": 1, "ticking": 1, "one": ["0", "2", "99", "x"]})
+    assert {item.title for item in shelf.items.all()} == {"Dune", "The Hobbit"}
+    again = robin.get(choose(robin, shelf, WITH_REVIEW))
+    assert [row["ticked"] for row in again.context["rows"]] == [True, False, True]  # those are here
+
+
+def test_the_comics_in_a_goodreads_list(robin, people):
+    comics = Collection.objects.create(
+        owner=people["robin"], name="Comics", type=CollectionType.objects.get(slug="comics")
+    )
+    issue = b"3,Robin Hood #3,Someone,,,,,0,,,Paperback,,,2016,,,to-read,,to-read,,,,0,0\n"
+    robin.post(choose(robin, comics, WITH_REVIEW + issue), {"save": 1, "ticking": 1, "one": ["3"]})
+    comic = comics.items.get()
+    assert (comic.title, comic.series, comic.series_number) == ("Robin Hood #3", "Robin Hood", "3")
+
+
+def test_wishes_leave_out_what_was_ticked(robin, shelf):
+    more = b"3,Emma,Jane Austen,,,,,0,,,Paperback,,,1815,,,to-read,,to-read,,,,0,0\n"
+    page = choose(robin, shelf, WITH_REVIEW + more)
+    assert [row["key"] for row in robin.get(page).context["wishable"]] == ["to-read"]
+    robin.post(page, {"save": 1, "ticking": 1, "one": ["3"], "wish": "to-read", "wish_list": "Books"})
+    assert [item.title for item in shelf.items.all()] == ["Emma"]
+    assert [wish.title for wish in Wish.objects.all()] == ["The Hobbit"]
 
 
 def test_the_same_list_again_adds_nothing(robin, shelf):

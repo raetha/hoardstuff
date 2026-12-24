@@ -339,6 +339,8 @@ td a { font-weight: 650; }
 .spine.box .t { white-space: normal; text-wrap: balance; text-align: center; margin: auto; max-height: 100%; line-height: 0.95; }
 .spine.box .m { display: none; }
 .spine.gap { background: transparent; color: var(--on-wall); border: 1px dotted currentColor; border-bottom: 0; box-shadow: none; font-weight: 500; }
+.spine.real img, .spine.real::after { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spine.real::after { content: ""; box-shadow: inset 2px 0 0 #ffffff2e, inset -3px 0 0 #00000026; }
 .spine.digital { background: transparent; color: var(--on-wall); border: 2px dashed currentColor; border-bottom: 0; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .spine { transition: none; } }
 
@@ -736,6 +738,20 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .shown-logo { display: inline-grid; place-items: center; min-width: 120px; min-height: 76px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--field); border-radius: 8px; background: var(--logo-ground, var(--bar)); }
 .shown-logo img { width: auto; height: 48px; max-width: 200px; object-fit: contain; }
 
+/* Picking the spine out of a picture. */
+.stand { width: fit-content; min-width: 140px; margin: 18px 0; padding: 18px 24px 0; border-bottom: var(--plank) solid var(--board); }
+.stand .books { display: flex; align-items: flex-end; justify-content: center; min-height: 194px; }
+.stand canvas { display: block; margin: 0 auto; }
+.pictures.from { justify-content: flex-start; margin: 14px 0 28px; }
+.to-spine { margin: 14px 0 0; text-align: center; }
+.to-spine a { display: inline-block; padding: 10px 0; color: inherit; }
+.cut { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+.cut .photo { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; overflow: hidden; }
+.cut .photo img { display: block; max-width: 100%; max-height: 76vh; user-select: none; }
+.cut[data-ready] .photo { cursor: crosshair; touch-action: pinch-zoom; }
+.cut .cutout { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 4px #000, 0 0 0 4000px #000000a6; pointer-events: none; }
+.cut input[type="range"] { width: 100%; min-height: 32px; margin-bottom: 10px; padding: 0; accent-color: var(--ink); }
+
 /* ---- high contrast: no paint behind words. A thing keeps its colour as a stripe. */
 [data-theme="contrast"] :is(.wall, .floor, .bay) { --wall: var(--bg) !important; --board: var(--ink) !important; --on-wall: var(--ink) !important; }
 [data-theme="contrast"] .wall.top { border-bottom: 2px solid var(--ink); }
@@ -744,6 +760,7 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 [data-theme="contrast"] .bar { border-bottom: 2px solid var(--ink); }
 [data-theme="contrast"] .spine.spine.spine { padding: 20px 0 8px; background: linear-gradient(var(--c) 0 0) 0 0 / 100% 14px no-repeat, var(--bg); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; box-shadow: none; letter-spacing: 0.02em; }
 [data-theme="contrast"] .spine.spine.spine.gap { padding: 10px 0; background: transparent; border: 1px dotted var(--ink); border-bottom: 0; }
+[data-theme="contrast"] .spine.real img, [data-theme="contrast"] .spine.real::after { display: none; }
 [data-theme="contrast"] .spine.spine.spine.digital { border-style: dashed; }
 [data-theme="contrast"] .cover.drawn { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
 [data-theme="contrast"] .cover.drawn::before { background: linear-gradient(var(--c) 0 0) 0 100% / 100% 12% no-repeat; }
@@ -844,6 +861,8 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 }
 @media (max-width: 760px) {
   .popup { --gutter: 18px; width: 100vw; height: calc(100dvh - 28px); max-height: none; margin: 28px 0 0; border-width: 2px 0 0; border-radius: 14px 14px 0 0; }
+  .cut { grid-template-columns: minmax(0, 1fr); }
+  .cut .photo img { max-height: 58vh; }
 }
 @media (min-width: 500px) and (max-width: 760px) { .bar form.find { margin-right: 64px; } }
 /* Small phones: the top menu still fits on one line, or two on the smallest. */

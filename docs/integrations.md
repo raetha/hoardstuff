@@ -87,6 +87,22 @@ What each service allows, read in its own terms on 2026-12-23. Scryfall, TCGdex 
 | **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
 | **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |
 
+## Pictures of spines
+
+For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own.
+
+| For | Service | Used | What it has and allows |
+| --- | --- | --- | --- |
+| **Music** | Cover Art Archive | Yes | [A type for spines](https://wiki.musicbrainz.org/Cover_Art/Types), often the edges of a scan of the back of a CD. Same terms as the covers, which stay their owners' |
+| **Music** | Discogs | No | Pictures aren't marked as spines. Its [terms](https://support.discogs.com/hc/en-us/articles/360009334593) count them as restricted, not for commercial use |
+| **Books** | Open Library | No | [Covers](https://openlibrary.org/dev/docs/api/covers) and photos of authors only. We found no other service with spines |
+| **Films** | TMDB | No | No type for spines found |
+| **Board games** | BoardGameGeek | No | Others who build shelves from it [found no sides of boxes](https://layerup.games/game-shelf/whats-new) and draw them |
+| **Video games** | LaunchBox Games Database | No | [Has spines](https://forums.launchbox-app.com/topic/70934-box-spine-image-type-is-now-available-on-the-launchbox-games-database/), but we found no terms that let other apps use them. Worth asking |
+| **Video games** | MobyGames | No | [Its API](https://mobygames.com/info/api) is for non-commercial use, and [reported to be paid](https://docs.romm.app/5.1.0/getting-started/metadata-providers/). It names front, back and media, no spines |
+| **Video games** | GameTDB | No | Whole wrappers for Nintendo and PlayStation games. [Not for websites](https://gametdb.com/Main/FAQ) without permission |
+| **Video games** | ScreenScraper | No | Community scans, described as Creative Commons. Its terms for apps, and whether it has spines, aren't checked |
+
 ## LEGO sets
 
 | Service | Used for | What it allows |
@@ -128,7 +144,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - **API:** Goodreads gives out no new keys and plans to retire the API ([its help page](https://help.goodreads.com/s/article/Does-Goodreads-support-the-use-of-APIs), read through [a copy](https://anilkeshwani.github.io/garden/Clippings/Does-Goodreads-support-the-use-of-APIs)).
 - **RSS:** the feeds that let other tools follow a shelf [ended in October 2026](https://www.goodreads.com/blog/show/20-more-rss-feeds).
 - **Reading its pages by program:** its [terms](https://goodreads.com/terms) rule out robots and data gathering tools. It would also mean keeping a person's Amazon sign-in here. We don't do it.
-- **File out:** My Books, Import and export, on a computer. It [has](https://booksofbrilliance.com/2026/12/17/export-goodreads-library-csv/) shelves, ratings, reviews, private notes, the last date read and the number of reads. It has no progress and no earlier read dates.
+- **File out:** [its export page](https://www.goodreads.com/review/import), on a computer. A real file was tried in December 2026. It has a column for copies owned, which few people fill in, so what someone read says nothing about what they have. It doesn't mark comics, writes years before Christ as negative, and gives many Kindle editions no ISBN. It [has](https://booksofbrilliance.com/2026/12/17/export-goodreads-library-csv/) shelves, ratings, reviews, private notes, the last date read and the number of reads. It has no progress and no earlier read dates.
 - **The copy of someone's personal data**, which Goodreads sends on request, is a zip of about 40 zips with JSON in them (seen December 2026). `shelvings` has each book's shelf, `reading_sessions` when it was started and finished, `reviews` the ratings and reviews. Books are named only by title and series, without author, ISBN or number, and nothing says how far someone is. A title alone finds the wrong book too easily, so HoardStuff says which file to get instead. The rest is about the person, such as addresses and visits.
 - **File in:** the same page takes a CSV, so HoardStuff can write one. Not confirmed: whether that changes books already on someone's shelves, or only adds new ones.
 

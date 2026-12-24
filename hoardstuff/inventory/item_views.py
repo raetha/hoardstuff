@@ -1,6 +1,7 @@
 """What can be done with one thing besides editing it: its history, its source, and its pictures."""
 
 from django.contrib import messages
+from django.core.files.storage import default_storage
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
@@ -9,8 +10,8 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups
 
-from . import boxes, copies, covers, details, values
-from .forms import PictureForm
+from . import boxes, copies, covers, details, looks, spines, values
+from .forms import CutForm, PictureForm
 from .places import Places
 from .refresh import refresh
 from .views import _matching, _open_item, _open_to_change
@@ -272,3 +273,43 @@ def picture_change(request, pk, picture):
             covers.choose(thing, chosen)
     messages.success(request, _("Picture removed.") if "remove" in request.POST else _("That's the cover now."))
     return redirect("item", pk)
+
+
+def item_spine(request, pk):
+    """The spine of a thing on its shelf: take it from one of its pictures or a new one, or go back to a drawn one."""
+    thing = _open_to_change(request.user, pk)
+    form = PictureForm(request.POST or None, request.FILES or None)
+    if "remove" in request.POST:
+        spines.drop(thing)
+        messages.success(request, _("The spine is drawn again."))
+        return redirect("item", pk)
+    full = thing.pictures.count() >= covers.MOST
+    if request.method == "POST" and not full and form.is_valid():
+        picture = covers.add(thing, form.cleaned_data["picture"], by=request.user, caption=_("Its spine"))
+        return redirect("spine_cut", pk, picture.pk)
+    context = {
+        "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall), "form": form,
+        "pictures": thing.pictures.all(), "full": full, "most": covers.MOST,
+    }  # fmt: skip
+    return render(request, "item_spine.html", context)
+
+
+def spine_cut(request, pk, picture):
+    """Picks which part of a picture is the spine."""
+    thing = _open_to_change(request.user, pk)
+    chosen = get_object_or_404(thing.pictures, pk=picture)
+    try:
+        with default_storage.open(covers.path(chosen.name)) as stored:
+            whole = covers.read(stored.read())
+    except (FileNotFoundError, covers.BadPicture) as exc:  # fmt: skip
+        raise Http404 from exc
+    form = CutForm(request.POST if request.method == "POST" else None, picture=whole)
+    if form.is_valid():
+        spines.keep(thing, form.spine, own=True)
+        messages.success(request, _("That's its spine on the shelf now."))
+        return redirect("item_spine", pk)
+    context = {
+        "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall), "form": form,
+        "picture": chosen,
+    }  # fmt: skip
+    return render(request, "spine_cut.html", context)

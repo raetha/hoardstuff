@@ -71,6 +71,60 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   wire(document);
   document.addEventListener("filled", (event) => wire(event.target));
 
+  // Cutting a spine out of a picture: draw a box on it, or move the edges. The server does the same cut.
+  const cut = $("[data-cut]");
+  if (cut) {
+    const photo = $(".photo", cut), img = $("img", photo), part = $(".cutout", photo);
+    const canvas = $("canvas", cut), pen = canvas.getContext("2d");
+    const edge = (name) => cut.elements[name];
+    const show = () => {
+      const [left, right, top, bottom] = ["left", "right", "top", "bottom"].map((name) => Number(edge(name).value));
+      const [wide, high] = [Math.max(right - left, 0), Math.max(bottom - top, 0)];
+      Object.assign(part.style, { left: `${left}%`, top: `${top}%`, width: `${wide}%`, height: `${high}%` });
+      pen.reset();
+      const [w, h] = [(wide * img.naturalWidth) / 100, (high * img.naturalHeight) / 100];
+      if (!w || !h) return;
+      // As in looks.py: at least 22 wide, at most 92.
+      const lies = w > h, ratio = lies ? h / w : w / h;
+      const tall = Math.min(canvas.height, 92 / ratio), across = Math.max(22, tall * ratio);
+      pen.translate(canvas.width / 2, canvas.height - tall / 2);
+      pen.rotate((lies ? Math.PI / 2 : 0) + (edge("over").checked ? Math.PI : 0));
+      const [dw, dh] = lies ? [tall, across] : [across, tall];
+      pen.drawImage(img, (left * img.naturalWidth) / 100, (top * img.naturalHeight) / 100, w, h, -dw / 2, -dh / 2, dw, dh);
+    };
+    const at = (event) => {
+      const box = photo.getBoundingClientRect();
+      const share = (part, whole) => Math.min(100, Math.max(0, (100 * part) / whole));
+      return [share(event.clientX - box.left, box.width), share(event.clientY - box.top, box.height)];
+    };
+    let from = null;
+    photo.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button) return;
+      from = at(event);
+      photo.setPointerCapture(event.pointerId);
+    });
+    photo.addEventListener("pointermove", (event) => {
+      if (!from || !event.isPrimary) return;
+      const to = at(event);
+      // A tap isn't a box.
+      if (Math.abs(to[0] - from[0]) < 1 && Math.abs(to[1] - from[1]) < 1) return;
+      [["left", "right"], ["top", "bottom"]].forEach(([low, high], i) => {
+        edge(low).value = Math.min(from[i], to[i]);
+        edge(high).value = Math.max(from[i], to[i]);
+      });
+      show();
+    });
+    for (const end of ["pointerup", "pointercancel"]) photo.addEventListener(end, () => (from = null));
+    cut.addEventListener("input", show);
+    const start = () => {
+      cut.dataset.ready = "";
+      for (const hidden of [part, $("[data-drag]", cut), $("[data-stand]", cut)]) hidden.hidden = false;
+      show();
+    };
+    if (img.complete) start();
+    else img.addEventListener("load", start);
+  }
+
   for (const button of document.querySelectorAll("[data-print]")) {
     button.hidden = false;
     button.addEventListener("click", () => print());
@@ -89,7 +143,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
 
   // Ticking many things: all or none, a row of them with Shift, and how many there are.
   for (const form of document.querySelectorAll("[data-tick]")) {
-    const boxes = [...form.elements].filter((box) => box.type === "checkbox");
+    const things = $("[data-things]", form); // where the form has other boxes too
+    const boxes = [...form.elements].filter((box) => box.type === "checkbox" && (!things || things.contains(box)));
     const area = $("[data-ticks]", form);
     const status = $("[role=status]", form);
     const count = () => {
@@ -102,6 +157,13 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     };
     $("[data-every]", area).addEventListener("click", every(true));
     $("[data-none]", area).addEventListener("click", every(false));
+    for (const button of form.querySelectorAll("button[name=tick]")) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        for (const box of boxes) if (box.dataset.list === button.value) box.checked = true;
+        count();
+      });
+    }
     let last = null;
     for (const [place, box] of boxes.entries()) {
       box.addEventListener("click", (event) => {

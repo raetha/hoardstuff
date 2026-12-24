@@ -49,6 +49,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
     gone = thing.get("gone", {})
     kind, _mark, number = source.get("id", "").partition("/")
     cover = next((picture["file"] for picture in thing.get("pictures", []) if {"cover", "file"} <= set(picture)), "")
+    spine = thing.get("spine", {}).get("file", "")
     return Record(
         title=thing["title"], line=line, maker=thing.get("maker", ""), year=thing.get("year"),
         key=str(thing.get("id", "")), box=str(thing.get("box", {}).get("id", "")),
@@ -68,6 +69,7 @@ def record_of(thing: dict, group: str, line: int, currency: str, file) -> Record
         rating=Decimal(str(yours["rating"])) if "rating" in yours else None, review=yours.get("review", ""),
         tags=yours.get("lists", []),
         cover=file.inside(cover) if cover else b"",
+        spine=file.inside(spine) if spine else b"",
         ids={"tmdb": number} if source.get("key") == "tmdb" and kind == "movie" and number else {},
         # Not its number there: another server's thing can have the same one.
     )  # fmt: skip

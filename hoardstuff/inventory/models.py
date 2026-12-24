@@ -328,6 +328,11 @@ class Item(models.Model):
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key
     cover = models.CharField(max_length=40, blank=True)  # the name of the Picture shown for it
     cover_color = models.CharField(max_length=7, blank=True)
+    # The picture of its spine on the shelf. Only spines.py writes these. Without one, a spine is drawn.
+    spine = models.CharField(max_length=40, blank=True)
+    spine_ratio = models.FloatField(default=0)  # its width over its height
+    spine_own = models.BooleanField(default=False)  # someone chose it, or chose to have none
+    spine_asked_at = models.DateTimeField(null=True, blank=True)  # when the source was last asked for one
 
     # Where that came from.
     source = models.CharField(max_length=30, blank=True)
@@ -508,6 +513,10 @@ class Item(models.Model):
     @property
     def small_cover_href(self) -> str:
         return self._cover_href(self.small_cover)
+
+    @property
+    def spine_href(self) -> str:
+        return self._cover_href(self.spine)
 
     @property
     def page_cover_href(self) -> str:

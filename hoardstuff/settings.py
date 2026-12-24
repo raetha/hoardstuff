@@ -152,6 +152,7 @@ STORAGES = {
     },
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 4000  # a list of 3000 things to tick, when someone brings one in
 
 SECURE_CSP = {
     "default-src": [CSP.SELF],

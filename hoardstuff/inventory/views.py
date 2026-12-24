@@ -802,6 +802,8 @@ def _cover(thing, name):
     if not parts:
         raise Http404
     whole, size = f"{parts[1]}.jpg", parts[2] or ""
+    if whole == thing.spine and not size:
+        return _picture(whole)
     # Someone's other pictures of a thing may show more than its cover, so the public link leaves them out.
     if whole != thing.cover and (thing.collection.public or not thing.pictures.filter(name=whole).exists()):
         raise Http404

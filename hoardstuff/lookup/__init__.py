@@ -18,12 +18,13 @@ from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .series import Member, WholeSeries, numbers_between
+from .spine import Spine
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "WholeSeries", "Words", "again",
+    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "Spine", "WholeSeries", "Words", "again",
     "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_series",
-    "numbers_between", "ready", "source_name", "whole_series",
+    "numbers_between", "ready", "source_name", "spine", "whole_series", "with_spines",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -356,6 +357,23 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     try:
         found = plugin.by_id(source_id, kind) if source_id else None
         return plugin.enrich(found) if found else None
+    except SourceError:
+        raise
+    except Exception as exc:
+        log.exception("%s failed", plugin.name)
+        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
+
+
+def with_spines() -> list[str]:
+    """The sources that have pictures of spines."""
+    return [key for key, plugin in _plugins().items() if plugin.can("spine") and plugin.ready()]
+
+
+def spine(source: str, source_id: str) -> Spine | None:
+    """Where a source has a picture of a thing's spine. Raises SourceError when it can't answer."""
+    plugin = _plugins()[source]
+    try:
+        return plugin.spine(source_id) if source_id else None
     except SourceError:
         raise
     except Exception as exc:
