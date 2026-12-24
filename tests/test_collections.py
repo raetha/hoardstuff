@@ -20,6 +20,7 @@ def _pages(shelf, book):
     c, i = [shelf.pk], [book.pk]
     return [
         (reverse("collection", args=c), "get", "viewer"),
+        (reverse("collection_leave", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
         (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_ask", args=i), "post", "viewer"),

@@ -201,10 +201,13 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.
 
-- Lists belong to one person. Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
-- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if the list's owner can see it now, and the viewer either can too or it is one that the owner could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
+- Lists belong to one person, who can let others add to them (`ListMembership.adds`). Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
+- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if whoever added it can see it now, and the viewer either can too or it is one that whoever added it could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
 - Whoever sees a thing only through a list gets it with a copy of its collection that has `public` set, so everything that a public page leaves out stays out. `item.door` makes its links lead into the list.
-- Searching someone else's list looks at titles and makers only, as on a public page.
+- Every entry goes by the rights of who added it (`added_by`, empty for the list's owner), never by those of the list's owner. So the owner sees what others added as anyone does, and who adds a thing decides about no more than they could already. An entry stops counting while whoever added it can't open the list (`ListEntry.objects.standing`), so ending a share or leaving a group needs no cleaning up.
+- A thing is in a list once. When someone adds what is there already, the entry becomes theirs only if that shows it to more people (`keeping.put`).
+- Others' lists are offered with their owner's name, and only that label picks them. A bare name is always one's own list, so nobody shows a thing to others without meaning to. What an import tags goes to one's own lists only.
+- Searching a list looks at titles and makers only, as on a public page, for whatever the person sees only in the list.
 - What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
 
 ## What things are worth
@@ -249,6 +252,14 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - A server with other accounts always keeps someone who runs it. The last account may go, and then the server starts as if new, with its settings.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
+
+**Leaving a collection or a group** (`inventory/parting.py`) deletes nothing, so it only asks where someone's own things go.
+
+- It asks about the collections they won't see any more. What they still see through another share, they can still move one by one.
+- Only `Item.owner` counts as theirs, as when an account is deleted. What is everyone's stays, also what they added: one person leaving shouldn't take apart what a family bought together.
+- Staying behind is no dead end. `left_behind` finds things whose owner can't see their collection, whoever ended the sharing, so nothing has to be stored about it. The page for that names the collection and its owner, and nothing else in it.
+- A thing in the bin still points to the box it was in, which can be someone else's by now. That is cut when either moves, because putting a thing back takes it to its box.
+- The new collection is suggested unless they have one that nobody else sees, so that leaving never shows things to others by itself.
 
 **Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
 
@@ -315,6 +326,9 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
 - The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
 - Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
+- Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
+- Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up

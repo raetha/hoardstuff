@@ -409,7 +409,12 @@ class Command(BaseCommand):
         sunday.save()
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
-        reading.memberships.create(group=family)
+        reading.memberships.create(group=family, adds=True)
+        put(
+            reading,
+            Item.objects.filter(title__in=["Piranesi", "Kindred"], collection=books).values_list("pk", flat=True),
+            by=alex,
+        )
 
         christmas = self._wishes(alex, "Christmas", CHRISTMAS)
         christmas.note, christmas.wall = "Second-hand is fine for everything but the socks.", "moss"

@@ -5,13 +5,15 @@
   <p><a href="{{ list.href }}">{{ list }}</a></p>
   <div class="head"><h1>{% translate "Sharing and settings" %}</h1></div>
   <fieldset><legend>{% translate "Who can see it" %}</legend>
-    {% for m in list.memberships.all %}<form class="row" method="post" action="{% url 'list_sharing' list.pk %}" style="margin-bottom:12px">{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
-      <span class="face">{% if m.group %}{{ m.group.name|slice:":1"|upper }}{% else %}{{ m.user.initial }}{% endif %}</span><strong style="flex:1">{{ m.group|default:m.user }}</strong>
-      <button class="btn">{% translate "Remove" %}</button></form>
+    {% for m in list.memberships.all %}<form class="row" method="post" action="{% url 'list_sharing' list.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
+      <span class="face">{% if m.group %}{{ m.group.name|slice:":1"|upper }}{% else %}{{ m.user.initial }}{% endif %}</span><strong style="flex:1 1 140px">{{ m.group|default:m.user }}</strong>
+      {% if not list.favorites %}<select name="role" aria-label="{% blocktranslate with group=m.group|default:m.user %}What {{ group }} can do{% endblocktranslate %}" style="width:auto">{% for value, label in roles.items %}<option value="{{ value }}"{% if m.adds and value == add %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="btn" data-go>{% translate "Save" %}</button>{% endif %}
+      <button class="btn" name="remove" value="1">{% translate "Remove" %}</button></form>
     {% empty %}<p>{% translate "Only you, for now." %}</p>{% endfor %}
-    {% if share.found %}<form method="post" action="{% url 'list_sharing' list.pk %}">{% csrf_token %}{% include "_field.html" with field=share.who %}<button class="btn go">{% translate "Share" %}</button></form>
+    {% if share.found %}<form method="post" action="{% url 'list_sharing' list.pk %}">{% csrf_token %}{% if share.role %}<div class="pair">{% include "_field.html" with field=share.who %}{% include "_field.html" with field=share.role %}</div>{% else %}{% include "_field.html" with field=share.who %}{% endif %}<button class="btn go">{% translate "Share" %}</button></form>
     {% elif user.is_staff %}<p>{% url 'people' as people_url %}{% blocktranslate trimmed %}<a href="{{ people_url }}">Add someone to this server</a> to share with them.{% endblocktranslate %}</p>{% endif %}
-    <p class="soft" style="margin-top:14px">{% translate "They can look, and not change anything. They don't get to see the collections: of a thing in one they can't open, they see only what a public link shows, such as its title, maker and cover." %}</p>
+    <p class="soft" style="margin-top:14px">{% translate "They don't get to see the collections: of a thing in one they can't open, they see only what a public link shows, such as its title, maker and cover." %}</p>
+    {% if not list.favorites %}<p class="soft">{% translate "Whoever can add things can take out only what they added. You can take out everything. Everyone here sees who added what, and what someone added is gone when you stop sharing the list with them." %}</p>{% endif %}
     {% if kept_back %}<p>{% blocktranslate trimmed count kept_back=kept_back %}{{ kept_back }} thing in it isn't yours to show. Only people who can see it already will find it in here.{% plural %}{{ kept_back }} things in it aren't yours to show. Only people who can see them already will find them in here.{% endblocktranslate %}</p>{% endif %}
   </fieldset>
   {% if public_allowed %}<fieldset><legend>{% translate "Public link" %}</legend>
