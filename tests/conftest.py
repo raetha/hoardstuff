@@ -9,7 +9,7 @@ from django.middleware import csrf
 from django.test.utils import CaptureQueriesContext
 from PIL import Image
 
-from hoardstuff import kept, mail, siteconfig
+from hoardstuff import jobs, kept, mail, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import covers
@@ -35,6 +35,7 @@ def _alone(monkeypatch):
     monkeypatch.setattr(requests, "get", refuse)
     monkeypatch.setattr(mail, "deliver", refuse)
     monkeypatch.setattr(mail, "later", lambda work, *args, **more: work(*args, **more))
+    monkeypatch.setattr(jobs, "soon", lambda work, *args: work(*args))
 
 
 @pytest.fixture

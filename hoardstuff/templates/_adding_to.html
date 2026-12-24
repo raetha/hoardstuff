@@ -1,3 +1,4 @@
+{% if tag %}<p class="soft">{% blocktranslate trimmed %}What you add next gets the code {{ tag }}.{% endblocktranslate %} <a href="?tag=">{% translate "Don't use it" %}</a></p>{% endif %}
 {% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>{% for key, value in searched %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   {% if owners %}<label for="whose">{% translate "These belong to" %}</label>
   <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select>{% endif %}

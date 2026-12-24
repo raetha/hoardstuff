@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Put a code on something" %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <h1>{% blocktranslate trimmed %}What is {{ code }} on?{% endblocktranslate %}</h1>
+  <form class="scan" role="search" style="margin-top:20px"><input type="hidden" name="code" value="{{ code }}">
+    <label class="hide" for="tag-q">{% translate "Title, name, barcode or place" %}</label><input id="tag-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Title, name, barcode or place" %}" autocomplete="off" autofocus>
+    <button class="btn go">{% translate "Search" %}</button></form>
+  {% if spots %}<h2 style="margin-top:28px">{% translate "Places" %}</h2><ul class="plain">{% for spot in spots %}<li class="row"><span>{{ spot.path }}</span> <form method="post" action="{% url 'place_tags' spot.pk %}" data-once>{% csrf_token %}<input type="hidden" name="code" value="{{ code }}"><button class="btn" aria-label="{% blocktranslate with name=spot.path %}Put it on {{ name }}{% endblocktranslate %}">{% translate "Put it on this" %}</button></form></li>{% endfor %}</ul>{% endif %}
+  {% if found %}<h2 style="margin-top:28px">{% if query %}{% translate "Things" %}{% else %}{% translate "Added last" %}{% endif %}</h2><ul class="found">{% for item in found %}<li>
+    {% include "_cover.html" with small=1 %}
+    <div><h3>{{ item.called }}</h3><p>{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
+      <p class="soft">{% if item.kind_value %}{{ item.kind_value }}. {% endif %}{% include "_place_of.html" %}{% if item.where %}, {{ item.where.path }}{% endif %}{% if item.copies > 1 %}. {% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}{% endif %}</p></div>
+    <div class="row">{% if item.copies > 1 and not item.box_id %}<a class="btn" href="{% url 'item_tags' item.pk %}?code={{ code|urlencode:"" }}" aria-label="{% blocktranslate with name=item.called %}Put it on {{ name }}{% endblocktranslate %}">{% translate "Put it on this" %}</a>{% else %}<form method="post" action="{% url 'item_tags' item.pk %}" data-once>{% csrf_token %}<input type="hidden" name="code" value="{{ code }}"><button class="btn" aria-label="{% blocktranslate with name=item.called %}Put it on {{ name }}{% endblocktranslate %}">{% translate "Put it on this" %}</button></form>{% endif %}</div>
+  </li>{% endfor %}</ul>{% if more %}<p>{% translate "There are more. Search to find the rest." %}</p>{% endif %}
+  {% elif query and not spots %}<p style="margin-top:28px">{% translate "Nothing of yours has that in it." %}</p>{% endif %}
+</div>
+{% endblock %}

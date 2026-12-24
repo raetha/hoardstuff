@@ -1,0 +1,3 @@
+<fieldset><legend>{% blocktranslate trimmed %}{{ several }} copies are counted together. Which is it for?{% endblocktranslate %}</legend>
+  <div class="f"><label class="tick"><input type="radio" name="which" value="one"{% if which != "all" %} checked{% endif %}><span>{% translate "One of them" %}<small>{% translate "It then stands on its own, with its own place and condition." %}</small></span></label></div>
+  <div class="f"><label class="tick"><input type="radio" name="which" value="all"{% if which == "all" %} checked{% endif %}><span>{% translate "All of them together" %}<small>{% translate "Such as a bag or box that they stay in." %}</small></span></label></div></fieldset>

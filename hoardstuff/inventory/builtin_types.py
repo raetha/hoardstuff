@@ -10,6 +10,7 @@ seasons.py."""
 from django.utils.translation import gettext_noop as _
 
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
+from hoardstuff.lookup.platforms import SHOPS
 
 GRADERS = ["PSA", "BGS", "CGC", "SGC", "TAG", _("Other")]
 
@@ -168,7 +169,7 @@ BUILTIN_TYPES = [
             choice(
                 "shop",
                 _("Shop or launcher"),
-                ["Steam", "GOG", "Epic Games", "itch.io", "PlayStation Store", "Nintendo eShop", "Xbox", _("Other")],
+                [*SHOPS, _("Other")],
                 only=["Digital"],
                 hint=_("Where a digital copy is."),
                 column=_("Shop"),

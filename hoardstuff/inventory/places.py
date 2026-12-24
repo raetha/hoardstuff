@@ -6,6 +6,7 @@ it doesn't know stays unsaid. An item's own `place` says nothing about who is as
 import re
 
 from django.db.models import Count, Q
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff.groups.models import Group, GroupMember
@@ -160,6 +161,14 @@ def move(place: Place, parent: Place | None, holder) -> None:
             inside = Place.objects.filter(parent__in=waiting)
             waiting = list(inside.values_list("pk", flat=True))
             Place.objects.filter(pk__in=waiting).update(**whose)
+
+
+def put(items, place: Place | None) -> int:
+    """Puts things in a place, each with all that is in its box, and says how many. The caller asked can_put()."""
+    chosen = [item.pk for item in items]
+    moved = Item.objects.filter(Q(pk__in=chosen) | Q(box__in=chosen))
+    moved.update(place=place, changed_at=timezone.now())
+    return len(chosen)
 
 
 def take_away(place: Place) -> None:

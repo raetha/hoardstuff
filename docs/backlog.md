@@ -9,8 +9,8 @@ Known work for later, most useful first within each group.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Make **Add** answer at once. It now waits for the source's last details and the cover, which can take seconds. A job could fetch them after the thing is on the shelf.
 - Quicker exports: 10,000 things take 4 to 5 seconds.
+- Put a count back together: things that were set apart, by a tag or by moving some copies, as one thing with a count again.
 - Move things between types.
 - Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -47,7 +47,7 @@ Known work for later, most useful first within each group.
 
 ## A mobile app
 
-Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could look things up at the sources by itself when there is internet but no way home. It needs an API here first, with a way to sign in an app and to settle two changes to one thing. Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
+Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. It needs an API here first, with a way to sign in an app and to settle two changes to one thing. Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
 
 ## Set aside
 

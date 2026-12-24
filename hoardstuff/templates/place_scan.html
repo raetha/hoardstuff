@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed %}Scan things into {{ place }}{% endblocktranslate %} · {% endblock %}
+{% block head %}<script src="{% static 'scan.js' %}" defer></script>
+{% endblock %}
+{% block main %}
+<div class="wrap">
+  <p><a href="{% url 'places' %}">{% translate "Places" %}</a> › {% include "_where.html" with trail=place.trail %}</p>
+  <h1>{% blocktranslate trimmed %}Scan things into {{ place }}{% endblocktranslate %}</h1>
+  <p style="margin-top:10px">{% translate "Everything you scan is in here from then on. Use a tag, or the barcode of the thing itself." %}</p>
+  <form id="finder" class="scan" data-plain data-stream method="post" style="margin-top:20px">{% csrf_token %}
+    <label class="hide" for="scan">{% translate "Barcode, ISBN or tag" %}</label>
+    <input id="scan" name="q" maxlength="{{ longest }}" placeholder="{% translate "Barcode, ISBN or tag" %}" autocomplete="off" autofocus>
+    <button class="btn go">{% translate "Put it here" %}</button>
+    <button class="btn" type="button" id="open-camera" data-start hidden>{% translate "Scan with the camera" %}</button>
+    <button class="btn" type="button" id="open-nfc" hidden>{% translate "Read an NFC tag" %}</button>
+  </form>
+  {% include "_camera.html" %}
+  <div id="results" aria-live="polite">{% include "_moved.html" %}</div>
+</div>
+{% endblock %}

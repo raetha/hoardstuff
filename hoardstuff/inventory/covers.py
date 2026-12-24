@@ -5,6 +5,8 @@ import ipaddress
 import logging
 import socket
 import uuid
+from contextlib import contextmanager
+from typing import NamedTuple
 from urllib.parse import urljoin, urlsplit
 
 import requests
@@ -15,6 +17,8 @@ from PIL import Image, ImageOps
 
 from hoardstuff import VERSION
 from hoardstuff.lookup.http import body_of
+
+from .models import Picture
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +32,20 @@ class BadPicture(Exception):
     pass
 
 
+class NotNow(BadPicture):
+    """There may be a picture, but it can't be had at the moment."""
+
+
+class Stored(NamedTuple):
+    """A picture whose files are written, for take()."""
+
+    url: str
+    name: str
+    color: str
+    width: int
+    height: int
+
+
 def _public_address(url: str) -> bool:
     """False for anything that could lead to this server's own network."""
     parts = urlsplit(url)
@@ -35,7 +53,9 @@ def _public_address(url: str) -> bool:
         if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
             return False
         found = socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP)
-    except OSError, ValueError:
+    except (OSError, ValueError) as exc:
+        if getattr(exc, "errno", None) == socket.EAI_AGAIN:
+            raise NotNow(_("%(host)s could not be reached.") % {"host": parts.hostname}) from exc
         return False
     return bool(found) and all(ipaddress.ip_address(entry[4][0]).is_global for entry in found)
 
@@ -55,7 +75,8 @@ def download(url: str) -> bytes:
                 url = url.replace("http://", "https://", 1)
                 continue
             if answer.status_code != 200:
-                raise BadPicture(
+                kind = NotNow if answer.status_code == 429 or answer.status_code >= 500 else BadPicture
+                raise kind(
                     _("%(host)s answered %(code)s") % {"host": urlsplit(url).hostname, "code": answer.status_code}
                 )
             body = body_of(answer, MAX_BYTES, within=30)
@@ -179,22 +200,52 @@ def drop(item, picture) -> None:
         item.edited = [path for path in item.edited if path != "cover"]
 
 
-def fetch(urls) -> tuple[str, Image.Image] | None:
-    """The first of these addresses that has a picture. A thing without its cover is still worth saving."""
+def fetch(urls, *, sure: bool = False) -> tuple[str, Image.Image] | None:
+    """The first of these addresses that has a picture. A thing without its cover is still worth saving.
+
+    With *sure*, NotNow is raised when there is none, but one of them couldn't say so."""
+    later = ""
     for url in urls:
         try:
             return url, read(download(url))
         except (BadPicture, requests.RequestException) as exc:
             log.info("no cover from %s: %s", urlsplit(url).hostname, exc)
+            if not isinstance(exc, BadPicture) or isinstance(exc, NotNow):
+                later = later or urlsplit(url).hostname
+    if sure and later:
+        raise NotNow(_("%(host)s could not be reached.") % {"host": later})
     return None
 
 
-def take(item, urls, fetched) -> None:
-    """Keeps what fetch() got as the source's picture, in place of its last one. The caller saves the item."""
+def lacks(item, urls) -> bool:
+    """Whether the source has a picture for it that isn't here."""
+    return bool(urls) and (item.synced.get("cover") != urls[0] or not the_sources(item))
+
+
+@contextmanager
+def stored(fetched):
+    """Writes the files of what fetch() got, for take(). That takes a small machine a second, so it is done before
+    the database is changed, and not while everyone else waits to change something too. They go if nothing took them."""
     if not fetched:
+        yield None
+        return
+    url, picture = fetched
+    name, largest = keep(picture)
+    try:
+        yield Stored(url, name, spine_color(picture), largest.width, largest.height)
+    finally:
+        if not Picture.objects.filter(name=name).exists():
+            remove(name)
+
+
+def take(item, urls, new: Stored | None) -> None:
+    """Keeps this as the source's picture, in place of its last one. The caller saves the item."""
+    if not new:
         return
     old = list(item.pictures.exclude(source_url=""))
-    picture = add(item, fetched[1], source_url=fetched[0])
+    picture = item.pictures.create(
+        name=new.name, color=new.color, width=new.width, height=new.height, source_url=new.url[:500]
+    )
     if "cover" not in item.edited:
         show(item, picture)
     for replaced in old:

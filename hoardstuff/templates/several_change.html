@@ -19,7 +19,10 @@
   <p>{% translate "Each person can only move what is theirs, or everyone's." %}</p>
   <form class="row" method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}"><input type="hidden" name="do" value="move">
     <label class="hide" for="several-to">{% translate "Move to" %}</label><select id="several-to" name="to" class="short"><option value="">{% translate "Choose a collection" %}</option>{% for shelf in targets %}<option value="{{ shelf.pk }}">{{ shelf }}</option>{% endfor %}</select><button class="btn">{% translate "Move them" %}</button></form></section>{% endif %}
-  {% if can %}<section class="spaced"><h2>{% translate "Remove them" %}</h2>
+  {% if can %}<section class="spaced"><h2>{% translate "Print labels for them" %}</h2>
+  <p>{% translate "Each gets a QR label that opens the very thing. Several copies counted together get one label." %}</p>
+  <form method="post" action="{% url 'label_things' %}">{% csrf_token %}<input type="hidden" name="items" value="{{ items }}"><button class="btn">{% translate "Make labels" %}</button></form></section>
+  <section class="spaced"><h2>{% translate "Remove them" %}</h2>
   <p>{% translate "They leave their collection for everyone who sees it, with all copies. You can put them back." %}{% if boxes %} {% translate "What is in a box set goes with it." %}{% endif %}</p>
   <details class="to-list"{% if open == "remove" %} open{% endif %}><summary class="btn">{% translate "Say why" %}</summary><form method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}"><input type="hidden" name="do" value="remove">
     {% for reason in leaving.reasons %}<div class="f"><label class="tick"><input type="radio" name="why" value="{{ reason.value }}"{% if reason.on %} checked{% endif %} required><span>{{ reason.label }}{% if reason.about %}<small>{{ reason.about }}</small>{% endif %}</span></label></div>{% endfor %}{{ leaving.why.errors }}

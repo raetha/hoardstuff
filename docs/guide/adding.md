@@ -10,7 +10,7 @@ To see whether you have something already, use the [scan button at the top of ev
 
 HoardStuff looks the number up and shows what it found:
 
-- **Add** saves it straight away.
+- **Add** puts it on the shelf straight away. Its cover and last details follow within seconds. When a source can't be reached, the thing's page says so, and HoardStuff tries again by itself. **Try now** there does it at once.
 - **Check first** opens the full form over the results, filled in, so you can change something before saving.
 - **You already have this** marks what is in the collection already. **One more copy** counts a second one that is just the same, and **Add it separately** keeps it as a thing of its own.
 - **Sam has it in Film night** tells you about copies of other people, and those in your other collections, as far as you can see them. You can still add yours.

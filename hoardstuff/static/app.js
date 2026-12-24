@@ -151,6 +151,27 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   });
   addEventListener("pagehide", () => wait(""));
 
+  // The cover and last details of a thing that was just added. After a minute, a reload shows how it went.
+  const waits = $("[data-waits]");
+  if (waits) {
+    const look = async (left) => {
+      try {
+        const answer = await fetch(waits.dataset.waits);
+        if (answer.redirected) return;
+        if (answer.status === 200) {
+          waits.innerHTML = await answer.text();
+          const cover = $("template", waits).content.firstElementChild;
+          $(".stage > .cover, .stage > a:has(> .cover)").replaceWith(cover);
+          return;
+        }
+      } catch {
+        // The next one may get through.
+      }
+      if (left) setTimeout(look, 1500, left - 1);
+    };
+    setTimeout(look, 1000, 40);
+  }
+
   // A form that takes a while can't be sent twice.
   document.addEventListener("submit", (event) => {
     if (event.defaultPrevented || !event.target.matches("[data-once]")) return;

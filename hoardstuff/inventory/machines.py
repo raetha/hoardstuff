@@ -12,6 +12,7 @@ from hoardstuff.colors import text_on
 
 register = template.Library()
 
+# not shown from here
 _CROSS = "M{x} {y}v1.5h-1.5v1.5h1.5v1.5h1.5v-1.5h1.5v-1.5h-1.5v-1.5z"
 
 
@@ -106,6 +107,7 @@ _KNOWN = {
     "Amiga": ("Amiga", "keyboard", _SKY),
     "ZX Spectrum": ("Spectrum", "keyboard", _INK),
 }
+# shown again
 COMPUTERS = ("Windows", "Mac", "Linux")
 
 

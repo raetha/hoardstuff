@@ -2,7 +2,7 @@
 {% block title %}{{ item.called }} · {% endblock %}
 {% block main %}
 <div class="thing">
-  <div class="stage wall" style="{{ wall_style }}">{% if item.cover %}<a href="{{ item.cover_href }}" aria-label="{% translate "The whole picture" %}">{% include "_cover.html" %}</a>{% else %}{% include "_cover.html" %}{% endif %}
+  <div class="stage wall" style="{{ wall_style }}">{% include "_whole_cover.html" %}
     {% if other_side %}<a class="cover" href="{% url 'item_cover' item.pk other_side.name %}"><img src="{% url 'item_cover' item.pk other_side.medium %}" alt="{{ other_side.caption|default:_("The other side") }}"></a>{% endif %}
     {% if pictures and can_edit or pictures|length > 1 %}<ul class="pictures">{% for p in pictures %}<li><a href="{% url 'item_cover' item.pk p.name %}"><img src="{% url 'item_cover' item.pk p.small %}" alt="{{ p.caption|default:_("Picture") }}" loading="lazy"></a>{% if p.caption %}<small>{{ p.caption }}</small>{% endif %}
       {% if can_edit %}<form method="post" action="{% url 'picture_change' item.pk p.pk %}">{% csrf_token %}{% if p.name != item.cover %}<button>{% translate "Make it the cover" %}</button>{% endif %}{% if not p.source_url or p.name == item.cover %}<button name="remove" value="1">{% if p.source_url %}{% translate "Don't show" %}{% else %}{% translate "Remove" %}{% endif %}</button>{% endif %}</form>{% endif %}</li>{% endfor %}</ul>{% endif %}
@@ -14,7 +14,8 @@
     {% if box %}<p>{% blocktranslate trimmed with href=box.href %}In the box set <a href="{{ href }}">{{ box }}</a>{% endblocktranslate %}</p>{% endif %}
     <p class="by">{% if makers %}{% for m in makers %}<a href="{{ m.href }}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.maker }}{% endif %}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
     {% if item.look.machine or glance %}<ul class="glance">{% if item.look.machine %}<li>{% include "_machine.html" with machine=item.look.machine %}</li>{% endif %}{% for cell in glance %}<li>{% if cell.column.named %}<span class="soft">{{ cell.column.label }}</span> {% endif %}{{ cell.text }}</li>{% endfor %}</ul>{% endif %}
-    {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">{% translate "Edit" %}</a><a class="btn" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a></div>{% endif %}
+    {% if waiting %}<div class="waits"{% if not waiting.tries %} data-waits="{% url 'item_waiting' item.pk %}"{% endif %} role="status">{% include "_still_coming.html" %}</div>{% endif %}
+    {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">{% translate "Edit" %}</a><a class="btn" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a><a class="btn" href="{% url 'item_tags' item.pk %}">{% translate "Tags" %}</a></div>{% endif %}
     {% if not shelf.public %}{% include "_lists.html" %}{% endif %}
     {% if item.listed_by %}<p>{% blocktranslate trimmed with person=item.listed_by %}Added to the list by {{ person }}.{% endblocktranslate %}</p>{% endif %}
     {% if item.can_take_out %}<form method="post" action="{% url 'list_out' item.door.pk item.pk %}" data-once>{% csrf_token %}<button class="btn">{% translate "Take it out of the list" %}</button></form>{% endif %}
@@ -31,6 +32,7 @@
     <dl>
       {% if several %}<dt>{% translate "Whose it is" %}</dt><dd>{{ item.belongs_to|default:_("Everyone's") }}</dd>{% endif %}
       {% if item.where %}<dt>{% if item.lent and not item.lent.free %}{% translate "Goes back to" %}{% else %}{% translate "Where it is" %}{% endif %}</dt><dd>{% include "_where.html" with trail=item.where.trail %}</dd>{% endif %}
+      {% if tags %}<dt>{% translate "Tags" %}</dt><dd class="codes">{{ tags|join:", " }}</dd>{% endif %}
       {% if item.condition %}<dt>{% translate "Condition" %}</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
       {% if item.signed %}<dt>{% translate "Signed" %}</dt><dd>{% if item.signed_by %}{% blocktranslate trimmed with signed_by=item.signed_by %}By {{ signed_by }}{% endblocktranslate %}{% else %}{% translate "Yes" %}{% endif %}</dd>{% endif %}
       {% if item.acquired_on %}<dt>{% translate "Got it on" %}</dt><dd>{{ item.acquired_on|date:_("j F Y") }}</dd>{% endif %}
@@ -73,7 +75,7 @@
     {% for row in own_values %}<div class="was"><strong>{{ row.field.label|said }}</strong><div>{% if row.mine %}{{ row.mine|truncatewords:20 }}{% else %}<span class="soft">{% translate "Empty" %}</span>{% endif %}</div><div><span class="soft">{{ source_name }}:</span> {{ row.theirs|truncatewords:20 }}</div><form method="post" action="{% url 'item_go_back' item.pk %}">{% csrf_token %}<button class="btn" name="path" value="{{ row.field.path }}" aria-label="{% blocktranslate with label=row.field.label|said|lower %}Use theirs: {{ label }}{% endblocktranslate %}">{% translate "Use theirs" %}</button></form></div>{% endfor %}
     {% if own_values|length > 1 %}<form method="post" action="{% url 'item_go_back' item.pk %}" style="margin:14px 0 28px">{% csrf_token %}{% for row in own_values %}<input type="hidden" name="path" value="{{ row.field.path }}">{% endfor %}<button class="btn">{% translate "Use theirs for all of them" %}</button></form>{% endif %}{% endif %}
     {% if source_name %}<p class="soft">{% if credit %}<a href="{{ item.source_url }}" rel="noreferrer">{{ credit }}</a>{% elif item.source_url %}{% blocktranslate trimmed with url=item.source_url %}Details from <a href="{{ url }}" rel="noreferrer">{{ source_name }}</a>.{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}Details from {{ source_name }}.{% endblocktranslate %}{% endif %}{% if asked_again %} {% blocktranslate trimmed with day=item.checked_at|date:_("j F Y") %}Last checked on {{ day }}.{% endblocktranslate %}{% endif %}</p>{% endif %}
-    {% if asked_again %}<form method="post" action="{% url 'item_refresh' item.pk %}" data-once>{% csrf_token %}<button class="btn">{% translate "Check for newer details" %}</button></form>{% endif %}
+    {% if asked_again and not waiting %}<form method="post" action="{% url 'item_refresh' item.pk %}" data-once>{% csrf_token %}<button class="btn">{% translate "Check for newer details" %}</button></form>{% endif %}
   </div>
 </div>
 {% if series %}

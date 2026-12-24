@@ -30,6 +30,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
 - A place's label (`inventory/labels.py`) shows its name and code, never its note or what is in it. A scanned one is only searched for its code: never follow the address on it.
+- What a scanned code is on comes only from `tags.holders`, and a code is put on something only with `tags.put_on` (`docs/architecture.md`, "Tags"). Show codes only to whom `private.knows` says.
 - The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them, by the rights of whoever added each (`docs/architecture.md`, "Lists"). Put things in with `lists.keeping.put`, with `by` for anyone but the list's owner.
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
 - What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").

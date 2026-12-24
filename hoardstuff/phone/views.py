@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from django.contrib.auth.decorators import login_not_required
-from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.templatetags.static import static
@@ -13,15 +12,14 @@ from django.views.decorators.cache import never_cache
 
 from hoardstuff import languages, siteconfig
 from hoardstuff.accounts import two_step
-from hoardstuff.inventory import boxes, copies, identifiers, labels, looks
+from hoardstuff.inventory import boxes, copies, identifiers, looks, tags
 from hoardstuff.inventory.access import collections_of, shelve, shelves_of
 from hoardstuff.inventory.looking_up import may_scan
-from hoardstuff.inventory.models import ADDS, CollectionType, Item
+from hoardstuff.inventory.models import ADDS, CollectionType, Item, Tag
 from hoardstuff.inventory.places import Places
 from hoardstuff.lending import loans
 from hoardstuff.siteconfig import branding
 
-MOST = 200  # things to show for one barcode
 WORKER = Path(__file__).with_name("worker.js")
 
 # ---- do we have this?
@@ -29,34 +27,35 @@ WORKER = Path(__file__).with_name("worker.js")
 
 @may_scan
 def scan(request):
-    """Whether a barcode is on any shelf, and if not, which collections it could go in. A place's label opens
-    the place."""
-    asked = request.GET.get("q", "").strip()[:200]
+    """What has this code. A tag opens the very thing or place it is on. A product's barcode says whether one is on
+    any shelf, and if not, which collections it could go in."""
+    asked = request.GET.get("q", "").strip()[: Tag.LONGEST]
     shelves = shelves_of(request.user)
-    small = _has_comics(shelves.values())
+    context = {"small": _has_comics(shelves.values()), "labels": True}
     if not asked:
-        return render(request, "scan.html", {"small": small, "labels": True})
-    if label := labels.code_in(asked):
-        return redirect("at", label)
-    code = identifiers.parse(asked)
-    things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
-    found = list(things.filter(identifier=code or asked)[:MOST])
-    issues = False
-    if not found and small and code and len(code) in (12, 13) and not identifiers.is_isbn(code):
-        # Without the small barcode it says which comic it is, but not which issue.
-        with_small = Q(identifier__regex=rf"^{code}([0-9]{{2}}|[0-9]{{5}})$")
-        found = list(things.filter(with_small)[:MOST])
-        issues = bool(found)
-    if not found and not code:  # a title, most likely
-        return redirect(f"{reverse('search')}?{urlencode({'q': asked})}")
-    shelve(found, shelves)
-    Places(request.user).tell(*found)
+        return render(request, "scan.html", context)
+    tag, places = tags.read(asked), Places(request.user)
+    spots, found = tags.holders(request.user, tag, shelves, places)
+    if len(spots) + len(found) == 1:
+        return redirect("place", spots[0].pk) if spots else redirect("item", found[0].pk)
+    code, issues, unknown = identifiers.parse(asked), False, False
+    tagged = bool(spots or found)
+    if not tagged:
+        found, issues = tags.with_barcode(asked, shelves)
+    if not found and not tagged and not code:
+        # A camera only reads codes. What someone typed can be a title.
+        unknown = "scanned" in request.GET or bool(tags.code_in(asked)) or tags.looks_like_one(asked)
+        if not unknown:
+            return redirect(f"{reverse('search')}?{urlencode({'q': asked})}")
+    places.tell(*found)
     copies.tell_whose(request.user, *found)
     boxes.tell(*found)
     loans.tell(request.user, *found)
-    adding = _could_hold(request.user, code) if code else []
-    context = {"asked": asked, "code": code, "found": found, "issues": issues, "adding": adding}
-    context |= {"small": small, "labels": True}
+    context |= {
+        "asked": asked, "code": code, "tag": tag, "found": found, "spots": spots, "tagged": tagged,
+        "issues": issues, "unknown": unknown,
+        "adding": _could_hold(shelves, code or "", tag) if code or unknown else [],
+    }  # fmt: skip
     return render(request, "scan.html", context)
 
 
@@ -65,15 +64,19 @@ def _has_comics(shelves) -> bool:
     return any(shelf.type.lookup == CollectionType.Lookup.COMICS for shelf in shelves)
 
 
-def _could_hold(user, code: str) -> list:
+def _could_hold(shelves: dict, code: str, tag: str) -> list:
     """The collections this person may add it to, the likely ones first: books for an ISBN, comics for a
-    barcode with a small one beside it, and the others for anything else."""
-    fitting = [shelf for shelf in shelves_of(user).values() if shelf.role_of(user) in ADDS]
+    barcode with a small one beside it, and the others for anything else. A tag doesn't say what it is on, so it
+    only waits for what is added next."""
+    fitting = [shelf for shelf in shelves.values() if shelf.role in ADDS]
     for shelf in fitting:
         by_hand = shelf.type.lookup == CollectionType.Lookup.NONE
         address, name = ("item_new", "identifier") if by_hand else ("item_find", "q")
-        shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode({name: code})}"
+        asked = {name: code} if code else {"tag": tag}
+        shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode(asked)}"
     Lookup = CollectionType.Lookup
+    if not code:
+        return fitting
     if len(code) > 13:
         return sorted(fitting, key=lambda shelf: shelf.type.lookup != Lookup.COMICS)
     isbn = identifiers.is_isbn(code)

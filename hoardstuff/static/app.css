@@ -474,6 +474,9 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .thing { display: grid; grid-template-columns: minmax(200px, 38%) minmax(0, 1fr); }
 .thing .stage { display: grid; justify-items: center; align-content: start; padding: 44px var(--gutter); }
 .thing .stage > .cover, .thing .stage > a { width: min(340px, 100%); }
+.waits { margin: 0 0 18px; padding: 12px 16px; border-radius: 6px; background: var(--panel); }
+.waits p { margin: 0; }
+.waits form { margin-top: 10px; }
 .thing .facts { padding: 40px var(--gutter) 56px clamp(24px, 4vw, 56px); }
 .thing h1 { font-size: clamp(36px, 5vw, 58px); }
 .by { margin: 10px 0 22px; font-size: 21px; }
@@ -599,7 +602,17 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .was del { color: var(--soft); }
 .was img { height: 110px; width: auto; border-radius: 3px; }
 
+.codes { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.plain li.row { justify-content: space-between; }
+.label .bare { font-family: inherit; font-size: calc(var(--h) / 8); letter-spacing: .04em; }
+
 /* ---- finding things */
+.answer { padding: 16px 20px; margin-bottom: 28px; background: var(--panel); border-left: 6px solid var(--accent); border-radius: 6px; }
+.answer.problem { border-left-color: var(--bad); }
+.answer > p:first-child { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.answer > :is(.row, p:last-child:not(:first-child)) { margin: 14px 0 0; }
+.few { width: 90px; }
+.airy { margin: 36px 0 12px; }
 .scan { display: flex; gap: 10px; max-width: 760px; }
 .scan input { min-height: 60px; font-size: 22px; }
 .wall .scan input { border-color: transparent; }

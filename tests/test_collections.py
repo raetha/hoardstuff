@@ -10,7 +10,7 @@ from hoardstuff.urls import urlpatterns
 
 THING_ACTIONS = (
     "item_restore", "item_go_back", "item_refresh", "item_same", "item_one_more", "item_apart", "picture_add",
-    "item_price", "item_out",
+    "item_price", "item_out", "item_waiting",
 )  # fmt: skip
 
 
@@ -41,6 +41,7 @@ def _pages(shelf, book):
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("item_spine", args=i), "get", "manager"),
+        (reverse("item_tags", args=i), "get", "manager"),
         (reverse("spine_cut", args=[book.pk, 1]), "missing", "manager"),
         (reverse("series", args=c), "missing", "viewer"),
         (reverse("series_change", args=c), "post", "member"),
