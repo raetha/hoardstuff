@@ -16,19 +16,19 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 - **Nothing in the way.** Turn off what you or your family don't collect.
 - **One container.** SQLite is built in; PostgreSQL, MariaDB, and Redis or Valkey are there if you want them.
 
-> HoardStuff is a prototype. There is no release yet, so for now it runs from this source.
+> HoardStuff is a prototype. There is no release yet, so for now you get the newest test build.
 
 ## Run it
 
-With Docker, from the `dev` branch:
+With Docker, on a computer or server with an Intel, AMD or 64-bit ARM processor:
 
 ```sh
-git clone -b dev https://github.com/raetha/hoardstuff
-cd hoardstuff
-docker compose up -d --build
+mkdir hoardstuff && cd hoardstuff
+curl -fsSo compose.yaml https://raetha.github.io/hoardstuff/compose.yaml
+docker compose up -d
 ```
 
-Open <http://localhost:8000> and make the first account. That account runs the server. Do this straight away if others can reach the address, since whoever comes first gets it.
+Open <http://localhost:8000> and follow the steps. They ask for a setup code, which `docker compose logs hoardstuff` shows, and end with your account, which runs the server. Your data is in the `data` folder beside the Compose file. [Install](docs/guide/install.md) says more, also about other databases, and [Updates and backups](docs/guide/upkeep.md) how to stay up to date.
 
 To look around with sample collections instead, run this before making an account, then sign in as `alex` or `robin` with the password `look-around`:
 
@@ -37,8 +37,6 @@ docker compose exec hoardstuff python3 entrypoint.py demo
 ```
 
 The sample accounts have a password everyone can read here, so don't put them on the internet. To start over, stop the container and empty its data folder.
-
-Once there are published images, copy [examples/docker-compose.yml.example](examples/docker-compose.yml.example) instead.
 
 ## Guide
 

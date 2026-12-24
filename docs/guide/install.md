@@ -2,15 +2,15 @@
 
 You need a machine that runs [Docker](https://docs.docker.com/engine/install/) with Compose, such as a home server, a NAS or a Raspberry Pi with a 64-bit system.
 
-> There is no release yet, so for now HoardStuff is built from its source. That takes a few minutes the first time.
-
 ## Start it
 
 ```sh
-git clone -b dev https://github.com/raetha/hoardstuff
-cd hoardstuff
-docker compose up -d --build
+mkdir hoardstuff && cd hoardstuff
+curl -fsSo compose.yaml https://raetha.github.io/hoardstuff/compose.yaml
+docker compose up -d
 ```
+
+This saves the [Compose file](../../examples/docker-compose.yml.example) in a new folder and starts HoardStuff from its published image, `ghcr.io/raetha/hoardstuff`. Your data goes in the `data` folder beside it. To change the port or another setting, save [.env.example](../../examples/.env.example) there as `.env`, edit it and run `docker compose up -d` again.
 
 Open `http://localhost:8000`, or the server's address with `:8000`, and follow the steps. The first one asks for a setup code that only you can read, so that nobody else can take your new server. It is in the container's log once you have opened the page:
 

@@ -94,11 +94,10 @@ PostgreSQL 19 can't read the files of version 18. Make a [backup](#backups), sto
 
 ## Update
 
-With PostgreSQL or MariaDB, make a [backup](#backups) first, since an update can change the database. With SQLite, HoardStuff does that by itself. Until there is a release, updating means building the newest source:
+With PostgreSQL or MariaDB, make a [backup](#backups) first, since an update can change the database. With SQLite, HoardStuff does that by itself. Then, in the folder with your Compose file:
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
 When it starts, HoardStuff updates the database by itself, whichever version it was from. You don't have to start over, also not between [test builds](#test-builds).
@@ -118,19 +117,15 @@ If HoardStuff can't start because the database can't be updated, the log says wh
 
 ## Security updates
 
-Once there are releases, `latest` and `X.Y` (such as `0.1`) always point to a tested image with recent fixes: each month the latest release is rebuilt with current system packages. Update with:
-
-```sh
-docker compose pull && docker compose up -d
-```
+Once there are releases, `latest` and `X.Y` (such as `0.1`) always point to a tested image with recent fixes: each month the latest release is rebuilt with current system packages. [Update](#update) once a month to get them.
 
 `X.Y.Z` stays exactly as released, and each rebuild also has a tag that never moves, such as `0.1.0.1`.
 
 ## Test builds
 
-Each change on the `dev` branch that affects the app publishes `ghcr.io/raetha/hoardstuff:dev`. To run it instead of building, start from the [example Compose file](../../examples/docker-compose.yml.example) and set `IMAGE_TAG=dev`.
+Each change on the `dev` branch that affects the app publishes `ghcr.io/raetha/hoardstuff:dev`. Until the first release, the Compose files run that. Each build also has a tag that never moves, such as `0.1.0-dev.65`.
 
-Once there are releases, you go back to one by setting the tag to `latest` again, and restoring a backup from before if the test build had changed the database.
+`IMAGE_TAG` in `.env` picks another tag than the Compose file's own. Once there are releases, `IMAGE_TAG=latest` moves you to them, and `IMAGE_TAG=dev` is for trying what comes next. To go back from a test build to a release that is older, also [put back a backup](#put-a-backup-back) from before if the test build had changed the database.
 
 ## When something goes wrong
 

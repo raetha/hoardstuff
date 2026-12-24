@@ -6,7 +6,7 @@
 services:
   hoardstuff:
     container_name: hoardstuff
-    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-dev}
     restart: unless-stopped
     # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
     # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.

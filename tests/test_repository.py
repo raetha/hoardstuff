@@ -107,6 +107,17 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
     assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
 
 
+def test_every_example_runs_the_same_published_image():
+    """The newest test build until the first release, and the latest release after it."""
+    tag = "dev" if (ROOT / "DRAFT").exists() else "latest"
+    for name in ("examples/docker-compose.yml.example", *DATABASES, *INTERNET):
+        service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
+        assert service["image"] == f"ghcr.io/raetha/hoardstuff:${{IMAGE_TAG:-{tag}}}", name
+        assert "build" not in service, name
+    for path in (ROOT / "examples").rglob(".env.example"):
+        assert re.findall(r"IMAGE_TAG=(\S+)", path.read_text()) == [tag], path
+
+
 @pytest.mark.parametrize("name", DATABASES)
 def test_nothing_outside_reaches_an_examples_database(name):
     """HoardStuff unpickles what Valkey holds, so whoever can write there could run code in it."""

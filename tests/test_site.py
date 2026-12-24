@@ -16,6 +16,8 @@ import build_site  # noqa: E402
 @pytest.mark.django_db
 def test_the_website_builds(tmp_path):
     build_site.build(tmp_path)
+    assert f"{build_site.URL}compose.yaml" in (tmp_path / "guide/install.html").read_text()
+    assert "image: ghcr.io/raetha/hoardstuff:" in (tmp_path / "compose.yaml").read_text()
     demo = tmp_path / "demo"
     home = (demo / "index.html").read_text()
     assert "Film night" in home and "csrfmiddlewaretoken" not in home
