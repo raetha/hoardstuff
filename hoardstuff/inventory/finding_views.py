@@ -62,7 +62,7 @@ class Found(facets.Narrowed):
 
 def search(request):
     from hoardstuff.lending import loans
-    from hoardstuff.lists.models import ThingList
+    from hoardstuff.lists.keeping import open_lists
 
     found = Found(request.user, request.GET)
     query, mine, ranges = found.query, found.shelves, found.ranges
@@ -93,7 +93,7 @@ def search(request):
         "between": bool(found.between),
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
-        "asked": request.GET.urlencode(), "your_lists": ThingList.objects.filter(owner=request.user),
+        "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
     }  # fmt: skip
     return render(request, "search.html", context)
 
