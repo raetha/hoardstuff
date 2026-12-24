@@ -4,13 +4,9 @@ from django.db.models.signals import post_delete, post_migrate
 
 
 def sync_builtin_types(sender, using, **kwargs):
-    from .builtin_types import BUILTIN_TYPES
-    from .models import CollectionType
+    from . import builtin_types
 
-    for spec in BUILTIN_TYPES:
-        CollectionType.objects.using(using).update_or_create(
-            slug=spec["slug"], defaults={**spec, "builtin": True, "created_by": None}
-        )
+    builtin_types.save(using)
 
 
 def remove_files(sender, instance, **kwargs):
