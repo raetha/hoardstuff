@@ -242,7 +242,7 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - Who has a thing is known to the same people as its price (`private.knows`), and to the borrower. Whoever else can open the collection learns that it is out, since they would look for it otherwise. `loans.tell(person, *items)` gives each thing `lent` accordingly. Public pages never call it.
 - The borrower sees the title of what they have even when they can't see its collection, because they are holding it. Nothing leads from there to its page.
 - Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
-- A person has one request for a thing at a time. The answer stays on it until they put it away, which is how they hear of it without email. Noting a loan to someone who had asked answers them too.
+- A person has one request for a thing at a time. The answer stays on it until they put it away, so they hear of it without email too. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
 
 ## Wish lists
@@ -350,6 +350,10 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
 - The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
 - Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- Emails about loans, requests and groups (`hoardstuff/notices`) only repeat what is in the app, so nothing depends on them. Each `Kind` can be turned off, and a row in `Muted` says that someone did. That way a new kind is on for everyone without filling anything in.
+- They do hold names and messages that someone typed, unlike the email that confirms an address. They only go to confirmed addresses of people with an account here, and one person can cause five to another, and a hundred in all, in a quarter of an hour.
+- A request goes to everyone who may answer it (`loans.who_answers`), and so does the word that a loan is late. A manager who only may note loans gets neither.
+- Each loan keeps the day it was due when a reminder went out (`soon_for`, `late_for`), so a new day brings new reminders and nothing has to be reset. It is noted before the sending: a mail server that is down costs one reminder, and doesn't bring the same one every hour.
 - A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
 - Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
 - Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.

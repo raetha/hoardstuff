@@ -14,11 +14,15 @@ Open the link that HoardStuff sends there to confirm the address. From then on:
 - You can get a new password by yourself.
 - You get an email when your password, address, authenticator app or passkeys are changed, in case it wasn't you.
 
-It is used for nothing else, and only you and those who run the server see it. An address that isn't confirmed can't do any of this, because it might have a typing mistake in it and be someone else's. You can use HoardStuff all the same, and the home page reminds you. An invitation that came by email confirms the address when you open it, and so does [signing in with another account](#sign-in-with-another-account) that has the same address and says it is checked.
+It is also where [the emails you choose](#emails-you-get) go. Only you and those who run the server see it. An address that isn't confirmed can't do any of this, because it might have a typing mistake in it and be someone else's. You can use HoardStuff all the same, and the home page reminds you. An invitation that came by email confirms the address when you open it, and so does [signing in with another account](#sign-in-with-another-account) that has the same address and says it is checked.
 
 Change your address under **Your account → Your email address**. The old one keeps working until the new one is confirmed. An address can be confirmed for one account only. If a child has none, many mail services deliver `you+child@example.org` to `you@example.org`, so that can be theirs.
 
 This needs a server that can [send email](settings.md#email). Until then, your address is kept, and you can confirm it once email is set up.
+
+## Emails you get
+
+**Your account → Emails you get** lists what HoardStuff can write to you about: [loans and requests to borrow](lending.md#get-an-email-about-it), and being asked to join a family or added to a group. All are on until you turn them off, and everything in them is on your first page or under **Loans** and **People** too. You always get the emails about how you sign in.
 
 ## Forgot your password?
 

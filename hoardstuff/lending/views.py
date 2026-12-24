@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff.inventory import copies, private
 from hoardstuff.inventory.views import PER_PAGE, _collections, _open_item
+from hoardstuff.notices import telling
 
 from . import loans as lending
 from .forms import AnswerForm, LoanForm
@@ -97,6 +98,8 @@ def _loan_page(request, loan: Loan):
                 else NO_COPY,
             )
         else:
+            if new:
+                telling.lent(loan, request.user)
             messages.success(
                 request,
                 _("%(called)s is lent to %(who)s.") % {"called": item.called, "who": loan.who} if new else _("Saved."),
@@ -159,7 +162,9 @@ def item_ask(request, pk):
     item = _open_item(request.user, pk)
     if not lending.can_ask(item, request.user):
         raise PermissionDenied
-    lending.ask(item, request.user, request.POST.get("message", "").strip()[:300])
+    message = request.POST.get("message", "").strip()[:300]
+    lending.ask(item, request.user, message)
+    telling.asked(item, request.user, message)
     messages.success(request, _("Asked. You'll see the answer on your first page and under Loans."))
     return redirect("item", pk)
 
@@ -178,6 +183,7 @@ def request_answer(request, pk):
     if "yes" not in request.POST:
         asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
         asked.save()
+        telling.refused(asked)
         messages.success(request, _("%(user)s will see that you said no.") % {"user": asked.user})
         return redirect("loans")
     try:
@@ -186,6 +192,7 @@ def request_answer(request, pk):
     except lending.NotFree:
         messages.error(request, _("%(called)s is lent out already. Say yes once it is back.") % {"called": item.called})
     else:
+        telling.lent(loan, request.user, reply=reply, asked=True)
         messages.success(request, _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user})
     return redirect("loans")
 

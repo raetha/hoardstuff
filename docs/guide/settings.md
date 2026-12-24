@@ -15,7 +15,7 @@ With either of them, the bottom of each page says “Powered by HoardStuff”. T
 
 ### Email
 
-HoardStuff can send email through a Google account, or through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. Without it, everything else works. Accounts have an email address either way, and people can confirm theirs once this is set up.
+HoardStuff can send email through a Google account, or through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. They also hear about [loans and invitations](signing-in.md#emails-you-get), as far as they want. Without it, everything else works. Accounts have an email address either way, and people can confirm theirs once this is set up.
 
 1. Under **Server settings → HTTPS and proxies**, fill in the address people open. Links in emails start with it.
 2. Under **Server settings → Email**, [connect a Google account](#a-google-account), or fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.

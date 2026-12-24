@@ -21,6 +21,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import languages, mail, siteconfig
+from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
 from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
@@ -263,6 +264,7 @@ def account(request):
         {
             "profile": profile,
             "password": password,
+            "emails": notices.choices(request.user),
             "site_style": branding.style(siteconfig.values()),
             **_ways_in(request),
         },

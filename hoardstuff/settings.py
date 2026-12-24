@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "hoardstuff.lists",
     "hoardstuff.wishes",
     "hoardstuff.lending",
+    "hoardstuff.notices",
     "hoardstuff.connections",
     "hoardstuff.jobs",
     "hoardstuff.backups",

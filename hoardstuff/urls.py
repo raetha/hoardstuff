@@ -23,6 +23,7 @@ from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
+from hoardstuff.notices import views as notices
 from hoardstuff.phone import views as phone
 from hoardstuff.setup import views as setup
 from hoardstuff.siteconfig import views as siteconfig
@@ -174,6 +175,7 @@ urlpatterns = [
     path("account/email/", accounts.account_email, name="account_email"),
     path("account/email/needed/", accounts.address_needed, name="address_needed"),
     path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
+    path("account/emails/", notices.choose, name="account_emails"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/two-step/", accounts.two_step_needed, name="two_step_needed"),

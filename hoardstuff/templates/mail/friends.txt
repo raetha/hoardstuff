@@ -1,0 +1,10 @@
+{% autoescape off %}{% blocktranslate trimmed %}You're in “{{ group }}” now{% endblocktranslate %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% blocktranslate trimmed %}{{ by }} added you to the group “{{ group }}” on {{ server_name }}. You see the collections that people share with it, and nobody sees yours until you share them. You can leave the group on its page:{% endblocktranslate %}
+
+{{ link }}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}
