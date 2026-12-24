@@ -66,8 +66,9 @@ def run(pk) -> None:
             with Export(waiting.path) as export:
                 asked = waiting.asked
                 work = Restorer(
-                    export, waiting.user, asked["into"], share=asked["share"], made=dict(waiting.made), tell=tell
-                )
+                    export, waiting.user, asked["into"], share=asked["share"], settings=asked.get("settings", False),
+                    made=dict(waiting.made), tell=tell,
+                )  # fmt: skip
                 Restoring.objects.filter(pk=pk).update(total=work.total)
                 outcome = work.run()
         except Stopped:

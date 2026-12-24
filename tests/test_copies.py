@@ -6,16 +6,20 @@ import re
 from decimal import Decimal
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from hoardstuff.exporting.formats import as_goodreads
 from hoardstuff.exporting.gather import Export
+from hoardstuff.files.keeping import add as keep
 from hoardstuff.importing.saving import bring_in
 from hoardstuff.inventory import copies, covers
 from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.models import Collection, Item, Place
+from hoardstuff.lending.models import Loan
+from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.lookup import Candidate, Result
 from hoardstuff.plugins import Record, Status
 from hoardstuff.tracking import syncing
@@ -322,3 +326,117 @@ def test_many_of_the_same_thing_are_counted_quickly(people, shelf):
     items = [Item(pk=n, collection=shelf, title="Forest", maker="A", work_key="forest|a") for n in range(20000)]
     copies.mark(items)
     assert items[0].again and not items[0].elsewhere
+
+
+# ---- one count again
+
+
+@pytest.fixture
+def pair(robin, people, shelf, book):
+    """Two of three copies in one count, and one that was set apart from them."""
+    book.copies, book.price, book.source, book.source_id = 3, Decimal("9.00"), "openlibrary", "OL1M"
+    book.save()
+    robin.post(reverse("item_apart", args=[book.pk]))
+    book.refresh_from_db()
+    return book, shelf.items.exclude(pk=book.pk).get()
+
+
+def together(client, one, other):
+    return client.post(reverse("item_join", args=[one.pk]), {"other": other.pk}, follow=True)
+
+
+def test_copies_become_one_count_again(robin, people, shelf, pair, picture):
+    book, apart = pair
+    sam = people["sam"]
+    covers.choose(book, covers.add(book, covers.read(picture()), by=people["robin"]))
+    copies.copy_cover(apart, book)
+    photo = covers.add(apart, covers.read(picture((9, 9, 200), (300, 500))), by=people["robin"], caption="A crease")
+    book.save()
+    apart.notes, apart.condition = "From the fair", "fine"
+    apart.save()
+    apart.tags.create(code="K2M4P6R8")
+    keep(apart, SimpleUploadedFile("receipt.pdf", b"%PDF-1.4 "), by=people["robin"], what="receipt")
+    put(favorites_of(people["robin"]), [apart.pk])
+    Loan.objects.create(item=apart, borrower=sam)
+    apart.personal.create(user=sam, rating=4, review="Sam's word")
+    assert "Count it with this one" in robin.get(reverse("item", args=[book.pk])).text
+
+    assert "That makes 3 copies" in together(robin, book, apart).text
+    book = shelf.items.get()
+    assert (book.copies, book.price, book.condition) == (3, Decimal("9.00"), "fine")
+    assert book.notes.endswith("From the fair")
+    assert [one.pk for one in book.pictures.exclude(name=book.cover)] == [photo.pk]  # the cover isn't there twice
+    assert robin.get(reverse("item_cover", args=[book.pk, photo.name])).status_code == 200
+    assert book.tags.get().code == "K2M4P6R8" and book.attachments.count() == book.loans.count() == 1
+    assert book.list_entries.count() == 1 and book.personal.get().review == "Sam's word"
+
+
+def test_what_differs_is_said_and_nothing_is_lost(robin, people, pair):
+    book, apart = pair
+    Item.objects.filter(pk=book.pk).update(condition="fine", place=Place.objects.create(user=people["robin"], name="A"))
+    Item.objects.filter(pk=apart.pk).update(
+        condition="worn", place=Place.objects.create(user=people["robin"], name="B"), value=5
+    )
+    said = together(robin, book, apart).text
+    assert "Condition, Where it is, Worth now" in said
+    book.refresh_from_db()
+    assert book.copies == 2 and Item.objects.filter(pk=apart.pk).exists()
+
+
+def test_only_copies_of_one_person_in_one_collection_become_one(client, people, shelf, pair, club, sams):
+    book, apart = pair
+    client.force_login(people["robin"])
+    assert together(client, book, book).status_code == 404
+    assert together(client, book, sams).status_code == 403
+    Item.objects.filter(pk=apart.pk).update(owner=people["sam"])
+    assert together(client, book, apart).status_code == 404
+    Item.objects.filter(pk=apart.pk).update(owner=None, identifier="9780441013593")  # another edition
+    assert together(client, book, apart).status_code == 404
+    Item.objects.filter(pk=apart.pk).update(identifier=ISBN)
+    inside = shelf.items.create(title="In it", box=apart)
+    assert together(client, book, apart).status_code == 404
+    inside.delete()
+    # A manager who may not know where it is hears nothing of a place.
+    Item.objects.filter(pk=apart.pk).update(place=Place.objects.create(user=people["robin"], name="Safe"))
+    shelf.memberships.create(user=people["sam"], role="manager")
+    client.force_login(people["sam"])
+    assert together(client, book, apart).status_code == 404
+
+
+def test_what_someone_said_about_both_is_kept(people, pair):
+    book, apart = pair
+    robin = people["robin"]
+    book.personal.create(
+        user=robin, status="read", rating=3, review="Fine", reads=[{"finished": "2020-01-01"}], times=1
+    )
+    apart.personal.create(user=robin, status="reading", review="Better", reads=[{"finished": "2024-01-01"}], times=1)
+    assert copies.join(book, apart, by=robin) == []
+    mine = book.personal.get()
+    assert (mine.status, mine.rating, mine.review, mine.times) == ("reading", 3, "Fine\n\nBetter", 2)
+    assert [read["finished"] for read in mine.reads] == ["2020-01-01", "2024-01-01"]
+
+
+def test_a_service_does_not_bring_the_second_one_back(people, shelf, pair, shelfie, link):  # noqa: F811
+    book, apart = pair
+    for item, number in ((book, "7"), (apart, "8")):
+        item.outside_ids.create(user=people["robin"], service="shelfie", remote_id=number)
+    shelfie.has = [Record(title=book.title, maker=book.maker, identifier=ISBN, source_id=n, owned=True) for n in "78"]
+    copies.join(book, apart, by=people["robin"])
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert not link.problem and shelf.items.count() == 1
+
+
+def test_searching_asks_once_for_whose_things_are(robin, people, club):
+    def asked():
+        with CaptureQueriesContext(connection) as queries:
+            assert robin.get(reverse("search"), {"q": "Owned"}).status_code == 200
+        return len(queries)
+
+    counts = []
+    for number in range(2):
+        for _ in range(3):
+            club.items.create(title=f"Owned {number}", owner=people["robin"])
+        asked()  # the first after a change also fills what is kept in memory
+        counts.append(asked())
+    assert counts[0] == counts[1]

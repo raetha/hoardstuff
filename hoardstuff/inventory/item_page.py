@@ -148,6 +148,8 @@ def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Ite
     places.tell(*found["twins"])
     loans.tell(user, *found["twins"])
     copies.tell_whose(user, *found["twins"], *found["editions"])
+    for other in found["twins"]:
+        other.can_join = copies.can_join(thing, other, user)
     return {**found, "series_sets": series}
 
 

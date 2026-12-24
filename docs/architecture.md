@@ -72,7 +72,7 @@ How it works:
 Two people who share collections can both have Dune, and one person can have it twice. Each of those is an item, and nothing ties them together in the database: `inventory/copies.py` works out which items are copies of one edition when a page asks, among the things that person may see. A table of editions that items point to was the other option. It would let one person's correction change someone else's thing, and tell people that a copy they can't see exists.
 
 - `copies.same` goes by ISBN first, then by the source's number, then by barcode. A source's number outranks a barcode because everything in one box can carry the same one. Without any of those, it is the same work with nothing that tells the two apart, such as another format, publisher or year. When in doubt, they are shown as editions.
-- A count is enough while nothing differs. "One more" raises it, and `copies.set_apart` takes one out again as an item of its own, with its share of the price.
+- A count is enough while nothing differs. "One more" raises it, and `copies.set_apart` takes one out again as an item of its own, with its share of the price. `copies.join` puts two back into one count. It only does that when nothing would be lost: what someone noted differently is named, and both stay.
 - A new copy started from someone else's item takes what the thing is, never what was noted about their copy or fields they marked private.
 - While adding, `copies.find` tells a person's own copy in this collection from the copies of others and those in other collections. Only the first stops a scanned stack from being added by itself.
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
@@ -473,6 +473,7 @@ A function decorated with `@jobs.every(minutes=…)` runs in a thread of the web
 - **Adding uses it.** A thing goes on the shelf with what the search said. Its last details, which a source only gives for one thing at a time, and its cover come after that (`importing/filling.py`). The result that was picked is noted in `Unfilled`, so a job does it when the server stops halfway.
 - What fails is tried again after one, two, three and four hours. The thing's page says so, and has buttons to try now or to leave it. After five times it waits for someone. A source that says there is no cover hasn't failed.
 - What someone changed in the meantime is their own word, and stays.
+- Wishes work the same way, but note on themselves what is still to come (`wishes/arriving.py`), since `Unfilled` is about items. After five times nobody tries again, and the wish keeps its drawn cover.
 - A cover's files are written before the database is changed (`covers.stored`), because making them can take a small machine a second, and on SQLite everyone who changes something would wait for that.
 
 ## Other services
@@ -522,6 +523,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - **Anyone can write such a file.** `importing/reading.py` gives a value only if it is what it should be, web addresses only if they are that, and never a path out of the zip file. Pictures and files go through the same checks as uploads, so they are saved anew. Names of people only count where the person could pick them by hand: a collection's owner and managers can say whose a thing is, others only that it is theirs.
 - **Other people's word doesn't come back.** What someone else added to a list becomes the word of whoever brings it back, so it shows only to those they may show it to.
 - **Sharing by name is asked first,** since another server's Sam may be someone else. A place that belonged to a family the person isn't in becomes theirs alone, never another family's.
+- **Settings only fill what is still as it was at first,** so a theme someone picked here stays. A collection on the home page goes by its place in the file, since its number is another one here.
 - **An upload can be 4 GB,** more than fits in the container's `/tmp`. So `receiving.py` writes it straight to `data/media/imports`, which backups leave out, and stops while there is still room on the disk.
 
 ## Look

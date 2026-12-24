@@ -10,7 +10,7 @@ from hoardstuff.inventory import amazon, covers, details
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import tidy
 
-from . import prices
+from . import arriving, prices
 from .models import Wish, WishLink, WishList
 
 
@@ -38,14 +38,14 @@ def put(found: WishList, kind, records) -> int:
 
 
 def from_lookup(found: WishList, kind, candidate) -> Wish:
-    """A thing that a lookup found."""
+    """A thing that a search found. Its picture and last details come after the page has answered."""
     wish = Wish(
         list=found, type=kind, title=candidate.called[:300], maker=candidate.maker[:300], year=candidate.year,
         identifier=candidate.identifier[:60], found=asdict(candidate),
     )  # fmt: skip
-    if fetched := covers.fetch(candidate.pictures):
-        wish.show(fetched[1])
+    arriving.expect(wish)
     wish.save()
+    arriving.soon(wish)
     return wish
 
 

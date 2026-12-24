@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups, public_links, siteconfig
 from hoardstuff.asked import kept, number, page_of
+from hoardstuff.importing import filling
 from hoardstuff.inventory import collecting, copies, looking_up, looks
 from hoardstuff.inventory.access import collections_of, shelves_of
 from hoardstuff.inventory.models import ADDS, CollectionType
@@ -294,7 +295,7 @@ def add(request, pk):
         kind = kinds[0] if kinds else None
     if request.method == "POST":
         if "candidate" in request.POST:
-            wish = keeping.from_lookup(found, kind, lookup.enrich(looking_up.picked(request)))
+            wish = keeping.from_lookup(found, kind, looking_up.picked(request))
             messages.success(
                 request,
                 _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found),
@@ -353,7 +354,7 @@ def edit(request, pk, wish=None):
     if request.method == "POST" and form.is_valid():
         thing = form.save(commit=False)
         if "type" in form.changed_data:
-            thing.found = {}  # what a source said about another kind of thing
+            thing.found, thing.ask_at = {}, None  # what a source said about another kind of thing
         if form.cleaned_data["cover_file"]:
             thing.show(form.cleaned_data["cover_file"])
         elif "cover_clear" in request.POST:
@@ -419,6 +420,8 @@ def got(request, pk, wish):
         if not Wish.objects.filter(pk=wish, got_at=None).update(got_at=timezone.now()):
             return redirect("wish_list", pk)
         item = keeping.into(shelf, thing, request.user) if shelf else None
+    if item and thing.candidate and (thing.ask_at or thing.ask_tries):  # its picture hasn't come
+        filling.complete_soon(item, thing.candidate, by=request.user)
     messages.success(
         request,
         _("%(thing)s is in %(collection)s now.") % {"thing": thing, "collection": item.collection}

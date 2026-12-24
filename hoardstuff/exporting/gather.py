@@ -17,8 +17,10 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
+from hoardstuff.accounts.models import PREFERENCES, User
 from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, values
+from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import Collection
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import by_item
@@ -99,6 +101,24 @@ class Export:
             self.document["lists"] = listed
         if whole and (wished := [self._wish_list(found) for found in WishList.objects.filter(owner=user)]):
             self.document["wish_lists"] = wished
+        if whole and (chosen := self._settings()):
+            self.document["settings"] = chosen
+
+    def _settings(self) -> dict:
+        """What this person chose for themselves. A collection on their home page goes by its place in this file."""
+        user, chosen = self.user, {}
+        for name in PREFERENCES:
+            if (value := getattr(user, name)) != User._meta.get_field(name).default:
+                chosen[name] = value
+        if muted := sorted(user.muted.values_list("kind", flat=True)):
+            chosen["emails_off"] = muted
+        if user.home:
+            places = {f"shelf-{shelf.pk}": number for number, shelf in enumerate(self.shelves)}
+            chosen["home"] = {
+                name: [places.get(key, key) for key in user.home.get(name, ()) if key in places or key in SECTIONS]
+                for name in ("order", "hidden")
+            }
+        return chosen
 
     def _places(self, whole: bool) -> list[dict]:
         """The places that things are in and the ones around them, or all this person knows of."""
