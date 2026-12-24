@@ -208,13 +208,13 @@ def make(why: str) -> Backup | None:
         raise Failed(reason) from error
 
 
-def before_an_update() -> None:
-    """Called when the container starts. Only for SQLite: this version can't read another database as it was."""
+def before_an_update(*, repairs: bool = False) -> None:
+    """Called before the database is changed. Only for SQLite: this version can't read another database as it was."""
     if connection.vendor != "sqlite":
         return
     executor = MigrationExecutor(connection)
     old = executor.loader.applied_migrations
-    if not old or not executor.migration_plan(executor.loader.graph.leaf_nodes()):
+    if not old or not repairs and not executor.migration_plan(executor.loader.graph.leaf_nodes()):
         return
     try:
         if schedule.days():

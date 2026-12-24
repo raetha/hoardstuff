@@ -6,6 +6,7 @@ import os
 import sqlite3
 import sys
 import time
+import traceback
 from contextlib import closing
 from pathlib import Path
 
@@ -61,6 +62,30 @@ def wait_for_database() -> None:
     fail(f"the database didn't answer for a minute. Check {where}.")
 
 
+def bring_up_to_date() -> None:
+    """Updates the database for this version. Whoever runs the server reads here what is still wrong with it."""
+    from django.db import DatabaseError
+    from django.db.migrations.exceptions import InconsistentMigrationHistory
+
+    from hoardstuff.siteconfig import structure
+
+    try:
+        left = structure.bring_up_to_date()
+    except (DatabaseError, InconsistentMigrationHistory) as error:
+        traceback.print_exc()
+        unknown = structure.unknown_steps()
+        why = f" It was last used by another build, with steps that this one doesn't have: {', '.join(unknown)}."
+        fail(
+            f"the database can't be brought up to date: {str(error).rstrip('.')}.{why if unknown else ''} "
+            "Your data is still there. What to do is on "
+            "https://raetha.github.io/hoardstuff/guide/upkeep.html#check-the-database"
+        )
+    for one in left:
+        print(f"In the database: {one.what}", flush=True)
+    if left:
+        print("HoardStuff left that as it is. Server settings, Database says more.", flush=True)
+
+
 def left_behind() -> bool:
     """Whether there are accounts in a SQLite database that isn't used."""
     path = DATA / "hoardstuff.db"
@@ -95,7 +120,6 @@ def main() -> None:
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "hoardstuff.settings")
     import django
-    from django.core.management import call_command
 
     from hoardstuff import BUILD, env, https
 
@@ -104,13 +128,10 @@ def main() -> None:
         workers, threads = env.number("WORKERS", 1), env.number("THREADS", 16)
     except env.ConfigError as error:
         fail(str(error))
-    from hoardstuff.backups import making
-
     print(f"HoardStuff {BUILD} starting", flush=True)
     hold()
     wait_for_database()
-    making.before_an_update()
-    call_command("migrate", interactive=False, verbosity=0)
+    bring_up_to_date()
     if env.database_address(DATA) and left_behind():
         from hoardstuff.accounts.models import User
 

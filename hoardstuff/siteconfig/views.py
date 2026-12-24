@@ -1,13 +1,15 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
+from django.db import connection
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.access import admin_required
 
-from . import branding
+from . import branding, structure
 
 
 def _of(group: str) -> dict:
@@ -135,3 +137,32 @@ def logo(request, name):
     # A new logo gets a new name, so a browser can keep this one.
     headers = {"Cache-Control": "public, max-age=31536000, immutable"}
     return FileResponse(picture, content_type="image/png", headers=headers)
+
+
+DATABASES = {"sqlite": "SQLite", "postgresql": "PostgreSQL", "mysql": "MariaDB"}
+
+
+@never_cache
+@admin_required
+def database(request):
+    """Whether the database is as this version expects, and a way to have it put right."""
+    from hoardstuff.backups import making
+
+    if request.method == "POST":
+        making.before_an_update(repairs=True)
+        if structure.repair():
+            messages.warning(request, _("What could be repaired safely is done. The rest is below."))
+        else:
+            messages.success(request, _("Repaired. The database is as it should be."))
+        return redirect("database")
+    found = structure.check()
+    return render(
+        request,
+        "database.html",
+        {
+            "kind": DATABASES[connection.vendor],
+            "found": found,
+            "can_repair": any(one.fixable for one in found),
+            "unknown": found and structure.unknown_steps(),
+        },
+    )

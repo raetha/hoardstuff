@@ -57,7 +57,7 @@ Your server only contacts others for what you or its owner use. They see the ser
 
 Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
-**Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
+**Email.** If your server's owner set it up, emails to you go through the mail service they chose, or a Google account of theirs, and that service can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name. If the owner connected a Google account, the server keeps its address and a key that can send email from it. That key can't read the account's email or anything else in it, and it is deleted when they disconnect the account.
 
 **Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links that search at Amazon, eBay and other shops send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the list.
 

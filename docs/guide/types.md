@@ -22,6 +22,8 @@ Collections of cards, coins and stamps open as pictures instead of spines, until
 
 Open the menu under your initial and choose **Types**, then untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
 
+Types that you haven't turned on or off, such as those that came with an update, are also offered when you start a collection. Starting one turns its type on.
+
 If you manage a family, its column turns types on for everyone in it. Each person can still turn one off for themselves.
 
 ## Your own fields
