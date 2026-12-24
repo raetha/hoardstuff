@@ -14,6 +14,8 @@ from django.utils import timezone
 
 from hoardstuff.inventory import facets, places, statistics
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lending.models import Loan
+from hoardstuff.tracking.models import Personal
 
 
 def _titles(page) -> list[str]:
@@ -291,3 +293,199 @@ def test_editions_of_one_work_count_once(ask, shelf, book):
     part = ask("", page="statistics").context["sections"][0]
     assert part["total"] == 3
     assert part["facts"][0] == {"label": "Different works", "says": "2"}
+
+
+# ---- how far someone is, and picking one
+
+
+def _say(person, item, status="", rating=None, **more):
+    return Personal.objects.create(user=person, item=item, status=status, rating=rating, **more)
+
+
+@pytest.fixture
+def some(people, shelf):
+    """Makes books of Robin's by title."""
+
+    def make(*titles, **more):
+        return [Item.objects.create(collection=shelf, title=title, maker="Ann Lee", **more) for title in titles]
+
+    return make
+
+
+def test_unread_is_what_nobody_said_they_read(ask, people, shelf, some):
+    new, wanted, again, reading, read, stopped = some("New", "Wanted", "Again", "Reading", "Read", "Stopped")
+    robin = people["robin"]
+    _say(robin, wanted, "wanted")
+    _say(robin, again, "wanted", times=1)
+    _say(robin, reading, "reading")
+    _say(robin, read, reads=[{"finished": "2024-01-02"}])
+    _say(robin, stopped, "stopped")
+    assert _titles(ask("far=new")) == ["New", "Wanted"]
+    assert _titles(ask("far=wanted")) == ["Again", "Wanted"]
+    assert _titles(ask("far=read")) == ["Again", "Read"]
+    assert _titles(ask("far=reading&far=stopped")) == ["Reading", "Stopped"]
+    choices = next(f for f in ask("").context["facets"] if f["facet"].key == "far")["first"]
+    assert {c.key: c.name for c in choices}["new"] == "Unread"
+
+
+def test_ratings_narrow_and_sort(ask, people, some):
+    for item, rating in zip(some("A", "B", "C", "D"), ("4.5", "3", "0.5", None), strict=True):
+        _say(people["robin"], item, rating=rating and Decimal(rating))
+    assert _titles(ask("stars=4")) == ["A"] and _titles(ask("stars=0")) == ["C"]
+    assert _titles(ask("from.rating=3")) == ["A", "B"]
+    assert _titles(ask("sort=rating")) == ["A", "B", "C", "D"]
+
+
+def test_nobody_learns_what_someone_else_read_or_thinks(ask, people, shelf, some):
+    one, _ = some("One", "Two")
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    _say(people["robin"], one, "read", 5)
+    page = ask("", "sam")
+    assert not {"far", "stars"} & {f["facet"].key for f in page.context["facets"]}
+    assert _titles(ask("far=read", "sam")) == [] and _titles(ask("from.rating=1", "sam")) == []
+    charts = ask("in=all", "sam", "statistics").context["sections"][0]["charts"]
+    assert not {"far", "stars"} & {chart["key"] for chart in charts}
+    assert ask(f"in={shelf.pk}&far=read", "sam", "pick").context["thing"] is None
+
+
+def test_another_edition_is_read_but_not_another_part(ask, people, shelf, some):
+    paper = Item.objects.create(collection=shelf, title="Emma", maker="Jane Austen", data={"format": "Paperback"})
+    Item.objects.create(collection=shelf, title="Emma", maker="Jane Austen", data={"format": "Ebook"})
+    first = Item.objects.create(collection=shelf, title="Saga", maker="Ann Lee", series_number="1")
+    second = Item.objects.create(collection=shelf, title="Saga", maker="Ann Lee", series_number="2")
+    for item in (paper, first):
+        _say(people["robin"], item, "read")
+    assert _titles(ask("far=read&q=emma")) == ["Emma", "Emma"]
+    assert [item.pk for item in ask("far=new").context["page"]] == [second.pk]
+    # Also when the search leaves out the edition that was read.
+    assert _titles(ask("far=read&q=ebook")) == ["Emma"]
+
+
+def test_another_season_is_still_unwatched(ask, people):
+    kind = CollectionType.objects.get(slug="dvds")
+    films = Collection.objects.create(owner=people["robin"], name="Films", type=kind)
+    one, two = (
+        Item.objects.create(collection=films, title="Lost", maker="J. Abrams", data={"seasons": [n]}) for n in "12"
+    )
+    _say(people["robin"], one, "read")
+    assert [item.pk for item in ask("far=new").context["page"]] == [two.pk]
+
+
+def test_a_box_goes_by_what_is_in_it(ask, people, shelf, some):
+    (box,) = some("The box")
+    some("Inside", box=box)
+    some("Apart")
+    assert _titles(ask("far=new")) == ["Apart", "Inside"]
+    _say(people["robin"], box, "read")
+    assert _titles(ask("far=read")) == ["The box", "Inside"]
+
+
+def test_words_fit_the_types_in_view(ask, people, shelf, games, some):
+    _say(people["robin"], games.items.get(title="Catan"), "read")
+    _say(people["robin"], some("One", "Two")[0], "read")
+
+    def called(query):
+        facet = next(f for f in ask(query).context["facets"] if f["facet"].key == "far")
+        return {choice.key: choice.name for choice in facet["first"]}
+
+    assert called("") == {"new": "Not started", "read": "Finished"}
+    assert called(f"in={games.pk}") == {"new": "Unplayed", "read": "Played"}
+    assert called("type=books") == {"new": "Unread", "read": "Read"}
+
+
+def test_statistics_count_how_far_and_lead_there(client, ask, people, some):
+    robin = people["robin"]
+    read, liked, *_ = some("One", "Two", "Three", "Four")
+    _say(robin, read, "read", 3)
+    _say(robin, liked, "read", 5)
+    charts = {c["key"]: c for c in ask("", page="statistics").context["sections"][0]["charts"]}
+    assert {row["name"]: row["total"] for row in charts["far"]["rows"]} == {"Unread": 2, "Read": 2}
+    stars = charts["stars"]["chart"]["columns"]
+    assert [(c["label"], c["total"]) for c in stars] == [("3", 1), ("4", 0), ("5", 1)]
+    for row in [*charts["far"]["rows"], *stars]:
+        assert client.get(row["href"]).context["page"].paginator.count == row["total"]
+
+
+def _picked(ask, client, query, times):
+    """Follows "Another one" and says which came by."""
+    page = client.get(ask(query, page="pick").url)
+    found = [page.context["thing"].title]
+    for _ in range(times - 1):
+        page = client.get(reverse("pick") + page.context["another"], follow=True)
+        found.append(page.context["thing"].title)
+    return found
+
+
+def test_picking_shows_everything_before_it_repeats(ask, client, some):
+    some(*"ABCDE")
+    found = _picked(ask, client, "q=ann", 11)
+    assert set(found[:5]) == set("ABCDE") and all(a != b for a, b in zip(found, found[1:], strict=False))
+
+
+def test_a_pick_stays_when_the_page_loads_again(ask, some):
+    items = some(*"ABCDE")
+    for _ in range(5):
+        assert ask(f"it={items[2].pk}", page="pick").context["thing"] == items[2]
+
+
+def test_picking_starts_a_series_at_the_first_unread_part(ask, client, people, some):
+    one, two, three = (some(f"Part {n}", series="Parts", series_number=str(n))[0] for n in (1, 2, 3))
+    _say(people["robin"], one, "read")
+    assert ask("far=new", page="pick").url.endswith(f"it={two.pk}")
+    _say(people["robin"], two, "reading")
+    assert ask("far=new", page="pick").url.endswith(f"it={three.pk}")
+
+
+def test_picking_leaves_out_what_is_lent_and_boxes(ask, client, people, some):
+    out, box = some("Out", "Box")
+    (inside,) = some("Inside", box=box)
+    Loan.objects.create(item=out, name="Jo", lent_on=date(2024, 1, 1))
+    assert ask("", page="pick").url.endswith(f"it={inside.pk}")
+    # Unless that is all there is.
+    assert ask("q=out", page="pick").url.endswith(f"it={out.pk}")
+    assert ask("box=set", page="pick").url.endswith(f"it={box.pk}")
+
+
+def test_who_borrowed_it_can_get_it_picked(ask, people, shelf, some):
+    out, other = some("Out", "Other")
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    Loan.objects.create(item=out, borrower=people["sam"], lent_on=date(2024, 1, 1))
+    assert ask(f"seen={other.pk}", "sam", "pick").url.endswith(f"it={out.pk}")
+    assert ask(f"seen={other.pk}", page="pick").url.endswith(f"it={other.pk}")
+
+
+def test_a_pick_tells_a_friend_no_more_than_the_thing_does(ask, people, shelf, book):
+    book.place, book.notes, book.store = places.from_text("House > Safe", people["robin"]), "A gift", "Fair"
+    book.save()
+    assert ask(f"it={book.pk}", "sam", "pick").context["thing"] is None
+    shelf.memberships.create(user=people["sam"], role="viewer")
+    page = ask(f"it={book.pk}", "sam", "pick")
+    assert page.context["thing"] == book and "The Hobbit" in page.text
+    assert not [word for word in ("Safe", "A gift", "Fair") if word in page.text]
+    assert "Safe" in ask(f"it={book.pk}", page="pick").text
+
+
+def test_the_unread_choice_stays_put(ask, people, some):
+    one, two = some("One", "Two")
+    assert not ask(f"it={one.pk}", page="pick").context["offers_new"]  # everything is
+    _say(people["robin"], one, "read")
+    for query in (f"it={one.pk}", f"far=new&it={two.pk}"):
+        page = ask(query, page="pick")
+        assert page.context["offers_new"] and page.context["chips"] == []
+
+
+@pytest.mark.parametrize("query", ["it=x", "seen=x&seen=", "it=999999", "far=nonsense", "sort=no&page=x", "in=x"])
+def test_odd_addresses_dont_break_picking(ask, shelf, book, query):
+    assert ask(query, page="pick").status_code in (200, 302)
+
+
+def test_the_buttons_stay_when_only_one_thing_is_left(ask, client, people, some):
+    one, two = some("One", "Two")
+    _say(people["robin"], one, "read")
+    text = ask(f"far=new&it={two.pk}", page="pick").text
+    assert "Another one</button>" in text and ">Anything</a>" in text
+
+
+def test_a_public_collection_has_no_way_into_picking(client, shelf, book):
+    Collection.objects.update(public_token="open")
+    assert reverse("pick") not in client.get(reverse("public", args=["open"])).text

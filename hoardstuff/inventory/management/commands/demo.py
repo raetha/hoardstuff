@@ -18,10 +18,22 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import comic_title, series_name
+from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 PASSWORD = "look-around"
 
+# how far, and the rating | titles
+SAID = """
+read, 5|Dune, Kindred, Piranesi, Small Gods, The Princess Bride, Spirited Away, Alien, Wingspan
+read, 4|Neuromancer, Hyperion, The Fifth Season, Guards! Guards!, Jaws, Heat, Azul, Codenames, Arrival, Hades
+read, 3|Snow Crash, Ghostbusters II, Carcassonne, Catan
+read, 2|Moonrise Kingdom
+read, |The Martian, Jurassic Park, Ticket to Ride, Fargo
+reading, |Cryptonomicon, The Dispossessed
+wanted, |Solaris, House of Leaves, Seven Samurai, Spirit Island, Station Eleven
+stopped, |Leviathan Wakes
+"""
 # title | author | year | pages | format | series
 BOOKS = """
 Dune|Frank Herbert|1965|412|Paperback|Dune
@@ -399,6 +411,12 @@ class Command(BaseCommand):
             removing.let_go(old, how, on=date.today() - timedelta(days=days), to=to, got=got)
         removing.put_in_bin(self._add(films, alex, "Untitled disc", "", "", "Attic", format="DVD"), by=alex)
 
+        for said, titles in rows(SAID):
+            step, rating = said.split(", ")
+            things = Item.objects.filter(title__in=titles.split(", ")).exclude(collection__owner=robin, title="Dune")
+            for item in things:
+                Personal.objects.create(user=alex, item=item, status=step, rating=int(rating) if rating else None)
+
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
             alex, "Rainy Sunday",
@@ -481,7 +499,6 @@ class Command(BaseCommand):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
         item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
-        item.series_number = data.pop("number", "")
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
         item.data = {key: value for key, value in data.items() if value != ""}

@@ -362,6 +362,11 @@ dl { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); 
 dt { color: var(--soft); }
 dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .thing h2 { margin: 30px 0 12px; }
+.top .btn[disabled] { cursor: default; }
+.picked-by { padding-block: 26px 0; }
+.picked-by .narrowed { margin: 0; }
+.picked-by + .thing .stage, .picked-by + .thing .facts { padding-top: 26px; }
+.wall + .thing h2:first-child, .picked-by + .thing h2:first-child { margin-top: 0; font-size: clamp(32px, 4.4vw, 50px); overflow-wrap: anywhere; }
 .tracks { columns: 2 260px; column-gap: 32px; list-style: none; padding: 0; margin: 0 0 28px; }
 .tracks li { padding: 4px 0; break-inside: avoid; }
 
@@ -387,6 +392,8 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .on button, .out { width: 40px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; cursor: pointer; }
 .to-list summary { cursor: pointer; }
 .to-list summary:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.with-found { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: start; }
+.with-found .to-list[open] { flex: 1 1 300px; }
 .to-list form { padding: 10px 0 14px; }
 .to-list input[name="name"] { width: auto; flex: 1 1 200px; max-width: 320px; }
 

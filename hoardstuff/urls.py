@@ -32,6 +32,7 @@ urlpatterns = [
     path("", inventory.home, name="home"),
     path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
+    path("search/pick/", finding.pick, name="pick"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("report/", report.report, name="report"),

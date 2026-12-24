@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Pick one for me" %} · {% endblock %}
+{% block main %}
+<div class="wall top">
+  <div><h1>{% translate "Pick one for me" %}</h1>
+    <p>{% if total == 1 %}{% translate "From the only thing that fits" %}{% elif total %}{% blocktranslate trimmed count total=total %}From {{ total }} thing that fits{% plural %}From {{ total }} things that fit{% endblocktranslate %}{% else %}{% translate "Nothing fits" %}{% endif %}</p></div>
+  <div class="row">
+    {% if offers_new %}<div class="pick" role="group" aria-label="{% translate "Pick from" %}"><a href="{{ any_href }}"{% if not new_only %} aria-current="true"{% endif %}>{% translate "Anything" %}</a><a href="{{ new_href }}"{% if new_only %} aria-current="true"{% endif %}>{{ new }}</a></div>{% endif %}
+    <a class="btn" href="{% url 'search' %}?{{ asked }}">{% translate "Change what fits" %}</a>
+    {% if total > 1 %}<a class="btn go" href="{{ another }}">{% translate "Another one" %}</a>{% elif thing %}<button class="btn go" disabled>{% translate "Another one" %}</button>{% endif %}
+  </div>
+</div>
+{% if chips %}<div class="wrap picked-by"><ul class="narrowed" aria-label="{% translate "Narrowed by" %}">{% for text, href in chips %}<li><a href="{{ href }}" title="{% translate "Take this out" %}">{% blocktranslate trimmed %}{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span>{% endblocktranslate %}</a></li>{% endfor %}</ul></div>{% endif %}
+{% if thing %}
+<div class="thing">
+  <div class="stage"><a href="{{ thing.href }}" tabindex="-1" aria-hidden="true">{% include "_cover.html" with item=thing %}</a></div>
+  <div class="facts">
+    <h2><a href="{{ thing.href }}">{{ thing.called }}</a></h2>
+    <p class="by">{{ thing.maker }}{% if thing.maker and thing.year %}, {% endif %}{{ thing.year|default:"" }}</p>
+    <dl>
+      {% if steps %}<dt>{% translate "How far you are" %}</dt><dd>{{ steps|join:", " }}</dd>{% endif %}
+      {% if rated is not None %}<dt>{% translate "Your rating" %}</dt><dd>{% blocktranslate trimmed with normalize=rated.normalize %}{{ normalize }} out of 5{% endblocktranslate %}</dd>{% endif %}
+      {% for cell in thing.cells %}<dt>{{ cell.column.label }}</dt><dd>{{ cell.text }}</dd>{% endfor %}
+      <dt>{% translate "Collection" %}</dt><dd><a href="{% url 'collection' thing.collection.pk %}">{{ thing.collection }}</a>{% if thing.whose %} <span class="soft">{{ thing.whose }}</span>{% endif %}</dd>
+      {% if thing.box %}<dt>{% translate "Box set" %}</dt><dd>{{ thing.box }}</dd>{% endif %}
+      {% if thing.where %}<dt>{% translate "Where it is" %}</dt><dd>{% include "_where.html" with trail=thing.where.trail %}</dd>{% endif %}
+      {% if thing.lent %}<dt>{% translate "Lending" %}</dt><dd>{{ thing.lent.says }}</dd>{% endif %}
+    </dl>
+    {% if summary %}<p>{{ summary|truncatewords:90|linebreaksbr }}</p>{% endif %}
+    <a class="btn" href="{{ thing.href }}">{% translate "Open it" %}</a>
+  </div>
+</div>
+{% else %}<div class="wrap"><p>{% if chips or new_only %}{% translate "Nothing you can see fits all of that. Take something out to see more." %}{% else %}{% translate "Your shelves are still empty." %}{% endif %}</p></div>{% endif %}
+{% endblock %}
