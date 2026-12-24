@@ -70,6 +70,36 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     for (const button of document.querySelectorAll("[data-once] button")) button.disabled = false;
   });
 
+  // Ticking many things: all or none, a row of them with Shift, and how many there are.
+  for (const form of document.querySelectorAll("[data-tick]")) {
+    const boxes = [...form.elements].filter((box) => box.type === "checkbox");
+    const area = $("[data-ticks]", form);
+    const status = $("[role=status]", form);
+    const count = () => {
+      const total = boxes.filter((box) => box.checked).length;
+      status.textContent = interpolate(ngettext("%(total)s ticked", "%(total)s ticked", total), { total }, true);
+    };
+    const every = (checked) => () => {
+      for (const box of boxes) box.checked = checked;
+      count();
+    };
+    $("[data-every]", area).addEventListener("click", every(true));
+    $("[data-none]", area).addEventListener("click", every(false));
+    let last = null;
+    for (const [place, box] of boxes.entries()) {
+      box.addEventListener("click", (event) => {
+        if (event.shiftKey && last !== null) {
+          for (const between of boxes.slice(Math.min(last, place), Math.max(last, place))) between.checked = box.checked;
+        }
+        last = place;
+        count();
+      });
+    }
+    area.hidden = false;
+    count();
+    addEventListener("pageshow", count); // the browser ticks them again after going back
+  }
+
   // On a new server, the time zone and clock of whoever sets it up are the best guess.
   const guess = $("[data-guess]");
   if (guess) {

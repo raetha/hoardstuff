@@ -32,6 +32,7 @@ from . import (
     copies,
     covers,
     details,
+    facets,
     identifiers,
     looks,
     private,
@@ -234,6 +235,10 @@ def _collection_page(request, shelf):
     sets = []
     if view == "series":
         sets = _in_sets(request.user, shelf, page, gaps=not (shelf.public or query or only or whose or where))
+    # The same things as a search, which says some of it in other words. See facets.py.
+    asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
+    if only:
+        asked[f"data.{field['key']}"] = facets.plain(only)
     kept = request.GET.copy()
     kept.pop("page", None)
     kept.pop("view", None)
@@ -248,6 +253,7 @@ def _collection_page(request, shelf):
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field, "kept": kept.urlencode(),
             "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
             "whose": whose, "where": where, "used": used,
+            "several": urlencode({name: value for name, value in asked.items() if value}),
             "people": people if len(people) > 1 else [], **table,
         },
     )  # fmt: skip
@@ -769,6 +775,14 @@ def _targets(user, thing) -> list[Collection]:
     return [shelf for shelf in same if shelf.role_of(user) in ADDS]
 
 
+def move_to(thing, target, *, by) -> None:
+    """Moves a thing to one of _targets(). Its owner goes with it. What was everyone's becomes the mover's where
+    nothing is everyone's."""
+    thing.owner = thing.belongs_to or (None if target.joint else by)
+    thing.collection = target
+    thing.save()
+
+
 @require_POST
 def item_move(request, pk):
     thing = _open_item(request.user, pk)
@@ -778,10 +792,7 @@ def item_move(request, pk):
     if target is None:
         messages.error(request, _("Choose where to move it."))
         return redirect("item", pk)
-    # Its owner goes with it. What was everyone's becomes the mover's where nothing is everyone's.
-    thing.owner = thing.belongs_to or (None if target.joint else request.user)
-    thing.collection = target
-    thing.save()
+    move_to(thing, target, by=request.user)
     messages.success(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name})
     return redirect("item", pk)
 

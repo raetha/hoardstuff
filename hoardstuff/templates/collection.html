@@ -12,6 +12,7 @@
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">{% translate "Sharing and settings" %}</a>{% endif %}
     {% if shelf.can_sync and not shelf.public %}<a class="btn" href="{% url 'sync' shelf.pk %}">{% translate "Sync" %}</a>{% endif %}
     {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">{% translate "Export" %}</a>{% endif %}
+    {% if total and not shelf.public %}<a class="btn" href="{% url 'several' %}?{{ several }}">{% translate "Change several" %}</a>{% endif %}
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}</a>{% endif %}
   </div>
 </div>
