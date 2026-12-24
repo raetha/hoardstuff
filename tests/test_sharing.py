@@ -167,7 +167,10 @@ def test_groups_are_run_by_their_managers(client, people):
     assert client.post(person, {"member": robin.pk, "manager": "1"}).status_code == 403
     assert client.post(page, {"name": "Mine now", "kind": "friends"}).status_code == 403
     assert client.post(reverse("group_delete", args=[group.pk])).status_code == 403
-    client.post(person, {"member": robin.pk, "remove": "1"})
+    leave = reverse("group_leave", args=[group.pk])
+    assert client.post(person, {"member": robin.pk, "remove": "1"}).url == leave
+    assert group.people.filter(user=people["robin"]).exists()  # asked first
+    client.post(leave)
     assert not group.people.filter(user=people["robin"]).exists()
 
     client.force_login(people["sam"])
