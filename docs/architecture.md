@@ -159,6 +159,9 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
+- **Labels** (`inventory/labels.py`) hold `/at/` and the place's `code`. The code is random and not the place's number, so that a label never opens some other place after a server started over. It gives no access: `at` asks `Places` like any page, and a place someone can't see answers 404, as an unknown code does.
+- The scan page takes only the code from a label and looks for it here, whatever server the label names. So labels survive a new address, and a stranger's QR code can't send anyone elsewhere.
+- Labels are laid out by the stylesheet, with a named `@page` for each paper size. A new layout is a line in `LAYOUTS`, and a new paper size also needs its `@page`.
 
 ## Finding and counting
 
