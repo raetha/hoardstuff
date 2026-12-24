@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
@@ -17,7 +18,7 @@ from hoardstuff.plugins.loading import loaded
 from hoardstuff.wishes import keeping as wishing
 from hoardstuff.wishes.models import WishList
 
-from . import NoTitle, read
+from . import NoTitle, read, restoring_views
 from .models import Unfilled, Upload
 from .saving import LET_GO, Known, bring_in, whose_in
 from .spreadsheet import targets
@@ -129,6 +130,8 @@ def upload(request, pk):
             problem = _("Choose a file first.")
         elif sum(file.size for file in files) > MOST_BYTES:
             problem = _("That is more than 200 MB. Bring in fewer files at a time.")
+        elif len(files) == 1 and (back := restoring_views.take(request.user, files[0], shelf)):
+            return redirect(f"{reverse('bring_back_check', args=[back.pk])}?into={pk}")
         else:
             waiting = Upload(user=request.user, collection=shelf, names=[file.name[:200] for file in files])
             waiting.keep(files)

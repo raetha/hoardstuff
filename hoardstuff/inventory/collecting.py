@@ -1,8 +1,19 @@
 """Which types a person collects. Anything they don't is kept out of their way."""
 
+from django.utils.text import slugify
+
 from hoardstuff.groups.models import Group
 
 from .models import Collection, CollectionType, PersonalType
+
+
+def free_slug(name: str) -> str:
+    """One for a new type, that no other has."""
+    base = slug = slugify(name)[:50] or "type"
+    number = 2
+    while CollectionType.objects.filter(slug=slug).exists():
+        slug, number = f"{base}-{number}", number + 1
+    return slug
 
 
 def _families(user, **more):

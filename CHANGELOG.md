@@ -65,7 +65,8 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Moving things:** the owner of a thing can move it between their own and shared collections.
 - **Remove without regret:** what you remove, also a whole collection, waits in a bin for 30 days and comes back as it was.
 - **Sold, given away or lost:** say what happened to a thing, when, who has it now and what you got for it. It leaves your shelves and counts, and stays on a page of its own that only you and those who manage the collection see.
-- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, get your books as a Goodreads list that other trackers read, or bring a JSON file into another HoardStuff.
+- **Export:** take any of your collections with you as an Excel, CSV, JSON or YAML file, with every detail, your own fields and, if you like, the pictures. Take only your own things out of shared collections, or get your books as a Goodreads list that other trackers read.
+- **Take everything, and bring it back:** one zip file with all your collections, pictures, receipts, places, loans, history, lists and wish lists. Bring it back here or on another server, as often as you like: nothing is added twice.
 - **Public links:** let anyone with the link look at a collection without an account. Places, prices, notes, barcodes, owners and your own fields stay hidden.
 - **Safer sign-in:** add an authenticator app, passkeys or both to your account, and your password alone no longer lets anyone in. A passkey signs you in by itself, with your fingerprint, face, PIN or security key. Recovery codes cover a lost phone.
 - **Sign in with Authentik,** Authelia, Keycloak, Pocket ID or another service of your own that speaks OpenID Connect, or with Google. People link their account themselves, or make one here if you allow that.

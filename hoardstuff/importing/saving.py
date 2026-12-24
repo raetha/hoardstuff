@@ -68,6 +68,10 @@ class Known:
             if found.item_id in items:
                 self._by_id[found.service, found.remote_id].append(items[found.item_id])
 
+    def leave_out(self, taken: set[int]) -> None:
+        """Things, by number, that no record is about, since something else says which one they are."""
+        self._taken |= taken
+
     def theirs(self, item: Item) -> bool:
         """Whether it may be the copy that a list of theirs is about."""
         return self.whose is None or item.belongs_to in (self.whose, None)

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{% translate "What's in the export" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'bring_back' %}">{% translate "Bring an export back" %}</a></p>
+  <div class="head"><h1>{% translate "What's in the export" %}</h1></div>
+  {% if made_at %}<p>{% if by %}{% blocktranslate trimmed with when=made_at|moment %}Made by {{ by }}, {{ when }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with when=made_at|moment %}Made {{ when }}.{% endblocktranslate %}{% endif %}</p>{% endif %}
+  {% if bare %}<p class="callout">{% translate "This file has no pictures or receipts in it. If you have the zip file, choose that one instead." %}</p>{% endif %}
+  {% if problem %}<ul class="errorlist"><li>{{ problem }}</li></ul>{% endif %}
+  <form method="post" data-once>{% csrf_token %}
+    <fieldset><legend>{% translate "Where each collection goes" %}</legend>
+      <p>{% translate "In a collection you have already, nothing is added twice and nothing is replaced. Only what is missing is filled in." %}</p>
+      {% for row in rows %}<div class="f"><label for="into-{{ row.at }}">{{ row.name }}</label><select id="into-{{ row.at }}" name="into-{{ row.at }}">
+        <option value="{{ new }}"{% if row.chosen == new %} selected{% endif %}>{% translate "A new collection" %}</option>
+        {% for shelf in row.fits %}<option value="{{ shelf.pk }}"{% if row.chosen == shelf.pk|stringformat:"d" %} selected{% endif %}>{% if shelf.only_said %}{% blocktranslate trimmed with name=shelf.name owner=shelf.owner %}{{ name }}, from {{ owner }}: only what I said about it{% endblocktranslate %}{% elif shelf.owner != user %}{% blocktranslate trimmed with name=shelf.name owner=shelf.owner %}{{ name }}, from {{ owner }}{% endblocktranslate %}{% else %}{{ shelf.name }}{% endif %}</option>{% endfor %}
+        <option value=""{% if not row.chosen %} selected{% endif %}>{% translate "Leave it out" %}</option></select>
+        <small>{{ row.type }}, {{ row.things }}.{% if row.owner %} {% blocktranslate trimmed with owner=row.owner %}It was {{ owner }}'s collection.{% endblocktranslate %}{% endif %}{% if row.new_type %} {% translate "Its type isn't here yet, so that is made too." %}{% endif %}</small></div>{% endfor %}
+    </fieldset>
+    {% if lists or wish_lists %}<p>{% blocktranslate trimmed count lists=lists %}{{ lists }} list comes back with the things in it.{% plural %}{{ lists }} lists come back with the things in them.{% endblocktranslate %} {% if wish_lists %}{% blocktranslate trimmed count wish_lists=wish_lists %}So does {{ wish_lists }} wish list.{% plural %}So do {{ wish_lists }} wish lists.{% endblocktranslate %} {% endif %}{% translate "One with the name of a list you have goes in that one, which others see if you shared it." %}</p>{% endif %}
+    {% if people %}<div class="f"><label class="tick"><input type="checkbox" name="share" value="1"{% if share %} checked{% endif %}><span>{% translate "Share new collections and lists as they were" %}<small>{% blocktranslate trimmed with people=people|join:", " %}With who has the same name here: {{ people }}. Leave this off if those aren't the same people.{% endblocktranslate %}</small></span></label></div>{% endif %}
+    <div class="row"><button class="btn go" name="save" value="1">{% translate "Bring it back" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button></div>
+  </form>
+</div>
+{% endblock %}

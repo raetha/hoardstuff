@@ -16,7 +16,10 @@ class HoardStuff(Plugin):
         "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
         "barcode", "none",
     )  # fmt: skip
-    about = gettext_lazy("An export from this server or another one, with the pictures when it is the zip file.")
+    about = gettext_lazy(
+        "An export from this server or another one. Everything in it comes back, with the pictures and files "
+        "when it is the zip file."
+    )
     file_help = gettext_lazy("There: open the account page, then Export your collections. Choose JSON.")
 
     def recognises(self, file):

@@ -9,7 +9,6 @@ Known work for later, most useful first within each group.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Bring the history, loans, receipts and other files, and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
 - Change several things at once (putting them in a place works), and move things between types.
 - Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -20,7 +19,6 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Put a backup back from the browser. It now takes a command, while HoardStuff is stopped.
 - Encrypt backups with a password, for keeping them with someone else.
-- Wish lists in exports.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.

@@ -5,6 +5,8 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from hoardstuff.importing import receiving
+
 from . import devices, two_step
 from .models import User
 
@@ -79,6 +81,11 @@ class BodyLimitMiddleware:
             length = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:
             length = 0  # Django then reads nothing
-        if length > (self.KNOWN if request.user.is_authenticated else self.STRANGER):
+        most = self.KNOWN if request.user.is_authenticated else self.STRANGER
+        if most == self.KNOWN and request.path == reverse("bring_back"):
+            most = receiving.MOST
+            # Before anything reads the form: that much doesn't fit where other uploads wait, which is in memory.
+            request.upload_handlers = [receiving.OnDisk(request)]
+        if length > most:
             return HttpResponse(_("That is more than HoardStuff takes at once."), status=413, content_type="text/plain")
         return self.get_response(request)

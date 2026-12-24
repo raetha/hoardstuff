@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed on 23 December 2026.
+Last changed on 24 December 2026.
 
 HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
 
@@ -27,7 +27,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Your wish lists: what is on them, your notes, pictures, links to shops with their prices, and who you share them with | To show them to you and to those you choose | Until you delete them. A price that the shop no longer confirms goes after 30 days |
 | What you marked as a gift on someone else's wish list, with your account, or the name you typed if you have none | So that nobody else gives the same | Until you take it back, or the wish is deleted |
 | Lookup keys and the way in to accounts you linked | To ask those services | Until you remove or unlink them |
-| Files you bring in | To show what is in them first | Until you finish or stop, and about a day at most |
+| Files you bring in, a complete export of yours included | To show what is in them first, and to bring it in | Until you finish or stop, and about a day at most |
 | Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day |
 | What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
