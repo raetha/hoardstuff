@@ -70,6 +70,12 @@ def test_signing_in_is_not_the_end_of_a_task(client, dune):
         assert answer.status_code == 302 and "login" in answer.url
 
 
+def test_a_popup_leaves_what_signing_in_has_to_say_to_the_page_itself(client, dune):
+    door = client.post(reverse("item_lend", args=[dune.pk]), headers=POPUP).url
+    assert "You were signed out" not in client.get(door, headers=POPUP).text
+    assert "You were signed out" in client.get(door).text
+
+
 def test_choosing_a_wish_list_leads_on_to_the_form(robin, people):
     start = reverse("wish_start")
     answer = robin.post(f"{start}?title=Dune", {"name": "Christmas"}, headers=POPUP)
