@@ -285,6 +285,11 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         results.innerHTML = markup;
         // So that the back button returns to these results.
         history.replaceState(null, "", address);
+        // And so that choosing whose they are, or where they go, does too.
+        for (const asked of finder.parentElement.querySelectorAll("form[data-autosubmit] input[type=hidden]")) {
+          if (asked.name === "q") asked.value = query;
+          else if (asked.name !== "box") asked.remove();
+        }
         if (!scanned()) input.select();
         const certain = $("[data-certain] form[data-quick]", results);
         if (auto.checked && certain) return certain.requestSubmit();

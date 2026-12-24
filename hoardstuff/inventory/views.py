@@ -483,6 +483,9 @@ def item_find(request, pk):
     context |= {"where": _adding_to(request, shelf, places), "places": [] if box else places}
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
+    # Choosing whose they are or where they go keeps the results.
+    asked = {"q": words.text} | request.GET.dict()
+    context["searched"] = [(key, value) for key, value in asked.items() if key not in ("whose", "where")]
     if popups.asked(request):
         return render(request, "item_find_popup.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))

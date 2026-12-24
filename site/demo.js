@@ -170,7 +170,7 @@
     say(noLookups);
   }, true);
   document.addEventListener("click", (event) => {
-    if (!event.target.closest("[data-off]")) return;
+    if (!event.target.closest("a[data-off]")) return;
     event.preventDefault();
     say("This page isn't in the demo.");
   });

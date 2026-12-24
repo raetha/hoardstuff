@@ -267,6 +267,7 @@ td a { font-weight: 650; }
   overflow-y: auto; overscroll-behavior: contain; border: 2px solid var(--ink); border-radius: 10px; background: var(--bg); color: var(--ink);
 }
 .popup::backdrop { background: #0009; }
+.popup ~ .popup::backdrop { background: #0004; } /* over another one, which darkened the page already */
 .popup:focus, .popup :is(h1, h2):focus { outline: 0; box-shadow: none; }
 .popup .wrap { max-width: none !important; padding-block: 28px 32px; }
 .popup h1 { font-size: 40px; padding-right: 44px; }
@@ -281,7 +282,7 @@ td a { font-weight: 650; }
 .shut:hover { background: var(--panel); }
 .said { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50%; width: max-content; max-width: min(560px, 100vw - 32px); }
 .said .notes li, .said .added { margin: 0; padding: 12px 18px; border-radius: 6px; box-shadow: 0 4px 18px #0006; }
-.btn[aria-disabled="true"] { opacity: 0.7; cursor: default; }
+.btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { background: var(--panel); border-color: var(--line); box-shadow: none; color: var(--ink); cursor: default; }
 .found [data-quick] .btn { min-width: 94px; } /* as wide for Added as for Add */
 
 /* ---- walls, shelves and spines */

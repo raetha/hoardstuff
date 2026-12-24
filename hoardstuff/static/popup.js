@@ -112,7 +112,7 @@ if (window.HTMLDialogElement) {
     const inside = document.createElement("div");
     inside.className = "inside";
     dialog.append(shut, inside, voice());
-    const state = { opener, mode: opener.dataset.popup, turn: 0, typed: false, warned: false, changed: false };
+    const state = { opener, mode: opener.closest("[data-popup]").dataset.popup, turn: 0, typed: false, warned: false, changed: false };
     states.set(dialog, state);
 
     // Once, for what someone typed: a slip shouldn't lose it.
@@ -165,6 +165,10 @@ if (window.HTMLDialogElement) {
       for (const one of main.querySelectorAll(`[${name}]`)) {
         one.setAttribute(name, one.getAttribute(name).split(" ").map((id) => state.prefix + id).join(" "));
       }
+    }
+    // Addresses go from the page it is, not from the one behind it.
+    for (const name of ["href", "src"]) {
+      for (const one of main.querySelectorAll(`[${name}]`)) one.setAttribute(name, address(one.getAttribute(name), url));
     }
     inside.replaceChildren(...main.childNodes);
     dialog.scrollTop = 0;
@@ -240,14 +244,14 @@ if (window.HTMLDialogElement) {
 
   const kept = (opener, body) => {
     const around = popupOf(opener);
-    if (around) states.get(around).changed = true;
+    if (around) Object.assign(states.get(around), { changed: true, typed: false });
     const spine = $("template", body)?.content.firstElementChild;
     const title = $("a", body)?.textContent;
     say(body);
     const row = opener.closest(".found li");
     if (row) {
       const button = (!opener.closest("[data-quick]") && $("[data-quick] .btn", row)) || opener;
-      button.style.minWidth = `${button.offsetWidth}px`;
+      button.style.minWidth = `${button.getBoundingClientRect().width}px`;
       button.textContent = gettext("Added");
       button.removeAttribute("aria-label");
       button.setAttribute("aria-disabled", "true");
@@ -297,7 +301,7 @@ if (window.HTMLDialogElement) {
     if (event.defaultPrevented) return;
     const opener = [button, form].find((one) => one?.matches("[data-popup]"));
     const dialog = popupOf(form);
-    if (opener) open(button ?? opener, ...target(form, button));
+    if (opener) open(button ?? form, ...target(form, button));
     else if (form.matches("[data-quick]")) quick(form, button ?? $(".btn", form));
     else if (dialog) {
       const [to, options] = target(form, button);
