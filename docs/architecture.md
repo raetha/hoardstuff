@@ -123,6 +123,15 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 
 **Fetch the numbers of the collections someone sees first, and then their things.** `Collection.objects.visible_to` inside a query for things made PostgreSQL and MariaDB read every thing on the server: a second for Editions on the one, almost seven on the other, now about a tenth. A test looks for it.
 
+## Keeping the database right
+
+Migrations bring a database up to date. `siteconfig/structure.py` finds what they can't: something that is missing although its migration ran, such as after a test build changed one, a failed update or a change by hand. It runs when HoardStuff starts and from **Server settings → Database**.
+
+- **It compares with the models as they were after the last migration that ran,** so it can run before the others do. They then find what they expect.
+- **It only adds and widens:** tables, columns, indexes, rules, and columns that take less than they should. Columns it doesn't know, other kinds of values and rows that break a rule are told and left alone. With SQLite, a backup is made first.
+- **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
+- **The built-in types** are compared with `builtin_types.py`, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+
 ## Whose word a detail is
 
 `inventory/details.py` gives every detail of a thing one name, its path: `title`, or `data.pages`. `fields_of(collection)` lists them all, people's own fields included, so forms, history, import and export agree on what there is.
@@ -150,6 +159,9 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
+- **Labels** (`inventory/labels.py`) hold `/at/` and the place's `code`. The code is random and not the place's number, so that a label never opens some other place after a server started over. It gives no access: `at` asks `Places` like any page, and a place someone can't see answers 404, as an unknown code does.
+- The scan page takes only the code from a label and looks for it here, whatever server the label names. So labels survive a new address, and a stranger's QR code can't send anyone elsewhere.
+- Labels are laid out by the stylesheet, with a named `@page` for each paper size. A new layout is a line in `LAYOUTS`, and a new paper size also needs its `@page`.
 
 ## Finding and counting
 
@@ -159,7 +171,9 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
-- Neither page has a public version.
+- How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
+- "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
+- None of these pages has a public version.
 
 ## Who can do what
 
@@ -185,14 +199,26 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
+## Several things at once
+
+`inventory/several.py` changes, moves and removes many things, and `several_views.py` has the two pages: tick, then say what.
+
+- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
+- The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
+- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing.
+- A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
+
 ## Lists
 
 A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.
 
-- Lists belong to one person. Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
-- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if the list's owner can see it now, and the viewer either can too or it is one that the owner could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
+- Lists belong to one person, who can let others add to them (`ListMembership.adds`). Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
+- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if whoever added it can see it now, and the viewer either can too or it is one that whoever added it could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
 - Whoever sees a thing only through a list gets it with a copy of its collection that has `public` set, so everything that a public page leaves out stays out. `item.door` makes its links lead into the list.
-- Searching someone else's list looks at titles and makers only, as on a public page.
+- Every entry goes by the rights of who added it (`added_by`, empty for the list's owner), never by those of the list's owner. So the owner sees what others added as anyone does, and who adds a thing decides about no more than they could already. An entry stops counting while whoever added it can't open the list (`ListEntry.objects.standing`), so ending a share or leaving a group needs no cleaning up.
+- A thing is in a list once. When someone adds what is there already, the entry becomes theirs only if that shows it to more people (`keeping.put`).
+- Others' lists are offered with their owner's name, and only that label picks them. A bare name is always one's own list, so nobody shows a thing to others without meaning to. What an import tags goes to one's own lists only.
+- Searching a list looks at titles and makers only, as on a public page, for whatever the person sees only in the list.
 - What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
 
 ## What things are worth
@@ -237,6 +263,14 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - A server with other accounts always keeps someone who runs it. The last account may go, and then the server starts as if new, with its settings.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
+
+**Leaving a collection or a group** (`inventory/parting.py`) deletes nothing, so it only asks where someone's own things go.
+
+- It asks about the collections they won't see any more. What they still see through another share, they can still move one by one.
+- Only `Item.owner` counts as theirs, as when an account is deleted. What is everyone's stays, also what they added: one person leaving shouldn't take apart what a family bought together.
+- Staying behind is no dead end. `left_behind` finds things whose owner can't see their collection, whoever ended the sharing, so nothing has to be stored about it. The page for that names the collection and its owner, and nothing else in it.
+- A thing in the bin still points to the box it was in, which can be someone else's by now. That is cut when either moves, because putting a thing back takes it to its box.
+- The new collection is suggested unless they have one that nobody else sees, so that leaving never shows things to others by itself.
 
 **Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
 
@@ -303,6 +337,9 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
 - The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
 - Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
+- Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
+- Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up
@@ -382,10 +419,13 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Syncing (`tracking/syncing.py`) keeps what both sides said the last time, so it can tell which one changed. When both did, what was said here stands. A first sync takes the service's word, since someone kept it there until now. New tokens are saved before they are used, because the ones before often work only once.
 - A service can know less than we do. One with `whole_stars` rounds a rating, and one that doesn't `says_all` has no way to say "halfway" or "read, but no idea when". What comes back is compared with what such a service could have said, so its silence never clears anything here.
 - A series is one thing at a service, and here one for each set of its seasons. `tracking/series.py` matches the two and works out how far someone is with each set. That is kept in `OutsideId.synced` with the version of the series it came from, so a service is only asked again once someone watched more, and nothing is kept about series that nobody has here.
-- An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. What stands in a collection that syncs with nothing isn't added either, but one kept for another service may overlap. No service so far has collections of its own that match ours; one that has, such as Discogs with its folders, could be linked as a whole, with each folder a collection.
+- An account is linked once per person (`Link`), and each collection is synced or not (`Synced`), since a service's list rarely matches everything someone has. While no collection syncs, the service is asked nothing. One collection of a link gets what is new, so nothing is added twice. What stands in a collection that syncs with nothing isn't added either, but one kept for another service may overlap. A service with collections of its own, such as Discogs with its folders, fills in `folders`: the account is still linked once, and each collection syncs with one folder or with all of them (`Synced.folder`). One collection for each folder gets what is new, and one for everything gets what no other takes. Only where something is added follows the folders. Moving it later, on either side, moves nothing on the other.
 - Only the person who linked an account learns that a collection syncs: `accounts.signs` puts the icons on a page for whoever is looking, and a public page never asks it.
 - Someone else's plugin is code that runs inside HoardStuff and can do all it can. So only whoever runs the server can add one, as a file in a folder that they mount. There is no button for it, and it isn't in the data folder, where a fault that lets someone write a file would then also let them run it.
 - A plugin that doesn't load is left out, and the rest still work.
+
+- OAuth 1.0a (`SecretSignIn`) wants a secret of the app, and one in our source would be for all to read. So for Discogs whoever runs the server registers an application there. Without one, people enter a personal token. No address to come back to is given: Discogs then shows a code to bring back, which works for a server that it can't reach.
+- Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
 
 ## Export
 
@@ -427,4 +467,4 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 
 ## Towards hoardstuff.com
 
-Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use.
+Already in place: every page checks access per collection, sign-up is a setting, storage goes through Django's interface (so covers can move to object storage), and several workers can share Redis. Still needed, in `docs/backlog.md`: finding people without listing everyone, types that aren't visible to the whole server, limits per account, and commercial terms with TMDB, BoardGameGeek and IGDB, whose free access is for non-commercial use, and with Discogs for syncing.

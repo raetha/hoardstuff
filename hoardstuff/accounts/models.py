@@ -40,6 +40,8 @@ class User(AbstractUser):
     # Empty means the server's own (clock.py).
     time_zone = models.CharField(max_length=60, blank=True, default="")
     hours = models.CharField(max_length=2, blank=True, default="")
+    # How they arranged their first page (inventory/home_views.py). Empty until they do.
+    home = models.JSONField(default=dict, blank=True, editable=False)
     # Only ever an address that proved to be theirs, since a password can be reset through it. It is written by
     # addresses.confirm. One that still waits for that is in new_email, where several people can have the same.
     email = models.EmailField("email address", unique=True, null=True, blank=True, editable=False)

@@ -30,7 +30,7 @@
     <h2>{% blocktranslate trimmed %}Nothing with the barcode {{ code }}{% endblocktranslate %}</h2>
     {% if adding %}<p>{% translate "Look it up to see what it is and whether you have another edition, or to add it to:" %}</p>{% include "_adding.html" %}
     {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collection to add it to. <a href="{{ collection_new_url }}">Put one up</a>.{% endblocktranslate %}</p>{% endif %}
-  {% else %}<p>{% translate "Scan or type a barcode to see whether it is in any collection you can see." %}</p>{% endif %}
+  {% else %}<p>{% translate "Scan or type a barcode to see whether it is in any collection you can see." %} {% translate "Scan the label on a box to see what is in it." %}</p>{% endif %}
   </div>
 </div>
 {% endblock %}

@@ -23,4 +23,5 @@ fi
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
 .venv/bin/python scripts/release_notes.py check
+.venv/bin/python scripts/check_migrations.py
 .venv/bin/python -m pytest -q "$@"

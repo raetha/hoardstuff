@@ -4,20 +4,12 @@
 {% if invitations %}<div class="wrap narrow">{% include "_invitations.html" %}</div>{% endif %}
 {% if loan_news %}<div class="wrap narrow news"><div class="callout"><h2>{% translate "Loans" %}</h2><ul class="plain">{% for line in loan_news|slice:":5" %}<li>{{ line }}</li>{% endfor %}{% if loan_news|length > 5 %}<li>{% translate "And more." %}</li>{% endif %}</ul><a class="btn go" href="{% url 'loans' %}">{% translate "Open Loans" %}</a></div></div>{% endif %}
 {% if backup_worry %}<div class="wrap narrow news">{% include "_backup_worry.html" %}</div>{% endif %}
-{% for shelf in shelves %}
-<section class="bay wall" style="{{ shelf.wall_style }}">
-  <div class="plate">
-    <h2><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></h2>
-    <p>{{ shelf.type|counted:shelf.total }}{% if shelf.role != "owner" %}{% blocktranslate trimmed with owner=shelf.owner %}, from {{ owner }}{% endblocktranslate %}{% elif shelf.shared_with %}{% blocktranslate trimmed with shared_with=shelf.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}</p>
-    {% include "_signs.html" %}
-  </div>
-  {% if shelf.shown %}<div class="books">{% for item in shelf.shown %}{% include "_spine.html" %}{% endfor %}</div>
-  {% else %}<div class="none">{% if shelf.role == "viewer" %}<p>{% translate "Nothing here yet." %}</p>{% else %}<p>{% translate "An empty shelf. That won't last." %}</p><a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with noun=shelf.type.noun|said %}Add the first {{ noun }}{% endblocktranslate %}</a>{% endif %}</div>{% endif %}
-</section>
+{% for part in parts %}{% if part.shelf %}{% include "_bay.html" with shelf=part.shelf %}{% else %}{% include "_section.html" %}{% endif %}
 {% endfor %}
 <div class="wrap">
+  {% if left_out %}<p>{% translate "Not on this page:" %} {% for shelf in left_out %}<a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   {% if hidden %}<p>{% url 'types' as types_url %}{% blocktranslate trimmed count total=hidden|length with names=hidden|join:", " %}{{ names }} is hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% plural %}{{ names }} are hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% endblocktranslate %}</p>{% endif %}
-  {% if shelves %}<a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a>
+  {% if not types %}<div class="row"><a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a><a class="btn" href="{% url 'home_arrange' %}">{% translate "Arrange this page" %}</a></div>
   {% else %}
   <h2>{% translate "Put up your first shelf" %}</h2>
   <p>{% translate "A collection holds one kind of thing. You decide who else can see it." %}</p>

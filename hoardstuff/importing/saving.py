@@ -32,6 +32,8 @@ def ids_of(item: Item) -> dict[str, str]:
     kind, _, number = item.source_id.partition("/")
     if item.source == "metron" and item.source_id:
         return {"metron": item.source_id.partition("@")[0]}  # whichever cover it has
+    if item.source == "discogs" and item.source_id:
+        return {"discogs": item.source_id}
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
 
 
@@ -78,9 +80,9 @@ class Known:
         """Whether it may be the copy that a list of theirs is about."""
         return self.whose is None or item.belongs_to in (self.whose, None)
 
-    def take(self, source: str, record: Record, *, anyones: bool = False) -> Item | None:
+    def take(self, source: str, record: Record, *, anyones: bool = False, within: int = 0) -> Item | None:
         """The thing a record is about, their own copy before someone else's. *anyones* also takes someone else's
-        for a record that says they have it."""
+        for a record that says they have it. *within* is the number of the only collection to look in."""
         ways = [
             self._by_id[source, record.source_id[:LONGEST_ID]] if record.source_id else (),
             [item for number in record.ids.items() for item in self._by_id[number]],
@@ -94,6 +96,8 @@ class Known:
         has = record.owned or record.owned is None and record.status is None
         if has and not anyones:
             found = [item for item in found if self.theirs(item)]
+        if within:
+            found = [item for item in found if item.collection_id == within]
         item = next((item for item in found if item.pk not in self._taken), None)
         if item:
             self._taken.add(item.pk)

@@ -68,7 +68,5 @@ def name_of(show: Record, number: str) -> str:
 
 
 def names_of(record: Record) -> list[str]:
-    """What to remember a record by that was added, so that it isn't added again."""
-    if record.show and record.source_id:
-        return [name_of(record, number) for number in seasons.read(record.data)]
-    return [record.source_id]
+    """What to remember a set by that was added, so that it isn't added again. Nothing for anything else."""
+    return [name_of(record, number) for number in seasons.read(record.data)] if record.show else []

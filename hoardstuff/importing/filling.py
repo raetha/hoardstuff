@@ -70,9 +70,10 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
 def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     """What a source has for this very thing, and whether it is about this edition. Raises lookup.SourceError."""
     kind = item.collection.type.lookup
-    for known in item.outside_ids.filter(service__in=lookup.asked_again()).exclude(remote_id=""):
-        if lookup.ready(known.service):
-            return lookup.again(known.service, known.remote_id, kind), True
+    for known in item.outside_ids.exclude(remote_id=""):
+        source = lookup.details_from(known.service)
+        if source and lookup.ready(source):
+            return lookup.again(source, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
     if kind in ("music", "comics") and item.identifier or identifiers.is_isbn(item.identifier):
         found = lookup.find(kind, item.identifier, shops=False)

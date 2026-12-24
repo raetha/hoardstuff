@@ -37,6 +37,7 @@ def test_included_plugins(tmp_path):
         "kindle",
     }
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {
+        "discogs-collection",
         "hardcover",
         "metron-collection",
         "trakt",
@@ -44,7 +45,7 @@ def test_included_plugins(tmp_path):
     for plugin in found.plugins.values():
         assert plugin.about and (plugin.kinds or plugin.can("in_shops"))
         assert plugin.file_help or not plugin.reads_files
-        assert plugin.signin or plugin.key_help or not plugin.pulls
+        assert plugin.key_help or plugin.signin or not plugin.pulls
 
 
 LOOKS_UP = """

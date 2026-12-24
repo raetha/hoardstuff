@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Database" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Database" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  <p>{% blocktranslate trimmed %}This server uses {{ kind }}. Each time HoardStuff starts, it brings the database up to date and repairs what it safely can. This page checks it again.{% endblocktranslate %}</p>
+  {% if found %}<section class="ways"><h2>{% blocktranslate trimmed count total=found|length %}{{ total }} thing is different from what version {{ version }} expects{% plural %}{{ total }} things are different from what version {{ version }} expects{% endblocktranslate %}</h2>
+    <ul class="keys">{% for one in found %}<li><div>{{ one.what }}<br><span class="soft">{% if one.fixable %}{% translate "Can be repaired" %}{% else %}{% translate "Left as it is, because a repair could lose something" %}{% endif %}</span></div></li>{% endfor %}</ul>
+    {% if can_repair %}<form method="post">{% csrf_token %}<button class="btn go">{% translate "Repair" %}</button></form>
+    <p class="soft" style="margin-top:12px">{% translate "A repair only adds what is missing. It never deletes or changes what people entered." %}</p>{% endif %}
+    {% if unknown %}<p>{% blocktranslate trimmed with steps=unknown|join:", " %}This database was also used by another build, with steps that this one doesn't have: {{ steps }}.{% endblocktranslate %}</p>{% endif %}
+    <p>{% blocktranslate trimmed %}<a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#check-the-database">The guide</a> says what you can do about the rest.{% endblocktranslate %}</p>
+  </section>{% else %}<section class="ways"><h2>{% translate "All is well" %}</h2><p>{% blocktranslate trimmed %}The tables and the built-in types are as version {{ version }} expects them.{% endblocktranslate %}</p></section>{% endif %}
+</div>
+{% endblock %}

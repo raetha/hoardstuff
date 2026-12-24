@@ -41,6 +41,12 @@ class OutOfTime(Exception):
 # ---- the account
 
 
+def learn_folders(held: Connection, plugin: Plugin, account: Account) -> None:
+    """Remembers which folders there are, for people to pick from. The caller saves it."""
+    if plugin.can("folders"):
+        held.state["folders"] = plugin.folders(account)
+
+
 def account_of(link: Link, plugin: Plugin) -> Account:
     """The account, with a token that works."""
     held = link.connection
@@ -105,7 +111,7 @@ def settle(before: dict, here: dict, theirs: dict, whole_stars: bool = False) ->
     }
 
 
-def _record_of(item, said: dict, remote_id: str, user) -> Record:
+def _record_of(item, said: dict, remote_id: str, user, folder: str = "") -> Record:
     def day(value):
         return date.fromisoformat(value) if value else None
 
@@ -122,13 +128,18 @@ def _record_of(item, said: dict, remote_id: str, user) -> Record:
         status=Status(said["status"]) if said["status"] else None,
         rating=Decimal(said["rating"]) if said["rating"] else None,
         reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
-        pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
+        pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id, folder=folder,
         ids={"tmdb": number} if number else ids_of(item), show=bool(number or seasons.read(item.data)),
         acquired_on=item.acquired_on if knows else None,
     )  # fmt: skip
 
 
 # ---- one turn
+
+
+def _number(record: Record) -> str:
+    """What a record goes by in Link.added. Someone can have the same thing in two folders."""
+    return f"{record.source_id}@{record.folder}" if record.source_id and record.folder else record.source_id
 
 
 class Turn:
@@ -146,10 +157,11 @@ class Turn:
         apart = Synced.objects.filter(link__connection__user=self.user).values_list("collection_id", flat=True)
         self.others = [shelf for shelf in shelves if shelf.pk not in {*self.synced, *apart}]
         adding = (self.synced[shelf.pk] for shelf in self.shelves)
-        self.adding = next((synced for synced in adding if synced.add != Synced.Add.NONE), None)
+        self.adding = {synced.folder: synced for synced in adding if synced.add != Synced.Add.NONE}
 
     def run(self) -> None:
         self.account = account_of(self.link, self.plugin)
+        learn_folders(self.link.connection, self.plugin, self.account)
         records, trouble = [], None
         try:
             records.extend(self.plugin.pull(self.account))
@@ -157,6 +169,8 @@ class Turn:
             if not records:
                 raise
             trouble = exc  # films still count when the list of series can't be read
+        # A long list takes most of a turn, and something should still be sent then.
+        self.until = max(self.until, time.monotonic() + LONGEST / 4)
         self._learn_name()
         known, new, met = Known(*self.shelves, whose=self.user), [], set()
         # What someone has in a collection that syncs with nothing isn't added a second time.
@@ -166,15 +180,22 @@ class Turn:
         stays_away = []
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
-        for record in records:
+        # Someone can have the same thing in two folders. What is in the collection for a folder answers for that one,
+        # before anything else is taken for it.
+        at_home = {synced.folder: pk for pk, synced in self.synced.items() if synced.folder}
+        sure = {
+            number: known.take(self.plugin.key, record, within=at_home[record.folder])
+            for number, record in enumerate(records) if record.folder in at_home and not record.show
+        }  # fmt: skip
+        for number, record in enumerate(records):
             if record.show:
                 continue
-            item = known.take(self.plugin.key, record)
+            item = sure.get(number) or known.take(self.plugin.key, record)
             if not item and self._wanted(record) and not others.take(self.plugin.key, record):
                 if not removed.take(self.plugin.key, record):
                     new.append(record)
                     continue
-                stays_away.append(record.source_id)
+                stays_away.append(_number(record))
             # Without a copy of their own, how far they are goes on someone else's.
             item = item or known.take(self.plugin.key, record, anyones=True)
             for one in (item, *known.twins(record)) if item else ():
@@ -221,7 +242,7 @@ class Turn:
                 far = {"of": [show.version, held], **series.how_far(seen, held)}
             met.add(item.pk)
             self._agree(item, series.about(show, held, far, seasons.count(item.data)), far)
-        if not self.adding or self.adding.add == Synced.Add.NONE:
+        if not (adding := self._adding(show)) or adding.add == Synced.Add.NONE:
             return
         if thrown := {number for item in away[1].of(show) for number in seasons.read(item.data)}:
             names = [series.name_of(show, number) for number in seasons.read(show.data) if number in thrown]
@@ -250,10 +271,15 @@ class Turn:
             log.warning("%s doesn't say whose account it is (%s)", self.plugin.name, type(exc).__name__)
         Link.objects.filter(pk=self.link.pk).update(name=self.link.name)
 
+    def _adding(self, record: Record) -> Synced | None:
+        """Which collection gets this when it is new: the one for its folder, or else the one for everything."""
+        return self.adding.get(record.folder) or self.adding.get("")
+
     def _wanted(self, record: Record) -> bool:
-        if record.source_id in self.link.added:
+        if _number(record) in self.link.added:
             return False
-        match self.adding and self.adding.add:
+        adding = self._adding(record)
+        match adding and adding.add:
             case Synced.Add.OWNED:
                 return record.owned is True
             case Synced.Add.LISTS:
@@ -264,14 +290,15 @@ class Turn:
         return self.synced[item.collection_id].send
 
     def _add(self, records: list[Record]) -> None:
-        if not records:
-            return
-        shelf = next(shelf for shelf in self.shelves if shelf.pk == self.adding.collection_id)
-        owner = None if shelf.joint else self.user
-        with transaction.atomic():
-            made = bring_in(shelf, [(self.plugin.key, record) for record in records], by=self.user, owner=owner)
-            Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
-            self._remember(name for record in records for name in series.names_of(record))
+        for shelf in self.shelves:
+            its = [record for record in records if self._adding(record).collection_id == shelf.pk]
+            if not its:
+                continue
+            owner = None if shelf.joint else self.user
+            with transaction.atomic():
+                made = bring_in(shelf, [(self.plugin.key, record) for record in its], by=self.user, owner=owner)
+                Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
+                self._remember(name for record in its for name in series.names_of(record) or [_number(record)])
 
     def _remember(self, numbers) -> None:
         """So that these aren't added again."""
@@ -344,8 +371,8 @@ class Turn:
                 return
         if found and found.remote_id and (found.synced or self.keeps):
             return  # it was there and they took it off, so it stays off
-        mine = Personal.objects.filter(item=item, user=self.user).exclude(status="").first()
-        if not (self._has(item) if self.keeps else mine):
+        mine = Personal.objects.filter(item=item, user=self.user).first()
+        if not (self._has(item) if self.keeps else mine and mine.status):
             return
         said = _said(mine or Personal())
         remote_id = self._push(item, said, "")
@@ -367,7 +394,8 @@ class Turn:
     def _push(self, item, said: dict, remote_id: str) -> str:
         if time.monotonic() > self.until:
             raise OutOfTime
-        return self.plugin.push(self.account, _record_of(item, said, remote_id, self.user))[:80]
+        record = _record_of(item, said, remote_id, self.user, self.synced[item.collection_id].folder)
+        return self.plugin.push(self.account, record)[:80]
 
 
 def sync(link: Link) -> None:

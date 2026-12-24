@@ -86,4 +86,4 @@ services:
 
 ### A certificate authority of your own
 
-If the service's certificate isn't from a public authority, mount your authority's certificate as a PEM file and name it with `HOARDSTUFF_SSO_CA_FILE`. HoardStuff then trusts only that one for these services, so it can't be used together with Google.
+If the service's certificate isn't from a public authority, mount your authority's certificate as a PEM file and name it with `HOARDSTUFF_SSO_CA_FILE`. HoardStuff then trusts only that one for your own service. Google isn't affected.
