@@ -1,1 +1,1 @@
-{% if messages %}<ul class="notes" role="status">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+{% if messages %}<div role="status"><ul class="notes">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul></div>{% endif %}

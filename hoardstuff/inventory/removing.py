@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy, ngettext
 from hoardstuff import jobs
 
 from . import boxes, copies, private
+from .access import open_collection, shelve, shelves_of
 from .models import Collection, Item
 
 log = logging.getLogger(__name__)
@@ -102,15 +103,12 @@ class Removed:
     they may know the price of. Nobody else hears of it."""
 
     def __init__(self, user):
-        from .views import _collections
-
         self.user = user
-        self.shelves = {shelf.pk: shelf for shelf in _collections(user)}
+        self.shelves = shelves_of(user)
 
     def _ready(self, items) -> list[Item]:
-        items = list(items)
+        items = shelve(items, self.shelves)
         for item in items:
-            item.collection = self.shelves[item.collection_id]
             item.can_put_back = item.can_change(self.user)
             item.can_delete = may_delete(item, self.user)
         copies.tell_whose(self.user, *items)
@@ -138,12 +136,10 @@ class Removed:
 
 def open_removed(user, pk: int) -> Item:
     """A removed thing, for someone who may see it. Others are told it doesn't exist."""
-    from .views import _open
-
     item = Item.everything.filter(pk=pk).select_related("owner").first()
     if item is None or not (item.binned_at or item.gone):
         raise Http404
-    item.collection = _open(user, item.collection_id)
+    item.collection = open_collection(user, item.collection_id)
     if not (item.can_change(user) if item.binned_at else private.knows(item, user)):
         raise Http404
     return item

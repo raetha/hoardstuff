@@ -7,8 +7,8 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
+from hoardstuff.inventory.access import open_item, open_to_change
 from hoardstuff.inventory.models import HERE, Collection
-from hoardstuff.inventory.views import _open_item, _open_to_change
 from hoardstuff.plugins.files import BadFile
 
 from . import keeping
@@ -45,7 +45,7 @@ def _recent(user, item) -> list[Attachment]:
 
 @require_POST
 def add(request, pk):
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     what = request.POST.get("what", "")
     what = what if what in Attachment.What.values else Attachment.What.OTHER
     said = {"what": what, "shared": "shared" in request.POST}
@@ -67,7 +67,7 @@ def add(request, pk):
 @require_POST
 def change(request, pk, file):
     """Takes a file away, or says who sees it."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     one = get_object_or_404(thing.attachments, pk=file)
     if "remove" in request.POST:
         one.delete()
@@ -82,7 +82,7 @@ def change(request, pk, file):
 # Nothing in a file may load or run anything here. A PDF is drawn by the browser's own viewer.
 @csp_override({"default-src": [CSP.NONE], "frame-ancestors": [CSP.NONE]})
 def open_file(request, pk, file, kind):
-    thing = _open_item(request.user, pk)
+    thing = open_item(request.user, pk)
     one = next((one for one in keeping.seen_by(request.user, thing) if one.pk == file), None)
     if one is None or one.file.kind != kind:
         raise Http404

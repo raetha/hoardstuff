@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import languages, mail, siteconfig
+from hoardstuff import asked, languages, mail, siteconfig
 from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
 from hoardstuff.sso import services, ways_left
@@ -150,9 +150,7 @@ def address_needed(request):
     """For someone whose account is from before every one had an address. It doesn't ask for their password, since
     they may have forgotten that. Confirming the address does."""
     user = request.user
-    after = request.GET.get("next", "")
-    if not url_has_allowed_host_and_scheme(after, {request.get_host()}, require_https=request.is_secure()):
-        after = "home"
+    after = asked.after(request) or "home"
     if user.has_address:
         return redirect(after)
     form = AddressForm(request.POST or None)

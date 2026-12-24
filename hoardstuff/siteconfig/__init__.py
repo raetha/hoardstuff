@@ -1,6 +1,7 @@
 """Server settings: an environment variable pins one, otherwise the Settings page decides."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
@@ -422,6 +423,13 @@ def get(key: str) -> str:
 
 def enabled(key: str) -> bool:
     return on(get(key))
+
+
+def days(key: str, usual: int) -> timedelta | None:
+    """A setting that is a number of days, with *usual* for one that can't be read. None is never."""
+    text = get(key)
+    number = int(text) if text.isdecimal() else usual
+    return timedelta(days=min(number, 3650)) if number else None
 
 
 def on(value: str) -> bool:

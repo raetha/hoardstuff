@@ -268,7 +268,7 @@ def test_searching_says_what_one_has(client, people, xmas, book, monkeypatch):
 
     Item.objects.update(identifier=FOUND.identifier)
     result = lookup.Result("dune", candidates=[FOUND])
-    monkeypatch.setattr(lookup, "find", lambda *args: result)
+    monkeypatch.setattr(lookup, "find", lambda *args, **kwargs: result)
     client.force_login(people["robin"])
     page = client.get(reverse("wish_add", args=[xmas.pk]), {"type": "books", "q": "dune"}).text
     assert "Wish for this" in page and "You have this in Robin&#x27;s books" in page.replace("\n", "")

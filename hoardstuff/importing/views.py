@@ -9,10 +9,11 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import lookup
 from hoardstuff.inventory import details
+from hoardstuff.inventory.access import open_collection, owners_for
+from hoardstuff.inventory.adding_views import adding_for
 from hoardstuff.inventory.models import ADDS
-from hoardstuff.inventory.views import _adding_for, _open, _owners
 from hoardstuff.inventory.wording import counted, said
-from hoardstuff.lists.views import _seen_by
+from hoardstuff.lists.keeping import seen_by
 from hoardstuff.plugins import BadFile, Record, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.wishes import keeping as wishing
@@ -130,7 +131,7 @@ def _choices(shelf) -> list[tuple[str, str]]:
 
 def upload(request, pk):
     """Choosing the files."""
-    shelf = _open(request.user, pk, *ADDS)
+    shelf = open_collection(request.user, pk, *ADDS)
     problem = ""
     if request.method == "POST":
         files = request.FILES.getlist("files")
@@ -154,7 +155,7 @@ def upload(request, pk):
 
 def check(request, pk, upload):
     """Shows what is in the files, and brings it in once someone has said what they want."""
-    shelf = _open(request.user, pk, *ADDS)
+    shelf = open_collection(request.user, pk, *ADDS)
     waiting = get_object_or_404(Upload, pk=upload, user=request.user, collection=shelf)
     if "stop" in request.POST:
         waiting.discard()
@@ -171,8 +172,8 @@ def check(request, pk, upload):
     if "save" in request.POST and found.records:
         return _save(request, shelf, waiting, found)
     kind = _kind_of(shelf)
-    lists, already = _lists(found, kind), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
-    owners = _owners(shelf, request.user)
+    lists, already = _lists(found, kind), Known(shelf, whose=whose_in(shelf, adding_for(request, shelf)))
+    owners = owners_for(shelf, request.user)
     past = Known(shelf, whose=already.whose, among=LET_GO)
     ticking = 1 < len(found.records) <= MOST_TICKED
     started = {row["key"] for row in lists if row["ticked"]}
@@ -197,7 +198,7 @@ def check(request, pk, upload):
         "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
         "gone": sum(bool(row["gone"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
-        "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
+        "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": adding_for(request, shelf),
         "looks_up": shelf.type.lookup in lookup.ASKS,
         "wishable": [row for row in lists if row["fits"] and row["wanted"] and not row["ticked"]],
         "wish_lists": WishList.objects.filter(owner=request.user),
@@ -237,7 +238,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
             request,
             ngettext("%(wished)s wish added to %(on)s.", "%(wished)s wishes added to %(on)s.", wished)
             % {"wished": wished, "on": on}
-            + _seen_by(on),
+            + seen_by(on),
         )
     if wishes and not records:
         waiting.discard()
@@ -246,10 +247,10 @@ def _save(request, shelf, waiting: Upload, found: Found):
         messages.error(request, _("Tick something first."))
         return redirect("import_check", shelf.pk, waiting.pk)
     if "whose" in request.POST:
-        offered = {str(person.pk) if person else "": person for person in _owners(shelf, request.user)}
-        owner = offered.get(request.POST["whose"], _adding_for(request, shelf))
+        offered = {str(person.pk) if person else "": person for person in owners_for(shelf, request.user)}
+        owner = offered.get(request.POST["whose"], adding_for(request, shelf))
     else:
-        owner = _adding_for(request, shelf)
+        owner = adding_for(request, shelf)
     outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
     if "look_up" in request.POST and shelf.type.lookup in lookup.ASKS:
         Unfilled.objects.bulk_create(

@@ -19,5 +19,5 @@
 {% if got %}<div class="wrap" style="padding-top:0"><details><summary class="btn">{% blocktranslate trimmed with got=got|length %}What you have got ({{ got }}){% endblocktranslate %}</summary>
   <ul class="plain" style="margin-top:16px">{% for wish in got %}<li class="row"><span style="flex:1 1 200px">{{ wish }} <span class="soft">{{ wish.got_at|date:_("j F Y") }}</span></span>
     <form method="post" action="{% url 'wish_got' list.pk wish.pk %}">{% csrf_token %}<button class="btn" name="undo" value="1" aria-label="{% blocktranslate %}Put {{ wish }} back on the list{% endblocktranslate %}">{% translate "Back on the list" %}</button></form>
-    <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate %}Forget {{ wish }}{% endblocktranslate %}">{% translate "Forget it" %}</button></form></li>{% endfor %}</ul></details></div>{% endif %}
+    <form method="post" action="{% url 'wish_delete' list.pk wish.pk %}">{% csrf_token %}<button class="btn" aria-label="{% blocktranslate %}Forget it: {{ wish }}{% endblocktranslate %}">{% translate "Forget it" %}</button></form></li>{% endfor %}</ul></details></div>{% endif %}
 {% endblock %}

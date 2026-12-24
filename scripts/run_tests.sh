@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Lint and test HoardStuff. Makes .venv on first run; arguments go to pytest.
+# Lint and test HoardStuff. Makes .venv on first run; arguments go to pytest,
+# which runs a test on each core at once (-n 0 for one at a time, such as to use a debugger).
 #
 #   bash scripts/run_tests.sh                 # everything, on SQLite
 #   bash scripts/run_tests.sh -k lookup -x    # some of it
@@ -24,4 +25,4 @@ fi
 .venv/bin/ruff format --check .
 .venv/bin/python scripts/release_notes.py check
 .venv/bin/python scripts/check_migrations.py
-.venv/bin/python -m pytest -q "$@"
+.venv/bin/python -m pytest -q -n auto "$@"

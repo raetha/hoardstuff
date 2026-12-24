@@ -113,14 +113,11 @@ class Answer:
         self.raw = self
         self.is_redirect = status in (301, 302, 307)
 
-    def read(self, size, decode_content=True):
-        return self.body[:size]
-
-    def iter_content(self, size):
-        body = io.BytesIO(self.body)
-        yield from iter(lambda: body.read(size), b"")
+    def read1(self, size, decode_content=True):
+        return self.left.read(size)
 
     def __enter__(self):
+        self.left = io.BytesIO(self.body)
         return self
 
     def __exit__(self, *_):

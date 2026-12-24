@@ -1,0 +1,148 @@
+"""The page of one thing, for who can open its collection and for a public link."""
+
+from django.contrib.auth.decorators import login_not_required
+from django.shortcuts import render
+
+from hoardstuff import lookup, public_links, siteconfig
+from hoardstuff.files import views as files
+from hoardstuff.lending import loans
+from hoardstuff.lending import views as lending
+from hoardstuff.lists import views as lists
+from hoardstuff.tracking import views as tracking
+from hoardstuff.tracking.models import Personal
+from hoardstuff.wishes import stores
+
+from . import boxes, copies, looks, private, seasons, values
+from . import series as whole_series
+from .access import open_item, open_public_item, shelve, shelves_of, targets_for
+from .finding import linked
+from .item_views import own_values
+from .models import ADDS, Item
+from .places import Places
+
+IN_A_BAY = 40  # of the thing's series
+NEAR = 100  # other copies and editions, or things that could be one
+
+
+def item(request, pk):
+    """The page of a thing. The collections of its type are where its other copies are, and where it can go."""
+    user, thing = request.user, open_item(request.user, pk)
+    shelves = shelves_of(user, type=thing.collection.type_id) | {thing.collection_id: thing.collection}
+    places = Places(user)
+    others = Item.objects.none()
+    if thing.maker:
+        others = thing.collection.items.filter(maker=thing.maker).exclude(work_key=thing.work_key)
+        others = others.order_by("year", "sort_title")
+    series = Item.objects.none()
+    if thing.series_key:
+        series = thing.collection.items.filter(series_key=thing.series_key).order_by(*whole_series.IN_ORDER)
+        others = others.exclude(series_key=thing.series_key)
+        series = list(series[:IN_A_BAY])
+    others = list(others[:12])
+    for other in [*others, *series]:
+        other.collection = thing.collection
+    boxes.tell(thing, *others, *series)
+    can_edit = thing.can_change(request.user)
+    places.tell(thing)
+    borrowing = lending.of_item(user, thing)
+    private.withhold(user, thing)
+    values.tell(user, thing)
+    links = linked(thing)
+
+    context = {
+        "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
+        "makers": links["maker"],
+        "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
+        "others": others, "source_name": lookup.source_name(thing.source),
+        "credit": lookup.credit(thing.source), "can_edit": can_edit,
+        **_series_of(user, thing, series, shelves), **_same_work(user, thing, shelves, places),
+        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
+        "own_values": own_values(thing) if can_edit else [],
+        "could_be_same": _could_be_same(thing, shelves) if can_edit else [],
+        "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
+        "market_source": lookup.source_name(thing.market.source) if thing.market else "",
+        "contents": _contents(user, thing), "box": _box_of(thing),
+        "several": len(thing.collection.people) > 1, "targets": targets_for(user, thing, shelves.values()),
+        **files.shown(user, thing, can_edit=can_edit),
+    }  # fmt: skip
+    kind = thing.collection.type.lookup
+    page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
+    context |= {"amazon_page": page, "amazon_search": search}
+    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing)
+    return render(request, "item.html", context)
+
+
+@login_not_required
+def public_item(request, token, pk):
+    thing = open_public_item(token, pk)
+    context = {
+        "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
+        "source_name": lookup.source_name(thing.source), "credit": lookup.credit(thing.source),
+        "facts": thing.details, "box": _box_of(thing),
+    }  # fmt: skip
+    boxes.tell(thing)
+    context["contents"] = _contents(None, thing)
+    return public_links.unlisted(render(request, "item.html", context))
+
+
+def _series_of(user, thing, items: list[Item], shelves: dict) -> dict:
+    """What stands on the shelf of a thing's series, and what is missing there."""
+    if not items:
+        return {}
+    layout = whole_series.lay_out(user, thing.collection, [thing.series_key], shelves)[thing.series_key]
+    row = layout.on_shelf(thing.collection) if len(items) < IN_A_BAY else items
+    return {"series": row if len(row) > 1 else [], "layout": layout}
+
+
+def _contents(user, thing) -> list[Item]:
+    """What is in a box, with what this person said about each."""
+    found = list(thing.contents.order_by("series_place", "year", "sort_title", "pk")) if thing.inside else []
+    for item in found:
+        item.collection = thing.collection
+    if user:
+        _tell_yours(user, found)
+    return found
+
+
+def _tell_yours(user, items: list[Item]) -> None:
+    """Gives each thing what this person noted about it, as `yours`."""
+    known = {item.pk: item for item in items}
+    for mine in Personal.objects.filter(user=user, item__in=known):
+        mine.item = known[mine.item_id]
+        mine.item.yours = mine
+
+
+def _box_of(thing) -> Item | None:
+    """The box a thing is in. Whoever sees the one sees the other."""
+    if thing.box_id:
+        thing.box.collection = thing.collection
+    return thing.box
+
+
+def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Item]]:
+    """The other copies of this very edition, and the other editions and formats, in any collection this person can
+    see."""
+    near = Item.objects.filter(copies.near(thing), collection__in=list(shelves)).exclude(pk=thing.pk)
+    near = shelve(near.select_related("box", "owner").order_by("year", "pk")[:NEAR], shelves)
+    private.withhold(user, *near)
+    found = {"twins": [], "editions": []}
+    for other in near:
+        if copies.same(thing, other):
+            found["twins"].append(other)
+        elif thing.work_key and other.work_key == thing.work_key:
+            found["editions"].append(other)
+    series = seasons.overview(thing, found["editions"] + found["twins"])
+    found = {name: items[:24] for name, items in found.items()}
+    _tell_yours(user, found["twins"])
+    places.tell(*found["twins"])
+    loans.tell(user, *found["twins"])
+    copies.tell_whose(user, *found["twins"], *found["editions"])
+    return {**found, "series_sets": series}
+
+
+def _could_be_same(thing, shelves: dict) -> list[Item]:
+    """Things by the same maker that aren't known as editions of this one, in case they are."""
+    if not thing.maker:
+        return []
+    others = Item.objects.filter(collection__in=shelves, maker=thing.maker).exclude(pk=thing.pk)
+    return shelve(others.exclude(work_key=thing.work_key).order_by("sort_title")[:NEAR], shelves)

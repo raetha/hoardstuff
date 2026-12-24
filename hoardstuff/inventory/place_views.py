@@ -2,7 +2,6 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -12,10 +11,14 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff.asked import page_of
+from hoardstuff.lending import loans
+
+from .access import shelve, shelves_of
 from .forms import PlaceForm
 from .models import Item, Place
 from .places import Places, take_away
-from .views import PER_PAGE, _collections, _matching
+from .searching import matching
 
 SHOWN = 100
 
@@ -27,11 +30,6 @@ def _open(user, pk) -> tuple[Places, Place]:
     raise Http404
 
 
-def _shelves(user) -> dict:
-    """The collections whose things a place shows this person, by number."""
-    return {shelf.pk: shelf for shelf in _collections(user)}
-
-
 def everywhere(request):
     """All the places someone sees, and a form to add one."""
     places = Places(request.user)
@@ -41,7 +39,7 @@ def everywhere(request):
             made = form.save()
         messages.success(request, _("%(made)s added.") % {"made": made})
         return redirect("places")
-    places.count(Item.objects.filter(collection__in=_shelves(request.user)))
+    places.count(Item.objects.filter(collection__in=shelves_of(request.user)))
     blocks = {}
     for place in places:
         name = (
@@ -55,16 +53,13 @@ def everywhere(request):
 
 
 def place(request, pk):
-    from hoardstuff.lending import loans
-
     places, here = _open(request.user, pk)
-    shelves = _shelves(request.user)
+    shelves = shelves_of(request.user)
     seen = Item.objects.filter(collection__in=shelves)
     places.count(seen)
     items = seen.filter(place__in=places.within(here), box=None).order_by("sort_title", "pk")
-    page = Paginator(items, PER_PAGE).get_page(request.GET.get("page"))
-    for item in page:
-        item.collection = shelves[item.collection_id]
+    page = page_of(request, items)
+    shelve(page, shelves)
     places.tell(*page)
     loans.tell(request.user, *page)
     context = {"place": here, "around": here.trail[:-1], "inside": places.inside(here), "page": page}
@@ -106,7 +101,7 @@ def place_delete(request, pk):
 def place_fill(request, pk):
     """Puts several things in a place at once: the ticked ones, or all that the search found."""
     places, here = _open(request.user, pk)
-    shelves = _shelves(request.user)
+    shelves = shelves_of(request.user)
     query, only = request.GET.get("q", "").strip(), request.GET.get("in", "")
     only = shelves.get(int(only)) if only.isdecimal() else None
     loose = "loose" in request.GET or "find" not in request.GET
@@ -114,11 +109,8 @@ def place_fill(request, pk):
     items = items.filter(box=None)  # what is in a box is where the box is
     if loose:
         items = items.filter(place=None)
-    found = []
-    for item in _matching(items, query, places, shelves.values()).order_by("sort_title", "pk"):
-        item.collection = shelves[item.collection_id]
-        if places.can_put(item):
-            found.append(item)
+    items = matching(items, query, places, shelves.values()).order_by("sort_title", "pk")
+    found = [item for item in shelve(items, shelves) if places.can_put(item)]
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
         chosen = [item.pk for item in found if "all" in request.POST or str(item.pk) in ticked]

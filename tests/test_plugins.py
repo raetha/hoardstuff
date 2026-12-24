@@ -1,5 +1,6 @@
 """Hardcover's answers here follow its documentation. It has not been asked for real."""
 
+import io
 from datetime import date
 from decimal import Decimal
 
@@ -145,10 +146,11 @@ class Answer:
     def __init__(self, status=200, body=b"{}", headers=None):
         self.status_code, self.body, self.headers, self.raw = status, body, headers or {}, self
 
-    def read(self, limit, decode_content):
-        return self.body[:limit]
+    def read1(self, limit, decode_content):
+        return self.left.read(limit)
 
     def __enter__(self):
+        self.left = io.BytesIO(self.body)
         return self
 
     def __exit__(self, *exc):

@@ -1,8 +1,10 @@
 """The sources' answers here follow their documentation, cut down to what is read from them."""
 
 import socket
+import threading
 
 import pytest
+import requests
 from django.urls import reverse
 
 from hoardstuff import lookup, siteconfig
@@ -338,3 +340,36 @@ def test_wikidata_that_could_not_search_has_not_found_nothing(db, web, caplog):
     assert len(web.asked) == 3 and "too-busy" in caplog.text
     web.answers["wikidata.org"] = {"query": {}}
     assert http.fetch("Wikidata", "https://www.wikidata.org/w/api.php")  # the error wasn't kept
+
+
+@pytest.mark.parametrize("ends", ["stalls", "is cut off", "drips"])
+def test_an_answer_that_breaks_off_halfway_is_said(monkeypatch, ends):
+    """A real server, since what goes wrong there depends on the libraries underneath."""
+    server = socket.create_server(("127.0.0.1", 0))
+    done = threading.Event()
+
+    def answer():
+        there, _address = server.accept()
+        with there:
+            there.recv(4096)
+            there.send(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n{")
+            while ends != "is cut off" and not done.wait(0.05):
+                if ends == "drips":
+                    there.send(b" ")
+
+    thread = threading.Thread(target=answer)
+    thread.start()
+    address = "http://{}:{}/".format(*server.getsockname())
+    try:
+        with requests.Session() as session:
+            session.trust_env = False
+            with (
+                pytest.raises(http.SourceError, match="Somewhere could not be reached"),
+                http.reaching("Somewhere"),
+                session.get(address, stream=True, timeout=0.2) as found,
+            ):
+                http.body_of(found, 1000, within=0.5)
+    finally:
+        done.set()
+        thread.join()
+        server.close()

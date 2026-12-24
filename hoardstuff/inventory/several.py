@@ -14,14 +14,13 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop, ngettext
 
-from hoardstuff.lists.keeping import open_lists
+from hoardstuff.lists.keeping import open_lists, removable
 from hoardstuff.lists.models import ListEntry, ThingList
-from hoardstuff.lists.views import _removable
 
 from . import details, removing
+from .access import move_to, owners_for, shelve, shelves_of, targets_for
 from .models import Item
 from .places import Places
-from .views import _collections, _owners, _targets, move_to
 from .wording import SERIES, said
 
 MOST = 2000  # things in one go. The database is busy for all of it.
@@ -37,14 +36,11 @@ def numbers(texts) -> list[int]:
 
 def open_all(user, wanted: list[int]) -> list[Item]:
     """The things among these that this person can see, in order. The rest isn't there, as far as they are told."""
-    shelves = {shelf.pk: shelf for shelf in _collections(user)}
-    for shelf in shelves.values():
-        shelf.role = shelf.role_of(user)
+    shelves = shelves_of(user)
     found = Item.objects.filter(pk__in=wanted[:MOST], collection__in=list(shelves)).select_related("owner", "box")
-    things = list(found.prefetch_related("contents").order_by("sort_title", "pk"))
+    things = shelve(found.prefetch_related("contents").order_by("sort_title", "pk"), shelves)
     here = {thing.pk: thing for thing in things}
     for thing in things:
-        thing.collection = shelves[thing.collection_id]
         if thing.box_id in here:
             thing.box = here[thing.box_id]  # the very same, so that it follows what is about to change
     return things
@@ -59,7 +55,7 @@ def open_locked(user, wanted: list[int]) -> list[Item]:
 # ---- what can be changed
 
 
-def shelves_of(things) -> list:
+def collections_with(things) -> list:
     return list({thing.collection_id: thing.collection for thing in things}.values())
 
 
@@ -87,14 +83,14 @@ def owners_of(shelves, user) -> list:
     """Who all of these may be given to. None is everyone."""
     if not shelves:
         return []
-    every = [_owners(shelf, user) for shelf in shelves]
+    every = [owners_for(shelf, user) for shelf in shelves]
     found = [person for person in every[0] if all(person in owners for owners in every)]
     return found if any(len(owners) > 1 for owners in every) else []
 
 
 def targets_of(user, things) -> list:
     """The collections that some of these could move to, when they are all of one type."""
-    if len({shelf.type_id for shelf in shelves_of(things)}) != 1:
+    if len({shelf.type_id for shelf in collections_with(things)}) != 1:
         return []
     found = {}
     asked = set()
@@ -102,7 +98,7 @@ def targets_of(user, things) -> list:
         if thing.collection_id in asked or thing.box_id or not thing.can_move(user):
             continue
         asked.add(thing.collection_id)
-        found |= {shelf.pk: shelf for shelf in _targets(user, thing)}
+        found |= {shelf.pk: shelf for shelf in targets_for(user, thing)}
         if len(asked) == 2:  # between them they have every collection there is
             break
     return sorted(found.values(), key=lambda shelf: (shelf.name.casefold(), shelf.pk))
@@ -200,7 +196,7 @@ def change(user, wanted: list[int], changes: Changes) -> Outcome:
     seen, outcome = Places(user), Outcome()
     things = open_locked(user, wanted)
     here = {thing.pk for thing in things}
-    owners = {shelf.pk: _owners(shelf, user) for shelf in shelves_of(things)}
+    owners = {shelf.pk: owners_for(shelf, user) for shelf in collections_with(things)}
     for thing in things:
         if not thing.can_change(user):
             outcome.note(False, {"theirs"})
@@ -294,7 +290,7 @@ def remove(user, wanted: list[int], why: str, *, on=None, to: str = "") -> Outco
 
 def lists_with(user, things) -> dict:
     """The lists that this person can take some of these out of, by number."""
-    there = _removable(user, *things).values_list("list_id", flat=True).order_by().distinct()
+    there = removable(user, *things).values_list("list_id", flat=True).order_by().distinct()
     known = {one.pk: one for one in open_lists(user)}
     rest = [pk for pk in there if pk not in known]  # one that they could add to once
     known |= {one.pk: one for one in ThingList.objects.visible_to(user).filter(pk__in=rest)}
@@ -304,7 +300,7 @@ def lists_with(user, things) -> dict:
 def take_out(user, found, things) -> int:
     """Takes things out of a list, as far as this person may, and says how many."""
     # The numbers first: MariaDB can't delete by a condition that reads the same table.
-    entries = list(_removable(user, *things).filter(list=found).values_list("pk", flat=True))
+    entries = list(removable(user, *things).filter(list=found).values_list("pk", flat=True))
     return ListEntry.objects.filter(pk__in=entries).delete()[0]
 
 

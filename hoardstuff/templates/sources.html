@@ -7,7 +7,7 @@
   <p>{% url 'keys' as keys_url %}{% blocktranslate trimmed %}Keys you enter here work for everyone on this server. People and families can also use <a href="{{ keys_url }}">keys of their own</a>.{% endblocktranslate %}</p>
   {% include "_source_kinds.html" %}
   <form method="post" autocomplete="off" class="sources">{% csrf_token %}
-  {% for name, found in parts %}<fieldset><legend>{{ name }}</legend>
+  {% for name, found in parts %}<fieldset><legend><h2>{{ name }}</h2></legend>
     {% for row in found %}<div class="source">{% include "_source.html" with source=row.source %}
     {% for row in row.rows %}{% include "_setting.html" %}{% endfor %}
     {% if row.source.plugin.lookup_key.personal %}<p>{% url 'keys' as keys_url %}{% blocktranslate trimmed with key=row.source.plugin.key %}Its terms allow only a person's own use, so everyone enters <a href="{{ keys_url }}#{{ key }}">a key of their own</a>.{% endblocktranslate %}</p>{% endif %}

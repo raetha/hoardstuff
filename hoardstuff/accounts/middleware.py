@@ -69,7 +69,28 @@ class SignedInMiddleware(LoginRequiredMiddleware):
         return redirect_to_login(back)
 
 
-class TwoStepMiddleware:
+class FirstThisMiddleware:
+    """Sends someone who is signed in to a page where they have something to do first. Those in OPEN stay open."""
+
+    OPEN: set[str] = set()
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view, args, kwargs):
+        for_anyone = not getattr(view, "login_required", True)
+        if for_anyone or not request.user.is_authenticated or request.resolver_match.url_name in self.OPEN:
+            return None
+        return self.elsewhere(request)
+
+    def elsewhere(self, request):
+        raise NotImplementedError
+
+
+class TwoStepMiddleware(FirstThisMiddleware):
     """Keeps someone who has to use two-step sign-in, and doesn't yet, on the pages where they set it up."""
 
     OPEN = {
@@ -77,35 +98,17 @@ class TwoStepMiddleware:
         "recovery_codes", "confirm", "logout", "account_delete",
     }  # fmt: skip
 
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        return self.get_response(request)
-
-    def process_view(self, request, view, args, kwargs):
-        for_anyone = not getattr(view, "login_required", True)
-        if for_anyone or not request.user.is_authenticated or request.resolver_match.url_name in self.OPEN:
-            return None
+    def elsewhere(self, request):
         return redirect("two_step_needed") if two_step.must_add(request) else None
 
 
-class AddressMiddleware:
+class AddressMiddleware(FirstThisMiddleware):
     """Asks someone who has no email address here for one, before they go on. A form they had open already is still
     taken, so that nothing they typed is lost."""
 
     OPEN = TwoStepMiddleware.OPEN | {"address_needed", "account_email"}
 
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
-        return self.get_response(request)
-
-    def process_view(self, request, view, args, kwargs):
-        for_anyone = not getattr(view, "login_required", True)
-        if for_anyone or not request.user.is_authenticated or request.resolver_match.url_name in self.OPEN:
-            return None
+    def elsewhere(self, request):
         if request.user.has_address or request.method not in ("GET", "HEAD"):
             return None
         return redirect_to_login(request.get_full_path(), reverse("address_needed"))

@@ -148,7 +148,8 @@ def test_the_secret_in_the_form_where_the_service_wants_that(client, there, link
         {"answer": {"iss": "https://evil.example/"}},
         {"answer": {"error": "access_denied"}},
     ],
-    ids=str,
+    # The keys are new each time, and a test needs the same name in every worker.
+    ids=lambda wrong: str({name: "another" if name == "key" else value for name, value in wrong.items()}),
 )
 def test_an_answer_that_does_not_hold_is_refused(client, there, linked, wrong):
     assert there.visit(client, **wrong).url == reverse("login")

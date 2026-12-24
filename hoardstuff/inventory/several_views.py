@@ -12,12 +12,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff.lists.keeping import Lists, open_lists, put
-from hoardstuff.lists.views import _seen_by
+from hoardstuff.lists.keeping import Lists, open_lists, put, seen_by
 from hoardstuff.tracking.models import WORDS
 
 from . import copies, details, places, removing, several
-from .finding_views import Found
+from .finding import Found
 from .forms import YEARS, ListField, NewPlaceField
 from .models import Item
 from .places import Places
@@ -64,7 +63,7 @@ class ChangeForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.user, self.seen = user, Places(user)
         theirs = [thing for thing in things if thing.can_change(user)]
-        shelves = several.shelves_of(theirs)
+        shelves = several.collections_with(theirs)
         self.known = {field.path.replace("data.", "data_", 1): field for field in several.alike(shelves)}
         for name, field in self.known.items():
             self._ask(name, field, several.now(theirs, field))
@@ -312,7 +311,7 @@ def _change(request, form: ChangeForm, things) -> bool:
     if named and (found := Lists(user, shared=True).named(named)):
         new = put(found, [thing.pk for thing in things], by=user)
         done = ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
-        messages.success(request, done % {"new": new, "list": found} + _seen_by(found, user))
+        messages.success(request, done % {"new": new, "list": found} + seen_by(found, user))
     if out:
         gone = several.take_out(user, form.there[out], things)
         done = ngettext("%(total)s thing is out of %(list)s.", "%(total)s things are out of %(list)s.", gone)

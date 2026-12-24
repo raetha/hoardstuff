@@ -17,7 +17,8 @@ from PIL import Image
 from hoardstuff import connections, jobs, lookup
 
 from . import covers, refresh
-from .models import Collection, Item
+from .access import for_a_job
+from .models import Item
 
 log = logging.getLogger(__name__)
 TALLEST = 800  # pixels: four times the height of the tallest one on a shelf
@@ -130,10 +131,9 @@ def fetch_spines() -> None:
     due = Item.objects.filter(asked, source__in=lookup.with_spines(), spine="", spine_own=False)
     due = due.filter(collection__binned_at=None).order_by(F("spine_asked_at").asc(nulls_first=True), "pk")
     failed = set()
-    for item in due[:AT_A_TIME]:
+    for item in for_a_job(due[:AT_A_TIME]):
         if item.source in failed:
             continue
-        item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
         spine = None
         if not item.look.digital:
             try:

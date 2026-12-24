@@ -1,0 +1,9 @@
+{# Making a public link, or stopping it: see public_links.py. The page says what it shows and where it is changed. #}
+{% if public_allowed %}<fieldset><legend>{% translate "Public link" %}</legend>
+  <form method="post" action="{{ public_url }}">{% csrf_token %}
+  {% if public_link %}<p>{{ public_shows }}</p>
+  <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="{% translate "Public link" %}"><button type="button" class="btn go" data-copy="link">{% translate "Copy" %}</button></div>
+  {% if public_warns %}<p style="margin-top:14px">{{ public_warns }}</p>{% endif %}
+  <p style="margin-top:14px"><button class="btn" name="stop" value="1">{% translate "Stop the link" %}</button></p>
+  {% else %}<p>{{ public_offers }}</p><button class="btn">{% translate "Make a public link" %}</button>{% endif %}</form>
+</fieldset>{% endif %}

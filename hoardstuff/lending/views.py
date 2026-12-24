@@ -2,7 +2,6 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -10,8 +9,9 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff.asked import page_of, refused
 from hoardstuff.inventory import copies, private
-from hoardstuff.inventory.views import PER_PAGE, _collections, _open_item
+from hoardstuff.inventory.access import open_item, shelves_of
 from hoardstuff.notices import telling
 
 from . import loans as lending
@@ -28,14 +28,9 @@ SORTS = {
 }
 
 
-def _shelves(user) -> dict:
-    """All the collections someone sees."""
-    return {shelf.pk: shelf for shelf in _collections(user)}
-
-
 def _open_to_lend(user, pk: int):
     """The thing, for someone who keeps track of its loans."""
-    item = _open_item(user, pk)
+    item = open_item(user, pk)
     if not private.knows(item, user):
         raise PermissionDenied
     return item
@@ -54,7 +49,7 @@ def _back(request, loan):
 
 def loans(request):
     """What is lent out and who has it, what this person has from others, and what waits for an answer."""
-    shelves = _shelves(request.user)
+    shelves = shelves_of(request.user)
     given = lending.lent_by(request.user, shelves)
     sort = request.GET.get("sort", "due")
     sort = sort if sort in SORTS else "due"
@@ -73,9 +68,9 @@ def loans(request):
 
 def past(request):
     """What came back."""
-    found = lending.lent_by(request.user, _shelves(request.user), back=True)
+    found = lending.lent_by(request.user, shelves_of(request.user), back=True)
     found.sort(key=lambda loan: (loan.returned_on, loan.pk), reverse=True)
-    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    page = page_of(request, found)
     copies.tell_whose(request.user, *(loan.item for loan in page))
     return render(request, "loans_past.html", {"page": page})
 
@@ -105,8 +100,8 @@ def _loan_page(request, loan: Loan):
                 _("%(called)s is lent to %(who)s.") % {"called": item.called, "who": loan.who} if new else _("Saved."),
             )
             return redirect("item", item.pk)
-    earlier = {loan.name for loan in lending.lent_by(request.user, _shelves(request.user))}
-    earlier |= {loan.name for loan in lending.lent_by(request.user, _shelves(request.user), back=True)}
+    earlier = {loan.name for loan in lending.lent_by(request.user, shelves_of(request.user))}
+    earlier |= {loan.name for loan in lending.lent_by(request.user, shelves_of(request.user), back=True)}
     names = sorted(earlier - {""}, key=str.casefold)
     context = {"form": form, "item": item, "loan": None if new else loan, "names": names}
     return render(request, "loan_form.html", context)
@@ -159,7 +154,7 @@ def item_ask(request, pk):
     if "drop" in request.POST:
         BorrowRequest.objects.filter(item=pk, user=request.user).delete()
         return redirect("item", pk) if "from_item" in request.POST else redirect("loans")
-    item = _open_item(request.user, pk)
+    item = open_item(request.user, pk)
     if not lending.can_ask(item, request.user):
         raise PermissionDenied
     message = request.POST.get("message", "").strip()[:300]
@@ -172,12 +167,12 @@ def item_ask(request, pk):
 @require_POST
 def request_answer(request, pk):
     asked = get_object_or_404(BorrowRequest.objects.select_related("user"), pk=pk, answer="")
-    asked.item = item = _open_item(request.user, asked.item_id)
+    asked.item = item = open_item(request.user, asked.item_id)
     if not lending.is_theirs(item, request.user):
         raise Http404
     form = AnswerForm(request.POST)
     if not form.is_valid():
-        messages.error(request, " ".join(text for errors in form.errors.values() for text in errors))
+        refused(request, form)
         return redirect("loans")
     reply = form.cleaned_data["reply"]
     if "yes" not in request.POST:

@@ -4,8 +4,10 @@ import hashlib
 import logging
 import time
 import zlib
+from contextlib import contextmanager
 
 import requests
+import urllib3
 from django.core.cache import cache
 from django.utils.translation import gettext as _
 
@@ -32,6 +34,39 @@ def user_agent() -> str:
     return f"HoardStuff/{VERSION} ({contact})"
 
 
+@contextmanager
+def reaching(name: str, kind: type[SourceError] = SourceError):
+    """Turns a connection that fails, also halfway through an answer, into something to show the person who waits."""
+    try:
+        yield
+    except requests.RequestException as exc:
+        # Only the kind of failure: the address can hold a key.
+        log.warning("%s could not be reached: %s", name, type(exc).__name__)
+        raise kind(_("%(name)s could not be reached.") % {"name": name}) from exc
+
+
+def body_of(answer, most: int, within: int = 60) -> bytes:
+    """What an answer holds, or a little more than *most* bytes of it. The timeouts of a request only count silence,
+    so a server that sends a few bytes at a time could otherwise keep someone waiting for hours."""
+    found, until = bytearray(), time.monotonic() + within
+    try:
+        while len(found) <= most and (part := answer.raw.read1(65536, decode_content=True)):
+            found += part
+            if time.monotonic() > until:
+                raise requests.ReadTimeout("too slow")
+    except urllib3.exceptions.HTTPError as exc:  # which requests only turns into its own when it reads by itself
+        raise requests.ConnectionError(str(exc)) from exc
+    return bytes(found)
+
+
+def read(name: str, answer, most: int, kind: type[SourceError] = SourceError) -> bytes:
+    found = body_of(answer, most)
+    if len(found) > most:
+        log.warning("%s sent more than expected", name)
+        raise kind(_("%(name)s sent more than expected.") % {"name": name})
+    return found
+
+
 def _wait_turn(name: str, seconds: int) -> None:
     """Holds a request back until *seconds* have passed since the last one to this source."""
     deadline = time.monotonic() + 8
@@ -45,47 +80,33 @@ def _ask(name: str, asked: str, headers: dict, last: bool, body: bytes | None = 
     """One request. None when the source is only busy, unless this was the *last* try."""
     more = {} if body is None else {"data": body, "allow_redirects": False}
     send = requests.get if body is None else requests.post
-    try:
-        with send(
-            asked, headers={"User-Agent": user_agent(), **headers}, timeout=(5, 12), stream=True, **more
-        ) as answer:
-            if answer.status_code == 404:
-                return b""
-            if answer.status_code in BUSY and not last:
+    sent = {"User-Agent": user_agent(), **headers}
+    with reaching(name), send(asked, headers=sent, timeout=(5, 12), stream=True, **more) as answer:
+        if answer.status_code == 404:
+            return b""
+        if answer.status_code in BUSY and not last:
+            return None
+        if answer.status_code != 200:
+            log.warning("%s answered %s", name, answer.status_code)
+        if answer.status_code in (401, 403):
+            raise SourceError(_("%(name)s refused the request. Check its key.") % {"name": name}, answer.status_code)
+        if answer.status_code == 429:
+            raise SourceError(_("%(name)s has had too many requests for now. Try again later.") % {"name": name}, 429)
+        if answer.status_code != 200:
+            raise SourceError(
+                _("%(name)s answered with an error (%(status_code)s).")
+                % {"name": name, "status_code": answer.status_code},
+                answer.status_code,
+            )
+        # Wikidata says with a 200 that it couldn't search, which would otherwise look like finding nothing.
+        if trouble := answer.headers.get("MediaWiki-API-Error"):
+            log.warning("%s answered %s", name, trouble)
+            if not last:
                 return None
-            if answer.status_code != 200:
-                log.warning("%s answered %s", name, answer.status_code)
-            if answer.status_code in (401, 403):
-                raise SourceError(
-                    _("%(name)s refused the request. Check its key.") % {"name": name}, answer.status_code
-                )
-            if answer.status_code == 429:
-                raise SourceError(
-                    _("%(name)s has had too many requests for now. Try again later.") % {"name": name}, 429
-                )
-            if answer.status_code != 200:
-                raise SourceError(
-                    _("%(name)s answered with an error (%(status_code)s).")
-                    % {"name": name, "status_code": answer.status_code},
-                    answer.status_code,
-                )
-            # Wikidata says with a 200 that it couldn't search, which would otherwise look like finding nothing.
-            if trouble := answer.headers.get("MediaWiki-API-Error"):
-                log.warning("%s answered %s", name, trouble)
-                if not last:
-                    return None
-                raise SourceError(
-                    _("%(name)s answered with an error (%(status_code)s).") % {"name": name, "status_code": trouble}
-                )
-            found = answer.raw.read(MAX_BYTES + 1, decode_content=True)
-    except requests.RequestException as exc:
-        # Only the kind of failure: the address can hold a key.
-        log.warning("%s could not be reached: %s", name, type(exc).__name__)
-        raise SourceError(_("%(name)s could not be reached.") % {"name": name}) from exc
-    if len(found) > MAX_BYTES:
-        log.warning("%s sent more than expected", name)
-        raise SourceError(_("%(name)s sent more than expected.") % {"name": name})
-    return found
+            raise SourceError(
+                _("%(name)s answered with an error (%(status_code)s).") % {"name": name, "status_code": trouble}
+            )
+        return read(name, answer, MAX_BYTES)
 
 
 def ask_once(name: str, url: str, body: bytes, headers: dict | None = None) -> bytes:

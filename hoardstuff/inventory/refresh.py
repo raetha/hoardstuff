@@ -9,7 +9,8 @@ from django.utils import timezone
 from hoardstuff import connections, jobs, lookup, siteconfig
 
 from . import covers, details
-from .models import Collection, Item
+from .access import for_a_job
+from .models import Item
 
 log = logging.getLogger(__name__)
 AT_A_TIME = 20
@@ -42,9 +43,7 @@ def refresh(item: Item) -> bool:
 
 def period() -> timedelta | None:
     """How old details may get before their source is asked again. None is never."""
-    days = siteconfig.get("refresh_days")
-    days = int(days) if days.isdecimal() else 30
-    return timedelta(days=min(days, 3650)) if days else None
+    return siteconfig.days("refresh_days", 30)
 
 
 @jobs.every(minutes=5)
@@ -56,10 +55,9 @@ def refresh_details() -> None:
     due = Item.objects.filter(source__in=lookup.asked_again(), checked_at__lt=now - age).exclude(retry_at__gt=now)
     due = due.filter(collection__binned_at=None)
     failed = set()
-    for item in due.order_by("checked_at", "pk")[:AT_A_TIME]:
+    for item in for_a_job(due.order_by("checked_at", "pk")[:AT_A_TIME]):
         if item.source in failed:
             continue
-        item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
         try:
             refresh(item)
         except lookup.SourceError as exc:

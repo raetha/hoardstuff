@@ -1,6 +1,7 @@
 """What can be done with one thing besides editing it: its history, its source, and its pictures."""
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,12 +10,15 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups
+from hoardstuff.asked import number
+from hoardstuff.importing.models import Unfilled
 
 from . import boxes, copies, covers, details, looks, spines, values
-from .forms import CutForm, PictureForm
+from .access import move_to, open_item, open_to_change, owners_for, targets_for
+from .forms import CutForm, ItemForm, PictureForm
 from .places import Places
 from .refresh import refresh
-from .views import _matching, _open_item, _open_to_change
+from .searching import matching
 
 
 def own_values(item) -> list[dict]:
@@ -33,7 +37,7 @@ def own_values(item) -> list[dict]:
 
 
 def item_history(request, pk):
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     # Someone else's own fields don't show after a thing has moved, so they don't show here either.
     known = {field.path: field for field in details.fields_of(thing.collection)} | {"cover": details.COVER}
     pictures = set(thing.pictures.values_list("name", flat=True))
@@ -57,9 +61,8 @@ def item_history(request, pk):
 @require_POST
 def item_restore(request, pk):
     """Puts back what a detail was before one change."""
-    thing = _open_to_change(request.user, pk)
-    number = request.POST.get("change", "")
-    change = get_object_or_404(thing.changes, pk=number if number.isdecimal() else 0)
+    thing = open_to_change(request.user, pk)
+    change = get_object_or_404(thing.changes, pk=number(request.POST.get("change")))
     path = request.POST.get("path", "")
     shown = {field.path for field in details.fields_of(thing.collection) if field.described} | {"cover"}
     if path not in change.values or path not in shown:
@@ -77,7 +80,7 @@ def item_restore(request, pk):
 @require_POST
 def item_go_back(request, pk):
     """Drops someone's own values for the source's."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     details.go_back(thing, request.POST.getlist("path"), by=request.user)
     messages.success(
         request,
@@ -88,7 +91,7 @@ def item_go_back(request, pk):
 
 @require_POST
 def item_refresh(request, pk):
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     if thing.source not in lookup.asked_again():
         raise Http404
     name = lookup.source_name(thing.source)
@@ -109,7 +112,7 @@ def item_refresh(request, pk):
 @require_POST
 def item_price(request, pk):
     """Asks what it sells for now."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     if not values.can_ask(thing, request.user):
         raise Http404
     try:
@@ -129,13 +132,13 @@ def item_price(request, pk):
 @require_POST
 def item_same(request, pk):
     """Says that a thing is another edition of something, or that it isn't what it was taken for."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     other = request.POST.get("other", "")
     if "apart" in request.POST:
         thing.same_as = f"apart|{thing.pk}"
         messages.success(request, _("It stands on its own now."))
     else:
-        same = _open_item(request.user, int(other) if other.isdecimal() else 0)
+        same = open_item(request.user, number(other))
         if same.collection.type_id != thing.collection.type_id or not same.work_key:
             raise Http404
         thing.same_as = same.work_key
@@ -153,7 +156,7 @@ TO_PICK = 100
 
 def _open_box(user, pk):
     """A thing that others can go in."""
-    box = _open_to_change(user, pk)
+    box = open_to_change(user, pk)
     if box.box_id:
         raise Http404
     return box
@@ -165,12 +168,10 @@ def item_contents(request, pk):
     shelf = box.collection
     if request.method == "POST":
         if out := request.POST.get("out"):
-            thing = get_object_or_404(box.contents, pk=out if out.isdecimal() else 0)
+            thing = get_object_or_404(box.contents, pk=number(out))
             boxes.take_out(thing)
             messages.success(request, _("%(called)s is out of the box now.") % {"called": thing.called})
         elif "titles" in request.POST:
-            from hoardstuff.importing.models import Unfilled
-
             made = boxes.add_titles(box, request.POST["titles"], by=request.user)
             if shelf.type.lookup not in ("none", "barcode"):
                 Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
@@ -187,7 +188,7 @@ def item_contents(request, pk):
         return redirect("item_contents", pk)
     contents = list(box.contents.order_by("series_place", "year", "sort_title", "pk"))
     query = request.GET.get("q", "").strip()
-    others = _matching(shelf.items.filter(box=None).exclude(pk=pk), query, Places(request.user), [shelf])
+    others = matching(shelf.items.filter(box=None).exclude(pk=pk), query, Places(request.user), [shelf])
     found = []
     for thing in others.select_related("owner").filter(contents=None).order_by("sort_title", "pk"):
         thing.collection = shelf
@@ -211,7 +212,7 @@ def _said(request, done: str, nothing: str) -> None:
 @require_POST
 def item_out(request, pk):
     """Takes one thing out of the box it is in."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     boxes.take_out(thing)
     messages.success(request, _("It stands on its own now."))
     return redirect("item", pk)
@@ -220,7 +221,7 @@ def item_out(request, pk):
 @require_POST
 def item_one_more(request, pk):
     """Counts one more copy that is just like this one."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     if thing.box_id:
         raise Http404
     copies.count_one_more(thing)
@@ -234,7 +235,7 @@ def item_one_more(request, pk):
 @require_POST
 def item_apart(request, pk):
     """Takes one out of several copies, to say how that one differs."""
-    apart = copies.set_apart(_open_to_change(request.user, pk), by=request.user)
+    apart = copies.set_apart(open_to_change(request.user, pk), by=request.user)
     if apart is None:
         messages.error(request, _("There is only one copy."))
         return redirect("item", pk)
@@ -244,7 +245,7 @@ def item_apart(request, pk):
 
 @require_POST
 def picture_add(request, pk):
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     form = PictureForm(request.POST, request.FILES)
     if thing.pictures.count() >= covers.MOST:
         messages.error(
@@ -264,7 +265,7 @@ def picture_add(request, pk):
 @require_POST
 def picture_change(request, pk, picture):
     """Makes a picture the cover, or takes it away."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures, pk=picture)
     with details.changing(thing, by=request.user):
         if "remove" in request.POST:
@@ -277,7 +278,7 @@ def picture_change(request, pk, picture):
 
 def item_spine(request, pk):
     """The spine of a thing on its shelf: take it from one of its pictures or a new one, or go back to a drawn one."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     form = PictureForm(request.POST or None, request.FILES or None)
     if "remove" in request.POST:
         spines.drop(thing)
@@ -296,7 +297,7 @@ def item_spine(request, pk):
 
 def spine_cut(request, pk, picture):
     """Picks which part of a picture is the spine."""
-    thing = _open_to_change(request.user, pk)
+    thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures, pk=picture)
     try:
         with default_storage.open(covers.path(chosen.name)) as stored:
@@ -313,3 +314,40 @@ def spine_cut(request, pk, picture):
         "picture": chosen,
     }  # fmt: skip
     return render(request, "spine_cut.html", context)
+
+
+@require_POST
+def item_move(request, pk):
+    thing = open_item(request.user, pk)
+    if not thing.can_move(request.user):
+        raise PermissionDenied
+    target = next((s for s in targets_for(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
+    if target is None:
+        messages.error(request, _("Choose where to move it."))
+        return redirect("item", pk)
+    move_to(thing, target, by=request.user)
+    messages.success(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name})
+    return redirect("item", pk)
+
+
+def item_edit(request, pk):
+    thing = open_to_change(request.user, pk)
+    owners = owners_for(thing.collection, request.user)
+    if thing.belongs_to not in owners:
+        owners = []
+    before = details.snapshot(thing)
+    form = ItemForm(
+        request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection,
+        seen=Places(request.user), owners=owners,
+    )  # fmt: skip
+    if request.method == "POST" and form.is_valid():
+        form.put()
+        if form.cleaned_data["cover_file"]:
+            covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
+        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
+            covers.drop(thing, shown)
+        details.save(thing, before, by=request.user)
+        messages.success(request, _("Saved."))
+        return redirect("item", pk)
+    context = {"form": form, "shelf": thing.collection, "item": thing, "box": thing.box}
+    return render(request, "item_form.html", context)

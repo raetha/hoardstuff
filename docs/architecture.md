@@ -13,6 +13,18 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
 | **Type fields as JSON** on each item | Built-in and home-made types work the same, without a migration per type | The database can't check them; the form does |
 
+## Where things are in the code
+
+Each part of HoardStuff is a Django app with its own tables, such as `lending` or `lists`. `inventory` holds collections and things, and the others build on it. `plugins` has the services: a file there is all that a new source or tracker needs.
+
+A page is a view in a file named after its task: `inventory/shelf_views.py` is the page of a collection, `adding_views.py` everything between "Add" and a new thing. A view reads what was asked, calls other modules for the work, and picks a template. What more than one page needs isn't in a view:
+
+- `inventory/access.py` opens collections and things for a person, and says what they may do. Every page starts there.
+- `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
+- `inventory/looking_up.py` asks the sources, for adding a thing and for a wish.
+- `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
+- `asked.py` reads what a request says: which page, which row, where to go next.
+
 ## Data
 
 - A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
@@ -420,7 +432,7 @@ A home server has little to spare, so what someone without an account can take i
 
 ## Scanning
 
-`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. For comics the reader also reads the small barcode, and waits two seconds for it before it settles for the big one. Only the pages that scan may run WebAssembly (`_scans` in `inventory/views.py`). That is why the button at the top of every page leads to a page of its own, `/scan/`, instead of opening the camera where you are. It answers from what is here, without asking a source, so that it is quick in a shop.
+`static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. For comics the reader also reads the small barcode, and waits two seconds for it before it settles for the big one. Only the pages that scan may run WebAssembly (`may_scan` in `inventory/looking_up.py`). That is why the button at the top of every page leads to a page of its own, `/scan/`, instead of opening the camera where you are. It answers from what is here, without asking a source, so that it is quick in a shop.
 
 ## On a phone
 

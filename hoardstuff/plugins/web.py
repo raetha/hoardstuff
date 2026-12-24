@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 import requests
 from django.utils.translation import gettext as _
 
-from hoardstuff.lookup.http import SourceError, user_agent
+from hoardstuff.lookup.http import SourceError, reaching, read, user_agent
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 20 * 1024 * 1024
@@ -45,25 +45,21 @@ def send(
         raise ValueError("only https addresses")
     sent = {"User-Agent": user_agent(), "Accept": "application/json", **(headers or {})}
     method = method or ("GET" if json is None and form is None else "POST")
-    try:
-        with requests.request(
+    with (
+        reaching(name, ServiceError),
+        requests.request(
             method, url, json=json, data=form, params=params, headers=sent, timeout=timeout, stream=True,
             allow_redirects=False, verify=verify,
-        ) as answer:  # fmt: skip
-            if answer.status_code == 429:
-                log.warning("%s has had too many requests", name)
-                wait = answer.headers.get("Retry-After", "")
-                raise Busy(
-                    _("%(name)s has had too many requests for now.") % {"name": name},
-                    int(wait) if wait.isdecimal() else 60,
-                )
-            status, body = answer.status_code, answer.raw.read(MAX_BYTES + 1, decode_content=True)
-    except requests.RequestException as exc:
-        log.warning("%s could not be reached: %s", name, type(exc).__name__)
-        raise ServiceError(_("%(name)s could not be reached.") % {"name": name}) from exc
-    if len(body) > MAX_BYTES:
-        log.warning("%s sent more than expected", name)
-        raise ServiceError(_("%(name)s sent more than expected.") % {"name": name})
+        ) as answer,
+    ):  # fmt: skip
+        if answer.status_code == 429:
+            log.warning("%s has had too many requests", name)
+            wait = answer.headers.get("Retry-After", "")
+            raise Busy(
+                _("%(name)s has had too many requests for now.") % {"name": name},
+                int(wait) if wait.isdecimal() else 60,
+            )
+        status, body = answer.status_code, read(name, answer, MAX_BYTES, ServiceError)
     if text and status == 200:
         return status, body.decode(errors="replace")
     try:

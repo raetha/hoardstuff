@@ -2,89 +2,36 @@
 
 from urllib.parse import urlencode
 
-from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import siteconfig
+from hoardstuff.asked import page_of
+from hoardstuff.lending import loans
+from hoardstuff.lists.keeping import open_lists
+from hoardstuff.tracking import progress
 
-from . import boxes, columns, copies, facets, identifiers, picking, private, statistics
+from . import boxes, columns, copies, facets, picking, private, statistics
 from . import things as all_things
+from .access import shelve
+from .finding import SORTS, Found, in_order
 from .models import Item
 from .places import Places
-from .views import PER_PAGE, _collections, _matching
 
 FEW = 6  # choices to show of each facet before "more"
 MOST = 200
-SORTS = {
-    "title": (_("Title"), lambda i: ()),
-    "maker": (_("Made by"), lambda i: (not i.maker, i.maker.casefold(), i.year or 0)),
-    "old": (_("Oldest"), lambda i: (i.year is None, i.year or 0)),
-    "young": (_("Most recent"), lambda i: -(i.year or -9999)),
-    "new": (_("Newest here"), lambda i: -i.added_at.timestamp()),
-    "got": (_("Last bought"), lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
-    "rating": (_("Your best rated"), lambda i: -(i.rated if i.rated is not None else -1)),
-    "price": (_("Most paid"), lambda i: -(i.price if i.price is not None else -1)),
-    "worth": (_("Worth the most"), lambda i: -(i.worth if i.worth is not None else -1)),
-}
-
-
-def _shelves(user) -> dict:
-    """The collections to look in, by number."""
-    return {shelf.pk: shelf for shelf in _collections(user)}
-
-
-def in_order(items, sort: str) -> list:
-    return sorted(items, key=lambda i: (SORTS[sort][1](i), i.sort_title, i.pk))
-
-
-class Found(facets.Narrowed):
-    """What a search comes to for one person. *asked* is its address, such as request.GET."""
-
-    def __init__(self, user, asked):
-        from hoardstuff.lending.loans import out
-        from hoardstuff.lists.keeping import by_item
-        from hoardstuff.tracking import progress
-
-        self.query = asked.get("q", "").strip()
-        seen = all_things.seen_by(user)
-        self.shelves, things, places = seen.shelves, seen.things, Places(user)
-        if self.query:
-            items = Item.objects.filter(collection__in=self.shelves).order_by()
-            if identifier := identifiers.parse(self.query):
-                items = items.filter(identifier=identifier)
-            else:
-                items = _matching(items, self.query, places, self.shelves.values())
-            fitting = set(items.values_list("pk", flat=True))
-            things = [thing for thing in things if thing.pk in fitting]
-        self.lent = out(user, things)
-        named, kinds = asked.getlist("in"), asked.getlist("type")
-        near = [
-            shelf
-            for shelf in self.shelves.values()
-            if (not any(named) or str(shelf.pk) in named) and (not any(kinds) or shelf.type.slug in kinds)
-        ]
-        self.words = progress.words(near or self.shelves.values())
-        ways = facets.facets_of(self.shelves.values(), places, by_item(user), self.lent, asked=near)
-        super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 
 
 def search(request):
-    from hoardstuff.lending import loans
-    from hoardstuff.lists.keeping import open_lists
-
     found = Found(request.user, request.GET)
     query, mine, ranges = found.query, found.shelves, found.ranges
     choices = found.choices()
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
-    page = Paginator(in_order(found.items, sort), PER_PAGE).get_page(request.GET.get("page"))
+    page = page_of(request, in_order(found.items, sort))
     whole = Item.objects.select_related("box").in_bulk([item.pk for item in page])
-    page.object_list = [whole[item.pk] for item in page]
-    for item in page.object_list:
-        item.collection = mine[item.collection_id]
+    page.object_list = shelve((whole[item.pk] for item in page), mine)
     copies.tell_whose(request.user, *page.object_list)
     boxes.tell(*page.object_list)
     loans.tell(request.user, *page.object_list)
@@ -112,9 +59,6 @@ def search(request):
 def pick(request):
     """Suggests one of the things that a search finds. Asked without a thing, it goes to one, so that going back and
     reloading show the same. `seen` in the address are the ones suggested before."""
-    from hoardstuff.lending import loans
-    from hoardstuff.tracking import progress
-
     asked = request.GET.copy()
     shown, seen = asked.pop("it", [""])[-1], [int(pk) for pk in asked.pop("seen", []) if pk.isdecimal()][-MOST:]
     for name in ("sort", "page"):
@@ -160,19 +104,6 @@ def pick(request):
 
 def _pairs(asked) -> list[tuple[str, str]]:
     return [(key, value) for key, values in asked.lists() for value in values if value]
-
-
-def linked(item) -> dict:
-    """The details of a thing that others can share, each with a link to everything that has it."""
-    page = reverse("search")
-    found = {}
-    for facet in facets.facets_of([item.collection]):
-        if facet.key == "maker" or facet.key.startswith("data."):
-            found[facet.key] = [
-                {"name": name, "href": f"{page}?{urlencode({facet.key: key})}"}
-                for key, name in facet.read(item).items()
-            ]
-    return found
 
 
 def statistics_page(request):

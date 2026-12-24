@@ -13,7 +13,8 @@ from django.utils import timezone
 
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.inventory import covers, details, identifiers, seasons
-from hoardstuff.inventory.models import HERE, Collection, Item
+from hoardstuff.inventory.access import for_a_job
+from hoardstuff.inventory.models import HERE, Item
 from hoardstuff.inventory.refresh import refresh
 
 from .models import Unfilled
@@ -130,10 +131,10 @@ def fill_in() -> None:
     for waiting in due.order_by("pk")[:60]:
         if time.monotonic() > until:
             return
-        item = Item.objects.filter(pk=waiting.item_id).first()
-        if item is None:  # removed since
+        found = for_a_job(Item.objects.filter(pk=waiting.item_id))
+        if not found:  # removed since
             continue
-        item.collection = Collection.objects.select_related("type", "owner").get(pk=item.collection_id)
+        item = found[0]
         kind = item.collection.type.lookup
         if kind in busy:
             continue

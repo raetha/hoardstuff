@@ -16,20 +16,15 @@
     {% if not list.favorites %}<p class="soft">{% translate "Whoever can add things can take out only what they added. You can take out everything. Everyone here sees who added what, and what someone added is gone when you stop sharing the list with them." %}</p>{% endif %}
     {% if kept_back %}<p>{% blocktranslate trimmed count kept_back=kept_back %}{{ kept_back }} thing in it isn't yours to show. Only people who can see it already will find it in here.{% plural %}{{ kept_back }} things in it aren't yours to show. Only people who can see them already will find them in here.{% endblocktranslate %}</p>{% endif %}
   </fieldset>
-  {% if public_allowed %}<fieldset><legend>{% translate "Public link" %}</legend>
-    <form method="post" action="{% url 'list_public' list.pk %}">{% csrf_token %}
-    {% if public_link %}<p>{% translate "Anyone with this link can look, without an account. They see your name, the list and what it's about, and of each thing its title, maker, cover and the type's details." %}</p>
-    <div class="copy"><input id="link" readonly value="{{ public_link }}" aria-label="{% translate "Public link" %}"><button type="button" class="btn go" data-copy="link">{% translate "Copy" %}</button></div>
-    <p style="margin-top:14px"><button class="btn" name="stop" value="1">{% translate "Stop the link" %}</button></p>
-    {% else %}<p>{% translate "Let anyone with a link look, without an account. What you add later shows there too. Which collection a thing is in, where it is, whose it is, what you paid, notes, barcodes and your own fields stay hidden." %}</p><button class="btn">{% translate "Make a public link" %}</button>{% endif %}</form>
-  </fieldset>{% endif %}
+  {% url 'list_public' list.pk as public_url %}
+  {% translate "Anyone with this link can look, without an account. They see your name, the list and what it's about, and of each thing its title, maker, cover and the type's details." as public_shows %}
+  {% translate "Let anyone with a link look, without an account. What you add later shows there too. Which collection a thing is in, where it is, whose it is, what you paid, notes, barcodes and your own fields stay hidden." as public_offers %}
+  {% include "_public_link.html" %}
   <form method="post">{% csrf_token %}
     <fieldset><legend>{% translate "The list" %}</legend>
     {% if form.name %}{% include "_field.html" with field=form.name %}{% endif %}
     {% include "_field.html" with field=form.note %}
-    <div class="f" role="radiogroup" aria-labelledby="wall-label"><span class="label" id="wall-label">{% translate "Wall colour" %}</span><div class="chips">
-      {% for key, wall in walls.items %}<label><input type="radio" name="wall" value="{{ key }}"{% if form.wall.value == key %} checked{% endif %}><i style="--wall:{{ wall.1 }};--board:{{ wall.2 }}"></i>{{ wall.0 }}</label>{% endfor %}
-    </div>{{ form.wall.errors }}</div>
+    {% include "_walls.html" %}
     <button class="btn go">{% translate "Save" %}</button>
     </fieldset>
   </form>

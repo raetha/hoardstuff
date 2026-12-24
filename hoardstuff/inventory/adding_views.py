@@ -1,0 +1,195 @@
+"""Adding things: looking them up, checking what was found, or typing it."""
+
+from datetime import timedelta
+from urllib.parse import urlencode
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+
+from hoardstuff import asked, lookup, popups
+
+from . import boxes, copies, covers, details, identifiers, looking_up, looks
+from .access import open_collection, open_item, owners_for, shelves_of
+from .forms import ItemForm
+from .models import ADDS, Item
+from .places import Places
+
+
+def adding_for(request, shelf):
+    """Whose things this person is adding to a shared collection. Remembered while they work through a pile."""
+    key = f"adding-for-{shelf.pk}"
+    if "whose" in request.GET:
+        request.session[key] = request.GET["whose"]
+    if len(shelf.people) == 1:
+        return None
+    offered = {str(person.pk) if person else "": person for person in owners_for(shelf, request.user)}
+    return offered.get(request.session.get(key), None if shelf.joint else request.user)
+
+
+def _adding_to(request, shelf, places: Places):
+    """Where the things this person is adding go. Remembered like adding_for."""
+    key = f"adding-to-{shelf.pk}"
+    if "where" in request.GET:
+        request.session[key] = request.GET["where"]
+    return places.get(request.session.get(key))
+
+
+def _box(request, shelf) -> Item | None:
+    """The box set this person is filling, if they are."""
+    wanted = request.POST.get("box") or request.GET.get("box", "")
+    if not wanted:
+        return None
+    box = get_object_or_404(shelf.items.filter(box=None), pk=asked.number(wanted))
+    box.collection = shelf
+    if not box.can_change(request.user):
+        raise PermissionDenied
+    return box
+
+
+def _find_again(pk: int, box: Item | None):
+    """Back to where things are added, still to the same box."""
+    page = reverse("item_find", args=[pk])
+    return redirect(f"{page}?box={box.pk}" if box else page)
+
+
+@looking_up.may_scan
+def item_find(request, pk):
+    shelf = open_collection(request.user, pk, *ADDS)
+    if shelf.type.by_hand:
+        return redirect("item_new", pk)
+    box = _box(request, shelf)
+    words, result = looking_up.answer(request, shelf.type.lookup)
+    # A barcode nothing was found for stays with the thing when it is then found by name.
+    code = identifiers.parse(request.GET.get("code", ""))
+    if result:
+        for found in result.candidates if code else []:
+            found.identifier = found.identifier or code
+        others = shelves_of(request.user, type=shelf.type_id)
+        whose = box.belongs_to if box else adding_for(request, shelf)
+        copies.find(request.user, shelf, others, looking_up.all_of(result), whose)
+        for found in result.candidates:
+            found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
+    asks = lookup.ASKS.get(shelf.type.lookup, {})
+    context = {
+        "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
+        "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
+        "narrowed": any(getattr(words, name) for name in asks), "box": box,
+    }  # fmt: skip
+    if result:
+        context["kept"], context["elsewhere"] = asked.kept(request, "page"), asked.kept(request, "page", "from")
+        by_hand = {"identifier": result.identifier or code, "title": words.title or words.text, "maker": words.maker}
+        if result.identifier:
+            by_hand.pop("title")
+        elif result.of:
+            by_hand |= {"title": result.of.title, "maker": result.of.maker}
+        by_hand["box"] = box and box.pk
+        context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
+    owners = owners_for(shelf, request.user) if not box else []
+    context |= {"whose": adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
+    places = Places(request.user)
+    context |= {"where": _adding_to(request, shelf, places), "places": [] if box else places}
+    if request.headers.get("X-Fragment"):
+        return render(request, "_results.html", context)
+    # Choosing whose they are or where they go keeps the results.
+    typed = {"q": words.text} | request.GET.dict()
+    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where")]
+    if popups.asked(request):
+        return render(request, "item_find_popup.html", context)
+    recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
+    if box:
+        recent = box.contents.all()
+    context["recent"] = list(recent.order_by("-added_at", "-pk")[:12])
+    for item in context["recent"]:
+        item.collection = shelf
+    boxes.tell(*context["recent"])
+    return render(request, "item_find.html", context)
+
+
+def _add_cover(item: Item, found: lookup.Candidate) -> None:
+    if fetched := covers.fetch(found.pictures):
+        covers.take(item, found.pictures, fetched)
+        item.save()
+
+
+@require_POST
+def item_quick_add(request, pk):
+    shelf = open_collection(request.user, pk, *ADDS)
+    box, found = _box(request, shelf), lookup.enrich(looking_up.picked(request))
+    item = _begin(request, shelf, box, Places(request.user))
+    details.take(item, found)
+    item.save()
+    _add_cover(item, found)
+    messages.success(request, _("%(called)s added.") % {"called": item.called})
+    return popups.says(_find_again(pk, box), "_added.html", {"item": item})
+
+
+def _begin(request, shelf, box: Item | None, places: Places) -> Item:
+    """A new thing, where and for whom this person is adding things now."""
+    if box:
+        return boxes.start(box, by=request.user)
+    item = Item(collection=shelf, added_by=request.user, owner=adding_for(request, shelf))
+    item.place = _adding_to(request, shelf, places)
+    return item
+
+
+def _start_like(item, other) -> None:
+    """Begins another edition with what every edition shares."""
+    if other.collection.type_id != item.collection.type_id:
+        return
+    shared = ["title", "maker", "series", "series_number"]
+    shared += [f"data.{field['key']}" for field in item.collection.type.fields if field.get("work")]
+    for path in shared:
+        details.write(item, path, details.read(other, path))
+
+
+def item_new(request, pk):
+    """The full form: empty, or filled in from a result to check before saving."""
+    shelf = open_collection(request.user, pk, *ADDS)
+    places, box = Places(request.user), _box(request, shelf)
+    item = _begin(request, shelf, box, places)
+    found, picked = None, ""
+    if request.POST.get("candidate"):
+        chosen = looking_up.picked(request)
+        picked, found = chosen.signed, lookup.enrich(chosen)
+        details.take(item, found)
+    copy_of = request.POST.get("copy_of") or request.GET.get("copy_of", "")
+    copied = open_item(request.user, int(copy_of)) if copy_of.isdecimal() and not found else None
+    if copied:
+        copies.start_like(item, copied, by=request.user)
+    saving = request.method == "POST" and "save" in request.POST
+    if not saving and not found and not copied:
+        item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
+        for path, longest in (("title", 300), ("maker", 300), ("series", 200), ("series_number", 20)):
+            setattr(item, path, request.GET.get(path, "")[:longest])
+        if request.GET.get("like", "").isdecimal():
+            _start_like(item, open_item(request.user, int(request.GET["like"])))
+    owners = owners_for(shelf, request.user)
+    before = details.snapshot(item)
+    given = (request.POST, request.FILES) if saving else ()
+    form = ItemForm(*given, instance=item, shelf=shelf, seen=places, owners=owners)
+    if saving and form.is_valid():
+        form.put()
+        details.save(item, before, by=request.user)
+        if copied and not box:
+            boxes.copy_contents(item, copied, by=request.user)
+        if found:
+            _add_cover(item, found)
+        elif copied and not form.cleaned_data["cover_file"]:
+            copies.copy_cover(item, copied)
+        if form.cleaned_data["cover_file"]:
+            covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
+            item.save()
+        if "another" in request.POST and not box:
+            request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
+            request.session[f"adding-to-{pk}"] = str(item.place_id or "")
+        messages.success(request, _("%(called)s added.") % {"called": item.called})
+        after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
+        return popups.says(after, "_added.html", {"item": item})
+    context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
+    context["copied"] = copied
+    return render(request, "item_form.html", context)

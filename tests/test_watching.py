@@ -239,8 +239,9 @@ class Reply:
         self.raw = self
         self.body = b"" if body is None else json.dumps(body).encode()
 
-    def read(self, *_, **__):
-        return self.body
+    def read1(self, *_, **__):
+        part, self.body = self.body, b""
+        return part
 
     def __enter__(self):
         return self

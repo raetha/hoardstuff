@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Times the pages people wait for, with a collection of 5,000 books: .venv/bin/python scripts/measure.py [things]
 
-Uses a new SQLite database in a temporary folder. docs/audits.md has the figures of each review to compare with."""
+Uses a new SQLite database in a temporary folder, or the empty one that HOARDSTUFF_MEASURE_DATABASE_URL names.
+docs/audits.md has the figures of each review to compare with."""
 
 import os
 import sys
@@ -15,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 os.environ["DJANGO_SETTINGS_MODULE"] = "tests.settings"
 folder = tempfile.TemporaryDirectory(prefix="hoardstuff-measure-")
 os.environ["HOARDSTUFF_DATA_DIR"] = folder.name
-os.environ.pop("HOARDSTUFF_DATABASE_URL", None)
+os.environ["HOARDSTUFF_DATABASE_URL"] = os.environ.get("HOARDSTUFF_MEASURE_DATABASE_URL", "")
 
 import django  # noqa: E402
 

@@ -14,6 +14,7 @@ from hoardstuff.exporting.formats import as_goodreads
 from hoardstuff.exporting.gather import Export
 from hoardstuff.importing.saving import bring_in
 from hoardstuff.inventory import copies, covers
+from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.models import Collection, Item, Place
 from hoardstuff.lookup import Candidate, Result
 from hoardstuff.plugins import Record, Status
@@ -187,9 +188,7 @@ def test_another_edition_is_not_counted_as_one_more(robin, shelf, monkeypatch):
 
 def test_asking_who_has_it_takes_one_query_for_all_results(people, shelf, book, sams):
     found = [Candidate(str(n), "openlibrary", source_id=f"OL{n}M", identifier=ISBN) for n in range(20)]
-    shelves = list(Collection.objects.visible_to(people["robin"]).with_people())
-    for one in shelves:
-        assert one.role_of(people["robin"])
+    shelves = shelves_of(people["robin"])
     with CaptureQueriesContext(
         connection,
     ) as asked:
