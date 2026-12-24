@@ -13,18 +13,20 @@ from collections import Counter
 from dataclasses import asdict
 from types import SimpleNamespace
 
+from django.conf import settings as django_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
-from hoardstuff import lookup
-from hoardstuff.accounts.models import User
+from hoardstuff import clock, lookup
+from hoardstuff.accounts.models import PREFERENCES, User
 from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import amazon, collecting, covers, details, looks, places, private, removing, spines, tags
 from hoardstuff.inventory.forms import FieldRows
+from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import (
     ADDS,
     CHANGES_ALL,
@@ -42,6 +44,7 @@ from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, favorites_of, put, tidy
 from hoardstuff.lists.models import ListEntry, ThingList
 from hoardstuff.notices import reminding
+from hoardstuff.notices.models import Kind
 from hoardstuff.plugins import BadFile, Read, Record, Status
 from hoardstuff.tracking.models import OutsideId, Personal
 from hoardstuff.wishes.models import Wish, WishLink, WishList
@@ -55,6 +58,7 @@ NEW = "new"
 MOST_NAMED = 20  # things that went wrong and are told by name
 SERVICE = r"[a-z0-9_-]{1,30}"
 PERSONAL = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
+CHOICES = {"language": django_settings.LANGUAGES, "time_zone": clock.ZONES, "hours": clock.HOURS}
 KINDS = {kind for kind, _label in FieldRows.KINDS}
 
 
@@ -204,8 +208,11 @@ class Restorer:
     """Brings an export back for one person. *into* says where each collection goes, by its number in the file: the
     number of one here, or NEW. What isn't named stays out. *made* has the ones started for it by an earlier run."""
 
-    def __init__(self, export: Export, person, into: dict[str, str], *, share=False, made=None, tell=None):
+    def __init__(
+        self, export: Export, person, into: dict[str, str], *, share=False, settings=False, made=None, tell=None
+    ):
         self.export, self.person, self.into, self.share = export, person, into, share
+        self.settings, self.shelf_of = settings, {}
         self.made = made if made is not None else {}
         self.tell = tell or (lambda done, made: None)
         self.sharing, self.done = Sharing(person), 0
@@ -238,7 +245,38 @@ class Restorer:
         self._lists()
         for found in self.export.document.parts("wish_lists"):
             self._wish_list(found)
+        if self.settings:
+            self._settings(self.export.document.part("settings"))
         return self.outcome
+
+    def _settings(self, part: Part) -> None:
+        """Their theme, clock and the like, and how they arranged their home page. What they chose here stays."""
+        person, changed = User.objects.get(pk=self.person.pk), []
+        for name in PREFERENCES:
+            field, value = User._meta.get_field(name), part.text(name, 60)
+            known = {key for key, _label in field.choices or CHOICES[name]}
+            if value in known and getattr(person, name) == field.default != value:
+                setattr(person, name, value)
+                changed.append(name)
+        home = part.part("home")
+        if home and not person.home:
+            person.home = {name: self._keys(home.raw(name)) for name in ("order", "hidden")}
+            changed.append("home")
+        if changed:
+            person.save(update_fields=changed)
+        if not person.muted.exists():
+            for kind in set(part.words("emails_off")) & set(Kind.values):
+                person.muted.get_or_create(kind=kind)
+
+    def _keys(self, listed) -> list[str]:
+        """The parts of a home page, by what they are called here. A collection that stayed out isn't one."""
+        found = []
+        for one in listed if isinstance(listed, list) else []:
+            if type(one) is int and one in self.shelf_of:
+                found.append(f"shelf-{self.shelf_of[one]}")
+            elif isinstance(one, str) and one in SECTIONS:
+                found.append(one)
+        return list(dict.fromkeys(found))
 
     def _further(self) -> None:
         self.done += 1
@@ -261,6 +299,7 @@ class Restorer:
             self.made[at] = shelf.pk
             self.tell(self.done, self.made)
         self.outcome["shelves"].append([shelf.pk, shelf.name])
+        self.shelf_of[int(at)] = shelf.pk
         self.shelf, self.fresh, self.role = shelf, fresh, shelf.role_of(self.person)
         self.keys = self._own_fields(part)
         self.fields = details.fields_of(shelf)

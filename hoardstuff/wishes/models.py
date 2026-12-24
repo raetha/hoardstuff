@@ -73,6 +73,9 @@ class Wish(models.Model):
     cover_color = models.CharField(max_length=7, blank=True)
     added_at = models.DateTimeField(auto_now_add=True)
     got_at = models.DateTimeField(null=True, blank=True)
+    # When to ask the source for its picture and last details. Empty once they are here: see arriving.py.
+    ask_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
+    ask_tries = models.PositiveSmallIntegerField(default=0, editable=False)
 
     class Meta:
         ordering = ["-most_wanted", "-pk"]

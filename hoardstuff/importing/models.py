@@ -58,7 +58,9 @@ class Upload(Waiting):
 class Restoring(Waiting):
     """An export that someone brings back, and how far that is. restoring.py does it, in the background."""
 
-    asked = models.JSONField(null=True)  # {"into": {number in the file: collection or "new"}, "share": bool}
+    asked = models.JSONField(
+        null=True
+    )  # {"into": {number in the file: collection or "new"}, "share": bool, "settings": bool}
     made = models.JSONField(default=dict)  # the collections started for it, by their number in the file
     done = models.PositiveIntegerField(default=0)
     total = models.PositiveIntegerField(default=0)

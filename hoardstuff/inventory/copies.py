@@ -8,13 +8,15 @@ needs to be kept in step. Callers only ever compare things that the person askin
 from collections import Counter, defaultdict
 from decimal import Decimal
 
+from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
 from . import covers, details, identifiers, seasons
 from .access import shelve
-from .models import Item, _plain
+from .models import Item, Place, _plain
+from .wording import said
 
 MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
@@ -259,6 +261,112 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
         copy_cover(inside, thing)
         files.copy_all(inside, thing)
     return apart
+
+
+def can_join(item, other, user) -> bool:
+    """Whether someone may count two copies as one thing. What sets them apart is for differences() to say."""
+    if item.pk == other.pk or item.collection_id != other.collection_id or item.belongs_to != other.belongs_to:
+        return False
+    if item.box_id or other.box_id or item.copies + other.copies > MOST or not same(item, other):
+        return False
+    if not item.can_change(user) or not other.can_change(user):
+        return False
+    # Someone who may not know of a place isn't to hear that the two are in different ones.
+    kept = {thing.place_id for thing in (item, other)} - {None}
+    if kept and Place.objects.visible_to(user).filter(pk__in=kept).count() < len(kept):
+        return False
+    return not Item.everything.filter(box__in=[item.pk, other.pk]).exists()
+
+
+# What join() adds up or puts together, so that it may differ.
+ADDED_UP = ("owner", "copies", "price", "value", "valued_on", "notes")
+
+
+def differences(item, other) -> list[str]:
+    """The names of what is noted differently about two copies, and would be lost if they became one. What one of
+    them doesn't say is no difference, and neither is what only a source said."""
+    typed = {*item.edited, *other.edited}
+    found = []
+    for field in [*details.fields_of(item.collection), details.PLACE]:
+        if field.path in ADDED_UP:
+            continue
+        one, two = details.read(item, field.path), details.read(other, field.path)
+        if field.part in ("thing", "details") and field.path not in typed and not field.private:
+            continue
+        if one not in (None, False) and two not in (None, False) and one != two:
+            found.append(said(field.label))
+    if (item.value is None) != (other.value is None):  # the sum would be of only some of them
+        found.append(_("Worth now"))
+    return found
+
+
+@transaction.atomic
+def join(item, other, *, by) -> list[str]:
+    """Counts another copy with this one, which takes over all that it had. The opposite of set_apart(). When
+    something differs nothing is done, and it says what."""
+    from hoardstuff.tracking import joining
+
+    kept = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
+    if len(kept) < 2:
+        return []
+    shelf, item, other = item.collection, kept[item.pk], kept[other.pk]
+    item.collection = other.collection = shelf
+    if differ := differences(item, other):
+        return differ
+    before = details.snapshot(item)
+    for field in [*details.fields_of(shelf), details.PLACE]:
+        if field.path in ADDED_UP or details.read(item, field.path) not in (None, False):
+            continue
+        if value := details.read(other, field.path):
+            details.write(item, field.path, value)
+    for name in ("price", "value"):
+        if known := [one for one in (getattr(item, name), getattr(other, name)) if one is not None]:
+            setattr(item, name, sum(known))
+    item.valued_on = min(filter(None, (item.valued_on, other.valued_on)), default=None)
+    if other.notes != item.notes:
+        item.notes = "\n".join(filter(None, (item.notes, other.notes)))
+    item.copies += other.copies
+    item.added_at = min(item.added_at, other.added_at)
+    _join_pictures(item, other)
+    details.save(item, before, by=by)
+    joining.join(item, other)
+    for rows, once in (
+        ("tags", "key"), ("attachments", "file_id"), ("list_entries", "list_id"), ("borrow_requests", "user_id"),
+        ("loans", None),
+    ):  # fmt: skip
+        mine, theirs = getattr(item, rows), getattr(other, rows).all()
+        if once:
+            theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
+        theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
+    Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
+    return []
+
+
+def _join_pictures(item, other) -> None:
+    """Moves the pictures that this one doesn't have. A copy that was set apart has the same cover."""
+    here = list(item.pictures.all())
+    for picture in other.pictures.all():
+        if picture.source_url and any(one.source_url for one in here):
+            continue
+        if any(_same_picture(one, picture) for one in here):
+            continue
+        type(picture).objects.filter(pk=picture.pk).update(item=item)
+        if not item.cover and picture.name == other.cover:
+            covers.show(item, picture)
+    if not item.spine and not item.spine_own:
+        from . import spines
+
+        spines.copy(item, other)
+
+
+def _same_picture(one, other) -> bool:
+    if (one.width, one.height, one.color) != (other.width, other.height, other.color):
+        return False
+    try:
+        with default_storage.open(covers.path(one.name)) as first, default_storage.open(covers.path(other.name)) as two:
+            return first.read() == two.read()
+    except FileNotFoundError:
+        return False
 
 
 def _twin(item, *, by) -> Item:

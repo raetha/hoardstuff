@@ -95,6 +95,10 @@ class User(AbstractUser):
         return bool(self.totp_secret) or self.passkeys.exists()
 
 
+# What someone chooses for themselves and takes along in an export (exporting/gather.py).
+PREFERENCES = ("theme", "mode", "language", "time_zone", "hours")
+
+
 class RecoveryCode(models.Model):
     """Signs someone in once when they don't have their phone. Only a hash is kept."""
 
