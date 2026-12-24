@@ -163,6 +163,7 @@ def begin(name: str, signin: DeviceSignIn | SecretSignIn) -> Pending:
                 expires_at=time.time() + int(answer["expires_in"]),
             )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        log.warning("%s started a sign-in in a way that can't be read (%s)", name, type(exc).__name__)
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
     log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
     raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
@@ -218,4 +219,5 @@ def _tokens(name: str, answer, refresh: str = "") -> Tokens:
         lasts = int(answer.get("expires_in") or 0)
         return Tokens(answer["access_token"], answer.get("refresh_token") or refresh, lasts and time.time() + lasts)
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        log.warning("%s sent tokens that can't be read (%s)", name, type(exc).__name__)
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc

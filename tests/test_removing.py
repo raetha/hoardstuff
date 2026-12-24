@@ -108,6 +108,11 @@ def test_sold_with_a_price(robin, people, book, shelf):
     assert Item.objects.get().gone_to == ""
 
 
+def test_nothing_is_sold_on_a_day_to_come(robin, book):
+    assert "still to come" in remove(robin, book, "sold", on="2999-01-01").text
+    assert Item.objects.exists()
+
+
 def test_what_is_said_about_a_sale_is_not_thrown_in_the_bin(robin, book):
     assert "clear what you filled in" in remove(robin, book, "bin", got="5").text
     assert Item.objects.exists()

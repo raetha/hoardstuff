@@ -149,6 +149,18 @@ def test_someone_else_cannot_confirm_an_address(client, people, outbox):
     assert not User.objects.exclude(email=None).exists()
 
 
+def test_a_link_that_could_not_be_sent_is_not_said_to_be(client, people, outbox, monkeypatch):
+    client.force_login(people["robin"])
+
+    def refuse(*_):
+        raise smtplib.SMTPAuthenticationError(535, b"no")
+
+    monkeypatch.setattr(mail, "deliver", refuse)
+    page = client.post(reverse("account_email"), {"address": "robin@example.org"}, follow=True).text
+    assert "No email was sent to robin@example.org. The mail server refused" in page
+    assert "We sent a link" not in page
+
+
 def test_an_address_belongs_to_one_account(client, robin, people, outbox):
     client.force_login(people["sam"])
     page = client.post(reverse("account_email"), {"address": "robin@example.org"}, follow=True).text

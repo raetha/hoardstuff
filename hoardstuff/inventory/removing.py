@@ -218,6 +218,12 @@ class RemoveForm(forms.Form):
             raise forms.ValidationError(_("There are only %(copies)s.") % {"copies": self.item.copies})
         return self.cleaned_data["count"]
 
+    def clean_on(self):
+        on = self.cleaned_data["on"]
+        if on and on > timezone.localdate():
+            raise forms.ValidationError(_("That day is still to come."))
+        return on
+
     def clean(self):
         cleaned = super().clean()
         told = cleaned.get("to") or cleaned.get("got") is not None

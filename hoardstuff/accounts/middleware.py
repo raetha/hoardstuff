@@ -1,9 +1,14 @@
+from urllib.parse import urlsplit
+
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import logout
+from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.contrib.auth.views import redirect_to_login
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 
 from hoardstuff.importing import receiving
@@ -44,6 +49,24 @@ class DeviceMiddleware:
         if before and not request.user.is_authenticated:
             response["Clear-Site-Data"] = '"storage"'
         return response
+
+
+class SignedInMiddleware(LoginRequiredMiddleware):
+    """Asks whoever isn't signed in to do that. What a form sent is lost by then, so it says so, and leads back to
+    the page the form was on: many addresses that take a form have no page of their own."""
+
+    def handle_no_permission(self, request, view_func):
+        if request.method in ("GET", "HEAD"):
+            return super().handle_no_permission(request, view_func)
+        messages.warning(request, _("You were signed out, so nothing is changed. Sign in and do it again."))
+        came_from = request.META.get("HTTP_REFERER", "")
+        back = urlsplit(came_from)._replace(scheme="", netloc="", fragment="").geturl()
+        if not (
+            url_has_allowed_host_and_scheme(came_from, {request.get_host()})
+            and url_has_allowed_host_and_scheme(back, None)
+        ):
+            back = reverse("home")
+        return redirect_to_login(back)
 
 
 class TwoStepMiddleware:

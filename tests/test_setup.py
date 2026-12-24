@@ -154,12 +154,26 @@ def test_addresses_come_back_as_they_were(tmp_path, host, user, password, addres
 
 
 @pytest.mark.parametrize("kind", databases.KINDS)
-def test_a_server_that_does_not_answer(inside, tmp_path, kind):
+def test_a_server_that_does_not_answer(inside, tmp_path, kind, caplog):
     # Nothing listens on port 1.
     given = {"way": "make", "host": "localhost", "port": 1, "admin": "root", "admin_password": "hunter2", "name": "h"}
     page = inside.post(reverse("setup_other_database", args=[kind]), given).text
     assert "localhost is that container itself" in page and "hunter2" not in page
     assert not (tmp_path / "database_url").exists()
+    assert "at localhost port 1 can't be used" in caplog.text and "hunter2" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("kind", "error"),
+    [
+        ("postgres", psycopg.OperationalError('connection failed: FATAL:  password authentication failed for "root"')),
+        ("postgres", psycopg.errors.InsufficientPrivilege("permission denied to create role")),
+        ("mariadb", pymysql.err.OperationalError(1045, "Access denied for user 'root'@'localhost'")),
+    ],
+)
+def test_a_server_that_says_no_was_the_right_one(kind, error):
+    said = databases.Server(databases.KINDS[kind], "localhost", 1).why(error)
+    assert "container" not in said and ("denied" in said or "failed" in said)
 
 
 @pytest.mark.parametrize(

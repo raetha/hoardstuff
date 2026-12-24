@@ -269,6 +269,7 @@ def test_an_old_session_has_to_confirm_before_changing_other_people(client, peop
     monkeypatch.setattr(two_step.time, "time", lambda: later)
     act = reverse("person_action", args=[people["robin"].pk])
     assert client.post(act, {"action": "admin"}).url == reverse("confirm")
+    assert "Nothing is changed yet" in client.get(reverse("confirm")).text
     assert not User.objects.get(username="robin").is_staff
     assert client.post(reverse("confirm"), {"password": "a-long-secret"}).url == reverse("people")
     client.post(act, {"action": "admin"})

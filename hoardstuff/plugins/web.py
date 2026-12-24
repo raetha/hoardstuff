@@ -58,6 +58,7 @@ def send(
         log.warning("%s could not be reached: %s", name, type(exc).__name__)
         raise ServiceError(_("%(name)s could not be reached.") % {"name": name}) from exc
     if len(body) > MAX_BYTES:
+        log.warning("%s sent more than expected", name)
         raise ServiceError(_("%(name)s sent more than expected.") % {"name": name})
     if text and status == 200:
         return status, body.decode(errors="replace")
@@ -65,6 +66,7 @@ def send(
         return status, jsonlib.loads(body)
     except ValueError as exc:
         if status == 200:
+            log.warning("%s sent something that isn't JSON from %s", name, urlsplit(url).path)
             raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
         return status, None
 
