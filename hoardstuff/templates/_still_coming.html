@@ -1,0 +1,5 @@
+{% if not waiting %}<p>{% translate "Its cover and details are here." %} <a href="{{ item.href }}">{% translate "Show all of them" %}</a></p>
+{% elif not waiting.tries %}<p>{% translate "The cover and the last details are on their way." %}</p>
+{% else %}<p>{% if waiting.given_up %}{% translate "The cover or some details couldn't be fetched." %}{% else %}{% translate "The cover or some details couldn't be fetched. HoardStuff tries again by itself." %}{% endif %}</p>
+<form class="row" method="post" action="{% url 'item_waiting' item.pk %}" data-once>{% csrf_token %}<button class="btn">{% translate "Try now" %}</button><button class="btn" name="leave" value="1">{% translate "Leave it as it is" %}</button></form>{% endif %}
+{% if asked %}<template>{% include "_whole_cover.html" %}</template>{% endif %}

@@ -6,6 +6,7 @@ stops at the first that answers. A source that fails is named in the result, nev
 import logging
 import re
 import unicodedata
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import zip_longest
 
@@ -331,16 +332,28 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
     return result
 
 
-def enrich(found: Candidate) -> Candidate:
-    """Adds what the source only gives for one thing at a time. Without it, what was found still counts."""
-    plugin = _plugins().get(found.source)
-    if plugin:
+@contextmanager
+def _answering(plugin):
+    """Whatever goes wrong inside the block is told as a source that can't answer: SourceError."""
+    try:
+        yield
+    except SourceError:
+        raise
+    except Exception as exc:
+        log.exception("%s failed", plugin.name)
+        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
+
+
+def enrich(found: Candidate, *, sure: bool = False) -> Candidate:
+    """Adds what the source only gives for one thing at a time. Without it, what was found still counts, unless the
+    caller wants to be *sure*: then this raises SourceError."""
+    if plugin := _plugins().get(found.source):
         try:
-            found = plugin.enrich(found)
+            with _answering(plugin):
+                found = plugin.enrich(found)
         except SourceError:
-            pass
-        except Exception:
-            log.exception("%s failed", plugin.name)
+            if sure:
+                raise
     # Only when it is added. A season that comes out later isn't in the box.
     if found.whole and (last := seasons.count(found.data)):
         found.data[seasons.FIELD] = [str(number) for number in range(1, last + 1)]
@@ -350,18 +363,13 @@ def enrich(found: Candidate) -> Candidate:
 def again(source: str, source_id: str, kind: str) -> Candidate | None:
     """What a source says now about something it found before. None when it no longer has it.
 
-    Unlike find() and enrich() this raises SourceError, so the caller knows to try later."""
+    Unlike find() this raises SourceError, so the caller knows to try later."""
     plugin = _plugins().get(source)
     if not plugin or not plugin.can("by_id"):
         raise SourceError(_("The plugin this came from is no longer here."))
-    try:
+    with _answering(plugin):
         found = plugin.by_id(source_id, kind) if source_id else None
         return plugin.enrich(found) if found else None
-    except SourceError:
-        raise
-    except Exception as exc:
-        log.exception("%s failed", plugin.name)
-        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
 
 
 def with_spines() -> list[str]:
@@ -372,13 +380,8 @@ def with_spines() -> list[str]:
 def spine(source: str, source_id: str) -> Spine | None:
     """Where a source has a picture of a thing's spine. Raises SourceError when it can't answer."""
     plugin = _plugins()[source]
-    try:
+    with _answering(plugin):
         return plugin.spine(source_id) if source_id else None
-    except SourceError:
-        raise
-    except Exception as exc:
-        log.exception("%s failed", plugin.name)
-        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
 
 
 def _listing_series(kind: str = "") -> list:
