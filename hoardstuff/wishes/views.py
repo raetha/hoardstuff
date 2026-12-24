@@ -285,9 +285,9 @@ def delete(request, pk):
 
 
 def _kinds(user) -> list[CollectionType]:
-    """The types to offer: what someone collects first, then the built-in ones, since a wish can be the first."""
-    kinds = collecting.types_for(user)
-    return sorted((kind for kind in kinds if kind.on or kind.builtin), key=lambda kind: not kind.on)
+    """The types to offer: what someone collects first, then the others, since a wish can be the first."""
+    mine = collecting.types_of(user)
+    return mine + [kind for kind in collecting.offered_to(user) if kind not in mine]
 
 
 STARTS = ("title", "maker", "year", "identifier", "type")  # what a link to the form can fill in

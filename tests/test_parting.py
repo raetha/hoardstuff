@@ -139,10 +139,8 @@ def test_two_collections_of_one_type_end_up_in_one(client, people, family, films
     more = Collection.objects.create(owner=people["alex"], name="More", type=films.type)
     more.memberships.create(group=family, role="member")
     _put(films, "Heat", sam), _put(more, "Alien", sam)
-    PersonalType.objects.create(user=sam, type=films.type, on=False)
     _leave(client, sam, family, **{f"things-{one.pk}": "new" for one in (films, more)})
     assert _titles(Collection.objects.get(owner=sam)) == ["Alien", "Heat"]
-    assert PersonalType.objects.get(user=sam).on is None  # or the new collection would be hidden
 
 
 def test_boxes_and_what_was_removed_come_along(client, people, family, films):

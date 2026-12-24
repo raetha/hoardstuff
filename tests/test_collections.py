@@ -241,18 +241,17 @@ def test_titles_are_escaped(client, people, shelf):
         assert "<script>alert" not in client.get(url).text
 
 
-# ---- what someone collects
+# ---- which types there are
 
 
 def _kind(slug):
     return CollectionType.objects.get(slug=slug)
 
 
-def _tick(client, mine=(), family=(), group=None):
-    ticks = {"mine": [_kind(slug).pk for slug in mine]}
-    if group:
-        ticks[f"family-{group.pk}"] = [_kind(slug).pk for slug in family]
-    client.post(reverse("types"), ticks)
+def _offer(client, *slugs):
+    kinds = CollectionType.objects.all()
+    ticks = {"shown": [kind.pk for kind in kinds], "offered": [kind.pk for kind in kinds if kind.slug in slugs]}
+    return client.post(reverse("server_types"), ticks)
 
 
 def _offered(client):
@@ -260,56 +259,75 @@ def _offered(client):
     return [label for _, label in form.fields["type"].choices]
 
 
-def test_someone_new_is_offered_every_built_in_type(client, people):
-    client.force_login(people["sam"])
-    assert len(_offered(client)) == 11
+def _mine(client):
+    return [kind.name for kind in client.get(reverse("types")).context["types"]]
 
 
-def test_only_types_someone_collects_are_offered(client, people, shelf):
-    client.force_login(people["robin"])
-    assert _offered(client) == ["Books"]
-    _tick(client, mine=["books", "music"])
-    assert _offered(client) == ["Books", "Music"]
+def test_everyone_is_offered_every_type(client, people, shelf):
+    pens = CollectionType.objects.create(slug="pens", name="Pens", noun="pen", created_by=people["sam"])
+    client.force_login(people["robin"])  # who has books already
+    assert _offered(client) == [str(kind) for kind in CollectionType.objects.all()]
+    assert pens.name in _offered(client)
     asked = client.get(reverse("collection_new"), {"type": "dvds"})
     assert asked.context["form"].initial["type"] == _kind("dvds")
 
 
-def test_turning_a_type_off_hides_its_shelves_and_deletes_nothing(client, people, shelf, book):
-    client.force_login(people["robin"])
-    _tick(client, mine=[])
-    home = client.get("/")
-    assert home.context["parts"] == []
-    assert "is hidden" in home.text
-    assert not client.get(reverse("search"), {"q": "hobbit"}).context["page"].paginator.count
-    assert client.get(reverse("collection", args=[shelf.pk])).status_code == 200
-
-    client.post(reverse("collection_new"), {"name": "More books", "type": shelf.type_id, "wall": "moss"})
-    assert sum(bool(part.shelf) for part in client.get("/").context["parts"]) == 2
-
-
-def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people, family):
-    client.force_login(people["alex"])
-    _tick(client, family=["books", "music"], group=family)
-    assert _offered(client) == ["Books", "Music"]
+def test_the_types_page_has_only_what_someone_has_to_do_with(client, people, shelf):
     client.force_login(people["sam"])
-    assert _offered(client) == ["Books", "Music"]
-    _tick(client, mine=["books"], family=["dvds"], group=family)  # Sam doesn't manage the family
-    assert _offered(client) == ["Books"]
-    assert not family.types.filter(slug="dvds").exists()
-    client.force_login(people["robin"])  # not in it
-    assert len(_offered(client)) == 11
-
-    client.force_login(people["alex"])
-    _tick(client, mine=["books", "music"], family=["books"], group=family)
-    assert _offered(client) == ["Books", "Music"]
-
-
-def test_a_shared_collection_turns_its_type_on(client, people, shelf):
+    assert _mine(client) == []
     shelf.memberships.create(user=people["sam"], role="viewer")
-    client.force_login(people["sam"])
-    assert _offered(client) == ["Books"]
-    _tick(client, mine=["books"])
-    assert not PersonalType.objects.filter(user=people["sam"], on=True).exists()
+    CollectionType.objects.create(slug="pens", name="Pens", noun="pen", created_by=people["sam"])
+    PersonalType.objects.create(user=people["sam"], type=_kind("music"), fields=[{"key": "my-a", "label": "A"}])
+    PersonalType.objects.create(user=people["sam"], type=_kind("dvds"))
+    assert _mine(client) == ["Books", "Music", "Pens"]
+    client.force_login(people["robin"])
+    assert _mine(client) == ["Books"]
+
+
+def test_an_administrator_picks_the_types_of_the_server(client, people, shelf, book):
+    CollectionType.objects.create(slug="pens", name="Pens", noun="pen", created_by=people["sam"])
+    client.force_login(people["alex"])
+    listed = client.get(reverse("server_types")).context["types"]
+    assert listed == list(CollectionType.objects.all())
+    assert {kind.slug for kind in listed if kind.total} == {"books"}
+    _offer(client, "music")
+    assert _offered(client) == ["Music"]
+    assert [kind.name for kind in client.get(reverse("server_types")).context["types"] if kind.offered] == ["Music"]
+    new = {"name": "More", "type": _kind("books").pk, "wall": "moss"}
+    assert client.post(reverse("collection_new"), new).status_code == 200  # nor by sending it anyway
+    assert Collection.objects.count() == 1
+
+    client.force_login(people["sam"])  # who made one
+    assert _offered(client) == ["Music", "Pens"]
+
+    # What is there already is as it was.
+    client.force_login(people["robin"])
+    assert [part.shelf for part in client.get("/").context["parts"] if part.shelf] == [shelf]
+    assert client.get(reverse("search"), {"q": "hobbit"}).context["page"].paginator.count == 1
+    assert client.post(reverse("item_new", args=[shelf.pk]), _form(title="Dune")).status_code == 302
+    assert shelf.items.count() == 2
+    assert _mine(client) == ["Books"] and "Books" not in _offered(client)
+
+
+def test_a_server_can_offer_nothing(client, people):
+    client.force_login(people["alex"])
+    _offer(client)
+    page = client.get(reverse("collection_new"))
+    assert page.status_code == 200 and "offers no types" in page.text
+    assert client.get("/").status_code == 200
+
+
+def test_a_type_that_came_while_the_page_was_open_stays_on(client, people):
+    client.force_login(people["alex"])
+    client.post(reverse("server_types"), {"shown": [_kind("books").pk]})
+    assert not _kind("books").offered and _kind("music").offered
+
+
+def test_only_an_administrator_picks_them(client, people):
+    client.force_login(people["robin"])
+    assert client.get(reverse("server_types")).status_code == 403
+    assert _offer(client).status_code == 403
+    assert _kind("books").offered
 
 
 def test_a_home_made_type_goes_straight_to_the_form(client, people):
@@ -321,8 +339,6 @@ def test_a_home_made_type_goes_straight_to_the_form(client, people):
     assert client.post(form, _form(title="")).status_code == 200
     added = client.post(form, _form(title="Blue one", another="1"), follow=True)
     assert added.redirect_chain[-1][0] == form
-    client.force_login(people["robin"])
-    assert "Mugs" not in _offered(client)
 
 
 def _own_fields(client, slug="books", label="Bookplate", key="", kind="text", options=""):

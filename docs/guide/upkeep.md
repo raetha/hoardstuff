@@ -103,7 +103,7 @@ docker compose up -d --build
 
 When it starts, HoardStuff updates the database by itself, whichever version it was from. You don't have to start over, also not between [test builds](#test-builds).
 
-New types of collection don't turn themselves on. They are offered when you start a collection, and under [**Types**](types.md#only-what-you-collect).
+New types of collection that come with an update are offered when someone starts a collection. If you don't want one on your server, [turn it off](types.md#pick-the-types-of-your-server).
 
 ## Check the database
 

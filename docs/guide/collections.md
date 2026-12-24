@@ -6,7 +6,7 @@ A collection holds one kind of thing: books, films, music, comics, board games, 
 
 Choose **New collection** at the bottom of your home page. Pick what's in it, give it a name and a wall colour, and choose who it's for if you are in a [group](sharing.md). Then start [adding things](adding.md).
 
-A collection keeps the type it started with. If what you collect isn't in the list, [turn on another type](types.md) or make one.
+A collection keeps the type it started with. If what you collect isn't in the list, [make a type of your own](types.md#your-own-types).
 
 ## Arrange your home page
 

@@ -25,7 +25,7 @@ from hoardstuff.tracking.models import Personal
 
 from . import boxes, collecting, looks
 from .models import HERE, Collection, Item
-from .views import _collections, _offered
+from .views import _collections
 
 ON_SHELF = 60
 FACING = 12  # things that show their cover in a section
@@ -124,30 +124,27 @@ def _on_loan(user, shelves: dict) -> list:
 
 def home(request):
     user = request.user
-    everything = list(_collections(user))
-    off = collecting.turned_off(user)
-    collected = [shelf for shelf in everything if shelf.type_id not in off]
-    parts = _arranged(user, collected)
+    shelves = list(_collections(user))
+    parts = _arranged(user, shelves)
     shown = [part for part in parts if part.shown]
     _fill([part.shelf for part in shown if part.shelf], user)
     for part in shown:
         if part.key == "going":
-            part.has = _going(user, {shelf.pk: shelf for shelf in collected})
+            part.has = _going(user, {shelf.pk: shelf for shelf in shelves})
         elif part.key == "lately":  # not from the shelves they left out
             part.has = _lately({one.shelf.pk: one.shelf for one in shown if one.shelf})
-        elif part.key == "loans":  # what is out matters even if they turned its type off
-            part.has = _on_loan(user, {shelf.pk: shelf for shelf in everything})
+        elif part.key == "loans":
+            part.has = _on_loan(user, {shelf.pk: shelf for shelf in shelves})
     context = {
         "parts": [part for part in shown if part.shelf or part.has],
         "left_out": [part.shelf for part in parts if part.shelf and not part.shown],
-        "hidden": [shelf for shelf in everything if shelf.type_id in off],
-        "invitations": invitations_for(user), "loan_news": news(user, everything),
+        "invitations": invitations_for(user), "loan_news": news(user, shelves),
         "unconfirmed": not user.email and mail.ready(),
     }  # fmt: skip
     if user.is_staff:
         context["backup_worry"] = schedule.worry()
-    if not collected:
-        context["types"] = _offered(user)
+    if not shelves:
+        context["types"] = collecting.offered_to(user)
     return render(request, "home.html", context)
 
 
@@ -168,9 +165,7 @@ def arrange(request):
     """The parts in a list. Without scripts, a button that moves one brings the page back in the new order. Nothing
     is kept until someone saves."""
     user = request.user
-    everything = list(_collections(user))
-    off = collecting.turned_off(user)
-    collected = [shelf for shelf in everything if shelf.type_id not in off]
+    shelves = list(_collections(user))
     context = {}
     if "reset" in request.POST:
         user.home = {}
@@ -182,19 +177,14 @@ def arrange(request):
         if "move" in request.POST:
             way = request.POST["move"].partition(":")[0]
             context = {"moved": _moved(keys, request.POST["move"]), "way": way}
-        parts = _parts(keys, set(keys) - set(ticked), collected)
+        parts = _parts(keys, set(keys) - set(ticked), shelves)
         if "move" not in request.POST:
-            # The collections of a type that is turned off aren't in the list, but keep what was said about them.
-            away = {_key(shelf) for shelf in everything if shelf.type_id in off}
-            order, hidden = (
-                [part.key for part in parts] + [key for key in user.home.get("order", ()) if key in away],
-                [part.key for part in parts if not part.shown]
-                + [key for key in user.home.get("hidden", ()) if key in away],
-            )
-            user.home = {"order": order, "hidden": hidden}
+            user.home = {
+                "order": [part.key for part in parts], "hidden": [part.key for part in parts if not part.shown],
+            }  # fmt: skip
             user.save(update_fields=["home"])
             messages.success(request, _("Your home page is arranged."))
             return redirect("home")
     else:
-        parts = _arranged(user, collected)
+        parts = _arranged(user, shelves)
     return render(request, "home_arrange.html", {"parts": parts, **context})

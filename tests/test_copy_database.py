@@ -45,7 +45,6 @@ def moved(tmp_path):
     robin = User.objects.create_user("robin", "robin@example.org", password="a-long-secret", name="Robin")
     family = Group.objects.create(name="Family")
     family.people.create(user=robin, manager=True)
-    family.types.add(CollectionType.objects.get(slug="books"))
     own = CollectionType.objects.create(slug="teapots", name="Teapots", noun="teapot", created_by=robin)
     for kind in ("books", own.slug):
         shelf = Collection.objects.create(owner=robin, name=kind, type=CollectionType.objects.get(slug=kind))
