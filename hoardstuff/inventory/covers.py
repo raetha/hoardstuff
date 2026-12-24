@@ -79,14 +79,14 @@ def spine_color(picture: Image.Image) -> str:
     return "#{:02x}{:02x}{:02x}".format(*best)
 
 
-def read(raw: bytes) -> Image.Image:
+def read(raw: bytes, least: int = 20) -> Image.Image:
     """The picture in *raw*, or BadPicture."""
     try:
         with Image.open(io.BytesIO(raw), formats=["JPEG", "PNG", "WEBP", "GIF"]) as opened:
             if opened.width * opened.height > MAX_PIXELS:
                 raise BadPicture(_("too many pixels"))
             # Some sources answer with a 1x1 dot when they have no cover.
-            if min(opened.size) < 20:
+            if min(opened.size) < least:
                 raise BadPicture(_("too small to be a cover"))
             return ImageOps.exif_transpose(opened).convert("RGB")
     except BadPicture:

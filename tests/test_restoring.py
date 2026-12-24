@@ -12,6 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.middleware import BodyLimitMiddleware
@@ -178,7 +179,7 @@ def hoard(people, picture, shelf):
     second = covers.add(book, covers.read(picture((1, 2, 200), (300, 500))), by=robin, caption="Signature")
     covers.show(book, first)
     book.save()
-    spines.keep(book, covers.read(picture((9, 9, 9), (60, 600))), own=True)
+    spines.keep(book, Image.new("RGB", (30, 3000)), own=True)  # narrower than a cover may be
     with details.changing(book, by=robin):
         book.year = 1938
         covers.choose(book, second)
