@@ -15,11 +15,19 @@ def remove_files(sender, instance, **kwargs):
     transaction.on_commit(lambda: covers.remove(instance.name))
 
 
+def remove_spine(sender, instance, **kwargs):
+    from . import covers
+
+    if name := instance.spine:
+        transaction.on_commit(lambda: covers.remove(name))
+
+
 class InventoryConfig(AppConfig):
     name = "hoardstuff.inventory"
 
     def ready(self):
-        from . import refresh, removing, series, values  # noqa: F401, they register their jobs
+        from . import refresh, removing, series, spines, values  # noqa: F401, they register their jobs
 
         post_migrate.connect(sync_builtin_types, sender=self)
         post_delete.connect(remove_files, sender=self.get_model("Picture"))
+        post_delete.connect(remove_spine, sender=self.get_model("Item"))

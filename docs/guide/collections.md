@@ -12,7 +12,7 @@ A collection keeps the type it started with. If what you collect isn't in the li
 
 Every collection can be seen in these views, and HoardStuff remembers the one you used last:
 
-- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline.
+- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one.
 - **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series).
@@ -51,6 +51,18 @@ Open it and choose **Edit**. Besides its details, you can keep [where it is](pla
 ## Add pictures
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
+
+## Show the real spine
+
+**Its spine on the shelf**, under a thing's pictures, puts a photo of the spine in place of the drawn one. For a board game, take the side of the box that you see on the shelf.
+
+1. Take a photo straight from the front, or pick a picture the thing already has, such as a scan of the whole wrapper.
+2. Draw a box around the spine, or move its four edges. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
+3. Choose **Put it on the shelf**.
+
+It gets the width it has in the picture, and the height of the drawn ones of its kind. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
+
+**Music:** some spines come by themselves from the Cover Art Archive, a few minutes after you add an album. Of the other sources, none has spines that HoardStuff may use, so for books, films and games they are your own photos. **Go back to a drawn one** takes any of them away.
 
 ## Keep the receipt, the rules and other files
 

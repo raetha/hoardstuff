@@ -18,7 +18,7 @@ What is in a [box set](adding.md#box-sets) has a row of its own, which names the
 
 Tick **Add what was sold, given away or lost** to have [those things](removing.md) in it too, with when they went, to whom and for how much. The box shows once there are any.
 
-Tick **Add covers and pictures** to get them too, in their largest size. The export is then a zip file with a `pictures` folder, and says which picture belongs to which thing.
+Tick **Add covers and pictures** to get them too, in their largest size. The export is then a zip file with a `pictures` folder, and says which picture belongs to which thing. Pictures of spines are in there too.
 
 Tick **Add receipts, rules and other files** to get [those](collections.md#keep-the-receipt-the-rules-and-other-files) in a `files` folder. Without it, JSON and YAML only list their names.
 

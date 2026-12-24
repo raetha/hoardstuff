@@ -21,6 +21,7 @@ django.setup()
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import covers  # noqa: E402
+from hoardstuff.inventory.spines import fetch as fetch_spine  # noqa: E402
 from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
@@ -191,6 +192,20 @@ def main() -> None:
     game = next((c for c in find("videogames", "Breath of the Wild").candidates if c.platforms), None)
     print("Platforms:", game and game.platforms)
     failed += not game or "Nintendo Switch" not in game.platforms
+    # Spines of a few albums. Not every one has a picture of it, but the archive should answer and some should.
+    spines, asked = 0, 0
+    for words in ("Homogenic Björk", "OK Computer Radiohead", "Nevermind Nirvana", "Discovery Daft Punk"):
+        try:
+            for album in MusicBrainz.search(Words(words)):
+                where, picture, asked = MusicBrainz.spine(album.source_id), None, asked + 1
+                if where:
+                    picture = fetch_spine("musicbrainz", album.source_id)
+                    spines += bool(picture)
+                    print(f"Spine of {album.title} ({album.source_id}): {picture and picture.size}, {where}")
+        except SourceError as error:
+            print(f"::warning title=Spines::{words}: {error}")
+    print(f"{spines} spines for {asked} albums")
+    failed += asked > 20 and not spines
     # A card in all three games, and its printings.
     result = find("cards", "dragon")
     print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)

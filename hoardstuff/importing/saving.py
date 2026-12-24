@@ -2,12 +2,13 @@
 
 import re
 from collections import defaultdict
+from contextlib import suppress
 from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.db.models import Q
 
-from hoardstuff.inventory import boxes, covers, details, places, removing, seasons
+from hoardstuff.inventory import boxes, covers, details, places, removing, seasons, spines
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -203,6 +204,11 @@ def _add_cover(item: Item, raw: bytes, *, by) -> None:
     item.save()
 
 
+def _add_spine(item: Item, raw: bytes) -> None:
+    with suppress(covers.BadPicture):
+        spines.keep(item, spines.cut(covers.read(raw)), own=True)
+
+
 def whose_in(shelf, owner):
     """Who a thing with this owner belongs to in a collection, None for everyone."""
     return owner or (None if shelf.joint else shelf.owner)
@@ -238,6 +244,8 @@ def bring_in(shelf, records: list[tuple[str, Record]], *, by, owner=None, tagged
             made[record.key] = item
         if record.cover and not item.cover and item.can_change(by):
             _add_cover(item, record.cover, by=by)
+        if record.spine and not item.spine and item.can_change(by):
+            _add_spine(item, record.spine)
         if record.source_id:
             number = {"remote_id": record.source_id[:LONGEST_ID]}
             OutsideId.objects.update_or_create(item=item, service=source, user=by, defaults=number)

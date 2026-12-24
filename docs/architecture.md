@@ -24,6 +24,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 - A **work** isn't kept anywhere: things of one type with the same `work_key`, made from the plain title and first maker, are editions of one. It is worked out on save too. `same_as` holds what someone said instead, to join a translation or part two that only share a name. Ebooks and audiobooks are formats of a book rather than types of their own, so one search, one count and one page cover every way someone owns it, and the lookups are the same. A type's field can be marked `work` (the same for every edition, copied when adding another) or `only` (for some formats).
 - A **series** is what a source calls a series, a franchise or, for films, a "collection": all the Ghostbusters films, or Discworld. Here a collection is always what someone owns. `series_key` makes "The Broken Earth" and "Broken Earth" one series.
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
+- A **spine** is a picture on the item itself (`spine`, `spine_ratio`), cut out of one of its pictures or fetched, and kept in one size. Only `inventory/spines.py` writes it. `spine_own` says that someone chose it, or chose to have none, so the source leaves it alone.
 
 ## Files
 
@@ -410,7 +411,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 
 ## Look
 
-Controls are plain and the same everywhere: ink, paper, and one strong colour for the main action, which is lime in HoardStuff's own theme. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. Digital copies are a dashed outline: there, but not there.
+Controls are plain and the same everywhere: ink, paper, and one strong colour for the main action, which is lime in HoardStuff's own theme. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. A picture of a real spine lies over the drawn one: it has the height of its kind, so the row stays even, and the width of its picture between 22 and 92 pixels. The drawn one shows until it has loaded, and in high contrast. Digital copies are a dashed outline: there, but not there.
 
 The List view shows a few fields of each type, not all of them: a table that needs scrolling sideways is no quicker than opening things. The type names them with `column` on the field, and `inventory/columns.py` reads them, for collections and for lists of one type. A list with several types shows only what every thing has. Sorting stays with title, maker, year and newest, since values inside JSON have no index.
 

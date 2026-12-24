@@ -181,12 +181,15 @@ def take(item, found) -> None:
     """Fills a thing in from a lookup result, except where someone's own value stands.
 
     A detail the source has stopped giving stays as it was. The caller saves the item."""
+    from . import spines
+
     said = said_by(item, found)
     if (item.source, item.source_id) != (found.source, found.source_id):
         # Another source: what only the old one said goes with it.
         for path in set(item.synced) - set(said) - set(item.edited) - {"cover"}:
             write(item, path, None)
         item.synced = {}
+        spines.forget(item)
     elif item.identifier:
         # The number scanned from this very thing is surer than another one for the same work.
         said.pop("identifier", None)

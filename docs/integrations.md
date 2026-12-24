@@ -87,6 +87,22 @@ What each service allows, read in its own terms on 2026-12-23. Scryfall, TCGdex 
 | **Stamps** | Colnect, StampWorld | No | No open source of prices found. Colnect wants an approved application |
 | **Exchange rates** | European Central Bank | Yes | [Published daily](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) |
 
+## Pictures of spines
+
+For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own.
+
+| For | Service | Used | What it has and allows |
+| --- | --- | --- | --- |
+| **Music** | Cover Art Archive | Yes | [A type for spines](https://wiki.musicbrainz.org/Cover_Art/Types), often the edges of a scan of the back of a CD. Same terms as the covers, which stay their owners' |
+| **Music** | Discogs | No | Pictures aren't marked as spines. Its [terms](https://support.discogs.com/hc/en-us/articles/360009334593) count them as restricted, not for commercial use |
+| **Books** | Open Library | No | [Covers](https://openlibrary.org/dev/docs/api/covers) and photos of authors only. We found no other service with spines |
+| **Films** | TMDB | No | No type for spines found |
+| **Board games** | BoardGameGeek | No | Others who build shelves from it [found no sides of boxes](https://layerup.games/game-shelf/whats-new) and draw them |
+| **Video games** | LaunchBox Games Database | No | [Has spines](https://forums.launchbox-app.com/topic/70934-box-spine-image-type-is-now-available-on-the-launchbox-games-database/), but we found no terms that let other apps use them. Worth asking |
+| **Video games** | MobyGames | No | [Its API](https://mobygames.com/info/api) is for non-commercial use, and [reported to be paid](https://docs.romm.app/5.1.0/getting-started/metadata-providers/). It names front, back and media, no spines |
+| **Video games** | GameTDB | No | Whole wrappers for Nintendo and PlayStation games. [Not for websites](https://gametdb.com/Main/FAQ) without permission |
+| **Video games** | ScreenScraper | No | Community scans, described as Creative Commons. Its terms for apps, and whether it has spines, aren't checked |
+
 ## LEGO sets
 
 | Service | Used for | What it allows |

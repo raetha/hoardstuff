@@ -11,7 +11,7 @@ from hoardstuff import lookup
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details, places, private, seasons
+from . import covers, details, places, private, seasons, spines
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
 
@@ -142,6 +142,40 @@ class PictureForm(forms.Form):
 
     def clean_picture(self):
         return _read_picture(self.cleaned_data["picture"])
+
+
+class CutForm(forms.Form):
+    """Which part of a picture is the spine, in percent from its left and its top."""
+
+    left = forms.FloatField(label=gettext_lazy("Left edge"), min_value=0, max_value=100, initial=0)
+    right = forms.FloatField(label=gettext_lazy("Right edge"), min_value=0, max_value=100, initial=100)
+    top = forms.FloatField(label=gettext_lazy("Top edge"), min_value=0, max_value=100, initial=0)
+    bottom = forms.FloatField(label=gettext_lazy("Bottom edge"), min_value=0, max_value=100, initial=100)
+    over = forms.BooleanField(label=gettext_lazy("Turn it upside down"), required=False)
+
+    def __init__(self, *args, picture=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.picture = picture
+        for name in ("left", "right", "top", "bottom"):
+            self.fields[name].widget = forms.NumberInput(
+                attrs={"type": "range", "min": 0, "max": 100, "step": 0.1, "autocomplete": "off"}
+            )
+
+    @property
+    def edges(self):
+        return [self[name] for name in ("left", "right", "top", "bottom")]
+
+    def clean(self):
+        given = super().clean()
+        if self.errors:
+            return given
+        if given["left"] >= given["right"] or given["top"] >= given["bottom"]:
+            raise forms.ValidationError(_("The left edge goes left of the right one, and the top above the bottom."))
+        try:
+            self.spine = spines.cut(self.picture, **given)
+        except covers.BadPicture as exc:
+            raise forms.ValidationError(_("This part can't be used: %(why)s.") % {"why": exc}) from exc
+        return given
 
 
 class ItemForm(forms.ModelForm):

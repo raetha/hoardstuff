@@ -362,7 +362,7 @@ def build_pages(out: Path, demo_home: str) -> None:
         "home.html", "index.html",
         features=to_html(features, "README.md", "index.html")[0],
         run=to_html(section(readme, "Run it"), "README.md", "index.html")[0],
-        spines="".join(s.replace('href="', 'href="demo/') for s in spines[1::3]),
+        spines="".join(re.sub(r'\b(href|src)="', r'\1="demo/', s) for s in spines[1::3]),
         menu=menu,
     )  # fmt: skip
     render("404.html", "404.html")
