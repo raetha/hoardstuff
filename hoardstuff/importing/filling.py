@@ -14,6 +14,7 @@ from django.utils import timezone
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.inventory import covers, details, identifiers, seasons
 from hoardstuff.inventory.models import HERE, Collection, Item
+from hoardstuff.inventory.refresh import refresh
 
 from .models import Unfilled
 from .saving import first_maker, simple
@@ -92,6 +93,9 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
 
 def fill(item: Item) -> None:
     """Raises lookup.SourceError when a source can't answer now."""
+    if item.source:  # it came back from an export without its pictures
+        refresh(item)
+        return
     found, this_edition = _look_up(item)
     if not found:
         return

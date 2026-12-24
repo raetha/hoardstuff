@@ -455,10 +455,23 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - Places come from `places.Places` for whoever asks. History and what the source says are only for those who can change the thing, as on its page. What people make of a thing (`tracking.Personal`) is only ever that of whoever asks.
 - `Export(mine=True)` holds only what belongs to whoever asks, from every collection they see, so each person in a group can leave with complete records of their own.
 - No standard file format exists for lists of things people own. What comes closest is the vocabulary of [schema.org](https://schema.org/), which has books, films, music and games. So JSON and YAML are JSON-LD: `exporting/linked.py` says which of our names are schema.org's, and the rest get an address of their own. For books, the CSV file that Goodreads writes is what other trackers read, so that is a format too.
-- `plugins/included/hoardstuff.py` reads the JSON file, or the zip file with pictures, as one more list to bring in.
+- `Export(whole=True)` also takes what isn't in any collection: all lists, wish lists and places. Gifts that others marked are left out without a word.
+- `plugins/included/hoardstuff.py` reads an export as one more list, for a collection of another type. Any other way in leads to the pages below.
 - `format_version` in the file goes up when something in it changes its name or meaning.
 - Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
 - A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.
+
+### Bringing it back
+
+`importing/restoring.py` puts an export back with all that is in it. `tests/test_restoring.py` fills every table that people put things in, exports, wipes, brings back and compares, and fails for a table or column that nobody has thought of. So whatever is added to a thing has to go in `gather.py` and come back in `restoring.py`, or be named there with why not.
+
+- **It can be cut off.** Pictures take a while, so it runs in a thread, with how far it is in `Restoring`. Each thing is saved by itself, and a job starts over what a restart cut off. That works because it can run twice.
+- **It can run twice** because a thing that comes back keeps the moment it was added. By that and its title it is recognised on any server. Only what isn't found that way is compared as in any other list (`saving.Known`), so of two copies that are alike, a deleted one comes back and the other isn't taken for it.
+- **What is here wins.** A thing that is here gets what it lacks, and loans, pictures and files it doesn't have. Its history only comes along when it has none.
+- **Anyone can write such a file.** `importing/reading.py` gives a value only if it is what it should be, web addresses only if they are that, and never a path out of the zip file. Pictures and files go through the same checks as uploads, so they are saved anew. Names of people only count where the person could pick them by hand: a collection's owner and managers can say whose a thing is, others only that it is theirs.
+- **Other people's word doesn't come back.** What someone else added to a list becomes the word of whoever brings it back, so it shows only to those they may show it to.
+- **Sharing by name is asked first,** since another server's Sam may be someone else. A place that belonged to a family the person isn't in becomes theirs alone, never another family's.
+- **An upload can be 4 GB,** more than fits in the container's `/tmp`. So `receiving.py` writes it straight to `data/media/imports`, which backups leave out, and stops while there is still room on the disk.
 
 ## Look
 

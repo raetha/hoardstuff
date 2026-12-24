@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Bring an export back" %} · {% endblock %}
+{% block head %}{% if waiting.under_way %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  {% if waiting.under_way %}<div class="head"><h1>{% translate "Bringing it back" %}</h1></div>
+  <p role="status">{% if waiting.total %}{% blocktranslate trimmed with done=waiting.done total=waiting.total %}{{ done }} of {{ total }} things so far.{% endblocktranslate %}{% else %}{% translate "It is about to start." %}{% endif %}</p>
+  <p>{% translate "This page updates by itself. You can leave it, and choose “Bring an export back” to see how far it is." %}</p>
+  {% elif outcome.problem %}<div class="head"><h1>{% translate "It didn't work" %}</h1></div>
+  <p>{% translate "Something kept going wrong halfway. What was brought back so far is there. Try the same file again: nothing is added twice. The container's log may say more." %}</p>
+  {% else %}<div class="head"><h1>{% translate "It's back" %}</h1></div>
+  <ul>
+    <li>{% blocktranslate trimmed count total=outcome.added %}{{ total }} thing was added.{% plural %}{{ total }} things were added.{% endblocktranslate %}</li>
+    {% if outcome.known %}<li>{% blocktranslate trimmed count total=outcome.known %}{{ total }} was here already, and got what it lacked.{% plural %}{{ total }} were here already, and got what they lacked.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.lists %}<li>{% blocktranslate trimmed count total=outcome.lists %}{{ total }} list was filled.{% plural %}{{ total }} lists were filled.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.wishes %}<li>{% blocktranslate trimmed count total=outcome.wishes %}{{ total }} wish was added.{% plural %}{{ total }} wishes were added.{% endblocktranslate %}</li>{% endif %}
+  </ul>
+  {% if outcome.gone or outcome.left or outcome.strangers or outcome.without_pictures or outcome.without_files or lost or failed or refused %}<h2 style="margin:36px 0 12px">{% translate "Good to know" %}</h2>
+  <ul>
+    {% if outcome.gone %}<li>{% blocktranslate trimmed count total=outcome.gone %}{{ total }} thing is marked here as sold, given away or lost, and stays that way.{% plural %}{{ total }} things are marked here as sold, given away or lost, and stay that way.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.strangers %}<li>{% blocktranslate trimmed count total=outcome.strangers %}{{ total }} thing was someone's who isn't in the collection here. It is yours now, until you say otherwise.{% plural %}{{ total }} things were someone's who isn't in the collection here. They are yours now, until you say otherwise.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.left %}<li>{% blocktranslate trimmed count total=outcome.left %}{{ total }} thing was left out, because it isn't yours to add there.{% plural %}{{ total }} things were left out, because they aren't yours to add there.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.without_pictures %}<li>{% blocktranslate trimmed count total=outcome.without_pictures %}{{ total }} picture isn't in the file. A cover from a source is looked up again.{% plural %}{{ total }} pictures aren't in the file. Covers from a source are looked up again.{% endblocktranslate %}</li>{% endif %}
+    {% if outcome.without_files %}<li>{% blocktranslate trimmed count total=outcome.without_files %}{{ total }} receipt or other document isn't in the file.{% plural %}{{ total }} receipts or other documents aren't in the file.{% endblocktranslate %}</li>{% endif %}
+    {% if lost %}<li>{% blocktranslate trimmed with fields=lost|join:", " %}The collection has no field for {{ fields }}, and only its owner can add one.{% endblocktranslate %}</li>{% endif %}
+    {% if failed %}<li>{% blocktranslate trimmed with names=failed|join:", " %}These couldn't be saved, and the container's log says why: {{ names }}{% endblocktranslate %}{% if more_failed %} {% blocktranslate trimmed %}and {{ more_failed }} more{% endblocktranslate %}{% endif %}</li>{% endif %}
+    {% for line in refused %}<li>{{ line }}</li>{% endfor %}
+    {% if more_refused %}<li>{% blocktranslate trimmed count total=more_refused %}{{ total }} more file wasn't kept.{% plural %}{{ total }} more files weren't kept.{% endblocktranslate %}</li>{% endif %}
+  </ul>{% endif %}
+  {% if shelves %}<div class="row" style="margin-top:28px">{% for pk, name in shelves %}<a class="btn" href="{% url 'collection' pk %}">{{ name }}</a>{% endfor %}</div>{% endif %}
+  {% endif %}
+  {% if not waiting.under_way %}<form method="post" style="margin-top:28px">{% csrf_token %}<button class="btn go" name="done" value="1">{% translate "Done" %}</button></form>{% endif %}
+</div>
+{% endblock %}

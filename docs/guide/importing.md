@@ -15,7 +15,7 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 | DVD Profiler | Films | In the Windows program: File, then Export Profile Data, as XML |
 | Discogs | Music | On your Collection page: the settings at the top right, then Export my collection |
 | BoardGameGeek | Board games | On your Collection page, signed in: Download board games |
-| Another HoardStuff | Any collection | [Export](export.md) as JSON, with or without the pictures |
+| Another HoardStuff | Any collection | Better on its [own page](export.md#bring-an-export-back), for all your collections at once. Choosing the file here leads there too |
 | Anything else | Any collection | A spreadsheet saved as CSV, with one thing on each line and headings at the top |
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.
@@ -50,7 +50,7 @@ Lists that other browser extensions make can be read as a spreadsheet.
 - **What you only want** can go on a [wish list](wishes.md) instead.
 - **A friend's copy isn't yours.** In a shared collection, a thing your list says you own is added even when someone else has it there. A book you only read is matched with theirs.
 - **What you have already** isn't added twice. It is recognised by its number at that service, its barcode or ISBN, or its title and maker. Anything that was empty is filled in, and nothing you have is replaced. You can bring in a newer file later the same way.
-- **Box sets** in a file from HoardStuff or DVD Profiler come in as boxes, with what is in them inside.
+- **Box sets** in a file from DVD Profiler come in as boxes, with what is in them inside.
 - **Seasons** are read from titles such as "The Wire: Season 2" in a DVD Profiler file.
 - **What you sold, gave away or lost** here is left out, so an old list doesn't bring it back.
 - **What you paid** is kept as a number, without its currency.

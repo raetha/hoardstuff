@@ -4,7 +4,9 @@ What someone paid, their notes and the like are only for its owner and the colle
 inventory/private.py. Someone can also take only their own things, from every collection they are in.
 
 Places come from Places, for whoever asks. History and what a source says are for those who may change the
-thing, as on its page."""
+thing, as on its page.
+
+importing/restoring.py reads it back in. Whatever is added here has to be brought back there."""
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -20,7 +22,9 @@ from hoardstuff.inventory import covers, details, places, private, values
 from hoardstuff.inventory.models import Collection
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import by_item
-from hoardstuff.tracking.models import Personal
+from hoardstuff.lists.models import ThingList
+from hoardstuff.tracking.models import OutsideId, Personal
+from hoardstuff.wishes.models import WishList
 
 from . import linked
 
@@ -45,6 +49,18 @@ def _filled(**values) -> dict:
     return {key: _plain(value) for key, value in values.items() if value not in (None, "", [], {})}
 
 
+def _shared(thing) -> dict:
+    """Who a collection or list is shared with, by name. The address of a public link stays a secret."""
+    found = [
+        _filled(
+            **{"with": str(share.group or share.user)}, kind="group" if share.group else "person",
+            role=getattr(share, "role", "add" if getattr(share, "adds", False) else ""),
+        )
+        for share in thing.memberships.all()
+    ]  # fmt: skip
+    return {"shared": found} if found else {}
+
+
 def _person(user) -> str:
     return str(user) if user else ""
 
@@ -53,20 +69,110 @@ class Export:
     """The *document* to write, and the *files* that go beside it, by name: where each picture or file is stored."""
 
     def __init__(self, user, shelves: list[Collection], *, pictures: bool = False, papers: bool = False,
-                 mine: bool = False, let_go: bool = False):  # fmt: skip
+                 mine: bool = False, let_go: bool = False, whole: bool = False):  # fmt: skip
+        """*whole* also takes what isn't in any of these collections: all their lists, places and wish lists."""
         self.user, self.shelves, self.pictures, self.papers = user, shelves, pictures, papers
         self.mine, self.let_go = mine, let_go
         self.places, self.lists = places.Places(user), by_item(user)
         self.files: dict[str, str] = {}
+        self.told: set[int] = set()  # the things that are in it
+        self.places_used: set[int] = set()
+        self.numbers: dict[int, dict] = {}  # what other services know their things by
+        for item, service, number in OutsideId.objects.filter(
+            user=user, item__collection__in=[shelf.pk for shelf in shelves]
+        ).exclude(remote_id="").order_by("service").values_list("item_id", "service", "remote_id"):  # fmt: skip
+            self.numbers.setdefault(item, {})[service] = number
         self.document = {
             "@context": linked.CONTEXT,
             "format": "hoardstuff-export",
             "format_version": FORMAT,
             "made_by": f"HoardStuff {BUILD}",
             "made_at": _plain(timezone.now()),
+            "exported_by": str(user),
+            **({"everything": True} if whole else {}),
             "currency": siteconfig.get("currency"),
             "collections": [found for shelf in shelves if (found := self._collection(shelf))["items"] or not mine],
         }
+        if known := self._places(whole):
+            self.document["places"] = known
+        if listed := self._lists(whole):
+            self.document["lists"] = listed
+        if whole and (wished := [self._wish_list(found) for found in WishList.objects.filter(owner=user)]):
+            self.document["wish_lists"] = wished
+
+    def _places(self, whole: bool) -> list[dict]:
+        """The places that things are in and the ones around them, or all this person knows of."""
+        used = {step.pk for place in self.places if place.pk in self.places_used for step in place.trail}
+        return [
+            _filled(
+                id=place.pk,
+                path=[step.name for step in place.trail],
+                note=place.note,
+                family=_person(place.family),
+                code=place.code,  # what a printed label says
+            )  # fmt: skip
+            for place in self.places
+            if whole or place.pk in used
+        ]
+
+    def _lists(self, whole: bool) -> list[dict]:
+        found = []
+        for one in ThingList.objects.filter(owner=self.user).prefetch_related(
+            "memberships__user", "memberships__group"
+        ):
+            things = [
+                {"id": entry.item_id, "added_at": _plain(entry.added_at)}
+                for entry in one.entries.order_by("added_at", "pk")
+                if entry.item_id in self.told
+            ]
+            if whole or things:
+                found.append(
+                    _filled(name=one.name, note=one.note, wall=one.wall, made_at=one.created_at)
+                    | ({"favorites": True} if one.favorites else {}) | _shared(one) | {"things": things}
+                )  # fmt: skip
+        return found
+
+    def _wish_list(self, found) -> dict:
+        """Never what others mark as a gift: the list's owner isn't to know that there is any."""
+        wishes = found.wishes.select_related("type").prefetch_related("links").order_by("pk")
+        return {
+            **_filled(name=found.name, note=found.note, wall=found.wall, made_at=found.created_at),
+            "gifts": found.gifts, **_shared(found), "wishes": [self._wish(wish) for wish in wishes],
+        }  # fmt: skip
+
+    def _wish(self, wish) -> dict:
+        told = _filled(
+            title=wish.title, maker=wish.maker, year=wish.year, identifier=wish.identifier, note=wish.note,
+            count=wish.count, added_at=wish.added_at, got_at=wish.got_at, found=wish.found,
+            type=self._type(wish.type) if wish.type else None,
+            links=[
+                _filled(url=link.url, shop=link.shop, price=link.price, currency=link.currency, seen_at=link.priced_at)
+                for link in wish.links.all()
+            ],
+        )  # fmt: skip
+        if wish.most_wanted:
+            told["most_wanted"] = True
+        stored = covers.path(wish.cover) if wish.cover else ""
+        if stored and self.pictures and default_storage.exists(stored):
+            told["picture"] = f"pictures/wish-{slugify(wish.title)[:60] or 'thing'}-{wish.pk}.jpg"
+            self.files[told["picture"]] = stored
+        return told
+
+    @staticmethod
+    def _type(kind) -> dict:
+        """Enough to make it again, together with the collection's fields. A wish names one without its fields."""
+        return _filled(
+            key=kind.slug, name=kind.name, noun=kind.noun, maker=kind.maker_label, lookup=kind.lookup,
+            shape=kind.shape,
+        ) | {"built_in": kind.builtin, "signable": kind.signable}  # fmt: skip
+
+    def _series(self, shelf, items) -> list[dict]:
+        """What someone said about a series. What is in it, a source can say again."""
+        keys = {item.series_key for item in items}
+        rows = shelf.series.exclude(Q(off=False) & Q(left_out=[])).order_by("series_key")
+        return [
+            _filled(name=row.name, left_out=row.left_out) | {"off": row.off} for row in rows if row.series_key in keys
+        ]
 
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
@@ -94,30 +200,26 @@ class Export:
         left_out = [_name(field.path) for field in details.fields_of(shelf) if field.private] if withheld else []
         kind = linked.kind_of(shelf.type.lookup)
         mine = shelf.owner_id == self.user.pk
-        shares = [
-            {"with": str(share.group or share.user), "kind": "group" if share.group else "person", "role": share.role}
-            for share in shelf.memberships.all()
-        ]
+        columns = {f"details.{spec['key']}" for spec in shelf.fields if spec.get("column")}
+        self.told |= {item.pk for item in items}
         return {
             "@context": kind.context,
             "@type": "schema:Collection",
             "name": shelf.name,
-            "type": _filled(
-                key=shelf.type.slug, name=shelf.type.name, noun=shelf.type.noun, maker=shelf.type.maker_label,
-                lookup=shelf.type.lookup,
-            ),
+            "type": self._type(shelf.type),
             "owner": str(shelf.owner),
             "belongs_to_everyone": shelf.joint,
             "wall": shelf.wall,
             "made_at": _plain(shelf.created_at),
-            **({"shared": shares} if mine and shares else {}),
-            **_filled(left_out=left_out),
+            **(_shared(shelf) if mine else {}),
+            **_filled(left_out=left_out, series=self._series(shelf, items)),
             "fields": [
                 {
                     "name": _name(field.path), "label": field.label, "kind": field.kind,
                     **_filled(options=list(field.options), unit=field.unit),
                     **({"added_by_owner": True} if field.part == "own" else {}),
                     **({"private": True} if field.private else {}),
+                    **({"column": True} if _name(field.path) in columns else {}),
                 }
                 for field in [*self.fields, details.PLACE]
             ],
@@ -136,6 +238,8 @@ class Export:
             found["gone"] = _filled(how=item.gone, on=item.gone_on, to=item.gone_to, got=item.gone_for)
         if item.where:
             found["place"] = [place.name for place in item.where.trail]
+            found["place_id"] = item.where.pk
+            self.places_used.add(item.where.pk)
         if price := item.market:
             found["market_price"] = _filled(
                 each=price.amount, currency=price.currency, source=lookup.source_name(price.source),
@@ -143,6 +247,7 @@ class Export:
             )  # fmt: skip
         yours = self._yours(item, item.yours[0]) if item.yours else {}
         yours |= _filled(lists=[found.name for found in self.lists.get(item.pk, ())])
+        yours |= _filled(numbers=self.numbers.get(item.pk))
         if yours or item.yours:
             found["yours"] = yours
         if private.knows(item, self.user) and (loans := [self._loan(loan) for loan in item.loans.all()]):
@@ -153,14 +258,12 @@ class Export:
             found["source"] = _filled(
                 key=item.source, name=lookup.source_name(item.source), id=item.source_id, url=item.source_url
             )
-            if can_change:
-                found["source"] |= self._source_says(item)
+        if can_change and (says := self._source_says(item)):
+            found["source"] = found.get("source", {}) | says
         if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
             found["pictures"] = pictures
-        if self.pictures and item.spine and default_storage.exists(stored := covers.path(item.spine)):
-            name = f"pictures/{slugify(item.title)[:60] or 'thing'}-{item.pk}-spine.jpg"
-            found["spine"] = {"file": name}
-            self.files[name] = stored
+        if spine := self._spine(item):
+            found["spine"] = spine
         if papers := [self._paper(item, one) for one in item.attachments.all() if one.shared or not item.withheld]:
             found["files"] = papers
         if can_change:  # it can name something that only they may know of
@@ -187,9 +290,11 @@ class Export:
 
     def _source_says(self, item) -> dict:
         known = {field.path for field in self.fields if field.described}
+        if not item.source:  # nobody else has said anything yet, and this keeps a later lookup off
+            return {"changed_here": [_name(path) for path in item.edited if path in known | {"cover"}]}
         return _filled(
             checked_at=item.checked_at,
-            says={_name(path): value for path, value in item.synced.items() if path in known},
+            says={_name(path): value for path, value in item.synced.items() if path in known | {"cover"}},
             changed_here=[_name(path) for path in item.edited if path in known | {"cover"}],
         )
 
@@ -205,6 +310,18 @@ class Export:
             name = "-".join(filter(None, [slugify(item.title)[:60], str(item.pk), str(number)]))
             found["file"] = f"pictures/{name}.jpg"
             self.files[found["file"]] = stored
+        return found
+
+    def _spine(self, item) -> dict:
+        """Its picture, and whether someone chose it. Without a picture, they chose to have none."""
+        found = {"own": True} if item.spine_own else {}
+        if item.spine:
+            found = {"own": item.spine_own}
+            if self.pictures and default_storage.exists(stored := covers.path(item.spine)):
+                found["file"] = f"pictures/{slugify(item.title)[:60] or 'thing'}-{item.pk}-spine.jpg"
+                self.files[found["file"]] = stored
+            else:
+                found["left_out"] = True
         return found
 
     def _paper(self, item, one) -> dict:
@@ -228,7 +345,12 @@ class Export:
                 values |= {"cover": pair} if any(pair) else {}
             if values:
                 found.append(
-                    _filled(at=change.at, by=_person(change.by), source=lookup.source_name(change.source))
+                    _filled(
+                        at=change.at,
+                        by=_person(change.by),
+                        source=lookup.source_name(change.source),
+                        source_key=change.source,
+                    )  # fmt: skip
                     | {"changes": {_name(path): {"was": was, "now": now} for path, (was, now) in values.items()}}
                 )
         return found

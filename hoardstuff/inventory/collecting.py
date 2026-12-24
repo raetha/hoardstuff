@@ -1,8 +1,18 @@
 """Which types there are for a person. The server's administrator says which ones new collections can have."""
 
 from django.db.models import Count, Q
+from django.utils.text import slugify
 
 from .models import Collection, CollectionType, PersonalType
+
+
+def free_slug(name: str) -> str:
+    """One for a new type, that no other has."""
+    base = slug = slugify(name)[:50] or "type"
+    number = 2
+    while CollectionType.objects.filter(slug=slug).exists():
+        slug, number = f"{base}-{number}", number + 1
+    return slug
 
 
 def offered_to(user) -> list[CollectionType]:

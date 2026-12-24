@@ -12,6 +12,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
 from . import amazon, covers, details, places, private, seasons, spines
+from .collecting import free_slug
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
 
@@ -524,11 +525,7 @@ class TypeForm(FieldRows, forms.ModelForm):
 
     def save(self, commit=True):
         if not self.instance.slug:
-            base = slug = slugify(self.instance.name)[:50] or "type"
-            n = 2
-            while CollectionType.objects.filter(slug=slug).exists():
-                slug, n = f"{base}-{n}", n + 1
-            self.instance.slug = slug
+            self.instance.slug = free_slug(self.instance.name)
         saved = super().save(commit)
         private.file_again(saved.collections(manager="everything").select_related("type"))
         return saved

@@ -5,6 +5,10 @@
   {% if one %}<p><a href="{% url 'collection' one.pk %}">{{ one.name }}</a></p>{% endif %}
   <div class="head"><h1>{% if one %}{% blocktranslate trimmed with name=one.name %}Export {{ name }}{% endblocktranslate %}{% elif mine %}{% translate "Export your own things" %}{% else %}{% translate "Export your collections" %}{% endif %}</h1></div>
   {% if not one %}<div class="pick" role="group" aria-label="{% translate "What to export" %}" style="margin-bottom:28px"><a href="{% url 'export' %}"{% if not mine %} aria-current="true"{% endif %}>{% translate "Collections" %}</a><a href="{% url 'export_mine' %}"{% if mine %} aria-current="true"{% endif %}>{% translate "Only my own things" %}</a></div>{% endif %}
+  {% if shelves and not one and not mine %}<form class="callout" method="post" action="{% url 'export_everything' %}">{% csrf_token %}<h2>{% translate "Take everything" %}</h2>
+    <p>{% translate "One zip file with all of it: every collection, your lists and wish lists, places, loans, history, pictures and files. This is the one to keep, or to move to another HoardStuff." %} {% url 'bring_back' as bring_back_url %}{% blocktranslate trimmed %}You can <a href="{{ bring_back_url }}">bring it back</a> at any time.{% endblocktranslate %}</p>
+    <button class="btn go">{% translate "Download everything" %}</button></form>
+  <h2 style="margin:36px 0 12px">{% translate "Or choose what you need" %}</h2>{% endif %}
   {% if shelves %}
   <p>{% if mine %}{% translate "Everything that belongs to you, from your collections and the ones you share, with all that is known about it. What belongs to everyone isn't in it." %}{% else %}{% translate "Get a file with every thing and its details, also the fields you added yourself." %}{% endif %}</p>
   {% if partly and not mine %}<p>{% translate "Of things that aren't yours, in collections you don't manage, you get the basics: not what they cost, when and where they were bought, or their notes." %}</p>{% endif %}
@@ -26,7 +30,7 @@
     </fieldset>
     <button class="btn go">{% translate "Download" %}</button>
   </form>
-  {% if one %}<p style="margin-top:28px"><a href="{% url 'export' %}">{% translate "Export several collections at once" %}</a></p>{% endif %}
+  <p style="margin-top:28px">{% if one %}<a href="{% url 'export' %}">{% translate "Export several collections at once" %}</a>{% else %}<a href="{% url 'bring_back' %}">{% translate "Bring an export back" %}</a>{% endif %}</p>
   {% elif mine %}<p>{% translate "Nothing is yours alone yet." %}</p>
   {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collections yet. <a href="{{ collection_new_url }}">Put up your first shelf</a>.{% endblocktranslate %}</p>{% endif %}
 </div>
