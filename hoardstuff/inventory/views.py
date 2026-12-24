@@ -633,6 +633,7 @@ def item(request, pk):
     from hoardstuff.files import views as files
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
+    from hoardstuff.wishes import stores
 
     from .finding_views import linked
     from .item_views import own_values
@@ -655,6 +656,9 @@ def item(request, pk):
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
         **files.shown(request.user, thing, can_edit=can_edit),
     }  # fmt: skip
+    kind = thing.collection.type.lookup
+    page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
+    context |= {"amazon_page": page, "amazon_search": search}
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
     return render(request, "item.html", context)
 

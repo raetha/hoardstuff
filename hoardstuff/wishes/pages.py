@@ -6,13 +6,11 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import requests
 
-from hoardstuff.inventory import covers, identifiers
-
-from .stores import AMAZON
+from hoardstuff.inventory import amazon, covers, identifiers
 
 MOST = 3 * 1024 * 1024  # of a page that is looked at
 MOST_MONEY = 10**8
@@ -146,8 +144,7 @@ def read(text: str, url: str = "") -> Page:
 
 def ask(url: str) -> Page:
     """The page at an address someone gave. covers.download keeps to public https addresses."""
-    host = (urlsplit(url).hostname or "").lower()
-    if AMAZON.fullmatch(host) or host in ("amzn.to", "amzn.eu", "a.co"):
+    if amazon.is_amazon(url):
         raise Unreadable  # its conditions of use rule out programs that gather data from its pages
     try:
         raw = covers.download(url)[:MOST]

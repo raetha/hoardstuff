@@ -322,6 +322,7 @@ class Item(models.Model):
     maker = models.CharField(max_length=300, blank=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
+    amazon = models.CharField("page at Amazon", max_length=40, blank=True)  # its number or page there: see amazon.py
     series = models.CharField(max_length=200, blank=True)
     series_number = models.CharField("number in series", max_length=20, blank=True)
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key

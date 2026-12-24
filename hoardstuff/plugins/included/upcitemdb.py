@@ -21,6 +21,7 @@ class UpcItemDb(Plugin):
                     title=item.get("title", ""),
                     maker=item.get("brand") or "",
                     identifier=barcode,
+                    amazon=item.get("asin") or "",
                     data={"summary": item.get("description") or ""},
                     cover_url=pictures[0] if pictures else "",
                     source=cls.key,

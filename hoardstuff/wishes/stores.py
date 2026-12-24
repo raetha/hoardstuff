@@ -1,13 +1,12 @@
-"""Searches at shops for a wish, by what kind of thing it is. These are only links: nothing is asked at a shop
-until someone follows one."""
+"""Pages and searches at shops for a thing, by what kind of thing it is. These are only links:
+nothing is asked at a shop until someone follows one."""
 
 import re
 from dataclasses import dataclass
 from urllib.parse import quote_plus
 
-from hoardstuff.inventory import identifiers
+from hoardstuff.inventory import amazon, identifiers
 
-AMAZON = re.compile(r"(?:www\.)?amazon\.((?:com?\.)?[a-z]{2,3})")
 EBAY = {"com", "co.uk", "ca", "com.au", "de", "fr", "it", "es", "nl", "pl", "ie", "at", "ch"}
 BOOKSHOP = {"com": "bookshop.org", "co.uk": "uk.bookshop.org"}
 
@@ -34,31 +33,40 @@ class Shop:
     url: str
 
 
-def words(wish) -> str:
+def words(thing, kind: str) -> str:
     """What to search for. An ISBN names one edition everywhere; shops know other barcodes less often than titles."""
-    if identifiers.is_isbn(wish.identifier):
-        return wish.identifier
-    kind = wish.type.lookup if wish.type else ""
-    parts = [wish.title]
+    if identifiers.is_isbn(thing.identifier):
+        return thing.identifier
+    parts = [thing.title]
     if kind in ("books", "music", "lego"):
-        parts.insert(0, re.split(r"[,;]", wish.maker)[0])
+        parts.insert(0, re.split(r"[,;]", thing.maker)[0])
     if kind == "videogames":
-        parts.append(wish.open_value("platform"))
+        parts.append(thing.open_value("platform"))
     if kind in ("screen", "music"):
-        parts.append(wish.open_value("format"))
+        parts.append(thing.open_value("format"))
     return " ".join(str(part) for part in parts if part)
 
 
-def shops_for(wish, amazon_site: str) -> list[Shop]:
+def at_amazon(thing, kind: str, kept: str, site: str) -> tuple[str, str]:
+    """Its page there and a search for it, each empty when there is none to show."""
+    page, country = amazon.page(kept, thing.identifier, thing.open_value("format"), site), amazon.country(site)
+    search = f"https://www.amazon.{country}/s?k={quote_plus(words(thing, kind))}" if country else ""
+    return page.url if page else "", "" if page and page.sure else search
+
+
+def of_wish(wish, amazon_site: str) -> tuple[str, list[Shop]]:
+    """Its page at Amazon, if that is known, and searches at the shops that may have it."""
     kind = wish.type.lookup if wish.type else ""
-    site = AMAZON.fullmatch(amazon_site.strip().lower())
-    country = site[1] if site else "com"
-    found = [("Amazon", f"https://www.amazon.{country}/s?k={{}}")] if site else []
+    country = amazon.country(amazon_site) or "com"
+    page, search = at_amazon(wish, kind, wish.found.get("amazon", ""), amazon_site)
+    if any(amazon.is_amazon(link.url) for link in wish.links.all()):
+        page = search = ""  # its owner chose the page
+    asked, found = quote_plus(words(wish, kind)), []
     if kind == "books" and country in BOOKSHOP:
         found.append(("Bookshop.org", f"https://{BOOKSHOP[country]}/search?keywords={{}}"))
     found += SHOPS.get(kind, [])
     if kind == "videogames" and wish.open_value("platform") in COMPUTERS:
         found.append(STEAM)
     found.append(("eBay", f"https://www.ebay.{country if country in EBAY else 'com'}/sch/i.html?_nkw={{}}"))
-    asked = quote_plus(words(wish))
-    return [Shop(name, url.format(asked)) for name, url in found]
+    shops = [Shop(name, url.format(asked)) for name, url in found]
+    return page, [Shop("Amazon", search), *shops] if search else shops

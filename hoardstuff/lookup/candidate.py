@@ -22,6 +22,7 @@ class Candidate:
     maker: str = ""
     year: int | None = None
     identifier: str = ""
+    amazon: str = ""  # its number at Amazon, for this very edition
     data: dict = field(default_factory=dict)
     series: str = ""
     series_number: str = ""

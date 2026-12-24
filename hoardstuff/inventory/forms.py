@@ -7,11 +7,11 @@ from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import lookup
+from hoardstuff import lookup, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import covers, details, places, private, seasons
+from . import amazon, covers, details, places, private, seasons
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
 
@@ -155,7 +155,7 @@ class ItemForm(forms.ModelForm):
     class Meta:
         model = Item
         fields = [
-            "title", "maker", "year", "identifier", "series", "series_number",
+            "title", "maker", "year", "identifier", "series", "series_number", "amazon",
             "owner", "condition", "copies", "acquired_on", "store", "price", "value", "valued_on",
             "signed", "signed_by", "notes",
         ]  # fmt: skip
@@ -177,6 +177,11 @@ class ItemForm(forms.ModelForm):
             field.label = said(self.known[name].label) if name in self.known else field.label
         if "signed_by" in self.fields:
             self.fields["signed"].label = _("It's signed")
+        # Longer than what is kept of it, since a copied address has all sorts of things behind the number.
+        self.fields["amazon"] = forms.CharField(
+            label=self.fields["amazon"].label, required=False, max_length=2000,
+            help_text=_("Paste the address of its page there. Leave empty for the one HoardStuff finds, if any."),
+        )  # fmt: skip
         self.fields["price"].help_text = _("For all copies together.")
         self.fields["value"].help_text = _("For all copies together. It counts before any market price.")
         self.fields["valued_on"].help_text = _("Today, unless you say otherwise.")
@@ -272,7 +277,7 @@ class ItemForm(forms.ModelForm):
                 return forms.CharField(label=label, required=False, max_length=500)
 
     def common(self):
-        return [self[name] for name in ("title", "maker", "year", "identifier", "series", "series_number")]
+        return [self[name] for name in ("title", "maker", "year", "identifier", "series", "series_number", "amazon")]
 
     def specific(self):
         return [self[name] for name in self.fields if name.startswith("data_")]
@@ -280,6 +285,22 @@ class ItemForm(forms.ModelForm):
     def mine(self):
         names = [path for path, field in self.known.items() if field.part == "copy" and path in self.fields]
         return [self[name] for name in ("place", "place_new", *names) if name in self.fields]
+
+    def clean_amazon(self):
+        text = self.cleaned_data["amazon"]
+        if not text or text == self.instance.amazon:
+            return text
+        found = amazon.parse(text)
+        if not found:
+            raise forms.ValidationError(
+                _(
+                    "Open the product at Amazon and copy the whole address from the top of the browser. "
+                    "A short link won't do."
+                )
+            )
+        # A number that someone typed is for the Amazon that this server uses.
+        site = amazon.country(siteconfig.get("amazon_site")) or "com"
+        return found if "/" in found else f"amazon.{site}/dp/{found}"
 
     def clean_cover_file(self):
         upload = self.cleaned_data["cover_file"]

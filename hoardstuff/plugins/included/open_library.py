@@ -65,6 +65,7 @@ class OpenLibrary(Plugin):
         book = read_json(cls.name, fetch(cls.name, address, pace=1))
         found.series, found.series_number = _series(next(iter(book.get("series") or []), ""))
         found.data |= cls._copy(book)
+        found.amazon = cls._at_amazon(book) or found.amazon
         work = next((w.get("key", "") for w in book.get("works") or []), "")
         if re.fullmatch(r"/works/OL\d+W", work):
             about = read_json(cls.name, fetch(cls.name, f"https://openlibrary.org{work}.json", pace=1)).get(
@@ -72,6 +73,10 @@ class OpenLibrary(Plugin):
             )
             found.data["summary"] = about.get("value", "") if isinstance(about, dict) else about or ""
         return found
+
+    @staticmethod
+    def _at_amazon(book: dict) -> str:
+        return next(iter((book.get("identifiers") or {}).get("amazon") or []), "")
 
     @staticmethod
     def _copy(book: dict) -> dict:
@@ -175,6 +180,7 @@ class OpenLibrary(Plugin):
             maker=work.maker,
             year=year(book.get("publish_date")),
             identifier=next((isbn for isbn in isbns if isbn), ""),
+            amazon=cls._at_amazon(book),
             data={
                 **cls._copy(book),
                 "publisher": joined(book.get("publishers", []), 2),

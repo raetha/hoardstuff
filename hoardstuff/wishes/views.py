@@ -131,9 +131,10 @@ def _list_page(request, found: WishList):
     wishes = found.wishes.filter(got_at=None).select_related("type").prefetch_related("links")
     page = Paginator(wishes, PER_PAGE).get_page(request.GET.get("page"))
     page.object_list = list(page.object_list)
-    amazon = siteconfig.get("amazon_site")
+    amazon_site = siteconfig.get("amazon_site")
     for wish in page.object_list:
-        wish.list, wish.shops = found, stores.shops_for(wish, amazon)
+        wish.list = found
+        wish.amazon_page, wish.shops = stores.of_wish(wish, amazon_site)
     _marks(request, found, page.object_list)
     context = {
         "list": found, "mine": mine, "page": page, "total": page.paginator.count,

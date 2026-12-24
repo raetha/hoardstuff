@@ -76,6 +76,19 @@ Choose **Change several** at the top of a collection, a list or a [search](findi
 
 Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
 
+## Its page at Amazon
+
+A thing's page links to its product page at Amazon, under **Details**. HoardStuff knows which one that is:
+
+- **for printed books**, from an ISBN that starts with 978. Amazon uses the same number.
+- **for other things**, when the source has Amazon's number: MusicBrainz for many albums, Open Library for some books, UPCitemdb for many films and games whose barcode you scan, and your Kindle list.
+
+Otherwise the link searches at Amazon. When the number came from a source, you get both, because a product can have another number in your country, or not be sold there.
+
+To choose the page yourself, open the product at Amazon, copy the whole address, and paste it under **Edit → Amazon page**. Short links such as `amzn.to` don't work there. That page is then used as it is, also when it's in another country.
+
+HoardStuff never asks Amazon anything, so it can't check that the page exists. The links earn nobody a commission. Whoever runs the server chooses the country, or leaves Amazon out, in [Server settings](settings.md). Public pages of a collection don't have the link.
+
 ## Add pictures
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
