@@ -316,6 +316,9 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - They do hold names and messages that someone typed, unlike the email that confirms an address. They only go to confirmed addresses of people with an account here, and one person can cause five to another, and a hundred in all, in a quarter of an hour.
 - A request goes to everyone who may answer it (`loans.who_answers`), and so does the word that a loan is late. A manager who only may note loans gets neither.
 - Each loan keeps the day it was due when a reminder went out (`soon_for`, `late_for`), so a new day brings new reminders and nothing has to be reset. It is noted before the sending: a mail server that is down costs one reminder, and doesn't bring the same one every hour.
+- A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
+- Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
+- Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up
