@@ -12,6 +12,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Adding things](adding.md): scan, search or type
 - [On your phone](phone.md): scan in a shop, install it, and look things up without a connection
 - [Places](places.md): keep track of where things are
+- [Tags on your things](tags.md): QR labels, stickers and NFC tags, and scanning things into a box
 - [Lending](lending.md): see who has your things, and ask to borrow theirs
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, CLZ Comics, ebooks or a spreadsheet
 - [Linking accounts](linking.md): keep your books, films, comics and records in step with Hardcover, Trakt, Simkl, Metron and Discogs

@@ -1,0 +1,8 @@
+<li>
+  {% include "_cover.html" with small=1 %}
+  <div><h3><a href="{% url 'item' item.pk %}">{{ item.called }}</a></h3>
+    <p>{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
+    <p class="soft">{% if item.kind_value %}{{ item.kind_value }}. {% endif %}{% include "_place_of.html" %}{% if item.where %}, {{ item.where.path }}{% endif %}{% if item.copies > 1 %}. {% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}{% endif %}</p>
+    {% if item.inside %}<p class="soft">{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</p>{% elif item.box_id %}<p class="soft">{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</p>{% endif %}
+    {% if item.lent %}<p class="lent">{{ item.lent.says }}</p>{% endif %}</div>
+</li>

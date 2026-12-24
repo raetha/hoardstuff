@@ -23,7 +23,7 @@ from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import amazon, collecting, covers, details, looks, places, private, removing, spines
+from hoardstuff.inventory import amazon, collecting, covers, details, looks, places, private, removing, spines, tags
 from hoardstuff.inventory.forms import FieldRows
 from hoardstuff.inventory.models import (
     ADDS,
@@ -35,6 +35,7 @@ from hoardstuff.inventory.models import (
     Membership,
     PersonalType,
     Picture,
+    Tag,
     _without_article,
 )
 from hoardstuff.lending.models import Loan
@@ -395,6 +396,7 @@ class Restorer:
             if private.knows(item, self.person):
                 self._loans(item, part)
                 self._files(item, part)
+                self._tags(item, part)
         if new and (changed := part.moment("changed_at")):
             Item.everything.filter(pk=item.pk).update(changed_at=changed)
 
@@ -681,6 +683,21 @@ class Restorer:
             if added:
                 Attachment.objects.filter(pk=kept.pk).update(added_at=added)
 
+    def _tags(self, holder, part: Part) -> None:
+        """The codes on a thing or place, unless something of theirs has one by now."""
+        there = set(holder.tags.values_list("code", flat=True))
+        for one in part.parts("tags")[: tags.MOST]:
+            code, added = one.text("code", Tag.LONGEST), one.moment("added_at")
+            if not code or code in there:
+                continue
+            try:
+                kept = tags.put_on(self.person, holder, code)
+            except tags.BadTag as exc:
+                self.outcome["refused"].append(f"{tags.called(holder)}: {exc}")
+                continue
+            if added:
+                holder.tags.filter(code=kept).update(added_at=added)
+
     # ---- places
 
     def _where(self, part: Part):
@@ -705,6 +722,8 @@ class Restorer:
             if found and note and not found.note and found != around:
                 found.note = note
                 found.save(update_fields=["note"])
+            if found and found != around:
+                self._tags(found, told)
             self.placed[family, path] = found
         return self.placed[family, path]
 

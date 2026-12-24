@@ -1,12 +1,13 @@
 """The places someone keeps things in. What they can't see answers 404, like a collection."""
 
+from urllib.parse import urlencode
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.utils import timezone
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
@@ -14,16 +15,17 @@ from django.views.decorators.http import require_POST
 from hoardstuff.asked import page_of
 from hoardstuff.lending import loans
 
+from . import tags
 from .access import shelve, shelves_of
 from .forms import PlaceForm
 from .models import Item, Place
-from .places import Places, take_away
+from .places import Places, put, take_away
 from .searching import matching
 
 SHOWN = 100
 
 
-def _open(user, pk) -> tuple[Places, Place]:
+def open_place(user, pk) -> tuple[Places, Place]:
     places = Places(user)
     if found := places.get(pk):
         return places, found
@@ -53,7 +55,7 @@ def everywhere(request):
 
 
 def place(request, pk):
-    places, here = _open(request.user, pk)
+    places, here = open_place(request.user, pk)
     shelves = shelves_of(request.user)
     seen = Item.objects.filter(collection__in=shelves)
     places.count(seen)
@@ -63,18 +65,21 @@ def place(request, pk):
     places.tell(*page)
     loans.tell(request.user, *page)
     context = {"place": here, "around": here.trail[:-1], "inside": places.inside(here), "page": page}
+    context["tags"] = list(here.tags.all())
     return render(request, "place.html", context)
 
 
 def at(request, code):
-    """Where a label leads. A code nobody has and a place this person can't see get the same answer."""
-    if found := Places(request.user).labelled(code):
-        return redirect("place", found.pk)
-    raise Http404
+    """Where a label leads: to its place or thing. A code nobody has and one on something that this person can't see
+    get the same answer."""
+    code = code.upper()
+    if page := tags.page_of(request.user, code):
+        return redirect(page)
+    return redirect(f"{reverse('scan')}?{urlencode({'q': reverse('at', args=[code])})}")
 
 
 def place_edit(request, pk):
-    places, here = _open(request.user, pk)
+    places, here = open_place(request.user, pk)
     name = here.name
     form = PlaceForm(request.POST or None, instance=here, seen=places)
     if form.is_valid():
@@ -89,7 +94,7 @@ def place_edit(request, pk):
 
 @require_POST
 def place_delete(request, pk):
-    places, here = _open(request.user, pk)
+    places, here = open_place(request.user, pk)
     if not places.can_delete(here):
         raise PermissionDenied
     with transaction.atomic():
@@ -100,7 +105,7 @@ def place_delete(request, pk):
 
 def place_fill(request, pk):
     """Puts several things in a place at once: the ticked ones, or all that the search found."""
-    places, here = _open(request.user, pk)
+    places, here = open_place(request.user, pk)
     shelves = shelves_of(request.user)
     query, only = request.GET.get("q", "").strip(), request.GET.get("in", "")
     only = shelves.get(int(only)) if only.isdecimal() else None
@@ -113,9 +118,8 @@ def place_fill(request, pk):
     found = [item for item in shelve(items, shelves) if places.can_put(item)]
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
-        chosen = [item.pk for item in found if "all" in request.POST or str(item.pk) in ticked]
-        moved = Item.objects.filter(Q(pk__in=chosen) | Q(box__in=chosen))
-        moved.update(place=here, changed_at=timezone.now())
+        chosen = [item for item in found if "all" in request.POST or str(item.pk) in ticked]
+        put(chosen, here)
         if chosen:
             messages.success(
                 request,

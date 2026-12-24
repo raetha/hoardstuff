@@ -12,6 +12,7 @@ You can also make places as you go. When you edit a thing, type something like `
 
 - **One thing:** choose **Where it is** under **Edit**.
 - **Many things:** open a place and choose **Put things here**. Pick a collection or search, then tick what goes there or put all of it there at once.
+- **By scanning them:** open a place, choose **Scan things in**, and scan [one thing after another](tags.md#scan-things-into-a-box).
 - **What you are adding:** choose a place at **These go in** once, and everything you add next goes there.
 
 ## Find things again
@@ -19,6 +20,8 @@ You can also make places as you go. When you edit a thing, type something like `
 A place's page shows everything in it and inside it. The search box at the top finds places too: “hobbit study” finds The Hobbit if it's in the study. In a collection, **Where** shows only one place, or what has none yet.
 
 ## Labels for boxes and shelves
+
+**First [settle on your server's address](tags.md#settle-on-an-address-first).** Things can have [labels of their own](tags.md) too.
 
 A label has a QR code that opens the place, so you see what is in a box without opening it. Choose **Print labels** on the **Places** page, or **Print a label** on a place's own page.
 
@@ -28,7 +31,7 @@ A label has a QR code that opens the place, so you see what is in a box without 
 
 If some stickers of a sheet are gone, say how many, and printing starts after them. A box in a pile can use a label on each side: set **Of each** to 4.
 
-Scan a label with your phone's camera, or with the [scan button](phone.md#do-we-have-this) in HoardStuff. **Put things here** on the page that opens fills the box.
+Scan a label with your phone's camera, or with the [scan button](phone.md#do-we-have-this) in HoardStuff. **Scan things in** on the page that opens fills the box.
 
 - **Who can open it:** only people who see the place, after signing in. Anyone else gets the same answer as for a label that doesn't exist. The label itself shows the name, and what the place is inside if you ask for that. The address or note is never on it.
 - **It keeps working** when you rename the place or move it. Delete the place, and its label opens nothing.

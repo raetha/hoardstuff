@@ -44,6 +44,8 @@ class Column:
                 return " > ".join(found) if found else None
             case "loans":
                 return ", ".join(loan["to"] for loan in found or [] if "returned_on" not in loan) or None
+            case "tags":
+                return ", ".join(tag["code"] for tag in found or []) or None
             case "pictures":
                 return ", ".join(picture["file"] for picture in found or [] if "file" in picture) or None
             case "date":
@@ -117,6 +119,8 @@ def columns_of(shelf: dict, *, pictures: bool, papers: bool) -> list[Column]:
         found += GONE
     if any("loans" in thing for thing in shelf["items"]):
         found.append(Column("Lent to", "loans", ("loans",)))  # not shown
+    if any("tags" in thing for thing in shelf["items"]):
+        found.append(Column("Tags", "tags", ("tags",)))  # not shown
     found += REST
     if pictures:
         found.append(Column("Pictures", "pictures", ("pictures",)))
