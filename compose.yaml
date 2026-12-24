@@ -1,5 +1,5 @@
-# Builds and runs HoardStuff from this source: docker compose up -d --build
-# To run a published image, see examples/ instead.
+# For working on HoardStuff: builds the image from this source, with docker compose up -d --build
+# To use HoardStuff, take examples/docker-compose.yml.example, which runs the published image.
 services:
   hoardstuff:
     build:
@@ -20,6 +20,7 @@ services:
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+      HOARDSTUFF_WORKERS: "${HOARDSTUFF_WORKERS:-}"
     restart: unless-stopped
     # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
     # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
