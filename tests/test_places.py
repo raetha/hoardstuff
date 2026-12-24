@@ -48,8 +48,9 @@ def test_a_friend_never_learns_where_a_thing_is(client, people, kept, den):
     for page in _pages(kept):
         answer = client.get(page)
         assert answer.status_code == 200, page
+        text = re.sub(r'name="csrfmiddlewaretoken" value="\w+"', "", answer.text)  # random, so it can say "Den"
         for name in ("Willow Lane", "Den", "Top shelf"):
-            assert name not in answer.text, (page, name)
+            assert name not in text, (page, name)
     for name in ("place", "place_edit", "place_fill"):
         assert client.get(reverse(name, args=[den.pk])).status_code == 404
     assert client.post(reverse("place_delete", args=[den.pk])).status_code == 404
