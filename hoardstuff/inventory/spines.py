@@ -55,6 +55,11 @@ def drop(item) -> None:
     _put(item, "", 0, own=bool(item.spine) and not item.spine_own)
 
 
+def stay_drawn(item) -> None:
+    """For a saved thing that someone chose to have none for."""
+    _put(item, "", 0, own=True)
+
+
 def copy(item, other) -> None:
     """Gives a saved thing the spine of another one, with a file of its own."""
     if not other.spine:

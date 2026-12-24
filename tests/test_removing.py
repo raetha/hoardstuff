@@ -12,6 +12,7 @@ from django.utils import timezone
 from PIL import Image
 
 from hoardstuff.accounts.models import User
+from hoardstuff.importing import bringing_back
 from hoardstuff.importing.saving import bring_in
 from hoardstuff.inventory import covers, places, refresh, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
@@ -343,7 +344,7 @@ def test_syncing_does_not_bring_back_what_was_removed(on_trakt, heat, people, so
 # ---- export
 
 
-def test_export_has_what_was_sold_only_when_asked(client, people, shelf, book, settings, tmp_path):
+def test_export_has_what_was_sold_only_when_asked(client, people, shelf, book, settings, tmp_path, monkeypatch):
     shelf.memberships.create(user=people["sam"], role="viewer")
     Item.objects.create(
         collection=shelf, title="Emma", gone="sold", gone_on=date(2026, 5, 3), gone_to="A neighbour", gone_for=4
@@ -368,8 +369,8 @@ def test_export_has_what_was_sold_only_when_asked(client, people, shelf, book, s
     # And back in.
     other = Collection.objects.create(owner=people["robin"], name="New", type=shelf.type)
     sent = client.post(reverse("import", args=[other.pk]), {"files": SimpleUploadedFile("a.json", content)})
-    assert "Not there any more" in client.get(sent.url).text
-    client.post(sent.url, {"save": "1"})
+    monkeypatch.setattr(bringing_back, "begin", lambda waiting: bringing_back.run(waiting.pk))
+    client.post(sent.url, {"save": "1", "into-0": other.pk})
     emma = Item.everything.get(collection=other, title="Emma")
     assert (emma.gone, emma.gone_on, emma.gone_to, emma.gone_for) == ("sold", date(2026, 5, 3), "A neighbour", 4)
     assert [item.title for item in other.items.all()] == ["The Hobbit"]

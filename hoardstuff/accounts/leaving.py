@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
-from hoardstuff.importing.models import Upload
+from hoardstuff.importing.models import Restoring, Upload
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, Place
 from hoardstuff.inventory.parting import bring_fields
@@ -173,7 +173,7 @@ class LeaveForm(forms.Form):
 
     @transaction.atomic
     def leave(self) -> None:
-        folders = [upload.folder for upload in Upload.objects.filter(user=self.person)]
+        folders = [one.folder for model in (Upload, Restoring) for one in model.objects.filter(user=self.person)]
         transaction.on_commit(lambda: [shutil.rmtree(folder, ignore_errors=True) for folder in folders])
         for stake in self.stakes:
             _settle(stake, self.heir(stake))

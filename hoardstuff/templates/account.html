@@ -14,7 +14,7 @@
     <button class="btn">{% if user.has_usable_password %}{% translate "Change password" %}{% else %}{% translate "Choose this password" %}{% endif %}</button></fieldset></form>
   <p style="margin-top:36px">{% url 'keys' as keys_url %}{% blocktranslate trimmed %}<a href="{{ keys_url }}">Your lookup keys</a>, for places that know about films, games and books.{% endblocktranslate %}</p>
   <p>{% url 'linked' as linked_url %}{% blocktranslate trimmed %}<a href="{{ linked_url }}">Linked accounts</a>, to keep your collections in step with other services.{% endblocktranslate %}</p>
-  <p>{% url 'export' as export_url %}{% blocktranslate trimmed %}<a href="{{ export_url }}">Export your collections</a> to a file, to keep or to use elsewhere.{% endblocktranslate %}</p>
+  <p>{% url 'export' as export_url %}{% blocktranslate trimmed %}<a href="{{ export_url }}">Export your collections</a> to a file, to keep or to use elsewhere.{% endblocktranslate %} {% url 'bring_back' as bring_back_url %}{% blocktranslate trimmed %}You can also <a href="{{ bring_back_url }}">bring an export back</a>.{% endblocktranslate %}</p>
   <p>{% url 'offline' as offline_url %}{% blocktranslate trimmed %}<a href="{{ offline_url }}">On your phone</a>: put HoardStuff on the home screen, and keep a copy for when there is no connection.{% endblocktranslate %}</p>
   {% if user.is_staff %}<p>{% url 'settings' as settings_url %}{% blocktranslate trimmed %}<a href="{{ settings_url }}">Server settings</a>, for everyone here: sign-up, signing in, lookup keys, colours, logo, email and HTTPS.{% endblocktranslate %}</p>{% endif %}
   <section class="ways" id="two-step"><h2>{% translate "Two-step sign-in" %}</h2>

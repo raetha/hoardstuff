@@ -14,6 +14,7 @@
   <h2>{% translate "Put up your first shelf" %}</h2>
   <p>{% translate "A collection holds one kind of thing. You decide who else can see it." %}</p>
   <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name|said }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">{% translate "Something else" %}</a></div>
+  <p style="margin-top:28px">{% url 'bring_back' as bring_back_url %}{% blocktranslate trimmed %}Did you use HoardStuff before? <a href="{{ bring_back_url }}">Bring an export back</a>, with everything in it.{% endblocktranslate %}</p>
   {% endif %}
 </div>
 {% endblock %}

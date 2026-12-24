@@ -6,6 +6,7 @@ from django.utils import timezone, translation
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from hoardstuff import languages
 from hoardstuff.inventory import private
@@ -35,6 +36,24 @@ def export(request, pk=None, mine=False):
         "partly": any(shelf.role not in CHANGES_ALL for shelf in shelves),
     }  # fmt: skip
     return render(request, "export.html", context)
+
+
+@require_POST  # it takes a while to make, so nothing should ask for it by following links
+def export_everything(request):
+    """All that someone can see, in the one form that can be brought back."""
+    name = f"hoardstuff-everything-{timezone.localdate():%Y-%m-%d}"
+    with translation.override(languages.OURS):
+        shelves = list(_collections(request.user))
+        made = Export(request.user, shelves, pictures=True, papers=True, let_go=True, whole=True)
+        written = FORMATS["json"].write(made, name)
+    response = StreamingHttpResponse(zipped(written, made.files), content_type="application/zip")
+    return _sent(response, f"{name}.zip")
+
+
+def _sent(response, file: str):
+    response["Content-Disposition"] = content_disposition_header(True, file)
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 def export_file(request):
@@ -69,6 +88,4 @@ def export_file(request):
     else:
         [(file, content)] = written
         response = HttpResponse(content, content_type=form.mime)
-    response["Content-Disposition"] = content_disposition_header(True, file)
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return _sent(response, file)
