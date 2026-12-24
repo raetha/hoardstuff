@@ -1,5 +1,8 @@
 """The files here are made up. Their headings follow what each tracker exports, cut down to a few rows."""
 
+import io
+import json
+import zipfile
 from datetime import date
 from decimal import Decimal
 
@@ -51,6 +54,22 @@ def test_goodreads_series(title, expected):
     from hoardstuff.plugins.included.goodreads import split_series
 
     assert split_series(title) == expected
+
+
+def test_goodreads_personal_data():
+    """The other file Goodreads gives people, which says too little about each book."""
+    shelvings = json.dumps(
+        [{"explanation": ["Your shelving of books."]}, {"read_status": "read", "book": "Dune (Dune, #1)"}], indent=2
+    ).encode()
+    inner, whole = io.BytesIO(), io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as packed:
+        packed.writestr("shelvings.json", shelvings)
+    with zipfile.ZipFile(whole, "w") as packed:
+        packed.writestr("README", "About your data")
+        packed.writestr("shelvings.zip", inner.getvalue())
+    for content in (shelvings, inner.getvalue(), whole.getvalue()):
+        with pytest.raises(BadFile, match="Export Library"):
+            read(content, "books")
 
 
 def test_storygraph():
