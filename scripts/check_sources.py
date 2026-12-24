@@ -49,7 +49,7 @@ QUESTIONS = [
     (OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
     (MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
     (MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
-    (lambda number: [Discogs.by_id(number)], ["249504"], "never gonna", ["format", "label", "tracks", "maker"], False),
+    (Discogs.by_id, ["249504"], "never gonna", ["format", "label", "tracks", "maker"], False),
     (Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
     (Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
     (OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
@@ -97,6 +97,8 @@ def problem(ask, words, title, details, cover) -> str:
         found = ask(*words)
     except SourceError as error:
         return str(error)
+    if isinstance(found, Candidate):  # asked for by its number
+        found = [found]
     if not found:
         return "nothing found"
     first = found[0]
