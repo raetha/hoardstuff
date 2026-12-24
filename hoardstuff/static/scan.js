@@ -1,4 +1,4 @@
-// Reads barcodes with a phone's camera. The picture stays on the phone.
+// Reads barcodes, QR codes and NFC tags with a phone. The picture stays on the phone.
 {
   const $ = (selector, root = document) => root.querySelector(selector);
   const finder = $("#finder");
@@ -9,18 +9,21 @@
   const light = $("[data-light]", panel);
   const note = $("#camera-note");
   const photo = $("#photo");
-  const input = $("input[name=q]", finder);
+  const input = $("#scan", finder);
 
   const LOOK_EVERY = 120;
   const FORGET_AFTER = 3000; // how long a barcode has to be out of sight before it counts again
   // A comic has a small barcode beside the big one that says which issue it is.
   const small = "small" in panel.dataset;
   const WAIT_FOR_SMALL = 2000;
-  // The label of a place is a QR code. Others, such as a publisher's, are passed over for the barcode beside them.
+  // Labels and stickers can be QR codes, and asset tags have barcodes that no product has. A box can have those too,
+  // from its maker, so they only count while there is no product's barcode or label of ours beside them.
+  const oneByOne = "stream" in finder.dataset; // each answer loads below, and the camera stays open
   const labels = "labels" in panel.dataset;
+  const WAIT_FOR_BETTER = 700;
   const LABEL = /\/at\/[2-9A-Z]{8}\/?$/i;
   const OPTIONS = {
-    formats: ["EAN13", "EAN8", "UPCA", "UPCE", ...(labels ? ["QRCode"] : [])], maxNumberOfSymbols: labels ? 6 : 1, eanAddOnSymbol: small ? "Read" : "Ignore",
+    formats: ["EAN13", "EAN8", "UPCA", "UPCE", ...(labels ? ["QRCode", "MicroQRCode", "DataMatrix", "Code128", "Code39", "Codabar"] : [])], maxNumberOfSymbols: labels ? 6 : 1, eanAddOnSymbol: small ? "Read" : "Ignore",
   };
 
   // Browsers only hand a page the live camera over https or at localhost. Elsewhere the phone's own
@@ -64,11 +67,18 @@
     canvas.height = Math.round(height * scale);
     context.drawImage(source, left, top, width, height, 0, 0, canvas.width, canvas.height);
     const found = await (await reader()).readBarcodes(context.getImageData(0, 0, canvas.width, canvas.height), OPTIONS);
-    return found.find((one) => one.isValid && (!/QR/.test(one.format) || LABEL.test(one.text)))?.text;
+    const whole = found.filter((one) => one.isValid && one.text.trim());
+    const sure = whole.find((one) => /EAN|UPC/.test(one.format) || LABEL.test(one.text));
+    return { code: (sure ?? whole[0])?.text, sure: Boolean(sure) };
   };
+
+  // Tells the page that this can't be a title that someone typed.
+  const byCamera = Object.assign(document.createElement("input"), { type: "hidden", name: "scanned", value: "1" });
+  if (!("plain" in finder.dataset)) byCamera.disabled = true;
 
   const lookUp = (code) => {
     finder.dataset.scanned = "";
+    if (!byCamera.isConnected) finder.append(byCamera);
     input.value = code;
     finder.requestSubmit();
   };
@@ -85,6 +95,7 @@
   const watch = async (mine) => {
     let candidate = "";
     let bare = 0; // since when only the big barcode is seen
+    let odd = 0; // since when only a code is seen that may not be the one meant
     while (mine === session) {
       await new Promise((done) => setTimeout(done, LOOK_EVERY));
       if (mine !== session) return;
@@ -93,9 +104,11 @@
       const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
       const zoom = Math.max(clientWidth / videoWidth, clientHeight / videoHeight);
       const [width, height] = [clientWidth / zoom, clientHeight / zoom];
-      const code = await read(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 1280);
+      const { code, sure } = await read(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 1280);
       if (mine !== session) return;
       const now = Date.now();
+      odd = code && !sure && code !== last.code ? odd || now : 0;
+      if (odd && now - odd < WAIT_FOR_BETTER) continue;
       const alone = small && code && code !== last.code && /^(?!97[89])\d{12,13}$/.test(code);
       bare = alone ? bare || now : 0;
       if (alone && now - bare < WAIT_FOR_SMALL) {
@@ -109,7 +122,7 @@
         last = { code, seen: now };
         waiting = true;
         navigator.vibrate?.(60);
-        tell(line, gettext("Got it. Looking it up…"));
+        tell(line, oneByOne ? gettext("Got it…") : gettext("Got it. Looking it up…"));
         lookUp(code);
       }
       candidate = code ?? "";
@@ -166,7 +179,7 @@
       const { width, height } = picture;
       let code;
       // Small first, which is quick and evens out grain, then in more detail.
-      for (const most of [1280, 2600]) code ||= await read(picture, 0, 0, width, height, most);
+      for (const most of [1280, 2600]) code ||= (await read(picture, 0, 0, width, height, most)).code;
       tell(note, code ? "" : gettext("No barcode found in that photo. Fill the picture with the barcode and try again."));
       if (code) lookUp(code);
     } catch {
@@ -184,7 +197,10 @@
   });
 
   // Typing, or a USB scanner, which types.
-  input.addEventListener("input", () => delete finder.dataset.scanned);
+  input.addEventListener("input", () => {
+    delete finder.dataset.scanned;
+    byCamera.remove();
+  });
   finder.addEventListener("added", (event) => {
     if (!("scanned" in finder.dataset)) return;
     if (stream) {
@@ -207,8 +223,114 @@
     close();
     $("#results").scrollIntoView({ block: "start" });
   });
+
+  // Scanning one thing after another into a place: the answers load below, and the camera stays open.
+  const results = $("#results");
+  let sending = false;
+  const send = async (form, button) => {
+    if (sending) return;
+    sending = true;
+    const body = new FormData(form, button);
+    waiting = true;
+    let kind = "problem";
+    let says = "";
+    try {
+      const answer = await fetch(location.href, { method: "POST", body, headers: { "X-Fragment": "1" }, cache: "no-store" });
+      if (!answer.ok || answer.redirected) throw new Error(answer.status);
+      results.innerHTML = await answer.text();
+      const told = $("[data-kind]", results);
+      if (told) [kind, says] = [told.dataset.kind, $("p", told).textContent];
+    } catch {
+      says = gettext("That didn't work. Check your connection and try again.");
+      const problem = Object.assign(document.createElement("p"), { className: "errorlist", textContent: says });
+      results.prepend(problem);
+    }
+    sending = false;
+    if (kind !== "done") navigator.vibrate?.([60, 80, 60]);
+    tell(line, kind === "ask" ? gettext("Choose below, then go on.") : says);
+    if (kind === "ask") results.scrollIntoView({ block: "start" });
+    else goOn();
+  };
+  const goOn = () => {
+    waiting = false;
+    if (stream) panel.scrollIntoView({ block: "nearest" });
+    else if ("scanned" in finder.dataset) opener.scrollIntoView({ block: "center" });
+    else input.focus({ preventScroll: true });
+    input.value = "";
+  };
+  if (oneByOne) {
+    finder.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (input.value.trim()) send(finder);
+    });
+    results.addEventListener("submit", (event) => {
+      event.preventDefault();
+      send(event.target, event.submitter);
+    });
+    results.addEventListener("click", (event) => {
+      if (!event.target.closest("[data-skip]")) return;
+      event.preventDefault();
+      $("[data-kind]", results)?.remove();
+      tell(line, gettext("Hold a barcode in the frame."));
+      goOn();
+    });
+  }
+
   document.addEventListener("visibilitychange", () => document.hidden && stream && close());
   addEventListener("pagehide", () => stream && close());
+
+  // NFC tags. Only Chrome on Android lets a page read and write them; an iPhone opens the address on one by itself.
+  const problemWith = (error) =>
+    ({ NotAllowedError: gettext("This site isn't allowed to use NFC. You can change that in your browser's settings for this site."), NotSupportedError: gettext("This device has no NFC."), NotReadableError: gettext("NFC is turned off. Turn it on in your phone's settings and try again.") })[error.name] ??
+    gettext("That didn't work. Hold the phone still on the tag and try again.");
+  // An address or a text on the tag, or else the number it was made with.
+  const onTag = ({ message, serialNumber }) => {
+    for (const { recordType, encoding, data } of message.records) {
+      if (/^(url|absolute-url|text)$/.test(recordType) && data?.byteLength) {
+        const text = new TextDecoder(recordType === "text" ? encoding || "utf-8" : "utf-8").decode(data).trim();
+        if (text) return text;
+      }
+    }
+    return serialNumber;
+  };
+  const nfc = $("#open-nfc");
+  if (nfc && window.NDEFReader) {
+    nfc.hidden = false;
+    nfc.addEventListener("click", async () => {
+      try {
+        const reader = new NDEFReader();
+        reader.addEventListener("reading", (event) => {
+          const code = onTag(event);
+          if (!code) return tell(note, gettext("That tag is empty and has no number. Use another one."));
+          if (waiting) return;
+          navigator.vibrate?.(60);
+          lookUp(code);
+        });
+        reader.addEventListener("readingerror", () => tell(note, problemWith({})));
+        await reader.scan();
+        nfc.disabled = true;
+        tell(note, gettext("Hold the phone near a tag."));
+      } catch (error) {
+        tell(note, problemWith(error));
+      }
+    });
+  }
+  const writer = $("#write-nfc");
+  if (writer && window.NDEFReader) {
+    const said = $("#nfc-note");
+    writer.hidden = false;
+    writer.addEventListener("click", async () => {
+      writer.disabled = true;
+      tell(said, gettext("Hold the phone near an empty tag. What is on it is replaced."));
+      try {
+        await new NDEFReader().write({ records: [{ recordType: "url", data: writer.dataset.address }] });
+        tell(said, gettext("The tag is written. Stick it on."));
+      } catch (error) {
+        tell(said, problemWith(error));
+      }
+      writer.disabled = false;
+    });
+  }
 
   const show = () => {
     opener.hidden = false;

@@ -13,7 +13,7 @@
     {% if box %}<p>{% blocktranslate trimmed with href=box.href %}In the box set <a href="{{ href }}">{{ box }}</a>{% endblocktranslate %}</p>{% endif %}
     <p class="by">{% if makers %}{% for m in makers %}<a href="{{ m.href }}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.maker }}{% endif %}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
     {% if waiting %}<div class="waits"{% if not waiting.tries %} data-waits="{% url 'item_waiting' item.pk %}"{% endif %} role="status">{% include "_still_coming.html" %}</div>{% endif %}
-    {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">{% translate "Edit" %}</a><a class="btn" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a></div>{% endif %}
+    {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">{% translate "Edit" %}</a><a class="btn" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a><a class="btn" href="{% url 'item_tags' item.pk %}">{% translate "Tags" %}</a></div>{% endif %}
     {% if not shelf.public %}{% include "_lists.html" %}{% endif %}
     {% if item.listed_by %}<p>{% blocktranslate trimmed with person=item.listed_by %}Added to the list by {{ person }}.{% endblocktranslate %}</p>{% endif %}
     {% if item.can_take_out %}<form method="post" action="{% url 'list_out' item.door.pk item.pk %}" data-once>{% csrf_token %}<button class="btn">{% translate "Take it out of the list" %}</button></form>{% endif %}
@@ -30,6 +30,7 @@
     <dl>
       {% if several %}<dt>{% translate "Whose it is" %}</dt><dd>{{ item.belongs_to|default:_("Everyone's") }}</dd>{% endif %}
       {% if item.where %}<dt>{% if item.lent and not item.lent.free %}{% translate "Goes back to" %}{% else %}{% translate "Where it is" %}{% endif %}</dt><dd>{% include "_where.html" with trail=item.where.trail %}</dd>{% endif %}
+      {% if tags %}<dt>{% translate "Tags" %}</dt><dd class="codes">{{ tags|join:", " }}</dd>{% endif %}
       {% if item.condition %}<dt>{% translate "Condition" %}</dt><dd>{{ item.get_condition_display }}</dd>{% endif %}
       {% if item.signed %}<dt>{% translate "Signed" %}</dt><dd>{% if item.signed_by %}{% blocktranslate trimmed with signed_by=item.signed_by %}By {{ signed_by }}{% endblocktranslate %}{% else %}{% translate "Yes" %}{% endif %}</dd>{% endif %}
       {% if item.acquired_on %}<dt>{% translate "Got it on" %}</dt><dd>{{ item.acquired_on|date:_("j F Y") }}</dd>{% endif %}

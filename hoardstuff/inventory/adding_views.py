@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked, lookup, popups
 from hoardstuff.importing import filling
 
-from . import boxes, copies, covers, details, identifiers, looking_up, looks
+from . import boxes, copies, covers, details, identifiers, looking_up, looks, tags
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
 from .models import ADDS, Item
@@ -61,6 +61,8 @@ def _find_again(pk: int, box: Item | None):
 @looking_up.may_scan
 def item_find(request, pk):
     shelf = open_collection(request.user, pk, *ADDS)
+    if "tag" in request.GET:
+        tags.wait(request, request.GET["tag"])
     if shelf.type.by_hand:
         return redirect("item_new", pk)
     box = _box(request, shelf)
@@ -79,7 +81,7 @@ def item_find(request, pk):
     context = {
         "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
         "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
-        "narrowed": any(getattr(words, name) for name in asks), "box": box,
+        "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
     }  # fmt: skip
     if result:
         context["kept"], context["elsewhere"] = asked.kept(request, "page"), asked.kept(request, "page", "from")
@@ -98,7 +100,7 @@ def item_find(request, pk):
         return render(request, "_results.html", context)
     # Choosing whose they are or where they go keeps the results.
     typed = {"q": words.text} | request.GET.dict()
-    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where")]
+    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where", "tag")]
     if popups.asked(request):
         return render(request, "item_find_popup.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -119,6 +121,7 @@ def item_quick_add(request, pk):
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
     item.save()
+    tags.take_waiting(request, item)
     filling.complete_soon(item, found, by=request.user)
     messages.success(request, _("%(called)s added.") % {"called": item.called})
     return popups.says(_find_again(pk, box), "_added.html", {"item": item})
@@ -146,6 +149,8 @@ def _start_like(item, other) -> None:
 def item_new(request, pk):
     """The full form: empty, or filled in from a result to check before saving."""
     shelf = open_collection(request.user, pk, *ADDS)
+    if "tag" in request.GET:
+        tags.wait(request, request.GET["tag"])
     places, box = Places(request.user), _box(request, shelf)
     item = _begin(request, shelf, box, places)
     found, picked = None, ""
@@ -171,6 +176,7 @@ def item_new(request, pk):
     if saving and form.is_valid():
         form.put()
         details.save(item, before, by=request.user)
+        tags.take_waiting(request, item)
         if copied and not box:
             boxes.copy_contents(item, copied, by=request.user)
         if found:
@@ -187,5 +193,6 @@ def item_new(request, pk):
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
         return popups.says(after, "_added.html", {"item": item})
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
+    context["tag"] = tags.waiting(request)
     context["copied"] = copied
     return render(request, "item_form.html", context)

@@ -39,6 +39,7 @@ WORKED_OUT = {
     "search_text",
     "private_text",
     "work_key",
+    "key",
     "cover_color",
 }
 NOT_BACK = {
@@ -65,7 +66,8 @@ NOT_BACK = {
     "lists.ThingList": {"public_token": "as with a collection"},
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
-    "wishes.Wish": {}, "inventory.Membership": {}, "inventory.Place": {}, "inventory.ItemChange": {},
+    "wishes.Wish": {}, "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
+    "inventory.ItemChange": {},
     "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"}, "files.Attachment": {},
     "lists.ListEntry": {
         "added_by": "someone else's word that it may be shown, which only they can give",
@@ -175,6 +177,9 @@ def hoard(people, picture, shelf):
         data={"format": "Hardcover", "pages": 310, "subjects": ["Dragons"], "my-mood": "Glad", "my-pages": ["9", "88"]},
     )  # fmt: skip
     book.save()
+    book.tags.create(code="K2M4P6R8")
+    book.tags.create(code="0001")
+    Place.objects.get(name="Study").tags.create(code="https://qr.example/aB1")
     first = covers.add(book, covers.read(picture()), by=robin, source_url="https://a.example/1.jpg", caption="Front")
     second = covers.add(book, covers.read(picture((1, 2, 200), (300, 500))), by=robin, caption="Signature")
     covers.show(book, first)
@@ -263,7 +268,7 @@ def hoard(people, picture, shelf):
     # Each from a moment of its own, long ago.
     for number, model in enumerate(
         (Item, ThingList, WishList, Wish, *map(apps.get_model, (
-            "inventory.Picture", "inventory.ItemChange", "files.Attachment", "lists.ListEntry",
+            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "files.Attachment", "lists.ListEntry",
         )))
     ):  # fmt: skip
         for row in model._base_manager.order_by("pk"):

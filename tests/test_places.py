@@ -282,9 +282,10 @@ def test_a_label_opens_the_place_only_for_who_may_see_it(client, people, den):
     assert client.get(_at(den).lower())["Location"] == reverse("place", args=[den.pk])
 
     client.force_login(people["robin"])
-    answers = [client.get(_at(den)), client.get(reverse("at", args=["22222222"]))]
-    assert [answer.status_code for answer in answers] == [404, 404]
-    assert "Top shelf" not in answers[0].text
+    answers = [client.get(at, follow=True).text for at in (_at(den), reverse("at", args=["22222222"]))]
+    answers = [answer[answer.index("<main") :] for answer in answers]  # without the token to sign out with
+    assert "Top shelf" not in answers[0] and "Nothing you can see has the code" in answers[0]
+    assert answers[0].replace(den.code, "22222222") == answers[1]
 
 
 def test_the_scan_page_reads_labels_of_any_address(client, people, den, book):
@@ -293,7 +294,8 @@ def test_the_scan_page_reads_labels_of_any_address(client, people, den, book):
         answer = client.get(reverse("scan"), {"q": f"{site}{_at(den)}"}, follow=True)
         assert answer.redirect_chain[-1][0] == reverse("place", args=[den.pk])
     client.force_login(people["robin"])
-    assert client.get(reverse("scan"), {"q": f"https://old.example.org{_at(den)}"}, follow=True).status_code == 404
+    page = client.get(reverse("scan"), {"q": f"https://old.example.org{_at(den)}"}, follow=True).text
+    assert "Nothing you can see has the code" in page and "Top shelf" not in page
     assert "data-labels" in client.get(reverse("scan")).text
     assert "data-labels" not in client.get(reverse("item_find", args=[book.collection_id])).text
 
@@ -324,7 +326,8 @@ def test_labels_fill_sheets_after_the_stickers_already_used(client, people, den)
     house = Place.objects.get(name="Willow Lane")
     asked = {"place": house.pk, "inside": 1, "copies": 7, "used": 3, "size": "l7160"}
     sheets = client.get(reverse("labels"), asked).context["sheets"]
-    assert [len(sheet) for sheet in sheets] == [21, 3] and sheets[0][:4] == [None, None, None, house]
+    assert [len(sheet) for sheet in sheets] == [21, 3] and sheets[0][:3] == [None] * 3
+    assert sheets[0][3].code == house.code
     odd = client.get(reverse("labels"), {"place": "x", "copies": "²", "used": "-1", "size": "?"})
     assert odd.status_code == 200 and odd.context["copies"] == 1 and not odd.context["sheets"]
 

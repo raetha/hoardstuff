@@ -478,6 +478,8 @@ class Command(BaseCommand):
         self._lend("Clue", alex, "Priya next door", 90, back=70)
         self._lend("Circe", robin, alex, 16, due=14)
         catan = Item.objects.get(title="Catan")
+        for number, title in enumerate(("Catan", "Ticket to Ride", "Hades"), 1):
+            Item.objects.filter(title=title).first().tags.create(code=f"{number:04}")
         BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
 

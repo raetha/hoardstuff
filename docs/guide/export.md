@@ -57,6 +57,7 @@ Everything in the file comes back, except for what is named at the end: details 
 - **Sharing** isn't turned on by itself. If people or groups with the same names are here, you can tick **Share new collections and lists as they were**. Public links are always new.
 - **Things of other people** keep their owner if that person is in the collection here. Otherwise they are yours until you say otherwise, and you are told how many.
 - **In a collection that isn't yours** you can do what you always can: add your own things if you may add, and get back your ratings and dates if you may only look.
+- **[Tags](tags.md)** come back, unless something else of yours has that code by now.
 - **Printed labels** open the same places again, unless a place with that name was here already: that one keeps its own label.
 - **Without the pictures,** from a JSON file alone, covers that came from a source are looked up again. You can bring in the zip file later to add the rest.
 - **How large it can be:** up to 4 GB, if the server's disk has room. A proxy in front of HoardStuff can have a lower limit: 210 MB in [our examples](internet.md), and 100 MB with Cloudflare. For a larger file, use an address that goes around the proxy, raise its limit for a while, or export a few collections at a time.

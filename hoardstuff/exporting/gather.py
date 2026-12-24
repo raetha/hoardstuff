@@ -110,6 +110,7 @@ class Export:
                 note=place.note,
                 family=_person(place.family),
                 code=place.code,  # what a printed label says
+                tags=[self._tag(tag) for tag in place.tags.all()],
             )  # fmt: skip
             for place in self.places
             if whole or place.pk in used
@@ -183,7 +184,7 @@ class Export:
         if self.mine:
             items = items.filter(private.belonging_to(self.user))
         items = items.select_related("owner", "added_by", "box").prefetch_related(
-            "pictures__added_by", "changes__by", "attachments__file"
+            "pictures__added_by", "changes__by", "attachments__file", "tags"
         )
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
@@ -252,6 +253,8 @@ class Export:
             found["yours"] = yours
         if private.knows(item, self.user) and (loans := [self._loan(loan) for loan in item.loans.all()]):
             found["loans"] = loans
+        if private.knows(item, self.user) and (tagged := [self._tag(tag) for tag in item.tags.all()]):
+            found["tags"] = tagged
         found |= _filled(added_at=item.added_at, added_by=_person(item.added_by), changed_at=item.changed_at)
         can_change = item.can_change(self.user)
         if item.source:
@@ -271,6 +274,10 @@ class Export:
         if can_change and (history := self._history(item)):
             found["history"] = history
         return found
+
+    @staticmethod
+    def _tag(tag) -> dict:
+        return _filled(code=tag.code, added_at=tag.added_at)
 
     @staticmethod
     def _loan(loan) -> dict:

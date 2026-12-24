@@ -18,6 +18,7 @@ from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import labels, report
+from hoardstuff.inventory import moving_views as moving
 from hoardstuff.inventory import parting_views as parting
 from hoardstuff.inventory import picture_views as pictures
 from hoardstuff.inventory import place_views as places
@@ -26,6 +27,7 @@ from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import settings_views as setting
 from hoardstuff.inventory import several_views as several
 from hoardstuff.inventory import shelf_views as shelf
+from hoardstuff.inventory import tag_views as tagging
 from hoardstuff.inventory import type_views as types
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
@@ -43,6 +45,7 @@ urlpatterns = [
     path("", first.home, name="home"),
     path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
+    path("scan/put/", tagging.put, name="tag_put"),
     path("search/", finding.search, name="search"),
     path("search/pick/", finding.pick, name="pick"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
@@ -101,14 +104,18 @@ urlpatterns = [
     path("items/<int:pk>/spine/<int:picture>/", things.spine_cut, name="spine_cut"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
+    path("items/<int:pk>/tags/", tagging.item_tags, name="item_tags"),
     path("items/<int:pk>/files/", files.add, name="file_add"),
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
     path("places/labels/", labels.labels, name="labels"),
+    path("places/labels/things/", tagging.label_things, name="label_things"),
     path("at/<slug:code>", places.at, name="at"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
+    path("places/<int:pk>/scan/", moving.place_scan, name="place_scan"),
+    path("places/<int:pk>/tags/", tagging.place_tags, name="place_tags"),
     path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),
     path("places/<int:pk>/delete/", places.place_delete, name="place_delete"),
     path("types/", types.types, name="types"),

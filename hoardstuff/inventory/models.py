@@ -239,8 +239,8 @@ class Membership(models.Model):
 
 
 def new_code() -> str:
-    """What a place's label says. It isn't the place's number, so that a label never opens another place after a
-    server started over."""
+    """What a label from here says. It isn't the number of a place or thing, so that a label never opens another one
+    after a server started over."""
     return "".join(secrets.choice(Place.LETTERS) for _each in range(Place.CODE))
 
 
@@ -582,6 +582,32 @@ class Item(models.Model):
                 value = wording.said(value) if field["kind"] == "choice" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown
+
+
+class Tag(models.Model):
+    """A code that someone put on one thing or one place: a sticker with a number, a label from here, an NFC tag.
+
+    It isn't unique: two homes can both have bought stickers that start at 1. tags.py says whose counts."""
+
+    LONGEST = 500  # a QR code can hold a whole address
+
+    item = models.ForeignKey(Item, models.CASCADE, null=True, related_name="tags")
+    place = models.ForeignKey(Place, models.CASCADE, null=True, related_name="tags")
+    code = models.CharField(max_length=LONGEST)
+    key = models.CharField(max_length=LONGEST, db_index=True, editable=False)  # what it is looked for by
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return self.code
+
+    def save(self, *args, **kwargs):
+        from . import tags
+
+        self.key = tags.key_of(self.code)
+        super().save(*args, **kwargs)
 
 
 class Series(models.Model):

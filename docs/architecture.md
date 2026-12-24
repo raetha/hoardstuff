@@ -173,9 +173,24 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
-- **Labels** (`inventory/labels.py`) hold `/at/` and the place's `code`. The code is random and not the place's number, so that a label never opens some other place after a server started over. It gives no access: `at` asks `Places` like any page, and a place someone can't see answers 404, as an unknown code does.
+- **Labels** (`inventory/labels.py`) hold `/at/` and the place's `code`. The code is random and not the place's number, so that a label never opens some other place after a server started over. It gives no access: `at` asks `Places` like any page, and a place someone can't see gets the same answer as an unknown code.
+- Things have labels with the same address, and their code is a tag (see "Tags"). A code that this person can't find, for whatever reason, leads to the scan page, which offers to put it on something.
 - The scan page takes only the code from a label and looks for it here, whatever server the label names. So labels survive a new address, and a stranger's QR code can't send anyone elsewhere.
 - Labels are laid out by the stylesheet, with a named `@page` for each paper size. A new layout is a line in `LAYOUTS`, and a new paper size also needs its `@page`.
+
+## Tags
+
+A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode finds every copy, and a tag finds one.
+
+- **Codes aren't unique on a server.** Two homes can both buy stickers that start at 0001. `tags.holders` finds what the person who scans can see, their own things and places first (`private.knows`), and others' only when they have none. Only their own keep a code from being used twice.
+- **A tag names one thing, and identical copies are one item with a count.** So a tag on one of several sets that copy apart (`copies.set_apart`). The other option was a table of copies under each item, which every page that shows a place, price or condition would have to know. Someone can also say that the tag is for all of them, as on a bag.
+- **Any text is a code.** It is kept as it was read, and looked for by `key`, which is the same for large and small letters and for every way of reading a barcode. If two only differ in letters, the exact one counts. A code from here is only the eight letters, whatever address came with them.
+- **A product's barcode is refused as a tag**, since it would hide the other copies.
+- Labels without a name are codes that nobody has yet. They aren't kept: a scan of one is like that of any unknown sticker.
+- Codes are shown and exported for whom `private.knows` says, and never in the offline copy.
+- The scanner takes a barcode of a product or a label from here at once. Any other code counts only after 0.7 seconds without one of those in sight, because boxes have a maker's QR codes too.
+- **Scanning into a place** (`inventory/moving_views.py`) posts each scan and loads only the answer, so the camera stays open. The last 30 moves are in the session, for undoing them. A tag decides by itself, and a barcode that several things have asks which.
+- **NFC** in a page is only there in Chrome on Android. Phones open an address on a tag by themselves, so written tags hold the address of a label.
 
 ## Finding and counting
 

@@ -9,7 +9,7 @@ from hoardstuff.lending.loans import out
 from hoardstuff.lists.keeping import by_item
 from hoardstuff.tracking import progress
 
-from . import facets, identifiers
+from . import facets, identifiers, tags
 from . import things as all_things
 from .models import Item
 from .places import Places
@@ -45,7 +45,7 @@ class Found(facets.Narrowed):
                 items = items.filter(identifier=identifier)
             else:
                 items = matching(items, self.query, places, self.shelves.values())
-            fitting = set(items.values_list("pk", flat=True))
+            fitting = set(items.values_list("pk", flat=True)) | set(tags.things_tagged(self.query))
             things = [thing for thing in things if thing.pk in fitting]
         self.lent = out(user, things)
         named, kinds = asked.getlist("in"), asked.getlist("type")

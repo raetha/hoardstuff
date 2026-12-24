@@ -46,6 +46,7 @@ def item(request, pk):
     can_edit = thing.can_change(request.user)
     places.tell(thing)
     borrowing = lending.of_item(user, thing)
+    tagged = list(thing.tags.all()) if private.knows(thing, user) else []
     private.withhold(user, thing)
     values.tell(user, thing)
     links = linked(thing)
@@ -62,7 +63,7 @@ def item(request, pk):
         "could_be_same": _could_be_same(thing, shelves) if can_edit else [],
         "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
-        "contents": _contents(user, thing), "box": _box_of(thing),
+        "contents": _contents(user, thing), "box": _box_of(thing), "tags": tagged,
         "waiting": Unfilled.objects.filter(item=thing).first() if can_edit else None,
         "several": len(thing.collection.people) > 1, "targets": targets_for(user, thing, shelves.values()),
         **files.shown(user, thing, can_edit=can_edit),

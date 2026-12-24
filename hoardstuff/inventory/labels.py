@@ -1,9 +1,9 @@
-"""Labels to print for places. The QR code on one opens the place's page.
+"""Labels to print for places and things. The QR code on one opens its page.
 
-It holds only an address with the place's code, which tells nothing by itself: who may see the place is asked
-when someone opens it. The name is on the label for whoever stands in front of it, so its note never is."""
+It holds only an address with a code, which tells nothing by itself: who may see the place or thing is asked when
+someone opens it. The name is on the label for whoever stands in front of it, so a place's note never is. A label
+without a name has a code that nothing has yet: tags.py puts it on something once it is scanned."""
 
-import re
 from dataclasses import dataclass
 from ipaddress import ip_address
 from urllib.parse import urlsplit
@@ -17,8 +17,9 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff import https, siteconfig
 
-from .models import Place
-from .places import Places
+from . import tags
+from .models import new_code
+from .places import BETWEEN, Places
 
 MOST = 300  # labels at once
 MOST_COPIES = 10
@@ -63,13 +64,7 @@ LAYOUTS = {
 }
 
 
-def code_in(text: str) -> str:
-    """The code of a place, when this is what a label says. Whatever server it names, it is only looked for here."""
-    found = re.search(rf"/at/([{Place.LETTERS}]{{{Place.CODE}}})/?$", text.strip(), re.IGNORECASE)
-    return found[1].upper() if found else ""
-
-
-def _site(request) -> str:
+def site(request) -> str:
     """The address people open, or without that setting the one this page was opened at."""
     try:
         address = https.web_address(siteconfig.get("url"))
@@ -78,7 +73,7 @@ def _site(request) -> str:
     return address or f"{request.scheme}://{request.get_host()}"
 
 
-def _only_here(site: str) -> bool:
+def only_here(site: str) -> bool:
     """Whether this address leads other devices to themselves."""
     host = urlsplit(site).hostname or ""
     try:
@@ -97,27 +92,57 @@ def _number(text: str, least: int, most: int) -> int:
     return min(max(int(text), least), most) if text.isdecimal() and len(text) < 6 else least
 
 
+def address(site: str, code: str) -> str:
+    return site + reverse("at", args=[code])
+
+
+class Label:
+    """What is on one of them: a place, a thing, or only a code."""
+
+    def __init__(self, name: str, code: str, about: str = "", *, bare: bool = False):
+        self.name, self.code, self.about, self.bare = name, code, about, bare
+        self.picture = ""
+
+
+def _chosen(request, places: Places, ticked: set[int]) -> list[Label]:
+    asked = request.GET
+    inside, around = "inside" in asked, "around" in asked
+    found = []
+    for place in places:
+        if place.pk in ticked or (inside and any(step.pk in ticked for step in place.trail)):
+            about = BETWEEN.join(step.name for step in place.trail[:-1]) if around else ""
+            found.append(Label(place.name, place.code, about))
+    for item in tags.with_labels(request.user, numbers(asked.get("things", ""))):
+        found.append(Label(item.called, tags.label_of(item), item.maker))
+    bare = _number(asked.get("bare", ""), 0, MOST)
+    return found + [Label(code, code, bare=True) for code in (new_code() for _each in range(bare))]
+
+
+def numbers(text: str) -> list[int]:
+    """The numbers of things in an address: 1,2,3."""
+    return [int(one) for one in text.split(",") if one.isdecimal() and len(one) < 19][:MOST]
+
+
 def labels(request):
     asked, places = request.GET, Places(request.user)
     ticked = {place.pk for pk in asked.getlist("place") if (place := places.get(pk))}
-    inside = "inside" in asked
-    chosen = [
-        place for place in places if place.pk in ticked or (inside and any(step.pk in ticked for step in place.trail))
-    ]
+    chosen = _chosen(request, places, ticked)
     size = asked.get("size", "")
     size = size if size in LAYOUTS else "cut"
-    layout, site = LAYOUTS[size], _site(request)
+    layout, here = LAYOUTS[size], site(request)
     copies, used = _number(asked.get("copies", ""), 1, MOST_COPIES), _number(asked.get("used", ""), 0, layout.each - 1)
     total = len(chosen) * copies
     chosen = chosen[: MOST // copies]
-    for place in chosen:
-        place.picture = _picture(site + reverse("at", args=[place.code]))
-    spots = [None] * used + [place for place in chosen for _copy in range(copies)]
+    for label in chosen:
+        label.picture = _picture(address(here, label.code))
+    spots = [None] * used + [label for label in chosen for _copy in range(copies)]
+    things = numbers(asked.get("things", ""))
     context = {
-        "places": places, "ticked": ticked, "inside": inside, "layouts": LAYOUTS.items(), "size": size,
+        "places": places, "ticked": ticked, "inside": "inside" in asked, "layouts": LAYOUTS.items(), "size": size,
         "layout": layout, "copies": copies, "most_copies": MOST_COPIES, "used": used, "around": "around" in asked,
-        "total": total, "printed": len(chosen) * copies, "site": site, "only_here": _only_here(site),
-        "asked": "size" in asked,
+        "total": total, "printed": len(chosen) * copies, "site": here, "only_here": only_here(here),
+        "asked": "size" in asked, "bare": _number(asked.get("bare", ""), 0, MOST), "most": MOST,
+        "things": ",".join(map(str, things)), "total_things": len(things),
         "sheets": [spots[at : at + layout.each] for at in range(0, len(spots), layout.each)] if chosen else [],
         "title": _("Print labels"),
     }  # fmt: skip

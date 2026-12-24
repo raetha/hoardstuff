@@ -1,36 +1,40 @@
 {% extends "base.html" %}
-{% block title %}{% if asked %}{% if issues %}{% translate "Which issue?" %}{% elif found %}{% translate "Yes" %}{% else %}{% translate "Not here yet" %}{% endif %} · {% endif %}{% translate "Do we have this?" %} · {% endblock %}
+{% block title %}{% if asked %}{% if issues %}{% translate "Which issue?" %}{% elif found or tagged %}{% translate "Yes" %}{% else %}{% translate "Not here yet" %}{% endif %} · {% endif %}{% translate "Do we have this?" %} · {% endblock %}
 {% block head %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}
 <div class="wrap">
   <h1>{% translate "Do we have this?" %}</h1>
   <form id="finder" class="scan" data-plain action="{% url 'scan' %}" style="margin-top:20px">
-    <label class="hide" for="scan">{% translate "Barcode or ISBN" %}</label>
-    <input id="scan" name="q" value="{{ asked }}" placeholder="{% translate "Barcode or ISBN" %}" autocomplete="off" autofocus>
+    <label class="hide" for="scan">{% translate "Barcode, ISBN or tag" %}</label>
+    <input id="scan" name="q" value="{{ asked }}" placeholder="{% translate "Barcode, ISBN or tag" %}" autocomplete="off" autofocus>
     <button class="btn{% if not asked %} go{% endif %}">{% translate "Look" %}</button>
     <button class="btn{% if asked %} go{% endif %}" type="button" id="open-camera"{% if not asked %} data-start{% endif %} hidden>{% translate "Scan with the camera" %}</button>
+    <button class="btn" type="button" id="open-nfc" hidden>{% translate "Read an NFC tag" %}</button>
   </form>
   {% include "_camera.html" %}
   <div id="results" aria-live="polite">
-  {% if found %}
+  {% if tagged %}
+    <h2>{% blocktranslate trimmed %}More than one has the code {{ tag }}{% endblocktranslate %}</h2>
+    {% if spots %}<ul class="plain">{% for spot in spots %}<li><a href="{% url 'place' spot.pk %}">{{ spot.path }}</a></li>{% endfor %}</ul>{% endif %}
+    {% if found %}<ul class="found">{% for item in found %}{% include "_scanned.html" %}{% endfor %}</ul>{% endif %}
+  {% elif found %}
     {% if issues %}<h2>{% blocktranslate trimmed count found=found|length %}{{ found }} issue with this barcode{% plural %}{{ found }} issues with this barcode{% endblocktranslate %}</h2>
     <p>{% translate "The small barcode beside it says which issue it is. Scan both together to see whether you have that one." %}</p>
     {% else %}<h2>{% blocktranslate trimmed count total=found|length %}Yes, here it is{% plural %}Yes, {{ total }} times{% endblocktranslate %}</h2>{% endif %}
-    <ul class="found">{% for item in found %}<li>
-      {% include "_cover.html" with small=1 %}
-      <div><h3><a href="{% url 'item' item.pk %}">{{ item.called }}</a></h3>
-        <p>{{ item.maker }}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
-        <p class="soft">{% if item.kind_value %}{{ item.kind_value }}. {% endif %}{% include "_place_of.html" %}{% if item.where %}, {{ item.where.path }}{% endif %}{% if item.copies > 1 %}. {% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}{% endif %}</p>
-        {% if item.inside %}<p class="soft">{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</p>{% elif item.box_id %}<p class="soft">{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</p>{% endif %}
-        {% if item.lent %}<p class="lent">{{ item.lent.says }}</p>{% endif %}</div>
-    </li>{% endfor %}</ul>
+    <ul class="found">{% for item in found %}{% include "_scanned.html" %}{% endfor %}</ul>
     {% if adding %}<details class="to-list" style="margin-top:22px"><summary>{% translate "Add another" %}</summary>{% include "_adding.html" %}</details>{% endif %}
+  {% elif unknown %}
+    <h2>{% blocktranslate trimmed %}Nothing you can see has the code {{ tag }}{% endblocktranslate %}</h2>
+    <p><a class="btn go" href="{% url 'tag_put' %}?code={{ tag|urlencode:"" }}">{% translate "Put it on something you have" %}</a></p>
+    {% if adding %}<p>{% translate "Or add something new, which then gets this code:" %}</p>{% include "_adding.html" %}{% endif %}
+    <p><a href="{% url 'search' %}?q={{ asked|urlencode:"" }}">{% translate "Or search for it as a title" %}</a></p>
   {% elif asked %}
     <h2>{% blocktranslate trimmed %}Nothing with the barcode {{ code }}{% endblocktranslate %}</h2>
     {% if adding %}<p>{% translate "Look it up to see what it is and whether you have another edition, or to add it to:" %}</p>{% include "_adding.html" %}
     {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collection to add it to. <a href="{{ collection_new_url }}">Put one up</a>.{% endblocktranslate %}</p>{% endif %}
-  {% else %}<p>{% translate "Scan or type a barcode to see whether it is in any collection you can see." %} {% translate "Scan the label on a box to see what is in it." %}</p>{% endif %}
+    <p><a href="{% url 'tag_put' %}?code={{ tag|urlencode:"" }}">{% translate "It's a sticker of yours? Put it on something you have" %}</a></p>
+  {% else %}<p>{% translate "Scan or type a barcode to see whether it is in any collection you can see." %} {% translate "Scan a tag or label to open the very thing or place it is on." %}</p>{% endif %}
   </div>
 </div>
 {% endblock %}
