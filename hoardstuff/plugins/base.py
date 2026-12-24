@@ -90,7 +90,6 @@ class Plugin:
     # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
     only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
-    open_by_id = False  # whether by_id also works without that key
     # Whether people are offered to search here too, when another source answered. For one that knows other things.
     offered = False
     credit = ""  # words that its terms want beside what it gave, in place of "From Shelfie"
@@ -146,6 +145,11 @@ class Plugin:
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""
         return connections.login(cls.key)
+
+    @staticmethod
+    def linked_secret(key: str) -> str:
+        """What lets whoever is asking into the account they linked with another plugin, or nothing."""
+        return connections.linked(key)
 
     @staticmethod
     def server_login(key: str) -> tuple[str, str]:

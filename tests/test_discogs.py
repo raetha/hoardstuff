@@ -8,7 +8,7 @@ import pytest
 import requests
 from django.utils import timezone
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import connections, lookup, siteconfig
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
@@ -90,12 +90,21 @@ def test_a_barcode_musicbrainz_does_not_have(source):
     assert asked["https://api.discogs.com/releases/2345"]["Authorization"] == "Discogs key=app, secret=hush"
 
 
-def test_without_a_key_it_is_not_searched_but_knows_its_numbers(db, web):
+def test_without_a_key_it_is_not_asked(db, web):
+    assert not lookup.find("music", Words("homogenic")).others and not lookup.ready("discogs")
+    with pytest.raises(lookup.SourceError, match="needs a key"):
+        lookup.again("discogs", "2345", "music")
+    assert not any("discogs" in url for url, _ in web.asked)
+
+
+def test_a_linked_token_looks_things_up_for_its_own_person(people, web):
     web.answers["api.discogs.com/releases/2345"] = RELEASE
-    assert not lookup.find("music", Words("homogenic")).others and not any("discogs" in url for url, _ in web.asked)
-    assert lookup.again("discogs", "2345", "music").title == "Homogenic"
-    assert "Authorization" not in web.asked[-1][1] or "musicbrainz" in web.asked[-1][0]
-    assert lookup.again("discogs", "1", "music") is None
+    Connection.objects.create(service="discogs-collection", user=people["robin"], secret="tok")
+    with connections.asking_as(people["sam"]):
+        assert not lookup.ready("discogs")
+    with connections.asking_as(people["robin"]):
+        assert lookup.again("discogs", "2345", "music").title == "Homogenic"
+    assert web.asked[0][1]["Authorization"] == "Discogs token=tok"
 
 
 def test_a_search_offers_discogs_beside_musicbrainz(client, people, records, source):
@@ -198,7 +207,7 @@ def test_what_is_there_is_added_once(there, link, records, web):
     assert (item.maker, item.condition, item.notes) == ("Björk & Some One", "good", "From Ann\nSleeve: Good (G)")
     assert item.personal.get().rating == 4 and link.name == "robin-d"
     assert there.auth == {"Discogs token=tok"} and not there.sent
-    # Its number there says which release it is, so nothing has to be searched for. That needs no key.
+    # Its number there says which release it is, so nothing has to be searched for.
     web.answers["api.discogs.com/releases/2345"] = RELEASE
     Unfilled.objects.exclude(item=item).delete()
     filling.fill_in()

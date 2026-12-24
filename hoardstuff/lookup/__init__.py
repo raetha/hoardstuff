@@ -269,9 +269,9 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
 
 
 def ready(source: str) -> bool:
-    """Whether its own record of a thing can be asked for: some need a key first."""
+    """Whether it can be asked: some need a key first."""
     plugin = _plugins().get(source)
-    return bool(plugin and (plugin.open_by_id or plugin.ready()))
+    return bool(plugin and plugin.ready())
 
 
 def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True, source: str = "") -> Result:

@@ -87,7 +87,6 @@ class Discogs(Plugin):
     about = gettext_lazy("Your collection, with its folders and grades.")
     rank = 20
     offered = True
-    open_by_id = True
     credit = gettext_lazy("Data provided by Discogs.")
     lookup_key = LookupKey(
         gettext_lazy(
@@ -108,9 +107,24 @@ class Discogs(Plugin):
     # ---- looking releases up
 
     @classmethod
-    def _ask(cls, what: str, **params) -> dict:
+    def _way_in(cls) -> str:
+        """Since December 2026 it answers nobody without one. Whoever linked their account with a token of their own
+        needs no key beside it."""
         client, secret = cls.lookup_login()
-        headers = {"Authorization": f"Discogs key={client}, secret={secret}"} if client and secret else {}
+        if client and secret:
+            return f"Discogs key={client}, secret={secret}"
+        token = cls.linked_secret("discogs-collection")
+        return f"Discogs token={token}" if token and " " not in token else ""
+
+    @classmethod
+    def ready(cls) -> bool:
+        return bool(cls._way_in())
+
+    @classmethod
+    def _ask(cls, what: str, **params) -> dict:
+        if not (way_in := cls._way_in()):
+            raise SourceError(_("%(name)s needs a key.") % {"name": cls.name})
+        headers = {"Authorization": way_in}
         return read_json(cls.name, fetch(cls.name, f"{API}/{what}", params, headers, pace=PAUSE, keep=KEEP))
 
     @classmethod

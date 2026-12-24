@@ -165,7 +165,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **Six hours:** nothing may be shown that is more than six hours older than what Discogs has. Answers to a search are kept for six hours at most. Facts that someone saved with a thing are theirs from then on, and stay. That is our reading of terms that don't mention it: ask Discogs before a public service relies on it.
 - "Data provided by Discogs.", with a link, stands beside what it gave, and the notice it asks for is in the footer.
 - **Signing in** is OAuth 1.0a, with a consumer key and secret for each application. The secret can't be in our source, so each server has its own. A person can make a token without one. Neither runs out.
-- [60 requests a minute](https://www.discogs.com/developers), and 25 without signing in. A release can be asked for without a key, a search can't.
+- [60 requests a minute](https://www.discogs.com/developers). Since 1 December 2026 it [answers nothing](https://github.com/jmfontaine/discogs-sdk/issues/302) without a key or token.
 - **To Discogs:** the release, once for each copy, in the folder that the collection syncs with, and whole stars. A release is found by its barcode, or else artist and catalogue number, and is left out when several pressings fit.
 - **From Discogs:** releases, how many copies, ratings, and for something new also its grades and notes. HoardStuff never removes or moves anything there.
 

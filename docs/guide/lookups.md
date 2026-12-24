@@ -42,7 +42,7 @@ What both databases say about comics is shared under [CC BY-SA 4.0](https://crea
 
 ## Music
 
-Discogs is asked when MusicBrainz doesn't know a barcode, and when you choose **Search Discogs too** below the results of a search. Its key also lets everyone on the server [link their Discogs account](linking.md#discogs) without making a token.
+Discogs is asked when MusicBrainz doesn't know a barcode, and when you choose **Search Discogs too** below the results of a search. That needs a key, which also lets everyone on the server [link their Discogs account](linking.md#discogs) by saying yes there. If you linked your account with a token of your own, that is used for what you look up too.
 
 1. Sign in at Discogs and open [the page for developers](https://www.discogs.com/settings/developers).
 2. Choose **Create an application**. Any name will do, and the callback URL can stay empty.
