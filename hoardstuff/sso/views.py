@@ -318,14 +318,12 @@ def settings(request):
             except ServiceError as error:
                 messages.error(request, _("Signing in with it doesn't work yet. %(error)s") % {"error": error})
         return redirect("sso_settings")
-    here = f"{request.scheme}://{request.get_host()}"
-    public = siteconfig.get("url") if https.host() else ""
     return render(
         request,
         "sso_settings.html",
         {
             "own": rows("sso"),
             "google": rows("google"),
-            "bases": list(dict.fromkeys(filter(None, (public.rstrip("/"), here)))),
+            "bases": https.bases(request),
         },
     )

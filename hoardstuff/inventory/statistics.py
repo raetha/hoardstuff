@@ -171,7 +171,7 @@ class Page:
                 charts.append(chart)
         return {
             "kind": kind, "total": len(items), "href": self.href(*scope), "facts": self.facts(items),
-            "charts": charts if alone else charts[:6],
+            "charts": charts if alone else charts[:8],
         }  # fmt: skip
 
     def facts(self, items) -> list[dict]:

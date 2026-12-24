@@ -1,0 +1,7 @@
+<div class="f">
+  <label for="{{ row.field.id_for_label }}">{{ row.field.label }}</label>
+  {{ row.field }}
+  {% if row.how or row.empty %}<div class="row how">{% if row.how %}<label class="hide" for="{{ row.how.id_for_label }}">{{ row.how.label }}</label>{{ row.how }}{% endif %}{% if row.empty %}<label class="tick">{{ row.empty }} <span>{{ row.empty.label }}</span></label>{% endif %}</div>{% endif %}
+  {% if row.field.help_text %}<small id="{{ row.field.auto_id }}_helptext">{{ row.field.help_text }}</small>{% endif %}
+  {{ row.field.errors }}
+</div>

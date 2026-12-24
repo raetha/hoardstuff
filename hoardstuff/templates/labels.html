@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <div class="off-paper">
+  <p><a href="{% url 'places' %}">{% translate "Places" %}</a></p>
+  <div class="head"><div><h1>{{ title }}</h1><p style="margin-top:10px">{% translate "Stick one on a box or a shelf. Scan it with your phone's camera, or with the scan button at the top of this page, and you see what is in there. Anyone who can't see the place here gets nothing from it but the name you print." %}</p></div></div>
+  {% if not places %}<p>{% url 'places' as places_url %}{% blocktranslate trimmed %}You have no places yet. <a href="{{ places_url }}">Add one first</a>.{% endblocktranslate %}</p>{% else %}
+  <form method="get">
+    <fieldset><legend>{% translate "Places" %}</legend>
+      <ul class="tree tick-tree">{% for place in places %}<li style="--deep:{{ place.trail|length }}"><label class="tick"><input type="checkbox" name="place" value="{{ place.pk }}"{% if place.pk in ticked %} checked{% endif %}> <span>{{ place }}</span></label></li>{% endfor %}</ul>
+      <div class="f"><label class="tick"><input type="checkbox" name="inside" value="1"{% if inside %} checked{% endif %}><span>{% translate "And every place inside the ticked ones" %}</span></label></div>
+    </fieldset>
+    <fieldset><legend>{% translate "Labels" %}</legend>
+      <div class="pair">
+        <div class="f"><label for="size">{% translate "Print on" %}</label><select id="size" name="size">{% for key, one in layouts %}<option value="{{ key }}"{% if key == size %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></div>
+        <div class="f"><label for="copies">{% translate "Of each" %}</label><input id="copies" name="copies" type="number" min="1" max="{{ most_copies }}" value="{{ copies }}"><small>{% translate "Such as one for each side of a box." %}</small></div>
+        <div class="f"><label for="used">{% translate "Stickers already gone from the first sheet" %}</label><input id="used" name="used" type="number" min="0" max="29" value="{{ used }}"></div>
+      </div>
+      <div class="f"><label class="tick"><input type="checkbox" name="around" value="1"{% if around %} checked{% endif %}><span>{% translate "Also print what the place is inside" %}<small>{% translate "Leave it off for a box that moves around." %}</small></span></label></div>
+      <div class="row"><button class="btn{% if not sheets %} go{% endif %}">{% translate "Show the labels" %}</button>{% if sheets %}<button class="btn go" type="button" data-print hidden>{% translate "Print" %}</button>{% endif %}</div>
+    </fieldset>
+  </form>
+  {% if sheets %}
+  <h2 style="margin-top:28px">{% blocktranslate trimmed count total=printed %}{{ total }} label{% plural %}{{ total }} labels{% endblocktranslate %}</h2>
+  {% if total > printed %}<p>{% blocktranslate trimmed %}That is as many as fit at once, out of {{ total }}. Tick fewer places to print the rest.{% endblocktranslate %}</p>{% endif %}
+  <p style="margin-top:10px">{% blocktranslate trimmed %}They open <strong>{{ site }}</strong>. If that address ever changes, the scan button in HoardStuff still reads them.{% endblocktranslate %}</p>
+  {% if only_here %}<p class="callout">{% translate "Only this computer can open that address. Before you print, open HoardStuff at the address your phone uses." %}</p>{% endif %}
+  {% if layout.paper != "any" %}<p>{% translate "In the print window, choose the size of your labels as the paper, 100% as the scale and no margins." %}{% if layout.each > 1 %} {% translate "Try a plain sheet first and hold it against the stickers." %}{% endif %}</p>{% endif %}
+  {% elif asked %}<p role="status">{% translate "Tick at least one place." %}</p>{% endif %}
+  {% endif %}
+  </div>
+  {% if sheets %}<div class="sheets" tabindex="0" role="region" aria-label="{% translate "How they are printed" %}">{% for sheet in sheets %}<div class="sheet {{ layout.paper }}" style="{{ layout.style }}">{% for place in sheet %}{% if place %}<div class="label">{{ place.picture }}<div><strong{% if place.name|length > 16 %} class="long"{% endif %}>{{ place }}</strong>{% if around and place.trail|length > 1 %}<small>{% for step in place.trail %}{% if not forloop.last %}{% if not forloop.first %} › {% endif %}{{ step }}{% endif %}{% endfor %}</small>{% endif %}</div></div>{% else %}<div></div>{% endif %}{% endfor %}</div>{% endfor %}</div>{% endif %}
+</div>
+{% endblock %}
