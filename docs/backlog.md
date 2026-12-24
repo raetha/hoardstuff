@@ -9,7 +9,6 @@ Known work for later, most useful first within each group.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Make **Add** answer at once. It now waits for the source's last details and the cover, which can take seconds. A job could fetch them after the thing is on the shelf.
 - Quicker exports: 10,000 things take 4 to 5 seconds.
 - Put a count back together: things that were set apart, by a tag or by moving some copies, as one thing with a count again.
 - Move things between types.

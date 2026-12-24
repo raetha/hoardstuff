@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups
 from hoardstuff.asked import number
+from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
 from . import boxes, copies, covers, details, looks, spines, values
@@ -107,6 +108,25 @@ def item_refresh(request, pk):
             else _("%(name)s has nothing new.") % {"name": name},
         )
     return redirect("item", pk)
+
+
+def item_waiting(request, pk):
+    """Whether what a thing still lacks is there. The thing's page asks this while it is open, and a button on it
+    tries again or stops trying."""
+    thing = open_to_change(request.user, pk)
+    waiting = Unfilled.objects.select_related("user").filter(item=thing).first()
+    if request.method == "POST":
+        if waiting and "leave" in request.POST:
+            waiting.delete()
+        elif waiting and (problem := filling.look_up(waiting, thing)):
+            says = str(problem) if isinstance(problem, lookup.SourceError) else _("That didn't work. Try again later.")
+            messages.error(request, says)
+        else:
+            messages.success(request, _("Its cover and details are here."))
+        return redirect("item", pk)
+    if waiting and not waiting.tries:
+        return HttpResponse(status=204)
+    return render(request, "_still_coming.html", {"item": thing, "waiting": waiting, "asked": True})
 
 
 @require_POST

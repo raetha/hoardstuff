@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
+from hoardstuff.importing import filling
 
 from . import boxes, copies, covers, details, identifiers, looking_up, looks, tags
 from .access import open_collection, open_item, owners_for, shelves_of
@@ -112,21 +113,16 @@ def item_find(request, pk):
     return render(request, "item_find.html", context)
 
 
-def _add_cover(item: Item, found: lookup.Candidate) -> None:
-    if fetched := covers.fetch(found.pictures):
-        covers.take(item, found.pictures, fetched)
-        item.save()
-
-
 @require_POST
 def item_quick_add(request, pk):
     shelf = open_collection(request.user, pk, *ADDS)
-    box, found = _box(request, shelf), lookup.enrich(looking_up.picked(request))
+    """Puts it on the shelf with what the search said, and fetches the rest when that is done."""
+    box, found = _box(request, shelf), looking_up.picked(request)
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
     item.save()
     tags.take_waiting(request, item)
-    _add_cover(item, found)
+    filling.complete_soon(item, found, by=request.user)
     messages.success(request, _("%(called)s added.") % {"called": item.called})
     return popups.says(_find_again(pk, box), "_added.html", {"item": item})
 
@@ -184,7 +180,7 @@ def item_new(request, pk):
         if copied and not box:
             boxes.copy_contents(item, copied, by=request.user)
         if found:
-            _add_cover(item, found)
+            filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
             copies.copy_cover(item, copied)
         if form.cleaned_data["cover_file"]:

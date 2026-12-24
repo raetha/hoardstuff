@@ -402,6 +402,9 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .thing { display: grid; grid-template-columns: minmax(200px, 38%) minmax(0, 1fr); }
 .thing .stage { display: grid; justify-items: center; align-content: start; padding: 44px var(--gutter); }
 .thing .stage > .cover, .thing .stage > a { width: min(340px, 100%); }
+.waits { margin: 0 0 18px; padding: 12px 16px; border-radius: 6px; background: var(--panel); }
+.waits p { margin: 0; }
+.waits form { margin-top: 10px; }
 .thing .facts { padding: 40px var(--gutter) 56px clamp(24px, 4vw, 56px); }
 .thing h1 { font-size: clamp(36px, 5vw, 58px); }
 .by { margin: 10px 0 22px; font-size: 21px; }
