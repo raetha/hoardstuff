@@ -49,6 +49,12 @@ HoardStuff has no trackers and sends its makers nothing: see [privacy](docs/guid
 
 This product uses the TMDB API but is not endorsed or certified by TMDB. HoardStuff uses Trakt but is not endorsed or certified by Trakt.
 
+## Help us make a phone app
+
+HoardStuff already [works on your phone](docs/guide/phone.md), from the browser or your home screen. One day we'd like to make a real app too, one that also lets you add and change things without a connection.
+
+Apple asks a yearly fee from everyone who puts an app in its store, so we need help from the community to get there. If you'd like to see that app, [sponsor HoardStuff on GitHub](https://github.com/sponsors/raetha). It's too early to say when it would come.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). HoardStuff's source is available under the [Functional Source License](LICENSE.md) (FSL-1.1-ALv2):
