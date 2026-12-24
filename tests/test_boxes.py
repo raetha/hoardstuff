@@ -91,7 +91,8 @@ def test_the_shelf_shows_the_box_and_searching_finds_what_is_in_it(client, box, 
     page = client.get(reverse("collection", args=[films.pk]))
     assert titles(page.context["page"]) == ["Alien Quadrilogy", "Heat"]
     assert "2 discs, and 2 more inside box sets" in page.text
-    assert titles(client.get(reverse("home")).context["shelves"][0].shown) == ["Alien Quadrilogy", "Heat"]
+    shelf = next(part.shelf for part in client.get(reverse("home")).context["parts"] if part.shelf)
+    assert titles(shelf.shown) == ["Alien Quadrilogy", "Heat"]
     found = client.get(reverse("collection", args=[films.pk]), {"q": "aliens", "view": "covers"})
     assert titles(found.context["page"]) == ["Aliens"] and "In Alien Quadrilogy" in found.text
     everywhere = reverse("search")

@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 
 from hoardstuff import languages, siteconfig
 from hoardstuff.accounts import two_step
-from hoardstuff.inventory import boxes, copies, finding_views, identifiers, looks
+from hoardstuff.inventory import boxes, copies, finding_views, identifiers, labels, looks
 from hoardstuff.inventory.models import ADDS, CollectionType, Item
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.views import _collections, _scans
@@ -27,12 +27,15 @@ WORKER = Path(__file__).with_name("worker.js")
 
 @_scans
 def scan(request):
-    """Whether a barcode is on any shelf, and if not, which collections it could go in."""
+    """Whether a barcode is on any shelf, and if not, which collections it could go in. A place's label opens
+    the place."""
     asked = request.GET.get("q", "").strip()[:200]
     shelves = {shelf.pk: shelf for shelf in _collections(request.user)}
     small = _has_comics(shelves.values())
     if not asked:
-        return render(request, "scan.html", {"small": small})
+        return render(request, "scan.html", {"small": small, "labels": True})
+    if label := labels.code_in(asked):
+        return redirect("at", label)
     code = identifiers.parse(asked)
     things = Item.objects.filter(collection__in=shelves).select_related("owner", "box").order_by("sort_title", "pk")
     found = list(things.filter(identifier=code or asked)[: finding_views.MOST])
@@ -51,7 +54,8 @@ def scan(request):
     boxes.tell(*found)
     loans.tell(request.user, *found)
     adding = _could_hold(request.user, code) if code else []
-    context = {"asked": asked, "code": code, "found": found, "issues": issues, "adding": adding, "small": small}
+    context = {"asked": asked, "code": code, "found": found, "issues": issues, "adding": adding}
+    context |= {"small": small, "labels": True}
     return render(request, "scan.html", context)
 
 

@@ -40,7 +40,9 @@ SUBJECTS = ("Fantasy", "Crime", "History", "Travel", "Poetry", "Science", "Horro
 
 def fill(total: int) -> tuple[User, Collection]:
     """A household where one person has a very large collection, shared with the other."""
-    alex, sam = (User.objects.create_user(name, password="a-long-secret", name=name) for name in ("Alex", "Sam"))
+    alex, sam = (
+        User.objects.create_user(name, f"{name}@example.org", "a-long-secret", name=name) for name in ("Alex", "Sam")
+    )
     family = Group.objects.create(name="Family")
     for person in (alex, sam):
         family.people.create(user=person, manager=person == alex)

@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 import zipfile
 from datetime import date, datetime
 from decimal import Decimal
@@ -54,6 +55,7 @@ def full(shelf, book, people):
     )  # fmt: skip
     book.data |= {"my-lent": "Sam", "my-notes": "Mine", "subjects": ["Dragons", "Hobbits"]}
     book.series, book.series_number = "Middle-earth", "1"
+    book.amazon = "amazon.co.uk/dp/0261102214"
     book.owner, book.condition, book.copies = people["robin"], "fine", 2
     book.signed_by, book.acquired_on = "The author", date(2024, 5, 1)
     book.store, book.price, book.notes = "Blackwell's", Decimal("12.50"), "First line\nSecond, line"
@@ -325,7 +327,8 @@ def test_others_get_only_the_basics(full, shelf, people, get, kind):
             content = b"".join(whole.read(name) for name in whole.namelist())
     assert b"The Hobbit" in content
     for secret in (b"Blackwell", b"12.5", b"2024-05-01", b"4321", b"2025-06-07", b"Second, line", b">45413<"):
-        assert secret not in content, secret
+        # Not the middle of a time: Excel writes 10:22:15 as .43212.
+        assert not re.search(rb"(?<!\d)(?<!\d[.:])" + re.escape(secret), content), secret
     if kind == "json":
         [found] = json.loads(content)["collections"]
         assert found["items"][0]["details"]["pages"] == 310 and "my-lent" not in found["items"][0]["details"]

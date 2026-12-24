@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Arrange your home page" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Arrange your home page" %}</h1></div>
+  <p>{% translate "Move what matters most to the top, and untick what you don't want there. Only you see it this way. Nothing is deleted, and search still finds what is on a shelf you leave out." %}</p>
+  <form method="post" data-arrange>{% csrf_token %}<button hidden></button>
+  <ol class="arrange">{% for part in parts %}<li data-name="{{ part.name }}"><input type="hidden" name="part" value="{{ part.key }}">
+    <span class="grip" data-grip aria-hidden="true" hidden></span>
+    <label><input type="checkbox" name="show" value="{{ part.key }}"{% if part.shown %} checked{% endif %}><i{% if part.shelf %} class="wall" style="{{ part.wall_style }}"{% endif %}></i><span>{{ part.name }}{% if part.about %}<small>{{ part.about }}</small>{% endif %}</span></label>
+    <button class="btn" name="move" value="up:{{ part.key }}" aria-label="{% blocktranslate with name=part.name %}Move {{ name }} up{% endblocktranslate %}"{% if moved == part.key and way == "up" %} autofocus{% endif %}>↑</button>
+    <button class="btn" name="move" value="down:{{ part.key }}" aria-label="{% blocktranslate with name=part.name %}Move {{ name }} down{% endblocktranslate %}"{% if moved == part.key and way == "down" %} autofocus{% endif %}>↓</button></li>{% endfor %}</ol>
+  <p class="hide" role="status" data-said></p>
+  <p class="soft">{% translate "In progress, Added lately and On loan only show when there is something in them. A new collection comes last." %}</p>
+  <div class="row"><button class="btn go">{% translate "Save" %}</button><button class="btn" name="reset" value="1">{% translate "Back to how it started" %}</button></div>
+  </form>
+</div>
+{% endblock %}

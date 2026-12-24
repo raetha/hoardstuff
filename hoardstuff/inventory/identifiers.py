@@ -43,3 +43,12 @@ def tidy(value: str) -> str:
 
 def is_isbn(identifier: str) -> bool:
     return len(identifier) == 13 and identifier.startswith(("978", "979"))
+
+
+def isbn10(identifier: str) -> str:
+    """The older, shorter form of an ISBN. Those that start with 979 have none."""
+    if not (is_isbn(identifier) and identifier.isdecimal() and identifier.startswith("978")):
+        return ""
+    body = identifier[3:12]
+    check = -sum(int(digit) * (10 - i) for i, digit in enumerate(body)) % 11
+    return body + ("X" if check == 10 else str(check))

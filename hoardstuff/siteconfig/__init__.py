@@ -108,8 +108,9 @@ OPTIONS = {
             "amazon_site",
             _("Amazon site"),
             _(
-                "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
-                "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out."
+                "Things and wishes link to their page at Amazon, or to a search there. Give the Amazon site for your "
+                "country, such as www.amazon.co.uk, which also decides on the eBay site for wishes. Write none to "
+                "leave Amazon out."
             ),
             "www.amazon.com",
         ),
@@ -150,6 +151,24 @@ OPTIONS = {
             "igdb_client_secret",
             _("IGDB client secret"),
             _("Made on the same page, with New Secret."),
+            kind="secret",
+            group="lookup",
+        ),
+        Option(
+            "discogs_client_id",
+            _("Discogs consumer key"),
+            _(
+                "Finds pressings that MusicBrainz doesn't have, and lets people link their Discogs account by saying "
+                "yes there. Free: create an application on Discogs' page for developers, and copy its consumer key "
+                "and consumer secret."
+            ),
+            group="lookup",
+            link="https://www.discogs.com/settings/developers",
+        ),
+        Option(
+            "discogs_client_secret",
+            _("Discogs consumer secret"),
+            _("On the same page, below the key."),
             kind="secret",
             group="lookup",
         ),

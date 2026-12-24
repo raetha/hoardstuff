@@ -64,6 +64,7 @@ MIDDLEWARE = [
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
     "hoardstuff.accounts.middleware.TwoStepMiddleware",
+    "hoardstuff.accounts.middleware.AddressMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

@@ -29,7 +29,7 @@ SORTS = {
 
 
 def _shelves(user) -> dict:
-    """All the collections someone sees. A thing that is out matters even if they turned its type off."""
+    """All the collections someone sees."""
     return {shelf.pk: shelf for shelf in _collections(user)}
 
 

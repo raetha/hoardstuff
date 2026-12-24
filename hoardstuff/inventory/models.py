@@ -1,4 +1,5 @@
 import re
+import secrets
 import unicodedata
 import zlib
 
@@ -64,6 +65,7 @@ class CollectionType(models.Model):
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
+    offered = models.BooleanField(default=True)  # for new collections: see collecting.py
 
     class Meta:
         ordering = ["-builtin", "name"]
@@ -102,7 +104,6 @@ class PersonalType(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="personal_types")
     type = models.ForeignKey(CollectionType, models.CASCADE, related_name="personal_to")
-    on = models.BooleanField(null=True)  # empty follows the family: see collecting.types_for
     # Fields added to the type for this person's own collections. Same shape as CollectionType.fields.
     fields = models.JSONField(default=list)
 
@@ -227,6 +228,12 @@ class Membership(models.Model):
         return [(m.user, self.Role.MANAGER if lifts and m.manager else self.role) for m in self.group.people.all()]
 
 
+def new_code() -> str:
+    """What a place's label says. It isn't the place's number, so that a label never opens another place after a
+    server started over."""
+    return "".join(secrets.choice(Place.LETTERS) for _each in range(Place.CODE))
+
+
 class PlaceQuerySet(models.QuerySet):
     def visible_to(self, user):
         """Someone's own places, and those of the families they are in now. Nobody else's, whatever is shared."""
@@ -239,12 +246,14 @@ class Place(models.Model):
     that is inside one belongs to the same person or family. Ask places.Places what someone may see."""
 
     LONGEST, LONGEST_NOTE = 60, 300
+    LETTERS, CODE = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ", 8  # nothing that looks like something else
 
     name = models.CharField(max_length=LONGEST)
     note = models.CharField("address or note", max_length=LONGEST_NOTE, blank=True)
     parent = models.ForeignKey("self", models.CASCADE, null=True, blank=True, related_name="places")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="places")
     family = models.ForeignKey(Group, models.CASCADE, null=True, related_name="places")
+    code = models.CharField(max_length=CODE, unique=True, default=new_code, editable=False)
 
     objects = PlaceQuerySet.as_manager()
 
@@ -313,6 +322,7 @@ class Item(models.Model):
     maker = models.CharField(max_length=300, blank=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     identifier = models.CharField("barcode or number", max_length=60, blank=True, db_index=True)
+    amazon = models.CharField("page at Amazon", max_length=40, blank=True)  # its number or page there: see amazon.py
     series = models.CharField(max_length=200, blank=True)
     series_number = models.CharField("number in series", max_length=20, blank=True)
     data = models.JSONField(default=dict, blank=True)  # the collection's fields, by key

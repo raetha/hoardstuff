@@ -143,7 +143,7 @@ def test_people_choose_what_they_get(client, everyone, shared, book, outbox):
 
 
 def test_only_confirmed_addresses_get_any(client, people, shared, book, outbox):
-    type(people["robin"]).objects.filter(pk=people["robin"].pk).update(new_email="typed@example.org")
+    type(people["robin"]).objects.filter(pk=people["robin"].pk).update(email=None, new_email="typed@example.org")
     ask(client, people["sam"], book)
     assert not outbox
 

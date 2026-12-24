@@ -1,17 +1,21 @@
 """Which things of a list someone gets to see, and how much of each.
 
 A list is no way around a collection's sharing. Someone sees a thing in it when they can see its collection
-anyway, and then as they always do. Otherwise they only see it when the list's owner could have shown it without
-a list too, and then only what a collection's public link shows. This is asked each time, so a thing that moves
-away or that the list's owner can't see any more is gone from the list at once."""
+anyway, and then as they always do. Otherwise they only see it when whoever added it could have shown it without
+a list too, and then only what a collection's public link shows. That goes for the list's owner as well, about what
+others added. This is asked each time, so a thing that moves away, or that whoever added it can't see any more, is
+gone from the list at once. So is what someone added to a list that they can't open any more."""
 
 import copy
+from functools import cached_property, reduce
+from operator import or_
 
-from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.db.models import Q, QuerySet
 
 from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item
 
-from .models import ThingList
+from .models import ListEntry, ThingList
 
 
 def shelves_of(user) -> dict:
@@ -19,6 +23,25 @@ def shelves_of(user) -> dict:
     found = {shelf.pk: shelf for shelf in Collection.objects.visible_to(user).with_people()}
     for shelf in found.values():
         shelf.role = shelf.role_of(user)
+    return found
+
+
+class Shelves(dict):
+    """What shelves_of() gives for each person, asked once."""
+
+    def __missing__(self, person):
+        self[person] = found = shelves_of(person)
+        return found
+
+
+def adders_of(*lists: ThingList) -> dict[int, list]:
+    """Who added things to these lists besides their owners, by the list's number. Lists without any aren't in it."""
+    entries = ListEntry.objects.filter(list__in=lists).exclude(added_by=None).standing().order_by()
+    pairs = sorted(entries.values_list("list_id", "added_by_id").distinct())
+    people = get_user_model().objects.in_bulk({person for _list, person in pairs}) if pairs else {}
+    found = {}
+    for number, person in pairs:
+        found.setdefault(number, []).append(people[person])
     return found
 
 
@@ -47,31 +70,49 @@ def _shut(shelf) -> Collection:
 class Showing:
     """A list as one person sees it. *viewer* is None for whoever has its public link.
 
-    *theirs* and *owners* are what shelves_of() gives for the two, for a page that has them already."""
+    *shelves* and *adders* are for a page with several lists, which has them already."""
 
-    def __init__(self, found: ThingList, viewer=None, *, theirs: dict | None = None, owners: dict | None = None):
+    def __init__(self, found: ThingList, viewer=None, *, shelves: Shelves | None = None, adders: list | None = None):
         self.list, self.viewer = found, viewer
         self.mine = viewer is not None and found.owner_id == viewer.pk
-        if viewer is None:
-            theirs = {}
-        elif theirs is None:
-            theirs = shelves_of(viewer)
-        self.theirs = theirs
-        self.owners = theirs if self.mine else shelves_of(found.owner) if owners is None else owners
+        self.shelves = Shelves() if shelves is None else shelves
+        self.theirs = {} if viewer is None else self.shelves[viewer]
+        self.adders = adders_of(found).get(found.pk, []) if adders is None else adders
         self._shut = {}
 
-    @property
-    def rule(self) -> Q:
-        """What a thing has to be to show, besides being in the list."""
-        seen = Q(collection__in=list(self.owners))
-        if self.mine:
-            return seen
-        both = [pk for pk in self.owners if pk in self.theirs]
-        return seen & (Q(collection__in=both) | may_open(self.list.owner, self.owners.values()))
+    def _by(self, person) -> Q:
+        """The entries that this person added, to go with list_entries__list in one filter()."""
+        return Q(list_entries__added_by=None if person == self.list.owner else person)
+
+    def _open_by(self, person) -> Q:
+        return self._by(person) & may_open(person, self.shelves[person].values())
+
+    def _seen_by(self, person) -> Q:
+        """What of theirs shows to the viewer."""
+        shelves = self.shelves[person]
+        if person == self.viewer:
+            return self._by(person) & Q(collection__in=list(shelves))
+        both = [pk for pk in shelves if pk in self.theirs]
+        return self._by(person) & Q(collection__in=both) | self._open_by(person)
+
+    def _of(self, rule) -> QuerySet:
+        """The things in the list that this rule lets through, for the owner or for anyone else who added some."""
+        rules = [rule(person) for person in (self.list.owner, *self.adders)]
+        return Item.objects.filter(reduce(or_, rules), list_entries__list=self.list)
 
     @property
-    def items(self):
-        return Item.objects.filter(self.rule, list_entries__list=self.list)
+    def items(self) -> QuerySet:
+        return self._of(self._seen_by)
+
+    @property
+    def open_to_all(self) -> QuerySet:
+        """What everyone who opens the list gets to see."""
+        return self._of(self._open_by)
+
+    @cached_property
+    def _known(self) -> dict:
+        """The collections that the things of the list can be in, by number."""
+        return {pk: shelf for person in (self.list.owner, *self.adders) for pk, shelf in self.shelves[person].items()}
 
     def ready(self, *items) -> None:
         """Gives each thing the collection that this person may know of. One that they can only see here leads to
@@ -81,8 +122,16 @@ class Showing:
                 item.collection = self.theirs[item.collection_id]
                 continue
             if item.collection_id not in self._shut:
-                self._shut[item.collection_id] = _shut(self.owners[item.collection_id])
+                self._shut[item.collection_id] = _shut(self._known[item.collection_id])
             item.collection, item.door = self._shut[item.collection_id], self.list
+
+    def tell_adders(self, *items) -> None:
+        """Gives each thing `listed_by`, who added it, and `can_take_out`. Not for a public page."""
+        added = dict(self.list.entries.filter(item__in=items).values_list("item_id", "added_by_id"))
+        people = {person.pk: person for person in self.adders}
+        for item in items:
+            item.listed_by = people.get(added.get(item.pk), self.list.owner)
+            item.can_take_out = self.mine or item.listed_by == self.viewer
 
     def get(self, pk: int) -> Item | None:
         item = self.items.filter(pk=pk).first()
@@ -92,5 +141,8 @@ class Showing:
 
     @property
     def kept_back(self) -> int:
-        """How many things its owner sees in it that others only see if they could already."""
-        return self.items.exclude(may_open(self.list.owner, self.owners.values())).count()
+        """How many things its owner added that others only see if they could already."""
+        owner = self.list.owner
+        shelves = self.shelves[owner]
+        added = Item.objects.filter(self._by(owner), list_entries__list=self.list, collection__in=list(shelves))
+        return added.exclude(may_open(owner, shelves.values())).count()

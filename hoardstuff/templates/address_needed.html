@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Your email address" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Add your email address first" %}</h1></div>
+  <p>{% translate "Every account here has one now, so that you can get back in when you forget your password. Only you and whoever runs this server see it." %}</p>
+  <form method="post">{% csrf_token %}{% include "_field.html" with field=form.address %}<button class="btn go">{% translate "Save and go on" %}</button></form>
+  <p class="soft" style="margin-top:28px">{% if can_send %}{% translate "We send a link there to confirm it. You can go on without waiting for that." %}{% else %}{% translate "This server can't send email yet, so nothing is sent there for now." %}{% endif %} {% url 'account_delete' as account_delete_url %}{% blocktranslate trimmed %}You can also <a href="{{ account_delete_url }}">delete your account</a> instead.{% endblocktranslate %}</p>
+</div>
+{% endblock %}

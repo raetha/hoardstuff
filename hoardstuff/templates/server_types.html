@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Types on this server" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Types on this server" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  <p>{% translate "New collections can be of the ticked types. Collections that are there already stay as they are, whatever you untick, and people can still add to them." %}</p>
+  <form method="post" data-tick>{% csrf_token %}
+    <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button></div>
+    <div class="table"><table><thead><tr><th>{% translate "Type" %}</th><th>{% translate "Collections" %}</th></tr></thead><tbody>
+    {% for kind in types %}<tr>
+      <td><input type="hidden" name="shown" value="{{ kind.pk }}"><label class="tick"><input type="checkbox" name="offered" value="{{ kind.pk }}"{% if kind.offered %} checked{% endif %}><span>{{ kind.name|said }}{% if not kind.builtin %}<br><small class="soft">{% if kind.created_by %}{% blocktranslate trimmed with person=kind.created_by %}Made by {{ person }}, who can always use it{% endblocktranslate %}{% else %}{% translate "Made on this server" %}{% endif %}</small>{% endif %}</span></label></td>
+      <td>{{ kind.total }}</td>
+    </tr>{% endfor %}
+    </tbody></table></div>
+    <div class="row" style="margin-top:16px"><button class="btn go">{% translate "Save" %}</button><span class="soft" role="status"></span></div>
+  </form>
+</div>
+{% endblock %}
