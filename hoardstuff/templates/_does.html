@@ -1,0 +1,4 @@
+<dl>
+      <dt>{% translate "Reads there" %}</dt><dd>{% if row.plugin.reads %}{{ row.plugin.reads }}{% else %}{% translate "Everything on your lists." %}{% endif %}</dd>
+      <dt>{% translate "Changes there" %}</dt><dd>{% if not row.plugin.pushes %}{% translate "Nothing." %}{% else %}{% translate "Nothing, unless you choose both ways." %}<br>{% if row.plugin.changes %}{{ row.plugin.changes }}{% else %}{% translate "What you change here." %}{% endif %}{% endif %}</dd>
+    </dl>

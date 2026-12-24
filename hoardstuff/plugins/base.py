@@ -52,6 +52,11 @@ class Plugin:
     key_help = ""  # what key to enter
     key_link = ""  # where to get it
 
+    # What people read before they link their account: what HoardStuff sees there, and what it changes there when they
+    # choose both ways. Leave out the second when there is no push.
+    reads = ""
+    changes = ""
+
     def check(self, account: Account) -> str:
         """The account's name over there. Raises SignInNeeded when the secret is wrong."""
         raise NotImplementedError

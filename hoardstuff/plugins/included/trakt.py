@@ -37,6 +37,10 @@ class Trakt(Plugin):
     key, name, kinds = "trakt", "Trakt", ("screen",)
     about = gettext_lazy("Marks the films and series you have as watched, and keeps your collection there up to date.")
     signin = SIGNIN
+    reads = gettext_lazy(
+        "Your collection, what you watched and when, and your ratings. Only what you have here counts."
+    )
+    changes = gettext_lazy("Adds the films and seasons you have here to your collection. Never what you watched.")
     icon = ICON
     sends, every_read = "owned", False
 

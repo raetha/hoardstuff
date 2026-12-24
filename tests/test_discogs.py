@@ -290,15 +290,16 @@ def test_choosing_a_folder(client, people, records, there, link):
     link.synced.create(collection=records, add="owned")
     _sync(link)
     page = f"/collections/{other.pk}/sync/"
+    said = {"discogs-collection-add": "owned", "discogs-collection-way": "both"}
     seen = client.get(page).text
     assert "Every folder" in seen and "Attic" in seen and "Now added to Records" in seen
-    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "5", "discogs-collection-add": "owned"})
+    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "5", **said})
     assert {(one.collection, one.folder, one.add) for one in Synced.objects.all()} == {
         (records, "", "owned"), (other, "5", "owned")
     }  # fmt: skip
-    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "", "discogs-collection-add": "owned"})
+    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "", **said})
     assert {one.collection: one.add for one in Synced.objects.all()} == {records: "none", other: "owned"}
-    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "66", "discogs-collection-add": "owned"})
+    client.post(f"{page}discogs-collection/", {"discogs-collection-folder": "66", **said})
     assert not Synced.objects.filter(folder="66").exists()
 
 

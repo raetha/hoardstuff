@@ -43,6 +43,7 @@ class Simkl(Plugin):
     key, name, kinds = "simkl", "Simkl", ("screen",)
     about = gettext_lazy("Marks the films and series you have as watched. Nothing is changed at Simkl.")
     signin = SIGNIN
+    reads = gettext_lazy("What you watched and when, and your ratings. Only what you have here counts.")
     icon = ICON
     knows_owned, every_read = False, False
 

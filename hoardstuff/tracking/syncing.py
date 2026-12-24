@@ -149,12 +149,14 @@ class Turn:
         self.owns = plugin.sends == "owned"  # it is only told what this person has
         self.keeps = plugin.sends in ("owned", "both")  # it has a list of what this person has
         self.one_way = self.owns or not plugin.pushes  # what someone says here never goes there
-        self.synced = {synced.collection_id: synced for synced in link.synced.all()}
+        self.synced = {synced.collection_id: synced for synced in link.active}
         shelves = Collection.objects.visible_to(self.user).with_people().filter(type__lookup__in=plugin.kinds)
         shelves = [shelf for shelf in shelves if shelf.role_of(self.user) in ADDS]
         self.shelves = [shelf for shelf in shelves if shelf.pk in self.synced]
         # Some people keep a collection for each service, and those may overlap.
-        apart = Synced.objects.filter(link__connection__user=self.user).values_list("collection_id", flat=True)
+        apart = Synced.objects.filter(link__connection__user=self.user, done_at=None).values_list(
+            "collection_id", flat=True
+        )
         self.others = [shelf for shelf in shelves if shelf.pk not in {*self.synced, *apart}]
         adding = (self.synced[shelf.pk] for shelf in self.shelves)
         self.adding = {synced.folder: synced for synced in adding if synced.add != Synced.Add.NONE}
@@ -287,7 +289,8 @@ class Turn:
         return False
 
     def _sends(self, item) -> bool:
-        return self.synced[item.collection_id].send
+        synced = self.synced[item.collection_id]
+        return synced.send and not synced.once
 
     def _add(self, records: list[Record]) -> None:
         for shelf in self.shelves:
@@ -409,6 +412,9 @@ def sync(link: Link) -> None:
         if turn.shelves:
             turn.run()
             link.synced_at = now
+            link.synced.filter(pk__in=[synced.pk for synced in turn.synced.values() if synced.once]).update(done_at=now)
+            if not link.active.exists():
+                wait = None
         elif not turn.synced:
             wait = None
     except OutOfTime:

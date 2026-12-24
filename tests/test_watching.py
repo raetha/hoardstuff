@@ -12,10 +12,9 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.plugins import Account, Status
 from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.plugins.loading import loaded
-from hoardstuff.plugins.signin import Pending, Tokens
-from hoardstuff.tracking import accounts, syncing
+from hoardstuff.tracking import syncing
 from hoardstuff.tracking.accounts import SyncedForm
-from hoardstuff.tracking.models import Link, Personal, Synced
+from hoardstuff.tracking.models import Link, Personal
 
 HEAT = {"title": "Heat", "year": 1995, "ids": {"trakt": 1, "imdb": "tt0113277", "tmdb": 949}}
 DUNE = {"title": "Dune", "year": 2021, "ids": {"trakt": 2, "imdb": "tt1160419", "tmdb": 438631}}
@@ -167,22 +166,11 @@ def test_a_film_simkl_only_wants_is_not_watched(monkeypatch):
     assert record.status is not Status.READ and not record.reads
 
 
-def test_simkl_has_nothing_to_choose_and_starts_at_once(monkeypatch, client, people, films):
-    monkeypatch.setattr(accounts, "begin", lambda *_: Pending("ABCD", "https://simkl.com/pin", "device"))
-    monkeypatch.setattr(accounts, "finish", lambda *_: Tokens("access", "refresh", 0))
-    monkeypatch.setattr(simkl.Simkl, "check", lambda self, account: "robin")
-    client.force_login(people["robin"])
-    assert "ABCD" in client.post("/linked/simkl/", {"for": films.pk}, follow=True).text
-    seen = client.post("/linked/finish/", follow=True).text
-    assert Link.objects.get().next_at and "Simkl is linked. It is synced within a minute" in seen
-    assert Synced.objects.get().collection == films and "Stop syncing" in seen
-
-
 def test_what_people_can_choose(client, people, films):
     client.force_login(people["robin"])
     page = client.get(f"/collections/{films.pk}/sync/").text
     assert "Simkl" in page and "Trakt" in page and "Hardcover" not in page
-    for service, offered in (("trakt", {"add", "send"}), ("simkl", set())):
+    for service, offered in (("trakt", {"add", "way"}), ("simkl", {"way"})):
         plugin = loaded().plugins[service]
         form = SyncedForm(instance=linked(service, people["robin"]).synced.get(), plugin=plugin)
         assert set(form.fields) == offered
@@ -316,8 +304,7 @@ def test_linking_from_start_to_finish(client, people, films, heat, monkeypatch, 
     assert "hasn&#x27;t heard from you yet" in client.post("/linked/finish/", follow=True).text
     said_yes = True
     assert f"{name} is linked." in client.post("/linked/finish/", follow=True).text
-    if service == "trakt":
-        client.post(f"{page}trakt/", {"trakt-add": "none"})
+    client.post(f"{page}{service}/", {f"{service}-add": "none", f"{service}-way": "in"})
     syncing.sync_accounts()
     link = Link.objects.get()
     assert link.name.startswith("robin-") and link.synced_at and not link.problem
