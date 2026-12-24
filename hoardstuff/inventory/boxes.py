@@ -13,6 +13,7 @@ from . import copies, details, seasons
 from .models import Item
 
 MOST_LINES = 200
+LONGEST_LINE = 400
 LIKE_THE_BOX = ("format", "platform")  # the fields that a thing in a box starts with
 
 
@@ -63,7 +64,7 @@ def add_titles(box: Item, text: str, *, by) -> list[Item]:
     there = {item.called.casefold() for item in box.contents.all()}
     kind, made = box.collection.type.lookup, []
     for line in text.splitlines()[:MOST_LINES]:
-        item, title = start(box, by=by), line.strip()
+        item, title = start(box, by=by), " ".join(line[:LONGEST_LINE].split())
         if dated := re.fullmatch(r"(.+?)\s*\((\d{4})\)", title, re.ASCII):
             title, item.year = dated[1], int(dated[2])
         if kind == "screen":

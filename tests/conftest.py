@@ -5,6 +5,7 @@ import pytest
 import requests
 from django.core.cache import caches
 from django.db import connection
+from django.middleware import csrf
 from django.test.utils import CaptureQueriesContext
 from PIL import Image
 
@@ -24,6 +25,9 @@ def _alone(monkeypatch):
     kept.clear()
     monkeypatch.setattr(kept, "_halfway", lambda: len(connection.savepoint_ids) > 0)
     monkeypatch.setattr(kept, "_after_commit", lambda work: work())
+
+    # The random letters in every form would now and then spell a word that a test says isn't there.
+    monkeypatch.setattr(csrf, "CSRF_ALLOWED_CHARS", "BCDFGHJKLMNPQRSTVWXZ")
 
     def refuse(*args, **kwargs):
         raise requests.ConnectionError("tests don't use the network")

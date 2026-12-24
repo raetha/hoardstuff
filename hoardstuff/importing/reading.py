@@ -18,9 +18,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import BadFile
+from hoardstuff.plugins.files import open_zip
 
 NEWEST = 1  # the format_version this reads
 MOST = 100 * 1024 * 1024  # bytes of the list itself, without pictures and files
+MOST_LISTED = 16 * 1024 * 1024  # bytes of the list of what is in the zip file, enough for 150,000 pictures
 MOST_MONEY = 10**8
 MOST_WHOLE = 2**31 - 1
 MARK = "hoardstuff-export"
@@ -165,11 +167,13 @@ class Export:
         self.shelves = self.document.parts("collections")
 
     def _from_zip(self, path: Path) -> bytes:
+        self._file = path.open("rb")
         try:
-            self.zip = zipfile.ZipFile(path)
-            lists = [name for name in self.zip.namelist() if name.endswith(".json") and "__MACOSX" not in name]
-        except (zipfile.BadZipFile, ValueError, OSError) as exc:
-            raise NotAnExport(_("This file is damaged.")) from exc
+            self.zip = open_zip(self._file, MOST_LISTED)
+        except BadFile as exc:
+            self._file.close()
+            raise NotAnExport(str(exc)) from exc
+        lists = [name for name in self.zip.namelist() if name.endswith(".json") and "__MACOSX" not in name]
         if len(lists) != 1:
             raise NotAnExport(
                 _("This isn't an export from HoardStuff. Choose the JSON file, or the zip file it is in.")
@@ -194,6 +198,7 @@ class Export:
     def close(self) -> None:
         if self.zip:
             self.zip.close()
+            self._file.close()
 
     def __enter__(self):
         return self

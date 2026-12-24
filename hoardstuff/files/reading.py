@@ -6,7 +6,6 @@ which drops the place where a phone took them."""
 import io
 import re
 import unicodedata
-import zipfile
 from dataclasses import dataclass
 
 from django.core.files.base import ContentFile, File
@@ -14,12 +13,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from PIL import Image, ImageOps
 
-from hoardstuff.plugins.files import BadFile, decode
+from hoardstuff.plugins.files import BadFile, decode, open_zip
 
 MOST_BYTES = 50 * 1024 * 1024
 MOST_PIXELS = 50_000_000
 LONGEST_SIDE = 60_000  # a JPEG can't be longer
-MOST_LISTED = 2 * 1024 * 1024  # bytes a zip file's list of contents may take
 
 
 @dataclass(frozen=True)
@@ -93,15 +91,8 @@ def _picture(upload) -> tuple[str, File]:
 
 def _office(upload) -> str:
     """Word, Excel and OpenDocument files are zip files. Any other zip file could hold anything."""
-    upload.seek(max(0, upload.size - 66_000))
-    end = upload.read()
-    found = end.rfind(b"PK\x05\x06")
-    # Python reads the whole list of contents at once, however long it is.
-    if found < 0 or b"PK\x06\x07" in end or int.from_bytes(end[found + 12 : found + 16], "little") > MOST_LISTED:
-        raise BadFile(UNKNOWN)
     try:
-        upload.seek(0)
-        with zipfile.ZipFile(upload) as whole:
+        with open_zip(upload) as whole:
             names = set(whole.namelist())
             mime = b""
             if "mimetype" in names:

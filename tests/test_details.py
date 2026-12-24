@@ -1,6 +1,7 @@
 """Whose word a detail is: what the source says, what someone changed, the history of both, and pictures."""
 
 import io
+import time
 from datetime import timedelta
 
 import pytest
@@ -10,10 +11,11 @@ from django.utils import timezone
 from PIL import Image
 
 from hoardstuff import lookup, siteconfig
-from hoardstuff.inventory import covers, details
+from hoardstuff.inventory import boxes, covers, details
 from hoardstuff.inventory.models import Item, PersonalType
 from hoardstuff.inventory.refresh import refresh, refresh_details
 from hoardstuff.lookup import Candidate
+from hoardstuff.lookup.series import plain_name
 
 
 def _found(**more):
@@ -152,6 +154,17 @@ def test_details_are_checked_against_their_fields(shelf):
 )
 def test_values_between_commas(typed, values):
     assert details.split(typed) == values
+
+
+def test_a_long_text_takes_no_time(shelf, people):
+    """Finding patterns in a long gap can take minutes, in which nobody else gets a page."""
+    gap = f"x{' ' * 200_000}x"
+    box = Item.objects.create(collection=shelf, title="Box")
+    started = time.perf_counter()
+    assert details.split(gap) == [gap]
+    assert plain_name(gap) == "x"
+    assert [item.title for item in boxes.add_titles(box, gap, by=people["alex"])] == ["x"]
+    assert time.perf_counter() - started < 5
 
 
 # ---- the job

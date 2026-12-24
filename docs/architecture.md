@@ -385,13 +385,15 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
-## What strangers can use up
+## What one person can use up
 
-A home server has little to spare, so what someone without an account can take is limited.
+A home server has little to spare, so what someone can take is limited, most of all without an account.
 
-- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Many machines together can still fill the threads. That is a proxy's work.
+- Gunicorn waits for the rest of a request for as long as it takes, so a few half-sent ones would keep everyone out. `worker.py` stops listening to a connection that hasn't sent its first part in 10 seconds, or its body at 20 kB a second, and a new one that says nothing doesn't take up a thread. Someone who keeps opening new ones can still fill the threads: 60 half-sent requests at once hold everyone up for half a minute. That is a proxy's work, since it only passes on whole requests.
 - `BodyLimitMiddleware` refuses more than 1 MB from someone who isn't signed in. Django puts uploads in `/tmp` before a view asks who sent them, and there that is memory. The Compose files also give `/tmp` a size.
 - A search looks for 30 words at most, since a public collection can be searched by anyone and SQLite refuses thousands of conditions.
+- A zip file is opened with `open_zip` in `plugins/files.py`, which limits its list of contents. Python reads that at once: an export of 4 GB with nothing but a list would take more than 20 GB of memory.
+- Python looks for a pattern in a text without letting other threads in, and some patterns take a thousand times as long for a text that is thirty times as long. So whoever looks for one in a title or a line cuts it to a few hundred letters first.
 - Pictures are fetched only over https, on its usual port, from public addresses. The name could lead elsewhere a moment later, but then its certificate doesn't fit.
 
 ## HTTPS and proxies

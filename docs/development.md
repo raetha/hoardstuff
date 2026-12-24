@@ -5,6 +5,7 @@
 | Path | What it is |
 | --- | --- |
 | `hoardstuff/accounts/` | People, signing in, two-step sign-in, first-run setup |
+| `hoardstuff/setup/` | The steps on a new server, and choosing its database |
 | `hoardstuff/siteconfig/` | Settings saved from the web page or pinned by a variable |
 | `hoardstuff/mail/` | Sending email, and its settings page |
 | `hoardstuff/sso/` | Signing in with an account at another service, over OpenID Connect |
@@ -12,6 +13,10 @@
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
+| `hoardstuff/lists/` | Favorites and lists |
+| `hoardstuff/lending/` | Loans, and asking to borrow |
+| `hoardstuff/notices/` | Emails about what others did, and who wants which |
+| `hoardstuff/phone/` | Installing it on a phone, and the offline copy |
 | `hoardstuff/wishes/` | Wish lists, gifts, links to shops and their prices |
 | `hoardstuff/lookup/` | Finding a thing's details: what to ask which source, and the requests. The sources are plugins |
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |

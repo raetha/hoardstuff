@@ -73,3 +73,10 @@ def test_value_from_a_secret_file(tmp_path, monkeypatch):
     (tmp_path / "key").write_text("from-file\n")
     monkeypatch.setenv("HOARDSTUFF_TMDB_KEY_FILE", str(tmp_path / "key"))
     assert env.get("TMDB_KEY") == "from-file"
+
+
+def test_the_guide_names_every_variable():
+    guide = Path("docs/guide/settings.md").read_text()
+    only_in_the_browser = {"light_logo", "dark_logo", "mail_google_token", "mail_google_address"}
+    names = {f"`HOARDSTUFF_{key.upper()}`" for key in siteconfig.OPTIONS.keys() - only_in_the_browser}
+    assert not {name for name in names if name not in guide}
