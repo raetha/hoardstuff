@@ -1,12 +1,13 @@
-# HoardStuff: docker-compose example
-# Copy this file to docker-compose.yml, and .env.example to .env if you want to change anything.
+# HoardStuff, from its published image. Save this file as compose.yaml in a folder of its own, and run:
+#   docker compose up -d
+# To change something, put .env.example beside it as .env.
 # Everything has a default: as it stands, this keeps its data in ./data with SQLite.
-# For PostgreSQL or MariaDB, with Valkey, use a compose.yaml from examples/databases/ instead.
+# For PostgreSQL, MariaDB or more than one worker, with Valkey, use a compose.yaml from examples/databases/ instead.
 
 services:
   hoardstuff:
     container_name: hoardstuff
-    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-dev}
     restart: unless-stopped
     # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
     # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
@@ -35,3 +36,4 @@ services:
       HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
       HOARDSTUFF_DATABASE_URL: "${HOARDSTUFF_DATABASE_URL:-}"
       HOARDSTUFF_REDIS_URL: "${HOARDSTUFF_REDIS_URL:-}"
+      HOARDSTUFF_WORKERS: "${HOARDSTUFF_WORKERS:-}"

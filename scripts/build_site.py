@@ -370,6 +370,8 @@ def build_pages(out: Path, demo_home: str) -> None:
 
     shutil.copytree(ROOT / "docs/images", out / "images")
     shutil.copy(SITE / "site.css", out)
+    # What the install steps download, at an address that stays the same from one release to the next.
+    shutil.copy(ROOT / "examples/docker-compose.yml.example", out / "compose.yaml")
 
 
 def check(out: Path) -> None:

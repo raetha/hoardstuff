@@ -1,0 +1,64 @@
+# HoardStuff with its built-in database, SQLite, and Valkey, so that it can run more than one worker.
+# Most homes don't need this: docs/guide/install.md, "Workers and Valkey", says when it helps.
+#
+# Copy this file and ../.env.example (as .env) to a folder of their own, and set VALKEY_PASSWORD in .env.
+
+services:
+  hoardstuff:
+    container_name: hoardstuff
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    # Nothing in the container can be changed but /data and /tmp. The rights left are for handing
+    # /data to PUID and PGID at the start; HoardStuff then runs as that user, without any.
+    read_only: true
+    tmpfs: ["/tmp:size=512m,noexec,nosuid,nodev"]
+    pids_limit: 200
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${PORT:-8000}:8000"
+      # Answers once HoardStuff has a certificate: Server settings, HTTPS and proxies.
+      - "${HTTPS_PORT:-8443}:8443"
+    volumes:
+      # The database, pictures, the secret key and the backups.
+      - "${VOL_DATA:-./data}:/data"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      HOARDSTUFF_URL: "${HOARDSTUFF_URL:-}"
+      HOARDSTUFF_TRUSTED_PROXIES: "${HOARDSTUFF_TRUSTED_PROXIES:-}"
+      HOARDSTUFF_REDIS_URL: "redis://:${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}@valkey:6379"
+      # Each worker answers people on a processor core of its own. They need Valkey to work together.
+      HOARDSTUFF_WORKERS: "${WORKERS:-2}"
+    networks: [default, data]
+    depends_on:
+      valkey: {condition: service_healthy}
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    user: valkey
+    # Only holds what can be fetched again, so nothing is written to disk, and the oldest goes when it is full.
+    command: ["valkey-server", "--save", "", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    # Whoever can write here can take over HoardStuff, hence the password and the closed network.
+    environment:
+      VALKEY_EXTRA_FLAGS: "--requirepass ${VALKEY_PASSWORD}"
+      REDISCLI_AUTH: "${VALKEY_PASSWORD}"
+    read_only: true
+    tmpfs: [/data]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+networks:
+  default:
+  # Valkey is only on this one: nothing outside reaches it, and it reaches nothing outside.
+  data:
+    internal: true

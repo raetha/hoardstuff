@@ -29,7 +29,7 @@ services:
 
   hoardstuff:
     container_name: hoardstuff
-    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-latest}
+    image: ghcr.io/raetha/hoardstuff:${IMAGE_TAG:-dev}
     restart: unless-stopped
     read_only: true
     tmpfs: ["/tmp:size=512m,noexec,nosuid,nodev"]
