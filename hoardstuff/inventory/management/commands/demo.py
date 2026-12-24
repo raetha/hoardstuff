@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, removing, spines
+from hoardstuff.inventory import boxes, copies, details, places, printed_books, removing, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -236,6 +236,14 @@ Charizard|Pokémon|1999|Base Set|4|Rare|Foil|PSA 6
 Snorlax|Pokémon|1999|Jungle|11|Rare|Foil|
 Dark Magician|Yu-Gi-Oh!|2002|Legend of Blue Eyes White Dragon|LOB-005|Ultra Rare||
 """
+# Lincoln cents, for a coin book that is well under way: a year and mint, and what is special about it
+CENTS = """
+1909 VDB, 1910, 1911, 1912, 1913, 1914, 1915, 1916, 1917, 1917-D, 1918, 1918-S, 1919, 1919-D, 1919-S, 1920, 1920-D,
+1923, 1924, 1925, 1926, 1927, 1927-D, 1928, 1929, 1929-D, 1929-S, 1930, 1930-D, 1930-S, 1934, 1934-D, 1935, 1935-D,
+1935-S, 1936, 1936-D, 1936-S, 1937, 1937-D, 1937-S, 1938, 1939, 1940, 1940-D, 1940-S, 1941, 1941-D, 1941-S, 1942,
+1942-D, 1942-S, 1943, 1943-D, 1943-S, 1944, 1944-D, 1944-S, 1945, 1945-D, 1945-S, 1946, 1946-D, 1947, 1948, 1949-D,
+1950, 1950-D, 1951, 1951-D, 1952, 1952-D, 1953-D, 1954, 1955, 1955 doubled die, 1956-D, 1957, 1957-D, 1958, 1958-D
+"""
 # name | country | year | kind | face value | catalogue number | grade
 COINS = """
 Morgan dollar|United States|1881|Coin|1 dollar|KM# 110|Extremely fine
@@ -444,6 +452,19 @@ class Command(BaseCommand):
                 tray, alex, title, country, year, "Study > Drawer", kind=kind, face_value=face_value,
                 catalogue_number=number, grade=grade,
             )  # fmt: skip
+        for one in " ".join(CENTS.split()).split(", "):
+            date_and_mint, _space, variety = one.partition(" ")
+            year, _dash, mint = date_and_mint.partition("-")
+            self._add(
+                tray, alex, "Lincoln cent", "United States", year, "Study > Drawer", kind="Coin", face_value="1 cent",
+                mint_mark=mint, variety=variety,
+            )  # fmt: skip
+        for key in ("us-cent-wheat", "us-dollar-morgan"):
+            tray.slot_books.create(printed=key, name=printed_books.by_key()[key].name)
+        tray.slot_books.create(
+            name="British pennies, 1937 to 1967", maker="United Kingdom", face_value="1 penny",
+            lines="1937-1940\n1944-1949\n? 1950\n? 1951\n1953\n1961-1967",
+        )  # fmt: skip
         stamps = shelf(alex, "Stamp album", "stamps", "brick")
         for title, country, year, face_value, number, state in rows(STAMPS):
             self._add(

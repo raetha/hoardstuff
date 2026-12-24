@@ -13,8 +13,8 @@ A type says what a collection holds and which details each thing has. Everything
 | LEGO sets | Set number, what you have (sealed, complete, no box, parts missing), whether it's built, pieces, minifigures, theme, subtheme, age |
 | Collectible card games | Game, set and number, finish (such as foil), rarity, edition, language, kind of card, artist, who graded it and the grade, what it does. For Magic, Pokémon, Yu-Gi-Oh! and any other game |
 | Sports cards | Sport, team, brand, set and number, parallel or insert, rookie card, numbering such as 17/99, who graded it and the grade |
-| Coins & banknotes | Country, kind, face value, mint mark, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
-| Stamps | Country, state (such as mint, never hinged), format, face value, catalogue number, colour, perforation, watermark |
+| Coins & banknotes | Country, kind, face value, mint mark, variety or error, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
+| Stamps | Country, state (such as mint, never hinged), format, face value, variety or error, catalogue number, colour, perforation, watermark |
 
 Each type opens in the view that suits it, such as a binder for cards. You can [choose another](collections.md#choose-how-it-opens) for each collection.
 

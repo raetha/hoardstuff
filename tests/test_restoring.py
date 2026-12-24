@@ -66,6 +66,7 @@ NOT_BACK = {
     "lists.ThingList": {"public_token": "as with a collection"},
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
+    "inventory.SlotBook": {},
     "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
     "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
     "inventory.ItemChange": {},
@@ -239,6 +240,11 @@ def hoard(people, picture, shelf):
     desk = Collection.objects.create(owner=robin, name="Pens", type=pens)
     pen = desk.items.create(title="A pen", added_by=robin, data={"nib": "F", "bought_with": "Birthday money"})
 
+    coins = Collection.objects.create(owner=robin, name="Coins", type=CollectionType.objects.get(slug="coins"))
+    coins.items.create(title="Lincoln cent", added_by=robin, data={"mint_mark": "S", "variety": "VDB"})
+    coins.slot_books.create(name="Wheat cents", printed="us-cent-wheat", left_out=["1922||nod||||"])
+    coins.slot_books.create(name="Pennies", maker="Ireland", face_value="1 penny", lines="1928-1968\n? 1933")
+
     favorites = favorites_of(robin)
     put(favorites, [book.pk, pen.pk])
     best = ThingList.objects.create(owner=robin, name="Best", note="Of all", wall="petrol")
@@ -270,7 +276,8 @@ def hoard(people, picture, shelf):
     # Each from a moment of its own, long ago.
     for number, model in enumerate(
         (Item, ThingList, WishList, Wish, *map(apps.get_model, (
-            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "files.Attachment", "lists.ListEntry",
+            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "inventory.SlotBook",
+            "files.Attachment", "lists.ListEntry",
         )))
     ):  # fmt: skip
         for row in model._base_manager.order_by("pk"):
@@ -521,10 +528,10 @@ def test_from_a_collections_own_page(hoard, robin, people):
     answer = robin.post(reverse("import", args=[target.pk]), files)
     assert not Upload.objects.exists()
     chosen = {row["name"]: row["chosen"] for row in robin.get(answer.url).context["rows"]}
-    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": ""}
+    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": "", "Coins": ""}
     # In one for something else it is read as any other list.
     films = Collection.objects.create(
-        owner=people["robin"], name="Coins", type=CollectionType.objects.get(slug="coins")
+        owner=people["robin"], name="Stamps", type=CollectionType.objects.get(slug="stamps")
     )
     answer = robin.post(reverse("import", args=[films.pk]), {"files": SimpleUploadedFile("x.zip", content)})
     assert Upload.objects.exists() and "back" not in answer.url
@@ -612,9 +619,9 @@ def test_files_only_as_far_as_there_is_room(hoard, robin):
 
 def test_a_new_type_isnt_made_twice(hoard, robin):
     content = download(robin)
-    bring_back(robin, content, **{"into-1": "new", "into-0": "new", "into-2": "new"})
+    bring_back(robin, content, **{"into-1": "new", "into-0": "new", "into-2": "new", "into-3": "new"})
     assert CollectionType.objects.filter(builtin=False).count() == 1
-    assert Collection.objects.count() == 6 and PersonalType.objects.count() == 1
+    assert Collection.objects.count() == 8 and PersonalType.objects.count() == 1
 
 
 # ---- receiving and clearing up

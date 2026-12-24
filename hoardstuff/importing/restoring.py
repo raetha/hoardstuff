@@ -37,9 +37,11 @@ from hoardstuff.inventory.models import (
     Membership,
     PersonalType,
     Picture,
+    SlotBook,
     Tag,
     _without_article,
 )
+from hoardstuff.inventory.printed_books import by_key
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, favorites_of, put, tidy
 from hoardstuff.lists.models import ListEntry, ThingList
@@ -55,6 +57,7 @@ from .saving import LET_GO, Known, ids_of
 
 log = logging.getLogger(__name__)
 NEW = "new"
+MOST_BOOKS, MOST_LEFT_OUT = 200, 1500  # coin books in one collection, and places in one
 MOST_NAMED = 20  # things that went wrong and are told by name
 SERVICE = r"[a-z0-9_-]{1,30}"
 PERSONAL = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
@@ -322,6 +325,7 @@ class Restorer:
                 self._failed(thing.text("title", 300))
             self._further()
         self._series(part)
+        self._slot_books(part)
 
     @transaction.atomic
     def _new_shelf(self, part: Part) -> Collection:
@@ -398,6 +402,26 @@ class Restorer:
                 row.left_out = sorted({*row.left_out, *(key[:300] for key in one.words("left_out")[:1000])})
                 row.off = one.true("off")
                 row.save(update_fields=["left_out", "off"])
+
+    def _slot_books(self, part: Part) -> None:
+        """Coin books and stamp books that aren't here yet, which only who manages the collection can start."""
+        if self.role not in CHANGES_ALL:
+            return
+        here = {(book.printed, "" if book.printed else book.name) for book in self.shelf.slot_books.all()}
+        for one in part.parts("slot_books")[:MOST_BOOKS]:
+            name, printed = one.text("name", 120), one.code("printed", 40)
+            lines = "" if printed else one.text("lines", SlotBook.LONGEST_LINES)
+            known = printed in by_key() if printed else name and lines
+            if not known or (printed, "" if printed else name) in here:
+                continue
+            here.add((printed, "" if printed else name))
+            book = self.shelf.slot_books.create(
+                name=name or printed, printed=printed, maker=one.text("maker", 300),
+                face_value=one.text("face_value", 60), lines=lines,
+                left_out=[key[:300] for key in one.words("left_out")[:MOST_LEFT_OUT]],
+            )  # fmt: skip
+            if made := one.moment("made_at"):
+                self.shelf.slot_books.filter(pk=book.pk).update(created_at=made)
 
     # ---- one thing
 

@@ -90,6 +90,18 @@ Two people who share collections can both have Dune, and one person can have it 
 - What someone has in another collection of their own counts as had. A friend's copy doesn't, but is named. For someone who only looks at a collection, only what is in it counts.
 - A filter or search in the Series view hides the gaps, since what it hides isn't missing. The public page never has them.
 
+### Coin books and stamp books
+
+A series has a source that lists its parts. Coins have none that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books that come with HoardStuff are our own (`inventory/printed_books.py`), written from plain facts: which year was made at which mint.
+
+- **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored (`SlotBook`). So a corrected book, or a coin that gets its year, is right everywhere at once.
+- **A coin that doesn't say enough is asked about, not guessed.** It shows under "These may belong here". In a book of a US coin that has mint marks, no mark means Philadelphia, as collectors read it.
+- Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
+- Rarities stand beside the book and don't count, like a companion to a series.
+- `Printed.key` and `Slot.key` are stored, with a book and with what was left out. Never change either for a place that was there.
+- Thousands of coins are many of the same, so places are looked up once for each different set of facts. All 28 books for 10,000 coins take under a second on a laptop.
+- The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
+
 ## Box sets and seasons
 
 What is in a box is an item of its own that points to the box (`Item.box`), one level deep. A list of titles in the box's `data` would have been less work, but then a film in it could have no rating, cover, list or place in its series.

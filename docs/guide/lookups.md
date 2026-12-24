@@ -63,6 +63,8 @@ Cards of other games, such as Lorcana or One Piece, are filled in by hand in the
 
 There are databases for these, but we found none whose terms let an app keep the details and show them to the people you share with. If you know of one, [tell us](https://github.com/raetha/hoardstuff/issues).
 
+For US and euro coins there are [coin books](collections.md#coin-books-and-stamp-books), which know the years and mints and fill in a coin's details when you add it from an empty place.
+
 ## Details stay up to date
 
 Each thing's source is asked again every 30 days, and what is new is filled in. Whoever runs the server can change how often, or turn it off, under **Server settings → Data sources**. To do it now, open a thing and choose **Check for newer details**.

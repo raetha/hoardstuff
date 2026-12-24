@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ laid.name }} · {% endblock %}
+{% block main %}
+<div class="wall top" style="{{ wall_style }}">
+  <div>
+    <p><a href="{% url 'collection' shelf.pk %}?view=books">{{ shelf.name }}</a></p>
+    <h1>{{ laid.name }}</h1>
+    <p>{% include "_had.html" %}</p>
+  </div>
+  <div class="row"><div class="pick" role="group" aria-label="{% translate "View" %}"><a href="?"{% if not listed %} aria-current="true"{% endif %}>{% translate "Book" %}</a><a href="?show=missing"{% if listed %} aria-current="true"{% endif %}>{% translate "Missing" %}</a></div></div>
+</div>
+{% if listed %}
+<div class="wrap">
+  {% for heading, state, spots in groups %}<section class="part" id="{{ state }}"><h2>{{ heading }}</h2>
+    {% if state == "beside" %}<p class="soft">{% translate "These are hard to find, so they aren't counted." %}</p>{% endif %}
+    <ul class="choose-book">{% for spot in spots %}<li><div><h3>{{ spot.member.title }}</h3>{% for other in spot.others %}<p class="also"><a href="{{ other.href }}">{% include "_whose_in.html" %}</a></p>{% endfor %}</div>
+      <div class="row">{% if state == "left" %}{% if can_add %}<form method="post" action="{% url 'book_count' shelf.pk book.pk %}">{% csrf_token %}<button class="btn" name="again" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.member.title %}Count it again: {{ title }}{% endblocktranslate %}">{% translate "Count it again" %}</button></form>{% endif %}
+      {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'book_count' shelf.pk book.pk %}">{% csrf_token %}<button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.member.title %}Leave it out: {{ title }}{% endblocktranslate %}">{% translate "Leave it out" %}</button></form>{% endif %}
+      <a class="btn" href="{{ spot.wish }}" data-popup="keep" aria-label="{% blocktranslate with title=spot.member.title %}Wish for it: {{ title }}{% endblocktranslate %}">{% translate "Wish for it" %}</a>
+      {% if can_add %}<a class="btn" href="{{ spot.add }}" data-popup aria-label="{% blocktranslate with title=spot.member.title %}Add it: {{ title }}{% endblocktranslate %}">{% translate "Add it" %}</a>{% endif %}{% endif %}</div></li>{% endfor %}</ul></section>
+  {% empty %}<h2>{% translate "Nothing is missing" %}</h2>{% endfor %}
+</div>
+{% else %}
+<div class="floor" style="{{ wall_style }}">
+  {% for heading, spots in laid.pages %}<section class="page">{% if heading %}<h2>{{ heading }}</h2>{% endif %}
+    <ul class="slots {{ shelf.type.shape }}">{% for spot in spots %}{% with item=spot.item %}<li>
+      {% if spot.state == "here" or spot.state == "elsewhere" %}<a class="slot has{% if spot.state == "elsewhere" %} away{% endif %}" href="{{ item.href }}" title="{{ item.called }}" aria-label="{% if spot.state == "here" %}{% blocktranslate with title=spot.member.title %}{{ title }}: you have it{% endblocktranslate %}{% else %}{% blocktranslate with title=spot.member.title collection=item.collection %}{{ title }}: in {{ collection }}{% endblocktranslate %}{% endif %}">{% if item.cover %}<img src="{{ item.small_cover_href }}" alt="" loading="lazy">{% else %}<span aria-hidden="true">{{ spot.slot.year|default:"✓" }}</span>{% endif %}</a>
+      {% elif spot.add and spot.state != "left" %}<a class="slot" href="{{ spot.add }}" data-popup title="{% translate "Add it" %}" aria-label="{% blocktranslate with title=spot.member.title %}{{ title }}: missing. Add it{% endblocktranslate %}"></a>
+      {% else %}<span class="slot{% if spot.state == "left" %} left{% endif %}"><span class="hide">{% if spot.state == "left" %}{% translate "Left out" %}{% else %}{% translate "Missing" %}{% endif %}</span></span>{% endif %}
+      <small>{{ spot.slot.label }}{% if spot.slot.title and spot.slot.title not in spot.slot.label %}<br>{{ spot.slot.title }}{% endif %}</small></li>{% endwith %}{% endfor %}</ul></section>{% endfor %}
+</div>
+{% endif %}
+<div class="wrap">
+  {% if laid.unsure %}<section class="part"><h2>{% translate "These may belong here" %}</h2><p class="soft">{% translate "Fill in the country, face value, mint mark, or which design or variety it is, and it goes in its place." %}</p>
+    <ul class="plain">{% for item in laid.unsure %}<li><a href="{{ item.href }}">{{ item.called }}</a>{% if item.dated %} {{ item.dated }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+  {% if elsewhere %}<section class="part"><h2>{% translate "In your other collections" %}</h2>
+    <ul class="plain">{% for spot in elsewhere %}{% for other in spot.others %}<li>{% blocktranslate trimmed with href=other.href title=spot.member.title collection=other.collection %}<a href="{{ href }}">{{ title }}</a> in {{ collection }}{% endblocktranslate %}</li>{% endfor %}{% endfor %}</ul></section>{% endif %}
+  {% if can_change %}<div class="row">{% if not book.printed %}<a class="btn" href="{% url 'book_edit' shelf.pk book.pk %}">{% translate "Change this book" %}</a>{% endif %}
+    <form method="post" action="{% url 'book_delete' shelf.pk book.pk %}"><details>{% csrf_token %}<summary><span class="btn bad">{% translate "Remove this book" %}</span></summary><p style="margin-top:14px">{% translate "Your things stay in the collection. Only the book goes." %}</p><button class="btn bad">{% translate "Yes, remove it" %}</button></details></form></div>{% endif %}
+</div>
+{% endblock %}

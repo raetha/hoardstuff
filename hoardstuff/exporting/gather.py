@@ -195,6 +195,17 @@ class Export:
             _filled(name=row.name, left_out=row.left_out) | {"off": row.off} for row in rows if row.series_key in keys
         ]
 
+    @staticmethod
+    def _slot_books(shelf) -> list[dict]:
+        """Coin books and stamp books. What fills them, the things say themselves."""
+        return [
+            _filled(
+                name=book.name, printed=book.printed, maker=book.maker, face_value=book.face_value, lines=book.lines,
+                left_out=book.left_out, made_at=book.created_at,
+            )
+            for book in shelf.slot_books.all()
+        ]  # fmt: skip
+
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
         items = shelf.items.all()
@@ -235,6 +246,7 @@ class Export:
             "made_at": _plain(shelf.created_at),
             **(_shared(shelf) if mine else {}),
             **_filled(left_out=left_out, series=self._series(shelf, items)),
+            **_filled(slot_books=self._slot_books(shelf)),
             "fields": [
                 {
                     "name": _name(field.path), "label": field.label, "kind": field.kind,

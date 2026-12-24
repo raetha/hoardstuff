@@ -1,5 +1,7 @@
 """Finding things by words, in the database. facets.py narrows down what this finds."""
 
+import re
+
 from django.db.models import Q
 
 from . import private
@@ -14,6 +16,8 @@ def matching(items, query: str, places: Places, shelves):
     known = private.known_to(places.user, shelves) if query else Q()
     for word in query.lower().split()[:MOST_WORDS]:
         found = Q(search_text__contains=word) | known & Q(private_text__contains=word)
+        if coin := re.fullmatch(r"(\d{3,4})-([a-z]{1,2})", word):  # 1909-S: a year and a mint mark
+            found |= Q(year=int(coin[1]), data__mint_mark__iexact=coin[2])
         items = items.filter(found | places.called(word))
     return items
 

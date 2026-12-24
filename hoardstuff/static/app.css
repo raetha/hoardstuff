@@ -408,6 +408,34 @@ td a { font-weight: 650; }
 .album .front:focus-visible { outline-color: currentColor; }
 .times { position: absolute; top: 9px; right: 9px; padding: 3px 7px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font: 800 15px/1 var(--tall); pointer-events: none; }
 
+/* A coin book or stamp book: a place for each, empty until someone has it. */
+.slot-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 26px 34px; list-style: none; margin: 0 0 30px; padding: 0; }
+.slot-books a { display: block; text-decoration: none; }
+.slot-books strong { display: block; font: 800 24px/1.1 var(--tall); overflow-wrap: anywhere; }
+.slot-books a:hover strong { text-decoration: underline; }
+.slot-books small { color: var(--soft); font-size: 15px; }
+.filled { display: block; height: 12px; margin: 10px 0 6px; border: 1px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.filled i { display: block; height: 100%; background: var(--ink); }
+.choose-book { list-style: none; margin: 0; padding: 0; }
+.choose-book li { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.choose-book li > div:first-child { flex: 1 1 260px; }
+.choose-book :is(h3, p) { margin: 0; }
+.page { margin: 0 var(--gutter) 26px; padding: 16px 14px 18px; border-radius: 8px; background: var(--board); color: var(--on-board); }
+.page h2 { margin: 0 0 12px; font-size: 24px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 8px; list-style: none; margin: 0; padding: 0; }
+.slots li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.slots small { margin-top: 6px; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+.slot { display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; overflow: hidden; border: 2px dashed currentColor; color: inherit; text-decoration: none; background: color-mix(in srgb, #000 22%, transparent); }
+.slots.coin .slot { border-radius: 50%; }
+.slots.stamp .slot { height: 84px; border-radius: 2px; }
+.slot.has { border: 3px solid currentColor; background: var(--on-board); }
+.slot.has span { color: var(--board); font: 800 20px/1 var(--tall); }
+.slot.has.away { border-style: double; border-width: 6px; }
+.slot.left { opacity: 0.45; border-style: dotted; }
+.slot img { width: 100%; height: 100%; object-fit: cover; }
+a.slot:hover { outline: 3px solid currentColor; outline-offset: 2px; }
+a.slot:focus-visible { outline-color: currentColor; }
+
 .only { padding: 0 var(--gutter) 20px; }
 .only p { margin: 0; }
 
@@ -436,6 +464,11 @@ td a { font-weight: 650; }
 .tools form { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 380px; }
 .tools input[type="search"] { flex: 2 1 180px; width: auto; }
 .tools select { flex: 1 1 130px; width: auto; }
+/* With this many choices they get rows of their own, wide enough to read. */
+@media (min-width: 700px) {
+  .tools form:has(select:nth-of-type(5)) { flex-basis: 100%; }
+  .tools form:has(select:nth-of-type(5)) select { flex-basis: auto; max-width: 260px; }
+}
 .wall.tools input, .wall.tools select { border-color: transparent; }
 main:has(.floor) { display: flex; flex-direction: column; }
 .floor { background: var(--wall); flex: 1; display: flex; flex-direction: column; }
@@ -863,7 +896,10 @@ legend h2 { font: inherit; }
 [data-theme="contrast"] .spine.real img, [data-theme="contrast"] .spine.real::after { display: none; }
 [data-theme="contrast"] .spine.spine.spine.digital { border-style: dashed; }
 [data-theme="contrast"] .cover.drawn { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
-[data-theme="contrast"] .album { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
+[data-theme="contrast"] :is(.album, .page) { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
+[data-theme="contrast"] .slot { background: none; }
+[data-theme="contrast"] .slot.has { background: var(--ink); }
+[data-theme="contrast"] .slot.has span { color: var(--bg); }
 [data-theme="contrast"] .played-on.played-on { background: var(--bg); color: var(--ink); border: 1px solid var(--ink); }
 [data-theme="contrast"] .spine .played-on { margin-top: 0; border: 0; }
 [data-theme="contrast"] :is(.glance li, .times) { border: 1px solid var(--ink); }
@@ -881,7 +917,7 @@ legend h2 { font: inherit; }
 }
 /* Windows' contrast themes replace every background. These say something with theirs. */
 @media (forced-colors: active) {
-  .spine, .cover, .played-on, .album, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
+  .spine, .cover, .played-on, .album, .slot, .filled, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
   .btn, .pick, .callout, .face, .owned, .most, .added, .notes li { border: 2px solid; }
   :is(.pick, .scopes, .facet, .bar nav, .menu > div) a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .chips input:checked + i { outline-color: Highlight; }

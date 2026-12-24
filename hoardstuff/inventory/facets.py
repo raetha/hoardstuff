@@ -203,14 +203,17 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None) -> list[Fa
     those decide whether a thing is called unread or unwatched."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
+    looked_for = set()  # what people look for one by one, such as a rare variety: each shows, however few have it
     for shelf in shelves:
         for spec in shelf.fields:
             if spec["kind"] in ("text", "choice", "list") and not spec.get("spans"):
                 found.setdefault(spec["key"], (said(spec["label"]), spec["kind"], set()))[2].add(shelf.pk)
+                if spec.get("pick"):
+                    looked_for.add(spec["key"])
     fields = {
         key: Facet(
             f"data.{key}", label, _data_value(key, having), _chosen_piles if kind == "choice" else _data_piles,
-            chosen=kind == "choice",
+            chosen=kind == "choice" or key in looked_for, some=key in looked_for,
         )
         for key, (label, kind, having) in found.items()
     }  # fmt: skip

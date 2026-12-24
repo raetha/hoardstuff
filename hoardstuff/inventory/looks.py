@@ -68,7 +68,8 @@ CALLED = {
 def views_of(kind) -> dict:
     """The views of a collection of this type, as they are called there."""
     sets = {"series": _("Sets")} if kind.series_label == "Set" else {}
-    return VIEWS | CALLED.get(kind.shape, {}) | sets
+    books = {"books": _("Books")} if kind.lookup in ("coins", "stamps") else {}  # with a place for each: slots.py
+    return VIEWS | CALLED.get(kind.shape, {}) | sets | books
 
 
 def wall_style(key: str) -> str:

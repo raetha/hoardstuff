@@ -577,6 +577,11 @@ class Item(models.Model):
         return None if hidden else self.data.get(key)
 
     @property
+    def dated(self) -> str:
+        """Its year, with the mint of a coin as collectors write it: 1909-S."""
+        return "-".join(str(part) for part in (self.year, self.open_value("mint_mark")) if part)
+
+    @property
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
@@ -587,7 +592,9 @@ class Item(models.Model):
         """What sets it apart from other editions in the same format."""
         printing = f"{self.series} {self.series_number}".strip() if self.collection.type.series_label == "Set" else ""
         held = seasons.named(seasons.read(self.data))
-        parts = (printing, held, self.open_value("edition"), self.open_value("file"), self.year)
+        parts = (
+            printing, held, self.open_value("edition"), self.open_value("variety"), self.open_value("file"), self.dated,
+        )  # fmt: skip
         return ", ".join(str(part) for part in parts if part)
 
     @property
@@ -656,6 +663,30 @@ class Series(models.Model):
 
         members = [lookup.Member(**member) for member in self.members]
         return lookup.WholeSeries(self.name, members, source_url=self.source_url, source=self.source)
+
+
+class SlotBook(models.Model):
+    """A coin book or a stamp book in a collection: which ones someone is after. What fills it is worked out when a
+    page asks: see slots.py."""
+
+    LONGEST_LINES = 20_000
+
+    collection = models.ForeignKey(Collection, models.CASCADE, related_name="slot_books")
+    printed = models.SlugField(max_length=40, blank=True)  # the key of one from printed_books.py. The rest says it here
+    name = models.CharField(max_length=120)
+    maker = models.CharField(max_length=300, blank=True)  # the country
+    face_value = models.CharField(max_length=60, blank=True)
+    lines = models.TextField(blank=True)  # what has a place in it, as someone wrote it
+    left_out = models.JSONField(default=list)  # the keys of places that nobody here wants to fill
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+
+    def __str__(self):
+        from .slots import name_of
+
+        return name_of(self)
 
 
 class Picture(models.Model):
