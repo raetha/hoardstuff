@@ -230,13 +230,13 @@ class Demo:
 
     def shelve_search(self) -> None:
         """Writes down every thing for the search page, with what demo.js needs to narrow and sort them."""
-        from hoardstuff.inventory import facets, finding_views
+        from hoardstuff.inventory import facets, finding_views, things
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
         from hoardstuff.lending.loans import out
         from hoardstuff.lists.keeping import by_item
 
-        shelves = {shelf.pk: shelf for shelf in finding_views._collections(self.person)}
+        shelves, items = (known := things.seen_by(self.person)).shelves, known.things
         seen = Item.objects.filter(collection__in=shelves)
         cards: dict[int, str] = {}
         for number in range(1, seen.count() // finding_views.PER_PAGE + 2):
@@ -245,15 +245,14 @@ class Demo:
                 cards[int(pk)] = card.replace('href="/items/', 'href="../items/')
         if missing := set(seen.values_list("pk", flat=True)) - set(cards):
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
-        texts, items = self.texts(seen), facets.things(seen, shelves, self.person)
-        lent = out(self.person, items)
+        texts, lent = self.texts(seen), out(self.person, items)
         ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person), lent)
         ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding_views.in_order(items, sort)] for sort in finding_views.SORTS}
         found = [
             {
                 "text": texts[item.pk], "card": cards[item.pk],
-                "in": {way.key: values for way in ways if (values := dict(way.read(item)))},
+                "in": {way.key: values for way in ways if (values := way.read(item))},
                 "at": {r.key: str(value) for r in ranges if (value := r.read(item)) is not None},
                 "order": {sort: order.index(item.pk) for sort, order in orders.items()},
             }

@@ -18,7 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from psycopg import IsolationLevel
 
-from hoardstuff import BUILD, env
+from hoardstuff import BUILD, env, kept
 
 from . import ABOUT, DATABASE, STATE, Backup, Failed, alone, every, folder, name_for, note, read, schedule
 
@@ -34,6 +34,7 @@ LEFT_OUT = {
     f"{DATABASE}-journal",
     STATE,
     RUNNING,
+    kept.FILE,
     "lost+found",
     env.CHOSEN_DATABASE,
 }

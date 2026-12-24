@@ -62,7 +62,7 @@ Two people who share collections can both have Dune, and one person can have it 
 - A new copy started from someone else's item takes what the thing is, never what was noted about their copy or fields they marked private.
 - While adding, `copies.find` tells a person's own copy in this collection from the copies of others and those in other collections. Only the first stops a scanned stack from being added by itself.
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
-- The search filter "Had more than once" compares the things that the words in the search box found, before other filters narrow them. Statistics leave it out, since they may count fewer things than that.
+- The search filter "Had more than once" compares everything someone can see, whatever they search for. Statistics leave it out, since they may count fewer things than that.
 
 ## What is missing from a series
 
@@ -113,7 +113,7 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 - **The store isn't what takes the time.** A page asks for one person's things, and an index finds those in any of them. Building the page takes longer.
 - **Most of the data is relations:** who is in which family, what is shared with whom, whose a thing is, where it stands. The only part that differs by type is `data`, and a JSON column holds that. A document store would make the easy part easier and the access rules harder.
 - **MongoDB in particular** has no foreign keys. Its Django backend lacks nested transactions, and transactions need a replica set. It needs a processor with AVX, which small home servers can lack, and a container of its own at every home.
-- **A table of facets**, with a row for each author, genre and so on of each thing, was tried too. It counts a household's 10,000 things in 26 to 117 ms, where Python takes most of a second for the whole page. It also held 3.3 million rows for 310,000 things, more than half as much again on disk, and would have to follow every change to a field, a share or what is private. That is worth it once people with tens of thousands of things are common, not before.
+- **A table of facets**, with a row for each author, genre and so on of each thing, was tried too. It counts a household's 10,000 things in 26 to 117 ms. Python now takes about as long, from what it keeps in memory. It also held 3.3 million rows for 310,000 things, more than half as much again on disk, and would have to follow every change to a field, a share or what is private. That is worth it once people with tens of thousands of things are common, not before.
 
 **No PostgreSQL extensions.** What only PostgreSQL has would be missing at most homes, so it has to be worth a lot.
 
@@ -169,13 +169,26 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 
 `inventory/facets.py` sorts things into piles by any detail: author, genre, decade, shop, place, or a field someone added. Search narrows by the piles and statistics count them, so both read a thing the same way, and each bar on the statistics page links to a search for exactly what it counted. The tests follow every one of those links.
 
-- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. With 10,000 things, a page takes about 0.7 seconds, and with 100 about 0.05. "Which database" says what would be next.
+- It works in Python over the things someone can see. Genres and authors are lists, which SQLite and MariaDB can't filter inside JSON, and one way of counting for three databases is worth more than speed that a household doesn't need. "Which database" says what would be next.
+- `inventory/things.py` fetches everything someone can see in one go, as things with only the columns that this needs, and keeps it until something changes ("What is kept in memory"). With 10,000 things that takes 0.2 seconds and 17 MB, and then each filter, order or page about 0.1.
+- Thousands of things share a few authors and genres. So a facet says two things: how to pick the value from a thing, which has to be quick, and which piles a value goes in, which is worked out once for each value.
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
 - How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
 - "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
 - None of these pages has a public version.
+
+## What is kept in memory
+
+People look around far more than they change something, and ask the same again: the next page of a search, another filter, a hundred covers. `kept.until_changed` (`hoardstuff/kept.py`) keeps what a function answers until something in the database changes.
+
+- **Every write makes all of it old,** whatever table it is in, because `kept.py` sees each statement on its way to the database. Nothing has to say what an answer depends on, or remember to throw it away. Some answers that were still right go too, but a stale one could show someone what isn't shared with them any more. Only sessions, the list of devices and the times of jobs don't count (`QUIET`), so nothing that is kept may read those.
+- **Nothing is kept inside a transaction,** which may never be finished, and what others kept becomes old once it is.
+- **A word that each change replaces** tells whether something changed. It is in `.changes` in the data folder, so other workers and commands such as `demo` count too. With Valkey it is there instead, for several containers. When it can't be written, nothing is kept.
+- **One answer is worked out at a time.** Python runs one thread at a time, and SQLite gives way to another thread at every row. Four people who searched at once made each other wait: 40 seconds for what takes 10 one after the other. The second person now waits for the first, and often finds the answer there.
+- **What is kept is shared** by everyone who asks, so it must not be changed. Pages that show or save a thing fetch an `Item`.
+- What the lookup sources answer is apart from this, and kept for a day ("Lookups"). That is why adding a second edition from the same results asks nothing again but what is only known for that edition, and its cover.
 
 ## Who can do what
 

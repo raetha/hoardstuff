@@ -2,10 +2,9 @@
 
 import json
 from datetime import timedelta
+from functools import partial
 
 import pytest
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -267,15 +266,10 @@ def test_who_has_it_stays_known_when_the_borrower_deletes_their_account(client, 
     assert not BorrowRequest.objects.exists()
 
 
-def test_the_page_takes_as_many_queries_for_20_loans_as_for_one(client, people, shelf, book):
+def test_the_page_takes_as_many_queries_for_20_loans_as_for_one(client, asks, people, shelf, book):
     client.force_login(people["robin"])
 
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            client.get(LOANS)
-            client.get("/")
-            client.get(reverse("collection", args=[shelf.pk]), {"view": "covers"})
-        return len(seen)
+    queries = partial(asks, client, LOANS, "/", f"{reverse('collection', args=[shelf.pk])}?view=covers")
 
     Loan.objects.create(item=book, borrower=people["sam"])
     queries()

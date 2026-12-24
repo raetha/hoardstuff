@@ -1,7 +1,7 @@
+from functools import partial
+
 import pytest
 from django.core.management import CommandError, call_command
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from hoardstuff.accounts.models import User
@@ -24,14 +24,10 @@ def test_samples_are_only_for_an_empty_server(people):
 
 
 @pytest.mark.parametrize("view", ["shelf", "covers", "list"])
-def test_a_page_takes_as_many_queries_for_100_things_as_for_one(client, people, shelf, book, view):
+def test_a_page_takes_as_many_queries_for_100_things_as_for_one(client, asks, people, shelf, book, view):
     client.force_login(people["robin"])
 
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            client.get(reverse("collection", args=[shelf.pk]), {"view": view})
-            client.get("/")
-        return len(seen)
+    queries = partial(asks, client, f"{reverse('collection', args=[shelf.pk])}?view={view}", "/")
 
     queries()  # the first visit also saves the chosen view
     one = queries()

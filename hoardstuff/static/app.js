@@ -130,6 +130,27 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     button.addEventListener("click", () => print());
   }
 
+  // Says that the next page is on its way, when it isn't there at once. data-stays marks what only downloads.
+  const LATER = 200, LONGEST = 30000;
+  let waiting = 0;
+  const wait = (going) => {
+    clearTimeout(waiting);
+    document.documentElement.classList.toggle("waiting", going === "yes");
+    if (going) waiting = setTimeout(wait, going === "yes" ? LONGEST : LATER, going === "yes" ? "" : "yes");
+  };
+  // On the window, so after everything that may keep the page.
+  addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[href]");
+    if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.target || link.matches("[data-stays]") || link.origin !== location.origin) return;
+    if (link.hash && link.pathname === location.pathname && link.search === location.search) return;
+    wait("soon");
+  });
+  addEventListener("submit", (event) => {
+    if (!event.defaultPrevented && !event.target.matches("[data-stays]")) wait("soon");
+  });
+  addEventListener("pagehide", () => wait(""));
+
   // A form that takes a while can't be sent twice.
   document.addEventListener("submit", (event) => {
     if (event.defaultPrevented || !event.target.matches("[data-once]")) return;

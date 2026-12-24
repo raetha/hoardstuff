@@ -2,10 +2,9 @@
 
 import json
 from datetime import timedelta
+from functools import partial
 
 import pytest
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -367,13 +366,10 @@ def test_adding_starts_with_what_is_known(client, people, shelf, earthsea):
     assert wish in page and client.get(wish.replace("&amp;", "&"), follow=True).status_code == 200
 
 
-def test_the_series_view_asks_as_much_for_many_series_as_for_one(client, people, shelf, earthsea):
+def test_the_series_view_asks_as_much_for_many_series_as_for_one(client, asks, people, shelf, earthsea):
     client.force_login(people["robin"])
 
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            assert client.get(reverse("collection", args=[shelf.pk]), {"view": "series"}).status_code == 200
-        return len(seen)
+    queries = partial(asks, client, f"{reverse('collection', args=[shelf.pk])}?view=series")
 
     queries()
     one = queries()

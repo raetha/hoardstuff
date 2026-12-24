@@ -55,6 +55,9 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
+- `@kept.until_changed` keeps a function's answers in memory until anything in the database changes (`docs/architecture.md`, "What is kept in memory"). Never change what comes out of one, and never let one depend on a table in `kept.QUIET`, the time or the language.
+- Search and statistics read `things.seen_by(person)`. Its things only have some columns and are shared: fetch an `Item` to show or change one.
+- A link or form that only downloads has `data-stays`, or the line that says a page is on its way stays.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").

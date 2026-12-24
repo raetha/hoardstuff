@@ -3,6 +3,7 @@
 import hashlib
 import logging
 import time
+import zlib
 
 import requests
 from django.core.cache import cache
@@ -99,9 +100,9 @@ def fetch(
     """What *name* answers, or b"" when it has nothing at that address. A question in the *body* is a POST. The
     answer is kept for *keep* seconds."""
     asked = requests.Request("GET", url, params=params).prepare().url
-    key = "lookup:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}|{body}".encode()).hexdigest()
+    key = "answer:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}|{body}".encode()).hexdigest()
     if (kept := cache.get(key)) is not None:
-        return kept
+        return zlib.decompress(kept)
     for wait in (*BUSY_WAITS, None):
         if pace:
             _wait_turn(name, pace)
@@ -109,5 +110,5 @@ def fetch(
         if found is not None:
             break
         time.sleep(wait)
-    cache.set(key, found, keep)
+    cache.set(key, zlib.compress(found, 1), keep)  # thousands of these can wait in memory
     return found

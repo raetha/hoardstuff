@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff import kept
 from hoardstuff.groups.models import Group, GroupMember
 
 from . import identifiers, looks, seasons, wording
@@ -111,16 +112,21 @@ class PersonalType(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "type"], name="one_personal_type_each")]
 
 
+@kept.until_changed(most=200)
+def _shared_with(user: int) -> list[int]:
+    """The numbers of the collections someone has been given."""
+    shares = Membership.objects.values_list("collection_id", flat=True)
+    groups = GroupMember.objects.filter(user=user).values("group_id")
+    return list(shares.filter(user=user).union(shares.filter(group__in=groups)))
+
+
 class CollectionQuerySet(models.QuerySet):
     def visible_to(self, user):
         """The collections *user* owns or has been given, themselves or through a group.
 
         To find things in them, fetch their numbers first and ask for those. With this inside the query for the
         things, PostgreSQL and MariaDB read every thing on the server."""
-        shares = Membership.objects.values_list("collection_id", flat=True)
-        groups = GroupMember.objects.filter(user=user).values("group_id")
-        given = list(shares.filter(user=user).union(shares.filter(group__in=groups)))
-        return self.filter(Q(owner=user) | Q(pk__in=given))
+        return self.filter(Q(owner=user) | Q(pk__in=_shared_with(user.pk)))
 
     def with_people(self):
         """Fetches everything role_of and the names on a page need."""
@@ -194,6 +200,10 @@ class Collection(models.Model):
     @property
     def shared_with(self) -> list:
         return [share.group or share.user for share in self.memberships.all()]
+
+    def is_seen_by(self, user) -> bool:
+        """The rule of visible_to, for one that is at hand and isn't in the bin."""
+        return self.owner_id == user.pk or self.pk in _shared_with(user.pk)
 
     def role_of(self, user) -> str | None:
         """owner, manager, member, viewer, or None for someone who can't see it."""

@@ -305,7 +305,7 @@ class TestAnother:
         assert inside.post(reverse("setup_database"), {"kind": "postgres"}).url == reverse("setup_server")
         assert inside.post(reverse("setup_database"), {"kind": "postgres", "another": ""}).url.endswith("/postgres/")
         assert inside.post(reverse("setup_database"), {"kind": ""}).url == reverse("setup_server")
-        assert os.listdir(tmp_path) == ["hoardstuff.db"]
+        assert not (tmp_path / "database_url").exists() and (tmp_path / "hoardstuff.db").exists()
 
     def test_a_newer_one_is_refused(self, tmp_path, monkeypatch):
         (tmp_path / "database_url").write_text("postgres://a:b@db/hoard")

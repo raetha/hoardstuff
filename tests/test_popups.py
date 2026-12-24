@@ -59,6 +59,34 @@ def test_adding_says_what_was_added_with_its_spine(robin, shelf):
     assert shelf.items.count() == 2
 
 
+def test_second_edition_comes_from_the_same_answers(robin, shelf, web):
+    found = {
+        "numFound": 1,
+        "docs": [{"key": "/works/OL1W", "title": "The Hobbit", "author_name": ["J. R. R. Tolkien"]}],
+    }
+    entries = [
+        {
+            "key": f"/books/OL{n}M",
+            "title": "The Hobbit",
+            "publishers": [f"Publisher {n}"],
+            "publish_date": f"{1990 + n}",
+        }
+        for n in range(1, 4)
+    ]
+    web.answers |= {"search.json": found, "/works/OL1W/editions.json": {"size": 3, "entries": entries}}
+    page = reverse("item_find", args=[shelf.pk])
+    work = robin.get(page, {"q": "the hobbit"}, headers=POPUP).context["result"].candidates[0]
+    editions = robin.get(page, {"editions": work.signed}, headers=POPUP).context["result"].candidates
+    assert len(editions) == 3
+    robin.post(reverse("item_quick_add", args=[shelf.pk]), {"candidate": editions[0].signed}, headers=POPUP)
+    before = len(web.asked)
+    robin.post(reverse("item_quick_add", args=[shelf.pk]), {"candidate": editions[1].signed}, headers=POPUP)
+    new = [address for address, _ in web.asked[before:]]
+    again = robin.get(page, {"editions": work.signed}, headers=POPUP).context["result"].candidates
+    assert not any("search.json" in address or "editions.json" in address for address in new)
+    assert [bool(edition.owned) for edition in again] == [True, True, False] and shelf.items.count() == 2
+
+
 def test_search_in_a_popup_is_only_the_search(robin, shelf):
     page = robin.get(reverse("item_find", args=[shelf.pk]), headers=POPUP)
     assert "auto-add" not in page.text and 'id="again"' in page.text

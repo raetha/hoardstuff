@@ -73,6 +73,7 @@ def database(url: str, data_dir: Path) -> dict:
         return {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": data_dir / "hoardstuff.db",
+            "CONN_MAX_AGE": 60,  # opening it reads the whole layout, which takes longer than most questions
             "OPTIONS": {
                 "transaction_mode": "IMMEDIATE",
                 "timeout": 20,

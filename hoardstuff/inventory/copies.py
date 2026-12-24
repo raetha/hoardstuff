@@ -60,31 +60,42 @@ def same(one, other) -> bool:
     return _alike(_traits(one), _traits(other))
 
 
+def _near(kind, number, source, source_id, work) -> list[tuple]:
+    """What two copies have at least one of in common. Without any, two things that look the same may still be two
+    different ones."""
+    known = (("number", number), ("source", source, source_id), ("work", work))
+    return [(kind, *key) for key in known if key[-1]]
+
+
 def mark(items) -> None:
     """Notes on each thing whether its owner has another copy of it, and whether someone else has one, as far as
     these things tell."""
+    # Most things have nothing in common with any other, and then there is nothing to compare.
+    keys = [
+        _near(item.collection.type_id, item.identifier, item.source, item.source_id, item.work_key) for item in items
+    ]
+    times = Counter(key for some in keys for key in some)
+    several = []
+    for item, some in zip(items, keys, strict=True):
+        item.again, item.elsewhere = item.copies > 1, False
+        if any(times[key] > 1 for key in some):
+            several.append((item, (item.collection.type_id, *_traits(item))))
     kinds, near = {}, defaultdict(set)
-    for item in items:
-        item.traits = (item.collection.type_id, *_traits(item))
+    for item, traits in several:
         whose = item.belongs_to
-        kinds.setdefault(item.traits, Counter())[whose.pk if whose else None] += 1
+        kinds.setdefault(traits, Counter())[whose.pk if whose else None] += 1
     for traits in kinds:
-        kind, number, source, source_id, work, *_ = traits
-        for key in (("number", number), ("source", source, source_id), ("work", work)):
-            if key[-1]:
-                near[kind, *key].add(traits)
+        for key in _near(*traits[:5]):
+            near[key].add(traits)
     reached = {}
     for traits, owners in kinds.items():
-        kind, number, source, source_id, work, *_ = traits
         found = Counter(owners)
-        keys = (("number", number), ("source", source, source_id), ("work", work))
-        for other in set().union(*(near[kind, *key] for key in keys if key[-1])) - {traits}:
+        for other in set().union(*(near[key] for key in _near(*traits[:5]))) - {traits}:
             if _alike(traits[1:], other[1:]):
                 found += kinds[other]
-        # Without anything to know it by, two things that look the same may still be two different ones.
-        reached[traits] = found if number or work or source_id else Counter()
-    for item in items:
-        found, whose = reached[item.traits], item.belongs_to
+        reached[traits] = found
+    for item, traits in several:
+        found, whose = reached[traits], item.belongs_to
         own = found[whose.pk if whose else None]
         item.again = item.copies > 1 or own > 1
         item.elsewhere = found.total() > own
