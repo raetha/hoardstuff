@@ -173,7 +173,7 @@ def offline_copy(request):
 
 
 FILES = (
-    "app.css", "app.js", "keep.js", "offline.js", "scan.js", "icon.svg",
+    "app.css", "popup.js", "app.js", "keep.js", "offline.js", "scan.js", "icon.svg",
     "vendor/zxing-wasm/reader.js", "vendor/zxing-wasm/reader.wasm",
     "fonts/sofia-sans-latin-wght-normal.woff2", "fonts/sofia-sans-latin-ext-wght-normal.woff2",
     "fonts/sofia-sans-extra-condensed-latin-wght-normal.woff2",

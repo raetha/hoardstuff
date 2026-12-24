@@ -25,34 +25,51 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   const sieve = $("[data-sieve]");
   if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;
 
-  // Filters apply as soon as they are changed. Not with the keyboard, where every press of an arrow is a
-  // change: then the form's button appears.
-  for (const form of document.querySelectorAll("[data-autosubmit]")) {
-    const button = $("[data-go]", form);
-    if (button) button.hidden = true;
-    let typed = false;
-    form.addEventListener("keydown", () => (typed = true));
-    form.addEventListener("pointerdown", () => (typed = false));
-    form.addEventListener("change", (event) => {
-      if (!event.target.matches("select")) return;
-      if (!typed) form.requestSubmit(button);
-      else if (button) button.hidden = false;
-    });
-  }
+  // What fields and buttons need, on the page and again in each popup (popup.js).
+  const wire = (root) => {
+    // Filters apply as soon as they are changed. Not with the keyboard, where every press of an arrow is a
+    // change: then the form's button appears.
+    for (const form of root.querySelectorAll("[data-autosubmit]")) {
+      const button = $("[data-go]", form);
+      if (button) button.hidden = true;
+      let typed = false;
+      form.addEventListener("keydown", () => (typed = true));
+      form.addEventListener("pointerdown", () => (typed = false));
+      form.addEventListener("change", (event) => {
+        if (!event.target.matches("select")) return;
+        if (!typed) form.requestSubmit(button);
+        else if (button) button.hidden = false;
+      });
+    }
 
-  for (const button of document.querySelectorAll("[data-copy]")) {
-    button.addEventListener("click", async () => {
-      const field = document.getElementById(button.dataset.copy);
-      field.select();
-      // The clipboard is only there on https and localhost; the text is selected either way.
-      try {
-        await navigator.clipboard.writeText(field.value);
-        button.textContent = gettext("Copied");
-      } catch {
-        button.textContent = gettext("Press Ctrl+C");
-      }
-    });
-  }
+    for (const button of root.querySelectorAll("[data-copy]")) {
+      button.addEventListener("click", async () => {
+        const field = document.getElementById(button.dataset.copy);
+        field.select();
+        // The clipboard is only there on https and localhost; the text is selected either way.
+        try {
+          await navigator.clipboard.writeText(field.value);
+          button.textContent = gettext("Copied");
+        } catch {
+          button.textContent = gettext("Press Ctrl+C");
+        }
+      });
+    }
+
+    // Details that only some formats have, such as who reads an audiobook.
+    const format = $("[name=data_format]", root);
+    if (format) {
+      const fit = () => {
+        for (const field of root.querySelectorAll("[data-only]")) {
+          field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input", field).value;
+        }
+      };
+      format.addEventListener("change", fit);
+      fit();
+    }
+  };
+  wire(document);
+  document.addEventListener("filled", (event) => wire(event.target));
 
   for (const button of document.querySelectorAll("[data-print]")) {
     button.hidden = false;
@@ -196,18 +213,6 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     });
   }
 
-  // Details that only some formats have, such as who reads an audiobook.
-  const format = $("#id_data_format");
-  if (format) {
-    const fit = () => {
-      for (const field of document.querySelectorAll("[data-only]")) {
-        field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input", field).value;
-      }
-    };
-    format.addEventListener("change", fit);
-    fit();
-  }
-
   const rows = $("#field-rows");
   if (rows) {
     const watch = (row) => {
@@ -240,8 +245,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     auto.checked = localStorage.getItem("auto-add") === "yes";
     auto.addEventListener("change", () => localStorage.setItem("auto-add", auto.checked ? "yes" : "no"));
 
-    const ask = async (url, options = {}) => {
-      const answer = await fetch(url, { ...options, headers: { "X-Fragment": "1" } });
+    const ask = async (url) => {
+      const answer = await fetch(url, { headers: { "X-Fragment": "1" }, cache: "no-store" });
       if (!answer.ok || answer.redirected) throw new Error(answer.status);
       return answer.text();
     };
@@ -251,26 +256,21 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       results.replaceChildren(line);
     };
 
-    const add = async (form) => {
-      const button = $("button", form);
-      if (button) button.disabled = true;
-      try {
-        const markup = await ask(form.action, { method: "POST", body: new FormData(form) });
-        results.innerHTML = markup;
-        finder.dispatchEvent(new CustomEvent("added", { detail: $(".added a", results)?.textContent }));
-        const spine = $("template", results)?.content.firstElementChild;
-        if (spine) {
-          recent.prepend(spine);
-          $("#recent-area").hidden = false;
-        }
-      } catch {
-        say(gettext("That couldn't be added. Check your connection and try again."));
+    // Something was added, here or in a popup. The results stay, for the next one out of them.
+    document.addEventListener("kept", ({ detail: { spine, title } }) => {
+      if (spine) {
+        recent.prepend(spine);
+        $("#recent-area").hidden = false;
       }
-      input.value = "";
-      history.replaceState(null, "", finder.action);
-      // On a phone the keyboard would cover what was added, so not after the camera.
-      if (!scanned()) input.focus();
-    };
+      if (document.querySelector("dialog[open]")) return;
+      finder.dispatchEvent(new CustomEvent("added", { detail: title }));
+      // After a barcode, a scanner can go on. On a phone the keyboard would cover what was added.
+      if (!scanned() && $("[data-barcode]", results)) {
+        input.focus({ preventScroll: true });
+        input.select();
+      }
+    });
+    results.addEventListener("notkept", () => finder.dispatchEvent(new Event("choose")));
 
     finder.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -287,17 +287,11 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         history.replaceState(null, "", address);
         if (!scanned()) input.select();
         const certain = $("[data-certain] form[data-quick]", results);
-        if (auto.checked && certain) return await add(certain);
+        if (auto.checked && certain) return certain.requestSubmit();
       } catch {
         if (mine === turn) say(gettext("The search didn't work. Check your connection and try again."));
       }
       if (mine === turn) finder.dispatchEvent(new Event("choose"));
-    });
-
-    results.addEventListener("submit", (event) => {
-      if (!event.target.matches("[data-quick]")) return;
-      event.preventDefault();
-      add(event.target);
     });
   }
 }

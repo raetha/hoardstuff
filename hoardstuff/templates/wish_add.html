@@ -25,6 +25,6 @@
   <p style="margin-top:14px">{% translate "Paste the address of what you want. The name, picture and price are filled in if the shop's page says them." %}</p>
   <form class="paste" method="post" data-once>{% csrf_token %}<label class="hide" for="id_url">{% translate "Link to a shop" %}</label>{{ link.url }}<button class="btn go">{% translate "Add it" %}</button></form>
   <h2 style="margin-top:48px">{% translate "Anything else" %}</h2>
-  <p style="margin-top:14px"><a class="btn" href="{% url 'wish_new' list.pk %}{% if by_hand %}?{{ by_hand }}{% endif %}">{% translate "Fill it in by hand" %}</a></p>
+  <p style="margin-top:14px"><a class="btn" href="{% url 'wish_new' list.pk %}{% if by_hand %}?{{ by_hand }}{% endif %}" data-popup="keep">{% translate "Fill it in by hand" %}</a></p>
 </div>
 {% endblock %}

@@ -1,0 +1,7 @@
+{% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>
+  {% if owners %}<label for="whose">{% translate "These belong to" %}</label>
+  <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select>{% endif %}
+  {% if places %}<label for="where">{% if owners %}{% translate "and go in" %}{% else %}{% translate "These go in" %}{% endif %}</label>
+  <select id="where" name="where" style="width:auto"><option value="">{% translate "no place yet" %}</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
+  <button class="btn" data-go>{% translate "Set" %}</button>
+</form>{% endif %}

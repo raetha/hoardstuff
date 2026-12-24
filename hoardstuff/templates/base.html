@@ -1,4 +1,4 @@
-<!doctype html>
+{% if not request.headers.x_popup %}<!doctype html>
 <html lang="{{ LANGUAGE_CODE }}"{% if LANGUAGE_BIDI %} dir="rtl"{% endif %} data-theme="{{ look.theme|default:'hoardstuff' }}" data-mode="{{ look.mode|default:'auto' }}"{% if look.style %} style="{{ look.style }}"{% endif %}>
 <head>
 <meta charset="utf-8">
@@ -13,11 +13,12 @@
 <link rel="manifest" href="{% url 'manifest' %}" crossorigin="use-credentials">
 <link rel="stylesheet" href="{% static 'app.css' %}">
 {% if LANGUAGE_CODE != "en" %}<script src="{% url 'words' LANGUAGE_CODE %}" defer></script>
-{% endif %}<script src="{% static 'app.js' %}" defer></script>
+{% endif %}<script src="{% static 'popup.js' %}" defer></script>
+<script src="{% static 'app.js' %}" defer></script>
 <script src="{% static 'keep.js' %}" defer></script>
 {% block head %}{% endblock %}</head>
 <body{% if user.is_authenticated %} data-person="{{ user.pk }}"{% elif user %} data-nobody{% endif %}>
-{% block frame %}
+{% endif %}{% block frame %}{% if not request.headers.x_popup %}
 {% with here=request.resolver_match.url_name %}
 <a class="skip" href="#main">{% translate "Skip to the page" %}</a>
 <header class="bar">
@@ -49,7 +50,7 @@
 </header>
 {% endwith %}
 {% include "_notes.html" %}
-<main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+{% endif %}<main id="main" tabindex="-1">{% block main %}{% endblock %}</main>{% if not request.headers.x_popup %}
 <footer>
   {% if look.branded %}{% include "_powered.html" %}{% endif %}
   <details>
@@ -59,6 +60,6 @@
     <p><a href="https://raetha.github.io/hoardstuff/guide/privacy.html">{% translate "What HoardStuff keeps and sends" %}</a></p>
   </details>
 </footer>
-{% endblock %}
+{% endif %}{% endblock %}{% if not request.headers.x_popup %}
 </body>
-</html>
+</html>{% endif %}
