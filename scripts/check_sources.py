@@ -101,6 +101,7 @@ def problem(ask, words, title, details, cover) -> str:
     except SourceError as error:
         return f"looking closer: {error}"
     print(f"  {len(found)} found. First: {first}"[:900])
+    print(f"  Amazon: {first.amazon or 'no number'}")
     if title not in first.title.lower():
         return f"unexpected title {first.title!r}"
     if missing := [key for key in details if not (first.data.get(key) or getattr(first, key, ""))]:

@@ -241,6 +241,7 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
         found = [replace(c, whole=True, show=False) if whole else c.with_seasons(held) for c in shows] or found
     for candidate in found:
         candidate.identifier = barcode
+        candidate.amazon = products[0].amazon
         candidate.exact = False
         if kind == "screen" and (fmt := _product_format(shop_title)):
             candidate.data["format"] = fmt

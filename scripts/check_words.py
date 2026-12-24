@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent / "hoardstuff"
 # Names that are the same in every language, longest first.
 NAMES = re.compile(
     r"\b(HoardStuff|BoardGameGeek|MusicBrainz|Open Library|Google Books|Cover Art Archive|Wikidata|UPCitemdb|TMDB|IGDB"
-    r"|Trakt|Simkl|Hardcover|PriceCharting|BrickEconomy|Numista|HTTPS|ISBN|Aa|CSV|JSON|YAML|Excel|PDF)\b|&\w+;"
+    r"|Trakt|Simkl|Hardcover|PriceCharting|BrickEconomy|Numista|Amazon|HTTPS|ISBN|Aa|CSV|JSON|YAML|Excel|PDF)\b|&\w+;"
 )
 SHOWN_ATTRIBUTES = {
     "title",

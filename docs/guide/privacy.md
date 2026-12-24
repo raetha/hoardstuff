@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed on 23 December 2026.
+Last changed on 24 December 2026.
 
 HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
 
@@ -59,7 +59,7 @@ Covers in search results, and of what is missing from a series, are loaded by yo
 
 **Email.** If your server's owner set it up, emails to you go through the mail service they chose, which can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name.
 
-**Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links that search at Amazon, eBay and other shops send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the list.
+**Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links to Amazon, eBay and other shops, on wishes and on your things, send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the page they came from.
 
 **Signing in with another account.** If you use Google or a service your server's owner chose, it learns that you sign in to this server, and when. HoardStuff asks it for your name, username and email address, to recognise you and to fill in a new account. It keeps no access to your account there.
 

@@ -54,6 +54,7 @@ def full(shelf, book, people):
     )  # fmt: skip
     book.data |= {"my-lent": "Sam", "my-notes": "Mine", "subjects": ["Dragons", "Hobbits"]}
     book.series, book.series_number = "Middle-earth", "1"
+    book.amazon = "amazon.co.uk/dp/0261102214"
     book.owner, book.condition, book.copies = people["robin"], "fine", 2
     book.signed_by, book.acquired_on = "The author", date(2024, 5, 1)
     book.store, book.price, book.notes = "Blackwell's", Decimal("12.50"), "First line\nSecond, line"

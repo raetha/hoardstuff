@@ -77,6 +77,7 @@ class MusicBrainz(Plugin):
             maker=artist,
             year=year(release.get("date")),
             identifier=barcode or release.get("barcode") or "",
+            amazon=release.get("asin") or "",
             data={
                 "format": cls._format(media[0].get("format") if media else ""),
                 "label": joined((entry.get("label") or {}).get("name") for entry in labels),
@@ -115,7 +116,8 @@ class MusicBrainz(Plugin):
 
     @classmethod
     def enrich(cls, found: Candidate) -> Candidate:
-        """Adds the track list, which search results leave out."""
+        """Adds the track list and Amazon's number, which search results can leave out."""
         if release := cls._one(found.source_id):
             found.data["tracks"] = cls._tracks(release.get("media") or [])
+            found.amazon = release.get("asin") or found.amazon
         return found

@@ -461,6 +461,7 @@ class Command(BaseCommand):
             wish = Wish.objects.create(
                 list=made, type=CollectionType.objects.get(slug=slug) if slug else None, title=title, maker=maker,
                 year=int(year) if year else None, count=int(count), note=note, most_wanted=bool(most),
+                identifier="9781250186430" if title == "A Memory Called Empire" else "",
             )  # fmt: skip
             if shop:
                 name, price = shop.split(", ")

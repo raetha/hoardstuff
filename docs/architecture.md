@@ -224,7 +224,16 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 
 - A wish list belongs to one person and shares its base (`NamedList`) and sharing form with lists. Unlike a list it holds nothing of anyone else's, so whoever may see it sees all of it.
 - **Gifts** are read only in `_marks` and `_give` in `wishes/views.py`, which turn the list's owner away, on the public page too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
-- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
+- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. The link to a product's own page at Amazon is described below. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
+
+## Pages at Amazon
+
+`inventory/amazon.py` works out the address of a thing's product page, for things and wishes alike. Nothing asks Amazon: its Creators API needs an Associates account with 10 sales in the past 30 days, and its conditions rule out programs that read its pages.
+
+- `Item.amazon` is a detail like any other, so it has a history, and a refresh never replaces what someone pasted. It holds the page someone chose (`amazon.co.uk/dp/…`) or only the number a source gave, which doesn't say for which country it is.
+- The order is: the page someone chose, the ISBN-10 of a printed book, then a source's number. Only the last gets a search beside it, since that product may have another number in the server's country.
+- Sources give a number only for an edition, never for a work: MusicBrainz' releases, Open Library's editions, and the product UPCitemdb has for a barcode. Wikidata has some for whole films and games, which would lead to another edition than the one someone has. IGDB has some too, not used since that couldn't be tried without a key.
+- Short links (`amzn.to`) are refused, because finding out where they lead means asking Amazon.
 
 ## When someone leaves
 

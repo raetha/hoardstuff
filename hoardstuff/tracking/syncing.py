@@ -114,8 +114,8 @@ def _record_of(item, said: dict, remote_id: str, user) -> Record:
         told = {field["key"] for field in item.collection.type.fields if not field.get("private")}
         data = {key: value for key, value in item.data.items() if key in told}
     return Record(
-        title=item.title, maker=item.maker, year=item.year, identifier=item.identifier, series=item.series,
-        series_number=item.series_number, data=data, copies=item.copies,
+        title=item.title, maker=item.maker, year=item.year, identifier=item.identifier, amazon=item.amazon,
+        series=item.series, series_number=item.series_number, data=data, copies=item.copies,
         owned=item.belongs_to in (user, None),
         status=Status(said["status"]) if said["status"] else None,
         rating=Decimal(said["rating"]) if said["rating"] else None,
