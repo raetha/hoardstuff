@@ -23,6 +23,8 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish.
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
+- `inventory/sections.py` divides a collection, such as cards by their game.
+- `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
 ## Data
@@ -525,6 +527,16 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 ## Look
 
 Controls are plain and the same everywhere: ink, paper, and one strong colour for the main action, which is lime in HoardStuff's own theme. Collections bring the colour. Spine width comes from page count, height from format, and colour from the cover, or from the title when there is none. A thing without a picture gets a drawn cover, so a shelf never looks unfinished. A picture of a real spine lies over the drawn one: it has the height of its kind, so the row stays even, and the width of its picture between 22 and 92 pixels. The drawn one shows until it has loaded, and in high contrast. Digital copies are a dashed outline: there, but not there.
+
+**Views.** A type's shape says whether its things have a spine. Those in `looks.FLAT` have none, and `_bay.html`, lists and series show their front where a spine would be. A type says how it opens (`view`, or else what its shape suits) and a collection can say otherwise. The last view someone picked is kept in their session for each collection, since what suits books says nothing about coins.
+
+**Sections** are the level between a collection and its things, for collections of thousands: cards by game, coins by country. A field says it (`maker`, `series` or `data.` and a key), on the type or the collection. One collection for each game was the other way to do this. It would have made people choose before they add anything, and move cards afterwards. The first page of a collection shows them only when there are two or more, and any filter or search goes past them. Everyone who opens a collection sees its sections, also on a public link, so a private field never is one. They are counted in one pass over the collection and kept in memory until something changes. A page of a binder of 6,000 cards took 0.1 to 0.2 seconds where this was built.
+
+**Sets of cards** can have hundreds of cards, so the Sets view fetches the first of each and pages by set. Other series are short, and are shown whole.
+
+**Cases** (films, games, CDs) come in fixed sizes, by format and platform (`looks.CASES`). The photo of a spine fits itself to that, unless it is more than 1.6 times too wide or too narrow and so shows something else, such as a box set.
+
+**Marks of consoles and computers** are our own drawings of the kind of machine, with a colour and a short name that says which one it is. The reasons are in [integrations.md](integrations.md#consoles-and-computers).
 
 The List view shows a few fields of each type, not all of them: a table that needs scrolling sideways is no quicker than opening things. The type names them with `column` on the field, and `inventory/columns.py` reads them, for collections and for lists of one type. A list with several types shows only what every thing has. Sorting stays with title, maker, year and newest, since values inside JSON have no index.
 

@@ -22,17 +22,38 @@ A new collection comes last until you move it. **Back to how it started** shows 
 
 ## Look at it
 
-Every collection can be seen in these views, and HoardStuff remembers the one you used last:
+Every collection can be seen in these views, and HoardStuff remembers the one you used last, for each collection by itself:
 
-- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one.
-- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover.
+- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one. Cards, coins and stamps have no spine, so they have no shelf either, unless you [ask for it](#choose-how-it-opens). Where they are shown between spines, such as on the first page, they stand with their front to you.
+- **Binder**, **Tray** or **Album** shows the fronts of cards, coins or stamps close together, 120 to a page. A card you have three of has **×3** on it.
+- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins and stamps this view is called **Pictures**.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
-- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series).
+- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series). For cards it is called **Sets**, and has the first cards of each.
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
 A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
 
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
+
+## Choose how it opens
+
+Books and board games open as a shelf. Films, music, video games, comics and LEGO sets open as covers, since few people have pictures of their spines. Cards open as a binder, coins as a tray and stamps as an album.
+
+To change that for one collection, open **Sharing and settings** and pick another view at **Opens as**. Everyone who opens it gets that view first, and can still pick another. For a type of your own, [the type says it](types.md#your-own-types).
+
+## Cards of several games, coins of several countries
+
+You can keep all your cards in one collection. Once it has more than one game in it, it opens with the games: Magic, Pokémon and Yu-Gi-Oh! each with a few of their cards. Choose one to open its binder, or **Show everything together**. Sports cards are divided by sport, and coins and stamps by country. A search on that page still goes through all of them.
+
+**Divided by**, under **Sharing and settings**, changes what a collection of any type goes by, such as films by genre or games by platform, or turns this off with **Nothing**. Only details that everyone who opens the collection may see can be picked.
+
+Prefer a collection for each game? That works too: with one game in it, a collection opens straight away.
+
+## See what a game is played on
+
+Each video game has a mark with a colour, a drawing and a short name: red for a **Switch**, blue for a **PS4**, green for an **Xbox**. It is at the top of its spine, under its cover, in searches and lists, and on its own page. For a digital copy, fill in **Shop or launcher**: a PC game then says **Steam** or **GOG**.
+
+The drawings are ours, of the kind of machine. Most makers don't let others use their logos.
 
 ## See what is missing from a series
 
@@ -101,7 +122,7 @@ Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing:
 2. Draw a box around the spine, or move its four edges. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
 3. Choose **Put it on the shelf**.
 
-It gets the width it has in the picture, and the height of the drawn ones of its kind. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
+It gets the width it has in the picture, and the height of the drawn ones of its kind. Cases for films, games and CDs keep the size that such a case has, so that they stand in an even row when a photo wasn't taken quite straight. A Switch case is narrower than one for a PlayStation 4, and a DVD's is taller than both. A case that is clearly wider, such as a box set, gets the width of its photo. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
 
 **Music:** some spines come by themselves from the Cover Art Archive, a few minutes after you add an album. Of the other sources, none has spines that HoardStuff may use, so for books, films and games they are your own photos. **Go back to a drawn one** takes any of them away.
 

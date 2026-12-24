@@ -399,6 +399,7 @@ class Command(BaseCommand):
             self._add(
                 played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
                 format=fmt, complete=complete, genre=genre, series=series,
+                shop="Steam" if (platform, fmt) == ("Windows", "Digital") else "",
             )  # fmt: skip
         self._know_series(books, films)
         comics = shelf(robin, "Comics", "comics", "rose")

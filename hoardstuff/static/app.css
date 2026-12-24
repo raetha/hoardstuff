@@ -387,7 +387,7 @@ td a { font-weight: 650; }
 @media (prefers-reduced-motion: reduce) { .front { transition: none; } }
 
 .album {
-  --pocket: 118px; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pocket), 1fr)); gap: 10px; align-content: start;
+  --pocket: 118px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pocket), 1fr)); gap: 10px; align-content: start;
   margin: 0 var(--gutter) 26px; padding: 14px; border-radius: 8px; background: var(--board); color: var(--on-board);
 }
 .album > div { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); }
@@ -396,10 +396,11 @@ td a { font-weight: 650; }
 .album.coin { --pocket: 104px; }
 .album.stamp { --pocket: 104px; }
 .album.stamp > div { border-radius: 0; background: none; border-bottom: 2px solid color-mix(in srgb, currentColor 40%, transparent); }
-.album.stamp .front { aspect-ratio: 6 / 5; }
-.album.stamp .cover { width: fit-content; max-width: 100%; margin: auto auto 0; container-type: normal; }
-.album.stamp .cover.drawn { width: 68%; container-type: inline-size; }
-.album.stamp .cover img { width: auto; max-width: 100%; object-fit: contain; }
+/* Stamps come in all sizes: each stands on its strip, no taller than the box. */
+.album.stamp .front { aspect-ratio: 6 / 5; container-type: size; display: flex; align-items: flex-end; justify-content: center; }
+.album.stamp .cover { width: fit-content; max-width: 100%; height: auto; container-type: normal; }
+.album.stamp .cover.drawn { width: 80cqh; container-type: inline-size; }
+.album.stamp .cover img { width: auto; height: auto; max-width: 100%; max-height: 97cqh; }
 .album:not(.card, .coin, .stamp) .cover:not(.drawn) { background: none; box-shadow: none; }
 .album:not(.card, .coin, .stamp) .cover img { object-fit: contain; }
 .album .front.note .cover { height: auto; margin-top: 28%; }
@@ -407,16 +408,21 @@ td a { font-weight: 650; }
 .album .front:focus-visible { outline-color: currentColor; }
 .times { position: absolute; top: 9px; right: 9px; padding: 3px 7px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font: 800 15px/1 var(--tall); pointer-events: none; }
 
+.only { padding: 0 var(--gutter) 20px; }
+.only p { margin: 0; }
+
 /* What a large collection is divided into. */
 .sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 30px 34px; list-style: none; margin: 0 0 34px; padding: 0; }
 .sections a { display: block; text-decoration: none; }
 .sections strong { display: block; margin-top: 12px; font: 800 25px/1.05 var(--tall); overflow-wrap: anywhere; }
 .sections a:hover strong { text-decoration: underline; }
 .sections small { color: var(--soft); font-size: 15px; }
-.few { display: flex; align-items: flex-end; height: 146px; overflow: hidden; border-bottom: 6px solid var(--line); }
-.few .front { flex: 0 1 var(--fw); min-width: 0; overflow: visible; }
-.few .front .cover { width: var(--fw); box-shadow: -2px 0 5px #0005; }
-.few .front:last-child { flex-shrink: 0; }
+.fan { width: 100%; display: flex; align-items: flex-end; height: 146px; overflow: hidden; border-bottom: 6px solid var(--line); }
+.fan.coin { height: 92px; }
+.fan.stamp { height: 104px; }
+.fan .front { flex: 0 1 var(--fw); min-width: 0; overflow: visible; }
+.fan .front .cover { width: var(--fw); box-shadow: -2px 0 5px #0005; }
+.fan .front:last-child { flex-shrink: 0; }
 
 .glance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0 0 20px; padding: 0; }
 .glance li { padding: 4px 11px; border-radius: 5px; background: var(--panel); overflow-wrap: anywhere; }

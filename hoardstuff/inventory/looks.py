@@ -47,6 +47,29 @@ FRONTS = {
     "card": (140, 100), "coin": (76, 76), "note": (66, 146), "stamp": (84, 70),
 }  # fmt: skip
 
+VIEWS = {
+    "shelf": _("Shelf"),
+    "covers": _("Covers"),
+    "album": _("Album"),
+    "list": _("List"),
+    "series": _("Series"),
+    "editions": _("Editions"),
+}
+
+# What they are called for things that have no cover, or are kept in something else than an album.
+CALLED = {
+    "card": {"covers": _("Pictures"), "album": _("Binder")},
+    "coin": {"covers": _("Pictures"), "album": _("Tray")},
+    "stamp": {"covers": _("Pictures")},
+    "object": {"covers": _("Pictures")},
+}
+
+
+def views_of(kind) -> dict:
+    """The views of a collection of this type, as they are called there."""
+    sets = {"series": _("Sets")} if kind.series_label == "Set" else {}
+    return VIEWS | CALLED.get(kind.shape, {}) | sets
+
 
 def wall_style(key: str) -> str:
     _, paint, board = WALLS.get(key, WALLS["plum"])

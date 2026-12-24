@@ -41,16 +41,16 @@
   <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
-{% if part and not landing %}<div class="wrap" style="padding-block:20px 0"><p>{% blocktranslate trimmed with name=part.name things=shelf.type|counted:part.total label=sections.label|lower %}{{ name }}: {{ things }}. <a href="?">Choose another {{ label }}</a>{% endblocktranslate %}</p></div>{% endif %}
-{% if series and page.object_list %}<div class="wrap" style="padding-block:20px 0"><p>{% blocktranslate trimmed with series=page.object_list.0.series %}Only {{ series }}. <a href="?">Show everything</a>{% endblocktranslate %}</p></div>{% endif %}
+{% if part and not landing %}<div class="wall only" style="{{ wall_style }}"><p>{% blocktranslate trimmed with name=part.name things=shelf.type|counted:part.total label=sections.label|lower %}{{ name }}: {{ things }}. <a href="?">Choose another {{ label }}</a>{% endblocktranslate %}</p></div>{% endif %}
+{% if series and page.object_list %}<div class="wall only" style="{{ wall_style }}"><p>{% blocktranslate trimmed with series=page.object_list.0.series %}Only {{ series }}. <a href="?">Show everything</a>{% endblocktranslate %}</p></div>{% endif %}
 {% if landing %}
-<div class="wrap"><ul class="sections">{% for one in landing %}<li><a href="{{ one.href }}"><span class="few" aria-hidden="true">{% for item in one.items %}<span class="front {{ item.look.shape }}" style="{{ item.look.front }}">{% include "_cover.html" with small=1 %}</span>{% endfor %}</span><strong>{{ one.name }}</strong><small>{{ shelf.type|counted:one.total }}</small></a></li>{% endfor %}</ul>
+<div class="wrap"><ul class="sections">{% for one in landing %}<li><a href="{{ one.href }}"><span class="fan {{ shelf.type.shape }}" aria-hidden="true">{% for item in one.items %}<span class="front {{ item.look.shape }}" style="{{ item.look.front }}">{% include "_cover.html" with small=1 %}</span>{% endfor %}</span><strong>{{ one.name }}</strong><small>{{ shelf.type|counted:one.total }}</small></a></li>{% endfor %}</ul>
 <p><a class="btn" href="?part=_all">{% translate "Show everything together" %}</a></p></div>
 {% elif not page.object_list %}
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
-  <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{% with total=set.items|length %}{{ shelf.type|counted:total }}{% endwith %}{% endif %}</p></div>
+  <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ shelf.type|counted:set.total }}{% endif %}</p></div>
   <div class="books">{% include "_in_series.html" with row=set.row key=set.key %}</div>
 </section>{% endfor %}
 {% include "_pages.html" %}

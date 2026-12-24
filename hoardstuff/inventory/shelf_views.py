@@ -3,7 +3,8 @@
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_not_required
-from django.db.models import Case, Count, Q, When
+from django.db.models import Case, Count, Q, When, Window
+from django.db.models.functions import RowNumber
 from django.shortcuts import render
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -21,23 +22,6 @@ from .places import Places
 from .searching import matching, seen_in_public
 from .wording import said
 
-VIEWS = {
-    "shelf": gettext_lazy("Shelf"),
-    "covers": gettext_lazy("Covers"),
-    "album": gettext_lazy("Album"),
-    "list": gettext_lazy("List"),
-    "series": gettext_lazy("Series"),
-    "editions": gettext_lazy("Editions"),
-}
-
-# What they are called for things that have no cover, or are kept in something else than an album.
-CALLED = {
-    "card": {"covers": gettext_lazy("Pictures"), "album": gettext_lazy("Binder")},
-    "coin": {"covers": gettext_lazy("Pictures"), "album": gettext_lazy("Tray")},
-    "stamp": {"covers": gettext_lazy("Pictures")},
-    "object": {"covers": gettext_lazy("Pictures")},
-}
-
 SORTS = {
     "title": (gettext_lazy("Title"), ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
@@ -48,6 +32,7 @@ SORTS = {
 }
 USUAL_SORT = {"card": "series", "coin": "year", "stamp": "year"}  # as they are kept
 REMEMBERED = 60  # collections to know the last view of
+SETS_A_PAGE, OF_A_SET = 8, 24  # a set of cards can have hundreds, and only its first ones fit beside its name
 NARROWS = ("part", "view", "sort", "q", "only", "whose", "where", "series", "page")
 
 
@@ -70,12 +55,10 @@ def _collection_page(request, shelf):
     view = asked_for or _last_view(request, shelf) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
-    views = VIEWS | CALLED.get(shelf.type.shape, {})
-    if shelf.type.series_label == "Set":
-        views["series"] = _("Sets")
+    views = looks.views_of(shelf.type)
     # Only what has a spine stands on a shelf, unless its owner wants the others there too.
     missing |= {"shelf": flat and shelf.usual_view != "shelf", "album": not flat and shelf.usual_view != "album"}
-    if view not in VIEWS or missing.get(view) and not asked_for:  # such as when its last series is gone
+    if view not in views or missing.get(view) and not asked_for:  # such as when its last series is gone
         view = shelf.usual_view
     if asked_for:
         _remember_view(request, shelf, view)
@@ -130,7 +113,11 @@ def _collection_page(request, shelf):
     order = (
         whole_series.IN_ORDER if series or view == "series" else IN_EDITIONS if view == "editions" else SORTS[sort][1]
     )
-    page = page_of(request, items.select_related("owner", "box").order_by(*order))
+    sizes = {}
+    if view == "series" and flat:
+        page, sizes = _page_of_sets(request, items)
+    else:
+        page = page_of(request, items.select_related("owner", "box").order_by(*order))
     elsewhere = {}
     if any(item.collection_id != shelf.pk for item in page):
         elsewhere = shelves_of(request.user, type=shelf.type_id)
@@ -150,7 +137,7 @@ def _collection_page(request, shelf):
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
     sets = []
     if view == "series":
-        sets = _in_sets(request.user, shelf, page, gaps=not (shelf.public or query or only or whose or where))
+        sets = _in_sets(request.user, shelf, page, sizes, gaps=not (shelf.public or query or only or whose or where))
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
     if part:
@@ -195,8 +182,19 @@ def _sets_in(items) -> list[tuple[str, str]]:
     return list(dict(items.exclude(series_key="").order_by("series_key").values_list("series_key", "series")).items())
 
 
-def _in_sets(user, shelf, page, *, gaps: bool) -> list[dict]:
-    """The things on this page by series, with *gaps* for what is missing from each."""
+def _page_of_sets(request, items):
+    """A page of sets with the first things of each, and how many each has."""
+    page = page_of(request, items.order_by("series_key").values("series_key").annotate(size=Count("pk")), SETS_A_PAGE)
+    sizes = {row["series_key"]: row["size"] for row in page}
+    nth = Window(RowNumber(), partition_by="series_key", order_by=whole_series.IN_ORDER)
+    first = items.filter(series_key__in=sizes).annotate(nth=nth).filter(nth__lte=OF_A_SET)
+    page.object_list = list(first.select_related("owner", "box").order_by(*whole_series.IN_ORDER))
+    return page, sizes
+
+
+def _in_sets(user, shelf, page, sizes: dict[str, int], *, gaps: bool) -> list[dict]:
+    """The things on this page by series, with *gaps* for what is missing from each. *sizes* tells how many there are
+    of a series that isn't on the page as a whole."""
     sets = {}
     for item in page:
         sets.setdefault(item.series_key, []).append(item)
@@ -209,7 +207,8 @@ def _in_sets(user, shelf, page, *, gaps: bool) -> list[dict]:
             here = {thing.pk for thing in whole if isinstance(thing, Item) and thing.series_key == key}
             if here == {item.pk for item in items}:  # and not partly on another page
                 row = whole
-        found.append({"key": key, "name": items[0].series, "items": items, "row": row, "layout": layout})
+        total = sizes.get(key, len(items))
+        found.append({"key": key, "name": items[0].series, "total": total, "row": row, "layout": layout})
     return found
 
 

@@ -11,7 +11,7 @@ from hoardstuff import lookup, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import amazon, covers, details, places, private, seasons, sections, spines
+from . import amazon, covers, details, looks, places, private, seasons, sections, spines
 from .collecting import free_slug
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
@@ -55,9 +55,10 @@ class CollectionForm(forms.ModelForm):
             # Items hold their type's fields, so a collection keeps the type it started with.
             del self.fields["type"]
             kind = self.instance.type
-            usual = CollectionType.View(kind.usual_view).label
+            called = looks.views_of(kind)
+            usual = called[kind.usual_view]
             own = _("As usual for this type: %(usual)s")
-            views = [("", own % {"usual": usual}), *CollectionType.View.choices]
+            views = [("", own % {"usual": usual}), *((view, called[view]) for view in CollectionType.View.values)]
             self.fields["view"].choices = views
             by = dict(sections.ways(kind, self.instance.fields))
             usual = by.get(kind.sections, _("Nothing"))

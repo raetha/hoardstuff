@@ -156,7 +156,7 @@ def hoard(people, picture, shelf):
             {"key": "my-pages", "label": "Best pages", "kind": "list"},
         ],
     )  # fmt: skip
-    Collection.objects.filter(pk=shelf.pk).update(wall="petrol", created_at=LONG_AGO)
+    Collection.objects.filter(pk=shelf.pk).update(wall="petrol", view="list", sections="maker", created_at=LONG_AGO)
     shelf.refresh_from_db()
     shelf.memberships.create(user=sam, role="member")
     shelf.memberships.create(group=club, role="viewer")
@@ -228,6 +228,7 @@ def hoard(people, picture, shelf):
 
     pens = CollectionType.objects.create(
         slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="case", signable=True,
+        view="covers", sections="maker",
         created_by=robin,
         fields=[
             {"key": "nib", "label": "Nib", "kind": "choice", "options": ["F", "M"], "column": True},
