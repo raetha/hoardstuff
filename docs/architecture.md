@@ -7,7 +7,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | Choice | Why | What it costs |
 | --- | --- | --- |
 | **Django**, server-rendered pages | Accounts, permissions, migrations, and SQLite, PostgreSQL and MariaDB from one set of models, all long-lived and well known | Highly interactive screens need more hand-written JavaScript |
-| **No front-end build** | One stylesheet and two small scripts. Nothing to compile, and pages stay fast on old phones | No component library |
+| **No front-end build** | One stylesheet and a few small scripts. Nothing to compile, and pages stay fast on old phones | No component library |
 | **SQLite by default** | A household needs nothing else, and it is the quickest of the three here. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL. See "Which database" |
 | **Redis or Valkey optional** | One worker keeps wrong-password counts, lookup answers and request pacing in memory. Several workers need to share them, whichever database is used. It speeds up no page | Without it, those are forgotten on restart. With it, pages fail while it is down |
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
@@ -483,6 +483,16 @@ Each theme is one block of colours in `app.css`, every one written as `light-dar
 
 A server's own colours are three per mode, chosen by whoever runs it. `siteconfig/branding.py` works out the others and moves each until it has the contrast that WCAG asks for, since nobody checks a colour picker for that. They go in a `style` attribute, because the page policy forbids `<style>`. They replace the themes except high contrast, for people who can't read them: `theme_choices` and `look` are where that is decided. Logos are drawn again as PNG like any uploaded picture. SVG is refused, because it can hold scripts.
 
+## Popups
+
+A short task opens over the page it was started from, so that the page behind keeps its place: checking a result before it is added, lending something, changing a wish. `static/popup.js` is the only popup there is, and its first lines say how a link or form asks for it (`data-popup`, `data-quick`).
+
+- **Every popup is a page.** The link leads to it without scripts, in a new tab and in the demo. With `X-Popup` in the request, `base.html` leaves out everything around it, and most pages need nothing else. Those that are a search with everything around it have a smaller template (`item_find_popup.html`).
+- **The end of a task is a redirect**, as for any form. `popups.py` gives the script its address and the message instead, so that the page it leads to isn't made for nothing. `popups.says` tells more than the message, such as the new spine. `popups.onward` marks a redirect to a next step.
+- **Nothing moves.** On results, the button says "Added" in the same width, and what there is to say lies over the page. Elsewhere the page behind is loaded again at the same spot, since a change can show in many places on it.
+- One popup can open over another, such as the form over the editions. Escape and Back close the upper one, and first warn when something was typed.
+- Long work stays on pages of its own: editing a thing, settings, imports.
+
 ## Languages
 
 Someone sees the language they picked, or else the server's. The browser's own preference isn't used: the server's setting would then do nothing for most people, and a household would get different pages without anyone having chosen that. English text is the key to its translations, so the pages stay readable in the code, and a missing translation is English and not a blank. Compiled files aren't kept in the repository, where they would be in the way of every merge.
@@ -496,6 +506,7 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 - Filters apply by themselves with a mouse or finger, but not with the keyboard, where each press of an arrow is a change. The form's button (`data-go`) shows then.
 - The focus ring is a light and a dark line, so one shows on every wall.
 - A spine's or cover's colour comes from its picture, so `colors.text_on` picks the words' colour, and falls back to black when neither ink nor white is strong enough.
+- A popup is the browser's own `<dialog>`, which keeps the focus in it and gives it back. It opens with the focus on its heading, and what is said over the page is a `status` that screen readers read out.
 - Columns in a chart with many years are narrower than a finger. The table under it has the same links.
 
 ## Towards hoardstuff.com

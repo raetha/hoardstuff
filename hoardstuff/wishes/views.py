@@ -19,7 +19,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import lookup, popups, siteconfig
 from hoardstuff.inventory import collecting, copies, looks
 from hoardstuff.inventory.models import ADDS, CollectionType
 from hoardstuff.inventory.views import (
@@ -299,7 +299,7 @@ def start(request):
     given = urlencode({key: request.GET[key][:300] for key in STARTS if request.GET.get(key)})
     if request.method == "POST":
         if found := keeping.named(request.user, request.POST.get("name", "")):
-            return redirect(f"{reverse('wish_new', args=[found.pk])}?{given}")
+            return popups.onward(redirect(f"{reverse('wish_new', args=[found.pk])}?{given}"))
         messages.error(request, _("Give the wish list a name."))
     lists = sorted(WishList.objects.filter(owner=request.user), key=lambda one: one.name.casefold())
     if len(lists) == 1 and request.method == "GET":
@@ -353,7 +353,7 @@ def add(request, pk):
         "shape": kind.shape if kind else "box",
         "by_hand": urlencode({key: value for key, value in by_hand.items() if value}),
     }  # fmt: skip
-    return render(request, "wish_add.html", context)
+    return render(request, "wish_add_popup.html" if popups.asked(request) else "wish_add.html", context)
 
 
 def _add_link(request, found: WishList):

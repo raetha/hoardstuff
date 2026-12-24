@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="wrap">
+  {% if not result.of %}<h1>{% blocktranslate trimmed with name=shelf.name %}Add to {{ name }}{% endblocktranslate %}</h1>
+  <form class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
+    <label class="hide" for="again">{% if asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}</label>
+    <input id="again" name="q" value="{{ words.text|default:words.title }}" placeholder="{% if asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}" autocomplete="off">
+    <button class="btn">{% translate "Look it up" %}</button></form>
+  {% include "_adding_to.html" %}{% endif %}
+  <div{% if not result.of %} style="margin-top:28px"{% endif %}>{% if result %}{% include "_results.html" %}{% endif %}</div>
+</div>
+{% endblock %}

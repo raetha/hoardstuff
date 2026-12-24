@@ -30,8 +30,8 @@
       {% if can_add or state != "left" %}<div class="row">
         {% if state == "left" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="count" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Count it again: {{ title }}{% endblocktranslate %}">{% translate "Count it again" %}</button></form>
         {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Leave it out: {{ title }}{% endblocktranslate %}">{% translate "Leave it out" %}</button></form>{% endif %}
-        <a class="btn" href="{{ spot.wish }}" aria-label="{% blocktranslate with title=spot.title %}Wish for it: {{ title }}{% endblocktranslate %}">{% translate "Wish for it" %}</a>
-        {% if can_add %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" aria-label="{% blocktranslate with title=spot.title %}Add it: {{ title }}{% endblocktranslate %}">{% translate "Add it" %}</a>{% endif %}{% endif %}
+        <a class="btn" href="{{ spot.wish }}" data-popup="keep" aria-label="{% blocktranslate with title=spot.title %}Wish for it: {{ title }}{% endblocktranslate %}">{% translate "Wish for it" %}</a>
+        {% if can_add %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" data-popup aria-label="{% blocktranslate with title=spot.title %}Add it: {{ title }}{% endblocktranslate %}">{% translate "Add it" %}</a>{% endif %}{% endif %}
       </div>{% endif %}
     </li>{% endfor %}</ul>
   </section>

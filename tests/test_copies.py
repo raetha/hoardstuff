@@ -170,7 +170,7 @@ def test_scanning_says_who_has_it_and_where(robin, people, shelf, club, sams, mo
 
 def test_one_more_copy_is_counted(robin, shelf, book, sams):
     url = reverse("item_one_more", args=[book.pk])
-    assert "That makes 2 copies" in robin.post(url, {"adding": 1}, headers={"X-Fragment": "1"}).text
+    assert "That makes 2 copies" in robin.post(url, {"adding": 1}, headers={"X-Popup": "1"}).text
     assert robin.post(url, {"adding": 1}).url == reverse("item_find", args=[shelf.pk])
     assert robin.post(url).url == reverse("item", args=[book.pk])
     book.refresh_from_db()

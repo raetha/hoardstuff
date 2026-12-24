@@ -8,7 +8,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup
+from hoardstuff import lookup, popups
 
 from . import boxes, copies, covers, details, looks, spines, values
 from .forms import CutForm, PictureForm
@@ -224,12 +224,11 @@ def item_one_more(request, pk):
     if thing.box_id:
         raise Http404
     copies.count_one_more(thing)
-    if request.headers.get("X-Fragment"):
-        return render(request, "_added.html", {"item": thing, "counted": True})
     messages.success(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
     )
-    return redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
+    after = redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
+    return popups.says(after, "_added.html", {"item": thing, "counted": True})
 
 
 @require_POST

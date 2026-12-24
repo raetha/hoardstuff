@@ -2,7 +2,7 @@
 {% block title %}{% if wish %}{% blocktranslate trimmed %}Edit {{ title }}{% endblocktranslate %}{% else %}{% translate "Add a wish" %}{% endif %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{% url 'wish_list' list.pk %}">{{ list }}</a></p>
+  {% if not request.headers.x_popup %}<p><a href="{% url 'wish_list' list.pk %}">{{ list }}</a></p>{% endif %}
   <div class="head"><h1>{% if wish %}{% blocktranslate trimmed %}Edit {{ title }}{% endblocktranslate %}{% else %}{% translate "Add a wish" %}{% endif %}</h1></div>
   {% if form.errors %}<p class="errorlist">{% translate "Some fields need another look." %}</p>{% endif %}
   <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}{{ form.non_field_errors }}
@@ -14,7 +14,7 @@
     <div class="f"><label for="id_cover_file">{% translate "Picture" %}</label>{{ form.cover_file }}{{ form.cover_file.errors }}
       {% if wish.cover %}<label class="tick" style="margin-top:8px"><input type="checkbox" name="cover_clear"> <span>{% translate "Remove the current picture" %}</span></label>{% endif %}</div></div>
     {% include "_field.html" with field=form.most_wanted %}
-    <div class="row"><button class="btn go">{% if wish %}{% translate "Save" %}{% else %}{% blocktranslate trimmed %}Add to {{ list }}{% endblocktranslate %}{% endif %}</button><a class="btn" href="{% url 'wish_list' list.pk %}">{% translate "Cancel" %}</a></div>
+    <div class="row"><button class="btn go">{% if wish %}{% translate "Save" %}{% else %}{% blocktranslate trimmed %}Add to {{ list }}{% endblocktranslate %}{% endif %}</button><a class="btn" href="{% url 'wish_list' list.pk %}" data-cancel>{% translate "Cancel" %}</a></div>
     </fieldset>
   </form>
   {% if wish %}

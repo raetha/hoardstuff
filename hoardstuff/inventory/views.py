@@ -22,7 +22,7 @@ from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import lookup, popups, siteconfig
 from hoardstuff.accounts.access import admin_required
 from hoardstuff.groups.models import Group
 
@@ -483,6 +483,11 @@ def item_find(request, pk):
     context |= {"where": _adding_to(request, shelf, places), "places": [] if box else places}
     if request.headers.get("X-Fragment"):
         return render(request, "_results.html", context)
+    # Choosing whose they are or where they go keeps the results.
+    asked = {"q": words.text} | request.GET.dict()
+    context["searched"] = [(key, value) for key, value in asked.items() if key not in ("whose", "where")]
+    if popups.asked(request):
+        return render(request, "item_find_popup.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
     if box:
         recent = box.contents.all()
@@ -533,10 +538,8 @@ def item_quick_add(request, pk):
     details.take(item, found)
     item.save()
     _add_cover(item, found)
-    if request.headers.get("X-Fragment"):
-        return render(request, "_added.html", {"item": item})
     messages.success(request, _("%(called)s added.") % {"called": item.called})
-    return _find_again(pk, box)
+    return popups.says(_find_again(pk, box), "_added.html", {"item": item})
 
 
 def _begin(request, shelf, box: Item | None, places: Places) -> Item:
@@ -599,7 +602,8 @@ def item_new(request, pk):
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         messages.success(request, _("%(called)s added.") % {"called": item.called})
-        return _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
+        after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
+        return popups.says(after, "_added.html", {"item": item})
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["copied"] = copied
     return render(request, "item_form.html", context)

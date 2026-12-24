@@ -11,9 +11,11 @@ To see whether you have something already, use the [scan button at the top of ev
 HoardStuff looks the number up and shows what it found:
 
 - **Add** saves it straight away.
-- **Check first** opens the full form, filled in, so you can change something before saving.
+- **Check first** opens the full form over the results, filled in, so you can change something before saving.
 - **You already have this** marks what is in the collection already. **One more copy** counts a second one that is just the same, and **Add it separately** keeps it as a thing of its own.
 - **Sam has it in Film night** tells you about copies of other people, and those in your other collections, as far as you can see them. You can still add yours.
+
+The results stay where they are after you add something, and its button says **Added**. So when you have two editions of a book, search once and add both.
 
 Film and game databases don't know barcodes. For those, the barcode gives the product's name in the shops, and you pick the right title from what that finds.
 
@@ -39,7 +41,7 @@ Type a title, a name, or both. To be more exact, open **Search by title, author,
 
 For comics, type the series and the number, such as `Saga 12` or `Batman (2016) #50`. The year says which run you mean when a name was used more than once.
 
-A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN.
+A book found by title can have hundreds of editions. Choose **Editions** to pick yours by publisher, year and ISBN. They open over the results: add as many as you have, then close them to go on.
 
 A comic found by name can have several covers. Choose **Covers** and pick yours.
 

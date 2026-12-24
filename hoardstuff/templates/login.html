@@ -2,7 +2,7 @@
 {% block title %}{% translate "Sign in" %} · {% endblock %}
 {% block door %}
 <h1>{% translate "Welcome back" %}</h1>
-{% include "_notes.html" %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">{% translate "Sign in" %}</button></form>
+{% if not request.headers.x_popup %}{% include "_notes.html" %}{% endif %}<form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}<input type="hidden" name="next" value="{{ next }}"><button class="btn go">{% translate "Sign in" %}</button></form>
 {% if can_recover %}<p style="margin-top:16px"><a href="{% url 'forgot' %}">{% translate "Forgot your password?" %}</a></p>{% endif %}
 {% if passkeys %}{% include "_passkey.html" %}{% endif %}
 {% include "_sso.html" with words=_("Sign in with") %}

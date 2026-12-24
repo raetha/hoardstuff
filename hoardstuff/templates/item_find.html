@@ -22,18 +22,12 @@
         <button class="btn">{% translate "Search" %}</button>
       </form>
     </details>{% endif %}
-    {% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>
-      {% if owners %}<label for="whose">{% translate "These belong to" %}</label>
-      <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select>{% endif %}
-      {% if places %}<label for="where">{% if owners %}{% translate "and go in" %}{% else %}{% translate "These go in" %}{% endif %}</label>
-      <select id="where" name="where" style="width:auto"><option value="">{% translate "no place yet" %}</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
-      <button class="btn" data-go>{% translate "Set" %}</button>
-    </form>{% endif %}
+    {% include "_adding_to.html" %}
     <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>{% translate "Add it straight away when the barcode is a sure match. Good for scanning a whole stack." %}</span></label></p>
   </div>
 </div>
 <div class="wrap">
-  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>{% url 'item_new' shelf.pk as new_url %}{% if box %}{% blocktranslate trimmed with box=box.pk %}Or <a href="{{ new_url }}?box={{ box }}">fill one in by hand</a>.{% endblocktranslate %}{% else %}{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Or <a href="{{ new_url }}">fill one in by hand</a>, or <a href="{{ import_url }}">bring in a whole list</a> from another app.{% endblocktranslate %}{% endif %}</p>{% endif %}</div>
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>{% url 'item_new' shelf.pk as new_url %}{% if box %}{% blocktranslate trimmed with box=box.pk %}Or <a href="{{ new_url }}?box={{ box }}" data-popup="keep">fill one in by hand</a>.{% endblocktranslate %}{% else %}{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Or <a href="{{ new_url }}" data-popup="keep">fill one in by hand</a>, or <a href="{{ import_url }}">bring in a whole list</a> from another app.{% endblocktranslate %}{% endif %}</p>{% endif %}</div>
 </div>
 <section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
   <div class="plate"><h2>{% if box %}{% translate "In the box" %}{% else %}{% translate "Added today" %}{% endif %}</h2></div>

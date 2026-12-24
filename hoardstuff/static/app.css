@@ -261,6 +261,31 @@ td a { font-weight: 650; }
 .callout { padding: 20px; margin-bottom: 28px; background: var(--panel); border-radius: 8px; }
 .callout > :last-child { margin-bottom: 0; }
 
+/* ---- popups: a short task over the page it was started from (popup.js) */
+.popup {
+  --gutter: 32px;
+  width: min(880px, 100vw - 48px); max-width: none; max-height: calc(100dvh - 12vh); margin: 6vh auto auto; padding: 0;
+  overflow-y: auto; overscroll-behavior: contain; border: 2px solid var(--ink); border-radius: 10px; background: var(--bg); color: var(--ink);
+}
+.popup::backdrop { background: #0009; }
+.popup ~ .popup::backdrop { background: #0004; } /* over another one, which darkened the page already */
+.popup:focus, .popup :is(h1, h2):focus { outline: 0; box-shadow: none; }
+.popup .wrap { max-width: none !important; padding-block: 28px 32px; }
+.popup h1 { font-size: 40px; padding-right: 44px; }
+.popup .wrap > h2:first-child, .popup .wrap > div:first-child > h2:first-child { padding-right: 44px; }
+.popup .inside[aria-busy] { cursor: progress; }
+.popup .inside[aria-busy] > :not(p) { opacity: 0.6; }
+/* It stays in reach on a long form, and takes no room. */
+.shut {
+  position: sticky; float: right; top: 12px; z-index: 2; width: 44px; height: 44px; margin: 0 12px -44px 0;
+  border: 0; border-radius: 6px; background: var(--bg); color: inherit; font: 30px/1 var(--sans); cursor: pointer;
+}
+.shut:hover { background: var(--panel); }
+.said { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50%; width: max-content; max-width: min(560px, 100vw - 32px); }
+.said .notes li, .said .added { margin: 0; padding: 12px 18px; border-radius: 6px; box-shadow: 0 4px 18px #0006; }
+.btn[aria-disabled="true"], .btn[aria-disabled="true"]:hover { background: var(--panel); border-color: var(--line); box-shadow: none; color: var(--ink); cursor: default; }
+.found [data-quick] .btn { min-width: 94px; } /* as wide for Added as for Add */
+
 /* ---- walls, shelves and spines */
 .wall { background: var(--wall); color: var(--on-wall); }
 .wall .btn { border-color: currentColor; color: inherit; }
@@ -835,6 +860,7 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
   .people td { display: block; border: 0; padding: 4px 0; }
 }
 @media (max-width: 760px) {
+  .popup { --gutter: 18px; width: 100vw; height: calc(100dvh - 28px); max-height: none; margin: 28px 0 0; border-width: 2px 0 0; border-radius: 14px 14px 0 0; }
   .cut { grid-template-columns: minmax(0, 1fr); }
   .cut .photo img { max-height: 58vh; }
 }

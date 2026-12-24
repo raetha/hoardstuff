@@ -38,7 +38,7 @@ A [box set](adding.md#box-sets) stands there once. What is in it shows under **S
 
 In the **Series** view, and under a thing that is in a series, a dotted outline stands where something is missing, and the text beside it counts: "4 of 6, 2 missing". Three or more in a row are one gap with a number on it. Choose the name of the series, or a gap, for its own page. That lists what is missing, and what isn't out yet.
 
-- **Add it** looks the thing up for you to add.
+- **Add it** looks the thing up for you to add. It opens over the list, so you can go on with the next one.
 - **Wish for it** puts it on one of your [wish lists](wishes.md).
 - **Leave it out** is for what you aren't after. It is no longer counted, and you can count it again further down the page.
 - **Don't show what is missing** stops this for the whole series.
