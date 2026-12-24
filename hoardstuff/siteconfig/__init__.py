@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import clock, env, languages
+from hoardstuff import clock, env, kept, languages
 
 
 @dataclass(frozen=True)
@@ -406,13 +406,18 @@ def saved() -> dict[str, str]:
     return dict(Setting.objects.values_list("key", "value"))
 
 
-def values() -> dict[str, str]:
+@kept.until_changed(most=1)
+def _values() -> dict[str, str]:
     found = saved()
     return {key: option.pinned or found.get(key, option.default) for key, option in OPTIONS.items()}
 
 
+def values() -> dict[str, str]:
+    return dict(_values())
+
+
 def get(key: str) -> str:
-    return values()[key]
+    return _values()[key]
 
 
 def enabled(key: str) -> bool:

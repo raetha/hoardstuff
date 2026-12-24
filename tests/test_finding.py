@@ -3,6 +3,7 @@
 import re
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from urllib.parse import urlsplit
 
 import pytest
@@ -12,7 +13,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from hoardstuff.inventory import facets, places, statistics
+from hoardstuff.inventory import facets, places, statistics, things
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import Loan
 from hoardstuff.tracking.models import Personal
@@ -232,11 +233,9 @@ def test_empty_decades_keep_their_place(ask, shelf):
 
 
 @pytest.mark.parametrize("page", ["search", "statistics"])
-def test_more_things_take_no_more_queries(ask, shelf, book, page):
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            ask("", page=page)
-        return len(seen)
+def test_more_things_take_no_more_queries(client, asks, people, shelf, book, page):
+    client.force_login(people["robin"])
+    queries = partial(asks, client, reverse(page))
 
     queries()
     one = queries()
@@ -250,7 +249,7 @@ def test_things_are_counted_as_they_are_sorted(people, shelf, book):
         Item.objects.create(
             collection=shelf, title=title, maker=maker, year=1950, data={"subjects": ["Elves", "elves"]}
         )
-    items = facets.things(shelf.items.all(), {shelf.pk: shelf}, people["robin"])
+    items = things.seen_by(people["robin"]).things
     for facet in facets.facets_of([shelf]):
         sorted_out = [(pile.key, pile.name, pile.total) for pile in facets.piles(items, facet)]
         assert sorted_out == [tuple(pile) for pile in facets.tally(items, facet)], facet.key

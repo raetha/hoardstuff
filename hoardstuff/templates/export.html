@@ -13,7 +13,7 @@
   <p>{% if mine %}{% translate "Everything that belongs to you, from your collections and the ones you share, with all that is known about it. What belongs to everyone isn't in it." %}{% else %}{% translate "Get a file with every thing and its details, also the fields you added yourself." %}{% endif %}</p>
   {% if partly and not mine %}<p>{% translate "Of things that aren't yours, in collections you don't manage, you get the basics: not what they cost, when and where they were bought, or their notes." %}</p>{% endif %}
   <p style="margin-bottom:28px">{% translate "Think before you pass the file on: it can say where your things are and what they cost." %}</p>
-  <form method="get" action="{% url 'export_file' %}">
+  <form method="get" action="{% url 'export_file' %}" data-stays>
     {% if mine %}<input type="hidden" name="mine" value="1">{% endif %}
     {% if one %}<input type="hidden" name="collection" value="{{ one.pk }}">
     {% if some_yours %}<div class="f"><label class="tick"><input type="checkbox" name="mine" value="1"><span>{% translate "Only my own things" %}<small>{% blocktranslate trimmed count yours=one.yours %}{{ yours }} in here is yours.{% plural %}{{ yours }} in here are yours.{% endblocktranslate %}</small></span></label></div>{% endif %}

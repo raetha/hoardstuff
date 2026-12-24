@@ -88,11 +88,11 @@ We measured this with the sample collections for memory, and with 10,000 things 
 | --- | --- | --- |
 | Memory after a start | 86 MB | 140 MB |
 | Memory after some use | 110 to 120 MB | 190 to 205 MB |
-| One search, nobody else busy | 1.1 seconds | 1.1 seconds |
-| Four people, three searches each at once, on four cores | 29 seconds | 9 to 10 seconds |
-| The same on one core | 16 seconds | 15 to 16 seconds |
+| One search, nobody else busy | 0.1 seconds | 0.1 seconds |
+| Four people, three searches each at once, on several cores | 1.8 seconds | 1.4 seconds |
+| The same on one core | 1.4 seconds | 2.3 seconds |
 
-Large collections take more memory, and a slower processor takes longer. Set the number with `HOARDSTUFF_WORKERS`, or with `WORKERS` in the `.env` of the setups that have Valkey, and never to more than the machine has cores.
+The first search after a change takes 0.3 seconds. Large collections take more memory: 170 to 185 MB with 10,000 things and two people searching them. A slower processor takes longer, a Raspberry Pi 4 perhaps four or five times as long. Set the number with `HOARDSTUFF_WORKERS`, or with `WORKERS` in the `.env` of the setups that have Valkey, and never to more than the machine has cores.
 
 ### What Valkey does
 

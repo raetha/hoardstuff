@@ -4,9 +4,11 @@ import json
 import pytest
 import requests
 from django.core.cache import caches
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from PIL import Image
 
-from hoardstuff import mail, siteconfig
+from hoardstuff import kept, mail, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import covers
@@ -18,6 +20,10 @@ def _alone(monkeypatch):
     """Every test starts with an empty cache and no way out to the network."""
     for name in ("default", "guesses"):
         caches[name].clear()
+    # A test runs inside a transaction of its own, which the app doesn't know about.
+    kept.clear()
+    monkeypatch.setattr(kept, "_halfway", lambda: len(connection.savepoint_ids) > 0)
+    monkeypatch.setattr(kept, "_after_commit", lambda work: work())
 
     def refuse(*args, **kwargs):
         raise requests.ConnectionError("tests don't use the network")
@@ -84,6 +90,20 @@ def picture():
         return out.getvalue()
 
     return make
+
+
+@pytest.fixture
+def asks():
+    """How often these pages ask the database something, when nothing is kept from before."""
+
+    def count(client, *pages):
+        kept.clear()
+        with CaptureQueriesContext(connection) as seen:
+            for page in pages:
+                assert client.get(page).status_code == 200
+        return len(seen)
+
+    return count
 
 
 class Answer:

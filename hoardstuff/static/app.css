@@ -216,7 +216,15 @@ footer summary { cursor: pointer; }
 .btn.go:hover { box-shadow: inset 0 0 0 2px var(--on-accent); }
 .btn.go:focus-visible { box-shadow: 0 0 0 2px var(--on-accent); }
 .btn.bad { border-color: var(--bad); color: var(--bad); }
-.btn[disabled] { opacity: 0.55; cursor: progress; }
+.btn[disabled], [data-quick][aria-busy="true"] .btn { opacity: 0.55; cursor: progress; }
+/* The next page is on its way: app.js. */
+.waiting::before {
+  content: ""; position: fixed; z-index: 9; inset: 0 0 auto; height: 4px;
+  background: linear-gradient(90deg, transparent, var(--chart) 30% 70%, transparent) 0 0 / 50% 100% no-repeat;
+  animation: waiting 1.2s ease-in-out infinite alternate;
+}
+@keyframes waiting { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .waiting::before { background: var(--chart); animation: none; } }
 .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 form > .row > .btn { white-space: normal; } /* one can hold a collection's name */
 input, select, textarea {
@@ -662,7 +670,7 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .bars a { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 34px; text-decoration: none; line-height: 1.2; }
 .bars .name { overflow-wrap: anywhere; }
 .bars a:hover .name { text-decoration: underline; }
-.track { display: flex; align-items: center; gap: 8px; padding-right: 34px; }
+.track { display: flex; align-items: center; gap: 8px; padding-right: 54px; }
 .track i { flex: none; height: 16px; min-width: 3px; background: var(--mark); border-radius: 0 4px 4px 0; }
 .track b { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 .bars a:hover i { background: var(--hot); }

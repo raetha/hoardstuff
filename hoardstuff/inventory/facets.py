@@ -7,29 +7,22 @@ This is done in Python over the things someone can see, because genres and the l
 which SQLite and MariaDB can't search with an index either. Whoever calls this decides whose things go in."""
 
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
+from operator import attrgetter
 from typing import NamedTuple
 from urllib.parse import urlencode
 
-from django.contrib.auth import get_user_model
 from django.utils.translation import gettext as _
 
-from . import copies, details, private, seasons, values
+from . import details
 from .models import Item, _plain
 from .wording import said
 
 EVERYONE = "everyone"
-# What reading a thing for its facets takes. Not its notes or its text for searching.
-COLUMNS = (
-    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "series_place", "data", "owner",
-    "place_id", "condition",
-    "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
-    "value", "sort_title", "added_at", "box_id",
-)  # fmt: skip
 
 
 @lru_cache(maxsize=65536)  # the same few names come by for every thing, on every page
@@ -40,12 +33,27 @@ def plain(text: str) -> str:
 
 @dataclass(frozen=True)
 class Facet:
+    """Thousands of things share a few values, so what a value means is only worked out once: `value` picks it from a
+    thing and has to be quick, and `sort_out` says which piles that value goes in, as (key, name)."""
+
     key: str  # its name in an address
     label: str
-    read: Callable[[Item], list[tuple[str, str]]]  # the piles a thing goes in, as (key, name)
+    value: Callable[[Item], Hashable]
+    sort_out: Callable[[Hashable], list[tuple[str, str]]]
     ordered: str = ""  # "up" or "down" when the piles have an order of their own, or else the largest comes first
     some: bool = False  # it marks only some things, so one pile that isn't all of them already splits them
     chosen: bool = False  # the values come from a list, so each one counts, also when it holds only one thing
+    _known: dict = field(default_factory=dict, compare=False, repr=False)
+
+    def piles_of(self, value) -> dict[str, str]:
+        found = self._known.get(value)
+        if found is None:
+            found = self._known[value] = dict(self.sort_out(value))
+        return found
+
+    def read(self, item) -> dict[str, str]:
+        """The piles a thing goes in, as {key: name}."""
+        return self.piles_of(self.value(item))
 
 
 @dataclass(frozen=True)
@@ -87,47 +95,68 @@ def _makers(text: str) -> list[tuple[str, str]]:
     return _names(details.split(text))
 
 
-def _whose(item):
-    whose = item.belongs_to
+def _whose(whose):
     return [(str(whose.pk), str(whose)) if whose else (EVERYONE, _("Everyone's"))]
 
 
-def _decade(item):
-    return [(str(item.year // 10 * 10), _("%(year)ss") % {"year": item.year // 10 * 10})] if item.year else []
+def _decade(year):
+    return [(str(year // 10 * 10), _("%(year)ss") % {"year": year // 10 * 10})] if year else []
 
 
-def _players(item):
+def _players(ends):
     """Every number of people a game can be played with."""
     try:
-        least, most = int(item.data["min_players"]), int(item.data.get("max_players") or item.data["min_players"])
-    except KeyError, TypeError, ValueError:
+        least, most = int(ends[0]), int(ends[1] or ends[0])
+    except TypeError, ValueError:
         return []
     return [(str(n), str(n)) for n in range(max(least, 1), min(most, 12) + 1)]
 
 
-def _again(item):
+def _year(day):
+    return [(str(day.year),) * 2] if day else []
+
+
+def _again(more):
     """Whether there are more copies: see copies.mark()."""
-    return [("own", _("By the same owner"))] * item.again + [("others", _("By someone else too"))] * item.elsewhere
+    own, others = more
+    return [("own", _("By the same owner"))] * own + [("others", _("By someone else too"))] * others
 
 
-def _boxed(item):
-    """Whether it is a box set, or in one. things() finds out."""
-    return [("set", _("Box sets"))] if item.inside else [("in", _("In a box set"))] if item.box_id else []
+def _boxed(where):
+    """Whether it is a box set, or in one."""
+    inside, box = where
+    return [("set", _("Box sets"))] if inside else [("in", _("In a box set"))] if box else []
 
 
-def _data_reader(key: str, having: set[int], chosen: bool):
-    """Reads one of the fields, in the collections that still have it. What was *chosen* from a list is shown
-    translated, and known by its own words."""
+def _lent(late):
+    return [] if late is None else [("out", _("Lent out"))] + [("late", _("Should be back"))] * late
 
-    def read(item):
-        value = item.data.get(key) if item.collection_id in having else None
-        if not value:
-            return []
-        if chosen:
-            return [(plain(str(value)), said(str(value)))]
-        return _names([str(v) for v in value] if isinstance(value, list) else [str(value)])
 
-    return read
+def _marks(key: str, label: str):
+    """For what a thing either is or isn't."""
+    return lambda so: [(key, label)] if so else []
+
+
+def _hashable(found):
+    return tuple(map(str, found)) if isinstance(found, list) else found
+
+
+def _data_value(key: str, having: set[int]):
+    """Picks one of the fields, in the collections that still have it."""
+
+    def value(item):
+        return _hashable(item.data.get(key)) if item.collection_id in having else None
+
+    return value
+
+
+def _data_piles(found):
+    return _names(found if isinstance(found, tuple) else [str(found)]) if found else []
+
+
+def _chosen_piles(found):
+    """What was chosen from a list is shown translated, and known by its own words."""
+    return [(plain(str(found)), said(str(found)))] if found else []
 
 
 def _number_reader(key: str, having: set[int]):
@@ -138,14 +167,14 @@ def _number_reader(key: str, having: set[int]):
     return read
 
 
-def _place_reader(places):
+def _place_piles(places):
     known = {place.pk: place for place in places}
 
-    def read(item):
-        place = known.get(item.place_id)
+    def piles(number):
+        place = known.get(number)
         return [(str(step.pk), step.path) for step in place.trail] if place else []
 
-    return read
+    return piles
 
 
 def maker_label(shelves) -> str:
@@ -153,31 +182,16 @@ def maker_label(shelves) -> str:
     return said(labels.pop()) if len(labels) == 1 and "" not in labels else _("Made by")
 
 
-def _list_reader(lists: dict):
-    def read(item):
-        return [(str(one.pk), one.name) for one in lists.get(item.pk, ())]
-
-    return read
-
-
-def _lent_reader(lent: dict):
-    def read(item):
-        found = lent.get(item.pk)
-        return [("out", _("Lent out"))] * bool(found) + [("late", _("Should be back"))] * bool(found and found.late)
-
-    return read
-
-
-def _far_reader(shelves):
+def _far_piles(shelves):
     from hoardstuff.tracking import progress
 
     words = progress.words(shelves)
-    return lambda item: [(step, words[step]) for step in item.far]
+    return lambda steps: [(step, words[step]) for step in steps]
 
 
-def _stars(item):
+def _stars(rated):
     """Halves go with the whole number below, and the range finds exact ones."""
-    return [(str(int(item.rated)),) * 2] if item.rated is not None else []
+    return [(str(int(rated)),) * 2] if rated is not None else []
 
 
 def facets_of(shelves, places=(), listed=None, lent=None, asked=None) -> list[Facet]:
@@ -194,38 +208,55 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None) -> list[Fa
             if spec["kind"] in ("text", "choice", "list") and not spec.get("spans"):
                 found.setdefault(spec["key"], (said(spec["label"]), spec["kind"], set()))[2].add(shelf.pk)
     fields = {
-        key: Facet(f"data.{key}", label, _data_reader(key, having, kind == "choice"), chosen=kind == "choice")
+        key: Facet(
+            f"data.{key}", label, _data_value(key, having), _chosen_piles if kind == "choice" else _data_piles,
+            chosen=kind == "choice",
+        )
         for key, (label, kind, having) in found.items()
-    }
+    }  # fmt: skip
     kinds = [key for key, (_, kind, _) in found.items() if kind == "choice"]
     lists = [key for key, (_, kind, _) in found.items() if kind == "list"]
+    listed, lent, known, of = listed or {}, lent or {}, {shelf.pk: shelf for shelf in shelves}, attrgetter
+    conditions = dict(Item.Condition.choices)
     return [
-        Facet("in", _("Collection"), lambda i: [(str(i.collection_id), i.collection.name)], chosen=True),
-        Facet("type", _("Type"), lambda i: [(i.collection.type.slug, said(i.collection.type.name))], chosen=True),
-        Facet("whose", _("Whose"), _whose, chosen=True),
-        Facet("list", _("Your lists"), _list_reader(listed or {}), chosen=True),
-        Facet("far", _("How far you are"), _far_reader(asked or shelves), chosen=True),
-        Facet("stars", _("Your rating, out of 5"), _stars, ordered="down", chosen=True, some=True),
-        *(fields.pop(key) for key in kinds),
-        Facet("maker", maker_label(shelves), lambda i: _makers(i.maker)),
-        *(fields.pop(key) for key in lists),
-        Facet("series", _("Series"), lambda i: [(i.series_key, i.series)] if i.series_key else []),
-        Facet("decade", _("Decade"), _decade, ordered="down"),
-        Facet("players", _("Players"), _players, ordered="up"),
-        *fields.values(),
-        Facet("place", _("Where"), _place_reader(places), chosen=True),
-        Facet("store", _("Bought from"), lambda i: _names([i.store])),
-        Facet("got", _("Got in"), lambda i: [(str(i.acquired_on.year),) * 2] if i.acquired_on else [], ordered="down"),
+        Facet("in", _("Collection"), of("collection_id"), lambda pk: [(str(pk), known[pk].name)], chosen=True),
         Facet(
-            "condition", _("Condition"), lambda i: [(i.condition, i.get_condition_display())] if i.condition else [],
+            "type", _("Type"), of("collection_id"), lambda pk: [(known[pk].type.slug, said(known[pk].type.name))],
             chosen=True,
         ),
-        Facet("signed", _("Signed"), lambda i: [("yes", _("Signed"))] if i.signed else [], chosen=True, some=True),
-        Facet("lent", _("Lending"), _lent_reader(lent or {}), chosen=True, some=True),
-        Facet("again", _("Had more than once"), _again, chosen=True, some=True),
-        Facet("box", _("Box sets"), _boxed, chosen=True, some=True),
+        Facet("whose", _("Whose"), of("belongs_to"), _whose, chosen=True),
         Facet(
-            "seasons", _("Seasons"), lambda i: [("missing", _("Some are missing"))] if i.seasons_missing else [],
+            "list", _("Your lists"), lambda i: tuple(listed.get(i.pk, ())),
+            lambda lists: [(str(one.pk), one.name) for one in lists], chosen=True,
+        ),
+        Facet("far", _("How far you are"), of("far"), _far_piles(asked or shelves), chosen=True),
+        Facet("stars", _("Your rating, out of 5"), of("rated"), _stars, ordered="down", chosen=True, some=True),
+        *(fields.pop(key) for key in kinds),
+        Facet("maker", maker_label(shelves), of("maker"), _makers),
+        *(fields.pop(key) for key in lists),
+        Facet("series", _("Series"), of("series_key", "series"), lambda pair: [pair] if pair[0] else []),
+        Facet("decade", _("Decade"), of("year"), _decade, ordered="down"),
+        Facet(
+            "players", _("Players"),
+            lambda i: (_hashable(i.data.get("min_players")), _hashable(i.data.get("max_players"))),
+            _players, ordered="up",
+        ),
+        *fields.values(),
+        Facet("place", _("Where"), of("place_id"), _place_piles(places), chosen=True),
+        Facet("store", _("Bought from"), of("store"), lambda store: _names([store])),
+        Facet("got", _("Got in"), of("acquired_on"), _year, ordered="down"),
+        Facet(
+            "condition", _("Condition"), of("condition"), lambda one: [(one, str(conditions[one]))] if one else [],
+            chosen=True,
+        ),
+        Facet("signed", _("Signed"), of("signed"), _marks("yes", _("Signed")), chosen=True, some=True),
+        Facet(
+            "lent", _("Lending"), lambda i: lent[i.pk].late if i.pk in lent else None, _lent, chosen=True, some=True
+        ),
+        Facet("again", _("Had more than once"), of("again", "elsewhere"), _again, chosen=True, some=True),
+        Facet("box", _("Box sets"), of("inside", "box_id"), _boxed, chosen=True, some=True),
+        Facet(
+            "seasons", _("Seasons"), of("seasons_missing"), _marks("missing", _("Some are missing")),
             chosen=True, some=True,
         ),
     ]  # fmt: skip
@@ -248,32 +279,11 @@ def ranges_of(shelves) -> list[Range]:
     ]  # fmt: skip
 
 
-def things(items, shelves: dict, user) -> list[Item]:
-    """These things, ready for facets to read, without what this person may not know. *shelves* are their
-    collections, by number."""
-    from hoardstuff.tracking import progress
-
-    found = list(items.only(*COLUMNS))
-    owners = get_user_model().objects.in_bulk({item.owner_id for item in found} - {None})
-    boxed = Item.objects.filter(box__isnull=False, collection__in=list(shelves)).order_by()
-    boxes = set(boxed.values_list("box_id", flat=True).distinct())
-    for item in found:
-        item.collection = shelves[item.collection_id]
-        item.owner = owners.get(item.owner_id)
-        item.inside = int(item.pk in boxes)  # that it has any is enough here
-    private.withhold(user, *found)
-    values.tell(user, *found)
-    copies.mark(found)
-    seasons.mark(found)
-    progress.tell(user, found)
-    return found
-
-
 def piles(items, facet: Facet) -> list[Pile]:
     """The things sorted by a facet. A pile has the name that most of its things use."""
     found, names = {}, {}
     for item in items:
-        for key, name in dict(facet.read(item)).items():
+        for key, name in facet.read(item).items():
             pile = found.get(key)
             if pile is None:
                 pile = found[key] = Pile(key, name)
@@ -287,10 +297,10 @@ def piles(items, facet: Facet) -> list[Pile]:
 
 def tally(items, facet: Facet) -> list[Tally]:
     """The same piles as piles(), only counted, which is quicker."""
-    read, seen = facet.read, Counter()
-    for item in items:
-        if found := read(item):
-            seen.update(found if len(found) == 1 else dict(found).items())
+    seen = Counter()
+    for value, total in Counter(map(facet.value, items)).items():
+        for pile in facet.piles_of(value).items():
+            seen[pile] += total
     found = {}
     for (key, name), total in seen.items():
         known = found.get(key)
@@ -361,9 +371,9 @@ class Narrowed:
         self.items, self._pool = [], {f.key: [] for f in facets}
         asking = [f for f in facets if self.picked[f.key]]
         for item in items:
-            if not self._between(item):
+            if self.between and not self._between(item):
                 continue
-            misses = [f.key for f in asking if not self.picked[f.key] & dict(f.read(item)).keys()]
+            misses = [f.key for f in asking if not self.picked[f.key] & f.read(item).keys()]
             if not misses:
                 self.items.append(item)
             elif len(misses) == 1:  # it would fit with another value of that one facet
@@ -372,7 +382,7 @@ class Narrowed:
     def splits(self, key: str, value: str) -> bool:
         """Whether picking this, or dropping it, changes what is found."""
         facet = next(f for f in self.facets if f.key == key)
-        has = {value in dict(facet.read(item)) for item in [*self.items, *self._pool[key]]}
+        has = {value in facet.read(item) for item in [*self.items, *self._pool[key]]}
         return len(has) == 2
 
     def _between(self, item) -> bool:

@@ -793,8 +793,13 @@ def item_edit(request, pk):
 def item_cover(request, pk, name):
     from .removing import open_removed
 
-    here = Item.objects.filter(pk=pk).exists()
-    return _cover(_open_item(request.user, pk) if here else open_removed(request.user, pk), name)
+    # A page asks for a hundred of these at once, so nothing is fetched that only other pages need.
+    thing = Item.objects.select_related("collection").filter(pk=pk, collection__binned_at=None).first()
+    if thing is None:
+        thing = open_removed(request.user, pk)
+    elif not thing.collection.is_seen_by(request.user):
+        raise Http404
+    return _cover(thing, name)
 
 
 def _cover(thing, name):

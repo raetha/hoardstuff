@@ -22,10 +22,11 @@ import django  # noqa: E402
 django.setup()
 
 from django.core.management import call_command  # noqa: E402
-from django.db import connection  # noqa: E402
+from django.db import connection, transaction  # noqa: E402
 from django.test import Client  # noqa: E402
 from django.test.utils import CaptureQueriesContext  # noqa: E402
 
+from hoardstuff import kept  # noqa: E402
 from hoardstuff.accounts.models import User  # noqa: E402
 from hoardstuff.groups.models import Group  # noqa: E402
 from hoardstuff.importing.saving import bring_in  # noqa: E402
@@ -49,7 +50,6 @@ def fill(total: int) -> tuple[User, Collection]:
     shelf = Collection.objects.create(owner=alex, name="Books", type=CollectionType.objects.get(slug="books"))
     shelf.memberships.create(group=family, role="member")
     rooms = [places.from_text(f"Home > Room {n // 8} > Shelf {n % 8}", family) for n in range(40)]
-    items = []
     for n in range(total):
         item = Item(
             collection=shelf, added_by=alex, title=f"Book {n * 7919 % total} of many", maker=f"Author {n % 900}",
@@ -61,17 +61,18 @@ def fill(total: int) -> tuple[User, Collection]:
             },
         )  # fmt: skip
         item.save()
-        items.append(item)
     return alex, shelf
 
 
-def timed(name: str, work) -> None:
+def timed(name: str, work, before=lambda: None) -> None:
     work()  # the first time also loads templates
     spent = []
     for _ in range(TIMES):
+        before()
         begun = time.perf_counter()
         work()
         spent.append(time.perf_counter() - begun)
+    before()
     with CaptureQueriesContext(connection) as queries:
         size = work()
     print(f"{name:<34}{sorted(spent)[TIMES // 2] * 1000:>7.0f} ms {len(queries):>4} queries {size / 1024:>7.0f} KB")
@@ -80,7 +81,8 @@ def timed(name: str, work) -> None:
 def main() -> None:
     total = int(sys.argv[1]) if len(sys.argv) > 1 else 5000
     call_command("migrate", verbosity=0)
-    alex, shelf = fill(total)
+    with transaction.atomic():
+        alex, shelf = fill(total)
     client = Client()
     client.force_login(alex)
 
@@ -112,6 +114,8 @@ def main() -> None:
     print(f"With {total:,} things in one collection")
     for name, address in pages.items():
         timed(name, page(address))
+    for name in ("Search, everything", "Statistics"):  # with nothing kept in memory: see hoardstuff/kept.py
+        timed(f"{name}, after a change", page(pages[name]), before=kept.changed)
 
     records = [("goodreads", Record(title=f"New {n}", maker="Someone", source_id=str(n))) for n in range(1000)]
     begun = time.perf_counter()

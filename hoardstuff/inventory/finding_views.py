@@ -3,7 +3,6 @@
 from urllib.parse import urlencode
 
 from django.core.paginator import Paginator
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -12,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff import siteconfig
 
 from . import boxes, columns, copies, facets, identifiers, picking, private, statistics
+from . import things as all_things
 from .models import Item
 from .places import Places
 from .views import PER_PAGE, _collections, _matching
@@ -49,14 +49,16 @@ class Found(facets.Narrowed):
         from hoardstuff.tracking import progress
 
         self.query = asked.get("q", "").strip()
-        self.shelves = _shelves(user)
-        places = Places(user)
-        items = Item.objects.filter(collection__in=self.shelves)
-        if identifier := identifiers.parse(self.query):
-            items = items.filter(identifier=identifier)
-        else:
-            items = _matching(items, self.query, places, self.shelves.values())
-        things = facets.things(items, self.shelves, user)
+        seen = all_things.seen_by(user)
+        self.shelves, things, places = seen.shelves, seen.things, Places(user)
+        if self.query:
+            items = Item.objects.filter(collection__in=self.shelves).order_by()
+            if identifier := identifiers.parse(self.query):
+                items = items.filter(identifier=identifier)
+            else:
+                items = _matching(items, self.query, places, self.shelves.values())
+            fitting = set(items.values_list("pk", flat=True))
+            things = [thing for thing in things if thing.pk in fitting]
         self.lent = out(user, things)
         named, kinds = asked.getlist("in"), asked.getlist("type")
         near = [
@@ -167,35 +169,28 @@ def linked(item) -> dict:
     for facet in facets.facets_of([item.collection]):
         if facet.key == "maker" or facet.key.startswith("data."):
             found[facet.key] = [
-                {"name": name, "href": f"{page}?{urlencode({facet.key: key})}"} for key, name in facet.read(item)
+                {"name": name, "href": f"{page}?{urlencode({facet.key: key})}"}
+                for key, name in facet.read(item).items()
             ]
     return found
 
 
-def _has_others(user, shelves: dict) -> bool:
-    """Whether anything in these collections is someone else's, by the rule of Item.belongs_to."""
-    theirs = [pk for pk, shelf in shelves.items() if not shelf.joint and shelf.owner_id != user.pk]
-    return (
-        Item.objects.filter(collection__in=shelves)
-        .filter(Q(owner__isnull=False) & ~Q(owner=user) | Q(owner=None, collection__in=theirs))
-        .exists()
-    )
-
-
 def statistics_page(request):
     named = request.GET.get("in", "")
-    everything = _shelves(request.user)
+    seen = all_things.seen_by(request.user)
+    everything = seen.shelves
     if named.isdecimal() and int(named) in everything:
         shelves = {int(named): everything[int(named)]}
     elif named in ("", "all"):
         shelves = everything
     else:
         raise Http404
-    items = facets.things(Item.objects.filter(collection__in=shelves), shelves, request.user)
-    others = _has_others(request.user, everything)
+    items = [thing for thing in seen.things if thing.collection_id in shelves]
+    whose = (None, request.user)
+    others = any(thing.belongs_to not in whose for thing in seen.things)
     scope = [("in", named)] if named.isdecimal() else []
     if not named:
-        items = [item for item in items if item.belongs_to in (None, request.user)]
+        items = [item for item in items if item.belongs_to in whose]
         if others:
             scope = [("whose", str(request.user.pk)), ("whose", facets.EVERYONE)]
     context = statistics.gather(

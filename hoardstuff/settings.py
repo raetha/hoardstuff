@@ -104,7 +104,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # "default" holds lookup answers and the pace of outside requests, "guesses" the wrong passwords. Several workers
 # need the shared one to agree on those.
-if _redis := env.get("REDIS_URL"):
+SHARED_CACHE = bool(_redis := env.get("REDIS_URL"))
+if SHARED_CACHE:
     _cache = {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": _redis,

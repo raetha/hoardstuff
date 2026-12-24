@@ -1,10 +1,9 @@
 """The first page, and arranging it."""
 
 from datetime import timedelta
+from functools import partial
 
 import pytest
-from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -167,11 +166,8 @@ def test_who_has_it_stays_from_others_who_share(client, people, shelf, book):
     assert "loans" not in shown(client)
 
 
-def test_it_takes_as_many_queries_for_many_things(robin, people, shelf, book):
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            robin.get("/")
-        return len(seen)
+def test_it_takes_as_many_queries_for_many_things(robin, asks, people, shelf, book):
+    queries = partial(asks, robin, "/")
 
     def more(title):
         item = Item.objects.create(collection=shelf, title=title)

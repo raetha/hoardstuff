@@ -5,6 +5,7 @@ The services' answers follow their documentation. None of them has been asked fo
 import json
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import partial
 
 import pytest
 from django.urls import reverse
@@ -396,16 +397,11 @@ def test_odd_addresses_dont_break_the_report(client, people, home, query):
     assert client.get(f"/report/?{query}").context["total"] == 3
 
 
-def test_the_report_takes_as_many_queries_for_more_things(client, people, home):
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
+def test_the_report_takes_as_many_queries_for_more_things(client, asks, people, home):
 
     client.force_login(people["alex"])
 
-    def queries():
-        with CaptureQueriesContext(connection) as seen:
-            client.get("/report/")
-        return len(seen)
+    queries = partial(asks, client, "/report/")
 
     queries()
     before = queries()
