@@ -40,6 +40,7 @@ class Record:
 
     # The list it was on over there, such as a shelf or folder. People pick which lists to bring in.
     group: str = ""
+    folder: str = ""  # the same as a key of Plugin.folders, for a service that has those
     owned: bool | None = None  # None when the tracker doesn't say
     copies: int = 1
     condition: str = ""  # a value of Item.Condition

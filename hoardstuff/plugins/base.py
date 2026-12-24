@@ -9,7 +9,7 @@ from hoardstuff.lookup.words import Words
 from .files import File
 from .looking import LookupKey, Thing, Worth
 from .record import Record, Result
-from .signin import DeviceSignIn
+from .signin import DeviceSignIn, SecretSignIn
 
 API = 1  # raised when a plugin written for the one before would stop working
 
@@ -48,7 +48,7 @@ class Plugin:
 
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
     # and never for the password they use there.
-    signin: DeviceSignIn | None = None
+    signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
     key_link = ""  # where to get it
 
@@ -66,6 +66,15 @@ class Plugin:
         One without a source_id isn't there yet. An empty one is returned when the service doesn't know it."""
         raise NotImplementedError
 
+    def folders(self, account: Account) -> dict[str, str]:
+        """Where the person keeps their things over there, as {number: name}. People can then sync each folder with
+        a collection of its own. Give each record the number of its folder. What push gets has the folder that its
+        collection syncs with, or none when that syncs with everything."""
+        raise NotImplementedError
+
+    # The key of the plugin that looks things up by the same numbers, for filling in what comes from an account.
+    details_from = ""
+
     # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
     # the thing, for a service that also tracks what people don't have. Then nobody can add all of its lists here.
     # "both" is for a service that keeps a collection and what someone made of the things in it.
@@ -81,6 +90,9 @@ class Plugin:
     # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
     only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
+    # Whether people are offered to search here too, when another source answered. For one that knows other things.
+    offered = False
+    credit = ""  # words that its terms want beside what it gave, in place of "From Shelfie"
 
     def by_identifier(self, code: str, kind: str) -> list[Candidate]:
         """What has this barcode or ISBN, with exact=True."""
@@ -133,6 +145,16 @@ class Plugin:
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""
         return connections.login(cls.key)
+
+    @staticmethod
+    def linked_secret(key: str) -> str:
+        """What lets whoever is asking into the account they linked with another plugin, or nothing."""
+        return connections.linked(key)
+
+    @staticmethod
+    def server_login(key: str) -> tuple[str, str]:
+        """The client id and secret that this server's owner entered for a plugin, whoever is asking."""
+        return connections.of_server(key)
 
     @classmethod
     def ready(cls) -> bool:

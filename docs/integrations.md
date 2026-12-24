@@ -38,7 +38,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute. OAuth 1.0a, or a key | Reads its file |
+| **Discogs** | CSV or API | Both ways, by folder, see [below](#discogs). OAuth 1.0a, or a token | Reads its file. Used for details. Plugin for collections written, not yet tried with a real account |
 | MusicBrainz collections, CLZ Music, Last.fm, Rate Your Music | | | Not checked |
 
 ## Comics
@@ -158,6 +158,17 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
 
+## Discogs
+
+- [Its terms](https://support.discogs.com/hc/en-us/articles/360009334593), last changed in May 2025, tell two kinds of data apart. **Facts about releases** (titles, artists, labels, formats, tracks, barcodes) are CC0. **Pictures, prices and what is in someone's collection** are restricted: not for any commercial purpose, and not to be passed on.
+- So HoardStuff takes facts, and no pictures or prices. A cover comes from the Cover Art Archive when MusicBrainz knows the same release. A paid service would need an agreement before it syncs collections.
+- **Six hours:** nothing may be shown that is more than six hours older than what Discogs has. Answers to a search are kept for six hours at most. Facts that someone saved with a thing are theirs from then on, and stay. That is our reading of terms that don't mention it: ask Discogs before a public service relies on it.
+- "Data provided by Discogs.", with a link, stands beside what it gave, and the notice it asks for is in the footer.
+- **Signing in** is OAuth 1.0a, with a consumer key and secret for each application. The secret can't be in our source, so each server has its own. A person can make a token without one. Neither runs out.
+- [60 requests a minute](https://www.discogs.com/developers). Since 1 December 2026 it [answers nothing](https://github.com/jmfontaine/discogs-sdk/issues/302) without a key or token.
+- **To Discogs:** the release, once for each copy, in the folder that the collection syncs with, and whole stars. A release is found by its barcode, or else artist and catalogue number, and is left out when several pressings fit.
+- **From Discogs:** releases, how many copies, ratings, and for something new also its grades and notes. HoardStuff never removes or moves anything there.
+
 ## Marvel
 
 Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
@@ -182,4 +193,3 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 ## Order to build in
 
 1. BoardGameGeek, from there to here.
-2. Discogs, both ways. It has folders, so linking could keep each folder in step with a collection of its own.

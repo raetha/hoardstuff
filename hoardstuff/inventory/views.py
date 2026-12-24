@@ -464,7 +464,7 @@ def item_find(request, pk):
     if "editions" in request.GET:
         result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
     elif words:
-        result = lookup.find(shelf.type.lookup, words, page)
+        result = lookup.find(shelf.type.lookup, words, page, source=request.GET.get("from", ""))
     if result:
         for found in result.candidates if code else []:
             found.identifier = found.identifier or code
@@ -486,6 +486,8 @@ def item_find(request, pk):
         kept = request.GET.copy()
         kept.pop("page", None)
         context["kept"] = kept.urlencode()
+        kept.pop("from", None)
+        context["elsewhere"] = kept.urlencode()
         by_hand = {"identifier": result.identifier or code, "title": words.title or words.text, "maker": words.maker}
         if result.identifier:
             by_hand.pop("title")
@@ -659,7 +661,8 @@ def item(request, pk):
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
         "makers": links["maker"],
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
-        "others": others, "source_name": lookup.source_name(thing.source), "can_edit": can_edit,
+        "others": others, "source_name": lookup.source_name(thing.source),
+        "credit": lookup.credit(thing.source), "can_edit": can_edit,
         **_series_of(request.user, thing, series), **_same_work(request.user, thing),
         "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
@@ -861,7 +864,8 @@ def public_item(request, token, pk):
     thing = _open_public_item(token, pk)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
-        "source_name": lookup.source_name(thing.source), "facts": thing.details, "box": _box_of(thing),
+        "source_name": lookup.source_name(thing.source), "credit": lookup.credit(thing.source),
+        "facts": thing.details, "box": _box_of(thing),
     }  # fmt: skip
     boxes.tell(thing)
     context["contents"] = _contents(None, thing)

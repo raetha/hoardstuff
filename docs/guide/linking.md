@@ -1,12 +1,13 @@
 # Linking accounts
 
-Do you also keep track of your books, films or comics at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
+Do you also keep track of your books, films, comics or records at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
 
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
 | [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts them in your collection there |
 | [Metron](https://metron.cloud) | Comics | The comics you have, the days you read them and your ratings, both ways |
+| [Discogs](https://www.discogs.com) | Music | The records you have and your ratings, both ways, by folder if you like |
 | [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
@@ -40,12 +41,22 @@ Metron asks for a token, which you make on [your page there](https://metron.clou
 - HoardStuff only adds to your collection there. A changed number of copies or a date you take out isn't changed there.
 - What you paid, places and notes are never sent.
 
+## Discogs
+
+How you link it depends on your server. If whoever runs it entered [a Discogs key](lookups.md#music), choose **Link Discogs**, say yes there, and bring back the code it shows you. Otherwise make a personal access token on [Discogs' page for developers](https://www.discogs.com/settings/developers) with **Generate new token**, and paste it.
+
+- **Folders:** you link your account once. Then each of your collections can sync with one folder, or with every folder. What is new in a folder is added to its own collection, and the rest to the collection that syncs with every folder. What you add here goes in the collection's folder there, or in Uncategorized.
+- Moving a record to another folder or collection isn't followed on the other side.
+- Discogs has many pressings with the same barcode. HoardStuff only adds a record there when it is sure which one it is. If one doesn't show up, find it at Discogs when you add it here: **Search Discogs too**.
+- It keeps whole stars, so four and a half here is four there. Yours stays as it is.
+- Grades and notes from Discogs come along when a record is first added here. Yours are never sent.
+
 ## What happens
 
 - **The first time,** what the service says counts where the two differ. What it doesn't have is filled in from here.
 - **After that,** the latest change counts, wherever you made it. If both changed the same thing within the hour, HoardStuff's stands.
 - **Only your side of a thing** goes there, never where it is, what you paid, your notes, or anything about the people you share with.
-- **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron and Trakt get everything in the collection that is yours.
+- **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron, Discogs and Trakt get everything in the collection that is yours.
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
 - Turn off **Also change things there** to only bring things in.
 
@@ -54,3 +65,5 @@ In a shared collection, each person links their own account. Nobody else can use
 **Your account → Linked accounts** lists every account and the collections it is for. **Unlink** there stops all of them and forgets the way in. Everything stays as it is on both sides. [Privacy](privacy.md#accounts-you-link) lists exactly what is read, sent and kept.
 
 HoardStuff uses Trakt but is not endorsed or certified by Trakt.
+
+This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
