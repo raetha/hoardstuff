@@ -247,6 +247,14 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
 
+**Leaving a collection or a group** (`inventory/parting.py`) deletes nothing, so it only asks where someone's own things go.
+
+- It asks about the collections they won't see any more. What they still see through another share, they can still move one by one.
+- Only `Item.owner` counts as theirs, as when an account is deleted. What is everyone's stays, also what they added: one person leaving shouldn't take apart what a family bought together.
+- Staying behind is no dead end. `left_behind` finds things whose owner can't see their collection, whoever ended the sharing, so nothing has to be stored about it. The page for that names the collection and its owner, and nothing else in it.
+- A thing in the bin still points to the box it was in, which can be someone else's by now. That is cut when either moves, because putting a thing back takes it to its box.
+- The new collection is suggested unless they have one that nobody else sees, so that leaving never shows things to others by itself.
+
 **Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
 
 ## Backups

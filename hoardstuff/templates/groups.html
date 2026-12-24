@@ -7,6 +7,10 @@
   {% if groups %}<div class="table"><table><thead><tr><th>{% translate "Group" %}</th><th>{% translate "Who's in it" %}</th></tr></thead><tbody>
   {% for g in groups %}<tr><td><a href="{% url 'group' g.pk %}">{{ g }}</a><br><span class="soft">{% if g.is_family %}{% translate "Family" %}{% else %}{% translate "Friends" %}{% endif %}</span></td><td>{% for m in g.people.all %}{{ m.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}
   </tbody></table></div>{% endif %}
+  {% if left_behind %}<fieldset style="margin-top:36px"><legend>{% translate "Things you left behind" %}</legend>
+    <p>{% translate "These are still yours, in collections that you can't see any more." %}</p>
+    {% for shelf in left_behind %}<div class="row" style="margin-bottom:12px"><span style="flex:1">{% blocktranslate trimmed with things=shelf.things name=shelf.name owner=shelf.owner %}{{ things }} in <strong>{{ name }}</strong>, which is {{ owner }}'s{% endblocktranslate %}</span><a class="btn" href="{% url 'collection_leave' shelf.pk %}" aria-label="{% blocktranslate trimmed with name=shelf.name %}Take along what is in {{ name }}{% endblocktranslate %}">{% translate "Take along" %}</a></div>{% endfor %}
+  </fieldset>{% endif %}
   <form method="post" style="margin-top:36px;max-width:640px">{% csrf_token %}<fieldset><legend>{% translate "Make a group" %}</legend>
     <div class="pair">{% include "_field.html" with field=form.name %}{% include "_field.html" with field=form.kind %}</div>
     <p class="soft">{% translate "A family picks together what it collects, and whoever manages it can change everything in the collections it adds to. Friends each look after their own things. People are asked before they are in a family." %}</p>

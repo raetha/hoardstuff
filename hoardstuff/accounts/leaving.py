@@ -16,7 +16,8 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Upload
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, PersonalType, Place
+from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, Place
+from hoardstuff.inventory.parting import bring_fields
 from hoardstuff.inventory.wording import counted
 from hoardstuff.lending.loans import keep_name_of
 
@@ -235,17 +236,7 @@ def _settle(stake: Stake, heir) -> None:
 
 def _pass_on(shelf: Collection, to) -> None:
     """Makes a collection someone else's. Its things keep the fields that its owner had added for them."""
-    before = PersonalType.objects.filter(user=shelf.owner_id, type=shelf.type_id).first()
-    filled = {key for data in shelf.items(manager="everything").values_list("data", flat=True) for key in data}
-    if brought := [field for field in (before.fields if before else []) if field["key"] in filled]:
-        personal, _made = PersonalType.objects.get_or_create(user=to, type=shelf.type)
-        theirs = {field["key"]: field for field in personal.fields}
-        for field in brought:
-            kept = theirs.setdefault(field["key"], field)
-            if field.get("private"):
-                kept["private"] = True
-        personal.fields = list(theirs.values())
-        personal.save()
+    bring_fields(shelf.items(manager="everything"), shelf, to)
     shelf.memberships.filter(user=to).delete()
     Collection.everything.filter(pk=shelf.pk).update(owner=to)
     private.file_again(Collection.everything.filter(owner=to, type=shelf.type_id).select_related("type"))

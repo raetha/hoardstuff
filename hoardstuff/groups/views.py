@@ -5,6 +5,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from hoardstuff.inventory.models import Collection
+from hoardstuff.inventory.parting import PartingForm, left_behind, lost_without
+
 from .forms import AddPersonForm, GroupForm, NewGroupForm
 from .models import Group, Invitation
 
@@ -63,6 +66,7 @@ def groups(request):
         return redirect("group", group.pk)
     mine = Group.objects.filter(people__user=request.user).prefetch_related("people__user")
     context = {"form": form, "groups": mine, "invitations": invitations_for(request.user)}
+    context["left_behind"] = left_behind(request.user)
     return render(request, "groups.html", context)
 
 
@@ -83,15 +87,48 @@ def group(request, pk):
     return render(request, "group.html", context)
 
 
+def _is_needed(request, found, member) -> bool:
+    """Whether nobody would manage the group without this person. Says so."""
+    needed = member.manager and not found.people.filter(manager=True).exclude(pk=member.pk).exists()
+    if needed:
+        messages.error(
+            request,
+            _("%(group)s needs someone who manages it. Pick another manager first, or delete it.") % {"group": found},
+        )
+    return needed
+
+
+def group_leave(request, pk):
+    """Asks someone who leaves where their own things go, out of the collections they won't see any more."""
+    found = _open(request.user, pk)
+    member = found.people.get(user=request.user)
+    if _is_needed(request, found, member):
+        return redirect("group", pk)
+    answers = request.POST if request.method == "POST" else None
+    lost = lost_without(found, request.user)
+    form = PartingForm(answers, person=request.user, shelves=lost)
+    if form.is_valid():
+        with transaction.atomic():
+            member.delete()
+            told = form.take()
+        left = _("You left %(group)s.") % {"group": found}
+        messages.success(request, f"{left} {told}".strip())
+        return redirect("groups")
+    shared = Collection.objects.filter(owner=request.user, memberships__group=found)
+    return render(request, "group_leave.html", {"group": found, "form": form, "lost": lost, "shared": shared})
+
+
 @require_POST
 def group_person(request, pk):
-    """Adds or asks someone, lets them manage, or takes them out. Anyone may take themselves out."""
+    """Adds or asks someone, lets them manage, or takes them out. Someone who takes themselves out is asked about
+    their things first."""
     found = _open(request.user, pk)
     member = None
     if "member" in request.POST:
         member = get_object_or_404(found.people, pk=request.POST["member"] if request.POST["member"].isdecimal() else 0)
-    leaving = member is not None and member.user_id == request.user.pk and "remove" in request.POST
-    if not found.managed and not leaving:
+    if member and member.user_id == request.user.pk and "remove" in request.POST:
+        return redirect("group_leave", pk)
+    if not found.managed:
         raise PermissionDenied
     if (asked := request.POST.get("asked", "")).isdecimal():
         found.invitations.filter(pk=asked).delete()
@@ -106,21 +143,15 @@ def group_person(request, pk):
         return redirect("group", pk)
 
     manages = "remove" not in request.POST and request.POST.get("manager") == "1"
-    if member.manager and not manages and not found.people.filter(manager=True).exclude(pk=member.pk).exists():
-        messages.error(
-            request,
-            _("%(group)s needs someone who manages it. Pick another manager first, or delete it.") % {"group": found},
-        )
+    if not manages and _is_needed(request, found, member):
         return redirect("group", pk)
     if "remove" in request.POST:
         member.delete()
         messages.success(
             request,
-            _("You left %(group)s.") % {"group": found}
-            if leaving
-            else _("%(user)s is no longer in %(group)s.") % {"user": member.user, "group": found},
+            _("%(user)s is no longer in %(group)s.") % {"user": member.user, "group": found},
         )
-        return redirect("groups") if leaving else redirect("group", pk)
+        return redirect("group", pk)
     member.manager = manages
     member.save()
     messages.success(request, _("Saved."))
