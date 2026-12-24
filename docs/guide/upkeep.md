@@ -101,6 +101,21 @@ git pull
 docker compose up -d --build
 ```
 
+When it starts, HoardStuff updates the database by itself, whichever version it was from. You don't have to start over, also not between [test builds](#test-builds).
+
+New types of collection don't turn themselves on. They are offered when you start a collection, and under [**Types**](types.md#only-what-you-collect).
+
+## Check the database
+
+HoardStuff compares its database with what it expects each time it starts, and repairs what it can. **Server settings → Database** does the same while it runs, and says what is different.
+
+A repair only adds what is missing. It never deletes anything or changes what you entered. What it can't repair that way is listed there and in the container's log, and left as it is:
+
+- **A column that this version doesn't know** usually comes from a newer or an unfinished build. It does no harm, unless the page says that nothing can be added without it.
+- **Anything else:** [put back a backup](#put-a-backup-back) from before it went wrong, or [report it](https://github.com/raetha/hoardstuff/issues) with what the page says.
+
+If HoardStuff can't start because the database can't be updated, the log says why. A database from a test build before 23 December 2026, 03:00 UTC, can't be updated: move the `data` folder aside and start with a new one.
+
 ## Security updates
 
 Once there are releases, `latest` and `X.Y` (such as `0.1`) always point to a tested image with recent fixes: each month the latest release is rebuilt with current system packages. Update with:
