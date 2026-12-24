@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Cut out the spine" %} · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <p><a href="{% url 'item_spine' item.pk %}">{% blocktranslate trimmed with title=item.called %}The spine of {{ title }}{% endblocktranslate %}</a></p>
+  <div class="head"><h1>{% translate "Cut out the spine" %}</h1></div>
+  {% for error in form.non_field_errors %}<p class="err" role="alert">{{ error }}</p>{% endfor %}
+  <form method="post" class="cut" data-cut data-once>{% csrf_token %}
+    <div class="from"><div class="photo"><img src="{% url 'item_cover' item.pk picture.name %}" alt="{% translate "The whole picture" %}" draggable="false"><span class="cutout" hidden></span></div></div>
+    <div class="f">
+      <p data-drag hidden>{% translate "Draw a box around the spine in the picture, or move its edges here." %}</p>
+      {% for edge in form.edges %}<label for="{{ edge.id_for_label }}">{{ edge.label }}</label>{{ edge }}{% if edge.errors %}<p class="err">{{ edge.errors.0 }}</p>{% endif %}{% endfor %}
+      <p>{% translate "If it lies on its side, it is stood up so that it reads downwards." %}</p>
+      <label class="tick">{{ form.over }} <span>{{ form.over.label }}</span></label>
+      <div class="stand wall" style="{{ wall_style }}" data-stand hidden><canvas width="92" height="178" role="img" aria-label="{% translate "How it will look on the shelf" %}"></canvas></div>
+      <div class="row" style="margin-top:18px"><button class="btn go">{% translate "Put it on the shelf" %}</button></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -54,7 +54,7 @@ def _shared(thing) -> dict:
     found = [
         _filled(
             **{"with": str(share.group or share.user)}, kind="group" if share.group else "person",
-            role=getattr(share, "role", ""),
+            role=getattr(share, "role", "add" if getattr(share, "adds", False) else ""),
         )
         for share in thing.memberships.all()
     ]  # fmt: skip
@@ -105,8 +105,12 @@ class Export:
         used = {step.pk for place in self.places if place.pk in self.places_used for step in place.trail}
         return [
             _filled(
-                id=place.pk, path=[step.name for step in place.trail], note=place.note, family=_person(place.family)
-            )
+                id=place.pk,
+                path=[step.name for step in place.trail],
+                note=place.note,
+                family=_person(place.family),
+                code=place.code,  # what a printed label says
+            )  # fmt: skip
             for place in self.places
             if whole or place.pk in used
         ]
@@ -258,6 +262,8 @@ class Export:
             found["source"] = found.get("source", {}) | says
         if pictures := [self._picture(item, number, one) for number, one in enumerate(item.pictures.all(), 1)]:
             found["pictures"] = pictures
+        if spine := self._spine(item):
+            found["spine"] = spine
         if papers := [self._paper(item, one) for one in item.attachments.all() if one.shared or not item.withheld]:
             found["files"] = papers
         if can_change:  # it can name something that only they may know of
@@ -304,6 +310,18 @@ class Export:
             name = "-".join(filter(None, [slugify(item.title)[:60], str(item.pk), str(number)]))
             found["file"] = f"pictures/{name}.jpg"
             self.files[found["file"]] = stored
+        return found
+
+    def _spine(self, item) -> dict:
+        """Its picture, and whether someone chose it. Without a picture, they chose to have none."""
+        found = {"own": True} if item.spine_own else {}
+        if item.spine:
+            found = {"own": item.spine_own}
+            if self.pictures and default_storage.exists(stored := covers.path(item.spine)):
+                found["file"] = f"pictures/{slugify(item.title)[:60] or 'thing'}-{item.pk}-spine.jpg"
+                self.files[found["file"]] = stored
+            else:
+                found["left_out"] = True
         return found
 
     def _paper(self, item, one) -> dict:

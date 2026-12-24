@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
+from django.utils import timezone
 
 from hoardstuff import lookup
 from hoardstuff.accounts.models import User
@@ -22,7 +23,7 @@ from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import collecting, covers, details, looks, places, private, removing
+from hoardstuff.inventory import amazon, collecting, covers, details, looks, places, private, removing, spines
 from hoardstuff.inventory.forms import FieldRows
 from hoardstuff.inventory.models import (
     ADDS,
@@ -39,6 +40,7 @@ from hoardstuff.inventory.models import (
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, favorites_of, put, tidy
 from hoardstuff.lists.models import ListEntry, ThingList
+from hoardstuff.notices import reminding
 from hoardstuff.plugins import BadFile, Read, Record, Status
 from hoardstuff.tracking.models import OutsideId, Personal
 from hoardstuff.wishes.models import Wish, WishLink, WishList
@@ -130,21 +132,19 @@ class Sharing:
         self.people = _by_name(list(User.objects.filter(is_active=True).exclude(pk=person.pk)))
 
     def of(self, part: Part) -> list[tuple]:
-        """Each with what they could do."""
+        """Each with what the file says about it."""
         found = {}
         for share in part.parts("shared"):
             group = share.text("kind") == "group"
             if who := (self.groups if group else self.people).get(share.text("with")):
-                role = share.text("role")
-                role = role if role in Membership.Role.values else Membership.Role.VIEWER
-                found[group, who.pk] = ({"group" if group else "user": who}, role)
+                found[group, who.pk] = ({"group" if group else "user": who}, share)
         return list(found.values())
 
     def everyone(self, export: Export) -> list[str]:
         document = export.document
         parts = [part for part in export.shelves if is_mine(export, part)]
         parts += document.parts("lists") + document.parts("wish_lists")
-        return sorted({str(who) for part in parts for target, _role in self.of(part) for who in target.values()})
+        return sorted({str(who) for part in parts for target, _share in self.of(part) for who in target.values()})
 
 
 class _Here:
@@ -208,6 +208,7 @@ class Restorer:
         }
         self.place_of = {place.whole("id"): place for place in self.places.values()}
         self.placed: dict = {}
+        self.old_places = set(places.Place.objects.visible_to(person).values_list("pk", flat=True))
         families = Group.objects.filter(kind=Group.Kind.FAMILY, people__user=person)
         self.families = _by_name(list(families))
         self.outcome = {
@@ -286,9 +287,10 @@ class Restorer:
         if made := part.moment("made_at"):
             Collection.objects.filter(pk=shelf.pk).update(created_at=made)
         if self.share and is_mine(self.export, part):
-            for target, role in self.sharing.of(part):
+            for target, share in self.sharing.of(part):
+                role = share.text("role")
+                role = role if role in Membership.Role.values else Membership.Role.VIEWER
                 shelf.memberships.create(role=role, **target)
-        collecting.turn_on(self.person, kind)
         return shelf
 
     def _own_fields(self, part: Part) -> dict[str, str]:
@@ -385,6 +387,7 @@ class Restorer:
             return
         if new or item.can_change(self.person):
             pictures = self._pictures(item, part, new=new)
+            self._spine(item, part.part("spine"), new=new)
             if surely:
                 self._history(item, part, pictures)
             if not new:
@@ -569,10 +572,13 @@ class Restorer:
             if not who or not lent_on or (who, lent_on) in there:
                 continue
             there.add((who, lent_on))
-            borrower = self.names.get(who)
+            borrower, due_on = self.names.get(who), one.day("due_on")
+            today = timezone.localdate()  # nobody gets an email again about what was due before it came back
             Loan.objects.create(
                 item=item, borrower=borrower, name="" if borrower else who, lent_on=lent_on,
-                copies=min(one.whole("copies", 9999) or 1, item.copies), due_on=one.day("due_on"),
+                copies=min(one.whole("copies", 9999) or 1, item.copies), due_on=due_on,
+                soon_for=due_on if due_on and due_on <= today + reminding.AHEAD else None,
+                late_for=due_on if due_on and due_on < today else None,
                 returned_on=one.day("returned_on"), note=one.text("note", Loan.LONGEST_NOTE),
             )  # fmt: skip
 
@@ -617,6 +623,24 @@ class Restorer:
             if any(url for _one, url in lacking) and item.source in lookup.asked_again() and not item.gone:
                 Unfilled.objects.get_or_create(item=item, defaults={"user": self.person})
         return found
+
+    def _spine(self, item: Item, part: Part, *, new: bool) -> None:
+        if item.spine or not part or item.spine_own and not new:
+            return
+        own = part.true("own")
+        if not part.text("file") and not part.true("left_out"):
+            if new and own:
+                spines.stay_drawn(item)
+            return
+        raw = self.export.file(part.text("file"), covers.MAX_BYTES)
+        try:
+            spine = spines.cut(covers.read(raw)) if raw else None
+        except covers.BadPicture:
+            spine = None
+        if spine:
+            spines.keep(item, spine, own=own)
+        elif own:  # a source can be asked for its own again
+            self.outcome["without_pictures"] += 1
 
     @transaction.atomic
     def _history(self, item: Item, part: Part, pictures: dict[str, str]) -> None:
@@ -676,12 +700,24 @@ class Restorer:
                 holder = self.families.get(family, self.person)
             around = self._place(family, path[:-1]) if len(path) > 1 else None
             found = places.from_a_list(" > ".join(path), holder)
-            note = self.places.get((family, path), Part()).text("note", places.Place.LONGEST_NOTE)
+            told = self.places.get((family, path), Part())
+            self._label(found, told.text("code"))
+            note = told.text("note", places.Place.LONGEST_NOTE)
             if found and note and not found.note and found != around:
                 found.note = note
                 found.save(update_fields=["note"])
             self.placed[family, path] = found
         return self.placed[family, path]
+
+    def _label(self, place, code: str) -> None:
+        """Gives a place that was made for this the code it had, so that the label on the box still opens it."""
+        kind = places.Place
+        if not place or place.pk in self.old_places or not re.fullmatch(f"[{kind.LETTERS}]{{{kind.CODE}}}", code):
+            return
+        if not kind.objects.filter(code=code).exists():
+            place.code = code
+            place.save(update_fields=["code"])
+        self.old_places.add(place.pk)
 
     # ---- lists and wish lists
 
@@ -715,14 +751,15 @@ class Restorer:
             if made := part.moment("made_at"):
                 model.objects.filter(pk=found.pk).update(created_at=made)
             if self.share:
-                for target, _role in self.sharing.of(part):
-                    found.memberships.create(**target)
+                for target, share in self.sharing.of(part):
+                    adds = {"adds": share.text("role") == "add"} if model is ThingList else {}
+                    found.memberships.create(**target, **adds)
         return found
 
     @transaction.atomic
     def _fill_list(self, found: ThingList, when: dict) -> None:
         there = set(found.entries.values_list("item_id", flat=True))
-        put(found, when)
+        put(found, [number for number in when if number not in there])
         rows = [row for row in found.entries.exclude(item__in=there) if when.get(row.item_id)] if when else []
         for row in rows:
             row.added_at = when[row.item_id]
@@ -784,6 +821,7 @@ def _candidate(part: Part) -> dict:
         lookup.Candidate(
             title=part.text("title", 300), source=part.code("source", 30), source_id=part.code("source_id"),
             maker=part.text("maker", 300), year=part.whole("year", 2999), identifier=part.text("identifier", 60),
+            amazon=amazon.parse(part.text("amazon", 200)),
             data=data, series=part.text("series", 200), series_number=part.text("series_number", 20),
             cover_url=part.address("cover_url"), cover_full=part.address("cover_full"),
             source_url=part.address("source_url"), exact=part.true("exact"),

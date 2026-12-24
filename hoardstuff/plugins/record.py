@@ -21,6 +21,15 @@ class Read:
 
 
 @dataclass
+class Season:
+    """What someone watched of one season."""
+
+    episodes: int = 0  # how many it has
+    seen: int = 0  # how many of those they watched
+    last: date | None = None  # when they watched the last of them
+
+
+@dataclass
 class Record:
     """One thing in a file. data uses the field keys of the built-in type it is for."""
 
@@ -29,6 +38,7 @@ class Record:
     maker: str = ""
     year: int | None = None
     identifier: str = ""
+    amazon: str = ""  # its number at Amazon, or its page there
     series: str = ""
     series_number: str = ""
     data: dict = field(default_factory=dict)
@@ -40,6 +50,7 @@ class Record:
 
     # The list it was on over there, such as a shelf or folder. People pick which lists to bring in.
     group: str = ""
+    folder: str = ""  # the same as a key of Plugin.folders, for a service that has those
     owned: bool | None = None  # None when the tracker doesn't say
     copies: int = 1
     condition: str = ""  # a value of Item.Condition
@@ -70,7 +81,15 @@ class Record:
     rating: Decimal | None = None  # out of 5
     review: str = ""
 
+    # For a series on disc or in an account. Which of its seasons someone has is in data["seasons"], as in "1" and "2".
+    # In an account there is one record for the whole series, and Plugin.watched tells how far they are.
+    show: bool = False
+    version: str = ""  # differs once they watched more of it, and is empty when they watched nothing
+    season_ratings: dict[int, Decimal] = field(default_factory=dict)
+
     cover: bytes = field(default=b"", repr=False)  # a picture that was in the file
+
+    spine: bytes = field(default=b"", repr=False)  # the same, of its spine
 
     ids: dict[str, str] = field(default_factory=dict)  # its numbers at others, such as {"tmdb": "603"}
     source_id: str = ""  # its number at the tracker, for recognising it the next time

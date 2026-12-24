@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "hoardstuff.lists",
     "hoardstuff.wishes",
     "hoardstuff.lending",
+    "hoardstuff.notices",
     "hoardstuff.connections",
     "hoardstuff.jobs",
     "hoardstuff.backups",
@@ -63,6 +64,7 @@ MIDDLEWARE = [
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
     "hoardstuff.accounts.middleware.TwoStepMiddleware",
+    "hoardstuff.accounts.middleware.AddressMiddleware",
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -88,6 +90,7 @@ TEMPLATES = [
                 "django.templatetags.i18n",
                 "hoardstuff.clock",
                 "hoardstuff.inventory.wording",
+                "hoardstuff.plugins.marks",
             ],
         },
     }
@@ -147,6 +150,7 @@ STORAGES = {
     },
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 4000  # a list of 3000 things to tick, when someone brings one in
 
 SECURE_CSP = {
     "default-src": [CSP.SELF],

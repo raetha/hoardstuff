@@ -37,6 +37,8 @@ CASES = {
 }
 # shown again
 
+THINNEST, WIDEST = 22, 92  # of the pictures of spines
+
 
 def wall_style(key: str) -> str:
     _, paint, board = WALLS.get(key, WALLS["plum"])
@@ -54,6 +56,7 @@ class Look:
     digital: bool
     two_lines: bool  # the title needs, and has room for, a second line
     maker_fits: bool
+    real: bool = False  # a picture of its spine covers the drawn one
 
     @property
     def style(self) -> str:
@@ -65,6 +68,14 @@ def _number(value, default: int) -> int:
         return int(float(value))
     except TypeError, ValueError:
         return default
+
+
+def _of_picture(height: int, ratio: float) -> tuple[int, int]:
+    """A real spine is as tall as a drawn one of its kind, and as wide as its picture says. A very thin one is
+    widened, so that it can be seen and tapped. A very wide one is made less tall."""
+    if height * ratio > WIDEST:
+        return round(WIDEST / ratio), WIDEST
+    return height, max(THINNEST, round(height * ratio))
 
 
 def of(item) -> Look:
@@ -89,6 +100,9 @@ def of(item) -> Look:
         height, width = 136 + seed % 54, 44 + (seed >> 8) % 26
     if shape != "box":  # a box set, or several seasons
         width += min(6 * max(item.inside - 1, len(item.open_value(seasons.FIELD) or ()) - 1, 0), 42)
+    real = bool(getattr(item, "spine", ""))
+    if real:
+        height, width = _of_picture(height, item.spine_ratio)
     color = item.cover_color or SPINES[seed % len(SPINES)]
     accent = SPINES[(seed // 16 + 5) % len(SPINES)]
     if accent == color:
@@ -98,4 +112,4 @@ def of(item) -> Look:
     two_lines = shape != "box" and title > room and width >= 38
     fits = shape != "box" and bool(item.maker) and not two_lines and title + maker + 10 <= room
     digital = fmt in ("Digital", "Ebook", "Audiobook")
-    return Look(height, width, color, text_on(color), (seed >> 4) % 6, accent, digital, two_lines, fits)
+    return Look(height, width, color, text_on(color), (seed >> 4) % 6, accent, digital, two_lines, fits, real)

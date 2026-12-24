@@ -130,9 +130,22 @@ class Link(models.Model):
     problem = models.CharField(max_length=300, blank=True)
 
     @property
+    def active(self):
+        """What really syncs, without what was brought in once."""
+        return self.synced.filter(done_at=None)
+
+    @property
     def stopped(self) -> bool:
         """Whether it waits for its person to sign in again."""
         return bool(self.problem) and self.next_at is None
+
+
+class Way(models.TextChoices):
+    """The kinds of sync. Whether a service can do both ways is up to its plugin."""
+
+    ONCE = "once"
+    IN = "in"
+    BOTH = "both"
 
 
 class Synced(models.Model):
@@ -146,8 +159,17 @@ class Synced(models.Model):
 
     link = models.ForeignKey(Link, models.CASCADE, related_name="synced")
     collection = models.ForeignKey("inventory.Collection", models.CASCADE, related_name="synced")
-    add = models.CharField(max_length=5, choices=Add, default=Add.NONE)  # only one collection of a link adds things
-    send = models.BooleanField(default=True)
+    # The folder over there that it is about, for a service that has those. Empty is everything.
+    folder = models.CharField(max_length=40, blank=True)
+    # Only one collection of a link adds the things of a folder, or those of every folder without one of its own.
+    add = models.CharField(max_length=5, choices=Add, default=Add.NONE)
+    send = models.BooleanField(default=True)  # both ways, where the service can
+    once = models.BooleanField(default=False)  # only this time
+    done_at = models.DateTimeField(null=True)  # when that was. From then on it doesn't sync any more
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["link", "collection"], name="one_synced_each")]
+
+    @property
+    def way(self) -> str:
+        return Way.ONCE if self.once else Way.BOTH if self.send else Way.IN

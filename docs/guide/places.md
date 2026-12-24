@@ -18,6 +18,22 @@ You can also make places as you go. When you edit a thing, type something like `
 
 A place's page shows everything in it and inside it. The search box at the top finds places too: “hobbit study” finds The Hobbit if it's in the study. In a collection, **Where** shows only one place, or what has none yet.
 
+## Labels for boxes and shelves
+
+A label has a QR code that opens the place, so you see what is in a box without opening it. Choose **Print labels** on the **Places** page, or **Print a label** on a place's own page.
+
+1. Tick the places. **And every place inside the ticked ones** saves ticking a whole room.
+2. Choose what you print on: plain paper to cut out, a sheet of Avery stickers (5160 and 5163 on Letter, L7160 and L7163 on A4, or others of the same size), or a label printer.
+3. Choose **Show the labels**, then **Print**. For stickers, pick the size of your labels as the paper, 100% as the scale and no margins.
+
+If some stickers of a sheet are gone, say how many, and printing starts after them. A box in a pile can use a label on each side: set **Of each** to 4.
+
+Scan a label with your phone's camera, or with the [scan button](phone.md#do-we-have-this) in HoardStuff. **Put things here** on the page that opens fills the box.
+
+- **Who can open it:** only people who see the place, after signing in. Anyone else gets the same answer as for a label that doesn't exist. The label itself shows the name, and what the place is inside if you ask for that. The address or note is never on it.
+- **It keeps working** when you rename the place or move it. Delete the place, and its label opens nothing.
+- **The address on it** is the one under **Settings → HTTPS and proxies**, or otherwise the one you had open when you printed. So print from the address your phone uses, not from `localhost`. If your server's address changes later, the scan button still reads old labels.
+
 ## Who sees where things are
 
 A place belongs to your family or only to you, and only they see it:

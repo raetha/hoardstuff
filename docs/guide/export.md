@@ -24,7 +24,7 @@ What is in a [box set](adding.md#box-sets) has a row of its own, which names the
 
 Tick **Add what was sold, given away or lost** to have [those things](removing.md) in it too, with when they went, to whom and for how much. The box shows once there are any.
 
-Tick **Add covers and pictures** to get them too, in their largest size. The export is then a zip file with a `pictures` folder, and says which picture belongs to which thing.
+Tick **Add covers and pictures** to get them too, in their largest size. The export is then a zip file with a `pictures` folder, and says which picture belongs to which thing. Pictures of spines are in there too.
 
 Tick **Add receipts, rules and other files** to get [those](collections.md#keep-the-receipt-the-rules-and-other-files) in a `files` folder. Without it, JSON and YAML only list their names.
 
@@ -51,16 +51,17 @@ So your own export can hold what you wouldn't tell everyone, such as where thing
 
 Choose **Bring an export back** on your account page, or on the first page of a new server, and choose the zip or JSON file. You see each collection in it and pick where it goes: a new collection, one you have, or nowhere. It then works in the background, and the page says how far it is.
 
-Everything in the file comes back: details and what your sources said, your own fields and types, prices, places with their notes, box sets, [loans](lending.md), the history, pictures, receipts and other files, what you sold or gave away, your ratings and reading dates, lists and wish lists. The dates on which you added things stay as they were.
+Everything in the file comes back, except for what is named at the end: details and what your sources said, your own fields and types, prices, places with their notes and labels, box sets, [loans](lending.md), the history, pictures, spines, receipts and other files, what you sold or gave away, your ratings and reading dates, lists and wish lists. The dates on which you added things stay as they were.
 
 - **Nothing comes twice.** What you have already is recognised, and only gets what it lacks. So you can bring an export back to undo a mistake, or do it again when something went wrong halfway. What you sold, gave away or lost since stays that way.
 - **Sharing** isn't turned on by itself. If people or groups with the same names are here, you can tick **Share new collections and lists as they were**. Public links are always new.
 - **Things of other people** keep their owner if that person is in the collection here. Otherwise they are yours until you say otherwise, and you are told how many.
 - **In a collection that isn't yours** you can do what you always can: add your own things if you may add, and get back your ratings and dates if you may only look.
+- **Printed labels** open the same places again, unless a place with that name was here already: that one keeps its own label.
 - **Without the pictures,** from a JSON file alone, covers that came from a source are looked up again. You can bring in the zip file later to add the rest.
 - **How large it can be:** up to 4 GB, if the server's disk has room. A proxy in front of HoardStuff can have a lower limit: 210 MB in [our examples](internet.md), and 100 MB with Cloudflare. For a larger file, use an address that goes around the proxy, raise its limit for a while, or export a few collections at a time.
 
-Left behind are what was in the bin, links to accounts at other services, requests to borrow, and market prices, which are looked up again.
+Left behind are your settings, such as your theme and how you arranged your home page, what was in the bin, who added what to a list, links to accounts at other services, requests to borrow, and market prices, which are looked up again.
 
 ## Moving to another program
 

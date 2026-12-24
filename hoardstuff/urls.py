@@ -12,15 +12,19 @@ from hoardstuff.https import views as https
 from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
+from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_views as things
+from hoardstuff.inventory import labels, report
+from hoardstuff.inventory import parting_views as parting
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
-from hoardstuff.inventory import report
 from hoardstuff.inventory import series_views as series
+from hoardstuff.inventory import several_views as several
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
+from hoardstuff.notices import views as notices
 from hoardstuff.phone import views as phone
 from hoardstuff.setup import views as setup
 from hoardstuff.siteconfig import views as siteconfig
@@ -30,10 +34,14 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
-    path("", inventory.home, name="home"),
+    path("", first.home, name="home"),
+    path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
+    path("search/pick/", finding.pick, name="pick"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
+    path("several/", several.pick, name="several"),
+    path("several/change/", several.change, name="several_change"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("report/", report.report, name="report"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
@@ -43,10 +51,12 @@ urlpatterns = [
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
+    path("collections/<int:pk>/leave/", parting.collection_leave, name="collection_leave"),
     path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
     path("removed/", removing.bin_page, name="bin"),
+    path("removed/put-back/", several.put_back, name="several_put_back"),
     path("removed/let-go/", removing.let_go_page, name="let_go"),
     path("collections/<int:pk>/export/", exporting.export, name="collection_export"),
     path("export/", exporting.export, name="export"),
@@ -80,12 +90,16 @@ urlpatterns = [
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/price/", things.item_price, name="item_price"),
+    path("items/<int:pk>/spine/", things.item_spine, name="item_spine"),
+    path("items/<int:pk>/spine/<int:picture>/", things.spine_cut, name="spine_cut"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
     path("items/<int:pk>/files/", files.add, name="file_add"),
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
+    path("places/labels/", labels.labels, name="labels"),
+    path("at/<slug:code>", places.at, name="at"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
     path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),
@@ -111,6 +125,7 @@ urlpatterns = [
     path("lists/<int:pk>/public/", lists.list_public, name="list_public"),
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
+    path("lists/<int:pk>/things/<int:item>/out/", lists.list_out, name="list_out"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
     path("wishes/", wishes.index, name="wishes"),
     path("wishes/new/", wishes.start, name="wish_start"),
@@ -140,6 +155,7 @@ urlpatterns = [
     path("groups/<int:pk>/", groups.group, name="group"),
     path("groups/<int:pk>/people/", groups.group_person, name="group_person"),
     path("groups/<int:pk>/answer/", groups.group_answer, name="group_answer"),
+    path("groups/<int:pk>/leave/", groups.group_leave, name="group_leave"),
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
@@ -150,7 +166,9 @@ urlpatterns = [
     path("linked/<slug:service>/", links.link, name="link"),
     path("linked/<slug:service>/unlink/", links.unlink, name="unlink"),
     path("settings/", siteconfig.edit, name="settings"),
+    path("settings/sources/", siteconfig.sources, name="sources"),
     path("settings/look/", siteconfig.look, name="look"),
+    path("settings/types/", inventory.server_types, name="server_types"),
     path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
@@ -162,7 +180,9 @@ urlpatterns = [
     path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),
     path("account/email/", accounts.account_email, name="account_email"),
+    path("account/email/needed/", accounts.address_needed, name="address_needed"),
     path("account/email/<str:token>/", accounts.email_confirm, name="email_confirm"),
+    path("account/emails/", notices.choose, name="account_emails"),
     path("account/delete/", accounts.account_delete, name="account_delete"),
     path("account/confirm/", accounts.confirm, name="confirm"),
     path("account/two-step/", accounts.two_step_needed, name="two_step_needed"),

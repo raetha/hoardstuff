@@ -11,13 +11,34 @@ The search page then helps you narrow it down. Beside the results it lists what 
 - Pick a choice to see only those things. Pick another in the same list to see both: paperbacks **or** ebooks. Pick one in another list to need both: paperbacks **by** Terry Pratchett.
 - **Numbers and dates** takes a range: books under 300 pages, or what you got last spring.
 - For board games, **Players** finds the ones that work with that many people. With **Playing time** up to 60, that is tonight's game: [try it in the demo](https://raetha.github.io/hoardstuff/demo/search/?players=5&to.data.minutes=60).
+- **How far you are** finds what is unread, unwatched or unplayed, what you are in the middle of, and what you finished. **Your rating, out of 5** finds what you liked, and **Numbers and dates** takes a range of it. A 4.5 counts under 4.
 - **Had more than once** finds your doubles, and what someone who shares with you has too. Pick yourself under **Whose** as well to see only your own.
 - **Box sets** finds your boxes, or only what is in one. **Seasons** finds the series you don't have all of.
 - What you picked shows above the results. Click one to take it out again.
 
 To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.
 
-The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md).
+The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md), and **Change several** [changes them together](collections.md#change-several-at-once).
+
+### Unread, unwatched and unplayed
+
+This goes by what you said under [You and this book](importing.md#you-and-this-book), or what a [linked account](linking.md) said. Only you see it: everyone who shares a collection has their own.
+
+- The choices show up once you said something about at least one thing.
+- What you want to read is unread too, unless you read it before.
+- Another edition or copy of a book you read counts as read, and so does what is in a box set that you marked as read. Another season of a series, or another issue of a comic, doesn't.
+- A box set isn't unread by itself. What is in it is.
+- Music, cards, coins and other things that you don't finish have only a rating.
+
+## Pick one for me
+
+Can't decide? Choose **Pick one for me** in a collection, in one of your lists or beside what a search found. You get one thing out of what fits, with where it is and what to know about it.
+
+- **Another one** picks again. Nothing comes back until you have seen all of them.
+- **Unread**, beside it, leaves out what you know already. It says **Unwatched** for films, and **Not started** when there are several types.
+- Narrow a search down first to be more exact: games for five people that take up to an hour, or unwatched comedies.
+
+It doesn't pick what is lent to someone else, and picks a film rather than the box it is in, unless nothing else fits. Of a series, it only picks the first part that is new to you.
 
 ## Statistics
 
@@ -27,7 +48,7 @@ The address of a search holds all of it, so you can bookmark one. **Put all of t
 - **What it's worth now**, and what is [worth the most](values.md)
 - **Where you buy**, with how many things came from each shop and what you spent there
 - **What you got each year**, and where it is kept
-- **For each type**, what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from
+- **For each type**, how far you are and how you rated it, and what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from
 
 Click any bar or number to see the things it counts. **As a table**, under a chart, gives its exact numbers.
 

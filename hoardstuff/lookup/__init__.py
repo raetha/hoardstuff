@@ -18,12 +18,13 @@ from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .series import Member, WholeSeries, numbers_between
+from .spine import Spine
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "WholeSeries", "Words", "again",
-    "asked_again", "editions", "enrich", "find", "kinds_with_series",
-    "numbers_between", "ready", "source_name", "whole_series",
+    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "Spine", "WholeSeries", "Words", "again",
+    "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_series",
+    "numbers_between", "ready", "source_name", "spine", "whole_series", "with_spines",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ class Result:
     more: bool = False  # another page of results is likely
     of: Candidate | None = None  # the book or game these are editions of
     seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
+    others: list = field(default_factory=list)  # sources worth asking too, as (key, name)
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
@@ -133,6 +135,18 @@ def source_name(key: str) -> str:
     return _plugins()[key].name if key in _plugins() else ""
 
 
+def credit(key: str) -> str:
+    """The words a source wants beside what it gave, if it asks for any."""
+    return _plugins()[key].credit if key in _plugins() else ""
+
+
+def details_from(service: str) -> str:
+    """The source that knows things by the numbers a service gave them: itself, or a plugin beside it."""
+    plugin = _plugins().get(service)
+    source = plugin and (plugin.details_from or service)
+    return source if source in asked_again() else ""
+
+
 def has_editions(found: Candidate) -> bool:
     plugin = _plugins().get(found.source)
     if found.show:
@@ -150,8 +164,16 @@ def _first(kind: str, result: Result, how: str, *args) -> list[Candidate]:
     return []
 
 
-def _by_words(kind: str, words: Words, result: Result) -> list[Candidate]:
-    """What a search gives. Sources that each know one game are all asked, unless someone said which game it is."""
+def _by_words(kind: str, words: Words, result: Result, source: str = "") -> list[Candidate]:
+    """What a search gives. Sources that each know one game are all asked, unless someone said which game it is.
+    With a *source*, only that one is."""
+    if source:
+        for plugin in _sources("search", kind):
+            if plugin.key == source:
+                found = result.ask(plugin, "search", words, kind, result.page)
+                result.more = len(found) >= PAGE
+                return found
+        return []
     apart = [p for p in _sources("search", kind) if p.only and simple(words.maker) in simple(p.only)]
     pages = [result.ask(plugin, "search", words, kind, result.page) for plugin in apart]
     if not any(pages):
@@ -241,6 +263,7 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
         found = [replace(c, whole=True, show=False) if whole else c.with_seasons(held) for c in shows] or found
     for candidate in found:
         candidate.identifier = barcode
+        candidate.amazon = products[0].amazon
         candidate.exact = False
         if kind == "screen" and (fmt := _product_format(shop_title)):
             candidate.data["format"] = fmt
@@ -253,14 +276,18 @@ def ready(source: str) -> bool:
     return bool(plugin and plugin.ready())
 
 
-def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True) -> Result:
+def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True, source: str = "") -> Result:
     """Looks up a barcode, an ISBN, or whatever words someone has for a thing.
 
-    Without *shops*, a barcode the sources don't know isn't looked for by the name shops give it."""
+    Without *shops*, a barcode the sources don't know isn't looked for by the name shops give it.
+    With a *source*, only that one is asked for the words."""
     words = Words(query) if isinstance(query, str) else query
     result = Result(str(words), page, identifiers.parse(words.text))
     if not result.identifier:
-        result.candidates = _by_words(kind, words, result)
+        result.candidates = _by_words(kind, words, result, source)
+        asked = {source, *(found.source for found in result.candidates)}
+        offered = [plugin for plugin in _sources("search", kind) if plugin.offered and plugin.key not in asked]
+        result.others = [(plugin.key, plugin.name) for plugin in offered]
         return result
     code = result.identifier
     if kind == "comics" and not identifiers.is_isbn(code):
@@ -330,6 +357,23 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     try:
         found = plugin.by_id(source_id, kind) if source_id else None
         return plugin.enrich(found) if found else None
+    except SourceError:
+        raise
+    except Exception as exc:
+        log.exception("%s failed", plugin.name)
+        raise SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
+
+
+def with_spines() -> list[str]:
+    """The sources that have pictures of spines."""
+    return [key for key, plugin in _plugins().items() if plugin.can("spine") and plugin.ready()]
+
+
+def spine(source: str, source_id: str) -> Spine | None:
+    """Where a source has a picture of a thing's spine. Raises SourceError when it can't answer."""
+    plugin = _plugins()[source]
+    try:
+        return plugin.spine(source_id) if source_id else None
     except SourceError:
         raise
     except Exception as exc:

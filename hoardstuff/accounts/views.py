@@ -21,6 +21,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import languages, mail, siteconfig
+from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
 from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
@@ -69,7 +70,7 @@ def signup(request):
         if guesses.may_sign_up(request):
             user = form.save()
             login(request, user)
-            if user.new_email and mail.ready():
+            if mail.ready():
                 _ask(request, user)
             return redirect("home")
         form.add_error(None, _("Too many new accounts came from your address. Try again in 15 minutes."))
@@ -134,17 +135,10 @@ def account_email(request):
         if action == "again" and user.new_email and mail.ready():
             _ask(request, user)
             return redirect("account_email")
-        if action == "drop":
+        if action == "drop" and user.email:
             user.new_email = ""
             user.save(update_fields=["new_email"])
             messages.success(request, _("Forgotten."))
-            return redirect("account_email")
-        if action == "remove":
-            before, user.email, user.new_email = user.email, None, ""
-            user.save(update_fields=["email", "new_email"])
-            if before:
-                addresses.tell(request, user, gettext_lazy("Your email address was removed."), to=before)
-            messages.success(request, _("Your email address is removed."))
             return redirect("account_email")
         form = AddressForm(request.POST)
         if form.is_valid():
@@ -162,9 +156,30 @@ def account_email(request):
     return render(request, "account_email.html", {"form": form, "can_send": mail.ready()})
 
 
+def address_needed(request):
+    """For someone whose account is from before every one had an address. It doesn't ask for their password, since
+    they may have forgotten that. Confirming the address does."""
+    user = request.user
+    after = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(after, {request.get_host()}, require_https=request.is_secure()):
+        after = "home"
+    if user.has_address:
+        return redirect(after)
+    form = AddressForm(request.POST or None)
+    if form.is_valid():
+        user.new_email = form.cleaned_data["address"]
+        user.save(update_fields=["new_email"])
+        if mail.ready():
+            _ask(request, user)
+        return redirect(after)
+    return render(request, "address_needed.html", {"form": form, "can_send": mail.ready()})
+
+
+@confirm_first
 def email_confirm(request, token):
     """Where the link in an email leads. It only works for whoever is signed in to the account that asked for
-    it, so nobody can have their own address confirmed for someone else's account."""
+    it, so nobody can have their own address confirmed for someone else's account. An address opens the account, so
+    an open browser alone isn't enough to add one."""
     user = request.user
     if not user.new_email or not addresses.CONFIRM.check_token(user, token):
         messages.error(
@@ -249,6 +264,7 @@ def account(request):
         {
             "profile": profile,
             "password": password,
+            "emails": notices.choices(request.user),
             "site_style": branding.style(siteconfig.values()),
             **_ways_in(request),
         },

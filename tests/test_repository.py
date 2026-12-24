@@ -107,17 +107,30 @@ def test_every_compose_file_gives_the_container_the_same_few_rights():
     assert set(re.findall(r"--cap-add (\w+)", smoke_test)) == set(limits["cap_add"])
 
 
+def test_every_example_runs_the_same_published_image():
+    """The newest test build until the first release, and the latest release after it."""
+    tag = "dev" if (ROOT / "DRAFT").exists() else "latest"
+    for name in ("examples/docker-compose.yml.example", *DATABASES, *INTERNET):
+        service = yaml.safe_load((ROOT / name).read_text())["services"]["hoardstuff"]
+        assert service["image"] == f"ghcr.io/raetha/hoardstuff:${{IMAGE_TAG:-{tag}}}", name
+        assert "build" not in service, name
+    for path in (ROOT / "examples").rglob(".env.example"):
+        assert re.findall(r"IMAGE_TAG=(\S+)", path.read_text()) == [tag], path
+
+
 @pytest.mark.parametrize("name", DATABASES)
 def test_nothing_outside_reaches_an_examples_database(name):
     """HoardStuff unpickles what Valkey holds, so whoever can write there could run code in it."""
     text = (ROOT / name).read_text()
     compose = yaml.safe_load(text)
     assert compose["networks"]["data"] == {"internal": True}
-    for service in ("db", "valkey"):
+    passwords = {"valkey": "VALKEY_PASSWORD"} | ({} if "sqlite" in name else {"db": "DB_PASSWORD"})
+    assert set(compose["services"]) == {"hoardstuff", *passwords}
+    for service, password in passwords.items():
         found = compose["services"][service]
         assert found["networks"] == ["data"] and "ports" not in found
         assert found["read_only"] and found["cap_drop"] == ["ALL"]
-    assert "${DB_PASSWORD:?" in text and "${VALKEY_PASSWORD:?" in text
+        assert f"${{{password}:?" in text
 
 
 @pytest.mark.parametrize("name", INTERNET)

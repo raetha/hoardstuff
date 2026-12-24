@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_noop as _
 
-from . import identifiers, seasons, wording
+from . import amazon, identifiers, seasons, wording
 
 LONGEST_TEXT = 500
 NUMBER_IN = {wording.SERIES: _("Number in series"), wording.SET: _("Number in set")}
@@ -66,6 +66,7 @@ def _thing(kind) -> list[Field]:
         Field("identifier", _("Barcode or number"), "text", "thing"),
         Field("series", kind.series_label, "text", "thing"),
         Field("series_number", NUMBER_IN[kind.series_label], "text", "thing"),
+        Field("amazon", _("Amazon page"), "text", "thing"),
     ]
 
 
@@ -158,6 +159,8 @@ def tidy(field: Field, value):
     text = str(value).strip()
     if field.path == "identifier":
         return identifiers.tidy(text)[:60] or None
+    if field.path == "amazon":
+        return amazon.parse(text) or None
     longest = {"title": 300, "maker": 300, "series": 200, "series_number": 20}.get(field.path, LONGEST_TEXT)
     return text[:longest].strip() or None
 
@@ -181,12 +184,15 @@ def take(item, found) -> None:
     """Fills a thing in from a lookup result, except where someone's own value stands.
 
     A detail the source has stopped giving stays as it was. The caller saves the item."""
+    from . import spines
+
     said = said_by(item, found)
     if (item.source, item.source_id) != (found.source, found.source_id):
         # Another source: what only the old one said goes with it.
         for path in set(item.synced) - set(said) - set(item.edited) - {"cover"}:
             write(item, path, None)
         item.synced = {}
+        spines.forget(item)
     elif item.identifier:
         # The number scanned from this very thing is surer than another one for the same work.
         said.pop("identifier", None)

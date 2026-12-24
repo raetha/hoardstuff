@@ -13,7 +13,7 @@ A new collection is yours alone. Open it, choose **Sharing and settings**, and p
 
 To show only some of your things, or a mix from several collections, [share a list](lists.md) instead. A [wish list](wishes.md) is shared by itself too.
 
-Make families and groups of friends under **People**. Being in a group shows nobody your things until you share a collection with it. People are asked before they are in a family, because in one you share where things are and its managers can change what belongs to it. The question is on their first page. For the same reason a group of friends can't become a family once others are in it.
+Make families and groups of friends under **People**. Being in a group shows nobody your things until you share a collection with it. People are asked before they are in a family, because in one you share where things are and its managers can change what belongs to it. The question is on their first page, and in an email if they [want those](signing-in.md#emails-you-get). For the same reason a group of friends can't become a family once others are in it.
 
 Only a family sees where its things are kept. Friends and single people you share with never do, whatever else they can do: see [Places](places.md).
 
@@ -39,7 +39,20 @@ For things that belong to all of you, that is everyone who can add to the collec
 
 In a shared collection, each thing belongs to someone. Set it under **Edit**, or for a whole pile while adding. When a collection belongs to all of you, a thing without a name on it is everyone's.
 
-Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If you stop sharing with someone, their things stay behind with their name on them, and HoardStuff tells you how many. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
+Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
+
+## Leaving, and taking your things along
+
+Choose **Leave** on a collection that someone shares with you, or beside your name in a group under **People**. If things in there are yours, HoardStuff asks where they go, for each collection you won't see any more:
+
+- **To one of your own collections** of the same type, or to a new one that only you see.
+- **Nowhere yet.** They stay where they are, with your name on them.
+
+What you take along disappears for everyone else there. Its prices, notes, files, history and loans come with it, and so do fields the collection's owner had added, as far as your things use them. What you sold or put in the bin comes along too. A family's [places](places.md) stay with the family, so your things have no place until you give them one. What belongs to everyone stays, also what you added yourself: put your name on it first if it is yours.
+
+Your own collections stay shared with a group you leave until you stop sharing them. The page links to their settings.
+
+If someone else takes you out of a group or stops sharing with you, your things stay behind with your name on them, and whoever stops sharing a collection sees how many there are. You find them on the **People** page under **Things you left behind**, where you can still take them along.
 
 ## Public links
 

@@ -40,6 +40,60 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     });
   }
 
+  // Cutting a spine out of a picture: draw a box on it, or move the edges. The server does the same cut.
+  const cut = $("[data-cut]");
+  if (cut) {
+    const photo = $(".photo", cut), img = $("img", photo), part = $(".cutout", photo);
+    const canvas = $("canvas", cut), pen = canvas.getContext("2d");
+    const edge = (name) => cut.elements[name];
+    const show = () => {
+      const [left, right, top, bottom] = ["left", "right", "top", "bottom"].map((name) => Number(edge(name).value));
+      const [wide, high] = [Math.max(right - left, 0), Math.max(bottom - top, 0)];
+      Object.assign(part.style, { left: `${left}%`, top: `${top}%`, width: `${wide}%`, height: `${high}%` });
+      pen.reset();
+      const [w, h] = [(wide * img.naturalWidth) / 100, (high * img.naturalHeight) / 100];
+      if (!w || !h) return;
+      // As in looks.py: at least 22 wide, at most 92.
+      const lies = w > h, ratio = lies ? h / w : w / h;
+      const tall = Math.min(canvas.height, 92 / ratio), across = Math.max(22, tall * ratio);
+      pen.translate(canvas.width / 2, canvas.height - tall / 2);
+      pen.rotate((lies ? Math.PI / 2 : 0) + (edge("over").checked ? Math.PI : 0));
+      const [dw, dh] = lies ? [tall, across] : [across, tall];
+      pen.drawImage(img, (left * img.naturalWidth) / 100, (top * img.naturalHeight) / 100, w, h, -dw / 2, -dh / 2, dw, dh);
+    };
+    const at = (event) => {
+      const box = photo.getBoundingClientRect();
+      const share = (part, whole) => Math.min(100, Math.max(0, (100 * part) / whole));
+      return [share(event.clientX - box.left, box.width), share(event.clientY - box.top, box.height)];
+    };
+    let from = null;
+    photo.addEventListener("pointerdown", (event) => {
+      if (!event.isPrimary || event.button) return;
+      from = at(event);
+      photo.setPointerCapture(event.pointerId);
+    });
+    photo.addEventListener("pointermove", (event) => {
+      if (!from || !event.isPrimary) return;
+      const to = at(event);
+      // A tap isn't a box.
+      if (Math.abs(to[0] - from[0]) < 1 && Math.abs(to[1] - from[1]) < 1) return;
+      [["left", "right"], ["top", "bottom"]].forEach(([low, high], i) => {
+        edge(low).value = Math.min(from[i], to[i]);
+        edge(high).value = Math.max(from[i], to[i]);
+      });
+      show();
+    });
+    for (const end of ["pointerup", "pointercancel"]) photo.addEventListener(end, () => (from = null));
+    cut.addEventListener("input", show);
+    const start = () => {
+      cut.dataset.ready = "";
+      for (const hidden of [part, $("[data-drag]", cut), $("[data-stand]", cut)]) hidden.hidden = false;
+      show();
+    };
+    if (img.complete) start();
+    else img.addEventListener("load", start);
+  }
+
   for (const button of document.querySelectorAll("[data-copy]")) {
     button.addEventListener("click", async () => {
       const field = document.getElementById(button.dataset.copy);
@@ -69,6 +123,89 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   addEventListener("pageshow", () => {
     for (const button of document.querySelectorAll("[data-once] button")) button.disabled = false;
   });
+
+  // Ticking many things: all or none, a row of them with Shift, and how many there are.
+  for (const form of document.querySelectorAll("[data-tick]")) {
+    const things = $("[data-things]", form); // where the form has other boxes too
+    const boxes = [...form.elements].filter((box) => box.type === "checkbox" && (!things || things.contains(box)));
+    const area = $("[data-ticks]", form);
+    const status = $("[role=status]", form);
+    const count = () => {
+      const total = boxes.filter((box) => box.checked).length;
+      status.textContent = interpolate(ngettext("%(total)s ticked", "%(total)s ticked", total), { total }, true);
+    };
+    const every = (checked) => () => {
+      for (const box of boxes) box.checked = checked;
+      count();
+    };
+    $("[data-every]", area).addEventListener("click", every(true));
+    $("[data-none]", area).addEventListener("click", every(false));
+    for (const button of form.querySelectorAll("button[name=tick]")) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        for (const box of boxes) if (box.dataset.list === button.value) box.checked = true;
+        count();
+      });
+    }
+    let last = null;
+    for (const [place, box] of boxes.entries()) {
+      box.addEventListener("click", (event) => {
+        if (event.shiftKey && last !== null) {
+          for (const between of boxes.slice(Math.min(last, place), Math.max(last, place))) between.checked = box.checked;
+        }
+        last = place;
+        count();
+      });
+    }
+    area.hidden = false;
+    count();
+    addEventListener("pageshow", count); // the browser ticks them again after going back
+  }
+
+  // Arranging a list: the buttons move a row without loading the page again, and it can be dragged. It is always
+  // the other row that moves in the document, so that the one in use keeps the focus and the finger.
+  const arranging = $("[data-arrange]");
+  if (arranging) {
+    const swap = (row, up) => {
+      const other = up ? row.previousElementSibling : row.nextElementSibling;
+      if (other) row[up ? "after" : "before"](other);
+    };
+    const tell = (row) => {
+      const rows = [...row.parentElement.children];
+      const values = { name: row.dataset.name, place: rows.indexOf(row) + 1, total: rows.length };
+      $("[data-said]", arranging).textContent = interpolate(gettext("%(name)s is now %(place)s of %(total)s."), values, true);
+    };
+    arranging.addEventListener("click", (event) => {
+      const button = event.target.closest("[name=move]");
+      if (!button) return;
+      event.preventDefault();
+      const row = button.closest("li");
+      swap(row, button.value.startsWith("up:"));
+      tell(row);
+    });
+    for (const grip of arranging.querySelectorAll("[data-grip]")) {
+      const row = grip.closest("li");
+      grip.hidden = false;
+      grip.addEventListener("pointerdown", (event) => {
+        if (event.button) return;
+        event.preventDefault();
+        grip.setPointerCapture(event.pointerId);
+        row.classList.add("held");
+      });
+      grip.addEventListener("pointermove", ({ clientY }) => {
+        if (!row.classList.contains("held")) return;
+        const middle = (other) => other.getBoundingClientRect().top + other.offsetHeight / 2;
+        while (row.previousElementSibling && clientY < middle(row.previousElementSibling)) swap(row, true);
+        while (row.nextElementSibling && clientY > middle(row.nextElementSibling)) swap(row, false);
+        if (clientY < 50) scrollBy(0, -14);
+        if (clientY > innerHeight - 50) scrollBy(0, 14);
+      });
+      grip.addEventListener("lostpointercapture", () => {
+        row.classList.remove("held");
+        tell(row);
+      });
+    }
+  }
 
   // On a new server, the time zone and clock of whoever sets it up are the best guess.
   const guess = $("[data-guess]");

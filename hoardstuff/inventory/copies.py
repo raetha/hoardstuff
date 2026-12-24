@@ -254,7 +254,10 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
 def _twin(item, *, by) -> Item:
     """One copy with everything that is noted about it, not saved yet."""
     twin = Item(collection=item.collection, added_by=by)
-    kept = {"id", "collection", "box", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color"}
+    kept = {
+        "id", "collection", "box", "added_by", "added_at", "changed_at", "copies", "cover", "cover_color",
+        "spine", "spine_ratio",
+    }  # fmt: skip
     for field in Item._meta.concrete_fields:
         if field.name not in kept:
             setattr(twin, field.attname, getattr(item, field.attname))
@@ -262,8 +265,11 @@ def _twin(item, *, by) -> Item:
 
 
 def copy_cover(item, other) -> None:
-    """Gives a saved thing the cover of another one."""
+    """Gives a saved thing the cover and the spine of another one."""
+    from . import spines
+
     shown = other.pictures.filter(name=other.cover).first() if other.cover else None
     if shown and (picture := covers.copy(shown, item)):
         covers.show(item, picture)
         item.save()
+    spines.copy(item, other)

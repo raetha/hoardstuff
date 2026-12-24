@@ -18,7 +18,7 @@ from hoardstuff.accounts.middleware import BodyLimitMiddleware
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
 from hoardstuff.importing.models import Restoring, Unfilled, Upload, clear_uploads, folder
-from hoardstuff.inventory import boxes, covers, details, places, removing
+from hoardstuff.inventory import boxes, covers, details, places, removing, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType, Place
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import favorites_of, put
@@ -41,14 +41,17 @@ WORKED_OUT = {
     "cover_color",
 }
 NOT_BACK = {
-    "inventory.CollectionType": {"slug": "says which one it is on this server"},
-    "inventory.PersonalType": {"on": "a setting of the person's, not of their things"},
+    "inventory.CollectionType": {
+        "slug": "says which one it is on this server", "offered": "for this server's administrator to say",
+    },
+    "inventory.PersonalType": {},
     "inventory.Collection": {
         "public_token": "whoever has an old link shouldn't see it again by itself",
         "binned_at": "what is in the bin isn't exported", "binned_by": "the same",
     },
     "inventory.Item": {
         "retry_at": "only for asking the source again", "binned_at": "never exported", "binned_by": "the same",
+        "spine_ratio": "worked out from the picture", "spine_asked_at": "only for asking the source again",
     },
     "inventory.Picture": {"color": "worked out from the picture"},
     "inventory.Series": {
@@ -62,7 +65,11 @@ NOT_BACK = {
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
     "wishes.Wish": {}, "inventory.Membership": {}, "inventory.Place": {}, "inventory.ItemChange": {},
-    "lending.Loan": {}, "files.Attachment": {}, "lists.ListEntry": {}, "lists.ListMembership": {},
+    "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"}, "files.Attachment": {},
+    "lists.ListEntry": {
+        "added_by": "someone else's word that it may be shown, which only they can give",
+    },
+    "lists.ListMembership": {},
     "wishes.WishListMembership": {},
 }  # fmt: skip
 # What holds things of people's and isn't in an export at all.
@@ -70,9 +77,9 @@ ELSEWHERE = {
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
-    "importing.Unfilled": "only waits",
+    "importing.Unfilled": "only waits", "notices.Muted": "a setting of the person's, not of their things",
 }  # fmt: skip
-APPS = ("inventory", "files", "lending", "lists", "tracking", "wishes", "importing")
+APPS = ("inventory", "files", "lending", "lists", "tracking", "wishes", "importing", "notices")
 
 
 def everything(person) -> dict:
@@ -97,6 +104,8 @@ def everything(person) -> dict:
         lines = []
         for row in rows:
             line = {name: called(getattr(row, name)) for name in kept}
+            if "spine" in line:
+                line["spine"] = bool(line["spine"])
             for name in ("cover", "name"):  # a picture's file has another name on every server
                 if name in line and label != "wishes.Wish":
                     line[name] = pictures.get(line[name], line[name])
@@ -154,7 +163,8 @@ def hoard(people, picture, shelf):
     places.from_text("An empty shed", robin)
     book = Item(
         collection=shelf, added_by=robin, title="The Hobbit", maker="J. R. R. Tolkien", year=1937,
-        identifier="9780261102217", series="Middle-earth", series_number="1", condition="fine", copies=2,
+        identifier="9780261102217", amazon="amazon.co.uk/dp/0261102214", series="Middle-earth", series_number="1",
+        condition="fine", copies=2,
         signed_by="The author", acquired_on=date(2024, 5, 1), store="Blackwell's", price=Decimal("12.50"),
         value=Decimal(4321), valued_on=date(2025, 6, 7), notes="First line\nSecond", place=study,
         same_as="thehobbit|jrrtolkien", source="openlibrary", source_id="OL1M",
@@ -168,6 +178,7 @@ def hoard(people, picture, shelf):
     second = covers.add(book, covers.read(picture((1, 2, 200), (300, 500))), by=robin, caption="Signature")
     covers.show(book, first)
     book.save()
+    spines.keep(book, covers.read(picture((9, 9, 9), (60, 600))), own=True)
     with details.changing(book, by=robin):
         book.year = 1938
         covers.choose(book, second)
@@ -189,6 +200,9 @@ def hoard(people, picture, shelf):
     for _ in range(2):
         details.save(Item(collection=shelf, added_by=robin, title="Dune", series="Dune"), before={}, by=robin)
     shelf.items.create(title="Sam's own", owner=sam, added_by=sam, price=3)
+    drawn = shelf.items.create(title="A spine from its source", added_by=robin)
+    spines.keep(drawn, covers.read(picture((9, 9, 9), (60, 600))), own=False)
+    spines.stay_drawn(shelf.items.create(title="Drawn by choice", added_by=robin))
     sold = shelf.items.create(title="Sold one", added_by=robin)
     removing.let_go(sold, "sold", on=date(2025, 1, 2), to="Eve", got=Decimal("7.25"))
     binned = shelf.items.create(title="A mistake", added_by=robin)
@@ -220,7 +234,8 @@ def hoard(people, picture, shelf):
     favorites = favorites_of(robin)
     put(favorites, [book.pk, pen.pk])
     best = ThingList.objects.create(owner=robin, name="Best", note="Of all", wall="petrol")
-    best.memberships.create(user=sam)
+    best.memberships.create(user=sam, adds=True)
+    best.memberships.create(group=club)
     put(best, [book.pk])
     ThingList.objects.create(owner=robin, name="Still empty")
 
@@ -230,7 +245,8 @@ def hoard(people, picture, shelf):
         list=wishes, type=shelf.type, title="Dune", maker="Frank Herbert", year=1965, identifier="9780441013593",
         note="The old cover", count=2, most_wanted=True, found={
             "title": "Dune", "source": "openlibrary", "source_id": "OL2M", "maker": "Frank Herbert", "year": 1965,
-            "identifier": "", "data": {"pages": 400}, "series": "", "series_number": "", "cover_url": "",
+            "identifier": "", "amazon": "0441013597", "data": {"pages": 400},
+            "series": "", "series_number": "", "cover_url": "",
             "cover_full": "", "source_url": "https://openlibrary.org/books/OL2M", "exact": False, "platforms": {},
             "show": False, "whole": False,
         },
@@ -399,11 +415,40 @@ def test_just_the_json_file(hoard, robin, web):
     assert "no pictures" in robin.get(answer.url).text
     outcome, _page = bring_back(robin, content)
     book = Item.objects.get(title="The Hobbit")
-    assert outcome["without_pictures"] == 2 and outcome["without_files"] == 2 and not book.cover
+    assert outcome["without_pictures"] == 3 and outcome["without_files"] == 2 and not book.cover
     # Its source is asked for the cover soon.
     assert Unfilled.objects.get().item == book
     assert {found.name for found in ThingList.objects.all()} == {"Best", "Favorites"}  # those with something from it
     assert not WishList.objects.exists() and not Place.objects.filter(name="An empty shed").exists()
+
+
+def test_a_label_opens_its_place_again(robin, people):
+    shed = places.from_text("Shed", people["robin"])
+    attic = places.from_text("Attic", people["robin"])
+    content = download(robin)
+    wipe()
+    # Someone else's place has the code of the shed by now, and there is a new attic.
+    Place.objects.create(name="Taken", user=people["sam"], code=shed.code)
+    here = places.from_text("Attic", people["robin"])
+    bring_back(robin, content)
+    assert Place.objects.get(name="Shed").code != shed.code
+    assert Place.objects.get(name="Attic").code == here.code != attic.code
+    Place.objects.all().delete()
+    bring_back(robin, content)
+    assert {Place.objects.get(name=one.name).code for one in (shed, attic)} == {shed.code, attic.code}
+
+
+def test_no_email_again_about_a_loan_that_came_back(book, robin, people):
+    today = timezone.localdate()
+    for days in (-3, 1, 9):
+        due = today + timedelta(days=days)
+        Loan.objects.create(item=book, name=f"In {days}", lent_on=today - timedelta(days=20), due_on=due)
+    content = download(robin)
+    wipe()
+    bring_back(robin, content)
+    late, soon, later = Loan.objects.order_by("due_on")
+    assert late.late_for == late.due_on and soon.soon_for == soon.due_on
+    assert not (soon.late_for or later.soon_for or later.late_for)
 
 
 def test_an_export_from_before_all_this(book, shelf, robin, people):

@@ -25,7 +25,8 @@ from .spreadsheet import targets
 
 MOST_FILES = 100  # what Django takes in one form
 MOST_BYTES = 200 * 1024 * 1024
-SHOWN = 100
+SHOWN = 100  # when there are too many to tick one by one
+MOST_TICKED = 3000  # each is a field of the form: see DATA_UPLOAD_MAX_NUMBER_FIELDS
 NO_LIST = gettext_lazy("No list")
 # What a column can be besides a detail of the thing itself.
 OTHER_COLUMNS = {
@@ -93,16 +94,23 @@ def _read(upload: Upload, shelf) -> Found:
     return found
 
 
+def _theirs(record: Record, kind: str) -> bool:
+    """Whether someone has this for sure, going by the file. What they read may well be borrowed."""
+    return record.kind in ("", kind) and bool(record.owned or record.owned is None and record.status is None)
+
+
 def _lists(found: Found, kind: str) -> list[dict]:
-    """The lists in the files. One is ticked unless everything on it is only wanted, gone, or of another kind."""
+    """The lists in the files. One is ticked when the file says that they have something on it."""
     lists = {}
     for _name, record in found.records:
-        row = lists.setdefault(record.group, {"key": record.group, "total": 0, "ticked": False, "fits": False})
+        row = lists.setdefault(
+            record.group, {"key": record.group, "total": 0, "ticked": False, "fits": False, "wanted": True}
+        )
         row["name"] = record.group or NO_LIST
         row["total"] += 1
-        fits = record.kind in ("", kind)
-        row["fits"] |= fits
-        row["ticked"] |= fits and record.owned is not False and (record.status != Status.WANTED or bool(record.owned))
+        row["fits"] |= record.kind in ("", kind)
+        row["ticked"] |= _theirs(record, kind)
+        row["wanted"] &= not record.owned and record.status in (None, Status.WANTED)
     return sorted(lists.values(), key=lambda row: -row["total"])
 
 
@@ -162,21 +170,36 @@ def check(request, pk, upload):
         raise Http404 from exc
     if "save" in request.POST and found.records:
         return _save(request, shelf, waiting, found)
-    lists, already = _lists(found, _kind_of(shelf)), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
+    kind = _kind_of(shelf)
+    lists, already = _lists(found, kind), Known(shelf, whose=whose_in(shelf, _adding_for(request, shelf)))
     owners = _owners(shelf, request.user)
     past = Known(shelf, whose=already.whose, among=LET_GO)
+    ticking = 1 < len(found.records) <= MOST_TICKED
+    started = {row["key"] for row in lists if row["ticked"]}
+    asked = set(request.POST.getlist("one"))
     rows = []
-    for source, record in found.records:
+    for number, (source, record) in enumerate(found.records):
         here = None if record.gone else already.take(source, record)
-        rows.append({"record": record, "here": here, "gone": None if here else past.take(source, record)})
+        gone = None if here else past.take(source, record)
+        if "tick" in request.POST:  # without JavaScript, ticking a whole list loads the page again
+            ticked = str(number) in asked or record.group == request.POST["tick"]
+        else:
+            ticked = not gone and bool(here or _theirs(record, kind) or record.gone and record.group in started)
+        form = record.data.get("file") or record.data.get("format")
+        rows.append({
+            "record": record, "here": here, "gone": gone, "number": number, "ticked": ticked,
+            "form": form if isinstance(form, str) else "",
+        })  # fmt: skip
     context = {
-        "shelf": shelf, "found": found, "lists": lists if _to_choose(lists) else [], "rows": rows[:SHOWN],
-        "more": max(0, len(rows) - SHOWN), "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
+        "shelf": shelf, "found": found, "lists": lists if _to_choose(lists) else [],
+        "rows": rows if ticking else rows[:SHOWN], "more": 0 if ticking else max(0, len(rows) - SHOWN),
+        "ticking": ticking, "unsaid": any(record.owned is None and record.status for _, record in found.records),
+        "total": len(rows), "here": sum(bool(row["here"]) for row in rows),
         "gone": sum(bool(row["gone"]) for row in rows),
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": _adding_for(request, shelf),
         "looks_up": shelf.type.lookup in lookup.ASKS,
-        "wishable": [row for row in lists if row["fits"] and not row["ticked"]],
+        "wishable": [row for row in lists if row["fits"] and row["wanted"] and not row["ticked"]],
         "wish_lists": WishList.objects.filter(owner=request.user),
         "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name)})[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
@@ -194,8 +217,14 @@ def _save(request, shelf, waiting: Upload, found: Found):
     rows = _lists(found, _kind_of(shelf))
     lists = {row["key"] for row in rows}
     wishes = set(request.POST.getlist("wish")) & lists
-    wanted = (set(request.POST.getlist("list")) if _to_choose(rows) else lists) - wishes
-    records = [(source, record) for source, record in found.records if record.group in wanted]
+    if "ticking" in request.POST:
+        ticked = set(request.POST.getlist("one"))
+        records = [one for number, one in enumerate(found.records) if str(number) in ticked]
+        left = [one for number, one in enumerate(found.records) if str(number) not in ticked]
+    else:
+        wanted = (set(request.POST.getlist("list")) if _to_choose(rows) else lists) - wishes
+        records = [(source, record) for source, record in found.records if record.group in wanted]
+        left = found.records
     if "marked" in request.POST:
         records = [(source, record) for source, record in records if record.owned]
     if wishes:
@@ -203,7 +232,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
             request.user,
             request.POST.get("wish_list", "").strip() or _("%(name)s I want") % {"name": said(shelf.type.name)},
         )
-        wished = wishing.put(on, shelf.type, [record for _, record in found.records if record.group in wishes])
+        wished = wishing.put(on, shelf.type, [record for _, record in left if record.group in wishes])
         messages.success(
             request,
             ngettext("%(wished)s wish added to %(on)s.", "%(wished)s wishes added to %(on)s.", wished)
@@ -214,7 +243,7 @@ def _save(request, shelf, waiting: Upload, found: Found):
         waiting.discard()
         return redirect("wish_list", on.pk)
     if not records:
-        messages.error(request, _("Tick at least one list with something on it."))
+        messages.error(request, _("Tick something first."))
         return redirect("import_check", shelf.pk, waiting.pk)
     if "whose" in request.POST:
         offered = {str(person.pk) if person else "": person for person in _owners(shelf, request.user)}

@@ -13,15 +13,27 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, removing
+from hoardstuff.inventory import boxes, copies, details, places, removing, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
-from hoardstuff.plugins import comic_title, series_name
+from hoardstuff.plugins import Status, comic_title, series_name
+from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 PASSWORD = "look-around"
 
+# how far, and the rating | titles
+SAID = """
+read, 5|Dune, Kindred, Piranesi, Small Gods, The Princess Bride, Spirited Away, Alien, Wingspan
+read, 4|Neuromancer, Hyperion, The Fifth Season, Guards! Guards!, Jaws, Heat, Azul, Codenames, Arrival
+read, 3|Snow Crash, Ghostbusters II, Carcassonne, Catan
+read, 2|Moonrise Kingdom
+read, |The Martian, Jurassic Park, Ticket to Ride, Fargo
+reading, |The Dispossessed
+wanted, |Solaris, House of Leaves, Seven Samurai, Spirit Island, Station Eleven
+stopped, |Leviathan Wakes
+"""
 # title | author | year | pages | format | series
 BOOKS = """
 Dune|Frank Herbert|1965|412|Paperback|Dune
@@ -252,6 +264,15 @@ music|Ágætis byrjun|Sigur Rós|1999|1|On LP, please|yes|
 |Cast iron pan|||1|26 cm||Kitchen Corner, 45
 books|Vegetable Kingdom|Bryant Terry|2020|1|||
 """
+# title | colour of its box or cover | of the words | of a band | how long and how wide its side is, in millimetres
+SPINES = """
+Catan|#b3261e|#ffd34d|#7c1712|295|75
+Wingspan|#dfe9ec|#1d4b5a|#7fb2bd|296|74
+Dune|#e08a2b|#2b1405|#c25a12|178|27
+Piranesi|#1f2a44|#e8c37a|#b5482f|222|28
+The Hobbit|#24513a|#f3e3b0|#c9a13d|198|26
+Homogenic|#c7ccd1|#7a1320|#a4adb5|118|6.5
+"""
 # What some of them are worth now, by someone's own estimate.
 WORTH = {
     "NASA Apollo Saturn V": 210, "Typewriter": 260, "Lion Knights' Castle": 380, "Tree House": 290, "Gloomhaven": 95,
@@ -263,6 +284,18 @@ def rows(block: str) -> list[list[str]]:
     return [line.split("|") for line in block.strip().splitlines()]
 
 
+def _side(title, color, ink, band, long, wide):
+    """Stands in for a photo of a spine, lying on its side."""
+    size = round(5 * long), round(5 * wide)
+    side = Image.new("RGB", size, color)
+    pen = ImageDraw.Draw(side)
+    for x in (0.04, 0.9):
+        pen.rectangle((size[0] * x, 0, size[0] * (x + 0.06), size[1]), band)
+    font = ImageFont.load_default(min(size[1] * 0.62, 1.2 * size[0] / len(title)))
+    pen.text((size[0] * 0.47, size[1] / 2), title, ink, font, anchor="mm")
+    return spines.cut(side)
+
+
 class Command(BaseCommand):
     help = "Fill an empty server with sample people and collections."
 
@@ -270,8 +303,8 @@ class Command(BaseCommand):
     def handle(self, **options):
         if User.objects.exists():
             raise CommandError("This server already has accounts. The demo is only for an empty one.")
-        alex = User(username="alex", name="Alex", is_staff=True)
-        robin = User(username="robin", name="Robin")
+        alex = User(username="alex", name="Alex", email="alex@example.org", is_staff=True)
+        robin = User(username="robin", name="Robin", email="robin@example.org")
         for person in (alex, robin):
             person.set_password(PASSWORD)
             person.save()
@@ -388,6 +421,11 @@ class Command(BaseCommand):
         for title, brand, nib, ink in rows(PENS):
             self._add(pens, alex, title, brand, "", "Study > Drawer", nib=nib, ink=ink)
 
+        for title, color, ink, band, long, wide in rows(SPINES):
+            for item in Item.objects.filter(title=title):
+                if not item.look.digital:
+                    spines.keep(item, _side(title, color, ink, band, float(long), float(wide)), own=True)
+
         for what, name, shared, text in PAPERS:
             self._paper(alex, "Ticket to Ride", what, name, text=text, shared=shared)
         for title, how, days, to, got in (
@@ -399,6 +437,12 @@ class Command(BaseCommand):
             removing.let_go(old, how, on=date.today() - timedelta(days=days), to=to, got=got)
         removing.put_in_bin(self._add(films, alex, "Untitled disc", "", "", "Attic", format="DVD"), by=alex)
 
+        for said, titles in rows(SAID):
+            step, rating = said.split(", ")
+            things = Item.objects.filter(title__in=titles.split(", ")).exclude(collection__owner=robin, title="Dune")
+            for item in things:
+                Personal.objects.create(user=alex, item=item, status=step, rating=int(rating) if rating else None)
+
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
             alex, "Rainy Sunday",
@@ -409,7 +453,12 @@ class Command(BaseCommand):
         sunday.save()
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
-        reading.memberships.create(group=family)
+        reading.memberships.create(group=family, adds=True)
+        put(
+            reading,
+            Item.objects.filter(title__in=["Piranesi", "Kindred"], collection=books).values_list("pk", flat=True),
+            by=alex,
+        )
 
         christmas = self._wishes(alex, "Christmas", CHRISTMAS)
         christmas.note, christmas.wall = "Second-hand is fine for everything but the socks.", "moss"
@@ -419,6 +468,9 @@ class Command(BaseCommand):
         birthday.memberships.create(user=alex)
         Gift.objects.create(wish=birthday.wishes.get(title="Cast iron pan"), person=alex)
         Gift.objects.create(wish=christmas.wishes.get(title="Wool socks"), name="Aunt Jo")
+        self._going(alex, "Hades")
+        self._going(alex, "Project Hail Mary", seconds_heard=5 * 3600 + 20 * 60)
+        self._going(alex, "Cryptonomicon", pages_read=214)
         self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
         self._lend("Neuromancer", alex, robin, 12)
         self._lend("Jaws", alex, "Jo from work", 9, due=12)
@@ -461,11 +513,16 @@ class Command(BaseCommand):
             wish = Wish.objects.create(
                 list=made, type=CollectionType.objects.get(slug=slug) if slug else None, title=title, maker=maker,
                 year=int(year) if year else None, count=int(count), note=note, most_wanted=bool(most),
+                identifier="9781250186430" if title == "A Memory Called Empire" else "",
             )  # fmt: skip
             if shop:
                 name, price = shop.split(", ")
                 WishLink.objects.create(wish=wish, url="https://shop.example.org/", shop=name, price=price)
         return made
+
+    def _going(self, person, title, **how_far):
+        item = Item.objects.filter(title=title).order_by("pk").first()
+        Personal.objects.create(user=person, item=item, status=Status.READING, **how_far)
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()
@@ -481,7 +538,6 @@ class Command(BaseCommand):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
         item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
-        item.series_number = data.pop("number", "")
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
         item.data = {key: value for key, value in data.items() if value != ""}
@@ -506,4 +562,6 @@ class Command(BaseCommand):
         if title in WORTH:
             item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
+        # Not all on one day, so that a few of them are new.
+        Item.objects.filter(pk=item.pk).update(added_at=timezone.now() - timedelta(days=item.seed % 400))
         return item
