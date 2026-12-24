@@ -1,0 +1,1 @@
+<nav class="scopes" aria-label="{% translate "Which type of collection" %}"><a href="{{ request.path }}"{% if not kind %} aria-current="true"{% endif %}>{% translate "Every type" %}</a>{% for key, name in kinds %}<a href="?type={{ key }}"{% if key == kind %} aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>

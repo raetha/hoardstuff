@@ -57,7 +57,7 @@ HoardStuff looks at the seasons in each of your sets, so [say which ones it has]
 
 ## Metron
 
-Metron asks for a token, which you make on [your page there](https://metron.cloud/accounts/tokens/). It is separate from the token for [looking things up](lookups.md#comics), but may be the same one.
+Metron asks for a token, which you [make on your page there](keys.md#metron). HoardStuff keeps it apart from the one for looking things up, but you can use the same one for both.
 
 - It keeps whole stars, so four and a half here is four there. Yours stays as it is.
 - It has no room for how far you are in a comic, or for a read without a day. Those stay here.
@@ -66,7 +66,7 @@ Metron asks for a token, which you make on [your page there](https://metron.clou
 
 ## Discogs
 
-How you link it depends on your server. If whoever runs it entered [a Discogs key](lookups.md#music), choose **Link Discogs**, say yes there, and bring back the code it shows you. Otherwise make a personal access token on [Discogs' page for developers](https://www.discogs.com/settings/developers) with **Generate new token**, and paste it.
+How you link it depends on your server. If whoever runs it entered [a Discogs key](keys.md#discogs), choose **Link Discogs**, say yes there, and bring back the code it shows you. Otherwise make a personal access token at Discogs, and paste it: [the steps](keys.md#discogs).
 
 - **Folders:** you link your account once. Then each of your collections can sync with one folder, or with every folder. What is new in a folder is added to its own collection, and the rest to the collection that syncs with every folder. What you add here goes in the collection's folder there, or in Uncategorized.
 - Moving a record to another folder or collection isn't followed on the other side.

@@ -14,11 +14,15 @@ from hoardstuff.plugins import (
     year,
 )
 
+# By the MetaBrainz Foundation, https://github.com/metabrainz/metabrainz-logos, CC BY-SA 4.0. Only made to fit.
+ICON = (("M11.6.8 2 6.4v11.2l9.6 5.6z", "#ba478f"), ("M12.4.8 22 6.4v11.2l-9.6 5.6z", "#eb743b"))
+
 
 class MusicBrainz(Plugin):
     key, name, kinds = "musicbrainz", "MusicBrainz", ("music",)
     about = _("Albums by barcode, title and artist, with their tracks.")
     rank = 10
+    icon = ICON
     ADDRESS = "https://musicbrainz.org/ws/2/release"
 
     @classmethod

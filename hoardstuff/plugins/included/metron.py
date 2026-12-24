@@ -39,7 +39,7 @@ from hoardstuff.plugins import (
 )  # fmt: skip
 
 API = "https://metron.cloud/api"
-TOKENS = "https://metron.cloud/accounts/tokens/"
+TOKENS = "https://raetha.github.io/hoardstuff/guide/keys.html#metron"
 MOST_CLOSER = 3  # with one barcode, that are looked at closer
 WRITERS = {"writer", "script", "story", "plot"}
 ARTISTS = {"artist", "penciller", "illustrator", "breakdowns"}

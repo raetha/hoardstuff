@@ -60,6 +60,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Cards:** search Magic, Pokémon and Yu-Gi-Oh! at once, by name, set or number, and pick the printing you have. Keep the finish and the grade, and see a set in order. Other games, sports cards, coins and stamps have their own fields to fill in.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **Your own lookup keys:** keys for TMDB, BoardGameGeek, IGDB, Metron and Google Books can belong to one person, a family or the whole server.
+- **Data sources by type:** see which places your details and prices come from, with their icons, for every type or just one, and also those that need no key. Each key has a step-by-step guide for people who have never made one.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Whose it is:** each thing in a shared collection has an owner, or is everyone's. People change what is theirs, managers change everything, and you can show only one person's things.
