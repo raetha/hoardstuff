@@ -9,6 +9,9 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 ### Added
 
 - **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers, and a table with the details that matter for each type, are one click away.
+- **A view that suits what you collect:** cards open as a binder, coins as a tray and stamps as an album, quick with thousands of them. Films, music and games open as covers, books as spines. Choose another for any collection, or for a type you make.
+- **Magic here, Pokémon there:** a collection with cards of several games opens with a choice between them. Sports cards go by sport, coins and stamps by country, and you can divide any collection by a detail you choose.
+- **See what a game is played on:** each video game shows its console, computer or shop, such as Steam, on its spine, under its cover and on its page.
 - **Real spines:** take a photo of a spine, or of the side of a box, cut it out on the page, and it stands on the shelf as it does at home, beside the drawn ones. For music, spines come by themselves where the Cover Art Archive has them.
 - **A home page you arrange:** put your shelves in your own order and leave out the ones you rarely open. It also shows what you are reading, watching or playing, what was added lately and what is on loan, unless you'd rather not see those. Each person has their own.
 - **Themes:** pick HoardStuff, Library, Harbour or High contrast under your account. Each has a light and a dark version, and changes with your device unless you choose one.

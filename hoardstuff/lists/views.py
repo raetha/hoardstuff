@@ -173,6 +173,7 @@ def _thing_page(request, showing: Showing, thing: Item):
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(showing.list.wall),
         "source_name": lookup.source_name(thing.source), "credit": lookup.credit(thing.source), "facts": thing.details,
+        "glance": columns.glance(thing),
     }  # fmt: skip
     if showing.viewer:
         showing.tell_adders(thing)

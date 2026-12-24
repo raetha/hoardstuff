@@ -352,6 +352,84 @@ td a { font-weight: 650; }
 .spine.digital { background: transparent; color: var(--on-wall); border: 2px dashed currentColor; border-bottom: 0; box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .spine { transition: none; } }
 
+/* What a game is played on: at the top of its spine, and beside its name. */
+.played-on { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 5px; border-radius: 4px; background: var(--m); color: var(--mt); font: 700 15px/1.25 var(--tall); letter-spacing: 0.02em; }
+.machine { flex: none; width: 19px; height: 19px; }
+.spine .played-on { align-self: stretch; flex: none; justify-content: flex-start; margin-top: -18px; padding: 5px 0; gap: 4px; max-width: none; border-radius: 0; font-size: 14px; line-height: 1; overflow: visible; }
+.spine .played-on .machine { width: 18px; height: 18px; }
+.spine.marked.digital { padding-top: 0; }
+.spine.marked.digital .played-on { margin-top: 0; }
+.spine.marked .t { flex: 1; }
+.grid small.on-machine { margin-top: 4px; color: inherit; }
+
+/* A thing that shows its front: on a shelf because it has no spine, and in a binder, a tray or an album. */
+.front { position: relative; flex: none; display: block; width: var(--fw); height: var(--fh); color: inherit; text-decoration: none; transition: transform 0.14s; }
+.front .cover { height: 100%; border-radius: 2px 2px 0 0; box-shadow: inset 0 0 0 1px #0002; }
+.front .cover img { width: 100%; height: 100%; object-fit: cover; }
+.front .cover.drawn { aspect-ratio: auto; }
+.front .cover .txt { font-size: 15px; -webkit-line-clamp: 5; }
+.front:is(a):hover, .front:is(a):focus-visible { transform: translateY(-6px); }
+.front.card .cover, .front.stamp .cover { border-radius: 5px; }
+.front.object .cover:not(.drawn) img { object-fit: contain; }
+.front.stamp .cover .txt, .front.note .cover .txt { font-size: 14px; -webkit-line-clamp: 3; }
+.front.stamp .cover .txt em { display: none; }
+.cover.drawn.coin, .front.coin .cover { border-radius: 50%; }
+.cover.drawn.note { aspect-ratio: 9 / 4; }
+.cover.drawn.stamp { aspect-ratio: 5 / 6; outline: 3px dotted var(--bg); outline-offset: -2px; border-radius: 0; }
+.cover.drawn.coin .txt { inset: 0 13%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.front.coin .cover .txt { font-size: 14px; }
+.front.coin .cover .txt em, .thumb .cover.coin .txt { display: none; }
+.front.gap { border: 1px dotted currentColor; color: var(--on-wall); border-radius: 5px; font: 500 15px/1.05 var(--tall); }
+.front.gap.coin { border-radius: 50%; }
+.front.gap .t { position: absolute; inset: 8px; overflow: hidden; overflow-wrap: anywhere; }
+.bay .books .front { margin: calc(204px - var(--fh)) 5px 0 0; }
+.shelf .front { margin: calc(var(--row) - var(--plank) - var(--fh)) 5px var(--plank) 0; }
+@media (prefers-reduced-motion: reduce) { .front { transition: none; } }
+
+.album {
+  --pocket: 118px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pocket), 1fr)); gap: 10px; align-content: start;
+  margin: 0 var(--gutter) 26px; padding: 14px; border-radius: 8px; background: var(--board); color: var(--on-board);
+}
+.album > div { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.album .front { width: 100%; height: auto; aspect-ratio: 1; }
+.album.card .front { aspect-ratio: 5 / 7; }
+.album.coin { --pocket: 104px; }
+.album.stamp { --pocket: 104px; }
+.album.stamp > div { border-radius: 0; background: none; border-bottom: 2px solid color-mix(in srgb, currentColor 40%, transparent); }
+/* Stamps come in all sizes: each stands on its strip, no taller than the box. */
+.album.stamp .front { aspect-ratio: 6 / 5; container-type: size; display: flex; align-items: flex-end; justify-content: center; }
+.album.stamp .cover { width: fit-content; max-width: 100%; height: auto; container-type: normal; }
+.album.stamp .cover.drawn { width: 80cqh; container-type: inline-size; }
+.album.stamp .cover img { width: auto; height: auto; max-width: 100%; max-height: 97cqh; }
+.album:not(.card, .coin, .stamp) .cover:not(.drawn) { background: none; box-shadow: none; }
+.album:not(.card, .coin, .stamp) .cover img { object-fit: contain; }
+.album .front.note .cover { height: auto; margin-top: 28%; }
+.album small { width: 100%; margin-top: 6px; font-size: 14px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.album .front:focus-visible { outline-color: currentColor; }
+.times { position: absolute; top: 9px; right: 9px; padding: 3px 7px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font: 800 15px/1 var(--tall); pointer-events: none; }
+
+.only { padding: 0 var(--gutter) 20px; }
+.only p { margin: 0; }
+
+/* What a large collection is divided into. */
+.sections { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 30px 34px; list-style: none; margin: 0 0 34px; padding: 0; }
+.sections a { display: block; text-decoration: none; }
+.sections strong { display: block; margin-top: 12px; font: 800 25px/1.05 var(--tall); overflow-wrap: anywhere; }
+.sections a:hover strong { text-decoration: underline; }
+.sections small { color: var(--soft); font-size: 15px; }
+.fan { width: 100%; display: flex; align-items: flex-end; height: 146px; overflow: hidden; border-bottom: 6px solid var(--line); }
+.fan.coin { height: 92px; }
+.fan.stamp { height: 104px; }
+.fan .front { flex: 0 1 var(--fw); min-width: 0; overflow: visible; }
+.fan .front .cover { width: var(--fw); box-shadow: -2px 0 5px #0005; }
+.fan .front:last-child { flex-shrink: 0; }
+
+.glance { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0 0 20px; padding: 0; }
+.glance li { padding: 4px 11px; border-radius: 5px; background: var(--panel); overflow-wrap: anywhere; }
+.glance li:has(.played-on) { padding: 0; }
+.glance .played-on { padding: 5px 11px 5px 8px; font-size: 18px; }
+.glance .machine { width: 22px; height: 22px; }
+
 .top { padding: 34px var(--gutter) 26px; display: flex; flex-wrap: wrap; gap: 18px 32px; justify-content: space-between; align-items: end; }
 .top p { margin: 8px 0 0; }
 .tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 0 var(--gutter) 22px; }
@@ -785,6 +863,12 @@ legend h2 { font: inherit; }
 [data-theme="contrast"] .spine.real img, [data-theme="contrast"] .spine.real::after { display: none; }
 [data-theme="contrast"] .spine.spine.spine.digital { border-style: dashed; }
 [data-theme="contrast"] .cover.drawn { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
+[data-theme="contrast"] .album { background: var(--bg); color: var(--ink); border: 2px solid var(--ink); }
+[data-theme="contrast"] .played-on.played-on { background: var(--bg); color: var(--ink); border: 1px solid var(--ink); }
+[data-theme="contrast"] .spine .played-on { margin-top: 0; border: 0; }
+[data-theme="contrast"] :is(.glance li, .times) { border: 1px solid var(--ink); }
+[data-theme="contrast"] .glance li:has(.played-on) { border: 0; }
+[data-theme="contrast"] .sections strong { text-decoration: underline; text-underline-offset: 3px; }
 [data-theme="contrast"] .cover.drawn::before { background: linear-gradient(var(--c) 0 0) 0 100% / 100% 12% no-repeat; }
 [data-theme="contrast"] :is(.grid strong, .bay h2 a, .part > h2 a, .facet a span, .bars .name, .on a, .bar nav > a, .scopes a, .logo) { text-decoration: underline; text-underline-offset: 3px; }
 [data-theme="contrast"] :is(.notes li, .owned, .added, .face, .pick a[aria-current], .scopes a[aria-current], .facet a[aria-current]) { border: 2px solid var(--ink); }
@@ -797,7 +881,7 @@ legend h2 { font: inherit; }
 }
 /* Windows' contrast themes replace every background. These say something with theirs. */
 @media (forced-colors: active) {
-  .spine, .cover, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
+  .spine, .cover, .played-on, .album, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
   .btn, .pick, .callout, .face, .owned, .most, .added, .notes li { border: 2px solid; }
   :is(.pick, .scopes, .facet, .bar nav, .menu > div) a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .chips input:checked + i { outline-color: Highlight; }
@@ -839,6 +923,8 @@ legend h2 { font: inherit; }
   .bar .menu { position: absolute; top: 10px; right: var(--gutter); }
   .menu summary { gap: 5px; padding: 0 3px 0 4px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 24px 16px; }
+  .album { --pocket: 88px; gap: 6px; padding: 8px; margin-inline: 10px; }
+  .album.coin, .album.stamp { --pocket: 82px; }
   .found li { grid-template-columns: 62px minmax(0, 1fr); }
   .found .row { grid-column: 1 / -1; }
   .wants > li { grid-template-columns: 76px minmax(0, 1fr); gap: 8px 16px; }

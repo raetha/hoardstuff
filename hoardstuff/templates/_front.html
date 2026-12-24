@@ -1,0 +1,1 @@
+<a class="front {{ item.look.shape }}" style="{{ item.look.front }}" href="{{ item.href }}" title="{{ item.called }}{% if item.maker %}, {{ item.maker }}{% endif %}{% if item.lent %}. {{ item.lent.says }}{% endif %}" aria-label="{{ item.called }}">{% include "_cover.html" with small=1 %}</a>

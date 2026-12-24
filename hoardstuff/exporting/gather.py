@@ -164,7 +164,7 @@ class Export:
         """Enough to make it again, together with the collection's fields. A wish names one without its fields."""
         return _filled(
             key=kind.slug, name=kind.name, noun=kind.noun, maker=kind.maker_label, lookup=kind.lookup,
-            shape=kind.shape,
+            shape=kind.shape, view=kind.view, sections=kind.sections,
         ) | {"built_in": kind.builtin, "signable": kind.signable}  # fmt: skip
 
     def _series(self, shelf, items) -> list[dict]:
@@ -211,6 +211,7 @@ class Export:
             "owner": str(shelf.owner),
             "belongs_to_everyone": shelf.joint,
             "wall": shelf.wall,
+            **_filled(view=shelf.view, sections=shelf.sections),
             "made_at": _plain(shelf.created_at),
             **(_shared(shelf) if mine else {}),
             **_filled(left_out=left_out, series=self._series(shelf, items)),

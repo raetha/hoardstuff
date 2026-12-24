@@ -19,8 +19,14 @@
   // A collection: build_site.py wrote down what each choice shows, in its order.
   const data = $("#demo-filters") && JSON.parse($("#demo-filters").textContent);
   const form = data && $('form[data-autosubmit][role="search"]');
-  if (form) {
-    const list = $(".floor .shelf, .grid, tbody");
+  // Where a collection starts with its sections, a choice leads on to all of its things.
+  if (form && $(".sections")) {
+    form.addEventListener("submit", () => {
+      const chosen = new URLSearchParams([...new FormData(form)].filter(([, value]) => value));
+      location.href = `part-_all/?${chosen}`;
+    });
+  } else if (form) {
+    const list = $(".floor .shelf, .album, .grid, tbody");
     const things = new Map([...list.children].map((element) => {
       const link = element.matches("a") ? element : element.querySelector("a");
       return [Number(link.getAttribute("href").match(/(\d+)\/$/)[1]), element];

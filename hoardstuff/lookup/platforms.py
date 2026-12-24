@@ -49,6 +49,8 @@ _KNOWN = (
     ("Amiga", r"(commodore )?amiga"),
     ("ZX Spectrum", r"zx spectrum"),
 )  # fmt: skip
+# Where digital copies are bought and kept.
+SHOPS = ["Steam", "GOG", "Epic Games", "itch.io", "PlayStation Store", "Nintendo eShop", "Xbox"]
 NAMES = [*(name for name, _ in _KNOWN), "Other"]
 _WHOLE = [(name, re.compile(pattern, re.IGNORECASE)) for name, pattern in _KNOWN]
 # On a box these are only ever words of a title, or too short to be sure of.

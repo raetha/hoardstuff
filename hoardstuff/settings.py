@@ -91,6 +91,7 @@ TEMPLATES = [
                 "django.templatetags.static",
                 "django.templatetags.i18n",
                 "hoardstuff.clock",
+                "hoardstuff.inventory.machines",
                 "hoardstuff.inventory.wording",
                 "hoardstuff.plugins.marks",
             ],

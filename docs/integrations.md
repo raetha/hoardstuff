@@ -232,6 +232,21 @@ Icons are black on a white tile in every theme, or in their own colours, since s
 | **Numista** | No | | [Its licence](https://en.numista.com/api/license.php) only allows its name and branding if they don't mislead. No free drawing found |
 | Open Library, Metron, Grand Comics Database, Rebrickable, Brickset, TCGdex, YGOPRODeck, UPCitemdb, PriceCharting, BrickEconomy | No | | No free drawing found, and no rules for the logo |
 
+## Consoles and computers
+
+A video game shows what it is played on. The logos of the makers aren't used for that. Checked on 2026-12-24:
+
+| Maker | What it says |
+| --- | --- |
+| **Apple** | [No logo without a licence](https://www.apple.com/legal/intellectual-property/guidelinesfor3rdparties.html). Names such as Mac may be used to say what something works with |
+| **Microsoft** (Xbox, Windows) | [No logos, icons or designs without a licence](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks). Names may be used in text |
+| **Valve** (Steam) | [Only its own artwork](https://partner.steamgames.com/doc/marketing/branding), unchanged and standing by itself, so not on a coloured spine |
+| **Sony** (PlayStation) | [Its notice](https://www.playstation.com/en-bg/legal/copyright-and-trademark-notice/) says they are trademarks, and nothing about use by others |
+| **Nintendo** | No rules found, and no free drawing in Simple Icons |
+| **Linux** | [Tux is free to use](https://kernel.org/doc/Documentation/images/COPYING-logo) with a word of thanks. Not used, so that all marks look alike |
+
+So `inventory/machines.py` has drawings of our own, of kinds of machines: a controller, a handheld, a laptop. They aren't look-alikes of a logo or of one product. The name beside each says which one it is.
+
 ## Order to build in
 
 1. BoardGameGeek, from there to here.

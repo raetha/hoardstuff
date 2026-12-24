@@ -3,15 +3,17 @@
 {% block main %}
 <div class="thing">
   <div class="stage wall" style="{{ wall_style }}">{% include "_whole_cover.html" %}
+    {% if other_side %}<a class="cover" href="{% url 'item_cover' item.pk other_side.name %}"><img src="{% url 'item_cover' item.pk other_side.medium %}" alt="{{ other_side.caption|default:_("The other side") }}"></a>{% endif %}
     {% if pictures and can_edit or pictures|length > 1 %}<ul class="pictures">{% for p in pictures %}<li><a href="{% url 'item_cover' item.pk p.name %}"><img src="{% url 'item_cover' item.pk p.small %}" alt="{{ p.caption|default:_("Picture") }}" loading="lazy"></a>{% if p.caption %}<small>{{ p.caption }}</small>{% endif %}
       {% if can_edit %}<form method="post" action="{% url 'picture_change' item.pk p.pk %}">{% csrf_token %}{% if p.name != item.cover %}<button>{% translate "Make it the cover" %}</button>{% endif %}{% if not p.source_url or p.name == item.cover %}<button name="remove" value="1">{% if p.source_url %}{% translate "Don't show" %}{% else %}{% translate "Remove" %}{% endif %}</button>{% endif %}</form>{% endif %}</li>{% endfor %}</ul>{% endif %}
     {% if can_edit %}<details class="addpic"><summary>{% translate "Add a picture" %}</summary><form method="post" action="{% url 'picture_add' item.pk %}" enctype="multipart/form-data" data-once>{% csrf_token %}<input type="file" name="picture" accept="image/*" required aria-label="{% translate "Picture" %}"><input name="caption" maxlength="120" placeholder="{% translate "What it shows, such as the signature" %}" aria-label="{% translate "What it shows" %}"><button class="btn">{% translate "Add" %}</button></form></details>
-    <p class="to-spine"><a href="{% url 'item_spine' item.pk %}">{% translate "Its spine on the shelf" %}</a></p>{% endif %}</div>
+    {% if not item.look.flat %}<p class="to-spine"><a href="{% url 'item_spine' item.pk %}">{% translate "Its spine on the shelf" %}</a></p>{% endif %}{% endif %}</div>
   <div class="facts">
     <p>{% if item.door %}<a href="{{ item.door.href }}">{{ item.door }}</a>{% else %}<a href="{% if shelf.public %}{% url 'public' shelf.public_token %}{% else %}{% url 'collection' shelf.pk %}{% endif %}">{{ shelf.name }}</a>{% endif %}</p>
     <h1>{{ item.called }}</h1>
     {% if box %}<p>{% blocktranslate trimmed with href=box.href %}In the box set <a href="{{ href }}">{{ box }}</a>{% endblocktranslate %}</p>{% endif %}
     <p class="by">{% if makers %}{% for m in makers %}<a href="{{ m.href }}">{{ m.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ item.maker }}{% endif %}{% if item.maker and item.year %}, {% endif %}{{ item.year|default:"" }}</p>
+    {% if item.look.machine or glance %}<ul class="glance">{% if item.look.machine %}<li>{% include "_machine.html" with machine=item.look.machine %}</li>{% endif %}{% for cell in glance %}<li>{% if cell.column.named %}<span class="soft">{{ cell.column.label }}</span> {% endif %}{{ cell.text }}</li>{% endfor %}</ul>{% endif %}
     {% if waiting %}<div class="waits"{% if not waiting.tries %} data-waits="{% url 'item_waiting' item.pk %}"{% endif %} role="status">{% include "_still_coming.html" %}</div>{% endif %}
     {% if can_edit %}<div class="row"><a class="btn" href="{% url 'item_edit' item.pk %}">{% translate "Edit" %}</a><a class="btn" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a><a class="btn" href="{% url 'item_tags' item.pk %}">{% translate "Tags" %}</a></div>{% endif %}
     {% if not shelf.public %}{% include "_lists.html" %}{% endif %}

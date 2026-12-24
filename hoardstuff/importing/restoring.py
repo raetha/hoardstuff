@@ -104,6 +104,12 @@ def _lookup(kind: Part) -> str:
     return found if usable else CollectionType.Lookup.NONE
 
 
+def _shown(part: Part) -> dict:
+    """How a type or a collection opens, and what it is divided by. A way that its fields don't have does nothing."""
+    view = part.text("view")
+    return {"view": view if view in CollectionType.View.values else "", "sections": part.text("sections", 100)}
+
+
 def _make_type(kind: Part, specs: list[dict], person) -> CollectionType:
     shape = kind.text("shape")
     name = kind.text("name", 60) or "Things"
@@ -111,6 +117,7 @@ def _make_type(kind: Part, specs: list[dict], person) -> CollectionType:
         slug=collecting.free_slug(name), name=name, noun=kind.text("noun", 30) or "thing",
         maker_label=kind.text("maker", 30), lookup=_lookup(kind), signable=kind.true("signable"), fields=specs,
         shape=shape if shape in CollectionType.Shape.values else CollectionType.Shape.BOX, created_by=person,
+        **_shown(kind),
     )  # fmt: skip
 
 
@@ -284,6 +291,7 @@ class Restorer:
         shelf = Collection.objects.create(
             name=part.text("name", 80) or kind.name, type=kind, owner=self.person,
             joint=part.true("belongs_to_everyone"), **({"wall": wall} if wall in looks.WALLS else {}),
+            **_shown(part),
         )  # fmt: skip
         if made := part.moment("made_at"):
             Collection.objects.filter(pk=shelf.pk).update(created_at=made)

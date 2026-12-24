@@ -9,14 +9,14 @@ A type says what a collection holds and which details each thing has. Everything
 | Music | Format, label, catalogue number, country, genre, discs, tracks |
 | Comics | Format (single issue, paperback, hardcover, digital), cover or printing, art, publisher, date, pages, grade and who gave it, story arcs, characters, genre, age rating, language, summary. Digital ones: the file or app |
 | Board games | Kind, players, playing time, age, complexity, publisher, mechanics, summary |
-| Video games | Platform, format, what you have (sealed, complete, box without manual, game only), publisher, region, genre, ways to play, most players, age rating, summary |
+| Video games | Platform, format, shop or launcher for digital ones, what you have (sealed, complete, box without manual, game only), publisher, region, genre, ways to play, most players, age rating, summary |
 | LEGO sets | Set number, what you have (sealed, complete, no box, parts missing), whether it's built, pieces, minifigures, theme, subtheme, age |
 | Collectible card games | Game, set and number, finish (such as foil), rarity, edition, language, kind of card, artist, who graded it and the grade, what it does. For Magic, Pokémon, Yu-Gi-Oh! and any other game |
 | Sports cards | Sport, team, brand, set and number, parallel or insert, rookie card, numbering such as 17/99, who graded it and the grade |
 | Coins & banknotes | Country, kind, face value, mint mark, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
 | Stamps | Country, state (such as mint, never hinged), format, face value, catalogue number, colour, perforation, watermark |
 
-Collections of cards, coins and stamps open as pictures instead of spines, until you pick another view.
+Each type opens in the view that suits it, such as a binder for cards. You can [choose another](collections.md#choose-how-it-opens) for each collection.
 
 Every type is offered when you start a collection. Nothing has to be turned on first. **Types**, in the menu under your initial, lists the ones you have collections of, also those shared with you, and the ones you made.
 
@@ -40,7 +40,9 @@ Choose **Make a new type** for anything else: pens, mugs, records of the other k
 
 - what one of them is called, so the buttons read right
 - who makes them, such as Mint, Artist or Brand
-- how they stand on the shelf
+- their shape. Books, cases, records and boxes have a spine on the shelf. Cards, coins, stamps and **Any other shape** show their front, which suits pens, mugs or figures
+- how a collection of them opens: shelf, covers, album or list
+- what a collection is [divided by](collections.md#cards-of-several-games-coins-of-several-countries), such as the brand. For one of your own fields, save the type first
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 

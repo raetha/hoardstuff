@@ -23,7 +23,7 @@ def test_samples_are_only_for_an_empty_server(people):
         call_command("demo")
 
 
-@pytest.mark.parametrize("view", ["shelf", "covers", "list"])
+@pytest.mark.parametrize("view", ["shelf", "covers", "album", "list"])
 def test_a_page_takes_as_many_queries_for_100_things_as_for_one(client, asks, people, shelf, book, view):
     client.force_login(people["robin"])
 

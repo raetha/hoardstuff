@@ -236,6 +236,35 @@ Charizard|Pokémon|1999|Base Set|4|Rare|Foil|PSA 6
 Snorlax|Pokémon|1999|Jungle|11|Rare|Foil|
 Dark Magician|Yu-Gi-Oh!|2002|Legend of Blue Eyes White Dragon|LOB-005|Ultra Rare||
 """
+# name | country | year | kind | face value | catalogue number | grade
+COINS = """
+Morgan dollar|United States|1881|Coin|1 dollar|KM# 110|Extremely fine
+Walking Liberty half dollar|United States|1942|Coin|50 cents|KM# 142|Very fine
+Buffalo nickel|United States|1936|Coin|5 cents|KM# 134|Fine
+Mercury dime|United States|1944|Coin|10 cents|KM# 140|Very fine
+Wheat cent|United States|1909|Coin|1 cent|KM# 132|Fine
+Sower|France|1960|Coin|1 franc|KM# 925.1|Uncirculated
+Sower|France|1916|Coin|50 centimes|KM# 854|Very fine
+Antoine de Saint-Exupéry|France|1994|Banknote|50 francs|Pick 157|About uncirculated
+Penny|United Kingdom|1967|Coin|1 penny|KM# 897|Extremely fine
+Sixpence|United Kingdom|1953|Coin|6 pence|KM# 889|Very fine
+Crown|United Kingdom|1965|Coin|5 shillings|KM# 910|Uncirculated
+Loon dollar|Canada|1987|Coin|1 dollar|KM# 157|Uncirculated
+Maple leaf cent|Canada|1967|Coin|1 cent|KM# 65|Very fine
+Kangaroo penny|Australia|1951|Coin|1 penny|KM# 43|Fine
+"""
+# name | country | year | face value | catalogue number | state
+STAMPS = """
+Penny Red|United Kingdom|1864|1 penny|SG 43|Used
+Machin definitive|United Kingdom|1967|4 pence|SG 731|Used
+Inland mail|United Kingdom|1953|2½ pence|SG 519|Mint, hinged
+Marianne|France|1945|2 francs|Yvert 713|Used
+Sower|France|1907|10 centimes|Yvert 138|Used
+Sweden, three crowns|Sweden|1951|5 öre|Michel 355|Mint, never hinged
+Moon landing|United States|1969|10 cents|Scott C76|Mint, never hinged
+Liberty Bell|United States|1926|2 cents|Scott 627|Used
+Overland Express|Canada|1951|15 cents|Scott 314|Mint, hinged
+"""
 # name | brand | nib | ink
 PENS = """
 Safari|Lamy|Medium|Blue
@@ -370,6 +399,7 @@ class Command(BaseCommand):
             self._add(
                 played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
                 format=fmt, complete=complete, genre=genre, series=series,
+                shop="Steam" if (platform, fmt) == ("Windows", "Digital") else "",
             )  # fmt: skip
         self._know_series(books, films)
         comics = shelf(robin, "Comics", "comics", "rose")
@@ -407,6 +437,19 @@ class Command(BaseCommand):
                 rarity=rarity, finish=finish, grade=grade,
             )  # fmt: skip
         cards.memberships.create(user=alex, role="viewer")
+        cards.items.filter(title="Llanowar Elves").update(copies=4)
+        tray = shelf(alex, "Grandad's coins", "coins", "petrol")
+        for title, country, year, kind, face_value, number, grade in rows(COINS):
+            self._add(
+                tray, alex, title, country, year, "Study > Drawer", kind=kind, face_value=face_value,
+                catalogue_number=number, grade=grade,
+            )  # fmt: skip
+        stamps = shelf(alex, "Stamp album", "stamps", "brick")
+        for title, country, year, face_value, number, state in rows(STAMPS):
+            self._add(
+                stamps, alex, title, country, year, "Study > Drawer", face_value=face_value,
+                catalogue_number=number, state=state,
+            )  # fmt: skip
 
         pen = CollectionType.objects.create(
             slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="box",

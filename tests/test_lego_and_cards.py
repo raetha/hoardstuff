@@ -309,7 +309,7 @@ def test_from_a_search_to_the_binder(client, people, cards):
     assert "release" not in new.data
     page = client.get(reverse("item", args=[old.pk])).text
     assert "<dt>Set</dt>" in page and "Limited Edition Alpha" in page
-    assert client.get(reverse("collection", args=[binder.pk])).context["view"] == "covers"
+    assert client.get(reverse("collection", args=[binder.pk])).context["view"] == "album"
 
 
 def test_a_foil_is_another_copy(people):

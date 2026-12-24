@@ -11,7 +11,7 @@ from hoardstuff import lookup, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import amazon, covers, details, places, private, seasons, spines
+from . import amazon, covers, details, looks, places, private, seasons, sections, spines
 from .collecting import free_slug
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
@@ -19,17 +19,30 @@ from .wording import said
 YEARS = {"min_value": 1, "max_value": 2999}
 
 
+def _choose(field, choices) -> forms.ChoiceField:
+    """The same field as a list to pick from."""
+    return forms.ChoiceField(label=field.label, help_text=field.help_text, choices=choices, required=False)
+
+
 class CollectionForm(forms.ModelForm):
     class Meta:
         model = Collection
-        fields = ["name", "type", "wall", "joint"]
+        fields = ["name", "type", "wall", "view", "sections", "joint"]
         labels = {
             "name": gettext_lazy("Name"),
             "type": gettext_lazy("What's in it"),
             "wall": gettext_lazy("Wall colour"),
             "joint": gettext_lazy("It belongs to all of us"),
+            "view": gettext_lazy("Opens as"),
+            "sections": gettext_lazy("Divided by"),
         }
-        help_texts = {"joint": gettext_lazy("Things in it are everyone's, unless they have someone's name on them.")}
+        help_texts = {
+            "view": gettext_lazy("Each person can still pick another view."),
+            "sections": gettext_lazy(
+                "With more than one of these in it, the collection opens with a choice between them."
+            ),
+            "joint": gettext_lazy("Things in it are everyone's, unless they have someone's name on them."),
+        }
         widgets = {"wall": forms.RadioSelect}
 
     def __init__(self, *args, kinds=(), groups=(), **kwargs):
@@ -41,7 +54,18 @@ class CollectionForm(forms.ModelForm):
         if self.instance.pk:
             # Items hold their type's fields, so a collection keeps the type it started with.
             del self.fields["type"]
+            kind = self.instance.type
+            called = looks.views_of(kind)
+            usual = called[kind.usual_view]
+            own = _("As usual for this type: %(usual)s")
+            views = [("", own % {"usual": usual}), *((view, called[view]) for view in CollectionType.View.values)]
+            self.fields["view"].choices = views
+            by = dict(sections.ways(kind, self.instance.fields))
+            usual = by.get(kind.sections, _("Nothing"))
+            by = [("", own % {"usual": usual}), (sections.NOTHING, _("Nothing")), *by.items()]
+            self.fields["sections"] = _choose(self.fields["sections"], by)
         else:
+            del self.fields["view"], self.fields["sections"]
             del self.fields["joint"]
             if groups:
                 self.groups = {str(group.pk): group for group in groups}
@@ -502,12 +526,14 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
 class TypeForm(FieldRows, forms.ModelForm):
     class Meta:
         model = CollectionType
-        fields = ["name", "noun", "maker_label", "shape", "lookup", "signable"]
+        fields = ["name", "noun", "maker_label", "shape", "view", "sections", "lookup", "signable"]
         labels = {
             "name": gettext_lazy("Name"),
             "noun": gettext_lazy("One of them is a…"),
             "maker_label": gettext_lazy("Who made it"),
-            "shape": gettext_lazy("On the shelf"),
+            "shape": gettext_lazy("Its shape"),
+            "view": gettext_lazy("A collection opens as"),
+            "sections": gettext_lazy("Divided by"),
             "lookup": gettext_lazy("Fill details in from"),
             "signable": gettext_lazy("People collect signed ones"),
         }
@@ -515,6 +541,10 @@ class TypeForm(FieldRows, forms.ModelForm):
             "name": gettext_lazy("For example Fountain pens."),
             "noun": gettext_lazy("For example pen. Used on buttons, as in “Add a pen”."),
             "maker_label": gettext_lazy("For example Mint, Artist or Brand. Leave empty for “Made by”."),
+            "sections": gettext_lazy(
+                "Such as by brand: with several, a collection opens with a choice between them. "
+                "To divide it by a field below, save the type first."
+            ),
         }
 
     def __init__(self, *args, **kwargs):
@@ -522,6 +552,9 @@ class TypeForm(FieldRows, forms.ModelForm):
         # Those only name the fields of a built-in type.
         offered = [(key, label) for key, label in self.fields["lookup"].choices if key not in CollectionType.BY_HAND]
         self.fields["lookup"].choices = offered
+        self.fields["view"].choices = [("", _("What suits its shape")), *CollectionType.View.choices]
+        by = [("", _("Nothing")), *sections.ways(self.instance, self.instance.fields)]
+        self.fields["sections"] = _choose(self.fields["sections"], by)
 
     def save(self, commit=True):
         if not self.instance.slug:

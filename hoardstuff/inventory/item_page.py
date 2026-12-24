@@ -13,7 +13,7 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import boxes, copies, looks, private, seasons, values
+from . import boxes, columns, copies, looks, private, seasons, values
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
@@ -49,7 +49,7 @@ def item(request, pk):
     tagged = list(thing.tags.all()) if private.knows(thing, user) else []
     private.withhold(user, thing)
     values.tell(user, thing)
-    links = linked(thing)
+    links, pictures = linked(thing), list(thing.pictures.all())
 
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
@@ -58,7 +58,8 @@ def item(request, pk):
         "others": others, "source_name": lookup.source_name(thing.source),
         "credit": lookup.credit(thing.source), "can_edit": can_edit,
         **_series_of(user, thing, series, shelves), **_same_work(user, thing, shelves, places),
-        "pictures": list(thing.pictures.all()), "asked_again": can_edit and thing.source in lookup.asked_again(),
+        "pictures": pictures, "other_side": _other_side(thing, pictures), "glance": columns.glance(thing),
+        "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(thing, shelves) if can_edit else [],
         "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
@@ -81,11 +82,18 @@ def public_item(request, token, pk):
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
         "source_name": lookup.source_name(thing.source), "credit": lookup.credit(thing.source),
-        "facts": thing.details, "box": _box_of(thing),
+        "facts": thing.details, "box": _box_of(thing), "glance": columns.glance(thing),
     }  # fmt: skip
     boxes.tell(thing)
     context["contents"] = _contents(None, thing)
     return public_links.unlisted(render(request, "item.html", context))
+
+
+def _other_side(thing, pictures: list):
+    """The back of a card or coin: the first picture beside the one that is its cover."""
+    if thing.look.shape not in ("card", "coin", "note") or not thing.cover:
+        return None
+    return next((picture for picture in pictures if picture.name != thing.cover), None)
 
 
 def _series_of(user, thing, items: list[Item], shelves: dict) -> dict:
