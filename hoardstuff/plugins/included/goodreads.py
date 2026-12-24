@@ -1,9 +1,11 @@
 import re
 
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.plugins import (
     BOOK_STATUSES,
+    BadFile,
     Plugin,
     Read,
     Record,
@@ -32,10 +34,26 @@ class Goodreads(Plugin):
     file_help = _("On a computer: My Books, then Import and export, then Export Library.")
 
     def recognises(self, file):
-        return file.has("Book Id", "Title", "Exclusive Shelf")
+        return _is_personal_data(file) or file.has("Book Id", "Title", "Exclusive Shelf")
 
     def read_file(self, file):
+        if _is_personal_data(file):
+            raise BadFile(
+                gettext(
+                    "This is the copy of your personal data from Goodreads. It names your books without their authors "
+                    "or ISBNs, so they can't be told apart. Get the other file: on a computer, open My Books, then "
+                    "Import and export, then Export Library."
+                )
+            )
         return read_rows(self.key, file, record_of)
+
+
+def _is_personal_data(file) -> bool:
+    """What Goodreads sends when someone asks for all their data: a zip of zips, with JSON in each."""
+    if file.is_zip:
+        return bool({"shelvings.zip", "shelvings.json"} & {name.rpartition("/")[2] for name in file.names})
+    start = file.content[:2000]
+    return start.lstrip().startswith(b"[") and b'"explanation"' in start and b'"read_status"' in start
 
 
 def record_of(row: dict, line: int) -> Record:
