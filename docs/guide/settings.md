@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), how much room each person has for receipts and other files, how often details and [market prices](values.md) are checked again, which country's Amazon [things](collections.md#its-page-at-amazon) and [wishes](wishes.md) link to (eBay follows it), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), how much room each person has for receipts and other files, how often details and [market prices](values.md) are checked again, which country's Amazon [things](collections.md#its-page-at-amazon) and [wishes](wishes.md) link to (eBay follows it), and the [keys for lookups](lookups.md). [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, the [types of collection](types.md#pick-the-types-of-your-server) people can start behind **Types**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
 
 ### Your own colours and logo
 
@@ -15,17 +15,37 @@ With either of them, the bottom of each page says “Powered by HoardStuff”. T
 
 ### Email
 
-HoardStuff can send email through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. Without it, everything else works.
+HoardStuff can send email through a Google account, or through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. Without it, everything else works. Accounts have an email address either way, and people can confirm theirs once this is set up.
 
 1. Under **Server settings → HTTPS and proxies**, fill in the address people open. Links in emails start with it.
-2. Under **Server settings → Email**, fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.
+2. Under **Server settings → Email**, [connect a Google account](#a-google-account), or fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.
 3. Save, and send yourself a test. If it fails, the page says why.
 
-- **Gmail, iCloud, Fastmail and others** want an app password, which you make in your account there, instead of your usual one. Signing in at the provider (OAuth) isn't possible yet. Microsoft is moving Outlook.com and Microsoft 365 to that alone, so they may refuse a password.
+- **iCloud, Fastmail, Yahoo and others** want an app password, which you make in your account there, instead of your usual one. Gmail takes one too, if you'd rather not connect the account. Microsoft is moving Outlook.com and Microsoft 365 to that alone, so they may refuse a password.
 - **A mail service** such as Amazon SES, Mailgun or Postmark suits a server with many people better, since personal accounts limit how much they send.
 - **A mail server at home** can't be reached if you [closed off your home network](internet.md#keep-it-away-from-your-other-devices) with our script.
 
 The password is kept in the database as it is, so use one that can only send mail. [Setting it in the container](#keep-secrets-in-files) keeps it out of there.
+
+#### A Google account
+
+With Gmail or Google Workspace, HoardStuff can send without a password. It can then send from the account, but not read what is in it. Google wants everyone who runs a server to register it once, which is free:
+
+1. Open HoardStuff at its https address. The name has to end like one on the internet, such as `hoard.example.org`, but it doesn't have to be reachable from there. Google refuses `http://`, IP addresses and names such as `hoard.lan`.
+2. Sign in to the [Google Cloud console](https://console.cloud.google.com/) with the account that should send, make a project, and turn on the [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com) in it.
+3. Under [Google Auth Platform](https://console.cloud.google.com/auth/overview), fill in what it asks. It wants to know who the app is for:
+   - **Personal** is the simplest: only the account that makes the project can be connected. If Google doesn't let you use such a project here, take the next one.
+   - **External** works for any account. Then choose **Publish app** under **Audience**. While it is still in testing, Google ends the connection after 7 days. You don't need to have the app verified: Google warns that it hasn't checked it, and you go on through **Advanced**.
+   - **Internal** is there with Google Workspace, for accounts in your own organization.
+4. Under **Clients**, make one of the kind **Web application**, with the redirect address that HoardStuff's Email page shows, such as `https://hoard.example.org/settings/email/google/back/`.
+5. Copy its client ID and secret to the Email page, choose **Send through: A Google account**, and save.
+6. Choose **Connect a Google account**, pick the account and agree. Then send yourself a test.
+
+**Send from** can stay empty. Another address only works if it is set up in that Gmail account under **Send mail as**. Otherwise Gmail puts the account's own there.
+
+The connection lasts until you choose **Disconnect** or take it away [at Google](https://myaccount.google.com/connections). Google also ends it when the account's password is changed, or after six months without any email. The Email page then says so, and you connect again. What HoardStuff has for it is kept in the database, as a password would be.
+
+You can use the client that you made for [signing in with Google](single-sign-on.md#google) here too, unless one of them is Personal: give it both redirect addresses, and fill it in on both pages.
 
 ### People
 
@@ -58,7 +78,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 Everything on the Server settings page has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_LANGUAGE` (`en`), `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_METRON_TOKEN`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`, `HOARDSTUFF_REQUIRE_TWO_STEP` (`nobody`, `admins` or `everyone`), `HOARDSTUFF_BACKUP_EVERY` (`day`, `week` or `never`), `HOARDSTUFF_BACKUP_HOUR` (`0` to `23`), `HOARDSTUFF_BACKUP_KEEP`.
 
-The ones for email are `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`.
+The ones for email are `HOARDSTUFF_MAIL_THROUGH` (`server` or `google`), `HOARDSTUFF_MAIL_GOOGLE_ID`, `HOARDSTUFF_MAIL_GOOGLE_SECRET`, `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`. A Google account is always connected in the browser.
 
 The ones for signing in elsewhere are `HOARDSTUFF_SSO_NAME`, `HOARDSTUFF_SSO_ISSUER`, `HOARDSTUFF_SSO_CLIENT_ID`, `HOARDSTUFF_SSO_CLIENT_SECRET`, `HOARDSTUFF_SSO_NEW_ACCOUNTS`, `HOARDSTUFF_SSO_BOTH_STEPS`, `HOARDSTUFF_GOOGLE_CLIENT_ID` and `HOARDSTUFF_GOOGLE_CLIENT_SECRET`.
 

@@ -237,6 +237,8 @@ input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-hei
 fieldset { border: 0; margin: 0 0 14px; padding: 22px 0 0; border-top: 2px solid var(--ink); }
 legend { float: left; width: 100%; margin-bottom: 16px; font: 800 26px/1 var(--tall); }
 legend + * { clear: both; }
+ul.hows { margin: 0 0 18px; padding-left: 20px; }
+.hows .tick { margin-bottom: 8px; }
 .pick { display: inline-flex; border: 2px solid currentColor; border-radius: 6px; overflow: hidden; }
 .pick a { padding: 0 14px; min-height: 40px; display: flex; align-items: center; text-decoration: none; font-weight: 650; }
 .pick a[aria-current] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 -4px 0 var(--on-accent); }
@@ -273,6 +275,17 @@ td a { font-weight: 650; }
 .bay .books { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; height: 204px; overflow: hidden; }
 .bay .books .spine { margin-top: calc(204px - var(--h)); }
 .bay .none { align-self: end; padding-bottom: 26px; }
+/* What isn't a collection stands on a shelf without paint, some of it with the cover to the front. */
+.plain-wall { --wall: var(--panel); --board: var(--field); --on-wall: var(--ink); background: var(--wall); color: var(--on-wall); }
+.facing { display: flex; gap: 26px; align-items: flex-end; min-height: 160px; margin: 0; padding: 6px 0 0; list-style: none; overflow-x: auto; }
+.facing li { flex: none; display: flex; gap: 12px; align-items: flex-end; width: 226px; }
+.facing li > div { flex: none; width: 92px; }
+.facing .cover { border-radius: 3px 3px 0 0; box-shadow: none; }
+.facing .cover img { max-height: 150px; object-fit: cover; }
+.facing .cover .txt { font-size: 15px; }
+.facing p { margin: 0 0 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.facing p > :first-child { font-weight: 650; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.facing span { display: block; margin-top: 3px; font-size: 15px; }
 
 .shelf {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; padding: 0 var(--gutter);
@@ -362,6 +375,11 @@ dl { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); 
 dt { color: var(--soft); }
 dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .thing h2 { margin: 30px 0 12px; }
+.top .btn[disabled] { cursor: default; }
+.picked-by { padding-block: 26px 0; }
+.picked-by .narrowed { margin: 0; }
+.picked-by + .thing .stage, .picked-by + .thing .facts { padding-top: 26px; }
+.wall + .thing h2:first-child, .picked-by + .thing h2:first-child { margin-top: 0; font-size: clamp(32px, 4.4vw, 50px); overflow-wrap: anywhere; }
 .tracks { columns: 2 260px; column-gap: 32px; list-style: none; padding: 0; margin: 0 0 28px; }
 .tracks li { padding: 4px 0; break-inside: avoid; }
 
@@ -387,6 +405,8 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .on button, .out { width: 40px; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-size: 20px; cursor: pointer; }
 .to-list summary { cursor: pointer; }
 .to-list summary:not(.btn) { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.with-found { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: start; }
+.with-found .to-list[open] { flex: 1 1 300px; }
 .to-list form { padding: 10px 0 14px; }
 .to-list input[name="name"] { width: auto; flex: 1 1 200px; max-width: 320px; }
 
@@ -421,9 +441,40 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .seasons .here { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 650; }
 .seasons .gone > * { border-style: dashed; border-color: var(--soft); color: var(--soft); }
 .tree li { padding: 8px 0 8px calc((var(--deep, 1) - 1) * 24px); border-top: 1px solid var(--line); }
+/* Labels to print: a sheet is as large on screen as on paper, and always white. */
+.sheets { margin-top: 28px; overflow-x: auto; }
+.sheet {
+  display: grid; grid-template-columns: repeat(var(--columns), var(--w)); grid-auto-rows: var(--h); column-gap: var(--gap);
+  width: max-content; margin-bottom: 16px; padding: var(--top) var(--left); background: #fff; color: #000; color-scheme: light; border: 1px solid var(--line);
+}
+.label { display: flex; align-items: center; overflow: hidden; }
+.sheet.any .label { border: 1px dashed #767676; }
+.sheet:not(.any) .label { outline: 1px dotted #aaa; }
+.label svg { flex: none; width: min(var(--h), var(--w) / 2); height: auto; }
+.label > div { flex: 1; padding-right: 2mm; line-height: 1.1; overflow-wrap: anywhere; }
+.label strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font: 800 calc(var(--h) / 5) / 1 var(--tall); }
+.label .long { -webkit-line-clamp: 5; font-size: calc(var(--h) / 7.5); }
+.label small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 1mm; font-size: max(calc(var(--h) / 13), 2.4mm); }
+.tick-tree { max-height: 340px; overflow-y: auto; }
+.tick-tree .tick { min-height: 28px; align-items: center; }
 .pick-things { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 28px; }
 .pick-things input[type="search"] { flex: 2 1 220px; width: auto; }
 .pick-things select { flex: 1 1 160px; width: auto; }
+.several { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 0 28px; list-style: none; margin: 0 0 20px; padding: 0; }
+.several label { display: flex; gap: 12px; align-items: center; height: 100%; min-height: 72px; padding: 8px; border-top: 1px solid var(--line); cursor: pointer; }
+.several label:hover, .several label:has(:checked) { background: var(--panel); }
+.several label > span:last-child { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.several .thumb { flex: none; }
+.several small { display: block; color: var(--soft); font-size: 15px; }
+.stay { position: sticky; bottom: 0; z-index: 5; padding: 12px 0; background: var(--bg); border-top: 2px solid var(--ink); }
+.stay [role="status"], #several-back [role="status"] { min-width: 90px; font-variant-numeric: tabular-nums; }
+.all-of-them { margin-bottom: 14px; }
+.how { margin-top: 8px; min-height: 44px; }
+.how select { flex: 1 1 130px; width: auto; }
+.f .how .tick { font-weight: 400; }
+.which { margin-bottom: 18px; }
+.which summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.short { width: auto; max-width: 100%; }
 .pictures { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; list-style: none; margin: 26px 0 0; padding: 0; }
 .pictures li { width: 104px; font-size: 14px; line-height: 1.3; }
 .pictures img { width: 104px; height: 104px; object-fit: cover; border-radius: 3px; }
@@ -594,6 +645,17 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .chips input { position: absolute; opacity: 0; }
 .chips input:checked + i { outline: 4px solid var(--ink); outline-offset: 2px; }
 .chips input:focus-visible + i { outline: 3px solid var(--accent); outline-offset: 5px; box-shadow: 0 0 0 5px var(--on-accent); }
+.arrange { list-style: none; margin: 0 0 18px; padding: 0; border-top: 1px solid var(--line); }
+.arrange li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.arrange li.held { background: var(--panel); }
+.arrange label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; cursor: pointer; }
+.arrange label > span { overflow-wrap: anywhere; font-weight: 650; }
+.arrange small { display: block; font-weight: 400; font-size: 15px; color: var(--soft); }
+.arrange i { flex: none; width: 34px; height: 34px; border-radius: 4px; background: var(--wall, var(--panel)); border: 1px solid var(--field); border-bottom: 7px solid var(--board, var(--field)); }
+.arrange .btn { min-width: 44px; padding-inline: 0; justify-content: center; }
+.grip { flex: none; align-self: stretch; width: 30px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.grip::before { content: ""; width: 18px; height: 27px; background: radial-gradient(circle, var(--soft) 0 2px, transparent 2.5px) 0 0 / 9px 9px; }
+.held .grip { cursor: grabbing; }
 .themes { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; margin: 4px 0 18px; }
 .chips .sample { height: 84px; display: grid; grid-template: 20px 1fr / 1fr auto; overflow: hidden; background: var(--bg); color: var(--ink); border: 1px solid var(--field); }
 .sample b { grid-column: 1 / -1; background: var(--bar); border-bottom: 1px solid var(--line); }
@@ -755,6 +817,14 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .bar nav > a { padding: 0 7px; }
 }
 
+/* Sheets of labels have no margin of their own, so that each label lands on its sticker. */
+@page letter { size: 8.5in 11in; margin: 0; }
+@page a4 { size: 210mm 297mm; margin: 0; }
+@page roll-62 { size: 62mm 29mm; margin: 0; }
+@page roll-57 { size: 57mm 32mm; margin: 0; }
+@page roll-50 { size: 50mm 30mm; margin: 0; }
+@page any { margin: 10mm; }
+
 /* On paper: only what the page says, in black on white. */
 @media print {
   :root { color-scheme: light; }
@@ -769,4 +839,15 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
   .part { margin-top: 24px; padding-top: 12px; }
   .part > h2, .room { break-after: avoid; }
   .room { break-inside: avoid; }
+  body:has(.sheets) { display: block; min-height: 0; }
+  .sheets { margin: 0; overflow: visible; }
+  .sheet { margin: 0; border: 0; break-inside: avoid; break-after: page; }
+  .sheet:last-child { break-after: auto; }
+  .sheet:not(.any) .label { outline: 0; }
+  .sheet.any { page: any; }
+  .sheet.letter { page: letter; }
+  .sheet.a4 { page: a4; }
+  .sheet.roll-62 { page: roll-62; }
+  .sheet.roll-57 { page: roll-57; }
+  .sheet.roll-50 { page: roll-50; }
 }

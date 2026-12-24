@@ -32,8 +32,9 @@ class CollectionForm(forms.ModelForm):
         widgets = {"wall": forms.RadioSelect}
 
     def __init__(self, *args, kinds=(), groups=(), **kwargs):
-        """*kinds* are the types to offer. Any type is accepted. *groups* are the ones to share it with."""
+        """*kinds* are the types to pick from. *groups* are the ones to share it with."""
         super().__init__(*args, **kwargs)
+        self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
         self.fields["type"].choices = [(kind.pk, said(kind.name)) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:

@@ -85,6 +85,8 @@ def back(request, service):
         return redirect("login")
     label = somebody.label or identity.label
     Identity.objects.filter(pk=identity.pk).update(last_used=timezone.now(), label=label)
+    if somebody.email_checked:
+        addresses.offer(identity.user, somebody.email)
     return _sign_in(request, service, identity.user, after, somebody.just_now)
 
 
@@ -198,6 +200,8 @@ def new(request):
                 request.session.pop(INVITED)
                 if proven:
                     addresses.confirm(invited, proven)
+                elif held["email_checked"]:
+                    addresses.offer(invited, held["email"])
                 return _sign_in(request, service, invited, just_now=held["just_now"])
             messages.error(request, _("That account was linked already. Sign in with it."))
             return redirect("login")
@@ -213,7 +217,7 @@ def new(request):
                     request.session["sso_both_steps"] = True
                 if user.new_email == held["email"].lower() and held["email_checked"]:
                     addresses.confirm(user, user.new_email)
-                elif user.new_email and mail.ready():
+                elif mail.ready():
                     addresses.ask(user)
                     messages.success(
                         request,
@@ -314,14 +318,12 @@ def settings(request):
             except ServiceError as error:
                 messages.error(request, _("Signing in with it doesn't work yet. %(error)s") % {"error": error})
         return redirect("sso_settings")
-    here = f"{request.scheme}://{request.get_host()}"
-    public = siteconfig.get("url") if https.host() else ""
     return render(
         request,
         "sso_settings.html",
         {
             "own": rows("sso"),
             "google": rows("google"),
-            "bases": list(dict.fromkeys(filter(None, (public.rstrip("/"), here)))),
+            "bases": https.bases(request),
         },
     )

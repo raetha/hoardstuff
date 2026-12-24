@@ -6,7 +6,19 @@ A collection holds one kind of thing: books, films, music, comics, board games, 
 
 Choose **New collection** at the bottom of your home page. Pick what's in it, give it a name and a wall colour, and choose who it's for if you are in a [group](sharing.md). Then start [adding things](adding.md).
 
-A collection keeps the type it started with. If what you collect isn't in the list, [turn on another type](types.md) or make one.
+A collection keeps the type it started with. If what you collect isn't in the list, [make a type of your own](types.md#your-own-types).
+
+## Arrange your home page
+
+Choose **Arrange this page** at the bottom of your home page. Drag a row by its dots, or use the arrows, and untick what you don't want there. Then choose **Save**. Only you see it that way, also when you share the collections. Links at the bottom of your home page still open the collections you left out.
+
+Besides your shelves, there are three parts you can move or leave out. Each only shows when there is something in it.
+
+- **In progress** has what you are reading, watching or playing, and how far you are. Say so on a thing's own page. Nobody else sees it.
+- **Added lately** has what came in the last 30 days on the shelves you show, also what others added.
+- **On loan** has what you [lent](lending.md) and what you have from others, with what is due first in front.
+
+A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the shelves by name, then what is on loan.
 
 ## Look at it
 
@@ -47,6 +59,22 @@ Inside a collection you can search just that one, narrow it by format, by place 
 ## Change a thing
 
 Open it and choose **Edit**. Besides its details, you can keep [where it is](places.md), its condition, how many copies you have, when and where you got it, what you paid, whether it's signed and by whom, and notes.
+
+## Change several at once
+
+Choose **Change several** at the top of a collection, a list or a [search](finding.md). It starts with what you were looking at, so narrow that down first if you like.
+
+1. **Tick the things.** With Shift held down, a click ticks everything since the last one. **Change all** takes everything that was found, up to 2,000 things.
+2. **Fill in what should be the same for all of them**: where they are, their condition, what you paid, whose they are, a format, an author, or a field of your own. What you leave empty stays as it is on each thing. Under a field you see what the things have now, and **Empty it** clears it.
+3. Choose **Change**.
+
+- For something with several values, such as subjects or genres, choose whether to add yours, take it out, or have only that. Notes get your text added at the end, unless you choose otherwise.
+- When the things are of different types, you see only the fields that all of them have.
+- On the same page you can put them in one of your [lists](lists.md) or take them out, say that you read or watched them, move them to another collection of the same type, or [remove](removing.md) them.
+- You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
+- What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
+
+Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
 
 ## Its page at Amazon
 

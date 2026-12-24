@@ -1,0 +1,10 @@
+<section class="bay plain-wall">
+  <div class="plate">
+    <h2>{% if part.key == "loans" %}<a href="{% url 'loans' %}">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</h2>
+    <p>{{ part.about }}</p>
+  </div>
+  {% if part.key == "lately" %}<div class="books">{% for item in part.has %}{% include "_spine.html" %}{% endfor %}</div>
+  {% else %}<ul class="facing">{% for one in part.has %}{% with item=one.item %}<li><div>{% include "_cover.html" with small=1 %}</div>
+    <p>{% if part.key == "going" or one.seen %}<a href="{{ item.href }}">{{ item.called }}</a>{% else %}<strong>{{ item.called }}</strong>{% endif %}
+    <span>{% if part.key == "going" %}{% firstof one.progress one.status_name %}{% else %}{% if one.mine %}{% if item.belongs_to %}{% blocktranslate trimmed with person=item.belongs_to %}from {{ person }}{% endblocktranslate %}{% endif %}{% else %}{% blocktranslate trimmed with person=one.who %}with {{ person }}{% endblocktranslate %}{% endif %}{% if one.late %}<br><b class="late">{% blocktranslate trimmed count late=one.late %}{{ late }} day late{% plural %}{{ late }} days late{% endblocktranslate %}</b>{% elif one.due_on %}<br>{% blocktranslate trimmed with due_on=one.due_on|date:_("j M Y") %}back by {{ due_on }}{% endblocktranslate %}{% endif %}{% endif %}</span></p></li>{% endwith %}{% endfor %}</ul>{% endif %}
+</section>

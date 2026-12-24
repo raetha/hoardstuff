@@ -61,6 +61,12 @@ class Candidate:
         return source_name(self.source)
 
     @property
+    def credit(self) -> str:
+        from . import credit
+
+        return credit(self.source)
+
+    @property
     def has_editions(self) -> bool:
         """Only the work is known, not the copy in hand: a book as Open Library's search finds it, or a game
         that came out for several platforms."""

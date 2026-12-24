@@ -1,6 +1,7 @@
 """Favorites and lists: who sees what in them, and that a list opens nothing its owner couldn't open anyway."""
 
 import json
+import re
 
 import pytest
 from django.core.management import call_command
@@ -11,7 +12,7 @@ from hoardstuff.https.middleware import loggable
 from hoardstuff.importing.saving import bring_in
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
-from hoardstuff.lists.keeping import Lists, favorites_of, put
+from hoardstuff.lists.keeping import Lists, favorites_of, open_lists, put
 from hoardstuff.lists.models import ListEntry, ThingList
 from hoardstuff.lists.showing import Showing, may_open, shelves_of
 from hoardstuff.plugins import Record
@@ -27,6 +28,11 @@ def best(people, book):
 
 def _titles(client, found, **query):
     return [item.title for item in client.get(reverse("list", args=[found.pk]), query).context["page"]]
+
+
+def _words(page) -> str:
+    """The page without its form tokens, whose random letters can spell a short name."""
+    return re.sub(r'(name="csrfmiddlewaretoken" value=)"\w+"', r"\1", page.text).replace("&#x27;", "'")
 
 
 # ---- keeping them
@@ -189,7 +195,7 @@ def test_a_list_shows_no_more_than_a_public_link(client, people, best, private_b
         page = client.get(url)
         assert page.status_code == 200 and "The Hobbit" in page.text, url
         assert ("noindex" in page.get("X-Robots-Tag", "")) == public
-        text = page.text.replace("&#x27;", "'")
+        text = _words(page)
         assert f"/items/{private_book.pk}/" not in text and f"/collections/{private_book.collection_id}/" not in text
         assert not [secret for secret in SECRETS if secret in text], url
     assert "Middle-earth" in client.get(best.href_of(private_book)).text
@@ -244,7 +250,7 @@ def test_a_thing_is_gone_once_the_lists_owner_cannot_see_it(client, people, best
     ThingList.objects.update(public_token="token")
     best.memberships.create(user=people["alex"])  # who can see the thing, and still doesn't find it in the list
     share.delete()
-    public = client.get(reverse("public_list", args=["token"])).text
+    public = _words(client.get(reverse("public_list", args=["token"])))
     assert "Dune" not in public and "1 thing" in public
     for name in ("robin", "alex"):
         client.force_login(people[name])
@@ -379,3 +385,208 @@ def test_the_demo_has_a_list_shared_both_ways(client):
     robin = sunday.memberships.get().user
     client.force_login(robin)
     assert len(_titles(client, sunday)) == Showing(sunday, robin).items.count() > 8
+
+
+# ---- lists that others add to
+
+
+@pytest.fixture
+def sams(people, shelf):
+    """A book in a collection of Sam's own, which nobody else can open."""
+    own = Collection.objects.create(owner=people["sam"], name="Sam's books", type=shelf.type)
+    return Item.objects.create(
+        collection=own, title="Dune", maker="Frank Herbert", store="Blackwell's", notes="Hidden drawer", price=913.57
+    )
+
+
+def _label(client, item):
+    """What the page of a thing calls the one list of someone else that it offers."""
+    [label] = [one.label for one in client.get(item.href).context["other_lists"] if "(from" in one.label]
+    return label
+
+
+def _joined(best, person):
+    return best.memberships.create(user=person, adds=True)
+
+
+def test_who_may_add_picks_the_list_by_its_owners_name(client, people, best, sams):
+    share = best.memberships.create(user=people["sam"])
+    act = reverse("item_lists", args=[sams.pk])
+    client.force_login(people["sam"])
+    assert "(from Robin)" not in client.get(sams.href).text + client.get(reverse("search")).text
+    client.post(act, {"name": "Winter reading (from Robin)"})  # may only look, so this is a name like any other
+    assert best.entries.count() == 1
+    ThingList.objects.filter(owner=people["sam"]).delete()
+
+    client.force_login(people["robin"])
+    client.post(reverse("list_sharing", args=[best.pk]), {"member": share.pk, "role": "add"})
+    client.force_login(people["sam"])
+    assert _label(client, sams) in client.get(reverse("search")).text
+    client.post(act, {"name": "Winter reading"})  # Sam's own, that starts here
+    assert best.entries.count() == 1 and ThingList.objects.filter(owner=people["sam"]).count() == 1
+    page = client.post(act, {"name": _label(client, sams)}, follow=True).text
+    assert "It is shared with Robin." in page
+    assert best.entries.get(item=sams).added_by == people["sam"]
+    assert _titles(client, best) == ["Dune", "The Hobbit"]
+    assert "You can add things" in client.get(best.href).text
+
+
+def test_lists_of_the_same_name_can_be_told_apart(people, best):
+    people["alex"].name = "Robin"
+    people["alex"].save()
+    other = Lists(people["alex"]).named(best.name)
+    for one in (best, other):
+        _joined(one, people["sam"])
+    labels = {one.label: one for one in open_lists(people["sam"])}
+    assert set(labels.values()) == {best, other}
+    for label, one in labels.items():
+        assert Lists(people["sam"], shared=True).named(f" {label.upper()} ") == one
+
+
+def test_a_search_fills_someone_elses_list(client, people, best, sams):
+    _joined(best, people["sam"])
+    client.force_login(people["sam"])
+    client.post(reverse("search_to_list"), {"asked": "q=dune", "name": _label(client, sams)})
+    assert best.entries.get(item=sams).added_by == people["sam"]
+
+
+@pytest.mark.parametrize("viewer", ["robin", "alex", None])
+def test_what_others_add_shows_no_more_than_a_public_link(client, people, best, sams, viewer):
+    """Also to the list's owner."""
+    _joined(best, people["sam"])
+    best.memberships.create(user=people["alex"])
+    put(best, [sams.pk], by=people["sam"])
+    ThingList.objects.update(public_token="token")
+    best.refresh_from_db()
+    if viewer:
+        client.force_login(people[viewer])
+    else:
+        best.public = True
+    pages = [f"{best.href}?view={view}" for view in ("shelf", "covers", "list")] + [best.href_of(sams)]
+    pages += [reverse("lists")] if viewer else []
+    for url in pages:
+        text = _words(client.get(url))
+        assert "Dune" in text and f"/items/{sams.pk}/" not in text, url
+        assert not [secret for secret in (*SECRETS, "Sam's books") if secret in text.replace("Robin's books", "")], url
+    for query, count in (("dune", 1), ("herbert", 1), ("blackwell", 0), ("drawer", 0)):
+        assert client.get(best.href, {"q": query}).context["page"].paginator.count == count
+    for url in (f"{best.href}?view=list", best.href_of(sams)):
+        assert ("Sam" in _words(client.get(url))) == bool(viewer)
+    assert client.get(reverse("item", args=[sams.pk])).status_code in (302, 404)
+
+
+def test_the_owner_still_finds_their_own_things_by_everything(client, people, best, book, sams):
+    Item.objects.filter(pk=book.pk).update(notes="Hidden drawer")
+    book.refresh_from_db()
+    book.save()
+    _joined(best, people["sam"])
+    put(best, [sams.pk], by=people["sam"])
+    client.force_login(people["robin"])
+    assert _titles(client, best, q="drawer") == ["The Hobbit"]
+
+
+def test_who_can_take_out_what(client, people, best, book, sams):
+    _joined(best, people["sam"])
+    best.memberships.create(user=people["alex"], adds=True)
+    put(best, [sams.pk], by=people["sam"])
+    out = reverse("list_out", args=[best.pk, sams.pk])
+    client.force_login(people["alex"])
+    assert client.post(out).status_code == 403
+    client.force_login(people["sam"])
+    assert client.post(reverse("list_out", args=[best.pk, book.pk])).status_code == 403  # Robin's entry
+    client.post(reverse("item_lists", args=[sams.pk]), {"out": best.pk})
+    assert _titles(client, best) == ["The Hobbit"]
+    put(best, [sams.pk], by=people["sam"])
+    client.post(out)
+    assert _titles(client, best) == ["The Hobbit"]
+    put(best, [sams.pk], by=people["sam"])
+    client.force_login(people["robin"])
+    assert out in client.get(best.href_of(sams)).text and out in client.get(best.href, {"view": "list"}).text
+    client.post(out)
+    assert list(best.entries.values_list("item", flat=True)) == [book.pk]
+    client.force_login(people["alex"])
+    best.memberships.all().delete()
+    assert client.post(out).status_code == 404
+
+
+def test_taking_out_says_nothing_about_what_is_hidden(client, people, best, sams):
+    """Alex adds a book that Sam showed only to Alex."""
+    sams.collection.memberships.create(user=people["alex"], role="viewer")
+    _joined(best, people["alex"])
+    put(best, [sams.pk], by=people["alex"])
+    client.force_login(people["alex"])
+    assert _titles(client, best) == ["Dune", "The Hobbit"]
+    client.force_login(people["robin"])
+    assert _titles(client, best) == ["The Hobbit"]
+    assert client.post(reverse("list_out", args=[best.pk, sams.pk])).status_code == 404
+    assert "yours to show" not in client.get(reverse("list_settings", args=[best.pk])).text
+
+
+def test_adding_what_is_not_yours_to_show_says_so(client, people, best, sams):
+    sams.collection.memberships.create(user=people["robin"], role="viewer")
+    best.memberships.create(user=people["alex"])
+    client.force_login(people["robin"])
+    page = client.post(reverse("item_lists", args=[sams.pk]), {"name": best.name}, follow=True).text
+    assert "only people who can see it already" in page
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_what_someone_added_goes_when_they_lose_the_list(client, people, best, family, sams, group):
+    share = best.memberships.create(**({"group": family} if group else {"user": people["sam"]}), adds=True)
+    put(best, [sams.pk], by=people["sam"])
+    client.force_login(people["robin"])
+    assert _titles(client, best) == ["Dune", "The Hobbit"]
+    share.adds = False  # Sam can still look, and take it out
+    share.save()
+    assert _titles(client, best) == ["Dune", "The Hobbit"]
+    client.force_login(people["sam"])
+    assert best in client.get(sams.href).context["on_lists"]
+    if group:
+        family.people.filter(user=people["sam"]).delete()
+    else:
+        share.delete()
+    assert best not in client.get(sams.href).context["on_lists"]
+    client.force_login(people["robin"])
+    assert _titles(client, best) == ["The Hobbit"]
+    assert "Dune" not in _words(client.get(reverse("lists")))
+
+
+def test_a_thing_goes_by_whoever_can_show_it_to_more_people(client, people, best, sams):
+    """Robin put Sam's book in, which Alex can't see. Then Sam adds it too."""
+    sams.collection.memberships.create(user=people["robin"], role="viewer")
+    _joined(best, people["sam"])
+    best.memberships.create(user=people["alex"], adds=True)
+    put(best, [sams.pk])
+    client.force_login(people["alex"])
+    assert _titles(client, best) == ["The Hobbit"]
+    assert put(best, [sams.pk], by=people["sam"]) == 0
+    assert _titles(client, best) == ["Dune", "The Hobbit"]
+    put(best, [sams.pk])  # Robin again, which would hide it
+    assert best.entries.get(item=sams).added_by == people["sam"]
+
+
+def test_nobody_else_adds_to_favorites(client, people, sams):
+    favorites = favorites_of(people["robin"])
+    client.force_login(people["robin"])
+    act = reverse("list_sharing", args=[favorites.pk])
+    client.post(act, {"who": f"u{people['sam'].pk}", "role": "add"})
+    share = favorites.memberships.get()
+    client.post(act, {"member": share.pk, "role": "add"})
+    share.refresh_from_db()
+    assert not share.adds
+    client.post(act, {"member": share.pk, "remove": "1"})
+    assert not favorites.memberships.exists()
+
+
+def test_what_someone_added_goes_with_their_account(people, best, book, sams):
+    _joined(best, people["sam"])
+    put(best, [sams.pk, book.pk], by=people["sam"])
+    people["sam"].delete()
+    assert [entry.item for entry in best.entries.all()] == [book]
+
+
+def test_tags_from_a_file_stay_out_of_others_lists(people, best, sams):
+    _joined(best, people["sam"])
+    [label] = [one.label for one in open_lists(people["sam"])]
+    bring_in(sams.collection, [("goodreads", Record(title="Emma", tags=[label]))], by=people["sam"], tagged=True)
+    assert best.entries.count() == 1
