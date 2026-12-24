@@ -46,6 +46,19 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
 
+## Migrations
+
+Whoever runs a test build keeps their database from one build to the next. So a migration that is on `dev` never changes again.
+
+1. Change the models and run `.venv/bin/python manage.py makemigrations`. Give the file a name that says what it does.
+2. Put its name, without `.py`, in the `latest.txt` beside it. Two branches that both add a migration to an app then conflict in git, instead of leaving `dev` with two that don't know of each other.
+3. If things that exist already need a value in the new column, fill it in the same migration with `RunPython`, using `apps.get_model`.
+4. Run `.venv/bin/python scripts/test_upgrade.py origin/dev`. It makes the sample collections with `dev`, brings that database up to date with your branch, and checks it.
+
+When `latest.txt` conflicts, delete your migration, take `dev`'s version of the file, merge, and run `makemigrations` again.
+
+`scripts/check_migrations.py` finds a migration that was changed and a `latest.txt` that is behind. CI runs both scripts, the second on all three databases.
+
 ## Translations
 
 A folder in `hoardstuff/locale/` is a language: it shows up in the lists by itself (`hoardstuff/languages.py`). To add one, or to bring it up to date after the text changed, run `bash scripts/translate.sh de` with its code. That needs GNU gettext. Translate the `.po` files it writes and run it again to try them. Only those are committed: the image compiles them, and doesn't build when a translation lost a placeholder. What isn't translated shows in English.
@@ -104,7 +117,7 @@ Day to day:
 Releasing, only when the owner asks:
 
 1. Do a full review and record it in [audits.md](audits.md).
-2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README and point its install steps at the published image. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
+2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README and point its install steps at the published image. Also for the first release, replace each app's migrations with a new `0001_initial`: databases of test builds have run a step of that name, so they are left as they are. Try that with `scripts/test_upgrade.py origin/dev`, and see what `backups/restoring.py` makes of a backup from a test build, which has steps that are then unknown. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
 3. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
 4. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
 
