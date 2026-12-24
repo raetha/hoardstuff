@@ -11,6 +11,7 @@ from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
+from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import labels, report
 from hoardstuff.inventory import parting_views as parting
@@ -30,7 +31,8 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.wishes import views as wishes
 
 urlpatterns = [
-    path("", inventory.home, name="home"),
+    path("", first.home, name="home"),
+    path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
     path("search/list/", lists.search_to_list, name="search_to_list"),

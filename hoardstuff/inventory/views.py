@@ -60,7 +60,6 @@ SORTS = {
 IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
-ON_HOME = 60
 IN_A_BAY = 40
 
 
@@ -95,35 +94,6 @@ def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return HttpResponse("ok", content_type="text/plain")
-
-
-def home(request):
-    from hoardstuff.backups import schedule
-    from hoardstuff.groups.views import invitations_for
-    from hoardstuff.lending.views import news
-    from hoardstuff.tracking.accounts import signs
-
-    everything = list(_collections(request.user))
-    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything], box=None).order_by()
-    totals = dict(held.values_list("collection_id").annotate(total=Count("pk")))
-    off = collecting.turned_off(request.user)
-    shelves = [shelf for shelf in everything if shelf.type_id not in off]
-    for shelf in shelves:
-        shelf.total = totals.get(shelf.pk, 0)
-        shelf.role = shelf.role_of(request.user)
-        shelf.wall_style = looks.wall_style(shelf.wall)
-        shelf.shown = list(shelf.items.filter(box=None).order_by("sort_title", "pk")[:ON_HOME])
-        for item in shelf.shown:
-            item.collection = shelf
-    boxes.tell(*(item for shelf in shelves for item in shelf.shown))
-    signs(request.user, shelves)
-    context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
-    context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
-    if request.user.is_staff:
-        context["backup_worry"] = schedule.worry()
-    if not shelves:
-        context["types"] = _offered(request.user)
-    return render(request, "home.html", context)
 
 
 def _offered(user) -> list[CollectionType]:

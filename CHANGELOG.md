@@ -9,6 +9,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 ### Added
 
 - **Shelves:** every collection is a painted shelf of spines, sized and coloured by what is on it. Covers, and a table with the details that matter for each type, are one click away.
+- **A home page you arrange:** put your shelves in your own order and leave out the ones you rarely open. It also shows what you are reading, watching or playing, what was added lately and what is on loan, unless you'd rather not see those. Each person has their own.
 - **Themes:** pick HoardStuff, Library, Harbour or High contrast under your account. Each has a light and a dark version, and changes with your device unless you choose one.
 - **For every eye and hand:** everything works with the keyboard, words stand out enough to read in every theme, and screen readers get names for what is only a picture. Stronger contrast set on your device is followed.
 - **Set up in the browser:** a new server takes you through its database, name, language, time zone, clock and currency before you make your account. Keep the built-in database, or let HoardStuff make its own on your PostgreSQL or MariaDB server. If you would rather do that yourself, it shows you what to run.

@@ -17,7 +17,8 @@ from hoardstuff.inventory import boxes, copies, details, places, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
-from hoardstuff.plugins import comic_title, series_name
+from hoardstuff.plugins import Status, comic_title, series_name
+from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 PASSWORD = "look-around"
@@ -424,6 +425,9 @@ class Command(BaseCommand):
         birthday.memberships.create(user=alex)
         Gift.objects.create(wish=birthday.wishes.get(title="Cast iron pan"), person=alex)
         Gift.objects.create(wish=christmas.wishes.get(title="Wool socks"), name="Aunt Jo")
+        self._going(alex, "Hades")
+        self._going(alex, "Project Hail Mary", seconds_heard=5 * 3600 + 20 * 60)
+        self._going(alex, "Cryptonomicon", pages_read=214)
         self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
         self._lend("Neuromancer", alex, robin, 12)
         self._lend("Jaws", alex, "Jo from work", 9, due=12)
@@ -472,6 +476,10 @@ class Command(BaseCommand):
                 WishLink.objects.create(wish=wish, url="https://shop.example.org/", shop=name, price=price)
         return made
 
+    def _going(self, person, title, **how_far):
+        item = Item.objects.filter(title=title).order_by("pk").first()
+        Personal.objects.create(user=person, item=item, status=Status.READING, **how_far)
+
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()
         item = Item.objects.filter(title=title).filter(Q(added_by=owner) | Q(owner=owner)).get()
@@ -511,4 +519,6 @@ class Command(BaseCommand):
         if title in WORTH:
             item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
+        # Not all on one day, so that a few of them are new.
+        Item.objects.filter(pk=item.pk).update(added_at=timezone.now() - timedelta(days=item.seed % 400))
         return item
