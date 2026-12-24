@@ -17,7 +17,7 @@
     {% endif %}
     {% if not row.link or row.link.stopped %}{% include "_link.html" %}{% endif %}
     {% if row.link %}<form method="post" action="{% url 'sync_change' shelf.pk row.plugin.key %}" data-once>{% csrf_token %}
-      {% for field in row.form %}{% if field.name == "way" %}<div class="f hows" role="radiogroup" aria-labelledby="{{ field.id_for_label }}-label"><span class="label" id="{{ field.id_for_label }}-label">{{ field.label }}</span>
+      {% for field in row.form %}{% if field.name == "way" %}<div class="f hows" role="radiogroup" aria-labelledby="{{ field.auto_id }}-label"><span class="label" id="{{ field.auto_id }}-label">{{ field.label }}</span>
         {% for one in field %}<label class="tick">{{ one.tag }} <span>{{ one.choice_label }}</span></label>{% endfor %}
         {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
       {% if not row.synced %}<p class="soft">{% blocktranslate trimmed with name=row.plugin.name %}The first time, what {{ name }} says counts where the two differ. After that, the latest change does.{% endblocktranslate %}</p>{% endif %}

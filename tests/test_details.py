@@ -122,6 +122,16 @@ def test_a_thing_typed_in_by_hand_keeps_its_words_when_it_gets_a_source(client, 
     assert item.synced["title"] == "Dune"
 
 
+def test_what_a_list_and_the_source_both_say_is_nobodys_own(people, shelf):
+    item = Item(collection=shelf, title="Dune", maker="F. Herbert", data={"pages": 412})
+    details.save(item, before={}, by=people["robin"])
+    assert item.edited == ["data.pages", "maker", "title"]
+    details.take(item, _found())
+    assert item.edited == ["maker"] and item.maker == "F. Herbert"
+    details.take(item, _found(data={"pages": 420}))
+    assert item.data["pages"] == 420
+
+
 def test_another_source_replaces_what_only_the_first_one_said(dune):
     details.take(dune, Candidate("Dune", "googlebooks", source_id="x", data={"pages": 500}))
     assert dune.data == {"pages": 500} and dune.maker == ""

@@ -312,6 +312,15 @@ def test_linking_with_a_token(client, people, records, there):
     assert "personal access token" in client.get(page).text
     seen = client.post("/linked/discogs-collection/", {"secret": "tok", "for": records.pk}, follow=True).text
     assert "robin-d" in seen and "Jazz" in seen and there.auth == {"Discogs token=tok"}
+    assert 'id="id_discogs-collection-way-label"' in seen
+
+
+def test_a_token_that_was_typed_wrong(client, people, records, monkeypatch):
+    refused = Answer({"message": "You must authenticate to access this resource."}, 401)
+    monkeypatch.setattr(plugins_web.requests, "request", lambda *args, **more: refused)
+    client.force_login(people["robin"])
+    seen = client.post("/linked/discogs-collection/", {"secret": "tko", "for": records.pk}, follow=True).text
+    assert "Check what you filled in" in seen and "no longer" not in seen and not Connection.objects.exists()
 
 
 def _oauth(headers) -> dict:
