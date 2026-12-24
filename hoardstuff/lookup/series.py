@@ -11,6 +11,7 @@ TAIL = r"\s*[:\-–]\s+[^:]*\b(novel|edition|book|volume|vol|part|cut|version|re
 SORT_OF_SERIES = (
     r"\s+(book |film |novel |video game )?(series|collection|franchise|trilogy|saga|cycle|novels|books|films)\s*$"
 )
+LONGEST = 300  # letters of a title or name that are looked at, since a source can send any number
 MOST = 500  # things in one series that are kept
 
 
@@ -28,12 +29,14 @@ def plain_name(name: str) -> str:
     """A series' name without what only some sources add, so "The Dune saga" is "Dune".
 
     A year stays: "Ms. Marvel (2014)" and "Ms. Marvel (2016)" are two runs of a comic."""
+    name = " ".join(name[:LONGEST].split())
     name = re.sub(r"\((?!\d{4}\))[^)]*\)", " ", name)
     return plain_title(re.sub(SORT_OF_SERIES, "", name, flags=re.IGNORECASE))
 
 
 def _titles(title: str, series: str) -> list[str]:
     """What it may be called in a list, the surest first."""
+    title = " ".join(title[:LONGEST].split())
     bare = re.sub(r"\([^)]*\)|\[[^]]*\]", " ", title).strip() or title
     found = [title, bare, re.sub(TAIL, "", bare, flags=re.IGNORECASE)]
     before, colon, after = bare.partition(":")

@@ -12,9 +12,10 @@ from PIL import Image
 from hoardstuff import siteconfig
 from hoardstuff.files import keeping, reading
 from hoardstuff.files.models import Attachment, StoredFile
+from hoardstuff.importing.reading import MARK, Export
 from hoardstuff.inventory import copies, removing
 from hoardstuff.inventory.models import Collection, Item
-from hoardstuff.plugins.files import BadFile
+from hoardstuff.plugins.files import BadFile, File
 
 PDF = b"%PDF-1.7\nA receipt\n%%EOF"
 
@@ -206,8 +207,8 @@ def test_office_files_are_downloaded(robin, add, book, members, kind):
     [
         (zipped(anything="x"), "kind of file"),
         (zipped(word__document_xml="x", word__vbaProject_bin="x"), "macros"),
-        (b"PK\x03\x04" + b"x" * 2000, "kind of file"),
-        (zipped(word__document_xml="x")[:-10] + b"\xff" * 10, "kind of file"),
+        (b"PK\x03\x04" + b"x" * 2000, "damaged"),
+        (zipped(word__document_xml="x")[:-10] + b"\xff" * 10, "damaged"),
         (b"\x00\x00\x00\x18ftypheic", "JPEG first"),
         (b"\x89PNG broken", "damaged"),
         (b"", "empty"),
@@ -296,3 +297,23 @@ def test_an_export_has_the_files_someone_may_see(client, add, book, shelf, peopl
         named = [one["file"] for one in things(whole.read(document))]
         assert len(named) == count and set(named) == set(whole.namelist()) - {document}
         assert whole.read(named[-1]) == PDF + b"2"
+
+
+def test_a_zip_file_with_an_endless_list_of_contents(tmp_path, monkeypatch):
+    """Python would need gigabytes of memory for a long one, before anything could be said about it."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as made:
+        made.writestr("word/document.xml", "x")
+        made.writestr("export.json", json.dumps({"format": MARK, "format_version": 1}))
+        for number in range(3000):
+            made.writestr(f"{number:0>800}", "")
+    content = out.getvalue()
+    with pytest.raises(BadFile, match="damaged"):
+        reading.read(upload("a.docx", content))
+    with pytest.raises(BadFile, match="damaged"):
+        File(content).names  # noqa: B018 - it opens the file
+    (tmp_path / "export.zip").write_bytes(content)
+    Export(tmp_path / "export.zip").close()  # these can be longer, for all the pictures in them
+    monkeypatch.setattr("hoardstuff.importing.reading.MOST_LISTED", 1024 * 1024)
+    with pytest.raises(BadFile, match="damaged"):
+        Export(tmp_path / "export.zip")

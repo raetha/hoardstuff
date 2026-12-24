@@ -25,6 +25,34 @@ class BadFile(Exception):
     """The message is shown to the person."""
 
 
+class _Listing:
+    """A zip file while its list of contents is read. Python reads that at once, however long it says it is, and
+    needs several times as much memory for it."""
+
+    def __init__(self, file, most: int):
+        self.file, self.most = file, most
+
+    def read(self, size: int = -1) -> bytes:
+        if self.most and size > self.most:
+            raise zipfile.BadZipFile("its list of contents is too long")
+        return self.file.read(size)
+
+    def __getattr__(self, name):
+        return getattr(self.file, name)
+
+
+def open_zip(file, most_listed: int = 2 * 1024 * 1024) -> zipfile.ZipFile:
+    """Opens a zip file that anyone may have made. Closing it leaves *file* open. BadFile when it can't be read, or
+    when its list of contents takes more than *most_listed* bytes."""
+    listing = _Listing(file, most_listed)
+    try:
+        opened = zipfile.ZipFile(listing)
+    except (zipfile.BadZipFile, NotImplementedError, ValueError, OSError) as exc:
+        raise BadFile(_("This file is damaged.")) from exc
+    listing.most = 0
+    return opened
+
+
 @dataclass
 class Table:
     headings: list[str]
@@ -62,10 +90,7 @@ class File:
 
     @cached_property
     def _zip(self) -> zipfile.ZipFile:
-        try:
-            return zipfile.ZipFile(io.BytesIO(self.content))
-        except (zipfile.BadZipFile, ValueError, OSError) as exc:
-            raise BadFile(_("This file is damaged.")) from exc
+        return open_zip(io.BytesIO(self.content))
 
     @cached_property
     def root(self) -> str:

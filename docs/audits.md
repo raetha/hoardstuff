@@ -9,12 +9,52 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 1. **Access:** every address in `hoardstuff/urls.py` that takes a collection or item is in `_pages` in `tests/test_collections.py`, for each role, every address that takes a list in `tests/test_lists.py`, and every address that takes a wish list in `tests/test_wishes.py`, which also checks that its owner never sees gifts.
 2. **Lookups:** `python3 scripts/check_sources.py` with the keys set, and compare the answers with the samples in `tests/test_lookup.py`.
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
-4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size.
+4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size. `HOARDSTUFF_MEASURE_DATABASE_URL` names an empty database of another kind to time.
 5. **Interface:** every page at 390 and 1280 pixels, light and dark, with the longest titles.
     - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility").
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
-8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code.
+8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+
+## 2026-12-24, everything before 0.1.0, with speed and structure first
+
+At the owner's request, the whole project with every step of the general checklist, looking hardest for code that is written twice, designs that turned out wrong, and what makes a small machine wait. Reviewed at `b777f91`; the fixes are in pull requests 91, 92 and the one with this record.
+
+1. **Pull requests and versions:** none open. psycopg went to 3.3.11; every other package, action, vendored script and proxy image is the newest, except that nginx's couldn't be checked. Each action's commit is the tag it claims.
+2. **Security:** fixed.
+    - A zip file with nothing in it but a long list of contents took six times its size in memory: a full 4 GB export would have needed more than 20 GB. It has a limit now, before the list is read.
+    - Titles and lines with thousands of spaces in a row kept the one processor core busy for minutes, in which nobody got a page. Such texts are cut first.
+    - A source that stopped halfway through an answer gave an error page, and one that sent a byte now and then could hold a thread for hours.
+
+    All three needed an account or a source that misbehaves. As a stranger, tried on a running server: an upload of 3 GB to the sign-in page is refused after a few MB without using memory, guessing stops after 10 tries whatever address someone claims, odd searches and addresses on a public page never gave a server error, and a new server shows nothing without its code. 60 half-sent requests at once hold everyone up for half a minute, and someone who goes on can keep that up. That needs a proxy, as the guide says. CodeQL (Python, JavaScript, workflows) found nothing else that holds. pip-audit has only CVE-2026-137940 in Pillow, in a part that isn't used, and still without a fix. All workflows were read: permissions, pins and secrets are right. Alerts on GitHub can't be read from a session.
+3. **Correctness:** 1,654 tests pass, and each fix above has one. Coverage is 96%. Tests on all three databases, the image and its smoke tests ran in CI only. `dev` failed twice since the last review: once a test looked for "Dune" and found it in a form's random letters, which now can't spell a word, and once an example named the wrong image, fixed in the next push.
+4. **Tests and tooling:** the tests run on all cores. A test now finds a setting that the guide doesn't name; three were missing.
+5. **Performance:** searching everything and statistics, the slowest pages, are 3 to 5 times as fast. In milliseconds, on SQLite:
+
+    | | 5,000 things | 10,000 things | 10,000, last review |
+    | --- | --- | --- | --- |
+    | Home | 48 | 54 | |
+    | A collection | 62 | 73 | |
+    | A thing | 62 | 84 | |
+    | Search | 99 | 128 | 103 |
+    | Search, everything | 170 | 226 | 751 |
+    | Statistics | 158 | 158 | 791 |
+    | Export, JSON | | 3,672 | |
+    | Export, Excel | | 4,961 | 2,698 |
+
+    The first search after a change takes 311 with 10,000 things, and the first statistics 319. Queries don't grow with the number of things. Exports hold much more than they did. With gunicorn and 10,000 things: a search went from 0.90 to 0.12 seconds, four people with three searches each from 40 to 1.8 seconds (10.5 to 1.4 on one core), a page of 120 covers from 1.07 to 0.42, and memory from 290 to 183 MB. Adding a second edition from the same results asks no source for them again. PostgreSQL is about as quick. Not measured: a real Raspberry Pi, MariaDB, and Valkey.
+6. **Quality bar:** doesn't apply, since there is no outside one for this kind of project.
+7. **Upstream:** the sources that need no key answer as expected in the live check. TMDB, BoardGameGeek, IGDB, Metron and Google Books weren't tried, for want of keys. The sources' terms weren't read again.
+8. **Translations:** everything on screen is marked (`scripts/check_words.py`). There is only English, so there are no other languages to compare.
+9. **Documentation:** fixed. The README said that each person turns off types, which administrators do for everyone; three settings and five folders weren't named; the backlog waited for a privacy page that is there.
+10. **Leftovers:** no unused code, templates or styles found.
+11. **Structure:** fixed. `inventory/views.py`, 939 lines that other parts borrowed from, is now a file for each task, with access, searching and looking up in modules of their own (`architecture.md`, "Where things are in the code"). Public links, page numbers and reading an answer from a service are each written once. This made the code clearer, not shorter: little was really written twice.
+12. **As people see it:** fixed. axe-core on 80 pages in four themes and with colours of a server's own, light and dark, at 320 and 1280 pixels: buttons now carry the name that a voice command would use. Columns in charts stay as they are, which is known. With the longest names, five pages were wider than the screen. Main pages and a popup work with only a keyboard. Selectors keep their place on every page; on Statistics, the figures between two of them take as many lines as they need. Only Chromium was used, and no screen reader.
+13. **Workflow:** as it should be, settings on GitHub included.
+14. **Before a release:** 0.1.0 is still right. The changelog's long list has to become a short announcement, and the migrations one clean start (`development.md`, "Branches and releases").
+15. **Record:** this.
+
+For later, in the backlog: a quicker "Add", quicker exports, and a limit on unfinished requests for each address.
 
 ## 2026-12-23, accessibility
 

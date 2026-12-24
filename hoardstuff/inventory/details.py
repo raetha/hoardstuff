@@ -129,7 +129,7 @@ def write(item, path: str, value) -> None:
 
 def split(text: str) -> list[str]:
     """The values in a text with commas between them. "King, Jr." stays one."""
-    parts = re.split(r"\s*[,;\n](?!\s*(?:Jr|Sr|II|III|IV|PhD|MD)\b)\s*", text)
+    parts = re.split(r"[,;\n](?!\s*(?:Jr|Sr|II|III|IV|PhD|MD)\b)", text)
     return list(dict.fromkeys(part.strip() for part in parts if part.strip()))
 
 

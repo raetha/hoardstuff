@@ -247,7 +247,7 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     products = _first("", result, "in_shops", barcode)
     if not products or kind == "barcode":
         return products
-    shop_title = products[0].title
+    shop_title = products[0].title[:300]
     name, held, whole = seasons.from_shop(shop_title) if kind == "screen" else (shop_title, [], False)
     found = _by_shop_title(kind, name, result)
     if not found:

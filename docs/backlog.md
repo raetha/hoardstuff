@@ -7,8 +7,10 @@ Known work for later, most useful first within each group.
 - Check TMDB, BoardGameGeek, IGDB, Metron and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Read Amazon's own data download for Kindle and ComiXology, once there is a real one to look at (`docs/integrations.md`, "ComiXology and Kindle").
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
-- A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
+- A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
+- Make **Add** answer at once. It now waits for the source's last details and the cover, which can take seconds. A job could fetch them after the thing is on the shelf.
+- Quicker exports: 10,000 things take 4 to 5 seconds.
 - Move things between types.
 - Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -30,6 +32,7 @@ Known work for later, most useful first within each group.
 
 ## For a public site
 
+- A limit on unfinished requests from each address, for servers without a proxy in front (`docs/architecture.md`, "What one person can use up").
 - Single sign-on: end sessions here when the service says someone signed out or was blocked (back-channel logout), let a group there decide who runs the server, hide the password form, and more than one service of your own.
 - Authenticator keys encrypted with a key kept apart from the database.
 - Email: connecting a Microsoft account, as with Google's, since Microsoft is moving away from passwords, and trying again when the mail server is away. Emails when someone shares a collection or a list with you, and a link in each email that turns its kind off without signing in (`hoardstuff/notices`).
