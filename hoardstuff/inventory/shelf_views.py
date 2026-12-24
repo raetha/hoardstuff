@@ -14,7 +14,7 @@ from hoardstuff.asked import kept, page_of
 from hoardstuff.lending import loans
 from hoardstuff.tracking.accounts import signs
 
-from . import boxes, columns, copies, facets, looks, private, sections
+from . import boxes, columns, copies, facets, looks, narrowing, private, sections, slots
 from . import series as whole_series
 from .access import open_collection, open_public, shelve, shelves_of
 from .models import Collection, Item
@@ -33,7 +33,7 @@ SORTS = {
 USUAL_SORT = {"card": "series", "coin": "year", "stamp": "year"}  # as they are kept
 REMEMBERED = 60  # collections to know the last view of
 SETS_A_PAGE, OF_A_SET = 8, 24  # a set of cards can have hundreds, and only its first ones fit beside its name
-NARROWS = ("part", "view", "sort", "q", "only", "whose", "where", "series", "page")
+NARROWS = ("part", "view", "sort", "q", "only", "whose", "where", "series", "page", "year")
 
 
 IN_EDITIONS = ["work_key", "year", "pk"]
@@ -58,6 +58,8 @@ def _collection_page(request, shelf):
     views = looks.views_of(shelf.type)
     # Only what has a spine stands on a shelf, unless its owner wants the others there too.
     missing |= {"shelf": flat and shelf.usual_view != "shelf", "album": not flat and shelf.usual_view != "album"}
+    if shelf.public:
+        views.pop("books", None)  # what someone is after is for those they share with
     if view not in views or missing.get(view) and not asked_for:  # such as when its last series is gone
         view = shelf.usual_view
     if asked_for:
@@ -90,6 +92,10 @@ def _collection_page(request, shelf):
         items = items.filter(**{f"data__{field['key']}": only})
     else:
         only = ""
+    picks = narrowing.picks_of(shelf, request.GET)
+    for pick in picks:
+        items = items.filter(pick.fits)
+    picked = any(pick.chosen for pick in picks)
     people = [] if shelf.public else shelf.people
     if whose == "everyone" and shelf.joint and people:
         items = items.filter(owner=None)
@@ -137,11 +143,16 @@ def _collection_page(request, shelf):
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
     sets = []
     if view == "series":
-        sets = _in_sets(request.user, shelf, page, sizes, gaps=not (shelf.public or query or only or whose or where))
+        sets = _in_sets(
+            request.user, shelf, page, sizes, gaps=not (shelf.public or query or only or whose or where or picked)
+        )
+    landing = parts and view != "books" and not picked and not any(name in request.GET for name in NARROWS)
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
     if part:
         asked |= parts.asked(part)
+    for pick in picks:
+        asked |= pick.asked
     if only:
         asked[f"data.{field['key']}"] = facets.plain(only)
     own = {"maker": said(shelf.type.maker_label) or _("Made by"), "series": said(shelf.type.series_label)}
@@ -154,7 +165,9 @@ def _collection_page(request, shelf):
             "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
             "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
             "sections": parts, "part": part,
-            "landing": parts.with_things() if parts and not any(name in request.GET for name in NARROWS) else [],
+            "landing": parts.with_things() if landing else [],
+            "books": slots.lay_out(request.user, shelf, list(shelf.slot_books.all())) if view == "books" else [],
+            "has_books": "books" in views, "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),
             "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ name|default:_("Make your own book") }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% if book %}{% url 'book' shelf.pk book.pk %}{% else %}{% url 'collection' shelf.pk %}?view=books{% endif %}">{{ name|default:shelf.name }}</a></p>
+  <div class="head"><h1>{% if book %}{% translate "Change this book" %}{% else %}{% translate "Make your own book" %}{% endif %}</h1></div>
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}
+    {% for field in form %}{% include "_field.html" %}{% endfor %}
+    <button class="btn go">{% translate "Save" %}</button>
+  </form>
+</div>
+{% endblock %}

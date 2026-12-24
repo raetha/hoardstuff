@@ -133,6 +133,21 @@ None of these fits an app that keeps details and shows them to others.
 | **Colnect** (coins, stamps) | Approves each application. Its terms aren't checked |
 | Trading Card Database, Beckett, CollX, StampWorld | Not checked |
 
+### Coin and stamp lists
+
+What a book of coins or stamps needs is a list of all there are. Looked at on 24 December 2026:
+
+| Source | What it allows |
+| --- | --- |
+| **US Mint** | [Its terms](https://www.usmint.gov/policies/terms-of-use) put what the government makes outside US copyright, but not everything on its site is the government's, any other reuse wants permission, and designs may belong to someone. Its [production figures](https://catalog.data.gov/) have no file to download and no licence stated. Good for checking facts |
+| **Numista**, **Colnect** | As above |
+| Stamp catalogues (Scott, Michel, Stanley Gibbons) | The numbers belong to their publishers. We ship none. People can type the ones they use |
+| **StampData** | States no licence for using its data elsewhere |
+| **Smithsonian National Postal Museum** | "Usage conditions apply" on the record looked at, which had no catalogue number |
+| **Nomisma.org** (ancient coins) | Lists types of ancient coins. Its licence isn't checked |
+
+So the coin books are ours: only years, mints and names of designs, which are facts, checked against several published tables. No text, numbers or pictures of a catalogue.
+
 ## Anything else
 
 Any CSV or tab-separated file with a title column can be read. Columns are recognised by their usual names, and can be chosen by hand.

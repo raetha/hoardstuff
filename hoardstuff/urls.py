@@ -13,6 +13,7 @@ from hoardstuff.https import views as https
 from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
+from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_page as thing
@@ -57,6 +58,12 @@ urlpatterns = [
     path("collections/<int:pk>/", shelf.collection, name="collection"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
+    path("collections/<int:pk>/books/new/", books.start, name="book_start"),
+    path("collections/<int:pk>/books/own/", books.edit, name="book_new"),
+    path("collections/<int:pk>/books/<int:book>/", books.one, name="book"),
+    path("collections/<int:pk>/books/<int:book>/edit/", books.edit, name="book_edit"),
+    path("collections/<int:pk>/books/<int:book>/count/", books.count, name="book_count"),
+    path("collections/<int:pk>/books/<int:book>/delete/", books.delete, name="book_delete"),
     path("collections/<int:pk>/settings/", setting.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", setting.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", setting.collection_public, name="collection_public"),

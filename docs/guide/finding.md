@@ -18,6 +18,12 @@ The search page then helps you narrow it down. Beside the results it lists what 
 
 To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.
 
+### One coin out of thousands
+
+Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a year. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
+
+You can also search for a coin the way collectors write it: **1909-S** finds the coins of 1909 with an S, and **1909-S VDB** the one with the initials.
+
 The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md), and **Change several** [changes them together](collections.md#change-several-at-once).
 
 ### Unread, unwatched and unplayed

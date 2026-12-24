@@ -29,6 +29,7 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins and stamps this view is called **Pictures**.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series). For cards it is called **Sets**, and has the first cards of each.
+- **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
 A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
@@ -48,6 +49,37 @@ You can keep all your cards in one collection. Once it has more than one game in
 **Divided by**, under **Sharing and settings**, changes what a collection of any type goes by, such as films by genre or games by platform, or turns this off with **Nothing**. Only details that everyone who opens the collection may see can be picked.
 
 Prefer a collection for each game? That works too: with one game in it, a collection opens straight away.
+
+## Coin books and stamp books
+
+A coin book is the folder with a hole for each year and mint. In a collection of coins, choose **Books**, then **Start a book**, and pick one: Lincoln wheat cents, Mercury dimes, Morgan dollars, state quarters, one of each euro coin and more. Each says how many of its coins you have already.
+
+The coins in your collection fill the places by themselves. An empty place is a dashed circle.
+
+- **What a coin needs:** its year, its country and face value and, for a coin that has one, its mint mark. Fill in **Variety or error** for one that is special, such as **VDB** or **doubled die**. A year and mark in the title work too, such as **1909-S VDB Lincoln cent**.
+- **These may belong here**, below the book, lists coins that don't say enough yet, for example because the year is missing.
+- **Choose an empty place** to add that coin, with its details filled in, or to put it on a wish list.
+- **Missing**, at the top, shows only what you still need, as a list to take to a coin fair.
+- **Leave it out** takes a place that you aren't after out of the count. You can put it back.
+- **Rare varieties and errors** stand at the end and don't count, so a book can be full without them.
+- A coin in another collection of your own counts too, and so does one that you may add to with others.
+
+The books hold what was made for everyday use, and a few coins that only came in mint sets. Proofs aren't in them. Did we miss one? [Tell us](https://github.com/raetha/hoardstuff/issues).
+
+**Make your own** for any other country or for stamps. Write one line for each place:
+
+| Line | What it gives |
+| --- | --- |
+| `1950-1965` | A place for each year |
+| `1950-1965 P D` | One for each year and mint mark |
+| `1909-S VDB` | One coin, with its mint mark and what is special about it |
+| `? 1955 doubled die` | A rarity, which doesn't count |
+| `1-40` | For stamps: a place for each catalogue number |
+| `1840 Penny Black` | For stamps: a year and a name |
+
+Stamp books don't come ready made. The numbers that collectors go by belong to the publishers of the catalogues, so copy them from your own.
+
+Everyone who sees the collection sees its books. Only who manages it can start, change or delete one. A public page doesn't show them.
 
 ## See what a game is played on
 

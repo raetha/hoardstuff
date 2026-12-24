@@ -1,0 +1,8 @@
+<div class="wrap">
+  {% if books %}<ul class="slot-books">{% for laid in books %}<li><a href="{% url 'book' shelf.pk laid.book.pk %}"><strong>{{ laid.name }}</strong>
+    <span class="filled" aria-hidden="true"><i style="width:{{ laid.percent }}%"></i></span>
+    <small>{% include "_had.html" with layout=laid.layout %}</small></a></li>{% endfor %}</ul>
+  {% elif shelf.type.shape == "coin" %}<h2>{% translate "A coin book has a place for every year and mint" %}</h2><p>{% translate "The coins you have fill their places by themselves, and the empty ones show what to look for." %}</p>
+  {% else %}<h2>{% translate "A stamp book has a place for every stamp you are after" %}</h2><p>{% translate "The stamps you have fill their places by themselves, and the empty ones show what to look for." %}</p>{% endif %}
+  {% if shelf.role == "owner" or shelf.role == "manager" %}<p><a class="btn go" href="{% if shelf.type.shape == "coin" %}{% url 'book_start' shelf.pk %}{% else %}{% url 'book_new' shelf.pk %}{% endif %}">{% translate "Start a book" %}</a></p>{% endif %}
+</div>

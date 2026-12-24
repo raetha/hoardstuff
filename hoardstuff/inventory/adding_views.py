@@ -167,6 +167,10 @@ def item_new(request, pk):
         item.identifier = identifiers.parse(request.GET.get("identifier", "")) or ""
         for path, longest in (("title", 300), ("maker", 300), ("series", 200), ("series_number", 20)):
             setattr(item, path, request.GET.get(path, "")[:longest])
+        item.year = asked.number(request.GET.get("year", "")) or None
+        for field in shelf.type.fields:  # such as the mint mark, from an empty place in a coin book
+            if field["kind"] in ("text", "choice") and (given := request.GET.get(f"data.{field['key']}")):
+                item.data[field["key"]] = given[:200]
         if request.GET.get("like", "").isdecimal():
             _start_like(item, open_item(request.user, int(request.GET["like"])))
     owners = owners_for(shelf, request.user)

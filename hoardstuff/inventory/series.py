@@ -153,7 +153,7 @@ def _one(user, shelf, key: str, row, whole, by_key: dict, by_title: dict) -> Lay
     left_out = set(row.left_out) if row else set()
     adds = shelf.role_of(user) in ADDS
     spots = [
-        _spot(user, shelf, adds, member, matched.get(at, []), member.key in left_out)
+        spot_of(user, shelf, adds, member, matched.get(at, []), member.key in left_out)
         for at, member in enumerate(whole.members)
     ]
     placed = {item.pk for spot in spots for item in spot.items}
@@ -163,7 +163,8 @@ def _one(user, shelf, key: str, row, whole, by_key: dict, by_title: dict) -> Lay
     return Layout(key, name, row, is_listed, spots)
 
 
-def _spot(user, shelf, adds: bool, member, things: list, left_out: bool) -> Spot:
+def spot_of(user, shelf, adds: bool, member, things: list, left_out: bool) -> Spot:
+    """Who has *member*, of the *things* that fit it. Coin books ask this too: see slots.py."""
     items = [item for item in things if item.collection_id == shelf.pk]
     others = [item for item in things if item.collection_id != shelf.pk]
     # Someone who only looks at a friend's collection wants to know what the friend lacks.

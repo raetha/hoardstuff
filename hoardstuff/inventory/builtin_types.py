@@ -4,6 +4,7 @@ A field's key names its value inside Item.data, so renaming one loses what peopl
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
 Words in _() are kept in English and translated when shown: see wording.py.
 `view` is how a collection opens, and `sections` what it is divided by: see sections.py.
+A text with `pick` can be chosen above the collection, among the values that things in it have: see narrowing.py.
 The List view shows those with `column`: see columns.py. One with `spans` holds the seasons of a series: see
 seasons.py."""
 
@@ -328,9 +329,16 @@ BUILTIN_TYPES = [
         "lookup": "coins",
         "signable": False,
         "fields": [
-            choice("kind", _("Kind"), [_("Coin"), _("Banknote"), _("Token"), _("Medal")], filter=True, column=True),
+            choice("kind", _("Kind"), [_("Coin"), _("Banknote"), _("Token"), _("Medal")], filter=True),
             text("face_value", _("Face value"), column=True),
-            text("mint_mark", _("Mint mark")),
+            text("mint_mark", _("Mint mark"), pick=True, column=True),
+            text(
+                "variety",
+                _("Variety or error"),
+                hint=_("Such as VDB, doubled die or no mint mark."),
+                pick=True,
+                column=True,
+            ),
             text("catalogue_number", _("Catalogue number"), hint=_("Such as KM# 110 or Pick 35."), column=True),
             text("numista", _("Numista number"), hint=_("Such as N# 1234, from numista.com.")),
             choice(
@@ -381,6 +389,13 @@ BUILTIN_TYPES = [
             ),
             text("face_value", _("Face value"), column=True),
             text("catalogue_number", _("Catalogue number"), hint=_("Such as Scott 120 or Michel 45."), column=True),
+            text(
+                "variety",
+                _("Variety or error"),
+                hint=_("Such as inverted centre or missing colour."),
+                pick=True,
+                column=True,
+            ),
             text("colour", _("Colour")),
             text("perforation", _("Perforation")),
             text("watermark", _("Watermark")),

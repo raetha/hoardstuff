@@ -33,6 +33,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day, and six hours for Discogs |
 | What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
+| Your coin and stamp books: which ones, what you wrote in your own, and which places you left out | To show what is missing | Until you delete the book or the collection |
 
 The server's log has each sign-in and each wrong password, with the username and IP address. It also has when someone links or unlinks an account elsewhere and each sync, with the username, the service and how many things there were, but not which. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
 

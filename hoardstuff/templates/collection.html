@@ -17,10 +17,10 @@
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}</a>{% endif %}
   </div>
 </div>
-{% if total %}
+{% if total or view == "books" %}
 <div class="wall tools" style="{{ wall_style }}">
   <form data-autosubmit role="search" aria-label="{% translate "This collection" %}">
-    {% if shelf.public %}<input type="hidden" name="view" value="{{ view }}">{% endif %}
+    {% if shelf.public %}<input type="hidden" name="view" value="{{ view }}">{% elif view == "books" %}<input type="hidden" name="view" value="album">{% endif %}
     <label class="hide" for="q">{% translate "Search this collection" %}</label>
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="{% blocktranslate with name=shelf.name %}Search {{ name }}{% endblocktranslate %}">
     {% if field %}<label class="hide" for="only">{{ field.label|said }}</label>
@@ -29,6 +29,8 @@
     <select id="part" name="part"><option value="_all">{% blocktranslate trimmed with label=sections.label %}{{ label }}: any{% endblocktranslate %}</option>{% for one in sections %}<option value="{{ one.key }}"{% if one.key == part.key %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select>{% endif %}
     {% if sets_in %}<label class="hide" for="series">{{ shelf.type.series_label|said }}</label>
     <select id="series" name="series"><option value="">{% blocktranslate trimmed with label=shelf.type.series_label|said %}{{ label }}: any{% endblocktranslate %}</option>{% for key, name in sets_in %}<option value="{{ key }}"{% if key == series %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
+    {% for pick in picks %}<label class="hide" for="pick-{{ forloop.counter }}">{{ pick.label }}</label>
+    <select id="pick-{{ forloop.counter }}" name="{{ pick.name }}"><option value="">{% blocktranslate trimmed with label=pick.label %}{{ label }}: any{% endblocktranslate %}</option>{% for key, name in pick.options %}<option value="{{ key }}"{% if key == pick.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endfor %}
     {% if people %}<label class="hide" for="whose">{% translate "Whose" %}</label>
     <select id="whose" name="whose"><option value="">{% translate "Whose: any" %}</option>{% if shelf.joint %}<option value="everyone"{% if whose == "everyone" %} selected{% endif %}>{% translate "Everyone's" %}</option>{% endif %}{% for person in people %}<option value="{{ person.pk }}"{% if whose == person.pk|stringformat:"s" %} selected{% endif %}>{{ person }}</option>{% endfor %}</select>{% endif %}
     {% if used %}<label class="hide" for="where">{% translate "Where" %}</label>
@@ -37,7 +39,7 @@
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{% blocktranslate trimmed with label=label|lower %}By {{ label }}{% endblocktranslate %}</option>{% endfor %}</select>
     <button class="btn" data-go>{% translate "Show" %}</button>
   </form>
-  {% if not shelf.public %}<a class="btn" href="{% url 'search' %}?in={{ shelf.pk }}{% if query %}&amp;q={{ query|urlencode:"" }}{% endif %}">{% translate "More filters" %}</a>{% endif %}
+  {% if not shelf.public %}<a class="btn" href="{% url 'search' %}?{{ several }}">{% translate "More filters" %}</a>{% endif %}
   <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
@@ -46,8 +48,10 @@
 {% if landing %}
 <div class="wrap"><ul class="sections">{% for one in landing %}<li><a href="{{ one.href }}"><span class="fan {{ shelf.type.shape }}" aria-hidden="true">{% for item in one.items %}<span class="front {{ item.look.shape }}" style="{{ item.look.front }}">{% include "_cover.html" with small=1 %}</span>{% endfor %}</span><strong>{{ one.name }}</strong><small>{{ shelf.type|counted:one.total }}</small></a></li>{% endfor %}</ul>
 <p><a class="btn" href="?part=_all">{% translate "Show everything together" %}</a></p></div>
+{% elif view == "books" %}
+{% include "_books.html" %}
 {% elif not page.object_list %}
-<div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% endif %}</div>
+<div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% if has_books %}<p><a class="btn" href="?view=books">{% if shelf.type.shape == "coin" %}{% translate "Start with a coin book" %}{% else %}{% translate "Start with a stamp book" %}{% endif %}</a></p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
   <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ shelf.type|counted:set.total }}{% endif %}</p></div>
@@ -66,7 +70,7 @@
 </div>
 {% elif view == "album" %}
 <div class="floor" style="{{ wall_style }}">
-  <div class="album {{ shelf.type.shape }}">{% for item in page %}<div>{% include "_front.html" %}{% if item.copies > 1 and not shelf.public %}<b class="times">×{{ item.copies }}</b>{% endif %}{% if shelf.type.shape != "card" %}<small>{{ item.called }}{% if item.year %} <span>{{ item.year }}</span>{% endif %}</small>{% endif %}</div>{% endfor %}</div>
+  <div class="album {{ shelf.type.shape }}">{% for item in page %}<div>{% include "_front.html" %}{% if item.copies > 1 and not shelf.public %}<b class="times">×{{ item.copies }}</b>{% endif %}{% if shelf.type.shape != "card" %}<small>{{ item.called }}{% if item.dated %} <span>{{ item.dated }}</span>{% endif %}</small>{% endif %}</div>{% endfor %}</div>
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}

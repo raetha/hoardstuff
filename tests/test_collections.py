@@ -45,6 +45,12 @@ def _pages(shelf, book):
         (reverse("spine_cut", args=[book.pk, 1]), "missing", "manager"),
         (reverse("series", args=c), "missing", "viewer"),
         (reverse("series_change", args=c), "post", "member"),
+        (reverse("book_start", args=c), "missing", "manager"),  # books have none: test_coin_books.py tries these
+        (reverse("book_new", args=c), "missing", "manager"),
+        (reverse("book", args=[shelf.pk, 1]), "missing", "viewer"),
+        (reverse("book_edit", args=[shelf.pk, 1]), "missing", "manager"),
+        (reverse("book_count", args=[shelf.pk, 1]), "post", "member"),
+        (reverse("book_delete", args=[shelf.pk, 1]), "post", "manager"),
         (reverse("file_add", args=i), "post", "manager"),
         (reverse("file", args=[book.pk, 1, "pdf"]), "missing", "viewer"),
         (reverse("file_change", args=[book.pk, 1]), "post", "manager"),
