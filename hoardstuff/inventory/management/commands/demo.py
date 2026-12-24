@@ -270,8 +270,8 @@ class Command(BaseCommand):
     def handle(self, **options):
         if User.objects.exists():
             raise CommandError("This server already has accounts. The demo is only for an empty one.")
-        alex = User(username="alex", name="Alex", is_staff=True)
-        robin = User(username="robin", name="Robin")
+        alex = User(username="alex", name="Alex", email="alex@example.org", is_staff=True)
+        robin = User(username="robin", name="Robin", email="robin@example.org")
         for person in (alex, robin):
             person.set_password(PASSWORD)
             person.save()

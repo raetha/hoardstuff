@@ -7,7 +7,7 @@ from hoardstuff import siteconfig
 from hoardstuff.accounts import guesses, middleware
 from hoardstuff.accounts.models import User
 
-ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret"}
+ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret", "address": "Alex@Example.org"}
 
 
 @pytest.mark.parametrize("name", ["home", "types", "people", "settings", "account", "search"])
@@ -104,7 +104,7 @@ def test_only_people_who_run_the_server_reach_its_pages(client, people):
 
 def test_new_person_picks_a_password_with_a_link_that_works_once(client, people):
     client.force_login(people["alex"])
-    page = client.post(reverse("people"), {"name": "Kim", "username": "kim"}).text
+    page = client.post(reverse("people"), {"name": "Kim", "username": "kim", "address": "kim@example.org"}).text
     link = re.search(r"http://testserver(/welcome/[^\"]+)", page)[1]
     client.logout()
     new = {"new_password1": "another-long-one", "new_password2": "another-long-one"}

@@ -49,11 +49,10 @@ class AddressForm(forms.Form):
 
 class PersonForm(forms.ModelForm):
     address = forms.EmailField(
-        label=_("Email address (optional)"),
+        label=_("Email address"),
         max_length=254,
-        required=False,
         widget=forms.EmailInput(attrs={"autocomplete": "email"}),
-        help_text=_("For getting back in without a password."),
+        help_text=_("For getting back in when you forget your password."),
     )
 
     class Meta:
@@ -76,7 +75,7 @@ class PersonForm(forms.ModelForm):
 
     def save(self, commit=True):
         # Whether someone else has it is only told to whoever gets its email.
-        self.instance.new_email = User.objects.normalize_email(self.cleaned_data["address"]) or ""
+        self.instance.new_email = User.objects.normalize_email(self.cleaned_data["address"])
         return super().save(commit)
 
 

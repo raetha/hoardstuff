@@ -296,6 +296,9 @@ The steps on a new server (`setup/`) are open until there is an account.
 Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
 
 - `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
+- Every account has an address, or a forgotten password always ends at whoever runs the server. A typed one is enough: many servers never send email, and a confirmation that got lost must not lock anyone out. So an account has `email` or `new_email`, and the home page reminds people to confirm.
+- `AddressMiddleware` asks people whose account has neither, on the next page they open. A form that was open already still goes through. It doesn't ask for their password, which they may have forgotten. Confirming does ask, or someone at an open browser could add an address of their own and choose a new password through it.
+- An address that another service has checked is used only for an account that has none, or typed the same one.
 - Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
 - Each kind of link has its own token (`accounts/addresses.py`), worked out from the account as it is, so nothing is stored and using one ends it. An hour for a reset, which anyone can ask for, and three days for what someone who runs the server sends. A reset doesn't skip the second step.
 - A confirmation only works for whoever is signed in to the account it is for. Otherwise a stranger could type someone's address, and that person's click would tie it to the stranger's account.

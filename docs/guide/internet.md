@@ -27,7 +27,7 @@ All three get a free certificate from Let's Encrypt and renew it, throw away mad
 You need a Linux server with Docker, and a name such as `hoard.example.org` that leads to your home's public address. If that address changes now and then, use your router's dynamic DNS.
 
 1. Copy the files of your example to a folder of their own, and [`.env.example`](../../examples/internet/.env.example) to `.env` beside them. Put your name in `DOMAIN`. Until the first release, also set `IMAGE_TAG=dev`.
-2. Start HoardStuff without the proxy: `docker compose up -d hoardstuff`. Make the first account **before you open anything on your router**, with `docker compose exec hoardstuff python3 entrypoint.py createsuperuser`. It asks for a username, a name and a password.
+2. Start HoardStuff without the proxy: `docker compose up -d hoardstuff`. Make the first account **before you open anything on your router**, with `docker compose exec hoardstuff python3 entrypoint.py createsuperuser`. It asks for a username, a name, an email address and a password.
 3. [Close off your home network](#keep-it-away-from-your-other-devices).
 4. On your router, forward ports 80 and 443 to the server, and nothing else. Leave UPnP off if you can, since it lets any device open more.
 5. Start the proxy with `docker compose up -d`, then open `https://` and your name. The certificate can take a minute. If it doesn't come, `docker compose logs proxy` says why.

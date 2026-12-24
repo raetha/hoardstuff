@@ -22,7 +22,7 @@ from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import lookup, mail, siteconfig
 from hoardstuff.groups.models import Group
 
 from . import (
@@ -119,6 +119,7 @@ def home(request):
     signs(request.user, shelves)
     context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
     context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
+    context["unconfirmed"] = not request.user.email and mail.ready()
     if request.user.is_staff:
         context["backup_worry"] = schedule.worry()
     if not shelves:
