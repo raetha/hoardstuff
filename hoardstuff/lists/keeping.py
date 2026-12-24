@@ -1,6 +1,11 @@
 """Putting things in lists. Whoever calls this has made sure that the person can see the things."""
 
+from django.utils.translation import gettext as _
+
+from hoardstuff.inventory.models import Item
+
 from .models import FAVORITES, ListEntry, ThingList
+from .showing import Showing, may_open
 
 
 def tidy(name: str) -> str:
@@ -11,15 +16,44 @@ def favorites_of(user) -> ThingList:
     return ThingList.objects.get_or_create(owner=user, favorites=True, defaults={"name": FAVORITES, "wall": "rose"})[0]
 
 
-class Lists:
-    """One person's lists, by name, however it is written. A name that isn't there yet starts a list."""
+def _one_line(name: str) -> str:
+    return " ".join(name.split())
 
-    def __init__(self, user):
+
+def open_lists(user) -> list[ThingList]:
+    """The lists this person can put things in, each with the `label` that picks it. Someone else's says whose it
+    is, so that nobody shows a thing to others by typing a name that they thought was new."""
+    lists = sorted(
+        ThingList.objects.open_to(user).select_related("owner"),
+        key=lambda one: (one.owner_id != user.pk, one.name.casefold(), one.pk),
+    )
+    taken = set()
+    for one in lists:
+        one.label = one.name
+        if one.owner_id != user.pk:
+            for owner in (str(one.owner), one.owner.username):
+                one.label = _one_line(_("%(list)s (from %(owner)s)") % {"list": one, "owner": owner})
+                if one.label.casefold() not in taken:
+                    break
+        taken.add(one.label.casefold())
+    return lists
+
+
+class Lists:
+    """One person's lists, by name, however it is written. A name that isn't there yet starts a list. With *shared*,
+    also the lists of others that they can add to, by their label."""
+
+    def __init__(self, user, *, shared: bool = False):
         self.user = user
-        self._known = {found.name.casefold(): found for found in ThingList.objects.filter(owner=user)}
+        if shared:
+            self._known = {found.label.casefold(): found for found in open_lists(user)}
+        else:
+            self._known = {found.name.casefold(): found for found in ThingList.objects.filter(owner=user)}
 
     def named(self, name: str) -> ThingList | None:
         """The list with this name, or None when it isn't one."""
+        if found := self._known.get(_one_line(name).casefold()):
+            return found
         name = tidy(name)
         if not name:
             return None
@@ -30,12 +64,28 @@ class Lists:
         return found
 
 
-def put(found: ThingList, items) -> int:
-    """Adds things, by number, and says how many weren't there yet."""
-    there = set(found.entries.values_list("item_id", flat=True))
-    new = [ListEntry(list=found, item_id=pk) for pk in dict.fromkeys(items) if pk not in there]
+def put(found: ThingList, items, *, by=None) -> int:
+    """Adds things, by number, and says how many weren't there yet. *by* is the list's owner if it isn't given."""
+    items, by = dict.fromkeys(items), by or found.owner
+    adder = None if by.pk == found.owner_id else by.pk
+    there = dict(found.entries.values_list("item_id", "added_by_id"))
+    new = [ListEntry(list=found, item_id=pk, added_by_id=adder) for pk in items if pk not in there]
     ListEntry.objects.bulk_create(new, batch_size=500, ignore_conflicts=True)
+    if again := [pk for pk in items if pk in there and there[pk] != adder]:
+        _vouch(found, again, by, adder)
     return len(new)
+
+
+def _vouch(found: ThingList, items: list[int], by, adder: int | None) -> None:
+    """For what someone else added already. It becomes this person's entry if that shows it to more people: they
+    may show it to anyone and who added it may not, or it doesn't show at all any more."""
+    showing = Showing(found, by)
+    again = Item.objects.filter(pk__in=items)
+    mine = set(again.filter(may_open(by, showing.shelves[by].values())).values_list("pk", flat=True))
+    open_now = set(showing.open_to_all.filter(pk__in=items).values_list("pk", flat=True))
+    seen = set(showing.items.filter(pk__in=items).values_list("pk", flat=True))
+    better = [pk for pk in items if pk not in open_now and (pk in mine or pk not in seen)]
+    found.entries.filter(item__in=better).update(added_by=adder)
 
 
 def by_item(user, **narrowed) -> dict[int, list[ThingList]]:

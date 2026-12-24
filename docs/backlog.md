@@ -22,7 +22,7 @@ Known work for later, most useful first within each group.
 - Encrypt backups with a password, for keeping them with someone else.
 - Wish lists in exports.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
-- Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
+- Lists that fill themselves from a search.
 - Discogs as a second source for music, for pressings MusicBrainz doesn't have.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").

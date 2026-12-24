@@ -107,6 +107,7 @@ urlpatterns = [
     path("lists/<int:pk>/public/", lists.list_public, name="list_public"),
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
+    path("lists/<int:pk>/things/<int:item>/out/", lists.list_out, name="list_out"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
     path("wishes/", wishes.index, name="wishes"),
     path("wishes/new/", wishes.start, name="wish_start"),
