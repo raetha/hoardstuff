@@ -14,7 +14,7 @@ class Option:
     label: str
     help: str = ""
     default: str = ""
-    kind: str = "text"  # text, secret, switch, choice, color or file
+    kind: str = "text"  # text, secret, switch, choice, color, file, or kept: filled in by HoardStuff itself
     group: str = "server"
     link: str = ""
     choices: tuple = ()  # for a choice: what is saved, and what the page calls it
@@ -30,7 +30,7 @@ class Option:
 
     @property
     def pinned(self) -> str:
-        return "" if self.kind == "file" else env.get(self.key.upper())
+        return "" if self.kind in ("file", "kept") else env.get(self.key.upper())
 
 
 OPTIONS = {
@@ -350,42 +350,58 @@ OPTIONS = {
             group="backups",
         ),
         Option(
+            "mail_through",
+            _("Send through"),
+            default="server",
+            kind="choice",
+            group="mail",
+            choices=(("server", _("A mail server")), ("google", _("A Google account"))),
+        ),
+        Option(
+            "mail_from",
+            _("Send from"),
+            _(
+                "The address people see. It usually has to be one of that account's own. "
+                "With a Google account, leave it empty to use its main address."
+            ),
+            group="mail",
+        ),
+        Option("mail_google_id", _("Google client ID"), group="mail_google"),
+        Option("mail_google_secret", _("Google client secret"), kind="secret", group="mail_google"),
+        # What Google gave when the account was connected.
+        Option("mail_google_token", _("Google account"), kind="kept", group="mail_account"),
+        Option("mail_google_address", _("Address of the Google account"), kind="kept", group="mail_account"),
+        Option(
             "mail_host",
             _("Mail server"),
             _("Its name, such as smtp.example.org. Your provider's help pages have it."),
-            group="mail",
+            group="mail_server",
         ),
         Option(
             "mail_security",
             _("Encryption"),
             default="starttls",
             kind="choice",
-            group="mail",
+            group="mail_server",
             choices=(
                 ("starttls", _("STARTTLS, usually port 587")),
                 ("tls", _("TLS, usually port 465")),
                 ("none", _("None, only for a mail server of your own")),
             ),
         ),
-        Option("mail_port", _("Port"), default="587", group="mail"),
+        Option("mail_port", _("Port"), default="587", group="mail_server"),
         Option(
             "mail_user",
             _("Username"),
             _("Often your whole email address. Leave it empty if the server doesn't ask."),
-            group="mail",
+            group="mail_server",
         ),
         Option(
             "mail_password",
             _("Password"),
             _("If that account has two-step sign-in, your provider probably wants an app password."),
             kind="secret",
-            group="mail",
-        ),
-        Option(
-            "mail_from",
-            _("Send from"),
-            _("The address people see. It usually has to be one of that account's own."),
-            group="mail",
+            group="mail_server",
         ),
     )
 }
