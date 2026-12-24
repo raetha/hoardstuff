@@ -32,7 +32,9 @@ class Plugin:
     name = ""
     about = ""  # one line for the person choosing it
     kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
-    icon = ""  # the d of an SVG path, 24 by 24, shown on collections that sync. Without one, its first letter is
+    # Its icon, if it lets others show that: the d of an SVG path, 24 by 24, drawn in black on white. Or several of
+    # those, each with its colour. Without one, the first letter of its name shows.
+    icon: str | tuple[tuple[str, str], ...] = ""
 
     # ---- a file someone took out of the service
 
@@ -50,7 +52,7 @@ class Plugin:
     # and never for the password they use there.
     signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
-    key_link = ""  # where to get it
+    key_link = ""  # the page that says how to get it
 
     # What people read before they link their account: what HoardStuff sees there, and what it changes there when they
     # choose both ways. Leave out the second when there is no push.

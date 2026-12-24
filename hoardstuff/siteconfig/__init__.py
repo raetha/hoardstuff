@@ -16,7 +16,6 @@ class Option:
     default: str = ""
     kind: str = "text"  # text, secret, switch, choice, color, file, or kept: filled in by HoardStuff itself
     group: str = "server"
-    link: str = ""
     choices: tuple = ()  # for a choice: what is saved, and what the page calls it
 
     @property
@@ -123,7 +122,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://www.themoviedb.org/settings/api",
         ),
         Option(
             "bgg_token",
@@ -134,7 +132,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://boardgamegeek.com/applications",
         ),
         Option(
             "igdb_client_id",
@@ -145,7 +142,6 @@ OPTIONS = {
                 "Without them, video games come from Wikidata, which has no box art."
             ),
             group="lookup",
-            link="https://dev.twitch.tv/console/apps",
         ),
         Option(
             "igdb_client_secret",
@@ -163,7 +159,6 @@ OPTIONS = {
                 "and consumer secret."
             ),
             group="lookup",
-            link="https://www.discogs.com/settings/developers",
         ),
         Option(
             "discogs_client_secret",
@@ -181,7 +176,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://metron.cloud/accounts/tokens/",
         ),
         Option(
             "brickset_key",
@@ -192,7 +186,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://brickset.com/tools/webservices/requestkey",
         ),
         Option(
             "google_books_key",
@@ -200,7 +193,6 @@ OPTIONS = {
             _("A second place to look when Open Library doesn't know a book. Works without a key, but is often busy."),
             kind="secret",
             group="lookup",
-            link="https://developers.google.com/books/docs/v1/using#APIKey",
         ),
         Option(
             "refresh_days",

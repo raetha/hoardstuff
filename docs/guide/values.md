@@ -19,16 +19,16 @@ For some types a service knows what things sell for.
 - For a Pokémon card, write **1st Edition** under **Edition** if it is one.
 - The prices are for English cards in good shape. A card that is graded, worn, damaged or in another language gets none: fill that in yourself.
 
-The others need a key of your own, under **Your account → Your lookup keys**:
+The others need a key of your own, under **Your account → Your lookup keys**. [Getting keys](keys.md) has the steps for each:
 
 | Type | Service | What it needs |
 | --- | --- | --- |
-| Video games | [PriceCharting](https://www.pricecharting.com/api-documentation) | A paid subscription there. Fill in the platform and **What you have**: a sealed game costs far more than a loose cartridge |
-| LEGO sets | [BrickEconomy](https://www.brickeconomy.com/premium) | A premium account there. Fill in the set number, and whether it is sealed |
-| Coins | [Numista](https://en.numista.com/api/index.php) | A free key. Fill in the Numista number, the year and the grade, and the mint mark if there are several |
+| Video games | [PriceCharting](keys.md#pricecharting) | A paid subscription there. Fill in the platform and **What you have**: a sealed game costs far more than a loose cartridge |
+| LEGO sets | [BrickEconomy](keys.md#brickeconomy) | A premium account there. Fill in the set number, and whether it is sealed |
+| Coins | [Numista](keys.md#numista) | A free key. Fill in the Numista number, the year and the grade, and the mint mark if there are several |
 
 - The services with a key allow only your own use, so **only you see their prices**, not even people who manage your collection. They are used for what is yours, and for everyone's things in a collection you own. When you remove the key, the prices go too.
-- Prices are looked up a few at a time, and again every week. Whoever runs the server can change how often under **Server settings**. **Check the market price** on a thing's page does it now.
+- Prices are looked up a few at a time, and again every week. Whoever runs the server can change how often under **Server settings → Data sources**. **Check the market price** on a thing's page does it now.
 - They are converted to your server's currency at the European Central Bank's rate. For a currency other than $, €, £ or ¥, set the **Currency code** in Server settings.
 - A market price is what others paid lately for something like it. It knows nothing of a signature or a torn box. For what is rare, ask an appraiser and fill in the value yourself.
 

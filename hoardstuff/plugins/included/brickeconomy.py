@@ -15,7 +15,7 @@ class BrickEconomy(Plugin):
     lookup_key = LookupKey(
         _("What your LEGO sets are worth. Needs a premium account there, which can ask about 100 sets a day. "
         "Only you see the prices."),
-        "https://www.brickeconomy.com/premium", personal=True,
+        "https://raetha.github.io/hoardstuff/guide/keys.html#brickeconomy", personal=True,
     )  # fmt: skip
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:

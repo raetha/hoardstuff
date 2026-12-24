@@ -27,7 +27,7 @@ class PriceCharting(Plugin):
     rank = 20
     lookup_key = LookupKey(
         gettext_lazy("What your video games are worth. Needs a paid subscription there, and only you see the prices."),
-        "https://www.pricecharting.com/api-documentation", personal=True,
+        "https://raetha.github.io/hoardstuff/guide/keys.html#pricecharting", personal=True,
     )  # fmt: skip
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:

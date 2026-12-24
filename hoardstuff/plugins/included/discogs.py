@@ -44,6 +44,7 @@ MOST = 100  # things on a page
 PAUSE = 1  # second between requests, since it allows 60 a minute
 UNCATEGORIZED = "1"  # the folder that every collection has
 MOST_COPIES = 10  # of one thing that are added
+STEPS = "https://raetha.github.io/hoardstuff/guide/keys.html#discogs"
 ICON = (  # from Simple Icons, CC0
     "M1.7422 11.982c0-5.6682 4.61-10.2782 10.2758-10.2782 1.8238 0 3.5372.48 5.0251 1.3175l.8135-1.4879C16.1768.588 1"
     "4.2474.036 12.1908.0024h-.1944C5.4091.0144.072 5.3107 0 11.886v.1152c.0072 3.4389 1.4567 6.5345 3.7748 8.7207l1."
@@ -88,12 +89,13 @@ class Discogs(Plugin):
     rank = 20
     offered = True
     credit = gettext_lazy("Data provided by Discogs.")
+    icon = ICON
     lookup_key = LookupKey(
         gettext_lazy(
             "Pressings that MusicBrainz doesn't have. Free: create an application there. Discogs calls the two parts "
             "consumer key and consumer secret."
         ),
-        f"{SITE}/settings/developers",
+        STEPS,
         has_id=True,
     )
     file_help = gettext_lazy("On your Collection page: the settings at the top right, then Export my collection.")
@@ -230,7 +232,7 @@ class DiscogsCollection(Plugin):
         "A personal access token, which you make on Discogs' page for developers with Generate new token. If whoever "
         "runs this server enters a Discogs key in Server settings, you can sign in there instead."
     )
-    key_link = f"{SITE}/settings/developers"
+    key_link = STEPS
     icon = ICON
     reads = gettext_lazy("The records in your collection, with their folder, rating, grade and notes.")
     changes = gettext_lazy(
