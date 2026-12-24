@@ -21,13 +21,20 @@ from hoardstuff.plugins import (
     year,
 )
 
+ICON = (  # from Simple Icons, CC0
+    "M0 4.583v14.833h.865V4.583zm1.788 0v14.833h2.653V4.583zm3.518 0v14.832H7.96V4.583zm3.547 0v14.834h.866V4.583"
+    "zm1.789 0v14.833h.865V4.583zm1.759 0v14.834h2.653V4.583zm3.518 0v14.834h.923V4.583zm1.788 0v14.833h2.653V4.5"
+    "83zm3.64 0v14.834h.865V4.583zm1.788 0v14.834H24V4.583Z"
+)
+
 
 class Wikidata(Plugin):
     """Films and games without a key. Facts only: the pictures it links are rarely covers."""
 
     key, name, kinds = "wikidata", "Wikidata", ("screen", "boardgames", "videogames")
-    about = _("Films and games, without a key and without pictures.")
+    about = _("Films and games, without pictures, and which books belong to a series.")
     rank = 90  # last, since it has no covers
+    icon = ICON
     ADDRESS = "https://www.wikidata.org/w/api.php"
     GAME_MAKERS = ("P287", "P50", "P170", "P178")  # designed by, author, creator, developer
     KINDS = {

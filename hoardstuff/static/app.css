@@ -200,6 +200,7 @@ summary::-webkit-details-marker { display: none; }
 footer { padding: 18px var(--gutter); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line); }
 footer details p { margin: 8px 0 0; }
 footer summary { cursor: pointer; }
+.credit .mark { vertical-align: middle; margin-right: 4px; }
 .powered { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 6px; color: var(--soft); font-size: 14px; }
 .powered svg { width: 27px; height: 24px; flex: none; }
 .door .powered { margin-top: 28px; }
@@ -369,11 +370,13 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .yours summary { cursor: pointer; min-height: 44px; text-decoration: underline; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; }
 .signs { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 6px 0; color: inherit; text-decoration: none; }
-.sign { display: inline-grid; place-items: center; width: 28px; height: 28px; }
-.sign svg { width: 24px; height: 24px; fill: currentColor; }
-.sign b { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid currentColor; border-radius: 6px; font: 800 17px/1 var(--tall); }
+/* The mark of a service. An icon is black on white in every theme, since its owner may allow no other colours. */
+.mark { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; }
+svg.mark { padding: 3px; background: #fff; color: #000; }
+b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
+.with-mark { display: flex; align-items: center; gap: 10px; }
+.sign { display: inline-grid; }
 .sign.stopped { position: relative; }
-.sign.stopped svg, .sign.stopped b { opacity: 0.55; }
 .sign.stopped::after { content: "!"; position: absolute; right: -4px; top: -6px; width: 17px; height: 17px; border-radius: 50%; background: var(--bad); color: var(--on-bad); font: 800 14px/17px var(--sans); text-align: center; }
 .linkcode { font: 700 34px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; overflow-wrap: anywhere; }
 .callout summary { cursor: pointer; font-weight: 650; }
@@ -627,6 +630,12 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .door .logo svg { width: 62px; height: 56px; }
 .door .logo img { height: 56px; max-width: 220px; }
 
+/* ---- data sources */
+.sources { margin-top: 28px; }
+.source { padding-bottom: 14px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
+.source:last-child { border-bottom: 0; }
+.source h3 { margin: 0 0 8px; scroll-margin-top: 12px; }
+
 /* ---- setting up */
 .way.tick { padding: 14px 0; font-weight: 400; border-bottom: 1px solid var(--line); }
 .way input { margin-top: 3px; }
@@ -655,7 +664,6 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 [data-theme="contrast"] :is(.notes li, .owned, .added, .face, .pick a[aria-current], .scopes a[aria-current], .facet a[aria-current]) { border: 2px solid var(--ink); }
 [data-theme="contrast"] :is(.callout, .on, .narrowed a, .btn.go) { border: 2px solid var(--ink); }
 [data-theme="contrast"] .heart[aria-pressed="true"] span { color: inherit; }
-[data-theme="contrast"] .sign.stopped :is(svg, b) { opacity: 1; }
 
 /* Someone whose device asks for more contrast gets stronger lines and no grey words, whatever the theme. */
 @media (prefers-contrast: more) {

@@ -27,13 +27,19 @@ from hoardstuff.plugins import (
     year,
 )  # fmt: skip
 
+ICON = (  # from Simple Icons, CC0
+    "m19.7 4.44-2.38.64L19.65 0 4.53 5.56l.83 6.67-1.4 1.34L8.12 24l8.85-3.26 3.07-7.22-1.32-1.27.98-7.81Z"
+)
+
 
 class BoardGameGeek(Plugin):
     key, name, kinds = "bgg", "BoardGameGeek", ("boardgames",)
     about = gettext_lazy("Your games, wish list, and what you paid.")
     rank = 10
+    icon = ICON
     lookup_key = LookupKey(
-        gettext_lazy("Box art, player counts and complexity for board games."), "https://boardgamegeek.com/applications"
+        gettext_lazy("Box art, player counts and complexity for board games."),
+        "https://raetha.github.io/hoardstuff/guide/keys.html#boardgamegeek",
     )
     file_help = gettext_lazy(
         "On your Collection page, signed in: Download board games. That includes your private notes and prices."

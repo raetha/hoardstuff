@@ -88,6 +88,7 @@ TEMPLATES = [
                 "django.templatetags.i18n",
                 "hoardstuff.clock",
                 "hoardstuff.inventory.wording",
+                "hoardstuff.plugins.marks",
             ],
         },
     }

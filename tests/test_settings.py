@@ -8,8 +8,9 @@ from hoardstuff import env, siteconfig
 
 def test_saved_keys_are_never_shown(client, people):
     client.force_login(people["alex"])
-    client.post(reverse("settings"), {"site_name": "Attic", "currency": "£", "tmdb_key": "abcdefghijklmnop"})
-    page = client.get(reverse("settings")).text
+    client.post(reverse("settings"), {"site_name": "Attic", "currency": "£"})
+    client.post(reverse("sources"), {"tmdb_key": "abcdefghijklmnop"})
+    page = client.get(reverse("sources")).text
     assert "Attic" in page and "abcdefghijkl" not in page and "ends in mnop" in page
 
 
@@ -23,9 +24,9 @@ def test_who_runs_the_server_finds_its_settings_in_the_menu_and_the_account(clie
 def test_an_empty_key_box_keeps_the_key_and_forget_removes_it(client, people):
     client.force_login(people["alex"])
     siteconfig.save("tmdb_key", "secret")
-    client.post(reverse("settings"), {"tmdb_key": ""})
+    client.post(reverse("sources"), {"tmdb_key": ""})
     assert siteconfig.get("tmdb_key") == "secret"
-    client.post(reverse("settings"), {"tmdb_key_clear": "on"})
+    client.post(reverse("sources"), {"tmdb_key_clear": "on"})
     assert siteconfig.get("tmdb_key") == ""
 
 

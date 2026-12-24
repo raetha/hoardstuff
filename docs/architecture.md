@@ -347,6 +347,7 @@ A home server has little to spare, so what someone without an account can take i
 - Covers are only fetched from public https addresses, checked again at each redirect, and re-encoded before they are stored.
 - `lookup.again` asks a source for its own record of a thing it found before. A job does that for each thing every 30 days, or as Settings says, a few at a time and the longest unchecked first. UPCitemdb is left out: it only has shop names, and allows 100 requests a day.
 - **Keys and accounts** (`hoardstuff/connections/`) belong to a person, a family or the server, and the nearest one counts. Each service says which of those may hold one: a lookup key suits all three, an account with someone's own lists only the person. A request uses the keys of whoever makes it, a refresh those of the collection's owner.
+- **The pages about sources** (`connections/sources.py`) list every plugin that finds details or prices, under the built-in type it is for, or under Several types. What needs no key is there too. Choosing a type is a link, so it works without JavaScript, and Save then only touches the keys on the page. Each key links to its steps in the guide.
 - The sources are [plugins](plugins.md), so anyone can add one. A plugin's `rank` says when it is asked, and an unexpected failure in one is logged and shown as a source that couldn't answer. `lookup/` decides what to ask and keeps the requests; it never names a source.
 
 ## Scanning

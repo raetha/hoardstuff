@@ -179,6 +179,28 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 - We found no API and no export for that either. [DC's terms](https://dc.com/terms) forbid taking data out of the service by program, and letting anyone else use an account.
 - **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those come along in the list from [Kindle](#comixology-and-kindle).
 
+## Icons
+
+An icon shows beside a service when two things are true: its drawing is free to use, and the service doesn't forbid it. The icon still belongs to the service, and only says which one is meant. Others get the first letter of their name. We don't draw look-alikes: an icon that looks like someone's mark is still taken for it, and Trakt, Simkl and Discogs forbid copies outright. Checked on 2026-12-24.
+
+Icons are black on a white tile in every theme, or in their own colours, since several services allow no others. [Simple Icons](https://simpleicons.org) is CC0, and [selfh.st/icons](https://github.com/selfhst/icons) CC BY 4.0. Both only give away the drawing, and not the service's trademark.
+
+| Service | Icon | Drawing from | What the service says |
+| --- | --- | --- | --- |
+| **TMDB** | Yes | Simple Icons | [Only its approved logos](https://developer.themoviedb.org/docs/faq), in white, black or its own colours, unchanged, and in an app's credits. So it is in the footer too |
+| **Trakt** | Yes | Simple Icons | [Allowed](https://developer.trakt.tv/docs/api-use-policy), with [its own versions](https://app.trakt.tv/branding) only, not recoloured. We couldn't download those here, so nobody has compared ours with the newest one |
+| **Simkl** | Yes | Simple Icons | [Allowed](https://simkl.com/about/branding/): black on light or white on dark, 16 pixels or more, from its original files. Not compared with those either |
+| **MusicBrainz** | Yes | [MetaBrainz](https://github.com/metabrainz/metabrainz-logos) | CC BY-SA 4.0. Not to be recoloured, faded or put on a busy background |
+| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), from its own files. The footer says it in words. Its logo is needed before a public server uses BoardGameGeek |
+| **IGDB** | Yes | Simple Icons | Nothing found. Twitch's trademark policy couldn't be read |
+| **Wikidata** | Yes | Simple Icons | Wikimedia has [a trademark policy](https://meta.wikimedia.org/wiki/Trademarks), of which we could only read parts. Those say not to change a logo |
+| **Hardcover** | Yes | selfh.st/icons | Nothing found |
+| **Discogs** | Once it looks things up | Simple Icons | [Copies are forbidden](https://support.discogs.com/hc/en-us/articles/360009207054-Application-Name-and-Description-Policy). The page with its brand guidelines has no rules for the logo |
+| **Google Books** | No | | [Google's logo](https://developers.google.com/books/branding) may not be on a page with those of other search services |
+| **Scryfall** | No | | [Its terms](https://scryfall.com/docs/api) say not to use its logo in a way that suggests it endorses you. No free drawing found |
+| **Numista** | No | | [Its licence](https://en.numista.com/api/license.php) only allows its name and branding if they don't mislead. No free drawing found |
+| Open Library, Metron, Grand Comics Database, Rebrickable, Brickset, TCGdex, YGOPRODeck, UPCitemdb, PriceCharting, BrickEconomy | No | | No free drawing found, and no rules for the logo |
+
 ## Order to build in
 
 1. BoardGameGeek, from there to here.

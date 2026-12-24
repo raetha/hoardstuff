@@ -16,8 +16,6 @@ PERSON, FAMILY, SERVER = "person", "family", "server"
 class Service:
     key: str  # the plugin's
     name: str
-    help: str = ""
-    link: str = ""  # where to get a key
     has_id: bool = False  # it wants a client id beside the key
     levels: tuple = (PERSON, FAMILY, SERVER)
 
@@ -39,7 +37,7 @@ def services() -> dict[str, Service]:
 
     return {
         plugin.key: Service(
-            plugin.key, plugin.name, wants.help, wants.link, wants.has_id,
+            plugin.key, plugin.name, wants.has_id,
             (PERSON,) if wants.personal else (PERSON, FAMILY, SERVER),
         )
         for plugin in loaded().plugins.values()
@@ -47,12 +45,17 @@ def services() -> dict[str, Service]:
     }  # fmt: skip
 
 
+def variables(service: str) -> tuple[str, str]:
+    """What a plugin that someone added has its id and key in, for the whole server."""
+    name = service.upper().replace("-", "_")
+    return f"{env.PREFIX}PLUGIN_{name}_ID", f"{env.PREFIX}PLUGIN_{name}_KEY"
+
+
 def of_server(service: str) -> tuple[str, str]:
     """The server's own id and key. For a plugin someone added, those come from the environment only."""
     if service in SETTINGS:
         return tuple(siteconfig.get(setting) if setting else "" for setting in SETTINGS[service])
-    name = service.upper().replace("-", "_")
-    return env.get(f"PLUGIN_{name}_ID"), env.get(f"PLUGIN_{name}_KEY")
+    return tuple(env.get(name.removeprefix(env.PREFIX)) for name in variables(service))
 
 
 _asker: ContextVar = ContextVar("asker", default=None)

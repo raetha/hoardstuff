@@ -26,7 +26,9 @@ class GoogleBooks(Plugin):
     about = _("Books by ISBN and title, when Open Library doesn't know them.")
     rank = 20
     lookup_key = LookupKey(
-        _("A second place to look for books."), "https://developers.google.com/books/docs/v1/using#APIKey", needed=False
+        _("A second place to look for books."),
+        "https://raetha.github.io/hoardstuff/guide/keys.html#google-books",
+        needed=False,
     )
 
     @classmethod

@@ -26,7 +26,7 @@ class Brickset(Plugin):
     rank = 10
     lookup_key = LookupKey(
         gettext_lazy("Barcodes, minifigures and ages for LEGO sets."),
-        "https://brickset.com/tools/webservices/requestkey",
+        "https://raetha.github.io/hoardstuff/guide/keys.html#brickset",
     )
 
     @classmethod

@@ -50,6 +50,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
+- A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
+- Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
 - Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is marked for translation, never with an f-string (`docs/development.md`, "Translations"). A test finds what isn't.
 - A built-in type's names, labels, choices and units are stored and compared in English. Show them with `said` or `counted` (`inventory/wording.py`), and never save or compare what those give.

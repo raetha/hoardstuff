@@ -33,7 +33,7 @@ Trakt and Simkl know everything you ever watched, also what you don't have. A fi
 
 ## Metron
 
-Metron asks for a token, which you make on [your page there](https://metron.cloud/accounts/tokens/). It is separate from the token for [looking things up](lookups.md#comics), but may be the same one.
+Metron asks for a token, which you [make on your page there](keys.md#metron). HoardStuff keeps it apart from the one for looking things up, but you can use the same one for both.
 
 - It keeps whole stars, so four and a half here is four there. Yours stays as it is.
 - It has no room for how far you are in a comic, or for a read without a day. Those stay here.

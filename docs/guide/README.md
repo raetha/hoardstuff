@@ -34,4 +34,5 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [HTTPS and proxies](https.md): certificates, and running behind a reverse proxy
 - [Safely on the internet](internet.md): let others in without opening up your home
 - [Where details come from](lookups.md): the sources, and the keys that get you more
+- [Getting keys](keys.md): step by step, for each source that wants one
 - [Updates and backups](upkeep.md): keep it current, and keep it safe

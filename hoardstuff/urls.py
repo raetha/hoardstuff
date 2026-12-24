@@ -146,6 +146,7 @@ urlpatterns = [
     path("linked/<slug:service>/", links.link, name="link"),
     path("linked/<slug:service>/unlink/", links.unlink, name="unlink"),
     path("settings/", siteconfig.edit, name="settings"),
+    path("settings/sources/", siteconfig.sources, name="sources"),
     path("settings/look/", siteconfig.look, name="look"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
