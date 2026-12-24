@@ -64,6 +64,7 @@ class CollectionType(models.Model):
     fields = models.JSONField(default=list)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
+    offered = models.BooleanField(default=True)  # for new collections: see collecting.py
 
     class Meta:
         ordering = ["-builtin", "name"]
@@ -102,7 +103,6 @@ class PersonalType(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="personal_types")
     type = models.ForeignKey(CollectionType, models.CASCADE, related_name="personal_to")
-    on = models.BooleanField(null=True)  # empty follows the family: see collecting.types_for
     # Fields added to the type for this person's own collections. Same shape as CollectionType.fields.
     fields = models.JSONField(default=list)
 

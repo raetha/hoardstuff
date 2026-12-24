@@ -5,7 +5,7 @@
   <p><a href="{% url 'groups' %}">{% translate "Your people" %}</a></p>
   <div class="head"><h1>{{ group }}</h1></div>
   <fieldset><legend>{% translate "Who's in it" %}</legend>
-    {% if group.is_family %}<p>{% url 'types' as types_url %}{% url 'places' as places_url %}{% blocktranslate trimmed %}A manager can change everything in the collections the family adds to, and picks what the family collects in <a href="{{ types_url }}">Types</a>. Everyone else changes only what is theirs. All of them see where things are kept in the family's <a href="{{ places_url }}">places</a>.{% endblocktranslate %}</p>
+    {% if group.is_family %}<p>{% url 'places' as places_url %}{% blocktranslate trimmed %}A manager can change everything in the collections the family adds to. Everyone else changes only what is theirs. All of them see where things are kept in the family's <a href="{{ places_url }}">places</a>.{% endblocktranslate %}</p>
     {% else %}<p>{% translate "A manager decides who is in the group. What each person can do with a collection is set where it is shared." %}</p>{% endif %}
     {% for m in people %}<form class="row" method="post" action="{% url 'group_person' group.pk %}" style="margin-bottom:12px" data-autosubmit>{% csrf_token %}<input type="hidden" name="member" value="{{ m.pk }}">
       <span class="face">{{ m.user.initial }}</span><strong style="flex:1">{{ m.user }}</strong>

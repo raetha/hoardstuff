@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import siteconfig
 
-from . import boxes, collecting, copies, facets, identifiers, statistics
+from . import boxes, copies, facets, identifiers, statistics
 from .models import Item
 from .places import Places
 from .views import PER_PAGE, _collections, _matching
@@ -30,10 +30,9 @@ SORTS = {
 }
 
 
-def _shelves(user, named=()) -> dict:
-    """The collections to look in, by number: not those of a type someone turned off, unless they name one."""
-    off = collecting.turned_off(user)
-    return {s.pk: s for s in _collections(user) if s.type_id not in off or str(s.pk) in named}
+def _shelves(user) -> dict:
+    """The collections to look in, by number."""
+    return {shelf.pk: shelf for shelf in _collections(user)}
 
 
 def in_order(items, sort: str) -> list:
@@ -48,7 +47,7 @@ class Found(facets.Narrowed):
         from hoardstuff.lists.keeping import by_item
 
         self.query = asked.get("q", "").strip()
-        self.shelves = _shelves(user, asked.getlist("in"))
+        self.shelves = _shelves(user)
         places = Places(user)
         items = Item.objects.filter(collection__in=self.shelves)
         if identifier := identifiers.parse(self.query):
@@ -122,7 +121,7 @@ def _has_others(user, shelves: dict) -> bool:
 
 def statistics_page(request):
     named = request.GET.get("in", "")
-    everything = _shelves(request.user, [named])
+    everything = _shelves(request.user)
     if named.isdecimal() and int(named) in everything:
         shelves = {int(named): everything[int(named)]}
     elif named in ("", "all"):

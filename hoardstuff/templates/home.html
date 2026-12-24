@@ -16,12 +16,11 @@
 </section>
 {% endfor %}
 <div class="wrap">
-  {% if hidden %}<p>{% url 'types' as types_url %}{% blocktranslate trimmed count total=hidden|length with names=hidden|join:", " %}{{ names }} is hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% plural %}{{ names }} are hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% endblocktranslate %}</p>{% endif %}
   {% if shelves %}<a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a>
   {% else %}
   <h2>{% translate "Put up your first shelf" %}</h2>
   <p>{% translate "A collection holds one kind of thing. You decide who else can see it." %}</p>
-  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name|said }}</a>{% endfor %}<a class="btn" href="{% url 'types' %}">{% translate "Something else" %}</a></div>
+  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name|said }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">{% translate "Something else" %}</a></div>
   {% endif %}
 </div>
 {% endblock %}

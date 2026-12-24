@@ -12,7 +12,6 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from . import collecting
 from .forms import PlaceForm
 from .models import Item, Place
 from .places import Places, take_away
@@ -30,7 +29,7 @@ def _open(user, pk) -> tuple[Places, Place]:
 
 def _shelves(user) -> dict:
     """The collections whose things a place shows this person, by number."""
-    return {shelf.pk: shelf for shelf in _collections(user).exclude(type__in=collecting.turned_off(user))}
+    return {shelf.pk: shelf for shelf in _collections(user)}
 
 
 def everywhere(request):
