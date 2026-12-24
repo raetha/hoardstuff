@@ -38,6 +38,8 @@ export HOARDSTUFF_DEBUG=1
 .venv/bin/python manage.py runserver
 ```
 
+`docker compose up -d --build` runs it as a container instead, built from your source by the `compose.yaml` at the top.
+
 Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; where that isn't installed, `run_tests.sh` gets it with [uv](https://docs.astral.sh/uv/).
 
 ## Testing
@@ -117,7 +119,7 @@ Day to day:
 Releasing, only when the owner asks:
 
 1. Do a full review and record it in [audits.md](audits.md).
-2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README and point its install steps at the published image. Also for the first release, replace each app's migrations with a new `0001_initial`: databases of test builds have run a step of that name, so they are left as they are. Try that with `scripts/test_upgrade.py origin/dev`, and see what `backups/restoring.py` makes of a backup from a test build, which has steps that are then unknown. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
+2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README, and change `IMAGE_TAG:-dev` to `IMAGE_TAG:-latest` in the Compose files and `IMAGE_TAG=dev` to `IMAGE_TAG=latest` in the `.env.example` files (`grep -rl IMAGE_TAG examples`). A test fails until they agree. The install steps stay as they are. Also for the first release, replace each app's migrations with a new `0001_initial`: databases of test builds have run a step of that name, so they are left as they are. Try that with `scripts/test_upgrade.py origin/dev`, and see what `backups/restoring.py` makes of a backup from a test build, which has steps that are then unknown. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
 3. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
 4. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
 
@@ -141,4 +143,4 @@ For the owner, once:
 
 `.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
 
-`.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. The tests build it too, so a change that breaks it can't merge.
+`.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. It has the plain Compose file too, at `/compose.yaml`, which the install steps download. The tests build it too, so a change that breaks it can't merge.

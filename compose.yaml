@@ -1,5 +1,5 @@
-# Builds and runs HoardStuff from this source: docker compose up -d --build
-# To run a published image, see examples/ instead.
+# For working on HoardStuff: builds the image from this source, with docker compose up -d --build
+# To use HoardStuff, take examples/docker-compose.yml.example, which runs the published image.
 services:
   hoardstuff:
     build:
