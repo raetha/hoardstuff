@@ -198,10 +198,13 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.
 
-- Lists belong to one person. Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
-- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if the list's owner can see it now, and the viewer either can too or it is one that the owner could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
+- Lists belong to one person, who can let others add to them (`ListMembership.adds`). Labels for a whole family are a field on the type, which already shows for everyone and works as a filter.
+- An entry only says that a thing is in a list, never that someone may see it. `lists/showing.py` works that out on every request, for pages and pictures alike: a thing shows if whoever added it can see it now, and the viewer either can too or it is one that whoever added it could show anyone without a list, by sharing the collection or by moving the thing to their own (`may_open`, which a test compares with `Item.can_move`). So a list can't pass on what someone else shared, and nothing has to be cleaned up when a thing moves or sharing ends.
 - Whoever sees a thing only through a list gets it with a copy of its collection that has `public` set, so everything that a public page leaves out stays out. `item.door` makes its links lead into the list.
-- Searching someone else's list looks at titles and makers only, as on a public page.
+- Every entry goes by the rights of who added it (`added_by`, empty for the list's owner), never by those of the list's owner. So the owner sees what others added as anyone does, and who adds a thing decides about no more than they could already. An entry stops counting while whoever added it can't open the list (`ListEntry.objects.standing`), so ending a share or leaving a group needs no cleaning up.
+- A thing is in a list once. When someone adds what is there already, the entry becomes theirs only if that shows it to more people (`keeping.put`).
+- Others' lists are offered with their owner's name, and only that label picks them. A bare name is always one's own list, so nobody shows a thing to others without meaning to. What an import tags goes to one's own lists only.
+- Searching a list looks at titles and makers only, as on a public page, for whatever the person sees only in the list.
 - What a search finds goes in as it is then. A list that followed its search would show things to others that nobody chose to show, and tell them when a price or place changed.
 
 ## What things are worth

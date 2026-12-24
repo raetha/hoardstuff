@@ -1,7 +1,7 @@
 <section class="bay wall" style="{{ list.wall_style }}">
   <div class="plate">
     <h2><a href="{{ list.href }}">{{ list }}</a></h2>
-    <p>{% blocktranslate trimmed count total=list.total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% if list.owner != user %}{% blocktranslate trimmed with owner=list.owner %}, from {{ owner }}{% endblocktranslate %}{% elif list.shared_with %}{% blocktranslate trimmed with shared_with=list.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}{% if list.public_token and list.owner == user %}{% translate ", has a public link" %}{% endif %}</p>
+    <p>{% blocktranslate trimmed count total=list.total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% if list.owner != user %}{% blocktranslate trimmed with owner=list.owner %}, from {{ owner }}{% endblocktranslate %}{% if list.adds %}{% translate ", you can add to it" %}{% endif %}{% elif list.shared_with %}{% blocktranslate trimmed with shared_with=list.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}{% if list.public_token and list.owner == user %}{% translate ", has a public link" %}{% endif %}</p>
   </div>
   {% if list.shown %}<div class="books">{% for item in list.shown %}{% include "_spine.html" %}{% endfor %}</div>
   {% else %}<div class="none"><p>{% translate "Nothing here yet." %}</p></div>{% endif %}
