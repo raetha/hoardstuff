@@ -129,6 +129,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - **RSS:** the feeds that let other tools follow a shelf [ended in October 2026](https://www.goodreads.com/blog/show/20-more-rss-feeds).
 - **Reading its pages by program:** its [terms](https://goodreads.com/terms) rule out robots and data gathering tools. It would also mean keeping a person's Amazon sign-in here. We don't do it.
 - **File out:** My Books, Import and export, on a computer. It [has](https://booksofbrilliance.com/2026/12/17/export-goodreads-library-csv/) shelves, ratings, reviews, private notes, the last date read and the number of reads. It has no progress and no earlier read dates.
+- **The copy of someone's personal data**, which Goodreads sends on request, is a zip of about 40 zips with JSON in them (seen December 2026). `shelvings` has each book's shelf, `reading_sessions` when it was started and finished, `reviews` the ratings and reviews. Books are named only by title and series, without author, ISBN or number, and nothing says how far someone is. A title alone finds the wrong book too easily, so HoardStuff says which file to get instead. The rest is about the person, such as addresses and visits.
 - **File in:** the same page takes a CSV, so HoardStuff can write one. Not confirmed: whether that changes books already on someone's shelves, or only adds new ones.
 
 ## Hardcover
