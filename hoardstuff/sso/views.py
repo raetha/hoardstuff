@@ -214,12 +214,7 @@ def new(request):
                 if user.new_email == held["email"].lower() and held["email_checked"]:
                     addresses.confirm(user, user.new_email)
                 elif user.new_email and mail.ready():
-                    addresses.ask(user)
-                    messages.success(
-                        request,
-                        _("We sent a link to %(new_email)s. Open it to confirm that address.")
-                        % {"new_email": user.new_email},
-                    )
+                    addresses.ask_and_say(request, user)
                 return redirect("home")
             else:
                 messages.error(request, _("That account was linked already. Sign in with it."))

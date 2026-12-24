@@ -206,6 +206,8 @@ def link(request, service):
             }  # fmt: skip
         elif secret := request.POST.get("secret", "").strip():
             _keep(request, plugin, shelf, secret=secret)
+        else:
+            messages.error(request, _("Fill in the %(name)s key first.") % {"name": plugin.name})
     except ServiceError as exc:
         messages.error(request, str(exc))
     return _back(shelf and shelf.pk)

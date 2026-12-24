@@ -8,6 +8,7 @@ from django.urls import reverse
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
+from hoardstuff.lookup import http
 from hoardstuff.plugins.included import open_library
 
 from .conftest import Answer
@@ -318,3 +319,11 @@ def test_pacing_makes_the_second_request_wait(monkeypatch):
     http._wait_turn("Open Library", 1)
     http._wait_turn("Open Library", 1)
     assert slept == [0.1]
+
+
+@pytest.mark.parametrize("status", [401, 429, 500])
+def test_what_a_source_refuses_is_in_the_log_without_its_key(db, web, caplog, status):
+    web.answers["https://films.example"] = Answer(b"", status)
+    with pytest.raises(lookup.SourceError):
+        http.fetch("Films", "https://films.example/3", {"api_key": "hunter2"})
+    assert f"Films answered {status}" in caplog.text and "hunter2" not in caplog.text

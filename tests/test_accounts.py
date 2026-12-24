@@ -116,7 +116,8 @@ def test_new_person_picks_a_password_with_a_link_that_works_once(client, people)
 
 def test_blocked_person_cannot_sign_in(client, people):
     client.force_login(people["alex"])
-    client.post(reverse("person_action", args=[people["robin"].pk]), {"action": "disable"})
+    said = client.post(reverse("person_action", args=[people["robin"].pk]), {"action": "disable"}, follow=True).text
+    assert "sign in any more. Their collections are kept." in said
     client.logout()
     client.post(reverse("login"), {"username": "robin", "password": "a-long-secret"})
     assert client.get("/").status_code == 302

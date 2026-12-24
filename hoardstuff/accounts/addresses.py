@@ -7,11 +7,13 @@ docs/architecture.md has the reasons."""
 import logging
 from datetime import timedelta
 
+from django.contrib import messages
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.functional import lazy
 from django.utils.http import base36_to_int, urlsafe_base64_encode
+from django.utils.translation import gettext as _
 
 from hoardstuff import clock, languages, mail
 
@@ -95,14 +97,29 @@ def find(given: str) -> User | None:
 # ---- what is sent
 
 
-def ask(user) -> bool:
-    """Sends the link that confirms a new address. False if there were too many already."""
+def ask(user) -> None:
+    """Sends the link that confirms a new address. Raises mail.Unsent, also if there were too many already."""
     if guesses.count(f"confirm-address:{user.pk}") > CONFIRMATIONS:
-        return False
+        raise mail.Unsent(_("That's a lot of emails. Try again in 15 minutes."))
     link = mail.link("email_confirm", CONFIRM.make_token(user))
     # Without their name: anyone can make up both that and the address, and send strangers a message that way.
-    mail.later(mail.send, user.new_email, "confirm", languages.of(user), link=link)
-    return True
+    mail.send(user.new_email, "confirm", languages.of(user), link=link)
+
+
+def ask_and_say(request, user) -> None:
+    """The same, and tells whoever waits for the page whether it went."""
+    try:
+        ask(user)
+    except mail.Unsent as unsent:
+        messages.error(
+            request,
+            _("No email was sent to %(person)s. %(error)s") % {"person": user.new_email, "error": unsent},
+        )
+    else:
+        messages.success(
+            request,
+            _("We sent a link to %(new_email)s. Open it to confirm that address.") % {"new_email": user.new_email},
+        )
 
 
 def invite(user) -> str:

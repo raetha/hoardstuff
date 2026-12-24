@@ -74,6 +74,12 @@ def test_people_keep_their_own_keys_and_managers_the_familys(client, people, fam
     assert "The family has one" in client.get(url).text
 
 
+def test_saving_an_empty_box_says_so(client, people):
+    client.force_login(people["alex"])
+    page = client.post(reverse("keys"), {"holder": "me", "service": "tmdb", "secret": " "}, follow=True).text
+    assert "Fill in the" in page and not Connection.objects.exists()
+
+
 def test_a_familys_keys_go_with_it(client, people, family):
     Connection.objects.create(service="tmdb", family=family, secret="family")
     client.force_login(people["alex"])
