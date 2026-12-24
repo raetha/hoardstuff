@@ -35,7 +35,7 @@ Known work for later, most useful first within each group.
 
 - Single sign-on: end sessions here when the service says someone signed out or was blocked (back-channel logout), let a group there decide who runs the server, hide the password form, and more than one service of your own.
 - Authenticator keys encrypted with a key kept apart from the database.
-- Email: signing in to the mail server with OAuth, which Microsoft is moving to, and trying again when the mail server is away. Emails about loans, requests to borrow and invitations to a group (`addresses` and `mail.later` are ready for them).
+- Email: signing in to the mail server with OAuth, which Microsoft is moving to, and trying again when the mail server is away. Emails when someone shares a collection or a list with you, and a link in each email that turns its kind off without signing in (`hoardstuff/notices`).
 - Inviting to groups and collections by username or link, with a yes from the person invited. Sharing now lists everyone on the server.
 - Types visible only to their maker and the people who share a collection. They are now visible to the whole server.
 - Listed public collections (now only by link), following, comments, and borrowing between people who share nothing.

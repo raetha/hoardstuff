@@ -33,6 +33,12 @@ def is_theirs(item, user) -> bool:
     return role in ADDS if whose is None else role is not None and whose == user
 
 
+def who_answers(item) -> list:
+    """Everyone for whom is_theirs is true. The thing has to have its collection."""
+    shelf = item.collection
+    return [person for person in [shelf.owner, *shelf.roles] if is_theirs(item, person)]
+
+
 def can_ask(item, user) -> bool:
     """Whether they can ask to borrow it: they see it, and someone else is there to say yes or no."""
     shelf, whose = item.collection, item.belongs_to

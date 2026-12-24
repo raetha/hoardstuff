@@ -5,6 +5,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from hoardstuff.notices import telling
+
 from .forms import AddPersonForm, GroupForm, NewGroupForm
 from .models import Group, Invitation
 
@@ -56,6 +58,8 @@ def groups(request):
             group.people.create(user=request.user, manager=True)
             for person in form.cleaned_data["people"]:
                 _bring_in(group, person, request.user)
+        for person in form.cleaned_data["people"]:
+            telling.brought_in(group, person, request.user)
         messages.success(
             request,
             _("%(group)s is ready. Share a collection with it from that collection's settings.") % {"group": group},
@@ -101,6 +105,7 @@ def group_person(request, pk):
         form = AddPersonForm(request.POST, group=found)
         if form.is_valid():
             messages.success(request, _bring_in(found, form.cleaned_data["user"], request.user))
+            telling.brought_in(found, form.cleaned_data["user"], request.user)
         else:
             messages.error(request, _("Choose someone to add."))
         return redirect("group", pk)

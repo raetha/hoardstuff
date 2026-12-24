@@ -61,6 +61,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Share a list by itself:** show it to a person, a group or anyone with a link, without opening the collections behind it. Prices, places, notes and owners stay hidden, and things that others only showed to you aren't passed on.
 - **Lending:** note who has a thing, since when and when it should be back, whether or not they have an account. The Loans page shows everything that is out and who has it, what is late, and what you have from others.
 - **Ask to borrow:** people you share with can ask for a thing on its page. Its owner sees that on their first page and says yes or no.
+- **Emails about loans and invitations:** hear by email when someone asks to borrow something, answers you, lends you something or asks you to join a family, and when a loan is due or late. Each person chooses which of these they get. This needs [email set up](docs/guide/settings.md#email).
 - **Wish lists:** as many as you like, with things of any type or none, kept apart from what you own. Find a thing by barcode or name, or paste a shop's page and get its name, picture and price where the shop gives them. Each wish links to searches at Amazon, eBay and the usual shops for its type, beside links of your own. When you get it, move it into a collection.
 - **Gifts without doubles:** share a wish list with people, a group or anyone with a link. Others mark what they will give, and you never see that.
 - **Moving things:** the owner of a thing can move it between their own and shared collections.

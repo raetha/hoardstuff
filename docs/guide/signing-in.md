@@ -12,9 +12,13 @@ Fill in your address under **Your account → Your email address**, and open the
 - You can get a new password by yourself.
 - You get an email when your password, address, authenticator app or passkeys are changed, in case it wasn't you.
 
-It is used for nothing else, and only you and those who run the server see it. An address that isn't confirmed can't do any of this, because it might have a typing mistake in it and be someone else's. An invitation that came by email confirms the address when you open it.
+It is also where [the emails you choose](#emails-you-get) go. Only you and those who run the server see it. An address that isn't confirmed can't do any of this, because it might have a typing mistake in it and be someone else's. An invitation that came by email confirms the address when you open it.
 
 This needs a server that can [send email](settings.md#email). Until then, an address you fill in is kept.
+
+## Emails you get
+
+**Your account → Emails you get** lists what HoardStuff can write to you about: [loans and requests to borrow](lending.md#get-an-email-about-it), and being asked to join a family or added to a group. All are on until you turn them off, and everything in them is on your first page or under **Loans** and **People** too. You always get the emails about how you sign in.
 
 ## Forgot your password?
 

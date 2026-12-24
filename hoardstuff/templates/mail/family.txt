@@ -1,0 +1,12 @@
+{% autoescape off %}{% blocktranslate trimmed %}{{ by }} asks you to join “{{ group }}”{% endblocktranslate %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% blocktranslate trimmed %}{{ by }} asks you to be in the family “{{ group }}” on {{ server_name }}. See what that means, and say yes or no, here:{% endblocktranslate %}
+
+{{ link }}
+
+{% translate "Until you say yes, nothing changes." %}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}

@@ -1,0 +1,14 @@
+{% autoescape off %}{% if loans|length == 1 %}{% blocktranslate trimmed with called=loans.0.item.called who=loans.0.who %}{{ called }} should be back from {{ who }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=loans|length %}{{ total }} thing you lent out is late{% plural %}{{ total }} things you lent out are late{% endblocktranslate %}{% endif %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% translate "This should have come back:" %}
+{% for loan in loans %}
+- {% blocktranslate trimmed with called=loan.item.called who=loan.who day=loan.due_on|date:_("j F Y") %}{{ called }}: {{ who }} has it, until {{ day }}{% endblocktranslate %}{% endfor %}
+
+{% translate "Under Loans you can note that it's back, or give it more time:" %}
+
+{{ link }}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}
