@@ -123,6 +123,15 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 
 **Fetch the numbers of the collections someone sees first, and then their things.** `Collection.objects.visible_to` inside a query for things made PostgreSQL and MariaDB read every thing on the server: a second for Editions on the one, almost seven on the other, now about a tenth. A test looks for it.
 
+## Keeping the database right
+
+Migrations bring a database up to date. `siteconfig/structure.py` finds what they can't: something that is missing although its migration ran, such as after a test build changed one, a failed update or a change by hand. It runs when HoardStuff starts and from **Server settings → Database**.
+
+- **It compares with the models as they were after the last migration that ran,** so it can run before the others do. They then find what they expect.
+- **It only adds and widens:** tables, columns, indexes, rules, and columns that take less than they should. Columns it doesn't know, other kinds of values and rows that break a rule are told and left alone. With SQLite, a backup is made first.
+- **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
+- **The built-in types** are compared with `builtin_types.py`, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+
 ## Whose word a detail is
 
 `inventory/details.py` gives every detail of a thing one name, its path: `title`, or `data.pages`. `fields_of(collection)` lists them all, people's own fields included, so forms, history, import and export agree on what there is.
