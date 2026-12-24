@@ -18,6 +18,7 @@
     </fieldset>
     {% if lists or wish_lists %}<p>{% blocktranslate trimmed count lists=lists %}{{ lists }} list comes back with the things in it.{% plural %}{{ lists }} lists come back with the things in them.{% endblocktranslate %} {% if wish_lists %}{% blocktranslate trimmed count wish_lists=wish_lists %}So does {{ wish_lists }} wish list.{% plural %}So do {{ wish_lists }} wish lists.{% endblocktranslate %} {% endif %}{% translate "One with the name of a list you have goes in that one, which others see if you shared it." %}</p>{% endif %}
     {% if people %}<div class="f"><label class="tick"><input type="checkbox" name="share" value="1"{% if share %} checked{% endif %}><span>{% translate "Share new collections and lists as they were" %}<small>{% blocktranslate trimmed with people=people|join:", " %}With who has the same name here: {{ people }}. Leave this off if those aren't the same people.{% endblocktranslate %}</small></span></label></div>{% endif %}
+    {% if settings %}<div class="f"><label class="tick"><input type="checkbox" name="settings" value="1"{% if bring_settings %} checked{% endif %}><span>{% translate "Bring your own settings back too" %}<small>{% translate "Such as your theme, your language and clock, and how you arranged your home page. What you chose here already stays." %}</small></span></label></div>{% endif %}
     <div class="row"><button class="btn go" name="save" value="1">{% translate "Bring it back" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button></div>
   </form>
 </div>

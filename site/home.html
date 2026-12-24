@@ -32,6 +32,7 @@
 <section class="wrap"><h2>The guide</h2>
   <div class="contents">{% for part in menu %}<div><h3>{{ part.name }}</h3><ul>{% for p in part.pages %}<li><a href="guide/{{ p.file }}">{{ p.title }}</a></li>{% endfor %}</ul></div>{% endfor %}</div>
 </section>
+<section class="wrap prose"><h2>Help us make a phone app</h2>{{ app|safe }}</section>
 </main>
 <footer>HoardStuff's source is available under the <a href="{{ repo }}/blob/main/LICENSE.md">Functional Source License</a>. <a href="guide/privacy.html">Privacy</a>. The titles on these shelves are sample data.</footer>
 </body>

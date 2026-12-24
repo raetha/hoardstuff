@@ -10,7 +10,6 @@ Known work for later, most useful first within each group.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - Quicker exports: 10,000 things take 4 to 5 seconds.
-- Put a count back together: things that were set apart, by a tag or by moving some copies, as one thing with a count again.
 - Move things between types.
 - Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
@@ -25,7 +24,7 @@ Known work for later, most useful first within each group.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
-- TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
+- BoardGameGeek's "Powered by BGG" logo in the footer, before a public server uses it. It has to be one of the files on [its page](https://boardgamegeek.com/using_the_xml_api). The footer says it in words until then.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.

@@ -10,6 +10,6 @@ class WishesConfig(AppConfig):
     name = "hoardstuff.wishes"
 
     def ready(self):
-        from . import prices  # noqa: F401, registers its job
+        from . import arriving, prices  # noqa: F401, registers their jobs
 
         post_delete.connect(remove_files, sender=self.get_model("Wish"))

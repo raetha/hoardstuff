@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 
@@ -11,14 +12,16 @@ from django.test import Client
 from django.urls import resolve, reverse
 from django.utils import timezone
 
-from hoardstuff import siteconfig
+from hoardstuff import jobs, siteconfig
 from hoardstuff.https.middleware import loggable
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Candidate
 from hoardstuff.urls import urlpatterns
-from hoardstuff.wishes import pages, prices, stores
+from hoardstuff.wishes import arriving, pages, prices, stores
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
+
+from .conftest import Answer
 
 
 @pytest.fixture
@@ -416,3 +419,83 @@ def test_amazon_pages_are_never_asked_for(monkeypatch, host):
     monkeypatch.setattr(covers, "download", lambda url: pytest.fail("asked"))
     with pytest.raises(pages.Unreadable):
         pages.ask(f"https://{host}/dp/0441013597")
+
+
+# ---- what follows after adding
+
+
+@pytest.fixture
+def later(monkeypatch):
+    """What would be done after the page has answered."""
+    asked = []
+    monkeypatch.setattr(jobs, "soon", lambda work, *given: asked.append((work, given)))
+    return lambda: [work(*given) for work, given in asked]
+
+
+@pytest.fixture
+def wished(client, people, xmas, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    client.force_login(people["robin"])
+    found = replace(FOUND, cover_url="https://covers.example/dune.jpg")
+
+    def one():
+        client.post(reverse("wish_add", args=[xmas.pk]), {"type": "books", "candidate": found.signed})
+        return Wish.objects.get()
+
+    return one
+
+
+BOOK = {"openlibrary.org/books/OL1M": {"edition_name": "First"}}
+
+
+def test_a_wish_does_not_wait_for_its_picture(client, wished, xmas, later, web, picture):
+    web.answers |= {"covers.example": picture(), **BOOK}
+    dune = wished()
+    assert (dune.title, dune.cover, web.asked) == ("Dune", "", [])
+    client.post(
+        reverse("wish_edit", args=[xmas.pk, dune.pk]), {"title": "Dune, for Sam", "type": dune.type_id, "count": 1}
+    )
+    later()
+    dune.refresh_from_db()
+    assert dune.title == "Dune, for Sam" and dune.cover and dune.ask_at is None
+    assert dune.found["data"]["edition"] == "First"
+
+
+def test_a_picture_that_fails_is_fetched_later(wished, web, picture):
+    web.answers |= {"covers.example": Answer(b"", 503), **BOOK}
+    dune = wished()
+    assert dune.ask_tries == 1 and dune.ask_at > timezone.now() and dune.found["data"]["edition"] == "First"
+    web.answers["covers.example"] = picture()
+    arriving.fetch_wishes()  # too early
+    assert not Wish.objects.get().cover
+    Wish.objects.update(ask_at=timezone.now())
+    arriving.fetch_wishes()
+    dune.refresh_from_db()
+    assert dune.cover and (dune.ask_at, dune.ask_tries) == (None, 0)
+
+
+def test_it_stops_trying_in_the_end(wished, web):
+    web.answers |= {"covers.example": Answer(b"", 503), **BOOK}
+    dune = wished()
+    for _ in range(5):
+        Wish.objects.exclude(ask_at=None).update(ask_at=timezone.now())
+        arriving.fetch_wishes()
+    dune.refresh_from_db()
+    assert (dune.ask_at, dune.ask_tries) == (None, 5)
+
+
+def test_a_wish_removed_meanwhile_leaves_no_files(wished, later, web, picture, settings, monkeypatch):
+    web.answers |= {"covers.example": picture(), **BOOK}
+    wished()
+    fetch = covers.fetch
+    monkeypatch.setattr(covers, "fetch", lambda *args, **more: (fetch(*args, **more), Wish.objects.all().delete())[0])
+    later()
+    assert not list(settings.MEDIA_ROOT.rglob("*.jpg"))
+
+
+def test_one_that_came_before_its_picture_gets_it_in_the_collection(client, wished, xmas, shelf, web, picture):
+    web.answers |= {"covers.example": Answer(b"", 503), **BOOK}
+    dune = wished()
+    web.answers["covers.example"] = picture()
+    client.post(reverse("wish_got", args=[xmas.pk, dune.pk]), {"to": shelf.pk})
+    assert shelf.items.get().cover

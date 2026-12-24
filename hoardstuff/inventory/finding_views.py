@@ -30,7 +30,7 @@ def search(request):
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
     page = page_of(request, in_order(found.items, sort))
-    whole = Item.objects.select_related("box").in_bulk([item.pk for item in page])
+    whole = Item.objects.select_related("box", "owner").in_bulk([item.pk for item in page])
     page.object_list = shelve((whole[item.pk] for item in page), mine)
     copies.tell_whose(request.user, *page.object_list)
     boxes.tell(*page.object_list)

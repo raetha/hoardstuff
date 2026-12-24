@@ -40,3 +40,7 @@ It needs https, or `localhost`.
 Anyone who can open the browser on that device, so only keep a copy on one that is yours and that locks.
 
 The copy is deleted when you choose **Delete it from this device**, sign out there, or delete your account. If you lost the phone, [sign it out](signing-in.md#where-youre-signed-in) from another device: it deletes the copy the next time it reaches your server. If it can't reach it for 30 days, the copy is deleted when someone opens HoardStuff there.
+
+## A real app
+
+We'd like to make an app for the phone's own store one day, one that also lets you add and change things without a connection. [How you can help](../../README.md#help-us-make-a-phone-app) with that is in the README.

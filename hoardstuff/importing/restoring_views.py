@@ -95,7 +95,11 @@ def bring_back_check(request, pk):
                 into = {row["at"]: row["chosen"] for row in rows if row["chosen"]}
                 document = export.document
                 if into or document.parts("wish_lists") or document.true("everything"):
-                    waiting.asked = {"into": into, "share": "share" in request.POST}
+                    waiting.asked = {
+                        "into": into,
+                        "share": "share" in request.POST,
+                        "settings": "settings" in request.POST,
+                    }
                     waiting.save()
                     bringing_back.begin(waiting)
                     return redirect("bring_back_check", pk)
@@ -106,6 +110,8 @@ def bring_back_check(request, pk):
                 "lists": len(export.document.parts("lists")), "wish_lists": len(export.document.parts("wish_lists")),
                 "people": Sharing(request.user).everyone(export),
                 "bare": export.zip is None, "new": NEW, "share": "share" in request.POST,
+                "settings": bool(export.document.part("settings")),
+                "bring_settings": request.method != "POST" or "settings" in request.POST,
             }  # fmt: skip
     except (BadFile, FileNotFoundError) as exc:
         raise Http404 from exc

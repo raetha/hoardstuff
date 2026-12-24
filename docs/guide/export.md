@@ -4,7 +4,7 @@ What you put in is yours to take out: to keep a copy, to work with in a spreadsh
 
 ## Take everything
 
-Choose **Export your collections** on your account page, then **Download everything**. You get one zip file with every collection you can see, your [lists](lists.md) and [wish lists](wishes.md), your [places](places.md), and all pictures, receipts and other files. This is the one to keep, or to move to another HoardStuff: you can [bring it back](#bring-an-export-back) at any time.
+Choose **Export your collections** on your account page, then **Download everything**. You get one zip file with every collection you can see, your [lists](lists.md) and [wish lists](wishes.md), your [places](places.md), all pictures, receipts and other files, and your own settings. This is the one to keep, or to move to another HoardStuff: you can [bring it back](#bring-an-export-back) at any time.
 
 ## Choose what you need
 
@@ -57,12 +57,13 @@ Everything in the file comes back, except for what is named at the end: details 
 - **Sharing** isn't turned on by itself. If people or groups with the same names are here, you can tick **Share new collections and lists as they were**. Public links are always new.
 - **Things of other people** keep their owner if that person is in the collection here. Otherwise they are yours until you say otherwise, and you are told how many.
 - **In a collection that isn't yours** you can do what you always can: add your own things if you may add, and get back your ratings and dates if you may only look.
+- **Your settings** come along with **Download everything**: your theme, language, time zone and clock, how you arranged your home page, and which emails you turned off. Untick **Bring your own settings back too** if you don't want them. What you chose here already stays.
 - **[Tags](tags.md)** come back, unless something else of yours has that code by now.
 - **Printed labels** open the same places again, unless a place with that name was here already: that one keeps its own label.
 - **Without the pictures,** from a JSON file alone, covers that came from a source are looked up again. You can bring in the zip file later to add the rest.
 - **How large it can be:** up to 4 GB, if the server's disk has room. A proxy in front of HoardStuff can have a lower limit: 210 MB in [our examples](internet.md), and 100 MB with Cloudflare. For a larger file, use an address that goes around the proxy, raise its limit for a while, or export a few collections at a time.
 
-Left behind are your settings, such as your theme and how you arranged your home page, what was in the bin, who added what to a list, links to accounts at other services, requests to borrow, and market prices, which are looked up again.
+Left behind are your password and how you sign in, what was in the bin, who added what to a list, links to accounts at other services, requests to borrow, and market prices, which are looked up again.
 
 ## Moving to another program
 
@@ -78,4 +79,4 @@ For people who write programs: the JSON file is also [JSON-LD](https://json-ld.o
 
 - In a CSV file, text that starts with `=`, `+`, `-` or `@` gets a `'` in front, so that a spreadsheet doesn't run it as a formula.
 - Values in a field you have since removed aren't exported. Add the field again to get them.
-- An export isn't a backup of your server: people, groups and settings aren't in it. For that, see [Updates and backups](upkeep.md).
+- An export isn't a backup of your server: people, groups and the server's settings aren't in it. For that, see [Updates and backups](upkeep.md).

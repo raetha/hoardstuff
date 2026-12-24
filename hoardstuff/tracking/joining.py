@@ -1,0 +1,45 @@
+"""What people made of two copies, once they are counted as one thing (inventory/copies.py)."""
+
+from .models import Link, OutsideId, Personal
+
+
+def join(item, other) -> None:
+    """Moves what each person said about *other*, and what services know it by, to *item*."""
+    kept = {mine.user_id: mine for mine in Personal.objects.filter(item=item)}
+    for theirs in Personal.objects.filter(item=other):
+        if mine := kept.get(theirs.user_id):
+            _together(mine, theirs)
+            mine.save()
+        else:
+            Personal.objects.filter(pk=theirs.pk).update(item=item)
+    there = set(OutsideId.objects.filter(item=item).values_list("user_id", "service"))
+    for number in OutsideId.objects.filter(item=other):
+        if (number.user_id, number.service) not in there:
+            OutsideId.objects.filter(pk=number.pk).update(item=item)
+        elif number.remote_id:
+            _dont_add(number)
+
+
+def _together(mine: Personal, other: Personal) -> None:
+    """One person's word about both. Where the two differ, the last one counts, and no review or date is lost."""
+    last, first = sorted((mine, other), key=lambda one: one.changed_at, reverse=True)
+    reads = [*first.reads, *(read for read in last.reads if read not in first.reads)]
+    reviews = dict.fromkeys(filter(None, (first.review, last.review)))
+    status, far = last.status or first.status, last if last.status else first
+    values = {
+        "status": status, "pages_read": far.pages_read, "seconds_heard": far.seconds_heard,
+        "rating": first.rating if last.rating is None else last.rating, "review": "\n\n".join(reviews),
+        "reads": sorted(reads, key=lambda read: read.get("finished") or "9999"),
+        "times": max(first.times, last.times, sum("finished" in read for read in reads)),
+    }  # fmt: skip
+    for name, value in values.items():
+        setattr(mine, name, value)
+
+
+def _dont_add(number: OutsideId) -> None:
+    """A service that has both copies would otherwise bring the second one back."""
+    for link in Link.objects.filter(connection__user=number.user_id, connection__service=number.service):
+        folders = link.connection.state.get("folders", {})  # it can be in any of them: see syncing._number
+        names = [number.remote_id, *(f"{number.remote_id}@{folder}" for folder in folders)]
+        link.added = [*link.added, *(name for name in names if name not in link.added)]
+        link.save(update_fields=["added"])

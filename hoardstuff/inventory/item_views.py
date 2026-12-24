@@ -264,6 +264,27 @@ def item_apart(request, pk):
 
 
 @require_POST
+def item_join(request, pk):
+    """Counts another copy together with this one."""
+    thing = open_to_change(request.user, pk)
+    other = open_to_change(request.user, number(request.POST.get("other", "")))
+    if not copies.can_join(thing, other, request.user):
+        raise Http404
+    if differ := copies.join(thing, other, by=request.user):
+        messages.error(
+            request,
+            _("These two differ, so they stay apart: %(what)s. Make that the same on both first.")
+            % {"what": ", ".join(differ)},
+        )
+    else:
+        thing.refresh_from_db(fields=["copies"])
+        messages.success(
+            request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
+        )
+    return redirect("item", pk)
+
+
+@require_POST
 def picture_add(request, pk):
     thing = open_to_change(request.user, pk)
     form = PictureForm(request.POST, request.FILES)

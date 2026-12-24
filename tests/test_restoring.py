@@ -67,7 +67,8 @@ NOT_BACK = {
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
     "inventory.SlotBook": {},
-    "wishes.Wish": {}, "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
+    "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
+    "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
     "inventory.ItemChange": {},
     "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"}, "files.Attachment": {},
     "lists.ListEntry": {
@@ -81,7 +82,7 @@ ELSEWHERE = {
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
-    "importing.Unfilled": "only waits", "notices.Muted": "a setting of the person's, not of their things",
+    "importing.Unfilled": "only waits", "notices.Muted": "one of their settings, tested by itself",
 }  # fmt: skip
 APPS = ("inventory", "files", "lending", "lists", "tracking", "wishes", "importing", "notices")
 
@@ -346,6 +347,41 @@ def test_nothing_is_lost(hoard, robin, people):
     again, _page = bring_back(robin, content, share=1)
     assert again["added"] == 0 and again["known"] == outcome["added"] and again["wishes"] == 0
     assert everything(people["robin"]) == after
+
+
+def test_their_settings_come_along(hoard, robin, people):
+    me, films = people["robin"], Collection.objects.get(name="Films")
+    me.theme, me.mode, me.time_zone, me.hours = "harbour", "dark", "Europe/Amsterdam", "12"
+    me.home = {"order": [f"shelf-{films.pk}", "loans", f"shelf-{hoard.pk}", "shelf-999"], "hidden": ["lately"]}
+    me.save()
+    me.muted.create(kind="late")
+    content = download(robin)
+    wipe()
+    me.muted.all().delete()
+    me.theme, me.mode, me.time_zone, me.hours, me.home = "hoardstuff", "light", "", "", {}
+    me.save()
+    bring_back(robin, content)  # unless they want that
+    me.refresh_from_db()
+    assert me.theme == "hoardstuff" and not me.home
+    wipe()
+    assert "Bring your own settings back too" in robin.get(send(robin, content).url).text
+    bring_back(robin, content, settings=1)
+    me.refresh_from_db()
+    assert (me.theme, me.mode, me.time_zone, me.hours) == ("harbour", "light", "Europe/Amsterdam", "12")
+    films, books = (Collection.objects.get(name=name).pk for name in ("Films", "Robin's books"))
+    assert me.home == {"order": [f"shelf-{films}", "loans", f"shelf-{books}"], "hidden": ["lately"]}
+    assert me.muted.get().kind == "late"
+
+
+@pytest.mark.parametrize("home", [["a"], {"order": 3, "hidden": [[], {}, True, 99, "shelf-1", "loans"]}])
+def test_settings_that_make_no_sense_are_left(robin, people, home):
+    export = {"format": "hoardstuff-export", "format_version": 1, "everything": True, "collections": [],
+              "settings": {"theme": "x", "language": "xx", "hours": 7, "emails_off": ["x"], "home": home}}  # fmt: skip
+    bring_back(robin, json.dumps(export).encode(), settings=1)
+    me = people["robin"]
+    me.refresh_from_db()
+    assert (me.theme, me.language, me.hours, me.muted.count()) == ("hoardstuff", "", "", 0)
+    assert me.home in ({}, {"order": [], "hidden": ["loans"]})
 
 
 def test_what_changed_since_stays(hoard, robin, people):

@@ -96,6 +96,8 @@ A copy that is signed, in another condition or in another place is best kept as 
 - **Add one that differs** starts a new one with all the details and the cover filled in.
 - **One of these 3 differs** takes one out of a number you already have, with its share of the price.
 
+Do they turn out to be the same after all? Under **Other copies**, choose **Count it with this one**. The two become one thing with a number, and what they cost is added up. Pictures, files, tags, loans, lists and what each person said about them come along. When something differs, such as the condition or where they are, HoardStuff says what, and leaves both as they are. This works for copies of the same person in the same collection.
+
 **Other copies** on a thing's page lists every copy you can see: yours, and those of people who share a collection with you, with whose each one is. What someone else paid, their notes and where they keep it stay [hidden](sharing.md), and you never hear of a copy in a collection you can't open.
 
 HoardStuff takes two things for copies of each other by their ISBN, barcode or number at the source. Without those, title and maker have to be the same, and nothing else may differ, such as the format or the publisher.
