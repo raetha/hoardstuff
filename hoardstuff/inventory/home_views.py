@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff import mail
 from hoardstuff.backups import schedule
 from hoardstuff.groups.views import invitations_for
 from hoardstuff.lending import loans
@@ -141,6 +142,7 @@ def home(request):
         "left_out": [part.shelf for part in parts if part.shelf and not part.shown],
         "hidden": [shelf for shelf in everything if shelf.type_id in off],
         "invitations": invitations_for(user), "loan_news": news(user, everything),
+        "unconfirmed": not user.email and mail.ready(),
     }  # fmt: skip
     if user.is_staff:
         context["backup_worry"] = schedule.worry()

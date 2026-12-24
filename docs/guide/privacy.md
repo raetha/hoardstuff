@@ -13,7 +13,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | What | Why | How long |
 | --- | --- | --- |
 | Your username, the name others see, the theme, language, time zone and clock you picked, how you arranged your home page, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
-| Your email address, if you give one | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you remove it |
+| Your email address | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you change it or delete your account |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | Accounts you sign in with, at Authentik, Google or another service: which service, a hash of its number for you, your address or username there, and when you last used it | To let you in with it | Until you unlink it |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
