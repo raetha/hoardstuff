@@ -8,6 +8,18 @@ Choose **New collection** at the bottom of your home page. Pick what's in it, gi
 
 A collection keeps the type it started with. If what you collect isn't in the list, [turn on another type](types.md) or make one.
 
+## Arrange your home page
+
+Choose **Arrange this page** at the bottom of your home page. Drag a row by its dots, or use the arrows, and untick what you don't want there. Then choose **Save**. Only you see it that way, also when you share the collections. Links at the bottom of your home page still open the collections you left out.
+
+Besides your shelves, there are three parts you can move or leave out. Each only shows when there is something in it.
+
+- **In progress** has what you are reading, watching or playing, and how far you are. Say so on a thing's own page. Nobody else sees it.
+- **Added lately** has what came in the last 30 days on the shelves you show, also what others added.
+- **On loan** has what you [lent](lending.md) and what you have from others, with what is due first in front.
+
+A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the shelves by name, then what is on loan.
+
 ## Look at it
 
 Every collection can be seen in these views, and HoardStuff remembers the one you used last:

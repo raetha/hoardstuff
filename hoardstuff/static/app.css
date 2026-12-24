@@ -273,6 +273,17 @@ td a { font-weight: 650; }
 .bay .books { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; height: 204px; overflow: hidden; }
 .bay .books .spine { margin-top: calc(204px - var(--h)); }
 .bay .none { align-self: end; padding-bottom: 26px; }
+/* What isn't a collection stands on a shelf without paint, some of it with the cover to the front. */
+.plain-wall { --wall: var(--panel); --board: var(--field); --on-wall: var(--ink); background: var(--wall); color: var(--on-wall); }
+.facing { display: flex; gap: 26px; align-items: flex-end; min-height: 160px; margin: 0; padding: 6px 0 0; list-style: none; overflow-x: auto; }
+.facing li { flex: none; display: flex; gap: 12px; align-items: flex-end; width: 226px; }
+.facing li > div { flex: none; width: 92px; }
+.facing .cover { border-radius: 3px 3px 0 0; box-shadow: none; }
+.facing .cover img { max-height: 150px; object-fit: cover; }
+.facing .cover .txt { font-size: 15px; }
+.facing p { margin: 0 0 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.facing p > :first-child { font-weight: 650; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.facing span { display: block; margin-top: 3px; font-size: 15px; }
 
 .shelf {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; padding: 0 var(--gutter);
@@ -594,6 +605,17 @@ dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-
 .chips input { position: absolute; opacity: 0; }
 .chips input:checked + i { outline: 4px solid var(--ink); outline-offset: 2px; }
 .chips input:focus-visible + i { outline: 3px solid var(--accent); outline-offset: 5px; box-shadow: 0 0 0 5px var(--on-accent); }
+.arrange { list-style: none; margin: 0 0 18px; padding: 0; border-top: 1px solid var(--line); }
+.arrange li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.arrange li.held { background: var(--panel); }
+.arrange label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; cursor: pointer; }
+.arrange label > span { overflow-wrap: anywhere; font-weight: 650; }
+.arrange small { display: block; font-weight: 400; font-size: 15px; color: var(--soft); }
+.arrange i { flex: none; width: 34px; height: 34px; border-radius: 4px; background: var(--wall, var(--panel)); border: 1px solid var(--field); border-bottom: 7px solid var(--board, var(--field)); }
+.arrange .btn { min-width: 44px; padding-inline: 0; justify-content: center; }
+.grip { flex: none; align-self: stretch; width: 30px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.grip::before { content: ""; width: 18px; height: 27px; background: radial-gradient(circle, var(--soft) 0 2px, transparent 2.5px) 0 0 / 9px 9px; }
+.held .grip { cursor: grabbing; }
 .themes { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 14px; margin: 4px 0 18px; }
 .chips .sample { height: 84px; display: grid; grid-template: 20px 1fr / 1fr auto; overflow: hidden; background: var(--bg); color: var(--ink); border: 1px solid var(--field); }
 .sample b { grid-column: 1 / -1; background: var(--bar); border-bottom: 1px solid var(--line); }
