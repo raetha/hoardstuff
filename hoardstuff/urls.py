@@ -148,6 +148,7 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/sources/", siteconfig.sources, name="sources"),
     path("settings/look/", siteconfig.look, name="look"),
+    path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
     path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
