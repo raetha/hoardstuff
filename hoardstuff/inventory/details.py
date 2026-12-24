@@ -197,6 +197,8 @@ def take(item, found) -> None:
         # The number scanned from this very thing is surer than another one for the same work.
         said.pop("identifier", None)
     item.synced = {**item.synced, **said}
+    # Where both say the same, nobody has a word of their own, as in keep_own(). A list often says what its source does.
+    item.edited = [path for path in item.edited if path not in said or read(item, path) != said[path]]
     for path, value in said.items():
         if path not in item.edited:
             write(item, path, value)
