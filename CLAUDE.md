@@ -53,6 +53,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
+- How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is marked for translation, never with an f-string (`docs/development.md`, "Translations"). A test finds what isn't.

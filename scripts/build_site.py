@@ -32,7 +32,8 @@ PUBLIC = "film-night"  # the address of the collection the demo shares with ever
 PUBLIC_LIST = "rainy-sunday"  # and of the list
 PUBLIC_WISHES = "christmas"  # and of the wish list
 FOLLOWED = {"view", "type", "page", "in", "by"}  # link parameters that get a page of their own
-SKIPPED = ("/account/authenticator/", "/offline/")  # these make a key for a real phone, and a copy on one
+# These make a key for a real phone, a copy on one, and a new pick each time, which demo.js does by itself.
+SKIPPED = ("/account/authenticator/", "/offline/", "/search/pick/")
 ATTRIBUTE = re.compile(r'\b(href|src|action)="([^"]*)"')
 
 

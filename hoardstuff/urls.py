@@ -36,6 +36,7 @@ urlpatterns = [
     path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
+    path("search/pick/", finding.pick, name="pick"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("several/", several.pick, name="several"),
     path("several/change/", several.change, name="several_change"),
