@@ -13,9 +13,10 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_views as things
+from hoardstuff.inventory import labels, report
+from hoardstuff.inventory import parting_views as parting
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
-from hoardstuff.inventory import report
 from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
@@ -44,6 +45,7 @@ urlpatterns = [
     path("collections/<int:pk>/settings/", inventory.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", inventory.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", inventory.collection_public, name="collection_public"),
+    path("collections/<int:pk>/leave/", parting.collection_leave, name="collection_leave"),
     path("collections/<int:pk>/delete/", inventory.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
@@ -84,6 +86,8 @@ urlpatterns = [
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
+    path("places/labels/", labels.labels, name="labels"),
+    path("at/<slug:code>", places.at, name="at"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
     path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),
@@ -109,6 +113,7 @@ urlpatterns = [
     path("lists/<int:pk>/public/", lists.list_public, name="list_public"),
     path("lists/<int:pk>/delete/", lists.list_delete, name="list_delete"),
     path("lists/<int:pk>/things/<int:item>/", lists.list_item, name="list_item"),
+    path("lists/<int:pk>/things/<int:item>/out/", lists.list_out, name="list_out"),
     path("lists/<int:pk>/things/<int:item>/cover/<str:name>", lists.list_cover, name="list_cover"),
     path("wishes/", wishes.index, name="wishes"),
     path("wishes/new/", wishes.start, name="wish_start"),
@@ -138,6 +143,7 @@ urlpatterns = [
     path("groups/<int:pk>/", groups.group, name="group"),
     path("groups/<int:pk>/people/", groups.group_person, name="group_person"),
     path("groups/<int:pk>/answer/", groups.group_answer, name="group_answer"),
+    path("groups/<int:pk>/leave/", groups.group_leave, name="group_leave"),
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
@@ -154,6 +160,8 @@ urlpatterns = [
     path("settings/backups/", backups.backups, name="backups"),
     path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
     path("settings/email/", mail.edit, name="mail"),
+    path("settings/email/google/", mail.google_start, name="mail_google"),
+    path("settings/email/google/back/", mail.google_back, name="mail_google_back"),
     path("settings/https/", https.edit, name="https"),
     path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),

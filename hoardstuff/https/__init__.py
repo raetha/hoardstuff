@@ -40,6 +40,12 @@ def networks(value: str) -> list:
     return found
 
 
+def bases(request) -> list[str]:
+    """The addresses that another service can send people back to: the one people open, and the one in use now."""
+    public = siteconfig.get("url").rstrip("/") if host() else ""
+    return list(dict.fromkeys(filter(None, (public, f"{request.scheme}://{request.get_host()}"))))
+
+
 def host() -> str:
     """The name in the address people open, if that is an https one."""
     try:

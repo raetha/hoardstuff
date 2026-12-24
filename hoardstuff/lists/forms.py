@@ -6,7 +6,7 @@ from hoardstuff.groups.models import Group
 from hoardstuff.inventory.forms import ShareForm
 
 from .keeping import tidy
-from .models import ThingList
+from .models import NamedList, ThingList
 
 
 class ListForm(forms.ModelForm):
@@ -36,13 +36,31 @@ class ListForm(forms.ModelForm):
 
 
 class ListShareForm(ShareForm):
-    """Who to show a list to. There is nothing to choose about what they can do, which is only looking."""
+    """Who to show a list or a wish list to."""
 
-    def __init__(self, *args, found: ThingList, **kwargs):
+    def __init__(self, *args, found: NamedList, **kwargs):
         super().__init__(*args, collection=found, **kwargs)
         del self.fields["role"]
 
-    def save(self, found: ThingList) -> str:
+    def save(self, found: NamedList, **more) -> str:
         who = self.found[self.cleaned_data["who"]]
-        found.memberships.create(**({"group": who} if isinstance(who, Group) else {"user": who}))
+        found.memberships.create(**({"group": who} if isinstance(who, Group) else {"user": who}), **more)
         return str(who)
+
+
+LOOK, ADD = "look", "add"
+ROLES = {LOOK: gettext_lazy("Can look"), ADD: gettext_lazy("Can look and add things")}
+
+
+class ThingListShareForm(ListShareForm):
+    """Also whether they can add to it. Nobody else can add to someone's favorites."""
+
+    def __init__(self, *args, found: ThingList, **kwargs):
+        super().__init__(*args, found=found, **kwargs)
+        if not found.favorites:
+            self.fields["role"] = forms.ChoiceField(
+                choices=ROLES.items(), label=gettext_lazy("What they can do"), required=False
+            )
+
+    def save(self, found: ThingList) -> str:
+        return super().save(found, adds=self.cleaned_data.get("role") == ADD)
