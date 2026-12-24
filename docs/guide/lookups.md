@@ -3,7 +3,7 @@
 | Collection | Without a key | With a key |
 | --- | --- | --- |
 | Books | Open Library, then Google Books | More [Google Books](keys.md#google-books) requests |
-| Music | MusicBrainz and the Cover Art Archive | |
+| Music | MusicBrainz and the Cover Art Archive | [Discogs](keys.md#discogs): pressings that MusicBrainz doesn't have; free, see [below](#music) |
 | DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](keys.md#tmdb): posters and more; free for personal use |
 | Comics | Grand Comics Database: facts, no covers, 30 requests an hour | [Metron](keys.md#metron): covers, variants, characters and full barcodes; free, see [below](#comics) |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](keys.md#boardgamegeek): box art, complexity, mechanics; it approves each application |
@@ -40,6 +40,12 @@ Without a token, HoardStuff asks the Grand Comics Database. It knows comics from
 A collected edition with an ISBN is looked up at Open Library too.
 
 What both databases say about comics is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). If you publish it yourself, name them and share it the same way. The pictures belong to the comics' publishers.
+
+## Music
+
+Discogs is asked when MusicBrainz doesn't know a barcode, and when you choose **Search Discogs too** below the results of a search. That needs [a key](keys.md#discogs), which also lets everyone on the server [link their Discogs account](linking.md#discogs) by saying yes there. If you linked your account with a token of your own, that is used for what you look up too.
+
+Discogs doesn't let other programs keep its pictures. If MusicBrainz knows the same release, the cover comes from there. Otherwise [add your own](collections.md#add-pictures).
 
 ## LEGO sets
 

@@ -27,6 +27,7 @@ SETTINGS = {
     "googlebooks": ("", "google_books_key"),
     "metron": ("", "metron_token"),
     "brickset": ("", "brickset_key"),
+    "discogs": ("discogs_client_id", "discogs_client_secret"),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
 }
 
@@ -91,6 +92,16 @@ def login(service: str) -> tuple[str, str]:
         if FAMILY in known.levels and (shared := families.first()):
             return shared.settings.get("id", ""), shared.secret
     return of_server(service) if SERVER in known.levels else ("", "")
+
+
+def linked(service: str) -> str:
+    """The key or token of the account that whoever is asking linked, or nothing."""
+    from .models import Connection
+
+    user = _asker.get()
+    if user is None or not user.is_authenticated:
+        return ""
+    return Connection.objects.filter(service=service, user=user).values_list("secret", flat=True).first() or ""
 
 
 def key(service: str) -> str:

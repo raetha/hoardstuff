@@ -83,9 +83,10 @@ def ask_once(name: str, url: str, body: bytes, headers: dict | None = None) -> b
 
 def fetch(
     name: str, url: str, params: dict | None = None, headers: dict | None = None, pace: int = 0,
-    body: bytes | None = None,
+    body: bytes | None = None, keep: int = KEEP,
 ) -> bytes:  # fmt: skip
-    """What *name* answers, or b"" when it has nothing at that address. A question in the *body* is a POST."""
+    """What *name* answers, or b"" when it has nothing at that address. A question in the *body* is a POST. The
+    answer is kept for *keep* seconds."""
     asked = requests.Request("GET", url, params=params).prepare().url
     key = "lookup:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}|{body}".encode()).hexdigest()
     if (kept := cache.get(key)) is not None:
@@ -97,5 +98,5 @@ def fetch(
         if found is not None:
             break
         time.sleep(wait)
-    cache.set(key, found, KEEP)
+    cache.set(key, found, keep)
     return found

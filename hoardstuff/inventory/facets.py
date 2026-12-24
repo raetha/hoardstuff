@@ -25,7 +25,7 @@ from .wording import said
 EVERYONE = "everyone"
 # What reading a thing for its facets takes. Not its notes or its text for searching.
 COLUMNS = (
-    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "data", "owner",
+    "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "series_place", "data", "owner",
     "place_id", "condition",
     "copies", "signed", "work_key", "identifier", "source", "source_id", "acquired_on", "store", "price",
     "value", "sort_title", "added_at", "box_id",
@@ -168,12 +168,25 @@ def _lent_reader(lent: dict):
     return read
 
 
-def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
+def _far_reader(shelves):
+    from hoardstuff.tracking import progress
+
+    words = progress.words(shelves)
+    return lambda item: [(step, words[step]) for step in item.far]
+
+
+def _stars(item):
+    """Halves go with the whole number below, and the range finds exact ones."""
+    return [(str(int(item.rated)),) * 2] if item.rated is not None else []
+
+
+def facets_of(shelves, places=(), listed=None, lent=None, asked=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
     *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
     *listed* has the lists that person made, by the number of each thing in them, and *lent* what lending.loans.out()
-    says about the things that are lent out."""
+    says about the things that are lent out. *asked* are the collections that someone narrowed it down to, if they did:
+    those decide whether a thing is called unread or unwatched."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     for shelf in shelves:
@@ -191,6 +204,8 @@ def facets_of(shelves, places=(), listed=None, lent=None) -> list[Facet]:
         Facet("type", _("Type"), lambda i: [(i.collection.type.slug, said(i.collection.type.name))], chosen=True),
         Facet("whose", _("Whose"), _whose, chosen=True),
         Facet("list", _("Your lists"), _list_reader(listed or {}), chosen=True),
+        Facet("far", _("How far you are"), _far_reader(asked or shelves), chosen=True),
+        Facet("stars", _("Your rating, out of 5"), _stars, ordered="down", chosen=True, some=True),
         *(fields.pop(key) for key in kinds),
         Facet("maker", maker_label(shelves), lambda i: _makers(i.maker)),
         *(fields.pop(key) for key in lists),
@@ -226,6 +241,7 @@ def ranges_of(shelves) -> list[Range]:
     return [
         Range("year", _("Year"), lambda i: i.year),
         *(Range(f"data.{key}", label, _number_reader(key, where), unit) for key, (label, unit, where) in found.items()),
+        Range("rating", _("Your rating"), lambda i: i.rated),
         Range("price", _("Paid"), lambda i: i.price),
         Range("worth", _("Worth now"), lambda i: i.worth),
         Range("got", _("Got it on"), lambda i: i.acquired_on, dates=True),
@@ -235,6 +251,8 @@ def ranges_of(shelves) -> list[Range]:
 def things(items, shelves: dict, user) -> list[Item]:
     """These things, ready for facets to read, without what this person may not know. *shelves* are their
     collections, by number."""
+    from hoardstuff.tracking import progress
+
     found = list(items.only(*COLUMNS))
     owners = get_user_model().objects.in_bulk({item.owner_id for item in found} - {None})
     boxed = Item.objects.filter(box__isnull=False, collection__in=list(shelves)).order_by()
@@ -247,6 +265,7 @@ def things(items, shelves: dict, user) -> list[Item]:
     values.tell(user, *found)
     copies.mark(found)
     seasons.mark(found)
+    progress.tell(user, found)
     return found
 
 
@@ -350,6 +369,12 @@ class Narrowed:
             elif len(misses) == 1:  # it would fit with another value of that one facet
                 self._pool[misses[0]].append(item)
 
+    def splits(self, key: str, value: str) -> bool:
+        """Whether picking this, or dropping it, changes what is found."""
+        facet = next(f for f in self.facets if f.key == key)
+        has = {value in dict(facet.read(item)) for item in [*self.items, *self._pool[key]]}
+        return len(has) == 2
+
     def _between(self, item) -> bool:
         for r in self.ranges:
             low, high = self.between.get(r.key, (None, None))
@@ -365,10 +390,12 @@ class Narrowed:
         pairs = [(k, v) for k, vs in self.asked.lists() for v in vs if v and k != "page" and (k, v) not in without]
         return "?" + urlencode([*pairs, *more.items()])
 
-    def choices(self) -> list[tuple[Facet, list[Choice]]]:
+    def choices(self, *, only_picked: bool = False) -> list[tuple[Facet, list[Choice]]]:
         """Every facet that splits these things, with what else could be picked."""
         shown = []
         for facet in self.facets:
+            if only_picked and not self.picked[facet.key]:
+                continue
             found, picked = tally([*self.items, *self._pool[facet.key]], facet), self.picked[facet.key]
             splits = facet.some and len(found) == 1 and found[0].total < len(self.items)
             if picked or splits or telling(facet, found):

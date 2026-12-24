@@ -32,9 +32,11 @@ class Busy(ServiceError):
 def send(
     name: str, url: str, *, json: dict | None = None, form: dict | None = None, headers: dict | None = None,
     params: dict | None = None, method: str = "", timeout: tuple[int, int] = (5, 35), verify: bool | str = True,
+    text: bool = False,
 ):  # fmt: skip
     """The status and the JSON of what a service answers. With *json* or *form* this is a POST, unless *method* says
-    otherwise. Redirects aren't followed, so a key only ever goes to the address it is meant for."""
+    otherwise. Redirects aren't followed, so a key only ever goes to the address it is meant for. With *text* a 200
+    comes back as it was sent, for a service that doesn't answer in JSON."""
     if not url.startswith("https://"):
         raise ValueError("only https addresses")
     sent = {"User-Agent": user_agent(), "Accept": "application/json", **(headers or {})}
@@ -57,6 +59,8 @@ def send(
         raise ServiceError(_("%(name)s could not be reached.") % {"name": name}) from exc
     if len(body) > MAX_BYTES:
         raise ServiceError(_("%(name)s sent more than expected.") % {"name": name})
+    if text and status == 200:
+        return status, body.decode(errors="replace")
     try:
         return status, jsonlib.loads(body)
     except ValueError as exc:

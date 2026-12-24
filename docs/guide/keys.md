@@ -11,6 +11,7 @@ You don't need all of these. Start with the type you collect:
 | Board games | [BoardGameGeek](#boardgamegeek): box art, complexity | Free for non-commercial use | A form, then waiting a week or more |
 | Comics | [Metron](#metron): covers, variants | Free | An account and two clicks |
 | LEGO sets | [Brickset](#brickset): barcodes, ages, larger pictures | Free | A form |
+| Music | [Discogs](#discogs): pressings that MusicBrainz doesn't have, and linking your account | Free | A short form |
 | Books | [Google Books](#google-books): more requests | Free | Several steps, and you can do without |
 
 These three say what things are [worth](values.md#market-prices). Their terms allow only your own use:
@@ -21,7 +22,7 @@ These three say what things are [worth](values.md#market-prices). Their terms al
 | LEGO sets | [BrickEconomy](#brickeconomy) | A paid membership |
 | Coins | [Numista](#numista) | Free |
 
-Everything else works [without a key](lookups.md).
+Everything else works [without a key](lookups.md). Sending email through a Google account needs something like a key too: [its steps](settings.md#a-google-account) are with the email settings.
 
 ## Where to paste a key
 
@@ -113,6 +114,23 @@ For LEGO sets.
 
 A key is good for 100 searches a day.
 
+## Discogs
+
+For music. There are two kinds, both made on the same page. Which one you need depends on who it is for.
+
+**For looking things up,** and so that everyone on the server can link their Discogs account by saying yes there:
+
+1. [Make an account at Discogs](https://www.discogs.com), or sign in to the one you have.
+2. Open [the page for developers](https://www.discogs.com/settings/developers) in your settings there.
+3. Choose **Create an application**. Any name will do, such as `HoardStuff`, and the callback URL can stay empty.
+4. Copy the **Consumer Key** and the **Consumer Secret**, and [paste them](#where-to-paste-a-key) in the two boxes for Discogs.
+
+**For linking only your own account,** when the server has no Discogs key:
+
+1. Signed in at Discogs, open [the same page](https://www.discogs.com/settings/developers).
+2. Choose **Generate new token**, and copy what appears.
+3. In HoardStuff, open your music collection, choose **Sync**, and paste it under Discogs. More in [Link your accounts](linking.md#discogs).
+
 ## Google Books
 
 For books. HoardStuff already asks Google Books without a key when Open Library doesn't know one. It is just often too busy to answer then. So skip this unless you see that a lot.
@@ -170,7 +188,7 @@ The free plan is good for 2,000 requests a month, or about 250 coins a week.
 On 24 December 2026, against what each service writes about it. Most of the pages where you make a key only open when you are signed in, so we couldn't see those ourselves.
 
 - **From the service's own pages:** Metron, BoardGameGeek, Google Books, PriceCharting, BrickEconomy, and most of IGDB.
-- **Partly from what others wrote:** the form at TMDB, and which category to choose at Twitch.
+- **Partly from what others wrote:** the form at TMDB, the names of the buttons at Discogs, and which category to choose at Twitch.
 - **Not sure:** how the key reaches you at Brickset, and what Numista shows after you choose the free plan.
 
 Does a page look different? [Tell us](https://github.com/raetha/hoardstuff/issues), and we will correct it.

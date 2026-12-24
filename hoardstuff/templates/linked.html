@@ -8,6 +8,7 @@
   {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend class="with-mark">{% service_mark row.plugin %}{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
+    {% include "_does.html" %}
     {% if row.link %}
     <p>{% if row.link.name %}{% blocktranslate trimmed with name=row.link.name %}Linked as <strong>{{ name }}</strong>.{% endblocktranslate %}{% else %}{% translate "Linked." %}{% endif %}{% if row.link.synced_at %} {% blocktranslate trimmed with when=row.link.synced_at|moment %}Last synced {{ when }}.{% endblocktranslate %}{% endif %}</p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}

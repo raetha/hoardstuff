@@ -8,15 +8,20 @@
   {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend class="with-mark">{% service_mark row.plugin %}{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>
+    {% include "_does.html" %}
+    {% if not row.link %}<p>{% translate "Once it is linked, you choose how to sync:" %}</p>
+    <ul class="hows">{% for way, what in row.ways %}<li>{{ what }}</li>{% endfor %}</ul>{% endif %}
     {% if row.link %}
-    <p>{% if row.link.name %}{% blocktranslate trimmed with name=row.link.name %}Linked as <strong>{{ name }}</strong>.{% endblocktranslate %}{% else %}{% translate "Linked." %}{% endif %} {% if not row.synced %}{% translate "This collection doesn't sync yet." %}{% elif row.link.synced_at %}{% blocktranslate trimmed with when=row.link.synced_at|moment %}Last synced {{ when }}.{% endblocktranslate %}{% elif row.link.next_at %}{% translate "The first sync starts within a minute." %}{% endif %} <a href="{% url 'linked' %}">{% translate "Linked accounts" %}</a></p>
+    <p>{% if row.link.name %}{% blocktranslate trimmed with name=row.link.name %}Linked as <strong>{{ name }}</strong>.{% endblocktranslate %}{% else %}{% translate "Linked." %}{% endif %} {% if not row.synced %}{% translate "This collection doesn't sync yet." %}{% elif row.synced.done_at %}{% blocktranslate trimmed with when=row.synced.done_at|moment %}What was there came in {{ when }}. Nothing syncs now.{% endblocktranslate %}{% elif row.link.synced_at %}{% blocktranslate trimmed with when=row.link.synced_at|moment %}Last synced {{ when }}.{% endblocktranslate %}{% elif row.link.next_at %}{% translate "The first sync starts within a minute." %}{% endif %} <a href="{% url 'linked' %}">{% translate "Linked accounts" %}</a></p>
     {% if row.link.problem %}<ul class="errorlist" style="margin-bottom:18px"><li>{{ row.link.problem }}</li></ul>{% endif %}
     {% endif %}
     {% if not row.link or row.link.stopped %}{% include "_link.html" %}{% endif %}
     {% if row.link %}<form method="post" action="{% url 'sync_change' shelf.pk row.plugin.key %}" data-once>{% csrf_token %}
-      {% for field in row.form %}{% include "_field.html" %}{% endfor %}
+      {% for field in row.form %}{% if field.name == "way" %}<div class="f hows" role="radiogroup" aria-labelledby="{{ field.id_for_label }}-label"><span class="label" id="{{ field.id_for_label }}-label">{{ field.label }}</span>
+        {% for one in field %}<label class="tick">{{ one.tag }} <span>{{ one.choice_label }}</span></label>{% endfor %}
+        {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
       {% if not row.synced %}<p class="soft">{% blocktranslate trimmed with name=row.plugin.name %}The first time, what {{ name }} says counts where the two differ. After that, the latest change does.{% endblocktranslate %}</p>{% endif %}
-      <div class="row">{% if not row.synced %}<button class="btn go">{% translate "Start syncing" %}</button>{% else %}{% if row.form.fields %}<button class="btn go">{% translate "Save" %}</button>{% endif %}{% if not row.link.stopped %}<button class="btn" name="now" value="1">{% translate "Sync now" %}</button>{% endif %}<button class="btn" name="stop" value="1">{% translate "Stop syncing" %}</button>{% endif %}</div></form>{% endif %}
+      <div class="row">{% if not row.synced or row.synced.done_at %}<button class="btn go">{% translate "Start" %}</button>{% else %}<button class="btn go">{% translate "Save" %}</button>{% if not row.link.stopped %}<button class="btn" name="now" value="1">{% translate "Sync now" %}</button>{% endif %}<button class="btn" name="stop" value="1">{% translate "Stop syncing" %}</button>{% endif %}</div></form>{% endif %}
   </fieldset>{% empty %}<p>{% translate "No service on this server fits this kind of collection." %}</p>{% endfor %}
 </div>
 {% endblock %}

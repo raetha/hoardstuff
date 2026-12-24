@@ -10,8 +10,8 @@ Known work for later, most useful first within each group.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. It needs the privacy policy on the website first.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - Bring the history, loans, receipts and other files, and people's own fields along when a JSON export is read back in. The rest, pictures included, already comes along.
-- Change several things at once (putting them in a place works), and move things between types.
-- Take your things with you when you leave a shared collection. They now stay, and the collection's owner is told.
+- Move things between types.
+- Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
@@ -22,13 +22,12 @@ Known work for later, most useful first within each group.
 - Encrypt backups with a password, for keeping them with someone else.
 - Wish lists in exports.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
-- Lists that others can add to, such as what a family wants to watch next, and lists that fill themselves from a search.
-- Discogs as a second source for music, for pressings MusicBrainz doesn't have.
+- Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
-- Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
+- Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site
@@ -42,7 +41,7 @@ Known work for later, most useful first within each group.
 - Limits per account on pictures and lookups. Files have one.
 - Files and pictures in object storage such as S3 (`docs/architecture.md`, "Files").
 - A table of facets (`docs/architecture.md`, "Which database"), once people with tens of thousands of things are common. Filters and statistics now read every thing someone can see, which is fine for thousands.
-- Commercial agreements with TMDB, BoardGameGeek and IGDB, and with PriceCharting, BrickEconomy and Numista to show their prices at all, and a higher limit from Brickset. Scryfall forbids asking money for its data, so cards have to stay in what is free. Metron allows commercial use of its facts, but covers of comics need a decision (`docs/integrations.md`, "Metron").
+- Commercial agreements with TMDB, BoardGameGeek and IGDB, with Discogs before a paid service syncs with it, and with PriceCharting, BrickEconomy and Numista to show their prices at all, and a higher limit from Brickset. Scryfall forbids asking money for its data, so cards have to stay in what is free. Metron allows commercial use of its facts, but covers of comics need a decision (`docs/integrations.md`, "Metron").
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
 ## A mobile app
