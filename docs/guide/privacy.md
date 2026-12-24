@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed on 23 December 2026.
+Last changed on 24 December 2026.
 
 HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
 
@@ -73,14 +73,14 @@ You approve HoardStuff at the service itself, and it never sees your password th
 
 | Service | Read from there | Sent there |
 | --- | --- | --- |
-| **Trakt** | Your username, the films in your collection, what you watched and when, and your ratings | If you leave that on for a collection, the films in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the date you got them and the kind of disc |
-| **Simkl** | Your name, your film lists, what you watched and when, and your ratings | Nothing |
+| **Trakt** | Your username, the films and series in your collection, what you watched and when, and your ratings | If you leave that on for a collection, the films and seasons in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the numbers of the seasons, the date you got them and the kind of disc |
+| **Simkl** | Your name, your lists of films and series, what you watched and when, and your ratings | Nothing |
 | **Hardcover** | Your username and your books with status, dates, progress, ratings, reviews and notes | If you leave that on for a collection, the books in it that you have said something about: ISBN, status, dates, progress and rating |
 | **Metron** | Your username and the comics in your collection with when you read them, your ratings, and their grade | If you leave that on for a collection, the comics in it that are yours or belong to everyone who shares it: the issue, how many copies, whether it is digital, the days you read it and your rating. Its barcode, or series and number, is asked for to find it there |
 
 The service gives your whole list, whichever collections sync, and never hears about the collections that don't.
 
-**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt, Hardcover or Metron you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films from there while it is linked.
+**What is kept:** your username there, the way in, which collections sync, and what the service says about things in those. With Trakt, Hardcover or Metron you also choose whether things from there are added to a collection here. What they say about anything you neither have here nor add is not kept. Simkl asks apps to remember its lists instead of fetching them again and again, so your server keeps all your films and series from there, with how many episodes of each season you watched, while it is linked.
 
 **To stop** for one collection, open it and choose **Sync**, then **Stop syncing**. To stop altogether, open **Your account → Linked accounts** and choose **Unlink**. The way in, your username there and any remembered lists are deleted straight away. Your dates, ratings and other changes to your own things stay, with the numbers those things have at the service, and what was sent there stays there. You can also take away HoardStuff's access in your account at the service, and remove things there.
 

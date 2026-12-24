@@ -15,13 +15,14 @@ from django.utils.translation import gettext as _
 from hoardstuff import jobs
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.models import Unfilled
-from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of
-from hoardstuff.inventory import private
+from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of, show_of
+from hoardstuff.inventory import private, seasons
 from hoardstuff.inventory.models import ADDS, Collection
 from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
 
+from . import series
 from .models import Link, OutsideId, Personal, Synced
 
 log = logging.getLogger(__name__)
@@ -113,6 +114,7 @@ def _record_of(item, said: dict, remote_id: str, user) -> Record:
     if not knows:
         told = {field["key"] for field in item.collection.type.fields if not field.get("private")}
         data = {key: value for key, value in item.data.items() if key in told}
+    number = show_of(item)
     return Record(
         title=item.title, maker=item.maker, year=item.year, identifier=item.identifier, series=item.series,
         series_number=item.series_number, data=data, copies=item.copies,
@@ -121,7 +123,8 @@ def _record_of(item, said: dict, remote_id: str, user) -> Record:
         rating=Decimal(said["rating"]) if said["rating"] else None,
         reads=[Read(day(read.get("started")), day(read.get("finished"))) for read in said["reads"]],
         pages_read=said["pages_read"], seconds_heard=said["seconds_heard"], source_id=remote_id,
-        ids=ids_of(item), acquired_on=item.acquired_on if knows else None,
+        ids={"tmdb": number} if number else ids_of(item), show=bool(number or seasons.read(item.data)),
+        acquired_on=item.acquired_on if knows else None,
     )  # fmt: skip
 
 
@@ -147,7 +150,13 @@ class Turn:
 
     def run(self) -> None:
         self.account = account_of(self.link, self.plugin)
-        records = list(self.plugin.pull(self.account))
+        records, trouble = [], None
+        try:
+            records.extend(self.plugin.pull(self.account))
+        except Exception as exc:
+            if not records:
+                raise
+            trouble = exc  # films still count when the list of series can't be read
         self._learn_name()
         known, new, met = Known(*self.shelves, whose=self.user), [], set()
         # What someone has in a collection that syncs with nothing isn't added a second time.
@@ -158,6 +167,8 @@ class Turn:
         ids = OutsideId.objects.filter(user=self.user, service=self.plugin.key)
         self.ids = {found.item_id: found for found in ids}
         for record in records:
+            if record.show:
+                continue
             item = known.take(self.plugin.key, record)
             if not item and self._wanted(record) and not others.take(self.plugin.key, record):
                 if not removed.take(self.plugin.key, record):
@@ -169,8 +180,12 @@ class Turn:
             for one in (item, *known.twins(record)) if item else ():
                 met.add(one.pk)
                 self._agree(one, record)
+        shows = [record for record in records if record.show]
+        new += self._series(shows, known, others, removed, met)
         self._add(new)
         self._remember(stays_away)  # also once the bin is emptied
+        if trouble:
+            raise trouble  # before sending: what looks new may be on the part that is missing
         if self.plugin.pushes:
             for item in known.items:
                 if item.pk not in met and self._sends(item):
@@ -179,6 +194,51 @@ class Turn:
             "%s synced for %r: %d on the list there, %d of them here, %d added",
             self.plugin.name, self.user.get_username(), len(records), len(met), len(new),
         )  # fmt: skip
+
+    def _series(self, shows: list[Record], known: Known, others: Known, removed: Known, met: set) -> list[Record]:
+        """Goes over the series on their list, and gives a record for each set to add. A series there is one thing,
+        and here it is as many as there are sets of it."""
+        numbers = {pk: found.remote_id for pk, found in self.ids.items()}
+        here, new = series.Sets(known.items, shows, numbers), []
+        # Seasons that they have in a collection that syncs with nothing, or no longer have, aren't added.
+        away = [series.Sets(kept.items, shows, numbers) for kept in (others, removed)]
+        for show in shows:
+            try:
+                self._one_series(show, here.of(show), away, known, met, new)
+            except SignInNeeded, Busy:
+                raise
+            except ServiceError:  # the log says what it answered
+                met.update(item.pk for item in here.of(show))
+        return new
+
+    def _one_series(self, show: Record, sets: list, away: list, known: Known, met: set, new: list) -> None:
+        seen = None
+        for item in sets:
+            held, before = seasons.read(item.data), self.ids.get(item.pk)
+            far = before.synced.get("far") if before else None
+            if not far or far["of"] != [show.version, held]:
+                seen = self._watched(show) if seen is None else seen
+                far = {"of": [show.version, held], **series.how_far(seen, held)}
+            met.add(item.pk)
+            self._agree(item, series.about(show, held, far, seasons.count(item.data)), far)
+        if not self.adding or self.adding.add == Synced.Add.NONE:
+            return
+        if thrown := {number for item in away[1].of(show) for number in seasons.read(item.data)}:
+            names = [series.name_of(show, number) for number in seasons.read(show.data) if number in thrown]
+            self._remember(name for name in names if name not in self.link.added)  # also once the bin is emptied
+        having = {number for one in (sets, *(kept.of(show) for kept in away)) for item in one
+                  if known.theirs(item) for number in seasons.read(item.data)}  # fmt: skip
+        more = [number for number in seasons.read(show.data) if number not in having]
+        if more := [number for number in more if series.name_of(show, number) not in self.link.added]:
+            far = series.how_far(self._watched(show) if seen is None else seen, more)
+            new.append(series.about(show, more, far, 0))
+
+    def _watched(self, show: Record) -> dict:
+        if not show.version:
+            return {}
+        if time.monotonic() > self.until:
+            raise OutOfTime
+        return self.plugin.watched(self.account, show)
 
     def _learn_name(self) -> None:
         """Whose account it is, when the service didn't say while it was linked."""
@@ -211,7 +271,7 @@ class Turn:
         with transaction.atomic():
             made = bring_in(shelf, [(self.plugin.key, record) for record in records], by=self.user, owner=owner)
             Unfilled.objects.bulk_create([Unfilled(item=item, user=self.user) for item in made.added])
-            self._remember(record.source_id for record in records)
+            self._remember(name for record in records for name in series.names_of(record))
 
     def _remember(self, numbers) -> None:
         """So that these aren't added again."""
@@ -219,13 +279,19 @@ class Turn:
             self.link.added = [*self.link.added, *numbers]
             Link.objects.filter(pk=self.link.pk).update(added=self.link.added)
 
-    def _agree(self, item, record: Record) -> None:
+    def _agree(self, item, record: Record, far: dict | None = None) -> None:
+        """*far* is for a set of seasons: what was worked out about it, to be kept for the next time."""
         found = self.ids.get(item.pk) or OutsideId(item=item, user=self.user, service=self.plugin.key)
         theirs = there(record)
         with transaction.atomic():
             mine = Personal.objects.select_for_update().filter(item=item, user=self.user).first()
             mine = mine or Personal(item=item, user=self.user)
             here = _said(mine)
+            if far:
+                if here["status"] == Status.READ and theirs["status"] != Status.READ:
+                    theirs["status"] = ""  # halfway there may well mean that they never kept track of the rest
+                if any("finished" in read for read in here["reads"]):
+                    theirs["reads"] = []  # seeing one episode again isn't seeing all of it again
             if not self.plugin.every_read and theirs["reads"]:
                 theirs["reads"] = every_date(here["reads"], theirs["reads"])
             told = theirs
@@ -245,8 +311,13 @@ class Turn:
             if mine.pk or any(agreed.values()) or mine.review:
                 mine.save()
         says = {"here": agreed, "there": theirs}
+        if far:
+            says["far"] = far
         if self.owns:
-            sent = record.owned or found.remote_id == SENT or found.synced.get("sent", False)
+            before = found.remote_id == SENT or found.synced.get("sent", False)
+            if far and (old := found.synced.get("far")) and old["of"][1] != far["of"][1]:
+                before = False  # someone changed which seasons are in it
+            sent = record.owned or before
             if not sent and self._has(item):
                 sent = bool(self._push(item, agreed, record.source_id))
             says["sent"] = sent
@@ -267,7 +338,7 @@ class Turn:
         """Something here that isn't on their list. It only goes when this person said something about it, or has it
         where that is what the service keeps."""
         found = self.ids.get(item.pk)
-        asked_as = [item.title, item.identifier, item.source_id]
+        asked_as = [item.title, item.identifier, item.source_id, *seasons.read(item.data)]
         if found and found.synced.get("asked_as") == asked_as:
             if found.synced["asked"] > (timezone.now() - ASK_AGAIN).isoformat():
                 return

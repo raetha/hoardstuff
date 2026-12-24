@@ -21,6 +21,15 @@ class Read:
 
 
 @dataclass
+class Season:
+    """What someone watched of one season."""
+
+    episodes: int = 0  # how many it has
+    seen: int = 0  # how many of those they watched
+    last: date | None = None  # when they watched the last of them
+
+
+@dataclass
 class Record:
     """One thing in a file. data uses the field keys of the built-in type it is for."""
 
@@ -69,6 +78,12 @@ class Record:
     seconds_heard: int | None = None  # the same, for an audiobook
     rating: Decimal | None = None  # out of 5
     review: str = ""
+
+    # For a series on disc or in an account. Which of its seasons someone has is in data["seasons"], as in "1" and "2".
+    # In an account there is one record for the whole series, and Plugin.watched tells how far they are.
+    show: bool = False
+    version: str = ""  # differs once they watched more of it, and is empty when they watched nothing
+    season_ratings: dict[int, Decimal] = field(default_factory=dict)
 
     cover: bytes = field(default=b"", repr=False)  # a picture that was in the file
 

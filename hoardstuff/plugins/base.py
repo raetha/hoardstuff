@@ -8,7 +8,7 @@ from hoardstuff.lookup.words import Words
 
 from .files import File
 from .looking import LookupKey, Thing, Worth
-from .record import Record, Result
+from .record import Record, Result, Season
 from .signin import DeviceSignIn
 
 API = 1  # raised when a plugin written for the one before would stop working
@@ -64,6 +64,11 @@ class Plugin:
         """Makes the service agree with a record, and returns its source_id there.
 
         One without a source_id isn't there yet. An empty one is returned when the service doesn't know it."""
+        raise NotImplementedError
+
+    def watched(self, account: Account, show: Record) -> dict[int, Season]:
+        """How much someone watched of each season of a series, by its number. *show* is a record of its own, with
+        show=True. This is only asked about series that someone has here, and again once its version differs."""
         raise NotImplementedError
 
     # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
