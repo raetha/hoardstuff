@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="{% get_current_language as language %}{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<noscript><meta http-equiv="refresh" content="10"></noscript>
+<title>{% translate "Back in a moment" %} · {{ server_name }}</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; padding: 12vh 24px 24px; background: light-dark(#ffffff, #17101e); color: light-dark(#1f1428, #f4eff7); font: 18px/1.5 system-ui, sans-serif; }
+main { max-width: 34em; margin: auto; }
+h1 { line-height: 1.15; }
+</style>
+</head>
+<body>
+<main>
+<p><strong>{{ server_name }}</strong></p>
+<h1>{% translate "Back in a moment" %}</h1>
+<p role="status">{% translate "A backup is being put back. This page goes on by itself once that is done. You then have to sign in again." %}</p>
+</main>
+<script>{{ script|safe }}</script>
+</body>
+</html>
