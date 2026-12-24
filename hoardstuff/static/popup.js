@@ -23,6 +23,8 @@ if (window.HTMLDialogElement) {
     const place = document.createElement("div");
     place.className = "said";
     place.setAttribute("role", "status");
+    // It can lie over a button, so a tap takes it away.
+    place.addEventListener("click", (event) => event.target.closest("a") || place.replaceChildren());
     return place;
   };
   document.body.append(voice());
