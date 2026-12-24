@@ -123,6 +123,15 @@ SQLite for a home, PostgreSQL for a public site, and MariaDB for whoever already
 
 **Fetch the numbers of the collections someone sees first, and then their things.** `Collection.objects.visible_to` inside a query for things made PostgreSQL and MariaDB read every thing on the server: a second for Editions on the one, almost seven on the other, now about a tenth. A test looks for it.
 
+## Keeping the database right
+
+Migrations bring a database up to date. `siteconfig/structure.py` finds what they can't: something that is missing although its migration ran, such as after a test build changed one, a failed update or a change by hand. It runs when HoardStuff starts and from **Server settings → Database**.
+
+- **It compares with the models as they were after the last migration that ran,** so it can run before the others do. They then find what they expect.
+- **It only adds and widens:** tables, columns, indexes, rules, and columns that take less than they should. Columns it doesn't know, other kinds of values and rows that break a rule are told and left alone. With SQLite, a backup is made first.
+- **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
+- **The built-in types** are compared with `builtin_types.py`, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+
 ## Whose word a detail is
 
 `inventory/details.py` gives every detail of a thing one name, its path: `title`, or `data.pages`. `fields_of(collection)` lists them all, people's own fields included, so forms, history, import and export agree on what there is.
@@ -241,6 +250,14 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - Everything not named in that file goes because its foreign key cascades, or stays without a name because its key is set to null. So a new table with something personal needs `CASCADE`, and files need removing themselves.
 - Tokens for linked accounts are deleted here, not withdrawn at the service, the same as with **Unlink**.
 
+**Leaving a collection or a group** (`inventory/parting.py`) deletes nothing, so it only asks where someone's own things go.
+
+- It asks about the collections they won't see any more. What they still see through another share, they can still move one by one.
+- Only `Item.owner` counts as theirs, as when an account is deleted. What is everyone's stays, also what they added: one person leaving shouldn't take apart what a family bought together.
+- Staying behind is no dead end. `left_behind` finds things whose owner can't see their collection, whoever ended the sharing, so nothing has to be stored about it. The page for that names the collection and its owner, and nothing else in it.
+- A thing in the bin still points to the box it was in, which can be someone else's by now. That is cut when either moves, because putting a thing back takes it to its box.
+- The new collection is suggested unless they have one that nobody else sees, so that leaving never shows things to others by itself.
+
 **Someone else's account** is deleted by the same code (`RemoveForm`). Whoever runs the server still doesn't learn what the person had, so the page names no collection, and asks one question for everything shared with a family.
 
 ## Backups
@@ -306,6 +323,9 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
 - The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
 - Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
+- Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
+- Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
 ## What strangers can use up
