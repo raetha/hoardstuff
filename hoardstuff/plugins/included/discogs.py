@@ -232,6 +232,10 @@ class DiscogsCollection(Plugin):
     )
     key_link = f"{SITE}/settings/developers"
     icon = ICON
+    reads = gettext_lazy("The records in your collection, with their folder, rating, grade and notes.")
+    changes = gettext_lazy(
+        "Adds the records you have here to your collection, and changes ratings. Takes nothing away."
+    )
     details_from = "discogs"
     sends = "both"
     whole_stars = True

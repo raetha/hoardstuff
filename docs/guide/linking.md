@@ -17,8 +17,9 @@ The Marvel Comics app, Marvel Unlimited and DC Universe Infinite let no other pr
 ## Sync a collection
 
 1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one.
-2. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing.
-3. Choose **Start syncing**. HoardStuff syncs within a minute or two, and every hour from then on.
+2. Choose [how to sync](#ways-to-sync).
+3. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing. Not every service asks this.
+4. Choose **Start**. HoardStuff begins within a minute or two.
 
 Only that collection syncs. To sync another one, open it and choose **Sync** there: you don't sign in again. What is new at the service goes to one collection, and the page says which. A thing you already have in a collection that syncs with nothing is not added a second time.
 
@@ -30,7 +31,17 @@ If linking or syncing doesn't work, the Sync page says why, and [the container's
 
 A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
 
-Trakt and Simkl know everything you ever watched, also what you don't have. A film or series you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it.
+Trakt and Simkl know everything you ever watched, also what you don't have. A film or series you only watched is never added here.
+
+## Ways to sync
+
+The Sync page says for each service what HoardStuff reads there and what it changes, before you link anything.
+
+- **Once** brings in what is there now. After that the collection doesn't sync, and shows no icon. You can do it again whenever you like: what you removed here in the meantime isn't added again.
+- **Every hour, from there to here** keeps bringing in what is new. Nothing is changed at the service. This is what is chosen when you start.
+- **Every hour, both ways** also changes things there. Simkl doesn't have this one.
+
+You can change your mind on the same page at any time. What went to the service before stays there.
 
 ## Series
 
@@ -70,7 +81,6 @@ How you link it depends on your server. If whoever runs it entered [a Discogs ke
 - **Only your side of a thing** goes there, never where it is, what you paid, your notes, or anything about the people you share with.
 - **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron, Discogs and Trakt get everything in the collection that is yours.
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
-- Turn off **Also change things there** to only bring things in.
 
 In a shared collection, each person links their own account. Nobody else can use it or see that you did, and a public page doesn't show the icon either.
 

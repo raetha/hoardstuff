@@ -105,6 +105,7 @@ class Shelfie(Plugin):
 - `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
 - `icon` is what a collection that syncs shows: the `d` of one SVG path in a 24 by 24 box, drawn in the colour of the text. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use.
+- `reads` and `changes` tell people what HoardStuff reads in their account and what it changes there, before they link it. Mark both for translation if you can. People then choose to bring things in once, every hour, or both ways. The last is only offered with `push`, which is never called for the other two.
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
 - `ask` sends a POST when it gets `json`, and anything else with `method="PATCH"`.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy` or `ServiceError`, which HoardStuff handles. Raise them yourself for what only you can tell.

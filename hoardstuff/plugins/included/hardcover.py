@@ -66,6 +66,11 @@ class Hardcover(Plugin):
     key, name, kinds = "hardcover", "Hardcover", ("books",)
     about = gettext_lazy("Keeps your books, reading dates, ratings and progress the same here and there.")
     signin = SIGNIN
+    reads = gettext_lazy("The books on your lists, with their status, progress, reading dates, ratings and reviews.")
+    changes = gettext_lazy(
+        "The status, progress, reading dates and rating of books that you said something about here. Books that aren't "
+        "on your lists there yet are added."
+    )
 
     def check(self, account):
         found = _ask(account, "query Me { me { id username } }")["me"]
