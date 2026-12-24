@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 from django.urls import reverse
 
+from hoardstuff import siteconfig
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import details, places
+from hoardstuff.inventory import details, labels, places
 from hoardstuff.inventory.models import Collection, Item, Place
 
 TEMPLATES = Path(__file__).resolve().parent.parent / "hoardstuff/templates"
@@ -261,3 +262,92 @@ def test_a_pile_is_added_to_one_place(client, people, shelf):
     )
     assert Item.objects.get().place.parent == study
     assert client.get(new).context["form"].initial["place"] == Item.objects.get().place_id
+
+
+# ---- labels
+
+
+def _at(place):
+    return reverse("at", args=[place.code])
+
+
+def test_a_label_opens_the_place_only_for_who_may_see_it(client, people, den):
+    away = client.get(_at(den))
+    assert away.status_code == 302 and away["Location"] == f"{reverse('login')}?next={_at(den)}"
+    assert "Top shelf" not in client.get(away["Location"]).text
+
+    client.force_login(people["sam"])
+    assert client.get(_at(den))["Location"] == reverse("place", args=[den.pk])
+    assert client.get(_at(den).lower())["Location"] == reverse("place", args=[den.pk])
+
+    client.force_login(people["robin"])
+    answers = [client.get(_at(den)), client.get(reverse("at", args=["22222222"]))]
+    assert [answer.status_code for answer in answers] == [404, 404]
+    assert "Top shelf" not in answers[0].text
+
+
+def test_the_scan_page_reads_labels_of_any_address(client, people, den, book):
+    client.force_login(people["sam"])
+    for site in ("http://192.168.1.5:8000", "https://old.example.org"):
+        answer = client.get(reverse("scan"), {"q": f"{site}{_at(den)}"}, follow=True)
+        assert answer.redirect_chain[-1][0] == reverse("place", args=[den.pk])
+    client.force_login(people["robin"])
+    assert client.get(reverse("scan"), {"q": f"https://old.example.org{_at(den)}"}, follow=True).status_code == 404
+    assert "data-labels" in client.get(reverse("scan")).text
+    assert "data-labels" not in client.get(reverse("item_find", args=[book.collection_id])).text
+
+
+def test_labels_are_for_places_one_can_see(client, people, den):
+    secret = places.from_text("Robin's attic", people["robin"])
+    client.force_login(people["sam"])
+    page = client.get(reverse("labels"), {"place": [den.pk, secret.pk], "size": "l7160"})
+    assert page.context["printed"] == 1 and "attic" not in page.text
+    client.force_login(people["robin"])
+    page = client.get(reverse("labels"), {"place": den.pk, "size": "l7160"})
+    assert page.context["printed"] == 0 and "Top shelf" not in page.text
+
+
+def test_a_label_says_the_name_and_what_it_is_inside_only_if_asked(client, people, den):
+    den.note = "The key is under the mat"
+    den.save()
+    client.force_login(people["alex"])
+    page = client.get(reverse("labels"), {"place": den.pk, "size": "cut"}).text
+    sheet = page[page.index('class="sheet ') :]
+    assert "Top shelf" in sheet and "Willow Lane" not in sheet and "mat" not in page
+    page = client.get(reverse("labels"), {"place": den.pk, "size": "cut", "around": 1}).text
+    assert "Willow Lane › Den" in page[page.index('class="sheet ') :]
+
+
+def test_labels_fill_sheets_after_the_stickers_already_used(client, people, den):
+    client.force_login(people["alex"])
+    house = Place.objects.get(name="Willow Lane")
+    asked = {"place": house.pk, "inside": 1, "copies": 7, "used": 3, "size": "l7160"}
+    sheets = client.get(reverse("labels"), asked).context["sheets"]
+    assert [len(sheet) for sheet in sheets] == [21, 3] and sheets[0][:4] == [None, None, None, house]
+    odd = client.get(reverse("labels"), {"place": "x", "copies": "²", "used": "-1", "size": "?"})
+    assert odd.status_code == 200 and odd.context["copies"] == 1 and not odd.context["sheets"]
+
+
+def test_only_so_many_labels_at_once(client, people, monkeypatch, den):
+    monkeypatch.setattr(labels, "MOST", 4)
+    client.force_login(people["alex"])
+    house = Place.objects.get(name="Willow Lane")
+    page = client.get(reverse("labels"), {"place": house.pk, "inside": 1, "copies": 2, "size": "cut"})
+    assert (page.context["printed"], page.context["total"]) == (4, 6)
+    assert "out of 6" in page.text
+
+
+def test_a_label_leads_to_the_address_people_open(client, people, monkeypatch, den):
+    said = []
+    monkeypatch.setattr(labels, "_picture", said.append)
+    client.force_login(people["alex"])
+    asked = {"place": den.pk, "size": "cut"}
+    client.get(reverse("labels"), asked, headers={"host": "testserver"})
+    page = client.get(reverse("labels"), asked, headers={"host": "localhost:8000"})
+    assert "Only this computer" in page.text
+    siteconfig.save("url", "https://hoard.example.org/")
+    page = client.get(reverse("labels"), asked)
+    assert said == [
+        f"{site}{_at(den)}" for site in ("http://testserver", "http://localhost:8000", "https://hoard.example.org")
+    ]
+    assert "Only this computer" not in page.text

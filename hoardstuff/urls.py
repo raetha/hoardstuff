@@ -12,9 +12,9 @@ from hoardstuff.https import views as https
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import item_views as things
+from hoardstuff.inventory import labels, report
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
-from hoardstuff.inventory import report
 from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
@@ -82,6 +82,8 @@ urlpatterns = [
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
+    path("places/labels/", labels.labels, name="labels"),
+    path("at/<slug:code>", places.at, name="at"),
     path("places/<int:pk>/", places.place, name="place"),
     path("places/<int:pk>/edit/", places.place_edit, name="place_edit"),
     path("places/<int:pk>/fill/", places.place_fill, name="place_fill"),

@@ -16,8 +16,11 @@
   // A comic has a small barcode beside the big one that says which issue it is.
   const small = "small" in panel.dataset;
   const WAIT_FOR_SMALL = 2000;
+  // The label of a place is a QR code. Others, such as a publisher's, are passed over for the barcode beside them.
+  const labels = "labels" in panel.dataset;
+  const LABEL = /\/at\/[2-9A-Z]{8}\/?$/i;
   const OPTIONS = {
-    formats: ["EAN13", "EAN8", "UPCA", "UPCE"], maxNumberOfSymbols: 1, eanAddOnSymbol: small ? "Read" : "Ignore",
+    formats: ["EAN13", "EAN8", "UPCA", "UPCE", ...(labels ? ["QRCode"] : [])], maxNumberOfSymbols: labels ? 6 : 1, eanAddOnSymbol: small ? "Read" : "Ignore",
   };
 
   // Browsers only hand a page the live camera over https or at localhost. Elsewhere the phone's own
@@ -61,7 +64,7 @@
     canvas.height = Math.round(height * scale);
     context.drawImage(source, left, top, width, height, 0, 0, canvas.width, canvas.height);
     const found = await (await reader()).readBarcodes(context.getImageData(0, 0, canvas.width, canvas.height), OPTIONS);
-    return found.find((one) => one.isValid)?.text;
+    return found.find((one) => one.isValid && (!/QR/.test(one.format) || LABEL.test(one.text)))?.text;
   };
 
   const lookUp = (code) => {
