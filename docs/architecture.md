@@ -9,7 +9,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 | **Django**, server-rendered pages | Accounts, permissions, migrations, and SQLite, PostgreSQL and MariaDB from one set of models, all long-lived and well known | Highly interactive screens need more hand-written JavaScript |
 | **No front-end build** | One stylesheet and two small scripts. Nothing to compile, and pages stay fast on old phones | No component library |
 | **SQLite by default** | A household needs nothing else, and it is the quickest of the three here. Write-ahead logging lets people read while someone saves | One server only, so a public site uses PostgreSQL. See "Which database" |
-| **Redis or Valkey optional** | One worker keeps lookup answers and request pacing in memory. Several workers need to share them | Without it, those are forgotten on restart |
+| **Redis or Valkey optional** | One worker keeps wrong-password counts, lookup answers and request pacing in memory. Several workers need to share them, whichever database is used. It speeds up no page | Without it, those are forgotten on restart. With it, pages fail while it is down |
 | **PyMySQL** for MariaDB | Pure Python, so the image needs no compiler and arm64 builds are quick | Django only officially supports mysqlclient, so CI runs every test on MariaDB |
 | **Type fields as JSON** on each item | Built-in and home-made types work the same, without a migration per type | The database can't check them; the form does |
 
