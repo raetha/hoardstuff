@@ -146,7 +146,10 @@ class Synced(models.Model):
 
     link = models.ForeignKey(Link, models.CASCADE, related_name="synced")
     collection = models.ForeignKey("inventory.Collection", models.CASCADE, related_name="synced")
-    add = models.CharField(max_length=5, choices=Add, default=Add.NONE)  # only one collection of a link adds things
+    # The folder over there that it is about, for a service that has those. Empty is everything.
+    folder = models.CharField(max_length=40, blank=True)
+    # Only one collection of a link adds the things of a folder, or those of every folder without one of its own.
+    add = models.CharField(max_length=5, choices=Add, default=Add.NONE)
     send = models.BooleanField(default=True)
 
     class Meta:

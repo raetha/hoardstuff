@@ -3,7 +3,7 @@
 | Collection | Without a key | With a key |
 | --- | --- | --- |
 | Books | Open Library, then Google Books | More Google Books requests |
-| Music | MusicBrainz and the Cover Art Archive | |
+| Music | MusicBrainz and the Cover Art Archive | [Discogs](https://www.discogs.com/settings/developers): pressings that MusicBrainz doesn't have; free, see [below](#music) |
 | DVDs and Blu-rays | Wikidata: facts, no posters | [TMDB](https://www.themoviedb.org/settings/api): posters and more; free for personal use |
 | Comics | Grand Comics Database: facts, no covers, 30 requests an hour | [Metron](https://metron.cloud/accounts/tokens/): covers, variants, characters and full barcodes; free, see [below](#comics) |
 | Board games | Wikidata: facts, no box art | [BoardGameGeek](https://boardgamegeek.com/applications): box art, complexity, mechanics; it approves each application |
@@ -39,6 +39,16 @@ Without a token, HoardStuff asks the Grand Comics Database. It knows comics from
 A collected edition with an ISBN is looked up at Open Library too.
 
 What both databases say about comics is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). If you publish it yourself, name them and share it the same way. The pictures belong to the comics' publishers.
+
+## Music
+
+Discogs is asked when MusicBrainz doesn't know a barcode, and when you choose **Search Discogs too** below the results of a search. Its key also lets everyone on the server [link their Discogs account](linking.md#discogs) without making a token.
+
+1. Sign in at Discogs and open [the page for developers](https://www.discogs.com/settings/developers).
+2. Choose **Create an application**. Any name will do, and the callback URL can stay empty.
+3. Copy the **Consumer Key** and the **Consumer Secret**, and paste both here.
+
+Discogs doesn't let other programs keep its pictures. If MusicBrainz knows the same release, the cover comes from there. Otherwise [add your own](collections.md#add-pictures).
 
 ## Video games
 

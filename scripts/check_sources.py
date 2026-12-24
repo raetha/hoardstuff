@@ -2,7 +2,8 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek, IGDB, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set, and so is
+Discogs' search. Its releases need no key."""
 
 import os
 import re
@@ -25,6 +26,7 @@ from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, fi
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
+from hoardstuff.plugins.included.discogs import Discogs  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
 from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
@@ -47,6 +49,7 @@ QUESTIONS = [
     (OpenLibrary.search, [Words("The Left Hand of Darkness")], "darkness", [], True),
     (MusicBrainz.by_identifier, ["724384260958"], "", ["format", "tracks"], False),
     (MusicBrainz.search, [Words("Homogenic Björk")], "homogenic", ["format", "tracks"], False),
+    (lambda number: [Discogs.by_id(number)], ["249504"], "never gonna", ["format", "label", "tracks", "maker"], False),
     (Wikidata.search, [Words("Blade Runner"), "screen"], "blade runner", ["runtime", "cast"], False),
     (Wikidata.search, [Words("Catan"), "boardgames"], "catan", ["max_players", "maker"], False),
     (OpenLibrary.search, [Words(title="hobbit", maker="tolkien", publisher="allen")], "hobbit", [], True),
@@ -83,6 +86,8 @@ if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
     QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
     QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+if os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_ID") and os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_SECRET"):
+    QUESTIONS.append((Discogs.search, [Words(title="homogenic", maker="björk")], "homogenic", ["tracks"], False))
 if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
     QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
 
