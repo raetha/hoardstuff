@@ -39,6 +39,7 @@ class Plugin:
     # ---- a file someone took out of the service
 
     file_help = ""  # where to find that file
+    file_link = ""  # the page to get it from, when that is the same for everyone
 
     def recognises(self, file: File) -> bool:
         return False

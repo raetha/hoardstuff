@@ -13,27 +13,32 @@
       <button class="btn" name="columns" value="1">{% translate "Read it this way" %}</button>
     </form></details>{% endif %}
 
-  {% if total %}<form method="post" data-once>{% csrf_token %}
-    {% if lists %}<fieldset><legend>{% translate "Which lists" %}</legend><div class="ticks">{% for row in lists %}
+  {% if total %}<form method="post" data-once{% if ticking %} data-tick{% endif %}>{% csrf_token %}
+    {% if lists and not ticking %}<fieldset><legend>{% translate "Which lists" %}</legend><div class="ticks">{% for row in lists %}
       <label class="tick"><input type="checkbox" name="list" value="{{ row.key }}"{% if row.ticked %} checked{% endif %}> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
-      <p class="soft" style="margin-top:14px">{% translate "Lists of things you only want, don't own, or that belong in another kind of collection are left out unless you tick them." %}</p></fieldset>{% endif %}
+      <p class="soft" style="margin-top:14px">{% translate "Lists that don't say you have what is on them, or that belong in another kind of collection, are left out unless you tick them." %}</p></fieldset>{% endif %}
     {% if wishable %}<fieldset><legend>{% translate "What you only want" %}</legend>
-      <p>{% blocktranslate trimmed with name=shelf.name %}Tick what should go on a wish list of yours instead of in {{ name }}.{% endblocktranslate %}</p>
+      <p>{% blocktranslate trimmed with name=shelf.name %}Tick what should go on a wish list of yours. What you add to {{ name }} is left out of it.{% endblocktranslate %}</p>
       <div class="ticks">{% for row in wishable %}<label class="tick"><input type="checkbox" name="wish" value="{{ row.key }}"> <span>{{ row.name }} <span class="soft">{{ row.total }}</span></span></label>{% endfor %}</div>
       <div class="f" style="margin-top:14px"><label for="wish-list">{% translate "Wish list" %}</label><input id="wish-list" name="wish_list" maxlength="60" value="{{ wish_name }}" list="wish-lists"><datalist id="wish-lists">{% for one in wish_lists %}<option value="{{ one.name }}"></option>{% endfor %}</datalist><small>{% translate "A new name starts a new one." %}</small></div></fieldset>{% endif %}
     <fieldset><legend>{% translate "How to add them" %}</legend>
-      {% if marked %}<div class="f"><label class="tick"><input type="checkbox" name="marked"> <span>{% blocktranslate trimmed %}Only the {{ marked }} marked as owned. The file doesn't say it for the rest.{% endblocktranslate %}</span></label></div>{% endif %}
+      {% if marked and not ticking %}<div class="f"><label class="tick"><input type="checkbox" name="marked"> <span>{% blocktranslate trimmed %}Only the {{ marked }} marked as owned. The file doesn't say it for the rest.{% endblocktranslate %}</span></label></div>{% endif %}
       {% if looks_up %}<div class="f"><label class="tick"><input type="checkbox" name="look_up" checked> <span>{% translate "Look up covers and missing details afterwards. What the file says stays as it is." %}</span></label></div>{% endif %}
       {% if tagged %}<div class="f"><label class="tick"><input type="checkbox" name="tagged" checked> <span>{% blocktranslate trimmed count tagged=tagged %}Make {{ tagged }} list from its tag and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.{% plural %}Make {{ tagged }} lists from the tags and extra shelves. A tag with the name of a list you have goes in that one, which others see if you shared it.{% endblocktranslate %}</span></label></div>{% endif %}
       {% if owners %}<div class="f"><label for="whose">{% translate "These belong to" %}</label><select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select></div>{% endif %}
     </fieldset>
-    <div class="row"><button class="btn go" name="save" value="1">{% translate "Add them" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button></div>
-  </form>
-  <h2 style="margin:44px 0 12px">{% translate "What it holds" %}</h2>
-  <div class="table"><table>
+    {% if not ticking %}<div class="row"><button class="btn go" name="save" value="1">{% translate "Add them" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button></div>
+  </form>{% endif %}
+  <h2 style="margin:44px 0 12px">{% if ticking %}{% translate "What you have" %}{% else %}{% translate "What it holds" %}{% endif %}</h2>
+  {% if ticking %}<input type="hidden" name="ticking" value="1">
+    <p>{% if unsaid %}{% translate "This list says what you read or watched, not always what you own. Tick what you have, in whatever form." %} {% endif %}{% blocktranslate trimmed with name=shelf.name %}Only what is ticked goes in {{ name }}.{% endblocktranslate %}</p>
+    <div class="row all-of-them"><span class="row" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Tick all" %}</button><button class="btn" type="button" data-none>{% translate "Tick none" %}</button></span>{% for row in lists %}<button class="btn" name="tick" value="{{ row.key }}">{% blocktranslate trimmed with name=row.name total=row.total %}Tick {{ name }} ({{ total }}){% endblocktranslate %}</button>{% endfor %}</div>{% endif %}
+  <div class="table"{% if ticking %} data-things{% endif %}><table>
     <thead><tr><th>{% translate "Title" %}</th><th>{{ shelf.type.maker_label|said|default:_("Made by") }}</th><th>{% translate "Year" %}</th><th class="hide-small">{% translate "Barcode or number" %}</th>{% if lists %}<th class="hide-small">{% translate "List" %}</th>{% endif %}<th></th></tr></thead>
-    <tbody>{% for row in rows %}<tr><td>{{ row.record.title }}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">{% translate "Here already" %}</a>{% elif row.gone %}{{ row.gone.get_gone_display }}{% elif row.record.gone %}{% translate "Not there any more" %}{% endif %}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for row in rows %}<tr><td>{% if ticking %}<label class="tick"><input type="checkbox" name="one" value="{{ row.number }}" data-list="{{ row.record.group }}"{% if row.ticked %} checked{% endif %}> <span>{{ row.record.title }}{% if row.form %} <span class="soft">{{ row.form|said }}</span>{% endif %}</span></label>{% else %}{{ row.record.title }}{% endif %}</td><td>{{ row.record.maker }}</td><td>{{ row.record.year|default:"" }}</td><td class="hide-small">{{ row.record.identifier }}</td>{% if lists %}<td class="hide-small">{{ row.record.group }}</td>{% endif %}<td>{% if row.here %}<a href="{{ row.here.href }}">{% translate "Here already" %}</a>{% elif row.gone %}{{ row.gone.get_gone_display }}{% elif row.record.gone %}{% translate "Not there any more" %}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
+  {% if ticking %}<div class="stay row"><button class="btn go" name="save" value="1">{% translate "Add ticked" %}</button><button class="btn" name="stop" value="1">{% translate "Don't add anything" %}</button><span role="status"></span></div>
+  </form>{% endif %}
   {% if more %}<p style="margin-top:16px">{% blocktranslate trimmed %}And {{ more }} more.{% endblocktranslate %}</p>{% endif %}
   {% else %}<p><a class="btn" href="{% url 'import' shelf.pk %}">{% translate "Choose another file" %}</a></p>{% endif %}
 </div>
