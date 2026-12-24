@@ -20,6 +20,7 @@ def _pages(shelf, book):
     c, i = [shelf.pk], [book.pk]
     return [
         (reverse("collection", args=c), "get", "viewer"),
+        (reverse("collection_leave", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
         (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_ask", args=i), "post", "viewer"),
@@ -277,13 +278,13 @@ def test_turning_a_type_off_hides_its_shelves_and_deletes_nothing(client, people
     client.force_login(people["robin"])
     _tick(client, mine=[])
     home = client.get("/")
-    assert home.context["shelves"] == []
+    assert home.context["parts"] == []
     assert "is hidden" in home.text
     assert not client.get(reverse("search"), {"q": "hobbit"}).context["page"].paginator.count
     assert client.get(reverse("collection", args=[shelf.pk])).status_code == 200
 
     client.post(reverse("collection_new"), {"name": "More books", "type": shelf.type_id, "wall": "moss"})
-    assert len(client.get("/").context["shelves"]) == 2
+    assert sum(bool(part.shelf) for part in client.get("/").context["parts"]) == 2
 
 
 def test_the_family_sets_what_is_on_and_each_person_can_differ(client, people, family):

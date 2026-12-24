@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from hoardstuff.inventory import several
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
+from hoardstuff.lists.keeping import put
 from hoardstuff.lists.models import ThingList
 from hoardstuff.tracking.models import Personal
 
@@ -191,6 +192,21 @@ def test_someone_who_only_looks_changes_nothing_but_their_lists(client, people, 
     _send(client, everything[:2], list_out=ThingList.objects.get(name="To borrow").pk, status="-")
     assert ThingList.objects.get(name="To borrow").entries.count() == 1
     assert Personal.objects.filter(user=people["alex"], status="wanted").count() == 1
+
+
+def test_a_list_of_someone_else_takes_things_and_gives_back_only_those(client, people, shared):
+    watch = ThingList.objects.create(owner=people["robin"], name="To read")
+    watch.memberships.create(user=people["sam"], adds=True)
+    put(watch, [shared["dune"].pk])
+    client.force_login(people["sam"])
+    things = list(shared.values())
+    page = _send(client, things, list_in="To read (from Robin)")
+    assert "2 things added to To read." in _says(page)
+    assert watch.entries.filter(added_by=people["sam"]).count() == 2
+    _send(client, things, list_out=watch.pk)
+    assert [entry.item for entry in watch.entries.all()] == [shared["dune"]]
+    _send(client, things, list_in="To read")  # without the label it is a new one of their own
+    assert ThingList.objects.get(owner=people["sam"]).entries.count() == 3 and watch.entries.count() == 1
 
 
 def test_what_a_member_may_not_know_is_not_summed_up(client, people, shared):

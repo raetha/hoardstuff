@@ -61,7 +61,6 @@ SORTS = {
 IN_EDITIONS = ["work_key", "year", "pk"]
 IN_SERIES = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 PER_PAGE = 120
-ON_HOME = 60
 IN_A_BAY = 40
 
 
@@ -98,39 +97,16 @@ def health(request):
     return HttpResponse("ok", content_type="text/plain")
 
 
-def home(request):
-    from hoardstuff.backups import schedule
-    from hoardstuff.groups.views import invitations_for
-    from hoardstuff.lending.views import news
-    from hoardstuff.tracking.accounts import signs
-
-    everything = list(_collections(request.user))
-    held = Item.objects.filter(collection__in=[shelf.pk for shelf in everything], box=None).order_by()
-    totals = dict(held.values_list("collection_id").annotate(total=Count("pk")))
-    off = collecting.turned_off(request.user)
-    shelves = [shelf for shelf in everything if shelf.type_id not in off]
-    for shelf in shelves:
-        shelf.total = totals.get(shelf.pk, 0)
-        shelf.role = shelf.role_of(request.user)
-        shelf.wall_style = looks.wall_style(shelf.wall)
-        shelf.shown = list(shelf.items.filter(box=None).order_by("sort_title", "pk")[:ON_HOME])
-        for item in shelf.shown:
-            item.collection = shelf
-    boxes.tell(*(item for shelf in shelves for item in shelf.shown))
-    signs(request.user, shelves)
-    context = {"shelves": shelves, "hidden": [shelf for shelf in everything if shelf.type_id in off]}
-    context |= {"invitations": invitations_for(request.user), "loan_news": news(request.user, everything)}
-    if request.user.is_staff:
-        context["backup_worry"] = schedule.worry()
-    if not shelves:
-        context["types"] = _offered(request.user)
-    return render(request, "home.html", context)
-
-
 def _offered(user) -> list[CollectionType]:
     """The types to start a collection of: the ones they collect, or the built-in ones for someone new."""
     kinds = collecting.types_for(user)
     return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
+
+
+def _not_offered(user, offered: list[CollectionType]) -> list[CollectionType]:
+    """The other built-in types, such as those that came with an update. Not the ones they turned off."""
+    off = collecting.turned_off(user) | {kind.pk for kind in offered}
+    return [kind for kind in CollectionType.objects.filter(builtin=True) if kind.pk not in off]
 
 
 MOST_WORDS = 30  # of a search that are looked for. Thousands would be more than a database takes.
@@ -317,7 +293,8 @@ def collection_new(request):
             form.share()
         collecting.turn_on(request.user, shelf.type)
         return redirect("item_find", shelf.pk)
-    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS})
+    more = _not_offered(request.user, kinds)
+    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS, "more": more})
 
 
 def collection_settings(request, pk):

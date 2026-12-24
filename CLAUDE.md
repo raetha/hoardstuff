@@ -10,13 +10,13 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A change to what people see or set also updates its page in `docs/guide/`, in the same pull request. That folder is the website's guide, and the demo there is built from the app (`docs/development.md`, "The website").
 - A change to what is stored, or to what goes to another service, also updates `docs/guide/privacy.md` and its date. Trakt's production access depends on that page and on the notice in the footer.
 - `VERSION` in `hoardstuff/__init__.py` holds the expected next version. Never date the changelog, remove `DRAFT` or open the release pull request unless asked.
-- Before the first release there is no compatibility to keep: until `DRAFT` is gone, migrations may be rewritten.
-
+- **Migrations are only added.** The owner's server follows `dev`, so its database has to survive every build: never edit, rename or delete a migration that is on `dev`, also not for a changed choice or label. Add one, name it in that app's `migrations/latest.txt`, and fill what a new column needs for the things that are there already. If `latest.txt` conflicts with `dev`, someone else added one first: delete yours, merge `dev`, and make yours again on top (`docs/development.md`, "Migrations"). They become one clean start at the first release, not before.
 - The licence is FSL-1.1-ALv2, chosen by the owner. Call HoardStuff "source available", never "open source". A new library must allow use in a paid service: no GPL or AGPL.
 
 ## Validate
 
 - `bash scripts/run_tests.sh`: ruff, the changelog check and pytest. Tests never use the network.
+- `python scripts/test_upgrade.py origin/dev`: a database from `dev` still works after your migration.
 - `docker build -f docker/Dockerfile -t hoardstuff:test .`, then `scripts/test_image.sh hoardstuff:test sqlite` (or `postgres`, `mariadb`).
 - Look at interface changes in a browser, narrow and wide, light and dark.
 
@@ -25,7 +25,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Every view that takes a collection or item gets it through `_open` or `_open_item` in `inventory/views.py`, which check access. What someone can't see answers 404. Changing an item goes through `_open_to_change`, and moving it asks `can_move`: the rules are in `docs/architecture.md`, "Who can do what".
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.
-- The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them (`docs/architecture.md`, "Lists").
+- A place's label (`inventory/labels.py`) shows its name and code, never its note or what is in it. A scanned one is only searched for its code: never follow the address on it.
+- The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them, by the rights of whoever added each (`docs/architecture.md`, "Lists"). Put things in with `lists.keeping.put`, with `by` for anyone but the list's owner.
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
 - What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
@@ -37,6 +38,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth").
 - A thing's files (receipts, rules) are shown only as `files/keeping.seen_by` allows, and never on a public page or in a list. Content goes through `default_storage` (`docs/architecture.md`, "Files").
 - `Item.objects`, `collection.items` and `Collection.objects` leave out what is in the bin, sold, given away or lost. Use `everything` (`collection.items(manager="everything")`) where every row counts, such as deleting. A filter through another table (`item__…`) needs the conditions in `HERE` added. Only `inventory/removing.py` writes those columns (`docs/architecture.md`, "What was removed").
+- The first page is made of parts, which each person arranges (`User.home`, `inventory/home_views.py`). A new one goes in `SECTIONS` and `_parts` there, and only shows when it has something.
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
 - `User.email` is confirmed, and written only by `addresses.confirm` or emptied. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
@@ -46,6 +48,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
 - Backups hold everything in `/data`, and link files in `MEDIA_ROOT` instead of copying them. So a file there is written once and never changed: a new version gets a new name (`docs/architecture.md`, "Backups").
+- The database is checked and repaired when HoardStuff starts, by `siteconfig/structure.py`. A repair only adds: it never drops or overwrites anything, and tells what it can't put right (`docs/architecture.md`, "Keeping the database right").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.

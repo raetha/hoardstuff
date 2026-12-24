@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% if role %}{% blocktranslate trimmed with name=shelf.name %}Leave {{ name }}{% endblocktranslate %}{% else %}{% translate "Take your things along" %}{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p>{% if role %}<a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% else %}<a href="{% url 'groups' %}">{% translate "Your people" %}</a>{% endif %}</p>
+  <div class="head"><h1>{% if role %}{% blocktranslate trimmed with name=shelf.name %}Leave {{ name }}{% endblocktranslate %}{% else %}{% translate "Take your things along" %}{% endif %}</h1></div>
+  {% if groups %}
+  <p>{% translate "You see this collection through a group. To leave it, leave the group, and you can take your own things along." %}</p>
+  <ul class="plain">{% for group in groups %}<li><a href="{% url 'group_leave' group.pk %}">{% blocktranslate trimmed %}Leave {{ group }}{% endblocktranslate %}</a></li>{% endfor %}</ul>
+  {% else %}
+  {% if role %}<p>{% blocktranslate trimmed with owner=shelf.owner %}You won't see it any more, unless {{ owner }} shares it with you again.{% endblocktranslate %}</p>{% endif %}
+  <form method="post" data-once>{% csrf_token %}
+    {% include "_parting.html" with stay=role %}
+    <div class="row"><button class="btn go">{% if role %}{% translate "Leave" %}{% else %}{% translate "Take them along" %}{% endif %}</button><a class="btn" href="{% if role %}{% url 'collection' shelf.pk %}{% else %}{% url 'groups' %}{% endif %}">{% translate "Cancel" %}</a></div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

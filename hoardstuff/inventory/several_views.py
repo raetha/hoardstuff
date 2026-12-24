@@ -12,8 +12,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff.lists.keeping import Lists, put
-from hoardstuff.lists.models import ThingList
+from hoardstuff.lists.keeping import Lists, open_lists, put
 from hoardstuff.lists.views import _seen_by
 from hoardstuff.tracking.models import WORDS
 
@@ -77,13 +76,13 @@ class ChangeForm(forms.Form):
             )
         if theirs:
             self._ask_where()
-        self.lists = sorted(ThingList.objects.filter(owner=user), key=lambda one: one.name.casefold())
-        self.fields["list_in"] = forms.CharField(required=False, max_length=ThingList.LONGEST)
-        there = ThingList.objects.filter(owner=user, entries__item__in=[thing.pk for thing in things]).distinct()
-        self.there = {str(one.pk): one for one in there}
+        self.lists = open_lists(user)
+        self.fields["list_in"] = forms.CharField(required=False, max_length=200)  # a label can be longer than a name
+        self.there = several.lists_with(user, things)
         if self.there:
+            offered = [(key, getattr(one, "label", str(one))) for key, one in self.there.items()]
             self.fields["list_out"] = forms.ChoiceField(
-                label=_("Take them out of a list"), required=False, choices=[("", LEAVE), *self.there.items()]
+                label=_("Take them out of a list"), required=False, choices=[("", LEAVE), *offered]
             )
         said_of = {thing.collection.type.lookup for thing in things}
         if len(said_of) == 1 and (words := WORDS.get(said_of.pop())):
@@ -310,12 +309,12 @@ def _change(request, form: ChangeForm, things) -> bool:
         outcome = several.change(user, [thing.pk for thing in things], changes)
         done = ngettext("%(total)s thing changed.", "%(total)s things changed.", outcome.changed)
         _tell(request, outcome, done)
-    if named and (found := Lists(user).named(named)):
-        new = put(found, [thing.pk for thing in things])
+    if named and (found := Lists(user, shared=True).named(named)):
+        new = put(found, [thing.pk for thing in things], by=user)
         done = ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
-        messages.success(request, done % {"new": new, "list": found} + _seen_by(found))
+        messages.success(request, done % {"new": new, "list": found} + _seen_by(found, user))
     if out:
-        gone = several.take_out(form.there[out], things)
+        gone = several.take_out(user, form.there[out], things)
         done = ngettext("%(total)s thing is out of %(list)s.", "%(total)s things are out of %(list)s.", gone)
         messages.success(request, done % {"total": gone, "list": form.there[out]})
     if status:

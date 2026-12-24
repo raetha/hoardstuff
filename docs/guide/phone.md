@@ -10,6 +10,8 @@ If it isn't there, choose one of your collections. That looks the barcode up, sh
 
 A comic has a small barcode beside the big one that says which issue it is. Keep both in the frame. With only the big one, you see every issue of that series that is here.
 
+The [label of a box or shelf](places.md#labels-for-boxes-and-shelves) works here as well: it opens what is kept there.
+
 You can type the barcode too, or use a USB or Bluetooth scanner. The live camera needs HoardStuff open [over https](https.md) or at `localhost`. Otherwise you take a photo of the barcode.
 
 ## Put it on your home screen

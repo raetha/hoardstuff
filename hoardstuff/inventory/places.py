@@ -90,6 +90,10 @@ class Places:
         """The place with this number, which may come straight from a request."""
         return self._known.get(int(pk)) if str(pk or "").isdecimal() else None
 
+    def labelled(self, code: str) -> Place | None:
+        """The place whose label has this code."""
+        return next((place for place in self.all if place.code == code.upper()), None)
+
     def within(self, place) -> list[Place]:
         """The place and everything inside it."""
         return [other for other in self.all if place in other.trail]

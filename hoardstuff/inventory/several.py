@@ -14,7 +14,9 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop, ngettext
 
-from hoardstuff.lists.models import ListEntry
+from hoardstuff.lists.keeping import open_lists
+from hoardstuff.lists.models import ListEntry, ThingList
+from hoardstuff.lists.views import _removable
 
 from . import details, removing
 from .models import Item
@@ -290,9 +292,20 @@ def remove(user, wanted: list[int], why: str, *, on=None, to: str = "") -> Outco
 # ---- what only this person has: their lists, and how far they are
 
 
-def take_out(found, things) -> int:
-    """Takes things out of a list, and says how many were in it."""
-    return ListEntry.objects.filter(list=found, item__in=[thing.pk for thing in things]).delete()[0]
+def lists_with(user, things) -> dict:
+    """The lists that this person can take some of these out of, by number."""
+    there = _removable(user, *things).values_list("list_id", flat=True).order_by().distinct()
+    known = {one.pk: one for one in open_lists(user)}
+    rest = [pk for pk in there if pk not in known]  # one that they could add to once
+    known |= {one.pk: one for one in ThingList.objects.visible_to(user).filter(pk__in=rest)}
+    return {str(pk): known[pk] for pk in known if pk in there}
+
+
+def take_out(user, found, things) -> int:
+    """Takes things out of a list, as far as this person may, and says how many."""
+    # The numbers first: MariaDB can't delete by a condition that reads the same table.
+    entries = list(_removable(user, *things).filter(list=found).values_list("pk", flat=True))
+    return ListEntry.objects.filter(pk__in=entries).delete()[0]
 
 
 def say_how_far(user, things, status: str) -> int:
