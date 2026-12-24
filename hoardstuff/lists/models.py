@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
 from hoardstuff.groups.models import Group
@@ -13,8 +13,13 @@ FAVORITES = "Favorites"
 class ThingListQuerySet(models.QuerySet):
     def visible_to(self, user):
         """The lists *user* made or was given, themselves or through a group."""
-        given = ListMembership.objects.filter(Q(user=user) | Q(group__people__user=user)).values("list_id")
-        return self.filter(Q(owner=user) | Q(pk__in=given))
+        return self.filter(Q(owner=user) | Q(pk__in=ListMembership.objects.of(user).values("list_id")))
+
+    def open_to(self, user):
+        """The lists *user* can put things in."""
+        return self.filter(
+            Q(owner=user) | Q(pk__in=ListMembership.objects.of(user).filter(adds=True).values("list_id"))
+        )
 
 
 class NamedList(models.Model):
@@ -46,7 +51,8 @@ class NamedList(models.Model):
 
 
 class ThingList(NamedList):
-    """Things that one person put together, from any collection they can see. A tag is a list too.
+    """Things that one person put together, from any collection they can see, with whoever they let add to it. A tag
+    is a list too.
 
     What is in it says nothing about who may see it: always ask showing.Showing for the things of a list."""
 
@@ -75,23 +81,43 @@ class ThingList(NamedList):
         return reverse("list_cover", args=[self.pk, item.pk, name])
 
 
+class ListEntryQuerySet(models.QuerySet):
+    def standing(self):
+        """Without what someone added to a list that they can't open any more."""
+        share = ListMembership.objects.of(OuterRef("added_by")).filter(list=OuterRef("list"))
+        return self.filter(Q(added_by=None) | Exists(share))
+
+
 class ListEntry(models.Model):
     """One thing in one list."""
 
     list = models.ForeignKey(ThingList, models.CASCADE, related_name="entries")
     item = models.ForeignKey(Item, models.CASCADE, related_name="list_entries")
     added_at = models.DateTimeField(auto_now_add=True)
+    # Whose word it is that the thing may be shown here. Empty when that is the list's owner.
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")
+
+    objects = ListEntryQuerySet.as_manager()
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["list", "item"], name="once_in_a_list")]
 
 
+class ListMembershipQuerySet(models.QuerySet):
+    def of(self, user):
+        """Those that reach *user*, themselves or through a group."""
+        return self.filter(Q(user=user) | Q(group__people__user=user))
+
+
 class ListMembership(models.Model):
-    """One person or one group a list is shared with. They can look, and nothing else."""
+    """One person or one group a list is shared with. They can look, and some can add things too."""
 
     list = models.ForeignKey(ThingList, models.CASCADE, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")
     group = models.ForeignKey(Group, models.CASCADE, null=True, related_name="+")
+    adds = models.BooleanField(default=False)
+
+    objects = ListMembershipQuerySet.as_manager()
 
     class Meta:
         constraints = [

@@ -18,9 +18,11 @@ A file that you [bring in](importing.md) can fill a wish list too, with what you
 
 ## Where to buy it
 
-Each wish has links that search for it at Amazon, eBay and the usual shops for its type, such as Bookshop.org and AbeBooks for books, or Discogs and Bandcamp for music. Whoever runs the server chooses which country's Amazon and eBay that is, or leaves Amazon out, in [Server settings](settings.md).
+A wish has a button to its own page at Amazon when HoardStuff knows which one that is: for most printed books, and for many albums, films and games that were looked up. How it knows is under [Its page at Amazon](collections.md#its-page-at-amazon).
 
-Add links of your own under **Edit → Where to buy it**, to any shop and as many as you like. The price stands beside the link. HoardStuff asks the shop's page for it and looks again every three days. If it can't find one, type it: a price you typed stays as it is. A price that the shop hasn't confirmed for a month disappears.
+Beside that, each wish has links that search for it at Amazon, eBay and the usual shops for its type, such as Bookshop.org and AbeBooks for books, or Discogs and Bandcamp for music. Whoever runs the server chooses which country's Amazon and eBay that is, or leaves Amazon out, in [Server settings](settings.md).
+
+Add links of your own under **Edit → Where to buy it**, to any shop and as many as you like. One to Amazon takes the place of the button and the search. The price stands beside the link. HoardStuff asks the shop's page for it and looks again every three days. If it can't find one, type it: a price you typed stays as it is. A price that the shop hasn't confirmed for a month disappears.
 
 Amazon gives prices only to members of its partner programme, so type those yourself.
 

@@ -21,7 +21,7 @@ class Numista(Plugin):
     lookup_key = LookupKey(
         _("What your coins are worth, for those with their Numista number, year and grade filled in. "
         "Free for a private collection. Only you see the prices."),
-        "https://en.numista.com/api/index.php", personal=True,
+        "https://raetha.github.io/hoardstuff/guide/keys.html#numista", personal=True,
     )  # fmt: skip
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:

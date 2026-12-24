@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Data sources" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Data sources" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  <p>{% translate "HoardStuff fills in details, covers and market prices from these places. Some want a key, which is a code that tells them who is asking." %}</p>
+  <p>{% url 'keys' as keys_url %}{% blocktranslate trimmed %}Keys you enter here work for everyone on this server. People and families can also use <a href="{{ keys_url }}">keys of their own</a>.{% endblocktranslate %}</p>
+  {% include "_source_kinds.html" %}
+  <form method="post" autocomplete="off" class="sources">{% csrf_token %}
+  {% for name, found in parts %}<fieldset><legend>{{ name }}</legend>
+    {% for row in found %}<div class="source">{% include "_source.html" with source=row.source %}
+    {% for row in row.rows %}{% include "_setting.html" %}{% endfor %}
+    {% if row.source.plugin.lookup_key.personal %}<p>{% url 'keys' as keys_url %}{% blocktranslate trimmed with key=row.source.plugin.key %}Its terms allow only a person's own use, so everyone enters <a href="{{ keys_url }}#{{ key }}">a key of their own</a>.{% endblocktranslate %}</p>{% endif %}
+    {% if row.variables %}<p>{% blocktranslate trimmed with names=row.variables|join:", " %}A plugin you added. Its key for this server is set in the container: {{ names }}.{% endblocktranslate %}</p>{% endif %}</div>{% endfor %}</fieldset>{% endfor %}
+  <fieldset><legend>{% translate "For all of them" %}</legend>
+    {% for row in all %}{% include "_setting.html" %}{% endfor %}</fieldset>
+  <button class="btn go">{% translate "Save" %}</button></form>
+</div>
+{% endblock %}

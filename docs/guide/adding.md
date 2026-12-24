@@ -25,7 +25,7 @@ If nobody knows the barcode, look for the thing by name from there. The barcode 
 
 A comic has a small barcode beside the big one. The big one only says which series it is. The small one says which issue, which cover and which printing. A phone reads both, so keep both in the frame. A USB scanner may have to be told to read the small one: look for "add-on" or "supplemental" in its manual. When you type the number, type all 17 digits.
 
-With only the 12 digits of the big one, you get a list of the series' issues to pick from. That needs [a Metron token](lookups.md#comics).
+With only the 12 digits of the big one, you get a list of the series' issues to pick from. That needs [a Metron token](keys.md#metron).
 
 ## Scan a whole stack
 

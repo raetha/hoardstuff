@@ -14,9 +14,8 @@ class Option:
     label: str
     help: str = ""
     default: str = ""
-    kind: str = "text"  # text, secret, switch, choice, color or file
+    kind: str = "text"  # text, secret, switch, choice, color, file, or kept: filled in by HoardStuff itself
     group: str = "server"
-    link: str = ""
     choices: tuple = ()  # for a choice: what is saved, and what the page calls it
 
     @property
@@ -30,7 +29,7 @@ class Option:
 
     @property
     def pinned(self) -> str:
-        return "" if self.kind == "file" else env.get(self.key.upper())
+        return "" if self.kind in ("file", "kept") else env.get(self.key.upper())
 
 
 OPTIONS = {
@@ -108,8 +107,9 @@ OPTIONS = {
             "amazon_site",
             _("Amazon site"),
             _(
-                "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
-                "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out."
+                "Things and wishes link to their page at Amazon, or to a search there. Give the Amazon site for your "
+                "country, such as www.amazon.co.uk, which also decides on the eBay site for wishes. Write none to "
+                "leave Amazon out."
             ),
             "www.amazon.com",
         ),
@@ -122,7 +122,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://www.themoviedb.org/settings/api",
         ),
         Option(
             "bgg_token",
@@ -133,7 +132,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://boardgamegeek.com/applications",
         ),
         Option(
             "igdb_client_id",
@@ -144,12 +142,28 @@ OPTIONS = {
                 "Without them, video games come from Wikidata, which has no box art."
             ),
             group="lookup",
-            link="https://dev.twitch.tv/console/apps",
         ),
         Option(
             "igdb_client_secret",
             _("IGDB client secret"),
             _("Made on the same page, with New Secret."),
+            kind="secret",
+            group="lookup",
+        ),
+        Option(
+            "discogs_client_id",
+            _("Discogs consumer key"),
+            _(
+                "Finds pressings that MusicBrainz doesn't have, and lets people link their Discogs account by saying "
+                "yes there. Free: create an application on Discogs' page for developers, and copy its consumer key "
+                "and consumer secret."
+            ),
+            group="lookup",
+        ),
+        Option(
+            "discogs_client_secret",
+            _("Discogs consumer secret"),
+            _("On the same page, below the key."),
             kind="secret",
             group="lookup",
         ),
@@ -162,7 +176,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://metron.cloud/accounts/tokens/",
         ),
         Option(
             "brickset_key",
@@ -173,7 +186,6 @@ OPTIONS = {
             ),
             kind="secret",
             group="lookup",
-            link="https://brickset.com/tools/webservices/requestkey",
         ),
         Option(
             "google_books_key",
@@ -181,7 +193,6 @@ OPTIONS = {
             _("A second place to look when Open Library doesn't know a book. Works without a key, but is often busy."),
             kind="secret",
             group="lookup",
-            link="https://developers.google.com/books/docs/v1/using#APIKey",
         ),
         Option(
             "refresh_days",
@@ -332,42 +343,58 @@ OPTIONS = {
             group="backups",
         ),
         Option(
+            "mail_through",
+            _("Send through"),
+            default="server",
+            kind="choice",
+            group="mail",
+            choices=(("server", _("A mail server")), ("google", _("A Google account"))),
+        ),
+        Option(
+            "mail_from",
+            _("Send from"),
+            _(
+                "The address people see. It usually has to be one of that account's own. "
+                "With a Google account, leave it empty to use its main address."
+            ),
+            group="mail",
+        ),
+        Option("mail_google_id", _("Google client ID"), group="mail_google"),
+        Option("mail_google_secret", _("Google client secret"), kind="secret", group="mail_google"),
+        # What Google gave when the account was connected.
+        Option("mail_google_token", _("Google account"), kind="kept", group="mail_account"),
+        Option("mail_google_address", _("Address of the Google account"), kind="kept", group="mail_account"),
+        Option(
             "mail_host",
             _("Mail server"),
             _("Its name, such as smtp.example.org. Your provider's help pages have it."),
-            group="mail",
+            group="mail_server",
         ),
         Option(
             "mail_security",
             _("Encryption"),
             default="starttls",
             kind="choice",
-            group="mail",
+            group="mail_server",
             choices=(
                 ("starttls", _("STARTTLS, usually port 587")),
                 ("tls", _("TLS, usually port 465")),
                 ("none", _("None, only for a mail server of your own")),
             ),
         ),
-        Option("mail_port", _("Port"), default="587", group="mail"),
+        Option("mail_port", _("Port"), default="587", group="mail_server"),
         Option(
             "mail_user",
             _("Username"),
             _("Often your whole email address. Leave it empty if the server doesn't ask."),
-            group="mail",
+            group="mail_server",
         ),
         Option(
             "mail_password",
             _("Password"),
             _("If that account has two-step sign-in, your provider probably wants an app password."),
             kind="secret",
-            group="mail",
-        ),
-        Option(
-            "mail_from",
-            _("Send from"),
-            _("The address people see. It usually has to be one of that account's own."),
-            group="mail",
+            group="mail_server",
         ),
     )
 }

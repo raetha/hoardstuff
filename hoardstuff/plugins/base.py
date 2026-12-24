@@ -9,8 +9,8 @@ from hoardstuff.lookup.words import Words
 
 from .files import File
 from .looking import LookupKey, Thing, Worth
-from .record import Record, Result
-from .signin import DeviceSignIn
+from .record import Record, Result, Season
+from .signin import DeviceSignIn, SecretSignIn
 
 API = 1  # raised when a plugin written for the one before would stop working
 
@@ -33,7 +33,9 @@ class Plugin:
     name = ""
     about = ""  # one line for the person choosing it
     kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
-    icon = ""  # the d of an SVG path, 24 by 24, shown on collections that sync. Without one, its first letter is
+    # Its icon, if it lets others show that: the d of an SVG path, 24 by 24, drawn in black on white. Or several of
+    # those, each with its colour. Without one, the first letter of its name shows.
+    icon: str | tuple[tuple[str, str], ...] = ""
 
     # ---- a file someone took out of the service
 
@@ -49,9 +51,14 @@ class Plugin:
 
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
     # and never for the password they use there.
-    signin: DeviceSignIn | None = None
+    signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
-    key_link = ""  # where to get it
+    key_link = ""  # the page that says how to get it
+
+    # What people read before they link their account: what HoardStuff sees there, and what it changes there when they
+    # choose both ways. Leave out the second when there is no push.
+    reads = ""
+    changes = ""
 
     def check(self, account: Account) -> str:
         """The account's name over there. Raises SignInNeeded when the secret is wrong."""
@@ -66,6 +73,20 @@ class Plugin:
 
         One without a source_id isn't there yet. An empty one is returned when the service doesn't know it."""
         raise NotImplementedError
+
+    def watched(self, account: Account, show: Record) -> dict[int, Season]:
+        """How much someone watched of each season of a series, by its number. *show* is a record of its own, with
+        show=True. This is only asked about series that someone has here, and again once its version differs."""
+        raise NotImplementedError
+
+    def folders(self, account: Account) -> dict[str, str]:
+        """Where the person keeps their things over there, as {number: name}. People can then sync each folder with
+        a collection of its own. Give each record the number of its folder. What push gets has the folder that its
+        collection syncs with, or none when that syncs with everything."""
+        raise NotImplementedError
+
+    # The key of the plugin that looks things up by the same numbers, for filling in what comes from an account.
+    details_from = ""
 
     # What push sends: "progress" is how far someone is, with dates and rating. "owned" is only that they have
     # the thing, for a service that also tracks what people don't have. Then nobody can add all of its lists here.
@@ -82,6 +103,9 @@ class Plugin:
     # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
     only = ""
     lookup_key: LookupKey | None = None  # when the service wants one
+    # Whether people are offered to search here too, when another source answered. For one that knows other things.
+    offered = False
+    credit = ""  # words that its terms want beside what it gave, in place of "From Shelfie"
 
     def by_identifier(self, code: str, kind: str) -> list[Candidate]:
         """What has this barcode or ISBN, with exact=True."""
@@ -139,6 +163,16 @@ class Plugin:
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""
         return connections.login(cls.key)
+
+    @staticmethod
+    def linked_secret(key: str) -> str:
+        """What lets whoever is asking into the account they linked with another plugin, or nothing."""
+        return connections.linked(key)
+
+    @staticmethod
+    def server_login(key: str) -> tuple[str, str]:
+        """The client id and secret that this server's owner entered for a plugin, whoever is asking."""
+        return connections.of_server(key)
 
     @classmethod
     def ready(cls) -> bool:

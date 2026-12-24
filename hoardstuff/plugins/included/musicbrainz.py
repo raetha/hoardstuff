@@ -15,11 +15,15 @@ from hoardstuff.plugins import (
     year,
 )
 
+# By the MetaBrainz Foundation, https://github.com/metabrainz/metabrainz-logos, CC BY-SA 4.0. Only made to fit.
+ICON = (("M11.6.8 2 6.4v11.2l9.6 5.6z", "#ba478f"), ("M12.4.8 22 6.4v11.2l-9.6 5.6z", "#eb743b"))
+
 
 class MusicBrainz(Plugin):
     key, name, kinds = "musicbrainz", "MusicBrainz", ("music",)
     about = _("Albums by barcode, title and artist, with their tracks.")
     rank = 10
+    icon = ICON
     ADDRESS = "https://musicbrainz.org/ws/2/release"
 
     @classmethod
@@ -78,6 +82,7 @@ class MusicBrainz(Plugin):
             maker=artist,
             year=year(release.get("date")),
             identifier=barcode or release.get("barcode") or "",
+            amazon=release.get("asin") or "",
             data={
                 "format": cls._format(media[0].get("format") if media else ""),
                 "label": joined((entry.get("label") or {}).get("name") for entry in labels),
@@ -116,9 +121,10 @@ class MusicBrainz(Plugin):
 
     @classmethod
     def enrich(cls, found: Candidate) -> Candidate:
-        """Adds the track list, which search results leave out."""
+        """Adds the track list and Amazon's number, which search results can leave out."""
         if release := cls._one(found.source_id):
             found.data["tracks"] = cls._tracks(release.get("media") or [])
+            found.amazon = release.get("asin") or found.amazon
         return found
 
     # The paper in the back of a CD case is 151 by 118 mm, and its two edges, 6.5 mm each, are the spines.

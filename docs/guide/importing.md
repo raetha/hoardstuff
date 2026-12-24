@@ -20,6 +20,8 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.
 
+Goodreads can also send you a copy of all your personal data, as a zip file. That one names your books without their authors or ISBNs, so HoardStuff can't use it. Export Library gives the right one, a CSV file.
+
 ## Kindle and ComiXology
 
 ComiXology's app went into Kindle in 2023, and the comics bought there are now among your Kindle books. Amazon gives no other program access to them, so the list takes a few steps, on a computer:

@@ -75,8 +75,8 @@ def test_linking_with_a_key(robin, shelfie, shelf):
     assert not Connection.objects.exists()
     seen = robin.post("/linked/shelfie/", {"secret": "key", "for": shelf.pk}, follow=True).text
     link = Link.objects.get()
-    assert "robin@shelfie" in seen and "Start syncing" in seen and link.next_at is None and not link.synced.exists()
-    robin.post(f"{page}shelfie/", {"shelfie-add": "none", "shelfie-send": "on"})
+    assert "robin@shelfie" in seen and ">Start</button>" in seen and link.next_at is None and not link.synced.exists()
+    robin.post(f"{page}shelfie/", {"shelfie-add": "none", "shelfie-way": "both"})
     link.refresh_from_db()
     synced = link.synced.get()
     assert (synced.collection, synced.add, synced.send) == (shelf, "none", True) and link.next_at
@@ -87,11 +87,55 @@ def test_linking_with_a_key(robin, shelfie, shelf):
     assert not Connection.objects.exists() and not Link.objects.exists()
 
 
-def test_nothing_to_choose_starts_at_once(robin, shelfie, shelf, monkeypatch):
+def test_nothing_starts_before_someone_chose_how(robin, shelfie, shelf, monkeypatch):
+    page = f"/collections/{shelf.pk}/sync/"
+    before = robin.get(page).text
+    assert "Every hour, both ways" in before and "Changes there" in before and 'name="shelfie-way"' not in before
     monkeypatch.setattr(Shelfie, "push", Plugin.push)
     monkeypatch.setattr(shelfie, "knows_owned", False, raising=False)
     robin.post("/linked/shelfie/", {"secret": "key", "for": shelf.pk})
-    assert Link.objects.get().next_at and Synced.objects.get().collection == shelf
+    assert Link.objects.get().next_at is None and not Synced.objects.exists()
+    seen = robin.get(page).text
+    assert 'value="both"' not in seen and "Every hour, from there to here" in seen
+    robin.post(f"{page}shelfie/", {"shelfie-way": "both"})  # which it can't
+    assert not Synced.objects.exists()
+    robin.post(f"{page}shelfie/", {"shelfie-way": "in"})
+    assert Synced.objects.get().collection == shelf and Link.objects.get().next_at
+
+
+def test_bringing_in_once(robin, shelfie, link, shelf, book, people):
+    """Nothing goes there, and afterwards the collection is like any that syncs with nothing."""
+    Personal.objects.create(item=book, user=people["robin"], status="read")
+    shelfie.books = {"8": Record(title="Dune", source_id="8", owned=True)}
+    page = f"/collections/{shelf.pk}/sync/"
+    said = robin.post(f"{page}shelfie/", {"shelfie-add": "owned", "shelfie-way": "once"}, follow=True).text
+    assert "After that, nothing syncs." in said
+    shelfie.fails = ServiceError("Shelfie is away.")
+    syncing.sync(link := Link.objects.get())
+    assert link.synced.get().done_at is None and link.next_at  # it tries again
+    shelfie.fails = None
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert {item.title for item in shelf.items.all()} == {"The Hobbit", "Dune"} and not shelfie.sent
+    assert link.synced.get().done_at and link.next_at is None and link.synced_at
+    seen = robin.get(page).text
+    assert "Nothing syncs now." in seen and ">Start</button>" in seen and "Sync now" not in seen
+    assert "Synced with Shelfie" not in robin.get(f"/collections/{shelf.pk}/").text
+    # Another time brings in what is new, and not what someone removed here since.
+    Item.objects.filter(title="Dune").delete()
+    shelfie.books["9"] = Record(title="Emma", source_id="9", owned=True)
+    robin.post(f"{page}shelfie/", {"shelfie-add": "owned", "shelfie-way": "once"})
+    syncing.sync(Link.objects.get())
+    assert {item.title for item in shelf.items.all()} == {"The Hobbit", "Emma"}
+
+
+def test_once_for_one_collection_and_always_for_another(shelfie, link, shelf, people):
+    link.synced.update(once=True)
+    other = Collection.objects.create(owner=people["robin"], name="Attic", type=shelf.type)
+    link.synced.create(collection=other, send=False)
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert [synced.collection for synced in link.active] == [other] and link.next_at
 
 
 def test_only_a_collection_of_your_own_that_fits(robin, link, people):
@@ -117,7 +161,7 @@ def test_only_the_collections_someone_chose(robin, shelfie, link, shelf, book, p
     assert not OutsideId.objects.filter(item=dune).exists()
     page = f"/collections/{other.pk}/sync/"
     assert "Now added to Robin&#x27;s books" in robin.get(page).text
-    robin.post(f"{page}shelfie/", {"shelfie-add": "owned", "shelfie-send": "on"})
+    robin.post(f"{page}shelfie/", {"shelfie-add": "owned", "shelfie-way": "both"})
     assert {synced.collection: synced.add for synced in link.synced.all()} == {shelf: "none", other: "owned"}
     shelfie.books["9"] = Record(title="Emma", source_id="9", owned=True)
     syncing.sync(Link.objects.get())
@@ -391,7 +435,7 @@ def test_a_code_that_worked_is_never_lost(robin, shelfie, shelf, monkeypatch, ca
         assert link.connection.secret == "access" and link.name == "" and not link.problem
         assert "Shelfie doesn't say whose account was linked" in caplog.text
         assert "Unlink Shelfie" in robin.get("/linked/").text
-    robin.post(f"/collections/{shelf.pk}/sync/shelfie/", {"shelfie-add": "none"})
+    robin.post(f"/collections/{shelf.pk}/sync/shelfie/", {"shelfie-add": "none", "shelfie-way": "in"})
     monkeypatch.setattr(shelfie, "check", working)
     syncing.sync_accounts()
     link.refresh_from_db()

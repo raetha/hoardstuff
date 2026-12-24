@@ -18,17 +18,17 @@ A type says what a collection holds and which details each thing has. Everything
 
 Collections of cards, coins and stamps open as pictures instead of spines, until you pick another view.
 
-## Only what you collect
+Every type is offered when you start a collection. Nothing has to be turned on first. **Types**, in the menu under your initial, lists the ones you have collections of, also those shared with you, and the ones you made.
 
-Open the menu under your initial and choose **Types**, then untick what you don't collect. It disappears from your shelves, from search and from the lists you pick from. Nothing is deleted, and ticking it again brings everything back.
+## Pick the types of your server
 
-Types that you haven't turned on or off, such as those that came with an update, are also offered when you start a collection. Starting one turns its type on.
+If you run the server, **Server settings → Types** has every type. Untick what new collections shouldn't be, or use **Select all** and **Clear all**, and choose **Save**. This counts for everyone.
 
-If you manage a family, its column turns types on for everyone in it. Each person can still turn one off for themselves.
+Unticking a type changes nothing about the collections that are there: people still see them, and add to them. Whoever made a type can always use it. A type that comes with an update starts ticked.
 
 ## Your own fields
 
-To keep something a built-in type doesn't have, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with. Set **Who sees it** to **Owner, managers** for what isn't for everyone, such as what a thing is insured for. **List view** says whether it gets a column in the [List view](collections.md) or only shows on a thing's own page. Long text never gets a column.
+To keep something a built-in type doesn't have, start a collection of it, open the type under **Types** and add a field: text, a number, a list to pick from, a date or long text. It shows in every collection of that type you own, also for the people you share them with. Set **Who sees it** to **Owner, managers** for what isn't for everyone, such as what a thing is insured for. **List view** says whether it gets a column in the [List view](collections.md) or only shows on a thing's own page. Long text never gets a column.
 
 You fill these in yourself. Lookups never touch them.
 
@@ -44,4 +44,4 @@ Choose **Make a new type** for anything else: pens, mugs, records of the other k
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 
-[The demo has fountain pens](https://raetha.github.io/hoardstuff/demo/pens-in-the-drawer/) as an example. Types you make can be used by everyone on your server.
+[The demo has fountain pens](https://raetha.github.io/hoardstuff/demo/pens-in-the-drawer/) as an example. Types you make can be used by everyone on your server, unless whoever runs it unticks them.

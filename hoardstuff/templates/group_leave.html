@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed %}Leave {{ group }}{% endblocktranslate %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'group' group.pk %}">{{ group }}</a></p>
+  <div class="head"><h1>{% blocktranslate trimmed %}Leave {{ group }}{% endblocktranslate %}</h1></div>
+  {% if lost %}<p>{% translate "You won't see these any more:" %} {% for shelf in lost %}<strong>{{ shelf.name }}</strong>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  {% if group.is_family %}<p>{% translate "You also won't see the family's places." %}</p>{% endif %}
+  {% if shared %}<p>{% translate "Your own collections stay shared with this group until you stop that:" %} {% for shelf in shared %}<a href="{% url 'collection_settings' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+  <form method="post" data-once>{% csrf_token %}
+    {% include "_parting.html" with stay=True %}
+    <div class="row"><button class="btn go">{% translate "Leave" %}</button><a class="btn" href="{% url 'group' group.pk %}">{% translate "Cancel" %}</a></div>
+  </form>
+</div>
+{% endblock %}

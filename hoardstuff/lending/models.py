@@ -20,6 +20,9 @@ class Loan(models.Model):
     lent_on = models.DateField(default=timezone.localdate)
     due_on = models.DateField(null=True, blank=True)
     returned_on = models.DateField(null=True, blank=True, db_index=True)  # empty while it is out
+    # The day it was due when an email last said that it soon is, or that it is late. Another day gets new emails.
+    soon_for = models.DateField(null=True, editable=False)
+    late_for = models.DateField(null=True, editable=False)
     note = models.CharField(max_length=LONGEST_NOTE, blank=True)  # the borrower doesn't see this
 
     class Meta:

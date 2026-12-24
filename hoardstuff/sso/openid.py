@@ -29,6 +29,7 @@ JUST_NOW = 5 * 60
 KEEP = 60 * 60
 KEEP_FAILURE = 30  # so that a service that is down can't hold up every worker here
 TIMEOUT = (5, 10)
+BAD_CLIENT = ("invalid_client", "unauthorized_client")
 # Only kinds with a public key. With the others the client secret signs, or nothing does.
 ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA")
 
@@ -55,7 +56,7 @@ class Somebody:
 
 
 def _send(service: Service, url: str, **more):
-    trusted = os.environ.get("HOARDSTUFF_SSO_CA_FILE") or True
+    trusted = (service.key == "sso" and os.environ.get("HOARDSTUFF_SSO_CA_FILE")) or True
     status, answer = send(service.name, url, timeout=TIMEOUT, verify=trusted, **more)
     return status, answer if isinstance(answer, dict) else {}
 
@@ -128,9 +129,9 @@ def back_address(request, service: Service) -> str:
     return request.build_absolute_uri(reverse("sso_back", args=[service.key]))
 
 
-def start(request, service: Service, after: str = "", again: bool = False) -> str:
+def start(request, service: Service, after: str = "", again: bool = False, back: str = "", **more: str) -> str:
     """The address at the service to send someone to. With *again* they have to prove who they are even if they
-    are signed in there."""
+    are signed in there. They return to *back* if it isn't for signing in, and *more* changes what is asked."""
     known = about(service)
     verifier = secrets.token_urlsafe(48)
     held = {
@@ -138,7 +139,7 @@ def start(request, service: Service, after: str = "", again: bool = False) -> st
         "state": secrets.token_urlsafe(24),
         "nonce": secrets.token_urlsafe(24),
         "verifier": verifier,
-        "back": back_address(request, service),
+        "back": back or back_address(request, service),
         "after": after,
         "at": time.time(),
     }
@@ -157,6 +158,7 @@ def start(request, service: Service, after: str = "", again: bool = False) -> st
         asked["prompt"] = "select_account"
     elif again:
         asked |= {"prompt": "login", "max_age": "0"}
+    asked |= more
     address = known["authorization_endpoint"]
     return f"{address}{'&' if urlsplit(address).query else '?'}{urlencode(asked)}"
 
@@ -166,6 +168,12 @@ def start(request, service: Service, after: str = "", again: bool = False) -> st
 
 def finish(request, service: Service) -> tuple[Somebody, str]:
     """Who came back from the service, and the page they were going to."""
+    somebody, _tokens, after = answered(request, service)
+    return somebody, after
+
+
+def answered(request, service: Service) -> tuple[Somebody, dict, str]:
+    """The same, with the tokens that the service gave."""
     # Each trip is good for one answer, right or wrong.
     held = request.session.pop(UNDER_WAY, None)
     given = request.GET.get("state", "")
@@ -186,7 +194,7 @@ def finish(request, service: Service) -> tuple[Somebody, str]:
         raise Refused(_("%(name)s couldn't sign you in. The container's log says why.") % {"name": service.name})
     tokens = _tokens(service, known, request.GET.get("code", ""), held)
     claims = _claims(service, known, tokens.get("id_token"), held["nonce"])
-    return _somebody(service, known, claims, tokens.get("access_token")), held["after"]
+    return _somebody(service, known, claims, tokens.get("access_token")), tokens, held["after"]
 
 
 def _tokens(service: Service, known: dict, code: str, held: dict) -> dict:
@@ -196,6 +204,20 @@ def _tokens(service: Service, known: dict, code: str, held: dict) -> dict:
         "redirect_uri": held["back"],
         "code_verifier": held["verifier"],
     }
+    status, answer = ask_tokens(service, known, form)
+    if status != 200:
+        problem = str(answer.get("error"))[:100]
+        if problem in BAD_CLIENT:
+            raise Refused(
+                _("%(name)s doesn't accept HoardStuff's client ID and secret. Check them in Settings.")
+                % {"name": service.name}
+            )
+        raise Refused(_("%(name)s couldn't finish signing you in. Please try again.") % {"name": service.name})
+    return answer
+
+
+def ask_tokens(service: Service, known: dict, form: dict) -> tuple[int, dict]:
+    """What the service gives for a code or a refresh token."""
     headers = {}
     if "client_secret_basic" in (known.get("token_endpoint_auth_methods_supported") or ["client_secret_basic"]):
         login = f"{quote_plus(service.client_id)}:{quote_plus(service.client_secret)}"
@@ -204,15 +226,8 @@ def _tokens(service: Service, known: dict, code: str, held: dict) -> dict:
         form |= {"client_id": service.client_id, "client_secret": service.client_secret}
     status, answer = _send(service, known["token_endpoint"], form=form, headers=headers)
     if status != 200:
-        problem = str(answer.get("error"))[:100]
-        log.warning("%s gave no token (%s, %r)", service.name, status, problem)
-        if problem in ("invalid_client", "unauthorized_client"):
-            raise Refused(
-                _("%(name)s doesn't accept HoardStuff's client ID and secret. Check them in Settings.")
-                % {"name": service.name}
-            )
-        raise Refused(_("%(name)s couldn't finish signing you in. Please try again.") % {"name": service.name})
-    return answer
+        log.warning("%s gave no token (%s, %r)", service.name, status, str(answer.get("error"))[:100])
+    return status, answer
 
 
 def _claims(service: Service, known: dict, token, nonce: str) -> dict:

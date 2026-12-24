@@ -17,11 +17,23 @@ from hoardstuff.inventory import boxes, copies, details, places, removing, spine
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
-from hoardstuff.plugins import comic_title, series_name
+from hoardstuff.plugins import Status, comic_title, series_name
+from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 PASSWORD = "look-around"
 
+# how far, and the rating | titles
+SAID = """
+read, 5|Dune, Kindred, Piranesi, Small Gods, The Princess Bride, Spirited Away, Alien, Wingspan
+read, 4|Neuromancer, Hyperion, The Fifth Season, Guards! Guards!, Jaws, Heat, Azul, Codenames, Arrival
+read, 3|Snow Crash, Ghostbusters II, Carcassonne, Catan
+read, 2|Moonrise Kingdom
+read, |The Martian, Jurassic Park, Ticket to Ride, Fargo
+reading, |The Dispossessed
+wanted, |Solaris, House of Leaves, Seven Samurai, Spirit Island, Station Eleven
+stopped, |Leviathan Wakes
+"""
 # title | author | year | pages | format | series
 BOOKS = """
 Dune|Frank Herbert|1965|412|Paperback|Dune
@@ -291,8 +303,8 @@ class Command(BaseCommand):
     def handle(self, **options):
         if User.objects.exists():
             raise CommandError("This server already has accounts. The demo is only for an empty one.")
-        alex = User(username="alex", name="Alex", is_staff=True)
-        robin = User(username="robin", name="Robin")
+        alex = User(username="alex", name="Alex", email="alex@example.org", is_staff=True)
+        robin = User(username="robin", name="Robin", email="robin@example.org")
         for person in (alex, robin):
             person.set_password(PASSWORD)
             person.save()
@@ -425,6 +437,12 @@ class Command(BaseCommand):
             removing.let_go(old, how, on=date.today() - timedelta(days=days), to=to, got=got)
         removing.put_in_bin(self._add(films, alex, "Untitled disc", "", "", "Attic", format="DVD"), by=alex)
 
+        for said, titles in rows(SAID):
+            step, rating = said.split(", ")
+            things = Item.objects.filter(title__in=titles.split(", ")).exclude(collection__owner=robin, title="Dune")
+            for item in things:
+                Personal.objects.create(user=alex, item=item, status=step, rating=int(rating) if rating else None)
+
         self._list(alex, "Favorites", ["Alien", "Dune", "Hades", "Kindred", "Piranesi", "Spirit Island", "Small Gods"])
         sunday = self._list(
             alex, "Rainy Sunday",
@@ -435,7 +453,12 @@ class Command(BaseCommand):
         sunday.save()
         sunday.memberships.create(user=robin)
         reading = self._list(robin, "Book club picks", ["Circe", "Pachinko", "Rebecca", "Braiding Sweetgrass"])
-        reading.memberships.create(group=family)
+        reading.memberships.create(group=family, adds=True)
+        put(
+            reading,
+            Item.objects.filter(title__in=["Piranesi", "Kindred"], collection=books).values_list("pk", flat=True),
+            by=alex,
+        )
 
         christmas = self._wishes(alex, "Christmas", CHRISTMAS)
         christmas.note, christmas.wall = "Second-hand is fine for everything but the socks.", "moss"
@@ -445,6 +468,9 @@ class Command(BaseCommand):
         birthday.memberships.create(user=alex)
         Gift.objects.create(wish=birthday.wishes.get(title="Cast iron pan"), person=alex)
         Gift.objects.create(wish=christmas.wishes.get(title="Wool socks"), name="Aunt Jo")
+        self._going(alex, "Hades")
+        self._going(alex, "Project Hail Mary", seconds_heard=5 * 3600 + 20 * 60)
+        self._going(alex, "Cryptonomicon", pages_read=214)
         self._lend("Snow Crash", alex, "Jo from work", 41, due=-6, note="Said it was for the train.")
         self._lend("Neuromancer", alex, robin, 12)
         self._lend("Jaws", alex, "Jo from work", 9, due=12)
@@ -487,11 +513,16 @@ class Command(BaseCommand):
             wish = Wish.objects.create(
                 list=made, type=CollectionType.objects.get(slug=slug) if slug else None, title=title, maker=maker,
                 year=int(year) if year else None, count=int(count), note=note, most_wanted=bool(most),
+                identifier="9781250186430" if title == "A Memory Called Empire" else "",
             )  # fmt: skip
             if shop:
                 name, price = shop.split(", ")
                 WishLink.objects.create(wish=wish, url="https://shop.example.org/", shop=name, price=price)
         return made
+
+    def _going(self, person, title, **how_far):
+        item = Item.objects.filter(title=title).order_by("pk").first()
+        Personal.objects.create(user=person, item=item, status=Status.READING, **how_far)
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()
@@ -507,7 +538,6 @@ class Command(BaseCommand):
         item = Item(collection=shelf, added_by=person, title=title, maker=maker)
         item.place = places.from_text(f"Home > {where}", self.family)
         item.year = int(year) if year else None
-        item.series_number = data.pop("number", "")
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
         item.data = {key: value for key, value in data.items() if value != ""}
@@ -532,4 +562,6 @@ class Command(BaseCommand):
         if title in WORTH:
             item.value, item.valued_on = WORTH[title], date.today() - timedelta(days=40)
         item.save()
+        # Not all on one day, so that a few of them are new.
+        Item.objects.filter(pk=item.pk).update(added_at=timezone.now() - timedelta(days=item.seed % 400))
         return item

@@ -38,7 +38,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **Discogs** | CSV | Both ways: [its API](https://www.discogs.com/developers) lists, adds, changes and removes, 60 requests a minute. OAuth 1.0a, or a key | Reads its file |
+| **Discogs** | CSV or API | Both ways, by folder, see [below](#discogs). OAuth 1.0a, or a token | Reads its file. Used for details. Plugin for collections written, not yet tried with a real account |
 | MusicBrainz collections, CLZ Music, Last.fm, Rate Your Music | | | Not checked |
 
 ## Comics
@@ -145,6 +145,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - **RSS:** the feeds that let other tools follow a shelf [ended in October 2026](https://www.goodreads.com/blog/show/20-more-rss-feeds).
 - **Reading its pages by program:** its [terms](https://goodreads.com/terms) rule out robots and data gathering tools. It would also mean keeping a person's Amazon sign-in here. We don't do it.
 - **File out:** My Books, Import and export, on a computer. It [has](https://booksofbrilliance.com/2026/12/17/export-goodreads-library-csv/) shelves, ratings, reviews, private notes, the last date read and the number of reads. It has no progress and no earlier read dates.
+- **The copy of someone's personal data**, which Goodreads sends on request, is a zip of about 40 zips with JSON in them (seen December 2026). `shelvings` has each book's shelf, `reading_sessions` when it was started and finished, `reviews` the ratings and reviews. Books are named only by title and series, without author, ISBN or number, and nothing says how far someone is. A title alone finds the wrong book too easily, so HoardStuff says which file to get instead. The rest is about the person, such as addresses and visits.
 - **File in:** the same page takes a CSV, so HoardStuff can write one. Not confirmed: whether that changes books already on someone's shelves, or only adds new ones.
 
 ## Hardcover
@@ -163,7 +164,10 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
 - **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
-- **Not yet:** series and seasons. Films only. HoardStuff knows which seasons a set has, so a set could be marked as watched when all its seasons are. Trakt says which episodes someone saw with `extended=progress`; Simkl with `extended=full` and `include_all_episodes`, under `tv_shows` in its activities. How many episodes a season has must come from there too, and how Trakt says that hasn't been checked with a real account.
+- **Series** are one thing there, and here as many as there are sets of seasons. A set is watched when all its seasons are. The lists don't say how many episodes a season has, so for series that someone has here HoardStuff asks for them one at a time: Trakt's `shows/{id}/progress/watched`, and Simkl's `tv/episodes/{id}`. It asks again only when more was watched.
+- **Not tried with a real account:** series. Trakt's pages about these addresses couldn't be read while this was made, so the plugin follows how these worked before and what libraries for them say. Sending a season with `collected_at` and `media_type` is the least certain part. When series can't be read, films still sync and the Sync page shows the problem.
+- **Changes at Simkl:** [its guide](https://api.simkl.org/guides/sync) doesn't say whether a changed series comes with all its episodes or only the new ones. When there are fewer than its own count, the whole list is fetched again.
+- **Not yet:** anime from Simkl. It is a list of its own, where a season can be several titles. `extended=full_seasons_tmdb` gives TMDB's numbers for each episode.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Metron
@@ -173,6 +177,17 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
+
+## Discogs
+
+- [Its terms](https://support.discogs.com/hc/en-us/articles/360009334593), last changed in May 2025, tell two kinds of data apart. **Facts about releases** (titles, artists, labels, formats, tracks, barcodes) are CC0. **Pictures, prices and what is in someone's collection** are restricted: not for any commercial purpose, and not to be passed on.
+- So HoardStuff takes facts, and no pictures or prices. A cover comes from the Cover Art Archive when MusicBrainz knows the same release. A paid service would need an agreement before it syncs collections.
+- **Six hours:** nothing may be shown that is more than six hours older than what Discogs has. Answers to a search are kept for six hours at most. Facts that someone saved with a thing are theirs from then on, and stay. That is our reading of terms that don't mention it: ask Discogs before a public service relies on it.
+- "Data provided by Discogs.", with a link, stands beside what it gave, and the notice it asks for is in the footer.
+- **Signing in** is OAuth 1.0a, with a consumer key and secret for each application. The secret can't be in our source, so each server has its own. A person can make a token without one. Neither runs out.
+- [60 requests a minute](https://www.discogs.com/developers). Since 1 December 2026 it [answers nothing](https://github.com/jmfontaine/discogs-sdk/issues/302) without a key or token.
+- **To Discogs:** the release, once for each copy, in the folder that the collection syncs with, and whole stars. A release is found by its barcode, or else artist and catalogue number, and is left out when several pressings fit.
+- **From Discogs:** releases, how many copies, ratings, and for something new also its grades and notes. HoardStuff never removes or moves anything there.
 
 ## Marvel
 
@@ -195,7 +210,28 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 - We found no API and no export for that either. [DC's terms](https://dc.com/terms) forbid taking data out of the service by program, and letting anyone else use an account.
 - **DC comics to keep** are sold at Amazon. ComiXology's app [went into Kindle](https://en.wikipedia.org/wiki/ComiXology) in December 2023, so those come along in the list from [Kindle](#comixology-and-kindle).
 
+## Icons
+
+An icon shows beside a service when two things are true: its drawing is free to use, and the service doesn't forbid it. The icon still belongs to the service, and only says which one is meant. Others get the first letter of their name. We don't draw look-alikes: an icon that looks like someone's mark is still taken for it, and Trakt, Simkl and Discogs forbid copies outright. Checked on 2026-12-24.
+
+Icons are black on a white tile in every theme, or in their own colours, since several services allow no others. [Simple Icons](https://simpleicons.org) is CC0, and [selfh.st/icons](https://github.com/selfhst/icons) CC BY 4.0. Both only give away the drawing, and not the service's trademark.
+
+| Service | Icon | Drawing from | What the service says |
+| --- | --- | --- | --- |
+| **TMDB** | Yes | Simple Icons | [Only its approved logos](https://developer.themoviedb.org/docs/faq), in white, black or its own colours, unchanged, and in an app's credits. So it is in the footer too |
+| **Trakt** | Yes | Simple Icons | [Allowed](https://developer.trakt.tv/docs/api-use-policy), with [its own versions](https://app.trakt.tv/branding) only, not recoloured. We couldn't download those here, so nobody has compared ours with the newest one |
+| **Simkl** | Yes | Simple Icons | [Allowed](https://simkl.com/about/branding/): black on light or white on dark, 16 pixels or more, from its original files. Not compared with those either |
+| **MusicBrainz** | Yes | [MetaBrainz](https://github.com/metabrainz/metabrainz-logos) | CC BY-SA 4.0. Not to be recoloured, faded or put on a busy background |
+| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), from its own files. The footer says it in words. Its logo is needed before a public server uses BoardGameGeek |
+| **IGDB** | Yes | Simple Icons | Nothing found. Twitch's trademark policy couldn't be read |
+| **Wikidata** | Yes | Simple Icons | Wikimedia has [a trademark policy](https://meta.wikimedia.org/wiki/Trademarks), of which we could only read parts. Those say not to change a logo |
+| **Hardcover** | Yes | selfh.st/icons | Nothing found |
+| **Discogs** | Yes | Simple Icons | [Copies are forbidden](https://support.discogs.com/hc/en-us/articles/360009207054-Application-Name-and-Description-Policy). The page with its brand guidelines has no rules for the logo |
+| **Google Books** | No | | [Google's logo](https://developers.google.com/books/branding) may not be on a page with those of other search services |
+| **Scryfall** | No | | [Its terms](https://scryfall.com/docs/api) say not to use its logo in a way that suggests it endorses you. No free drawing found |
+| **Numista** | No | | [Its licence](https://en.numista.com/api/license.php) only allows its name and branding if they don't mislead. No free drawing found |
+| Open Library, Metron, Grand Comics Database, Rebrickable, Brickset, TCGdex, YGOPRODeck, UPCitemdb, PriceCharting, BrickEconomy | No | | No free drawing found, and no rules for the logo |
+
 ## Order to build in
 
 1. BoardGameGeek, from there to here.
-2. Discogs, both ways. It has folders, so linking could keep each folder in step with a collection of its own.

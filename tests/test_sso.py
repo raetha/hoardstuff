@@ -253,7 +253,7 @@ def test_someone_new_from_such_a_service_needs_no_second_step(client, there, peo
     siteconfig.save("sso_both_steps", "true")
     siteconfig.save("sso_new_accounts", "true")
     there.visit(client, sub="new-1")
-    client.post(reverse("sso_new"), {"name": "Kim", "username": "kim"})
+    client.post(reverse("sso_new"), {"name": "Kim", "username": "kim", "address": "kim@example.org"})
     assert who(client) == "kim"
     assert client.get(reverse("home")).status_code == 200
 
@@ -360,7 +360,10 @@ def test_making_an_account(client, there, people):
     page = client.get(reverse("sso_new")).text
     assert 'value="Robin R"' in page and 'value="robin"' not in page  # that one is taken
     assert "already has" in client.post(reverse("sso_new"), {"name": "Robin R", "username": "robin"}).text
-    assert client.post(reverse("sso_new"), {"name": "Robin R", "username": "robin2"}).url == "/"
+    assert (
+        client.post(reverse("sso_new"), {"name": "Robin R", "username": "robin2", "address": "r2@example.org"}).url
+        == "/"
+    )
     made = User.objects.get(username="robin2")
     assert not made.has_usable_password() and not made.is_staff and made.identities.count() == 1
     assert "Choose this password" in client.get(reverse("account")).text
@@ -388,7 +391,7 @@ def test_without_a_password_the_service_confirms_you(client, there, linked, peop
 
 def test_an_invited_person_needs_no_password(client, there, people):
     client.force_login(people["alex"])
-    page = client.post(reverse("people"), {"name": "Kim", "username": "kim"}).text
+    page = client.post(reverse("people"), {"name": "Kim", "username": "kim", "address": "kim@example.org"}).text
     invitation = re.search(r"http://testserver(/welcome/[^\"]+)", page)[1]
     client.logout()
     assert "use Authentik" in client.get(invitation).text
@@ -419,9 +422,22 @@ def test_an_address_the_service_checked_needs_no_email(client, there, people):
     assert User.objects.get(username="ann").email is None
 
 
+def test_a_service_gives_an_address_to_an_account_that_has_none(client, there, linked):
+    robin = linked.user
+    for before, checked, after in (
+        ("", False, (None, "")), ("typed@example.org", True, (None, "typed@example.org")),
+        ("", True, ("kim@example.org", "")),
+    ):  # fmt: skip
+        User.objects.filter(pk=robin.pk).update(email=None, new_email=before)
+        there.visit(client, email="kim@example.org", email_verified=checked)
+        robin.refresh_from_db()
+        assert (robin.email, robin.new_email) == after
+        client.logout()
+
+
 def test_a_used_invitation_gives_nothing(client, there, people):
     client.force_login(people["alex"])
-    page = client.post(reverse("people"), {"name": "Kim", "username": "kim"}).text
+    page = client.post(reverse("people"), {"name": "Kim", "username": "kim", "address": "kim@example.org"}).text
     invitation = re.search(r"http://testserver(/welcome/[^\"]+)", page)[1]
     client.logout()
     client.get(invitation)

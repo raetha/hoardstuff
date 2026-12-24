@@ -2,15 +2,15 @@
 
 You need a machine that runs [Docker](https://docs.docker.com/engine/install/) with Compose, such as a home server, a NAS or a Raspberry Pi with a 64-bit system.
 
-> There is no release yet, so for now HoardStuff is built from its source. That takes a few minutes the first time.
-
 ## Start it
 
 ```sh
-git clone -b dev https://github.com/raetha/hoardstuff
-cd hoardstuff
-docker compose up -d --build
+mkdir hoardstuff && cd hoardstuff
+curl -fsSo compose.yaml https://raetha.github.io/hoardstuff/compose.yaml
+docker compose up -d
 ```
+
+This saves the [Compose file](../../examples/docker-compose.yml.example) in a new folder and starts HoardStuff from its published image, `ghcr.io/raetha/hoardstuff`. Your data goes in the `data` folder beside it. To change the port or another setting, save [.env.example](../../examples/.env.example) there as `.env`, edit it and run `docker compose up -d` again.
 
 Open `http://localhost:8000`, or the server's address with `:8000`, and follow the steps. The first one asks for a setup code that only you can read, so that nobody else can take your new server. It is in the container's log once you have opened the page:
 
@@ -42,7 +42,7 @@ Everyone can read that password here, so don't put this on the internet. To star
 
 SQLite is built in, and it is the best choice for a household: the quickest of the three for one server, with nothing to look after and one folder to back up. We tried it with 10,000 things in one household, and with 310,000 on one server.
 
-Choose **PostgreSQL** when many people use the server at the same time, or when you want it to grow into a public one. **MariaDB** works just as well at home, if you already run it. There is a ready setup for each, with Valkey beside it so that HoardStuff can use several processor cores:
+Choose **PostgreSQL** when many people use the server at the same time, or when you want it to grow into a public one. **MariaDB** works just as well at home, if you already run it. There is a ready setup for each, with [Valkey beside it](#workers-and-valkey) so that HoardStuff can use several processor cores:
 
 | Setup | Holds |
 | --- | --- |
@@ -69,6 +69,53 @@ Your choice is kept in `database_url` in the data folder, with the database's pa
 You can start with SQLite and [move to another database later](upkeep.md#move-to-another-database), with everything in it.
 
 HoardStuff doesn't use any PostgreSQL extensions, so the plain image is all you need.
+
+## Workers and Valkey
+
+**One worker without Valkey is right for most homes,** and for any low-powered machine. That is what you get when you set nothing. This is about how HoardStuff runs, and is the same for every database.
+
+### What another worker does
+
+A worker is a copy of HoardStuff that answers people. One worker already answers several people at a time, but it can only calculate on about one processor core. A second worker can use a second core.
+
+- **It doesn't make a page faster.** Someone who is alone on the server notices no difference.
+- **It helps when several people open heavy pages at the same moment,** such as searches and statistics over thousands of things, on a machine with cores to spare.
+- **It costs memory all the time,** and hardly any processor time while nobody is using it.
+
+We measured this with the sample collections for memory, and with 10,000 things for speed:
+
+| | One worker | Two workers |
+| --- | --- | --- |
+| Memory after a start | 86 MB | 140 MB |
+| Memory after some use | 110 to 120 MB | 190 to 205 MB |
+| One search, nobody else busy | 1.1 seconds | 1.1 seconds |
+| Four people, three searches each at once, on four cores | 29 seconds | 9 to 10 seconds |
+| The same on one core | 16 seconds | 15 to 16 seconds |
+
+Large collections take more memory, and a slower processor takes longer. Set the number with `HOARDSTUFF_WORKERS`, or with `WORKERS` in the `.env` of the setups that have Valkey, and never to more than the machine has cores.
+
+### What Valkey does
+
+Valkey, or Redis, which works the same, is a small memory that all workers share. Without it each worker keeps its own, and HoardStuff can't see what the other one knows. It holds:
+
+- **How often a password was guessed wrong.** Without Valkey each worker counts for itself, so with two workers someone gets up to twice as many guesses before they have to wait.
+- **When a lookup service was last asked.** Services such as MusicBrainz allow one question a second. Two workers that don't know of each other can ask too fast, and may be refused.
+- **Answers from lookups,** for a day, so that the same question isn't asked twice.
+- **Who is signed in,** as a copy. The database keeps that too, so nobody has to sign in again when Valkey starts afresh.
+
+**With more than one worker, use Valkey.** With one worker, it does little: HoardStuff keeps all this in its own memory, and Valkey only saves the wrong guesses and lookup answers from being forgotten when HoardStuff restarts. It doesn't make pages, searches or statistics faster, with SQLite or any other database.
+
+It took about 11 MB of memory in our test. Once HoardStuff is set to use it, it has to be running: while it is stopped, pages show an error. Your collections are never kept in it.
+
+### Set it up with SQLite
+
+[sqlite/compose.yaml](../../examples/databases/sqlite/compose.yaml) holds HoardStuff with its built-in database, two workers, and Valkey 9.
+
+1. Copy it to the folder that has your `data` folder, in place of the Compose file there, or to a new folder. Put [.env.example](../../examples/databases/.env.example) beside it as `.env`, and take over what you had set in the old one.
+2. Set `VALKEY_PASSWORD` in `.env`. SQLite has no password, so leave the other one empty.
+3. Run `docker compose up -d`.
+
+To go back to one worker, remove `HOARDSTUFF_REDIS_URL` and `HOARDSTUFF_WORKERS` from the Compose file, and the `valkey` service with the `depends_on` that names it. Nothing is lost.
 
 ## How the container is locked down
 

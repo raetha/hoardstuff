@@ -132,7 +132,7 @@ if [ "$kind" != sqlite ]; then
     answer /setup/ -d "code=$code"
     answer "/setup/database/$kind/" -d way=make -d "host=$name-db" -d name=made_here "${admin[@]}"
     answer /setup/server/ -d site_name=Attic -d time_zone=Asia/Tokyo -d hours=12
-    answer /setup/account/ -d name=Alex -d username=alex -d password=look-around
+    answer /setup/account/ -d name=Alex -d username=alex -d address=alex@example.org -d password=look-around
     grep -F "HoardStuff is ready" "$work/step" > /dev/null || { docker logs "$name-new" >&2; fail "the setup steps don't work"; }
     docker restart "$name-new" > /dev/null
     docker exec "$name-new" python3 entrypoint.py shell -v0 -c \

@@ -56,6 +56,8 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
         sure = [one for one in named if one.series == item.series or _same_work(item, one)]
         return next(iter(sure or (named if len(named) == 1 else [])), None), True
     same = [one for one in candidates if _same_work(item, one)]
+    if seasons.read(item.data):
+        same.sort(key=lambda one: one.year != item.year)  # there can be two series of that name
     if kind == "cards":
         # A card is one of many printings, so what was said about its set has to leave only one.
         told = [one for one in same if one.series_number]
@@ -68,9 +70,10 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
 def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     """What a source has for this very thing, and whether it is about this edition. Raises lookup.SourceError."""
     kind = item.collection.type.lookup
-    for known in item.outside_ids.filter(service__in=lookup.asked_again()).exclude(remote_id=""):
-        if lookup.ready(known.service):
-            return lookup.again(known.service, known.remote_id, kind), True
+    for known in item.outside_ids.exclude(remote_id=""):
+        source = lookup.details_from(known.service)
+        if source and lookup.ready(source):
+            return lookup.again(source, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
     if kind in ("music", "comics") and item.identifier or identifiers.is_isbn(item.identifier):
         found = lookup.find(kind, item.identifier, shops=False)

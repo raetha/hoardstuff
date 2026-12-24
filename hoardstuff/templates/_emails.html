@@ -1,0 +1,5 @@
+<form class="ways" id="emails" method="post" action="{% url 'account_emails' %}">{% csrf_token %}<h2>{% translate "Emails you get" %}</h2>
+    <p>{% translate "Pick what we write to you about. Loans and invitations are always in HoardStuff too." %}{% if not user.email %} {% translate "Emails start once your address is confirmed." %}{% endif %}</p>
+    {% for kind, says, on in emails %}<div class="f"><label class="tick"><input type="checkbox" name="emails" value="{{ kind }}"{% if on %} checked{% endif %}> <span>{{ says }}</span></label></div>{% endfor %}
+    <p class="soft">{% translate "When how you sign in is changed, you always get an email, in case it wasn't you." %}</p>
+    <button class="btn">{% translate "Save" %}</button></form>

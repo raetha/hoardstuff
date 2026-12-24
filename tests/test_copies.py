@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from decimal import Decimal
 
 import pytest
@@ -126,8 +127,8 @@ def test_nobody_hears_of_a_copy_they_cannot_see(client, people, shelf, book, sam
         reverse("search") + "?again=others",
         reverse("item_find", args=[shelf.pk]) + "?q=hobbit",
     ):
-        page = client.get(address)
-        assert "Book club" not in page.text and "Sam" not in page.text
+        page = re.sub(r'name="csrfmiddlewaretoken" value="\w+"', "", client.get(address).text)  # random letters
+        assert "Book club" not in page and "Sam" not in page
     assert client.get(reverse("item_new", args=[shelf.pk]), {"copy_of": sams.pk}).status_code == 404
     for name in ("item_one_more", "item_apart"):
         assert client.post(reverse(name, args=[sams.pk])).status_code == 404
