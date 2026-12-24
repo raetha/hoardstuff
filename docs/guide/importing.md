@@ -6,7 +6,7 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 
 | From | For | How |
 | --- | --- | --- |
-| Goodreads | Books | On a computer: My Books, then Import and export, then Export Library |
+| Goodreads | Books, comics | On a computer: [this page at Goodreads](https://www.goodreads.com/review/import), then Export Library. See [below](#goodreads) |
 | StoryGraph | Books | Manage Account, then Export StoryGraph Library |
 | EPUB files | Books | Choose the .epub files themselves, up to 100 at once. The details and cover are kept, not the book |
 | CLZ Comics | Comics | In CLZ: Export to CSV or text. Take along as many columns as you like, at least Series and Issue |
@@ -20,7 +20,17 @@ Did you keep your list somewhere else? Open the collection it should go in, choo
 
 HoardStuff recognises the file by what is in it. For a spreadsheet of your own it guesses what the columns are: open **What the columns mean** to correct it.
 
-Goodreads can also send you a copy of all your personal data, as a zip file. That one names your books without their authors or ISBNs, so HoardStuff can't use it. Export Library gives the right one, a CSV file.
+## Goodreads
+
+1. On a computer, sign in to Goodreads and open [goodreads.com/review/import](https://www.goodreads.com/review/import). It isn't in the app. To find it yourself: My Books, then **Import and export** under Tools, on the left.
+2. Choose **Export Library** at the top, and wait until a link to your file appears below it. A long list can take some minutes.
+3. Choose the link, which saves a CSV file, and bring that in here.
+
+Goodreads knows what you read, and rarely what you own. So nothing starts ticked unless you filled in there how many copies you own: tick what you have, whether on paper or as an ebook. The format, publisher and ISBN are those of the edition on your shelf at Goodreads. If yours are another format, [change several things at once](collections.md#change-several-at-once) afterwards.
+
+It doesn't mark comics either. HoardStuff takes a title such as "Batman #1" for one. Bring the same file in at a collection of comics, and tick the comics there.
+
+Goodreads can also send you a copy of all your personal data, as a zip file. That one names your books without their authors or ISBNs, so HoardStuff can't use it.
 
 ## Kindle and ComiXology
 
@@ -36,9 +46,9 @@ Lists that other browser extensions make can be read as a spreadsheet.
 
 ## What gets added
 
-- **Lists:** tick the shelves or folders you want. Lists of things you only want to have start unticked. You can put those on a [wish list](wishes.md) instead.
+- **What you tick:** you see everything in the file. What it says you own starts ticked. What it only says you read, watched or want doesn't, because you may have borrowed it. Tick a whole shelf or folder at once, everything, or a row of things by holding Shift. A file of more than 3,000 things can only be ticked by list.
+- **What you only want** can go on a [wish list](wishes.md) instead.
 - **A friend's copy isn't yours.** In a shared collection, a thing your list says you own is added even when someone else has it there. A book you only read is matched with theirs.
-- **Goodreads doesn't know what you own.** Its shelves say what you have read. If you filled in how many copies you own, you can add only those.
 - **What you have already** isn't added twice. It is recognised by its number at that service, its barcode or ISBN, or its title and maker. Anything that was empty is filled in, and nothing you have is replaced. You can bring in a newer file later the same way.
 - **Box sets** in a file from HoardStuff or DVD Profiler come in as boxes, with what is in them inside.
 - **Seasons** are read from titles such as "The Wire: Season 2" in a DVD Profiler file.

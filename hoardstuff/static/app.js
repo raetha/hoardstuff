@@ -72,7 +72,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
 
   // Ticking many things: all or none, a row of them with Shift, and how many there are.
   for (const form of document.querySelectorAll("[data-tick]")) {
-    const boxes = [...form.elements].filter((box) => box.type === "checkbox");
+    const things = $("[data-things]", form); // where the form has other boxes too
+    const boxes = [...form.elements].filter((box) => box.type === "checkbox" && (!things || things.contains(box)));
     const area = $("[data-ticks]", form);
     const status = $("[role=status]", form);
     const count = () => {
@@ -85,6 +86,13 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     };
     $("[data-every]", area).addEventListener("click", every(true));
     $("[data-none]", area).addEventListener("click", every(false));
+    for (const button of form.querySelectorAll("button[name=tick]")) {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        for (const box of boxes) if (box.dataset.list === button.value) box.checked = true;
+        count();
+      });
+    }
     let last = null;
     for (const [place, box] of boxes.entries()) {
       box.addEventListener("click", (event) => {

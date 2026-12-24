@@ -40,6 +40,23 @@ def test_goodreads():
     assert (omens.maker, omens.status, omens.tags) == ("Terry Pratchett, Neil Gaiman", Status.READING, [])
     assert (omens.data["format"], omens.identifier, omens.rating) == ("Ebook", "", None)
     assert (hobbit.status, hobbit.owned, hobbit.copies) == (Status.WANTED, None, 1)
+    assert omens.read_count == 0  # Goodreads counts the time that someone is still in
+
+
+def test_goodreads_oddities():
+    head = "Book Id,Title,Author,My Rating,Binding,Number of Pages,Year Published,Original Publication Year,"
+    rows = """\
+1,The Iliad,Homer,4.0,Paperback,0,2020,-750,read
+2,Robin Hood #3,Someone,0,Kindle Edition,24,2016,,to-read
+3,"Robin Hood, Vol. 2: The Forest (Robin Hood, #2)",Someone,0,Paperback,120,2006,1993,to-read
+4,Beowulf,Unknown,0,Paperback,,1999,975,to-read
+"""
+    iliad, issue, volume, beowulf = read(f"{head}Exclusive Shelf\n{rows}".encode(), "books").records
+    assert (iliad.year, iliad.rating, iliad.kind) == (None, Decimal(4), "books")  # not the year of the paperback
+    assert "pages" not in iliad.data and iliad.data["published"] == "2020"
+    assert (issue.kind, issue.series, issue.series_number, issue.year) == ("comics", "Robin Hood", "3", 2016)
+    assert (volume.kind, volume.series, volume.series_number) == ("", "Robin Hood", "2")
+    assert beowulf.year == 975
 
 
 @pytest.mark.parametrize(

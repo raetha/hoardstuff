@@ -12,7 +12,7 @@
     <button class="btn go">{% translate "See what's in it" %}</button>
   </form>
   <h2 style="margin:44px 0 6px">{% translate "Where to get the file" %}</h2>
-  <dl class="files">{% for service in services %}<dt>{{ service.name }}</dt><dd>{{ service.about }}{% if service.file_help %}<br><span class="soft">{{ service.file_help }}</span>{% endif %}</dd>{% endfor %}
+  <dl class="files">{% for service in services %}<dt>{{ service.name }}</dt><dd>{{ service.about }}{% if service.file_help %}<br><span class="soft">{{ service.file_help }}</span>{% endif %}{% if service.file_link %}<br><a href="{{ service.file_link }}" rel="noreferrer">{% blocktranslate trimmed with name=service.name %}Open that page at {{ name }}{% endblocktranslate %}</a>{% endif %}</dd>{% endfor %}
     <dt>{% translate "Anything else" %}</dt><dd>{% blocktranslate trimmed with noun=shelf.type.noun|said %}Any spreadsheet saved as CSV, with one {{ noun }} on each line and headings at the top.{% endblocktranslate %}</dd></dl>
 </div>
 {% endblock %}
