@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Change several things" %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1240px">
+  <p><a href="{{ back }}">{% translate "Back" %}</a></p>
+  <div class="head"><h1>{% translate "Change several things" %}</h1></div>
+  <form class="pick-things" role="search" aria-label="{% translate "What to tick" %}">{% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <label class="hide" for="several-q">{% translate "With the words" %}</label><input id="several-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "With the words" %}">
+    <button class="btn">{% translate "Show" %}</button><a class="btn" href="{% url 'search' %}?{{ asked }}">{% translate "More filters" %}</a></form>
+  {% if chips %}<ul class="narrowed" aria-label="{% translate "Narrowed by" %}">{% for text, href in chips %}<li><a href="{{ href }}" title="{% translate "Take this out" %}">{% blocktranslate trimmed %}{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span>{% endblocktranslate %}</a></li>{% endfor %}</ul>{% endif %}
+  {% if items %}<form method="post" action="{% url 'several_change' %}" data-tick>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}">
+    <div class="row all-of-them" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Tick all" %}</button><button class="btn" type="button" data-none>{% translate "Tick none" %}</button></div>
+    <ul class="several">{% for item in items %}<li><label><input type="checkbox" name="item" value="{{ item.pk }}"><span class="thumb">{% include "_cover.html" with small=1 %}</span><span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small><small>{% include "_place_of.html" %}{% if item.box_id %}, {% blocktranslate trimmed with box=item.box %}in the box {{ box }}{% endblocktranslate %}{% endif %}</small>{% if item.theirs %}<small>{% translate "Not yours to change" %}</small>{% endif %}</span></label></li>{% endfor %}</ul>
+    {% if more > 0 %}<p>{% blocktranslate trimmed count more=more %}And {{ more }} more thing. Narrow it down to tick it.{% plural %}And {{ more }} more things. Narrow it down to tick them.{% endblocktranslate %}{% if too_many %} {% blocktranslate trimmed %}Up to {{ most }} can be changed at once.{% endblocktranslate %}{% endif %}</p>{% endif %}
+    <div class="stay row"><button class="btn go">{% translate "Change ticked" %}</button>{% if total > 1 and not too_many %}<button class="btn" name="all" value="1">{% blocktranslate trimmed %}Change all {{ total }}{% endblocktranslate %}</button>{% endif %}<span role="status"></span></div></form>
+  {% else %}<p>{% translate "Nothing here to change." %}</p>{% endif %}
+</div>
+{% endblock %}

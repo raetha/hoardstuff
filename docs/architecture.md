@@ -197,6 +197,15 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
 
+## Several things at once
+
+`inventory/several.py` changes, moves and removes many things, and `several_views.py` has the two pages: tick, then say what.
+
+- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
+- The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
+- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing.
+- A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
+
 ## Lists
 
 A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.

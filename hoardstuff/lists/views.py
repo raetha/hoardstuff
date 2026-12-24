@@ -300,10 +300,10 @@ def of_item(user, item: Item) -> dict:
     }
 
 
-def _removable(user, item: Item):
-    """The entries of a thing that this person can take out: what is in their lists, and what they added to
+def _removable(user, *items: Item):
+    """The entries of these things that this person can take out: what is in their lists, and what they added to
     others' lists that they can still open."""
-    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item=item)
+    return ListEntry.objects.standing().filter(Q(list__owner=user) | Q(added_by=user), item__in=items)
 
 
 def _seen_by(found: NamedList, user=None) -> str:

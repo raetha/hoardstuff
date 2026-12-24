@@ -18,6 +18,7 @@ from hoardstuff.inventory import parting_views as parting
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
 from hoardstuff.inventory import series_views as series
+from hoardstuff.inventory import several_views as several
 from hoardstuff.inventory import views as inventory
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
@@ -36,6 +37,8 @@ urlpatterns = [
     path("scan/", phone.scan, name="scan"),
     path("search/", finding.search, name="search"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
+    path("several/", several.pick, name="several"),
+    path("several/change/", several.change, name="several_change"),
     path("statistics/", finding.statistics_page, name="statistics"),
     path("report/", report.report, name="report"),
     path("collections/new/", inventory.collection_new, name="collection_new"),
@@ -50,6 +53,7 @@ urlpatterns = [
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
     path("removed/", removing.bin_page, name="bin"),
+    path("removed/put-back/", several.put_back, name="several_put_back"),
     path("removed/let-go/", removing.let_go_page, name="let_go"),
     path("collections/<int:pk>/export/", exporting.export, name="collection_export"),
     path("export/", exporting.export, name="export"),

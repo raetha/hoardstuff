@@ -30,6 +30,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
 - What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
+- Changing many things goes through `inventory/several.py`, which asks for each one what the person may do. A new kind of detail or a new rule about who may change something belongs there too (`docs/architecture.md`, "Several things at once").
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
 - Price, value, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
 - The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.

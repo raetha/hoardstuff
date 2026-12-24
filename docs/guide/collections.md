@@ -60,6 +60,22 @@ Inside a collection you can search just that one, narrow it by format, by place 
 
 Open it and choose **Edit**. Besides its details, you can keep [where it is](places.md), its condition, how many copies you have, when and where you got it, what you paid, whether it's signed and by whom, and notes.
 
+## Change several at once
+
+Choose **Change several** at the top of a collection, a list or a [search](finding.md). It starts with what you were looking at, so narrow that down first if you like.
+
+1. **Tick the things.** With Shift held down, a click ticks everything since the last one. **Change all** takes everything that was found, up to 2,000 things.
+2. **Fill in what should be the same for all of them**: where they are, their condition, what you paid, whose they are, a format, an author, or a field of your own. What you leave empty stays as it is on each thing. Under a field you see what the things have now, and **Empty it** clears it.
+3. Choose **Change**.
+
+- For something with several values, such as subjects or genres, choose whether to add yours, take it out, or have only that. Notes get your text added at the end, unless you choose otherwise.
+- When the things are of different types, you see only the fields that all of them have.
+- On the same page you can put them in one of your [lists](lists.md) or take them out, say that you read or watched them, move them to another collection of the same type, or [remove](removing.md) them.
+- You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
+- What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
+
+Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
+
 ## Add pictures
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
