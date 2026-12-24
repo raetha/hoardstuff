@@ -39,6 +39,12 @@ def _unreadable(declared: str, words: float = 4.5, shapes: float = 3) -> list[st
     return wrong
 
 
+def test_a_class_is_laid_out_once():
+    """A page's own class with a name that is used elsewhere once broke the List view of every collection."""
+    names = re.findall(r"^\.([\w-]+) \{[^}]*\bdisplay:", CSS, re.MULTILINE)
+    assert len(names) > 50 and not {name for name in names if names.count(name) > 1}
+
+
 @pytest.mark.parametrize("name", User.Theme.values)
 def test_every_theme_can_be_read(name):
     assert _unreadable(_theme(name)) == []

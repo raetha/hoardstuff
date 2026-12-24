@@ -18,6 +18,7 @@ from hoardstuff.inventory.views import _open
 from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
+from hoardstuff.plugins.web import Refused
 
 from .models import Link, OutsideId, Synced, Way
 from .syncing import keep_tokens, learn_folders
@@ -202,6 +203,10 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
     try:
         name = str(plugin.check(account) or "")
     except Exception as exc:
+        if isinstance(exc, Refused) and not tokens:  # it never let them in, so "no longer" would be wrong
+            raise ServiceError(
+                _("%(name)s didn't accept that. Check what you filled in and try again.") % {"name": plugin.name}
+            ) from exc
         if not tokens:
             raise
         log.warning("%s doesn't say whose account was linked", plugin.name, exc_info=not isinstance(exc, ServiceError))

@@ -21,6 +21,10 @@ class SignInNeeded(ServiceError):
     """The key or token doesn't work any more, so trying again is no use until the person gives a new one."""
 
 
+class Refused(SignInNeeded):
+    """The service itself didn't accept what it was sent."""
+
+
 class Busy(ServiceError):
     """Asked too often. *wait* is how many seconds the service wants to be left alone."""
 
@@ -82,7 +86,7 @@ def ask(
         # Without what was asked for or answered, which is someone's own.
         log.warning("%s answered %s to %s", name, status, urlsplit(url).path)
     if status in (401, 403):
-        raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
+        raise Refused(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     if status not in statuses:
         raise ServiceError(_("%(name)s answered with an error (%(status)s).") % {"name": name, "status": status})
     return answer

@@ -146,7 +146,7 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 | `changes` | What changed, when, and by whom or which source |
 
 - Showing and searching read one place, and never need to combine two. The other option, keeping only the source's values and laying people's over them, would need that in every query on three databases.
-- A refresh (`details.take`) updates `synced`, and what is shown wherever nobody has their own value. A detail someone emptied stays empty. One the source stops giving stays as it was.
+- A refresh (`details.take`) updates `synced`, and what is shown wherever nobody has their own value. A value that is the same as the source's is nobody's own. A detail someone emptied stays empty. One the source stops giving stays as it was.
 - Going back copies the source's value over and takes the path out of `edited`.
 - Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
 - The history shows only to people who can change the thing.
