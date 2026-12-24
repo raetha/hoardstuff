@@ -634,7 +634,7 @@ class Restorer:
             return
         raw = self.export.file(part.text("file"), covers.MAX_BYTES)
         try:
-            spine = spines.cut(covers.read(raw)) if raw else None
+            spine = spines.read(raw) if raw else None
         except covers.BadPicture:
             spine = None
         if spine:

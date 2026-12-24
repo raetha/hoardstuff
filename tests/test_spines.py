@@ -245,3 +245,13 @@ def test_what_the_archive_says(web, db):
     web.answers[ARCHIVE] = {"images": [{"types": ["Spine"], "image": "http://coverartarchive.org/release/abc/2.jpg"}]}
     assert MusicBrainz.spine("abc") == Spine("https://coverartarchive.org/release/abc/2.jpg")
     assert MusicBrainz.spine("unknown") is None
+
+
+def test_a_spine_that_was_kept_can_be_read_again(book):
+    """That of an LP is narrower than any cover may be."""
+    spines.keep(book, Image.new("RGB", (30, 3000)), own=True)
+    with default_storage.open(covers.path(book.spine)) as kept:
+        raw = kept.read()
+    assert spines.read(raw).size == (8, 800)
+    with pytest.raises(covers.BadPicture):
+        covers.read(raw)

@@ -40,6 +40,14 @@ def cut(picture: Image.Image, left=0.0, top=0.0, right=100.0, bottom=100.0, *, o
     return part.transpose(Image.Transpose.ROTATE_180) if over else part
 
 
+def read(raw: bytes) -> Image.Image:
+    """One that was kept as a spine before, in an export say. That of an LP is only a few pixels wide."""
+    picture = covers.read(raw, least=1)
+    if picture.width > picture.height * WIDEST:
+        raise covers.BadPicture(_("a spine is longer than it is wide"))
+    return picture
+
+
 def keep(item, spine: Image.Image, *, own: bool) -> None:
     """Gives a saved thing this spine in place of the one it has."""
     name, out = f"{uuid.uuid4().hex}.jpg", io.BytesIO()
