@@ -2,18 +2,18 @@
 {% block main %}
 <h1 class="hide">{% translate "Your shelves" %}</h1>
 {% if invitations %}<div class="wrap narrow">{% include "_invitations.html" %}</div>{% endif %}
+{% if unconfirmed %}<div class="wrap narrow news"><div class="callout"><h2>{% translate "Confirm your email address" %}</h2><p>{% blocktranslate trimmed with address=user.new_email %}<strong>{{ address }}</strong> can't get you back in yet. Open the link in our email, or get a new one.{% endblocktranslate %}</p><a class="btn go" href="{% url 'account_email' %}">{% translate "Your email address" %}</a></div></div>{% endif %}
 {% if loan_news %}<div class="wrap narrow news"><div class="callout"><h2>{% translate "Loans" %}</h2><ul class="plain">{% for line in loan_news|slice:":5" %}<li>{{ line }}</li>{% endfor %}{% if loan_news|length > 5 %}<li>{% translate "And more." %}</li>{% endif %}</ul><a class="btn go" href="{% url 'loans' %}">{% translate "Open Loans" %}</a></div></div>{% endif %}
 {% if backup_worry %}<div class="wrap narrow news">{% include "_backup_worry.html" %}</div>{% endif %}
 {% for part in parts %}{% if part.shelf %}{% include "_bay.html" with shelf=part.shelf %}{% else %}{% include "_section.html" %}{% endif %}
 {% endfor %}
 <div class="wrap">
   {% if left_out %}<p>{% translate "Not on this page:" %} {% for shelf in left_out %}<a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-  {% if hidden %}<p>{% url 'types' as types_url %}{% blocktranslate trimmed count total=hidden|length with names=hidden|join:", " %}{{ names }} is hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% plural %}{{ names }} are hidden, because you turned that type off. <a href="{{ types_url }}">Change what you collect</a>.{% endblocktranslate %}</p>{% endif %}
   {% if not types %}<div class="row"><a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a><a class="btn" href="{% url 'home_arrange' %}">{% translate "Arrange this page" %}</a></div>
   {% else %}
   <h2>{% translate "Put up your first shelf" %}</h2>
   <p>{% translate "A collection holds one kind of thing. You decide who else can see it." %}</p>
-  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name|said }}</a>{% endfor %}<a class="btn" href="{% url 'types' %}">{% translate "Something else" %}</a></div>
+  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{{ kind.name|said }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">{% translate "Something else" %}</a></div>
   {% endif %}
 </div>
 {% endblock %}

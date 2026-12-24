@@ -107,8 +107,9 @@ OPTIONS = {
             "amazon_site",
             _("Amazon site"),
             _(
-                "Wish lists link to searches at Amazon and other shops. Give the Amazon site for your country, such as "
-                "www.amazon.co.uk, which also decides on the eBay site. Write none to leave Amazon out."
+                "Things and wishes link to their page at Amazon, or to a search there. Give the Amazon site for your "
+                "country, such as www.amazon.co.uk, which also decides on the eBay site for wishes. Write none to "
+                "leave Amazon out."
             ),
             "www.amazon.com",
         ),

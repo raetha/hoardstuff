@@ -8,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
+from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import Loan
 from hoardstuff.tracking.models import Personal
 
@@ -96,15 +96,6 @@ def test_only_collections_they_can_see_are_kept(robin, people, shelf):
     people["robin"].refresh_from_db()
     assert people["robin"].home == {"order": [key(shelf), "going", "lately", "loans"], "hidden": []}
     assert "secret" not in robin.get("/").text + robin.get(ARRANGE).text
-
-
-def test_a_type_that_is_turned_off_keeps_what_was_chosen(robin, people, shelf, films):
-    robin.post(ARRANGE, {"part": [key(films), key(shelf)], "show": [key(shelf)]})
-    off = PersonalType.objects.create(user=people["robin"], type=films.type, on=False)
-    assert in_list(robin.get(ARRANGE)) == [key(shelf), "going", "lately", "loans"]
-    robin.post(ARRANGE, {"part": [key(shelf)], "show": [key(shelf)]})
-    off.delete()
-    assert shown(robin) == [key(shelf)]
 
 
 def test_with_every_shelf_left_out_nobody_is_told_to_start_one(robin, shelf):

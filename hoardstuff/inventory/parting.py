@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from . import collecting, private
+from . import private
 from .models import HERE, Collection, Item, PersonalType, Place
 from .wording import counted, said
 
@@ -116,7 +116,6 @@ class PartingForm(forms.Form):
 def _start(person, kind) -> Collection:
     from .views import _next_wall
 
-    collecting.turn_on(person, kind)
     return Collection.objects.create(owner=person, type=kind, name=said(kind.name), wall=_next_wall(person))
 
 

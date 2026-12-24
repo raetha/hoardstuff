@@ -41,7 +41,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - The first page is made of parts, which each person arranges (`User.home`, `inventory/home_views.py`). A new one goes in `SECTIONS` and `_parts` there, and only shows when it has something.
 - A field with `column` shows in the List view, which reads fields only through `inventory/columns.py`.
 - Sign people in through `two_step.start` or `two_step.finish`, never `login` alone, unless the account was just made. Views that change how someone signs in use `@confirm_first`.
-- `User.email` is confirmed, and written only by `addresses.confirm` or emptied. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
+- `User.email` is confirmed, and written only by `addresses.confirm`. Every account has that or a typed one in `new_email`: show and use only the first. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
+- Emails about what others do go through `notices/telling.py`, which knows who wants which. Call it after the change is saved, outside the transaction. A new kind goes in `Kind`.
 - Someone from another service gets an account only through its `Identity` (`hoardstuff/sso/`), never by name or email address. They may have no usable password: before removing a way in, ask `sso.ways_left`.
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.

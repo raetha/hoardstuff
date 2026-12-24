@@ -4,6 +4,7 @@ import ssl
 from datetime import timedelta
 
 import pytest
+from django.core.management import CommandError, call_command
 from django.db import IntegrityError
 from django.urls import reverse
 
@@ -18,6 +19,15 @@ NEW = {"new_password1": "another-long-one", "new_password2": "another-long-one"}
 def _link(message) -> str:
     """The way in from an email, without the server's address."""
     return re.search(r"https://hoard\.example\.org(/\S+/\S+)", message.body)[1]
+
+
+@pytest.fixture
+def people(people):
+    """Everyone typed an address, and nobody has confirmed one."""
+    for name, person in people.items():
+        person.email, person.new_email = None, f"{name}-typed@example.org"
+        person.save()
+    return people
 
 
 @pytest.fixture
@@ -154,10 +164,8 @@ def test_the_old_address_hears_about_a_new_one(client, robin, outbox):
     client.post(reverse("account_email"), {"address": "new@example.org"})
     client.get(_link(outbox[0]))
     assert outbox[1].to == ["robin@example.org"] and "new@example.org" in outbox[1].subject
-    client.post(reverse("account_email"), {"action": "remove"})
-    assert outbox[2].to == ["new@example.org"]
     robin.refresh_from_db()
-    assert robin.email is None
+    assert robin.email == "new@example.org"
 
 
 def test_a_link_stops_working_when_another_address_is_typed(client, people, outbox):
@@ -341,3 +349,95 @@ def test_a_server_name_cannot_add_headers(outbox):
 
 def test_tokens_stay_out_of_the_log():
     assert loggable("/account/email/abc-def/") == "/account/email/…"
+
+
+# ---- every account has an address
+
+
+@pytest.fixture
+def without(people):
+    """Robin's account is from before that."""
+    User.objects.filter(pk=people["robin"].pk).update(email=None, new_email="")
+    people["robin"].refresh_from_db()
+    return people["robin"]
+
+
+def test_no_account_without_an_address(client, people):
+    siteconfig.save("open_signup", "true")
+    form = {"name": "Kim", "username": "kim", "password": "a-long-secret"}
+    for address in ("", "kim", "kim@"):
+        assert "errorlist" in client.post(reverse("signup"), {**form, "address": address}).text
+    client.force_login(people["alex"])
+    assert "errorlist" in client.post(reverse("people"), form).text
+    assert not User.objects.filter(username="kim").exists()
+
+
+def test_someone_without_an_address_is_asked_and_goes_on(client, without, outbox):
+    client.force_login(without)
+    page = f"{reverse('search')}?q=hobbit"
+    asked = client.get(page).url
+    assert asked.startswith(reverse("address_needed"))
+    assert "errorlist" in client.post(asked, {"address": ""}).text
+    assert client.post(asked, {"address": "Robin@Example.org"}).url == page
+    assert client.get(page).status_code == 200
+    assert "Confirm your email address" in client.get("/").text
+    client.get(_link(outbox[0]))
+    assert "Confirm your email address" not in client.get("/").text
+    without.refresh_from_db()
+    assert without.email == "robin@example.org"
+    assert client.get(asked).url == page
+
+
+def test_a_server_without_email_asks_too_and_lets_people_in(client, without):
+    client.force_login(without)
+    assert "send email yet" in client.get("/", follow=True).text
+    client.post(reverse("address_needed"), {"address": "robin@example.org"})
+    page = client.get("/")
+    assert page.status_code == 200 and "Confirm your email address" not in page.text
+
+
+def test_whoever_is_asked_can_still_leave_and_loses_nothing_typed(client, without):
+    client.force_login(without)
+    assert client.get(reverse("account_delete")).status_code == 200
+    made = client.post(reverse("collection_new"), {"name": "Books", "type": "books"})
+    assert "needed" not in made.get("Location", "")
+    assert client.post(reverse("logout")).status_code == 302
+
+
+def test_asking_never_leads_to_another_site(client, without):
+    client.force_login(without)
+    asked = f"{reverse('address_needed')}?next=https://evil.example.com/"
+    assert client.post(asked, {"address": "robin@example.org"}).url == "/"
+
+
+def test_an_open_browser_is_not_enough_to_confirm_an_address(client, without, outbox):
+    """Or whoever finds one could add their own address, and choose a new password through it."""
+    client.force_login(without)
+    session = client.session
+    session["confirmed_at"] = 0
+    session.save()
+    assert client.post(reverse("address_needed"), {"address": "stranger@example.org"}).url == "/"
+    assert client.get(_link(outbox[0])).url == reverse("confirm")
+    without.refresh_from_db()
+    assert without.email is None
+
+
+def test_an_address_cannot_be_taken_away(client, robin, people):
+    client.force_login(robin)
+    for action in ("remove", "drop"):
+        client.post(reverse("account_email"), {"action": action})
+    robin.refresh_from_db()
+    assert robin.email == "robin@example.org"
+    client.force_login(people["sam"])
+    client.post(reverse("account_email"), {"action": "drop"})
+    people["sam"].refresh_from_db()
+    assert people["sam"].new_email
+
+
+def test_an_account_made_in_the_container_has_an_address(db, monkeypatch):
+    monkeypatch.setenv("DJANGO_SUPERUSER_PASSWORD", "a-long-secret")
+    with pytest.raises(CommandError, match="new_email"):
+        call_command("createsuperuser", interactive=False, username="alex", name="Alex")
+    call_command("createsuperuser", interactive=False, username="alex", name="Alex", new_email="Alex@Example.org")
+    alex = User.objects.get()
+    assert alex.is_staff and (alex.email, alex.new_email) == (None, "alex@example.org")

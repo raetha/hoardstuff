@@ -38,6 +38,7 @@ class Record:
     maker: str = ""
     year: int | None = None
     identifier: str = ""
+    amazon: str = ""  # its number at Amazon, or its page there
     series: str = ""
     series_number: str = ""
     data: dict = field(default_factory=dict)

@@ -23,6 +23,7 @@ from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, siteconfig
+from hoardstuff.accounts.access import admin_required
 from hoardstuff.groups.models import Group
 
 from . import (
@@ -95,18 +96,6 @@ def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
     return HttpResponse("ok", content_type="text/plain")
-
-
-def _offered(user) -> list[CollectionType]:
-    """The types to start a collection of: the ones they collect, or the built-in ones for someone new."""
-    kinds = collecting.types_for(user)
-    return [kind for kind in kinds if kind.on] or [kind for kind in kinds if kind.builtin]
-
-
-def _not_offered(user, offered: list[CollectionType]) -> list[CollectionType]:
-    """The other built-in types, such as those that came with an update. Not the ones they turned off."""
-    off = collecting.turned_off(user) | {kind.pk for kind in offered}
-    return [kind for kind in CollectionType.objects.filter(builtin=True) if kind.pk not in off]
 
 
 MOST_WORDS = 30  # of a search that are looked for. Thousands would be more than a database takes.
@@ -276,14 +265,9 @@ def _next_wall(user) -> str:
 
 def collection_new(request):
     start = {"wall": _next_wall(request.user)}
-    kinds = _offered(request.user)
-    asked = Q(slug=request.GET.get("type", ""))
-    if request.POST.get("type", "").isdecimal():
-        asked = Q(pk=request.POST["type"])
-    if kind := CollectionType.objects.filter(asked).first():
+    kinds = collecting.offered_to(request.user)
+    if kind := next((kind for kind in kinds if kind.slug == request.GET.get("type")), None):
         start |= {"type": kind, "name": said(kind.name)}
-        if kind not in kinds:
-            kinds.append(kind)
     groups = Group.objects.filter(people__user=request.user)
     form = CollectionForm(request.POST or None, initial=start, kinds=kinds, groups=groups)
     if form.is_valid():
@@ -291,10 +275,8 @@ def collection_new(request):
         with transaction.atomic():
             shelf = form.save()
             form.share()
-        collecting.turn_on(request.user, shelf.type)
         return redirect("item_find", shelf.pk)
-    more = _not_offered(request.user, kinds)
-    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS, "more": more})
+    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS, "none": not kinds})
 
 
 def collection_settings(request, pk):
@@ -651,6 +633,7 @@ def item(request, pk):
     from hoardstuff.files import views as files
     from hoardstuff.lists import views as lists
     from hoardstuff.tracking import views as tracking
+    from hoardstuff.wishes import stores
 
     from .finding_views import linked
     from .item_views import own_values
@@ -673,6 +656,9 @@ def item(request, pk):
         "several": len(thing.collection.people) > 1, "targets": _targets(request.user, thing),
         **files.shown(request.user, thing, can_edit=can_edit),
     }  # fmt: skip
+    kind = thing.collection.type.lookup
+    page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
+    context |= {"amazon_page": page, "amazon_search": search}
     context |= borrowing | tracking.shown(request.user, thing) | lists.of_item(request.user, thing)
     return render(request, "item.html", context)
 
@@ -881,17 +867,21 @@ def public_cover(request, token, pk, name):
 
 
 def types(request):
-    families = collecting.managed_families(request.user)
-    if request.method == "POST":
-        ticked = {family: set(request.POST.getlist(f"family-{family.pk}")) for family in families}
-        collecting.choose(request.user, set(request.POST.getlist("mine")), ticked)
-        messages.success(request, _("Saved."))
-        return redirect("types")
-    everything = collecting.types_for(request.user)
-    for kind in everything:
+    """The types this person has something to do with. Every type is offered where a collection is started."""
+    kinds = collecting.types_of(request.user)
+    for kind in kinds:
         kind.editable = kind.can_edit(request.user)
-        kind.families = [(family, kind in family.types.all()) for family in families]
-    return render(request, "types.html", {"types": everything, "families": families})
+    return render(request, "types.html", {"types": kinds})
+
+
+@admin_required
+def server_types(request):
+    """Which types new collections on this server can have."""
+    if request.method == "POST":
+        collecting.offer(set(request.POST.getlist("offered")), set(request.POST.getlist("shown")))
+        messages.success(request, _("Saved."))
+        return redirect("server_types")
+    return render(request, "server_types.html", {"types": collecting.everything()})
 
 
 def type_fields(request, pk):

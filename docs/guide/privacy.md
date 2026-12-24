@@ -13,7 +13,8 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | What | Why | How long |
 | --- | --- | --- |
 | Your username, the name others see, the theme, language, time zone and clock you picked, how you arranged your home page, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
-| Your email address, if you give one | To sign you in, to get you a new password, and to tell you when how you sign in was changed | Until you remove it |
+| Your email address | To sign you in, to get you a new password, to tell you when how you sign in was changed, and to write to you about loans and invitations unless you turn that off | Until you change it or delete your account |
+| Which emails you don't want | To not send them | Until you turn them on again |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
 | Accounts you sign in with, at Authentik, Google or another service: which service, a hash of its number for you, your address or username there, and when you last used it | To let you in with it | Until you unlink it |
 | The devices you are signed in on: browser, system, IP address, when first and last used | To keep you signed in, and to show you where you are | Until you sign out there. After 60 days without use it no longer counts, and it is removed the next time you sign in |
@@ -58,9 +59,9 @@ Your server only contacts others for what you or its owner use. They see the ser
 
 Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
-**Email.** If your server's owner set it up, emails to you go through the mail service they chose, or a Google account of theirs, and that service can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. An address that you typed gets one email to confirm it, without your name. If the owner connected a Google account, the server keeps its address and a key that can send email from it. That key can't read the account's email or anything else in it, and it is deleted when they disconnect the account.
+**Email.** If your server's owner set it up, emails to you go through the mail service they chose, or a Google account of theirs, and that service can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. Emails about loans and invitations also have the name of the other person, the thing or the group, the days, and the message that came with a request or an answer. You choose which of those you get. An address that you typed gets one email to confirm it, without your name. If the owner connected a Google account, the server keeps its address and a key that can send email from it. That key can't read the account's email or anything else in it, and it is deleted when they disconnect the account.
 
-**Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links that search at Amazon, eBay and other shops send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the list.
+**Shops.** When you add a link to a shop to a wish list, your server opens that page for the name, picture and price. It never does that at Amazon. If it found a price, it looks again about every three days while the wish is open. It doesn't say who you are. The links to Amazon, eBay and other shops, on wishes and on your things, send nothing until someone follows one, and then the shop gets that person's own visit, without the address of the page they came from.
 
 **Signing in with another account.** If you use Google or a service your server's owner chose, it learns that you sign in to this server, and when. HoardStuff asks it for your name, username and email address, to recognise you and to fill in a new account. It keeps no access to your account there.
 

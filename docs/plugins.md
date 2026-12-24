@@ -158,6 +158,7 @@ Every method is optional: fill in what the service can do.
 
 - `search` gets the `Words` someone typed: `text` for anything, or `title`, `maker`, `publisher` and `year`. Give `PAGE` results at a time, best first.
 - `by_identifier` gets a barcode or ISBN without spaces or dashes. Set `exact=True`, so that a single result can be added without asking.
+- `amazon` in a `Candidate` or `Record` is Amazon's number (ASIN) for this very edition, if the service has it. Leave it out when it is only about the work.
 - `in_shops` is for a service that only knows what shops call a thing. HoardStuff then looks for that name.
 - `by_id` gives the same thing again, and keeps its details up to date.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.

@@ -1,0 +1,4 @@
+{% blocktranslate trimmed %}Choose which of these emails you get: {{ choices }}{% endblocktranslate %}
+
+{{ server_name }}
+{{ site }}

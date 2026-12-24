@@ -282,8 +282,8 @@ class Command(BaseCommand):
     def handle(self, **options):
         if User.objects.exists():
             raise CommandError("This server already has accounts. The demo is only for an empty one.")
-        alex = User(username="alex", name="Alex", is_staff=True)
-        robin = User(username="robin", name="Robin")
+        alex = User(username="alex", name="Alex", email="alex@example.org", is_staff=True)
+        robin = User(username="robin", name="Robin", email="robin@example.org")
         for person in (alex, robin):
             person.set_password(PASSWORD)
             person.save()
@@ -487,6 +487,7 @@ class Command(BaseCommand):
             wish = Wish.objects.create(
                 list=made, type=CollectionType.objects.get(slug=slug) if slug else None, title=title, maker=maker,
                 year=int(year) if year else None, count=int(count), note=note, most_wanted=bool(most),
+                identifier="9781250186430" if title == "A Memory Called Empire" else "",
             )  # fmt: skip
             if shop:
                 name, price = shop.split(", ")

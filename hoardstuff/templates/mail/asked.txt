@@ -1,0 +1,14 @@
+{% autoescape off %}{% blocktranslate trimmed with called=item.called %}{{ by }} would like to borrow {{ called }}{% endblocktranslate %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% blocktranslate trimmed with called=item.called %}{{ by }} asks to borrow {{ called }}.{% endblocktranslate %}
+{% if message %}
+{% blocktranslate trimmed %}“{{ message }}”{% endblocktranslate %}
+{% endif %}
+{% translate "Say yes or no under Loans:" %}
+
+{{ link }}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}

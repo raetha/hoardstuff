@@ -1,0 +1,10 @@
+{% autoescape off %}{% blocktranslate trimmed with called=item.called %}You can't borrow {{ called }} now{% endblocktranslate %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% blocktranslate trimmed with called=item.called %}You asked to borrow {{ called }}, and {{ by }} said no.{% endblocktranslate %}
+{% if reply %}
+{% blocktranslate trimmed %}“{{ reply }}”{% endblocktranslate %}
+{% endif %}
+{% include "mail/_choices.txt" %}
+{% endautoescape %}

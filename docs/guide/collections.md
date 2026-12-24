@@ -6,7 +6,7 @@ A collection holds one kind of thing: books, films, music, comics, board games, 
 
 Choose **New collection** at the bottom of your home page. Pick what's in it, give it a name and a wall colour, and choose who it's for if you are in a [group](sharing.md). Then start [adding things](adding.md).
 
-A collection keeps the type it started with. If what you collect isn't in the list, [turn on another type](types.md) or make one.
+A collection keeps the type it started with. If what you collect isn't in the list, [make a type of your own](types.md#your-own-types).
 
 ## Arrange your home page
 
@@ -75,6 +75,19 @@ Choose **Change several** at the top of a collection, a list or a [search](findi
 - What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
 
 Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
+
+## Its page at Amazon
+
+A thing's page links to its product page at Amazon, under **Details**. HoardStuff knows which one that is:
+
+- **for printed books**, from an ISBN that starts with 978. Amazon uses the same number.
+- **for other things**, when the source has Amazon's number: MusicBrainz for many albums, Open Library for some books, UPCitemdb for many films and games whose barcode you scan, and your Kindle list.
+
+Otherwise the link searches at Amazon. When the number came from a source, you get both, because a product can have another number in your country, or not be sold there.
+
+To choose the page yourself, open the product at Amazon, copy the whole address, and paste it under **Edit → Amazon page**. Short links such as `amzn.to` don't work there. That page is then used as it is, also when it's in another country.
+
+HoardStuff never asks Amazon anything, so it can't check that the page exists. The links earn nobody a commission. Whoever runs the server chooses the country, or leaves Amazon out, in [Server settings](settings.md). Public pages of a collection don't have the link.
 
 ## Add pictures
 

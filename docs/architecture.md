@@ -16,7 +16,8 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 ## Data
 
 - A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
-- A **personal type** holds what one person changed about a type for themselves: whether they collect it, and fields they added. A type is on when a family they are in collects it (`Group.types`), when the person made it, or when they can see a collection of it; their own choice comes first. Turning one off only hides it (`inventory/collecting.py`), so a link to a hidden collection still works.
+- `CollectionType.offered` says whether new collections can be of a type. Administrators set it for the whole server, and whoever made a type can use it either way (`inventory/collecting.py`). It never touches collections that exist. There is no choice per person: a type someone has no collection of only shows where a collection or a wish is started.
+- A **personal type** holds the fields one person added to a type for themselves.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
 - A **collection** has one type, one owner and a wall colour. A **membership** shares it with one person or one group. See "Who can do what".
 - An **item** is one edition of a thing: a hardcover and a paperback of The Hobbit are two, each with its own ISBN. It has the columns everything shares and `data` for its collection's fields. Copies that differ in price, condition or signature are items of their own; `copies` counts the ones that don't, and `price` is what all of them cost together. See "The same thing more than once". `search_text`, `sort_title` and `series_key` are worked out on save, so searching and sorting behave the same on every database.
@@ -241,7 +242,7 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - Who has a thing is known to the same people as its price (`private.knows`), and to the borrower. Whoever else can open the collection learns that it is out, since they would look for it otherwise. `loans.tell(person, *items)` gives each thing `lent` accordingly. Public pages never call it.
 - The borrower sees the title of what they have even when they can't see its collection, because they are holding it. Nothing leads from there to its page.
 - Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
-- A person has one request for a thing at a time. The answer stays on it until they put it away, which is how they hear of it without email. Noting a loan to someone who had asked answers them too.
+- A person has one request for a thing at a time. The answer stays on it until they put it away, so they hear of it without email too. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
 
 ## Wish lists
@@ -250,7 +251,16 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 
 - A wish list belongs to one person and shares its base (`NamedList`) and sharing form with lists. Unlike a list it holds nothing of anyone else's, so whoever may see it sees all of it.
 - **Gifts** are read only in `_marks` and `_give` in `wishes/views.py`, which turn the list's owner away, on the public page too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
-- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
+- **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. The link to a product's own page at Amazon is described below. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
+
+## Pages at Amazon
+
+`inventory/amazon.py` works out the address of a thing's product page, for things and wishes alike. Nothing asks Amazon: its Creators API needs an Associates account with 10 sales in the past 30 days, and its conditions rule out programs that read its pages.
+
+- `Item.amazon` is a detail like any other, so it has a history, and a refresh never replaces what someone pasted. It holds the page someone chose (`amazon.co.uk/dp/…`) or only the number a source gave, which doesn't say for which country it is.
+- The order is: the page someone chose, the ISBN-10 of a printed book, then a source's number. Only the last gets a search beside it, since that product may have another number in the server's country.
+- Sources give a number only for an edition, never for a work: MusicBrainz' releases, Open Library's editions, and the product UPCitemdb has for a barcode. Wikidata has some for whole films and games, which would lead to another edition than the one someone has. IGDB has some too, not used since that couldn't be tried without a key.
+- Short links (`amzn.to`) are refused, because finding out where they lead means asking Amazon.
 
 ## When someone leaves
 
@@ -330,6 +340,9 @@ The steps on a new server (`setup/`) are open until there is an account.
 Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
 
 - `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
+- Every account has an address, or a forgotten password always ends at whoever runs the server. A typed one is enough: many servers never send email, and a confirmation that got lost must not lock anyone out. So an account has `email` or `new_email`, and the home page reminds people to confirm.
+- `AddressMiddleware` asks people whose account has neither, on the next page they open. A form that was open already still goes through. It doesn't ask for their password, which they may have forgotten. Confirming does ask, or someone at an open browser could add an address of their own and choose a new password through it.
+- An address that another service has checked is used only for an account that has none, or typed the same one.
 - Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
 - Each kind of link has its own token (`accounts/addresses.py`), worked out from the account as it is, so nothing is stored and using one ends it. An hour for a reset, which anyone can ask for, and three days for what someone who runs the server sends. A reset doesn't skip the second step.
 - A confirmation only works for whoever is signed in to the account it is for. Otherwise a stranger could type someone's address, and that person's click would tie it to the stranger's account.
@@ -337,6 +350,10 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - "Forgot your password?" says the same for every name. The looking up and sending happen in another thread, so the time it takes says nothing either. Requests are counted per address they come from and per person.
 - The email that confirms an address has nothing in it that the person typed, or an open sign-up could be used to send strangers a message.
 - Templates in `templates/mail` are plain text, with the subject on the first line. `mail.send` is for when someone needs to know whether it worked, and `mail.later` for the rest. An email that fails isn't tried again, and the Email page shows the last problem.
+- Emails about loans, requests and groups (`hoardstuff/notices`) only repeat what is in the app, so nothing depends on them. Each `Kind` can be turned off, and a row in `Muted` says that someone did. That way a new kind is on for everyone without filling anything in.
+- They do hold names and messages that someone typed, unlike the email that confirms an address. They only go to confirmed addresses of people with an account here, and one person can cause five to another, and a hundred in all, in a quarter of an hour.
+- A request goes to everyone who may answer it (`loans.who_answers`), and so does the word that a loan is late. A manager who only may note loans gets neither.
+- Each loan keeps the day it was due when a reminder went out (`soon_for`, `late_for`), so a new day brings new reminders and nothing has to be reset. It is noted before the sending: a mail server that is down costs one reminder, and doesn't bring the same one every hour.
 - A Google account sends through the Gmail API (`mail/google.py`), not through Google's mail server. The API has a permission to only send, while the mail server wants one to read and delete everything too. Google also calls that one restricted, which makes registering harder.
 - Everyone who runs a server makes their own client at Google. One for all of HoardStuff would need its secret in the published source, one fixed address to return to, and Google's approval.
 - Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.

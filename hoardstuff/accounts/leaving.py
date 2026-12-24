@@ -253,6 +253,6 @@ def _delete_types(person) -> None:
     """The types they made, except those that someone else uses."""
     for kind in CollectionType.objects.filter(created_by=person, builtin=False):
         others = kind.personal_to.exclude(user=person)
-        used = kind.collections(manager="everything").exists() or Group.objects.filter(types=kind).exists()
-        if not used and not any(one.on or one.fields for one in others):
+        used = kind.collections(manager="everything").exists()
+        if not used and not any(one.fields for one in others):
             kind.delete()

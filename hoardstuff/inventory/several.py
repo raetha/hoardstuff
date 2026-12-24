@@ -26,7 +26,7 @@ from .wording import SERIES, said
 
 MOST = 2000  # things in one go. The database is busy for all of it.
 # Alike for several things only by mistake, or asked about in another way.
-NOT_ASKED = {"title", "identifier", "series_number", "owner", "valued_on"}
+NOT_ASKED = {"title", "identifier", "amazon", "series_number", "owner", "valued_on"}
 ANY_MAKER = gettext_noop("Made by")  # for things of several types
 
 

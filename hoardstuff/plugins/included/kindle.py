@@ -35,6 +35,7 @@ def record_of(row: dict, line: int) -> Record:
         group=f"{LISTS.get(row['Type'], row['Type'].capitalize() or 'Others')}: {got.lower() or 'not said'}",
         owned=got in OWNED,
         source_id=row["ASIN"],
+        amazon=row["ASIN"],
     )
     if (read := re.fullmatch(r"(\d+)%", row.get("Read", ""))) and int(read[1]):
         record.status = Status.READ if int(read[1]) >= 100 else Status.READING

@@ -6,7 +6,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 
-from hoardstuff.inventory import covers, details
+from hoardstuff.inventory import amazon, covers, details
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import tidy
 
@@ -88,6 +88,8 @@ def into(shelf, wish: Wish, person) -> Item:
     same_name = wish.candidate and wish.title == wish.candidate.called[:300]  # which says the season as well
     for path in ("title", "maker", "year", "identifier")[1 if same_name else 0 :]:
         details.write(item, path, getattr(wish, path) or None)
+    if page := next(filter(None, (amazon.parse(link.url) for link in wish.links.all())), ""):
+        details.write(item, "amazon", page)
     details.save(item, before, by=person)
     if wish.cover:
         _bring_cover(item, wish, person)

@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), how much room each person has for receipts and other files, and which Amazon [wish lists](wishes.md) search (eBay follows its country). [Where details come from](lookups.md), the [keys](keys.md) for that, and how often details and [market prices](values.md) are checked again are behind its **Data sources** button. [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), how much room each person has for receipts and other files, and which country's Amazon [things](collections.md#its-page-at-amazon) and [wishes](wishes.md) link to (eBay follows it). [Where details come from](lookups.md), the [keys](keys.md) for that, and how often details and [market prices](values.md) are checked again are behind its **Data sources** button. [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, the [types of collection](types.md#pick-the-types-of-your-server) people can start behind **Types**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
 
 ### Your own colours and logo
 
@@ -15,7 +15,7 @@ With either of them, the bottom of each page says “Powered by HoardStuff”. T
 
 ### Email
 
-HoardStuff can send email through a Google account, or through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. Without it, everything else works.
+HoardStuff can send email through a Google account, or through a mail server that you have an account with. People can then [get a new password by themselves](signing-in.md#forgot-your-password), and new ones are invited by email. They also hear about [loans and invitations](signing-in.md#emails-you-get), as far as they want. Without it, everything else works. Accounts have an email address either way, and people can confirm theirs once this is set up.
 
 1. Under **Server settings → HTTPS and proxies**, fill in the address people open. Links in emails start with it.
 2. Under **Server settings → Email**, [connect a Google account](#a-google-account), or fill in the server, port and encryption that your provider's help pages give for sending mail with an app (SMTP), and an address to send from.

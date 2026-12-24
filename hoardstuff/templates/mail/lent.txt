@@ -1,0 +1,14 @@
+{% autoescape off %}{% if asked %}{% blocktranslate trimmed with called=item.called %}You can borrow {{ called }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with called=item.called %}{{ called }} is lent to you{% endblocktranslate %}{% endif %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% if asked %}{% blocktranslate trimmed with called=item.called %}You asked to borrow {{ called }}, and {{ by }} said yes.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with called=item.called day=since|date:_("j F Y") %}{{ by }} noted that you have {{ called }} since {{ day }}.{% endblocktranslate %}{% endif %}{% if due %} {% blocktranslate trimmed with day=due|date:_("j F Y") %}It should be back by {{ day }}.{% endblocktranslate %}{% endif %}
+{% if reply %}
+{% blocktranslate trimmed %}“{{ reply }}”{% endblocktranslate %}
+{% endif %}
+{% translate "Everything you have from others is under Loans:" %}
+
+{{ link }}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}
