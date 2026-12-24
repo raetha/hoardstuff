@@ -27,7 +27,7 @@ from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
 
 from . import addresses, devices, guesses, two_step
-from .access import admin_required, confirm_first
+from .access import admin_required, confirm_and_redo, confirm_first
 from .forms import AddressForm, ForgotForm, LoginForm, NewAccountForm, PersonForm, ProfileForm
 from .leaving import LeaveForm, RemoveForm, only_admin
 from .models import User
@@ -71,7 +71,7 @@ def signup(request):
             user = form.save()
             login(request, user)
             if mail.ready():
-                _ask(request, user)
+                addresses.ask_and_say(request, user)
             return redirect("home")
         form.add_error(None, _("Too many new accounts came from your address. Try again in 15 minutes."))
     return render(request, "signup.html", {"form": form})
@@ -117,23 +117,13 @@ def forgot(request):
     return render(request, "forgot.html", {"form": form, "sent": sent})
 
 
-def _ask(request, user) -> None:
-    if addresses.ask(user):
-        messages.success(
-            request,
-            _("We sent a link to %(new_email)s. Open it to confirm that address.") % {"new_email": user.new_email},
-        )
-    else:
-        messages.error(request, _("That's a lot of emails. Try again in 15 minutes."))
-
-
 @confirm_first
 def account_email(request):
     user, form = request.user, AddressForm()
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "again" and user.new_email and mail.ready():
-            _ask(request, user)
+            addresses.ask_and_say(request, user)
             return redirect("account_email")
         if action == "drop" and user.email:
             user.new_email = ""
@@ -149,7 +139,7 @@ def account_email(request):
             user.new_email = address
             user.save(update_fields=["new_email"])
             if mail.ready():
-                _ask(request, user)
+                addresses.ask_and_say(request, user)
             else:
                 messages.warning(request, _("Kept, but it can't be confirmed until this server can send email."))
             return redirect("account_email")
@@ -170,7 +160,7 @@ def address_needed(request):
         user.new_email = form.cleaned_data["address"]
         user.save(update_fields=["new_email"])
         if mail.ready():
-            _ask(request, user)
+            addresses.ask_and_say(request, user)
         return redirect(after)
     return render(request, "address_needed.html", {"form": form, "can_send": mail.ready()})
 
@@ -230,8 +220,7 @@ def account(request):
     if request.method == "POST":
         if request.POST.get("form") == "password":
             if first and not two_step.confirmed(request):
-                request.session["confirming"] = reverse("account")
-                return redirect("confirm")
+                return confirm_and_redo(request, "account")
             try:
                 two_step.count_try(request.user)
             except two_step.Refused as refused:
@@ -365,12 +354,12 @@ def person_action(request, pk):
         raise Http404
     person.save()
     done = {
-        "admin": "now helps run this server",
-        "member": "no longer runs this server",
-        "disable": "can't sign in any more. Their collections are kept",
-        "enable": "can sign in again",
+        "admin": _("%(person)s now helps run this server."),
+        "member": _("%(person)s no longer runs this server."),
+        "disable": _("%(person)s can't sign in any more. Their collections are kept."),
+        "enable": _("%(person)s can sign in again."),
     }[action]
-    messages.success(request, f"{person} {done}.")
+    messages.success(request, done % {"person": person})
     return redirect("people")
 
 

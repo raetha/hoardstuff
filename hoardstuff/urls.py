@@ -9,6 +9,7 @@ from hoardstuff.exporting import views as exporting
 from hoardstuff.files import views as files
 from hoardstuff.groups import views as groups
 from hoardstuff.https import views as https
+from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import home_views as first
@@ -61,6 +62,9 @@ urlpatterns = [
     path("export/", exporting.export, name="export"),
     path("export/mine/", exporting.export, {"mine": True}, name="export_mine"),
     path("export/file/", exporting.export_file, name="export_file"),
+    path("export/everything/", exporting.export_everything, name="export_everything"),
+    path("export/back/", restoring.bring_back, name="bring_back"),
+    path("export/back/<uuid:pk>/", restoring.bring_back_check, name="bring_back_check"),
     path("collections/<int:pk>/add/", inventory.item_find, name="item_find"),
     path("collections/<int:pk>/add/quick/", inventory.item_quick_add, name="item_quick_add"),
     path("collections/<int:pk>/add/form/", inventory.item_new, name="item_new"),

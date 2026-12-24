@@ -56,6 +56,11 @@ def let_go(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
     _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got, **alone)
 
 
+def was_gone(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
+    """Notes how one went that comes back from an export. What was in its box then still is."""
+    _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got)
+
+
 @transaction.atomic
 def put_back(thing) -> None:
     """Out of the bin, as it was: something that was sold is then sold again. Or else someone has it again."""
@@ -212,6 +217,12 @@ class RemoveForm(forms.Form):
         if self.cleaned_data["count"] > self.item.copies:
             raise forms.ValidationError(_("There are only %(copies)s.") % {"copies": self.item.copies})
         return self.cleaned_data["count"]
+
+    def clean_on(self):
+        on = self.cleaned_data["on"]
+        if on and on > timezone.localdate():
+            raise forms.ValidationError(_("That day is still to come."))
+        return on
 
     def clean(self):
         cleaned = super().clean()

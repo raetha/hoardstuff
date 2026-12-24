@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Bring an export back" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Bring an export back" %}</h1></div>
+  <p>{% url 'export' as export_url %}{% blocktranslate trimmed %}Choose a file that you <a href="{{ export_url }}">exported</a> from this HoardStuff or another one: the JSON file, or the zip file it came in. You see what is in it before anything is added.{% endblocktranslate %}</p>
+  <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}
+    <div class="f"><label for="file">{% translate "File" %}</label><input id="file" type="file" name="file" accept=".zip,.json" required{% if problem %} aria-describedby="problem"{% endif %}>
+      <small>{% blocktranslate trimmed %}Up to {{ most }} GB. A large one takes a while to send, so leave this page open.{% endblocktranslate %}</small>
+      {% if problem %}<ul class="errorlist" id="problem"><li>{{ problem }}</li></ul>{% endif %}</div>
+    <button class="btn go">{% translate "See what's in it" %}</button>
+  </form>
+  <p style="margin-top:36px">{% translate "Lists from other programs go into one collection at a time: open it, choose Add, then bring in a whole list." %}</p>
+</div>
+{% endblock %}

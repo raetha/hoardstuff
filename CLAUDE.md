@@ -50,6 +50,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
 - Backups hold everything in `/data`, and link files in `MEDIA_ROOT` instead of copying them. So a file there is written once and never changed: a new version gets a new name (`docs/architecture.md`, "Backups").
+- What people can put in has to come back from an export: `exporting/gather.py` writes it, `importing/restoring.py` reads it, and `tests/test_restoring.py` fails for a new table or column that neither knows (`docs/architecture.md`, "Bringing it back").
 - The database is checked and repaired when HoardStuff starts, by `siteconfig/structure.py`. A repair only adds: it never drops or overwrites anything, and tells what it can't put right (`docs/architecture.md`, "Keeping the database right").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.

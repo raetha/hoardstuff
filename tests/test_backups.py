@@ -77,6 +77,8 @@ def test_a_backup_is_a_whole_data_folder(book, data):
     (data / "something-new").mkdir()
     (data / "something-new/file").write_text("also mine")
     (data / "before-restore-2026").mkdir()
+    (data / "media/imports").mkdir()  # an export that waits to be brought back can be huge
+    (data / "media/imports/upload.zip").write_bytes(b"waits")
     made = making.make("when asked")
     assert (made.things, made.people) == (1, 3)
     files = {str(path.relative_to(made.path)) for path in made.path.rglob("*") if path.is_file()}

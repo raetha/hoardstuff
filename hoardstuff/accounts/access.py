@@ -3,9 +3,11 @@ import hmac
 from functools import wraps
 
 from django.conf import settings
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.translation import gettext as _
 
 from . import two_step
 
@@ -20,6 +22,13 @@ def admin_required(view):
     return wrapped
 
 
+def confirm_and_redo(request, back: str):
+    """Asks who it is instead of doing what a form asked for, and says that it wasn't done."""
+    request.session["confirming"] = reverse(back)
+    messages.warning(request, _("Nothing is changed yet. Do it again once you've shown that it's you."))
+    return redirect("confirm")
+
+
 def confirm_first(view=None, *, back: str = "account"):
     """For pages that change how someone signs in, or delete their account. A session lasts for weeks, so an
     open browser isn't proof enough: after a quarter of an hour they give their password or passkey again."""
@@ -30,8 +39,10 @@ def confirm_first(view=None, *, back: str = "account"):
     def wrapped(request, *args, **kwargs):
         if not two_step.confirmed(request):
             # Back to the page itself afterwards. A form has to be sent again, so from there it is *back*.
-            request.session["confirming"] = request.path if request.method == "GET" else reverse(back)
-            return redirect("confirm")
+            if request.method == "GET":
+                request.session["confirming"] = request.path
+                return redirect("confirm")
+            return confirm_and_redo(request, back)
         return view(request, *args, **kwargs)
 
     return wrapped

@@ -59,6 +59,8 @@ def _files() -> Iterator[Path]:
         if place == root:
             folders[:] = filter(in_the_backup, folders)
             names = filter(in_the_backup, names)
+        if place == Path(settings.MEDIA_ROOT):  # what waits to be brought in is gone within a day
+            folders[:] = [name for name in folders if name != "imports"]
         yield from (path.relative_to(root) for name in names if not (path := place / name).is_symlink())
 
 

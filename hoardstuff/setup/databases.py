@@ -32,7 +32,7 @@ log = logging.getLogger("hoardstuff.setup")
 
 ALIAS = "chosen"
 PATIENCE = 5  # seconds the database server gets to answer
-USER_EXISTS = 1396  # MariaDB's number for it
+USER_EXISTS, NO_ANSWER = 1396, 2003  # MariaDB's numbers for them
 _one_at_a_time = threading.Lock()
 
 
@@ -83,10 +83,16 @@ class Server:
         return f"{self.kind.key}://{user}:{password}@{host}:{self.port}/{name}"
 
     def why(self, error: Exception) -> str:
-        """What the server or its driver said, with a hint for the mistake that is easily made in a container."""
+        """What the server or its driver said, with a hint for the mistake that is easily made in a container.
+        Also puts it in the log, where someone looks who missed it on the page."""
         said = str(error.args[-1] if isinstance(error, pymysql.MySQLError) and error.args else error)
         said = said.strip().partition("\n")[0].strip() or type(error).__name__
-        if self.host in ("localhost", "127.0.0.1", "::1"):
+        log.warning("%s at %s port %s can't be used: %s", self.kind.name, self.host, self.port, said)
+        if self.kind.key == "mariadb":
+            answered = error.args[:1] != (NO_ANSWER,)
+        else:  # a refused sign-in has no code, but does have PostgreSQL's word for it
+            answered = "FATAL: " in said or getattr(error.__cause__ or error, "sqlstate", None)
+        if not answered and self.host in ("localhost", "127.0.0.1", "::1"):
             here = _("In a container, localhost is that container itself. Use the database's own name or address.")
             return f"{said.rstrip('.')}. {here}"
         return said

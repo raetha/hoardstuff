@@ -33,6 +33,8 @@ def _save_login(request, service, whose, given, secret) -> None:
     elif given or secret:
         kept.save()
         messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
+    else:
+        messages.info(request, _("The boxes were empty, so nothing was changed."))
 
 
 def _boxes(user, holders: dict) -> dict[str, list[dict]]:
@@ -74,6 +76,8 @@ def keys(request):
         elif secret:
             Connection.objects.update_or_create(service=service.key, **whose, defaults={"secret": secret})
             messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
+        else:
+            messages.error(request, _("Fill in the %(name)s key first.") % {"name": service.name})
         values.key_changed(service.key, holder if level == PERSON else None)
         return redirect(f"{request.get_full_path()}#{service.key}")
     kind, kinds = sources.choices(request.GET.get("type", ""))

@@ -116,7 +116,8 @@ def test_new_person_picks_a_password_with_a_link_that_works_once(client, people)
 
 def test_blocked_person_cannot_sign_in(client, people):
     client.force_login(people["alex"])
-    client.post(reverse("person_action", args=[people["robin"].pk]), {"action": "disable"})
+    said = client.post(reverse("person_action", args=[people["robin"].pk]), {"action": "disable"}, follow=True).text
+    assert "sign in any more. Their collections are kept." in said
     client.logout()
     client.post(reverse("login"), {"username": "robin", "password": "a-long-secret"})
     assert client.get("/").status_code == 302
@@ -146,3 +147,12 @@ def test_changing_name_colours_and_password(client, people):
     people["robin"].refresh_from_db()
     assert people["robin"].check_password("another-long-one") and people["robin"].name == "Rob"
     assert client.get("/").status_code == 200  # still signed in
+
+
+def test_a_form_sent_after_being_signed_out_says_so_and_leads_back(client, people, book):
+    page, move = f"http://testserver{reverse('item', args=[book.pk])}", reverse("item_move", args=[book.pk])
+    answer = client.post(move, headers={"referer": page})
+    assert answer.url == f"{reverse('login')}?next={reverse('item', args=[book.pk])}"
+    assert "You were signed out, so nothing is changed" in client.get(answer.url).text
+    for elsewhere in ("https://evil.example/x", "http://testserver//evil.example", ""):
+        assert client.post(move, headers={"referer": elsewhere}).url == f"{reverse('login')}?next=/"

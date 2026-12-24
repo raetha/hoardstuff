@@ -65,7 +65,7 @@ MIDDLEWARE = [
     "hoardstuff.connections.middleware.AskerMiddleware",
     "hoardstuff.accounts.middleware.TwoStepMiddleware",
     "hoardstuff.accounts.middleware.AddressMiddleware",
-    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "hoardstuff.accounts.middleware.SignedInMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Last, so that it only sees what the pages themselves answer.
