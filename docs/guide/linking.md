@@ -5,10 +5,10 @@ Do you also keep track of your books, films, comics or records at another servic
 | Service | For | What it does |
 | --- | --- | --- |
 | [Hardcover](https://hardcover.app) | Books | Status, progress, reading dates and ratings, both ways |
-| [Trakt](https://trakt.tv) | Films | Marks the films you have as watched, with the date and your rating, and puts them in your collection there |
+| [Trakt](https://trakt.tv) | Films and series | Marks what you have as watched, with the date and your rating, and puts it in your collection there |
 | [Metron](https://metron.cloud) | Comics | The comics you have, the days you read them and your ratings, both ways |
 | [Discogs](https://www.discogs.com) | Music | The records you have and your ratings, both ways, by folder if you like |
-| [Simkl](https://simkl.com) | Films | Marks the films you have as watched, with the date and your rating. Nothing is changed there |
+| [Simkl](https://simkl.com) | Films and series | Marks what you have as watched, with the date and your rating. Nothing is changed there |
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
@@ -30,7 +30,19 @@ If linking or syncing doesn't work, the Sync page says why, and [the container's
 
 A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
 
-Trakt and Simkl know everything you ever watched, also what you don't have. A film you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it. Series are left alone for now.
+Trakt and Simkl know everything you ever watched, also what you don't have. A film or series you only watched is never added here. Simkl has nothing to choose, so it starts as soon as you link it.
+
+## Series
+
+HoardStuff looks at the seasons in each of your sets, so [say which ones it has](adding.md#seasons-of-a-series). A set without seasons is left alone.
+
+- A set is **Watched** once you saw every episode of all its seasons, and **Watching** once you saw some. Specials don't count.
+- The date is the day you saw the last of it. Seeing an episode again later doesn't add another.
+- A set you marked as watched yourself stays that way, also when the service only knows of a few episodes.
+- Your rating of a season goes on a set with just that season. Your rating of the series goes on a set with all of them. Simkl only rates whole series.
+- Trakt gets the seasons you have, whichever sets they are in. Seasons that are only in your collection there are added here as one set, if you chose to add what is owned.
+- A set is matched by its TMDB number, or else by its title. Only sets with a TMDB number can go to Trakt.
+- Simkl keeps anime on a list of its own, which isn't read yet.
 
 ## Metron
 

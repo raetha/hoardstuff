@@ -37,14 +37,22 @@ def heat(films, people):
 @pytest.fixture
 def on_trakt(monkeypatch):
     monkeypatch.setattr(trakt, "PAUSE", 0)
-    kept = {"collection": [], "watched": [], "ratings": [], "sent": [], "paged": True, "limit": 250}
+    kept = {"collection": [], "watched": [], "ratings": [], "sent": [], "paged": True, "limit": 250, "asked": []}
 
     def ask(name, url, *, json=None, headers, params=None, statuses):
         what = url.removeprefix("https://api.trakt.tv/")
+        kept["asked"].append(what)
+        if what.endswith("progress/watched"):
+            return kept["progress"]
+        if json is None and not what.endswith("movies"):
+            return kept.get(what, []) if params["page"] == 1 else []
         if json is None:
             rows, size = kept[what.split("/")[1]], min(params["limit"], kept["limit"])
             return rows[(params["page"] - 1) * size :][:size] if kept["paged"] else list(rows)
         assert what == "sync/collection"
+        if "shows" in json:
+            kept["sent"] += json["shows"]
+            return {"added": {"episodes": 10}, "not_found": {"shows": []}}
         kept["sent"] += json["movies"]
         kept["collection"].append({"movie": HEAT})
         return {"added": {"movies": 1}, "not_found": {"movies": []}}
@@ -129,8 +137,11 @@ def test_simkl_asks_only_for_what_changed(monkeypatch, heat, people):
     asked, times = [], {"all": "1", "movies": {"rated_at": "1"}}
 
     def ask(name, url, *, headers, params):
-        asked.append((url.removeprefix("https://api.simkl.com/"), params.get("date_from")))
-        return dict(times) if url.endswith("activities") else {"movies": [row]}
+        if "shows" not in url:
+            asked.append((url.removeprefix("https://api.simkl.com/"), params.get("date_from")))
+        if url.endswith("activities"):
+            return dict(times)
+        return None if "shows" in url else {"movies": [row]}
 
     monkeypatch.setattr(simkl, "ask", ask)
     link = linked("simkl", people["robin"])
@@ -266,7 +277,7 @@ def trakt_answers(method, url, sent, headers, said_yes):
         case "GET", "https://api.trakt.tv/users/settings":
             return Reply(200, {"user": {"username": "robin-t"}})
         case "GET", _ if known and url.startswith("https://api.trakt.tv/sync/"):
-            return Reply(200, [{"plays": 1, "movie": HEAT}] if "watched" in url else [])
+            return Reply(200, [{"plays": 1, "movie": HEAT}] if "watched/movies" in url else [])
     return Reply(405)
 
 
@@ -285,6 +296,8 @@ def simkl_answers(method, url, sent, headers, said_yes):
             return Reply(200, {"all": "2026-05-14T07:12:20Z", "movies": {"all": "2026-05-14T06:50:38Z"}})
         case "GET", "https://api.simkl.com/sync/all-items/movies/all":
             return Reply(200, {"movies": [simkl_row("completed", "2025-02-03T10:00:00Z", 8)]})
+        case "GET", "https://api.simkl.com/sync/all-items/shows/all":
+            return Reply(200, {})
     return Reply(405)
 
 

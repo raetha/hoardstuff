@@ -27,7 +27,7 @@ Known work for later, most useful first within each group.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - TMDB's and BoardGameGeek's logos where their terms ask for them. The footer credits them in text for now.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
-- Series and seasons from Trakt and Simkl, once syncing films has been tried with real accounts (`docs/integrations.md`).
+- Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site

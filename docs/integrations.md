@@ -147,7 +147,10 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
 - **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
-- **Not yet:** series and seasons. Films only. HoardStuff knows which seasons a set has, so a set could be marked as watched when all its seasons are. Trakt says which episodes someone saw with `extended=progress`; Simkl with `extended=full` and `include_all_episodes`, under `tv_shows` in its activities. How many episodes a season has must come from there too, and how Trakt says that hasn't been checked with a real account.
+- **Series** are one thing there, and here as many as there are sets of seasons. A set is watched when all its seasons are. The lists don't say how many episodes a season has, so for series that someone has here HoardStuff asks for them one at a time: Trakt's `shows/{id}/progress/watched`, and Simkl's `tv/episodes/{id}`. It asks again only when more was watched.
+- **Not tried with a real account:** series. Trakt's pages about these addresses couldn't be read while this was made, so the plugin follows how these worked before and what libraries for them say. Sending a season with `collected_at` and `media_type` is the least certain part. When series can't be read, films still sync and the Sync page shows the problem.
+- **Changes at Simkl:** [its guide](https://api.simkl.org/guides/sync) doesn't say whether a changed series comes with all its episodes or only the new ones. When there are fewer than its own count, the whole list is fetched again.
+- **Not yet:** anime from Simkl. It is a list of its own, where a season can be several titles. `extended=full_seasons_tmdb` gives TMDB's numbers for each episode.
 - Each person's own "watched" status and dates are kept beside a film already, as reading status is for books.
 
 ## Metron

@@ -37,6 +37,12 @@ def ids_of(item: Item) -> dict[str, str]:
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
 
 
+def show_of(item: Item) -> str:
+    """The number TMDB knows its series by. Films there have numbers of their own, which can be the same."""
+    kind, _, number = item.source_id.partition("/")
+    return number.partition("@")[0] if item.source == "tmdb" and kind == "tv" else ""
+
+
 LET_GO = ~Q(gone="") & Q(binned_at=None)
 REMOVED = ~Q(gone="") | Q(binned_at__isnull=False)
 
@@ -84,6 +90,8 @@ class Known:
             [item for item in self._by_title[simple(record.title)] if self._alike(item, record)],
         ]
         found = [item for way in ways for item in sorted(way, key=lambda item: not self.theirs(item))]
+        if record.show:  # a series has one number, however many sets of it there are
+            found = [item for item in found if seasons.read(item.data) == seasons.read(record.data) != []]
         # A tracker that only says what someone read may well mean a book they borrowed.
         has = record.owned or record.owned is None and record.status is None
         if has and not anyones:
@@ -107,7 +115,8 @@ class Known:
         """The same title isn't enough: it may be another edition, or another film of that name."""
         if item.identifier and record.identifier:
             return False
-        if item.source == "tmdb" and record.ids.get("tmdb") and ids_of(item) != {"tmdb": record.ids["tmdb"]}:
+        number = show_of(item) if record.show else ids_of(item).get("tmdb")
+        if item.source == "tmdb" and record.ids.get("tmdb") and number != record.ids["tmdb"]:
             return False
         if seasons.read(item.data) != seasons.read(record.data):
             return False

@@ -56,6 +56,8 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
         sure = [one for one in named if one.series == item.series or _same_work(item, one)]
         return next(iter(sure or (named if len(named) == 1 else [])), None), True
     same = [one for one in candidates if _same_work(item, one)]
+    if seasons.read(item.data):
+        same.sort(key=lambda one: one.year != item.year)  # there can be two series of that name
     if kind == "cards":
         # A card is one of many printings, so what was said about its set has to leave only one.
         told = [one for one in same if one.series_number]
