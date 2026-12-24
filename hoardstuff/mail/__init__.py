@@ -1,4 +1,4 @@
-"""Sending email through the mail server that Settings names.
+"""Sending email through the mail server or the Google account that Settings names.
 
 What an email says is a template in templates/mail: its first line is the subject. Links in one use the address
 in Settings, never the one a request came to. Whoever sends a request can make that up, and would get the link."""
@@ -23,6 +23,9 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import https, languages, siteconfig
 
+from . import google
+from .errors import Unsent
+
 log = logging.getLogger(__name__)
 
 TIMEOUT = 15  # seconds the mail server gets for each answer
@@ -31,14 +34,11 @@ PROBLEM = "mail-problem"
 _pool = ThreadPoolExecutor(2, thread_name_prefix="mail")
 
 
-class Unsent(Exception):
-    """The email wasn't sent. The message says why, for whoever runs the server."""
-
-
 def missing(current: dict[str, str] | None = None) -> list[str]:
     """The settings that have to be filled in before anything can be sent."""
     current = current or siteconfig.values()
-    found = [key for key in ("mail_host", "mail_from") if not current[key]]
+    needed = google.NEEDED if google.chosen(current) else ("mail_host", "mail_from")
+    found = [key for key in needed if not current[key]]
     try:
         there = https.web_address(current["url"])
     except ValueError:
@@ -52,6 +52,10 @@ def ready() -> bool:
 
 def link(name: str, *args) -> str:
     return https.web_address(siteconfig.get("url")) + reverse(name, args=args)
+
+
+def _sender(current: dict[str, str]) -> str:
+    return current["mail_from"] or (current["mail_google_address"] if google.chosen(current) else "")
 
 
 def _server(current: dict[str, str]) -> EmailBackend:
@@ -119,7 +123,7 @@ def send(to: str, template: str, language: str = "", **about) -> None:
     message = EmailMessage(
         " ".join(subject.split()),
         body.strip() + "\n",
-        formataddr((" ".join(current["site_name"].split()), current["mail_from"])),
+        formataddr((" ".join(current["site_name"].split()), _sender(current))),
         [to],
         headers={
             "Message-ID": make_msgid(domain=urlsplit(site).hostname),
@@ -140,7 +144,10 @@ def send(to: str, template: str, language: str = "", **about) -> None:
 
 
 def deliver(message: EmailMessage, current: dict[str, str]) -> None:
-    _server(current).send_messages([message])
+    if google.chosen(current):
+        google.deliver(message, current)
+    else:
+        _server(current).send_messages([message])
 
 
 def later(work: Callable, *args, **more) -> None:
