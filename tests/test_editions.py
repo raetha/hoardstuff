@@ -76,7 +76,7 @@ def test_a_public_page_compares_only_what_is_on_it(client, people, shelf, book):
 def test_a_view_that_a_collection_lacks_is_not_carried_into_it(client, people, shelf, book, ebook, films):
     client.force_login(people["robin"])
     _editions(client, shelf)
-    assert client.get(reverse("collection", args=[films.pk])).context["view"] == "shelf"
+    assert client.get(reverse("collection", args=[films.pk])).context["view"] == "covers"
     assert client.get(reverse("collection", args=[shelf.pk])).context["view"] == "editions"
 
 

@@ -76,6 +76,13 @@ def fill(items) -> list[Column]:
     return used
 
 
+def glance(item) -> list[Cell]:
+    """What says the most about one thing, for the top of its page. A game's platform has a mark of its own there."""
+    fill([item])
+    marked = "platform" if item.look.machine else ""
+    return [cell for cell in item.cells if cell.text and cell.column.key != marked]
+
+
 def headings(request, maker: str, sort: str) -> list[dict]:
     """The columns that everything has. Each sorts by itself, with an empty *sort* when the order is fixed."""
     kept = [(key, value) for key, value in request.GET.items() if key not in ("sort", "view", "page")]

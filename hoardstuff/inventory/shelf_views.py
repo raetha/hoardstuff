@@ -3,7 +3,7 @@
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_not_required
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Q, When
 from django.shortcuts import render
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -13,7 +13,7 @@ from hoardstuff.asked import kept, page_of
 from hoardstuff.lending import loans
 from hoardstuff.tracking.accounts import signs
 
-from . import boxes, columns, copies, facets, looks, private
+from . import boxes, columns, copies, facets, looks, private, sections
 from . import series as whole_series
 from .access import open_collection, open_public, shelve, shelves_of
 from .models import Collection, Item
@@ -24,18 +24,31 @@ from .wording import said
 VIEWS = {
     "shelf": gettext_lazy("Shelf"),
     "covers": gettext_lazy("Covers"),
+    "album": gettext_lazy("Album"),
     "list": gettext_lazy("List"),
     "series": gettext_lazy("Series"),
     "editions": gettext_lazy("Editions"),
 }
 
+# What they are called for things that have no cover, or are kept in something else than an album.
+CALLED = {
+    "card": {"covers": gettext_lazy("Pictures"), "album": gettext_lazy("Binder")},
+    "coin": {"covers": gettext_lazy("Pictures"), "album": gettext_lazy("Tray")},
+    "stamp": {"covers": gettext_lazy("Pictures")},
+    "object": {"covers": gettext_lazy("Pictures")},
+}
 
 SORTS = {
     "title": (gettext_lazy("Title"), ["sort_title", "pk"]),
     "maker": ("", ["maker", "year", "sort_title"]),
     "year": (gettext_lazy("Year"), ["year", "sort_title"]),
     "new": (gettext_lazy("Newest here"), ["-added_at", "-pk"]),
+    # What isn't in a series comes after all that are.
+    "series": ("", [Case(When(series_key="", then=1), default=0), *whole_series.IN_ORDER]),
 }
+USUAL_SORT = {"card": "series", "coin": "year", "stamp": "year"}  # as they are kept
+REMEMBERED = 60  # collections to know the last view of
+NARROWS = ("part", "view", "sort", "q", "only", "whose", "where", "series", "page")
 
 
 IN_EDITIONS = ["work_key", "year", "pk"]
@@ -53,16 +66,22 @@ def public(request, token):
 
 
 def _collection_page(request, shelf):
-    view = request.GET.get("view") or (not shelf.public and request.session.get("view")) or shelf.usual_view
+    flat, asked_for = shelf.type.shape in looks.FLAT, request.GET.get("view")
+    view = asked_for or _last_view(request, shelf) or shelf.usual_view
     twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
-    views = VIEWS | {"series": _("Sets") if shelf.type.series_label == "Set" else VIEWS["series"]}
-    if view not in VIEWS or missing.get(view) and "view" not in request.GET:  # remembered from another collection
+    views = VIEWS | CALLED.get(shelf.type.shape, {})
+    if shelf.type.series_label == "Set":
+        views["series"] = _("Sets")
+    # Only what has a spine stands on a shelf, unless its owner wants the others there too.
+    missing |= {"shelf": flat and shelf.usual_view != "shelf", "album": not flat and shelf.usual_view != "album"}
+    if view not in VIEWS or missing.get(view) and not asked_for:  # such as when its last series is gone
         view = shelf.usual_view
-    if not shelf.public and "view" in request.GET and request.session.get("view") != view:
-        request.session["view"] = view
-    sort = request.GET.get("sort", "title")
-    sort = sort if sort in SORTS else "title"
+    if asked_for:
+        _remember_view(request, shelf, view)
+    usual_sort = USUAL_SORT.get(shelf.type.shape, "title")
+    sort = request.GET.get("sort", usual_sort)
+    sort = sort if sort in SORTS else usual_sort
     query = request.GET.get("q", "").strip()
     only = request.GET.get("only", "")
     whose = request.GET.get("whose", "")
@@ -78,7 +97,13 @@ def _collection_page(request, shelf):
         items = items.filter(place__in=places.within(place))
     else:
         where = ""
-    if (field := shelf.type.filter_field) and only in field["options"]:
+    parts = sections.Sections(shelf)
+    part = parts.get(request.GET.get("part", ""))
+    if part:
+        items = items.filter(parts.within(part))
+    if (field := shelf.type.filter_field) and parts and parts.way == f"data.{field['key']}":
+        field = None  # the sections are the same choice
+    if field and only in field["options"]:
         items = items.filter(**{f"data__{field['key']}": only})
     else:
         only = ""
@@ -91,6 +116,7 @@ def _collection_page(request, shelf):
     else:
         whose = ""
     series = request.GET.get("series", "").strip().lower()
+    sets_in = _sets_in(items) if shelf.type.series_label == "Set" else []
     if series:
         items = items.filter(series_key=series)
     if view == "series":
@@ -127,16 +153,21 @@ def _collection_page(request, shelf):
         sets = _in_sets(request.user, shelf, page, gaps=not (shelf.public or query or only or whose or where))
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
+    if part:
+        asked |= parts.asked(part)
     if only:
         asked[f"data.{field['key']}"] = facets.plain(only)
-    sorts = [(key, label or said(shelf.type.maker_label) or _("Made by")) for key, (label, _by) in SORTS.items()]
+    own = {"maker": said(shelf.type.maker_label) or _("Made by"), "series": said(shelf.type.series_label)}
+    sorts = [(key, label or own[key]) for key, (label, _by) in SORTS.items() if not missing.get(key) or key == sort]
     return render(
         request,
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
             "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
-            "series": series, "sets": sets,
+            "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
+            "sections": parts, "part": part,
+            "landing": parts.with_things() if parts and not any(name in request.GET for name in NARROWS) else [],
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),
             "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
@@ -145,6 +176,23 @@ def _collection_page(request, shelf):
             "people": people if len(people) > 1 else [], **table,
         },
     )  # fmt: skip
+
+
+def _last_view(request, shelf) -> str:
+    """The view someone last picked for this collection. What suits books says nothing about coins."""
+    return "" if shelf.public else request.session.get("views", {}).get(str(shelf.pk), "")
+
+
+def _remember_view(request, shelf, view: str) -> None:
+    if not shelf.public and _last_view(request, shelf) != view:
+        known = request.session.get("views", {})
+        known.pop(str(shelf.pk), None)
+        request.session["views"] = dict([*known.items(), (str(shelf.pk), view)][-REMEMBERED:])
+
+
+def _sets_in(items) -> list[tuple[str, str]]:
+    """The sets that these things are from, as (key, name)."""
+    return list(dict(items.exclude(series_key="").order_by("series_key").values_list("series_key", "series")).items())
 
 
 def _in_sets(user, shelf, page, *, gaps: bool) -> list[dict]:

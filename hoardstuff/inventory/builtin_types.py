@@ -3,6 +3,7 @@
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
 Words in _() are kept in English and translated when shown: see wording.py.
+`view` is how a collection opens, and `sections` what it is divided by: see sections.py.
 The List view shows those with `column`: see columns.py. One with `spans` holds the seasons of a series: see
 seasons.py."""
 
@@ -41,6 +42,8 @@ BUILTIN_TYPES = [
         "noun": _("book"),
         "maker_label": _("Author"),
         "shape": "book",
+        "view": "shelf",
+        "sections": "",
         "lookup": "books",
         "signable": True,
         "fields": [
@@ -69,6 +72,8 @@ BUILTIN_TYPES = [
         "noun": _("disc"),
         "maker_label": _("Director"),
         "shape": "case",
+        "view": "covers",
+        "sections": "",
         "lookup": "screen",
         "signable": True,
         "fields": [
@@ -98,6 +103,8 @@ BUILTIN_TYPES = [
         "noun": _("album"),
         "maker_label": _("Artist"),
         "shape": "sleeve",
+        "view": "covers",
+        "sections": "",
         "lookup": "music",
         "signable": True,
         "fields": [
@@ -123,6 +130,8 @@ BUILTIN_TYPES = [
         "noun": _("game"),
         "maker_label": _("Designer"),
         "shape": "box",
+        "view": "shelf",
+        "sections": "",
         "lookup": "boardgames",
         "signable": True,
         "fields": [
@@ -144,6 +153,8 @@ BUILTIN_TYPES = [
         "noun": _("game"),
         "maker_label": _("Developer"),
         "shape": "case",
+        "view": "covers",
+        "sections": "",
         "lookup": "videogames",
         "signable": True,
         "fields": [
@@ -153,6 +164,14 @@ BUILTIN_TYPES = [
                 _("Format"),
                 [_("Disc"), _("Cartridge"), _("Floppy disk"), _("Cassette"), _("Digital")],
                 column=True,
+            ),
+            choice(
+                "shop",
+                _("Shop or launcher"),
+                ["Steam", "GOG", "Epic Games", "itch.io", "PlayStation Store", "Nintendo eShop", "Xbox", _("Other")],
+                only=["Digital"],
+                hint=_("Where a digital copy is."),
+                column=_("Shop"),
             ),
             choice(
                 "complete",
@@ -176,6 +195,8 @@ BUILTIN_TYPES = [
         "noun": _("comic"),
         "maker_label": _("Writer"),
         "shape": "book",
+        "view": "covers",
+        "sections": "",
         "lookup": "comics",
         "signable": True,
         "fields": [
@@ -209,6 +230,8 @@ BUILTIN_TYPES = [
         "noun": _("set"),
         "maker_label": _("Theme"),
         "shape": "box",
+        "view": "covers",
+        "sections": "",
         "lookup": "lego",
         "signable": True,
         "fields": [
@@ -234,6 +257,8 @@ BUILTIN_TYPES = [
         "noun": _("card"),
         "maker_label": _("Game"),
         "shape": "card",
+        "view": "album",
+        "sections": "maker",
         "lookup": "cards",
         "signable": True,
         "fields": [
@@ -261,6 +286,8 @@ BUILTIN_TYPES = [
         "noun": _("sports card"),
         "maker_label": _("Brand"),
         "shape": "card",
+        "view": "album",
+        "sections": "data.sport",
         "lookup": "sportscards",
         "signable": True,
         "fields": [
@@ -294,7 +321,9 @@ BUILTIN_TYPES = [
         "name": _("Coins & banknotes"),
         "noun": _("coin"),
         "maker_label": _("Country"),
-        "shape": "card",
+        "shape": "coin",
+        "view": "album",
+        "sections": "maker",
         "lookup": "coins",
         "signable": False,
         "fields": [
@@ -331,7 +360,9 @@ BUILTIN_TYPES = [
         "name": _("Stamps"),
         "noun": _("stamp"),
         "maker_label": _("Country"),
-        "shape": "card",
+        "shape": "stamp",
+        "view": "album",
+        "sections": "maker",
         "lookup": "stamps",
         "signable": False,
         "fields": [

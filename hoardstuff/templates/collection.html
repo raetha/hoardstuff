@@ -25,6 +25,10 @@
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="{% blocktranslate with name=shelf.name %}Search {{ name }}{% endblocktranslate %}">
     {% if field %}<label class="hide" for="only">{{ field.label|said }}</label>
     <select id="only" name="only"><option value="">{% blocktranslate trimmed with label=field.label|said %}{{ label }}: any{% endblocktranslate %}</option>{% for o in field.options %}<option{% if o == only %} selected{% endif %}>{{ o|said }}</option>{% endfor %}</select>{% endif %}
+    {% if sections %}<label class="hide" for="part">{{ sections.label }}</label>
+    <select id="part" name="part"><option value="_all">{% blocktranslate trimmed with label=sections.label %}{{ label }}: any{% endblocktranslate %}</option>{% for one in sections %}<option value="{{ one.key }}"{% if one.key == part.key %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select>{% endif %}
+    {% if sets_in %}<label class="hide" for="series">{{ shelf.type.series_label|said }}</label>
+    <select id="series" name="series"><option value="">{% blocktranslate trimmed with label=shelf.type.series_label|said %}{{ label }}: any{% endblocktranslate %}</option>{% for key, name in sets_in %}<option value="{{ key }}"{% if key == series %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}
     {% if people %}<label class="hide" for="whose">{% translate "Whose" %}</label>
     <select id="whose" name="whose"><option value="">{% translate "Whose: any" %}</option>{% if shelf.joint %}<option value="everyone"{% if whose == "everyone" %} selected{% endif %}>{% translate "Everyone's" %}</option>{% endif %}{% for person in people %}<option value="{{ person.pk }}"{% if whose == person.pk|stringformat:"s" %} selected{% endif %}>{{ person }}</option>{% endfor %}</select>{% endif %}
     {% if used %}<label class="hide" for="where">{% translate "Where" %}</label>
@@ -37,8 +41,12 @@
   <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
+{% if part and not landing %}<div class="wrap" style="padding-block:20px 0"><p>{% blocktranslate trimmed with name=part.name things=shelf.type|counted:part.total label=sections.label|lower %}{{ name }}: {{ things }}. <a href="?">Choose another {{ label }}</a>{% endblocktranslate %}</p></div>{% endif %}
 {% if series and page.object_list %}<div class="wrap" style="padding-block:20px 0"><p>{% blocktranslate trimmed with series=page.object_list.0.series %}Only {{ series }}. <a href="?">Show everything</a>{% endblocktranslate %}</p></div>{% endif %}
-{% if not page.object_list %}
+{% if landing %}
+<div class="wrap"><ul class="sections">{% for one in landing %}<li><a href="{{ one.href }}"><span class="few" aria-hidden="true">{% for item in one.items %}<span class="front {{ item.look.shape }}" style="{{ item.look.front }}">{% include "_cover.html" with small=1 %}</span>{% endfor %}</span><strong>{{ one.name }}</strong><small>{{ shelf.type|counted:one.total }}</small></a></li>{% endfor %}</ul>
+<p><a class="btn" href="?part=_all">{% translate "Show everything together" %}</a></p></div>
+{% elif not page.object_list %}
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
@@ -56,8 +64,13 @@
   <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>
   {% include "_pages.html" %}
 </div>
+{% elif view == "album" %}
+<div class="floor" style="{{ wall_style }}">
+  <div class="album {{ shelf.type.shape }}">{% for item in page %}<div>{% include "_front.html" %}{% if item.copies > 1 and not shelf.public %}<b class="times">×{{ item.copies }}</b>{% endif %}{% if shelf.type.shape != "card" %}<small>{{ item.called }}{% if item.year %} <span>{{ item.year }}</span>{% endif %}</small>{% endif %}</div>{% endfor %}</div>
+  {% include "_pages.html" %}
+</div>
 {% elif view == "covers" %}
-<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.inside %}<small>{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</small>{% elif item.box_id and not item.door %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></div>
+<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.look.machine %}<small class="on-machine">{% include "_machine.html" with machine=item.look.machine %}</small>{% endif %}{% if item.inside %}<small>{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</small>{% elif item.box_id and not item.door %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></div>
 {% include "_pages.html" %}
 {% else %}
 {% include "_table.html" %}

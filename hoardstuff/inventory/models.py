@@ -35,7 +35,18 @@ class CollectionType(models.Model):
         CASE = "case", _("Upright, like a film case")
         SLEEVE = "sleeve", _("Square and thin, like a record")
         BOX = "box", _("Boxed, like a board game")
-        CARD = "card", _("Small and flat, like a trading card")
+        CARD = "card", _("Flat, like a trading card")
+        COIN = "coin", _("Small and round, like a coin")
+        STAMP = "stamp", _("Tiny and flat, like a stamp")
+        OBJECT = "object", _("Any other shape, known by its picture")
+
+    class View(models.TextChoices):
+        """The ways to look at a collection that it can open in."""
+
+        SHELF = "shelf", _("Shelf")
+        COVERS = "covers", _("Covers")
+        ALBUM = "album", _("Album")
+        LIST = "list", _("List")
 
     class Lookup(models.TextChoices):
         BOOKS = "books", _("Books")
@@ -64,6 +75,8 @@ class CollectionType(models.Model):
     signable = models.BooleanField("people collect signed ones", default=False)
     # [{key, label, kind: text|long|number|choice|date|list, options?, unit?, private?, filter?, column?}]
     fields = models.JSONField(default=list)
+    view = models.CharField(max_length=6, choices=View, blank=True)  # empty for what suits its shape
+    sections = models.CharField(max_length=100, blank=True)  # what it is divided by, if anything: see sections.py
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
     offered = models.BooleanField(default=True)  # for new collections: see collecting.py
@@ -83,6 +96,11 @@ class CollectionType(models.Model):
     def series_label(self) -> str:
         """What a series of these is called, in English: `wording.said` translates it. Cards come in sets."""
         return wording.SET if self.builtin and self.slug in ("card-games", "sports-cards") else wording.SERIES
+
+    @property
+    def usual_view(self) -> str:
+        """How a collection of these opens. What has no spine is known by its front."""
+        return self.view or (self.View.ALBUM if self.shape in looks.FLAT else self.View.SHELF)
 
     @property
     def by_hand(self) -> bool:
@@ -147,6 +165,9 @@ class Collection(models.Model):
     type = models.ForeignKey(CollectionType, models.PROTECT, related_name="collections")
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="collections")
     wall = models.CharField(max_length=12, choices=looks.WALL_CHOICES, default="plum")
+    # What its owner chose in place of what the type says. "-" is for no sections.
+    view = models.CharField(max_length=6, choices=CollectionType.View, blank=True)
+    sections = models.CharField(max_length=100, blank=True)
     # Whose a thing is when it has no owner of its own: everyone's here, or else the collection's owner's.
     joint = models.BooleanField("belongs to everyone who shares it", default=False)
     # Whoever has this may look without an account. Empty when there is no public link.
@@ -194,8 +215,8 @@ class Collection(models.Model):
 
     @property
     def usual_view(self) -> str:
-        """How it opens until someone picks a view. A card is known by its front, and has no spine."""
-        return "covers" if self.type.shape == CollectionType.Shape.CARD else "shelf"
+        """How it opens until someone picks a view."""
+        return self.view or self.type.usual_view
 
     @property
     def shared_with(self) -> list:
@@ -630,6 +651,10 @@ class Picture(models.Model):
     @property
     def small(self) -> str:
         return self.name.replace(".jpg", "-s.jpg")
+
+    @property
+    def medium(self) -> str:
+        return self.name.replace(".jpg", "-m.jpg")
 
 
 class ItemChange(models.Model):
