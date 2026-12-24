@@ -4,6 +4,7 @@ HoardStuff shows a code and a link. The person enters the code at the service, s
 It suits servers at home: the service never has to reach this one, there is no address to register for each
 server, and nobody copies a key or gives us a password."""
 
+import logging
 import time
 from dataclasses import dataclass, field
 
@@ -11,6 +12,7 @@ from django.utils.translation import gettext as _
 
 from .web import ServiceError, SignInNeeded, send
 
+log = logging.getLogger(__name__)
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 
 
@@ -23,6 +25,10 @@ class DeviceSignIn:
     token: str
     scope: str = ""
     refresh: str = ""  # where tokens are renewed, when that is another address
+    # For a service from before the standard: whether it wants JSON, what it calls the device code, and its headers.
+    json: bool = False
+    code_name: str = "device_code"
+    headers: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -48,9 +54,22 @@ class Pending:
     expires_at: float = 0
 
 
+def _post(name: str, signin: DeviceSignIn, url: str, form: dict):
+    return send(name, url, headers=signin.headers, **{"json" if signin.json else "form": form})
+
+
+def _reason(answer) -> str:
+    """What a service says went wrong, for the log. Never the rest of an answer, which can hold tokens."""
+    if not isinstance(answer, dict):
+        return "no reason given"
+    return " ".join(str(answer[key]) for key in ("error", "error_description") if answer.get(key))[:200] or (
+        "no reason given"
+    )
+
+
 def begin(name: str, signin: DeviceSignIn) -> Pending:
     form = {"client_id": signin.client_id, **({"scope": signin.scope} if signin.scope else {})}
-    status, answer = send(name, signin.start, form=form)
+    status, answer = _post(name, signin, signin.start, form)
     try:
         # Trakt has it from before the standard, and calls it a url.
         link = answer.get("verification_uri") or answer["verification_url"] if status == 200 else ""
@@ -64,19 +83,27 @@ def begin(name: str, signin: DeviceSignIn) -> Pending:
             )
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
+    log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
     raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
 
 
 def finish(name: str, signin: DeviceSignIn, pending: Pending) -> Tokens | None:
     """The tokens once the person has said yes, or None while they haven't. Raises SignInNeeded when they said
     no or took too long. Asking too fast makes pending.interval longer."""
-    form = {"grant_type": GRANT, "device_code": pending.device_code, "client_id": signin.client_id}
-    status, answer = send(name, signin.token, form=form)
+    form = {"grant_type": GRANT, signin.code_name: pending.device_code, "client_id": signin.client_id}
+    status, answer = _post(name, signin, signin.token, form)
     if status == 200:
         return _tokens(name, answer)
+    log.info("%s: the code isn't good for signing in yet (%s, %s)", name, status, _reason(answer))
     # Trakt says it with the status alone.
-    bare = {400: "authorization_pending", 410: "expired_token", 418: "access_denied", 429: "slow_down"}.get(status)
-    match answer.get("error") or bare if isinstance(answer, dict) else bare:
+    bare = {
+        400: "authorization_pending", 404: "expired_token", 409: "expired_token", 410: "expired_token",
+        418: "access_denied", 429: "slow_down",
+    }.get(status)  # fmt: skip
+    said = answer.get("error") or bare if isinstance(answer, dict) else bare
+    if said == "authorization_pending" and pending.expires_at and time.time() > pending.expires_at:
+        said = "expired_token"
+    match said:
         case "authorization_pending":
             return None
         case "slow_down":
@@ -94,11 +121,12 @@ def renew(name: str, signin: DeviceSignIn, tokens: Tokens) -> Tokens:
     if not tokens.refresh:
         raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     form = {"grant_type": "refresh_token", "refresh_token": tokens.refresh, "client_id": signin.client_id}
-    status, answer = send(name, signin.refresh or signin.token, form=form)
+    status, answer = _post(name, signin, signin.refresh or signin.token, form)
     if status == 200:
         return _tokens(name, answer, tokens.refresh)
     if status in (400, 401) and isinstance(answer, dict) and answer.get("error") == "invalid_grant":
         raise SignInNeeded(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
+    log.warning("%s didn't renew a sign-in (%s, %s)", name, status, _reason(answer))
     raise ServiceError(_("%(name)s answered with an error (%(status)s).") % {"name": name, "status": status})
 
 

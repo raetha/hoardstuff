@@ -340,7 +340,7 @@ def answers(monkeypatch):
     def give(*waiting):
         waiting, sent = list(waiting), []
 
-        def send(name, url, *, form):
+        def send(name, url, *, form, headers):
             sent.append((url, form))
             return waiting.pop(0)
 

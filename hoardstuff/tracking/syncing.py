@@ -148,6 +148,7 @@ class Turn:
     def run(self) -> None:
         self.account = account_of(self.link, self.plugin)
         records = list(self.plugin.pull(self.account))
+        self._learn_name()
         known, new, met = Known(*self.shelves, whose=self.user), [], set()
         # What someone has in a collection that syncs with nothing isn't added a second time.
         others = Known(*self.others, whose=self.user)
@@ -174,6 +175,20 @@ class Turn:
             for item in known.items:
                 if item.pk not in met and self._sends(item):
                     self._send_new(item)
+        log.info(
+            "%s synced for %r: %d on the list there, %d of them here, %d added",
+            self.plugin.name, self.user.get_username(), len(records), len(met), len(new),
+        )  # fmt: skip
+
+    def _learn_name(self) -> None:
+        """Whose account it is, when the service didn't say while it was linked."""
+        if self.link.name:
+            return
+        try:
+            self.link.name = str(self.plugin.check(self.account) or "")[:120]
+        except Exception as exc:
+            log.warning("%s doesn't say whose account it is (%s)", self.plugin.name, type(exc).__name__)
+        Link.objects.filter(pk=self.link.pk).update(name=self.link.name)
 
     def _wanted(self, record: Record) -> bool:
         if record.source_id in self.link.added:
@@ -308,6 +323,10 @@ def sync(link: Link) -> None:
     except Exception:
         log.exception("%s could not be synced", link.connection.service)
         problem = _("Something went wrong. The server's log says what.")
+    if problem:
+        log.warning(
+            "%s could not be synced for %r: %s", link.connection.service, link.connection.user.username, problem
+        )
     # Someone can unlink the account during a run, link it again with other tokens, or add a collection and so ask
     # for another run. That then stands.
     held = link.connection

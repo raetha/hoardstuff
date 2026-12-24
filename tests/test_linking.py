@@ -9,7 +9,7 @@ from django.utils import timezone
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
-from hoardstuff.plugins import Busy, DeviceSignIn, Plugin, Read, Record, SignInNeeded, Status
+from hoardstuff.plugins import Busy, DeviceSignIn, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, Tokens
 from hoardstuff.tracking import accounts, syncing
@@ -375,3 +375,43 @@ def test_signing_in_again_keeps_everything(robin, shelfie, link, shelf, book, mo
     shelfie.fails = None
     syncing.sync(link)
     assert not link.problem and [item.title for item in shelf.items.all()] == ["The Hobbit"]
+
+
+def test_a_code_that_worked_is_never_lost(robin, shelfie, shelf, monkeypatch, caplog):
+    """It works only once, so the account stays linked when the service then can't say whose it is."""
+    shelfie.signin = DeviceSignIn("id", "https://a.example", "https://b.example")
+    monkeypatch.setattr(accounts, "begin", lambda *args: Pending("WXYZ-1", "https://shelfie.example/go", "device"))
+    monkeypatch.setattr(accounts, "finish", lambda *args: Tokens("access", "refresh", 9e12))
+    working = shelfie.check
+    for fault in (ServiceError("Shelfie answered with an error (405)."), KeyError("user")):
+        monkeypatch.setattr(shelfie, "check", lambda account, fault=fault: (_ for _ in ()).throw(fault))
+        robin.post("/linked/shelfie/", {"for": shelf.pk})
+        assert "Shelfie is linked." in robin.post("/linked/finish/", follow=True).text
+        link = Link.objects.get()
+        assert link.connection.secret == "access" and link.name == "" and not link.problem
+        assert "Shelfie doesn't say whose account was linked" in caplog.text
+        assert "Unlink Shelfie" in robin.get("/linked/").text
+    robin.post(f"/collections/{shelf.pk}/sync/shelfie/", {"shelfie-add": "none"})
+    monkeypatch.setattr(shelfie, "check", working)
+    syncing.sync_accounts()
+    link.refresh_from_db()
+    assert link.name == "robin@shelfie" and link.synced_at
+    assert "Shelfie synced for 'robin': 0 on the list there" in caplog.text
+
+
+def test_an_account_the_service_refuses_shows_that(robin, shelfie, shelf, monkeypatch):
+    shelfie.signin = DeviceSignIn("id", "https://a.example", "https://b.example")
+    monkeypatch.setattr(accounts, "begin", lambda *args: Pending("WXYZ-1", "https://shelfie.example/go", "device"))
+    monkeypatch.setattr(accounts, "finish", lambda *args: Tokens("wrong", "refresh", 9e12))
+    robin.post("/linked/shelfie/", {"for": shelf.pk})
+    robin.post("/linked/finish/")
+    assert Link.objects.get().stopped
+    for page in ("/linked/", f"/collections/{shelf.pk}/sync/"):
+        seen = robin.get(page).text
+        assert "That key doesn&#x27;t work." in seen and "Link Shelfie again" in seen
+
+
+def test_what_goes_wrong_is_in_the_log(shelfie, link, caplog):
+    shelfie.fails = ServiceError("Shelfie answered with an error (500).")
+    syncing.sync(link)
+    assert "shelfie could not be synced for 'robin': Shelfie answered with an error (500)." in caplog.text

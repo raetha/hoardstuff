@@ -39,7 +39,7 @@ class Simkl(Plugin):
     knows_owned, every_read = False, False
 
     def check(self, account):
-        found = self._ask(account, "users/settings", post=True)
+        found = self._ask(account, "users/settings")
         return (found.get("user") or {}).get("name") or ""
 
     def pull(self, account):
@@ -75,11 +75,9 @@ class Simkl(Plugin):
                 rating=rating(str(film["rating"] or 0), out_of=10),
             )
 
-    def _ask(self, account, what: str, post: bool = False, **params):
+    def _ask(self, account, what: str, **params):
         headers = {"Authorization": f"Bearer {account.secret}"}
-        answer = ask(
-            self.name, f"{ADDRESS}/{what}", json={} if post else None, headers=headers, params={**APP, **params}
-        )
+        answer = ask(self.name, f"{ADDRESS}/{what}", headers=headers, params={**APP, **params})
         # An empty list is null over there.
         if answer is not None and not isinstance(answer, dict):
             raise ServiceError(_("Simkl sent something that can't be read."))

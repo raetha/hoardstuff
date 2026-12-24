@@ -1,5 +1,6 @@
 """Trakt and Simkl: they are told what someone has, and tell what was watched of it. Never anything else."""
 
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -54,7 +55,7 @@ def on_trakt(monkeypatch):
 
 def linked(service, user):
     held = Connection.objects.create(service=service, user=user, secret="token")
-    link = Link.objects.create(connection=held, next_at=timezone.now())
+    link = Link.objects.create(connection=held, name=user.username, next_at=timezone.now())
     link.synced.create(collection=Collection.objects.get(name="Films"))
     return link
 
@@ -127,7 +128,7 @@ def test_simkl_asks_only_for_what_changed(monkeypatch, heat, people):
     }  # fmt: skip
     asked, times = [], {"all": "1", "movies": {"rated_at": "1"}}
 
-    def ask(name, url, *, json, headers, params):
+    def ask(name, url, *, headers, params):
         asked.append((url.removeprefix("https://api.simkl.com/"), params.get("date_from")))
         return dict(times) if url.endswith("activities") else {"movies": [row]}
 
@@ -231,3 +232,81 @@ def test_a_collection_for_each_service(on_trakt, on_simkl, heat, films, people):
     link.synced.update(collection=kept, add="owned")
     syncing.sync(link)
     assert [item.title for item in kept.items.all()] == ["Heat"] and films.items.count() == 1
+
+
+class Reply:
+    def __init__(self, status, body=None):
+        self.status_code, self.headers = status, {}
+        self.raw = self
+        self.body = b"" if body is None else json.dumps(body).encode()
+
+    def read(self, *_, **__):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+
+TOKENS = {"access_token": "access", "refresh_token": "refresh", "expires_in": 604800}
+
+
+def trakt_answers(method, url, sent, headers, said_yes):
+    """What Trakt documents: JSON with the device code as "code", and a bare 400 for anything else."""
+    known = headers.get("trakt-api-key") == trakt.CLIENT_ID and headers.get("trakt-api-version") == "2"
+    match method, url:
+        case "POST", "https://auth.trakt.tv/oauth/device/code":
+            started = {"device_code": "device", "user_code": "ABCD1234", "expires_in": 600, "interval": 5}
+            return Reply(200, started | {"verification_url": "https://auth.trakt.tv/activate"})
+        case "POST", "https://auth.trakt.tv/oauth/device/token":
+            right = known and sent["json"] and sent["json"].get("code") == "device"
+            return Reply(200, TOKENS) if right and said_yes else Reply(400)
+        case "GET", "https://api.trakt.tv/users/settings":
+            return Reply(200, {"user": {"username": "robin-t"}})
+        case "GET", _ if known and url.startswith("https://api.trakt.tv/sync/"):
+            return Reply(200, [{"plays": 1, "movie": HEAT}] if "watched" in url else [])
+    return Reply(405)
+
+
+def simkl_answers(method, url, sent, headers, said_yes):
+    """What Simkl documents: forms for signing in, and reading only with GET."""
+    match method, url:
+        case "POST", "https://api.simkl.com/oauth2/device":
+            started = {"device_code": "device", "user_code": "ABCD-1234", "expires_in": 900, "interval": 5}
+            return Reply(200, started | {"verification_uri": "https://simkl.com/pin"})
+        case "POST", "https://api.simkl.com/oauth2/token":
+            right = said_yes and sent["data"] and sent["data"].get("device_code") == "device"
+            return Reply(200, TOKENS) if right else Reply(400, {"error": "authorization_pending"})
+        case "GET", "https://api.simkl.com/users/settings":
+            return Reply(200, {"user": {"name": "robin-s"}, "account": {"id": 1}})
+        case "GET", "https://api.simkl.com/sync/activities":
+            return Reply(200, {"all": "2026-05-14T07:12:20Z", "movies": {"all": "2026-05-14T06:50:38Z"}})
+        case "GET", "https://api.simkl.com/sync/all-items/movies/all":
+            return Reply(200, {"movies": [simkl_row("completed", "2025-02-03T10:00:00Z", 8)]})
+    return Reply(405)
+
+
+@pytest.mark.parametrize(("service", "answers"), [("trakt", trakt_answers), ("simkl", simkl_answers)])
+def test_linking_from_start_to_finish(client, people, films, heat, monkeypatch, service, answers):
+    """Everything but the network, against what each service documents."""
+    said_yes = False
+
+    def request(method, url, *, json, data, headers, **_):
+        return answers(method, url, {"json": json, "data": data}, headers, said_yes)
+
+    monkeypatch.setattr("hoardstuff.plugins.web.requests.request", request)
+    client.force_login(people["robin"])
+    name, page = service.title(), f"/collections/{films.pk}/sync/"
+    assert "ABCD" in client.post(f"/linked/{service}/", {"for": films.pk}, follow=True).text
+    assert "hasn&#x27;t heard from you yet" in client.post("/linked/finish/", follow=True).text
+    said_yes = True
+    assert f"{name} is linked." in client.post("/linked/finish/", follow=True).text
+    if service == "trakt":
+        client.post(f"{page}trakt/", {"trakt-add": "none"})
+    syncing.sync_accounts()
+    link = Link.objects.get()
+    assert link.name.startswith("robin-") and link.synced_at and not link.problem
+    assert heat.personal.get().status == "read"
+    assert f"Synced with {name}" in client.get(f"/collections/{films.pk}/").text

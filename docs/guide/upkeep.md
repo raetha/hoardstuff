@@ -116,3 +116,15 @@ docker compose pull && docker compose up -d
 Each change on the `dev` branch that affects the app publishes `ghcr.io/raetha/hoardstuff:dev`. To run it instead of building, start from the [example Compose file](../../examples/docker-compose.yml.example) and set `IMAGE_TAG=dev`.
 
 Once there are releases, you go back to one by setting the tag to `latest` again, and restoring a backup from before if the test build had changed the database.
+
+## When something goes wrong
+
+HoardStuff writes what goes wrong to the container's log. To save it to a file, to look through or to add to a [bug report](https://github.com/raetha/hoardstuff/issues):
+
+```sh
+docker compose logs --timestamps hoardstuff > hoardstuff.log
+```
+
+Accounts being linked, each sync with how many things it found, and every error from another service are in there. Docker keeps the log when the container restarts, but not when it is made anew, such as with an update. So save it before you update. HoardStuff itself keeps no other log.
+
+The log has usernames and the IP addresses people signed in from, so take those out before you post it anywhere.
