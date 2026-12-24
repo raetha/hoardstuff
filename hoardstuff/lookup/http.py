@@ -68,6 +68,14 @@ def _ask(name: str, asked: str, headers: dict, last: bool, body: bytes | None = 
                     % {"name": name, "status_code": answer.status_code},
                     answer.status_code,
                 )
+            # Wikidata says with a 200 that it couldn't search, which would otherwise look like finding nothing.
+            if trouble := answer.headers.get("MediaWiki-API-Error"):
+                log.warning("%s answered %s", name, trouble)
+                if not last:
+                    return None
+                raise SourceError(
+                    _("%(name)s answered with an error (%(status_code)s).") % {"name": name, "status_code": trouble}
+                )
             found = answer.raw.read(MAX_BYTES + 1, decode_content=True)
     except requests.RequestException as exc:
         # Only the kind of failure: the address can hold a key.

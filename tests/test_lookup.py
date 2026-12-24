@@ -327,3 +327,14 @@ def test_what_a_source_refuses_is_in_the_log_without_its_key(db, web, caplog, st
     with pytest.raises(lookup.SourceError):
         http.fetch("Films", "https://films.example/3", {"api_key": "hunter2"})
     assert f"Films answered {status}" in caplog.text and "hunter2" not in caplog.text
+
+
+def test_wikidata_that_could_not_search_has_not_found_nothing(db, web, caplog):
+    busy = Answer({"error": {"code": "cirrussearch-too-busy-error"}}, 200)
+    busy.headers = {"MediaWiki-API-Error": "cirrussearch-too-busy-error"}
+    web.answers["wikidata.org"] = busy
+    with pytest.raises(lookup.SourceError, match="too-busy"):
+        http.fetch("Wikidata", "https://www.wikidata.org/w/api.php")
+    assert len(web.asked) == 3 and "too-busy" in caplog.text
+    web.answers["wikidata.org"] = {"query": {}}
+    assert http.fetch("Wikidata", "https://www.wikidata.org/w/api.php")  # the error wasn't kept
