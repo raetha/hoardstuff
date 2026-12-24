@@ -190,7 +190,7 @@ def test_one_email_says_it_all(everyone, shelf, book, outbox):
         Loan.objects.create(item=item, name=who, lent_on=day(30), due_on=day(3))
     reminding.remind_of_loans()
     assert [message.subject for message in outbox] == ["2 things you lent out are late"]
-    assert "- The Hobbit: Jo has it" in outbox[0].body and "- Dune: Priya has it" in outbox[0].body
+    assert "- The Hobbit: Jo should have" in outbox[0].body and "- Dune: Priya should have" in outbox[0].body
 
 
 def test_the_owner_hears_nothing_of_what_is_in_the_bin(everyone, book, outbox):

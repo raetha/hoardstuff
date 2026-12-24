@@ -1,4 +1,4 @@
-"""Emails about what others do: asking, lending, inviting. All of it is on people's first page too.
+"""Emails about what others do: asking, lending, inviting. All of it is in the app too.
 
 Only confirmed addresses get any, and only of the kinds that someone didn't turn off. Call these after the change is
 saved, and not inside a transaction: the sending happens in another thread."""

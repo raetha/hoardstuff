@@ -4,7 +4,7 @@
 
 {% translate "This should have come back:" %}
 {% for loan in loans %}
-- {% blocktranslate trimmed with called=loan.item.called who=loan.who day=loan.due_on|date:_("j F Y") %}{{ called }}: {{ who }} has it, until {{ day }}{% endblocktranslate %}{% endfor %}
+- {% blocktranslate trimmed with called=loan.item.called who=loan.who day=loan.due_on|date:_("j F Y") %}{{ called }}: {{ who }} should have brought it back by {{ day }}{% endblocktranslate %}{% endfor %}
 
 {% translate "Under Loans you can note that it's back, or give it more time:" %}
 
