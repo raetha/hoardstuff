@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed count total=total %}Change {{ total }} thing{% plural %}Change {{ total }} things{% endblocktranslate %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <p><a href="{{ again }}">{% translate "Tick other things" %}</a></p>
+  <div class="head"><h1>{% blocktranslate trimmed count total=total %}Change {{ total }} thing{% plural %}Change {{ total }} things{% endblocktranslate %}</h1></div>
+  <details class="which"><summary>{% translate "Which ones" %}</summary><ul class="plain">{% for thing in things %}<li>{{ thing.called }} <span class="soft">{{ thing.maker }}{% if thing.maker %}, {% endif %}{% blocktranslate trimmed with collection=thing.collection %}in {{ collection }}{% endblocktranslate %}</span></li>{% endfor %}</ul></details>
+  {% if not can %}<p>{% translate "None of these are yours to change. You can still put them in your lists." %}</p>{% elif theirs %}<p>{% blocktranslate trimmed count theirs=theirs %}{{ theirs }} of them isn't yours to change. It stays as it is, but can go in your lists.{% plural %}{{ theirs }} of them aren't yours to change. They stay as they are, but can go in your lists.{% endblocktranslate %}</p>{% endif %}
+  <form method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}">
+    <p>{% translate "Fill in only what should be the same for all of them. What you leave empty stays as it is." %}</p>
+    {% if form.place %}<fieldset><legend>{% translate "Your copies" %}</legend><div class="pair">{% include "_field.html" with field=form.place %}{% include "_field.html" with field=form.place_new %}{% if form.owner %}{% include "_field.html" with field=form.owner %}{% endif %}{% for row in form.yours %}{% include "_several_row.html" %}{% endfor %}</div></fieldset>{% endif %}
+    <fieldset><legend>{% translate "Your lists" %}</legend><div class="pair">
+      <div class="f"><label for="list-in">{% translate "Put them in a list" %}</label><input id="list-in" name="list_in" maxlength="200" autocomplete="off" value="{{ form.list_in.value|default:"" }}"{% if form.lists %} list="your-lists"{% endif %} aria-describedby="list-in-help">{% if form.lists %}<datalist id="your-lists">{% for list in form.lists %}<option value="{{ list.label }}"></option>{% endfor %}</datalist>{% endif %}<small id="list-in-help">{% translate "A list you have, or a name for a new one" %}</small>{{ form.list_in.errors }}</div>
+      {% if form.list_out %}{% include "_field.html" with field=form.list_out %}{% endif %}{% if form.status %}{% include "_field.html" with field=form.status %}{% endif %}</div></fieldset>
+    {% with rows=form.what_it_is %}{% if rows %}<fieldset><legend>{% translate "What they are" %}</legend><div class="pair">{% for row in rows %}{% include "_several_row.html" %}{% endfor %}</div></fieldset>{% endif %}{% endwith %}
+    <div class="stay row"><button class="btn go" name="do" value="change">{% blocktranslate trimmed count total=total %}Change {{ total }} thing{% plural %}Change {{ total }} things{% endblocktranslate %}</button><a class="btn" href="{{ again }}">{% translate "Cancel" %}</a></div>
+  </form>
+  {% if targets %}<section class="spaced"><h2>{% translate "Move them to another collection" %}</h2>
+  <p>{% translate "Each person can only move what is theirs, or everyone's." %}</p>
+  <form class="row" method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}"><input type="hidden" name="do" value="move">
+    <label class="hide" for="several-to">{% translate "Move to" %}</label><select id="several-to" name="to" class="short"><option value="">{% translate "Choose a collection" %}</option>{% for shelf in targets %}<option value="{{ shelf.pk }}">{{ shelf }}</option>{% endfor %}</select><button class="btn">{% translate "Move them" %}</button></form></section>{% endif %}
+  {% if can %}<section class="spaced"><h2>{% translate "Remove them" %}</h2>
+  <p>{% translate "They leave their collection for everyone who sees it, with all copies. You can put them back." %}{% if boxes %} {% translate "What is in a box set goes with it." %}{% endif %}</p>
+  <details class="to-list"{% if open == "remove" %} open{% endif %}><summary class="btn">{% translate "Say why" %}</summary><form method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}"><input type="hidden" name="do" value="remove">
+    {% for reason in leaving.reasons %}<div class="f"><label class="tick"><input type="radio" name="why" value="{{ reason.value }}"{% if reason.on %} checked{% endif %} required><span>{{ reason.label }}{% if reason.about %}<small>{{ reason.about }}</small>{% endif %}</span></label></div>{% endfor %}{{ leaving.why.errors }}
+    <p>{% translate "If they're sold, given away or lost, fill in what you like:" %}</p>
+    <div class="pair">{% include "_field.html" with field=leaving.on %}{% include "_field.html" with field=leaving.to %}</div>
+    <button class="btn bad">{% blocktranslate trimmed count can=can %}Remove {{ can }} thing{% plural %}Remove {{ can }} things{% endblocktranslate %}</button></form></details></section>{% endif %}
+</div>
+{% endblock %}

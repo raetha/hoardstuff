@@ -2,7 +2,7 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek, IGDB, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB, Discogs, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
 
 import os
 import re
@@ -25,6 +25,7 @@ from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, fi
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
+from hoardstuff.plugins.included.discogs import Discogs  # noqa: E402
 from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
 from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
@@ -83,6 +84,8 @@ if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
 if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
     QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
     QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
+if os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_ID") and os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_SECRET"):
+    QUESTIONS.append((Discogs.search, [Words(title="homogenic", maker="björk")], "homogenic", ["tracks"], False))
 if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
     QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
 

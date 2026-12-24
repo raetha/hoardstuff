@@ -71,6 +71,13 @@ def place(request, pk):
     return render(request, "place.html", context)
 
 
+def at(request, code):
+    """Where a label leads. A code nobody has and a place this person can't see get the same answer."""
+    if found := Places(request.user).labelled(code):
+        return redirect("place", found.pk)
+    raise Http404
+
+
 def place_edit(request, pk):
     places, here = _open(request.user, pk)
     name = here.name

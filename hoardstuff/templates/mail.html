@@ -3,14 +3,25 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>{% translate "Email" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
-  <p>{% translate "HoardStuff sends email through a mail server that you have an account with, such as your own provider's. People can then get a new password by themselves, and hear about it when how they sign in is changed." %}</p>
+  <p>{% translate "HoardStuff sends email through a Google account, or a mail server that you have an account with. People can then get a new password by themselves, and hear about it when how they sign in is changed." %}</p>
   <p>{% if no_address %}{% url 'https' as https_url %}{% blocktranslate trimmed %}<strong>Links in emails need to know where HoardStuff is.</strong> Fill in <a href="{{ https_url }}">the address people open</a> first.{% endblocktranslate %}{% else %}{% url 'https' as https_url %}{% blocktranslate trimmed %}Links in emails start with <strong>{{ url }}</strong>, <a href="{{ https_url }}">the address people open</a>.{% endblocktranslate %}{% endif %}</p>
   {% if problem %}<p class="errorlist">{% blocktranslate trimmed %}The last email couldn't be sent. {{ problem }}{% endblocktranslate %}</p>{% endif %}
-  <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}<fieldset><legend>{% translate "Mail server" %}</legend>
-    {% for row in rows %}{% include "_setting.html" %}{% endfor %}
-    <button class="btn go">{% translate "Save" %}</button></fieldset></form>
+  <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}
+  <fieldset><legend>{% translate "How it goes out" %}</legend>
+    {% for row in how %}{% include "_setting.html" %}{% endfor %}</fieldset>
+  <fieldset><legend>{% translate "Google account" %}</legend>
+    <p>{% blocktranslate trimmed %}HoardStuff can then send from it, but not read its email. You make a client for it at Google once. <a href="https://raetha.github.io/hoardstuff/guide/settings.html#a-google-account" rel="noreferrer">How to set it up</a>.{% endblocktranslate %}</p>
+    <p>{% translate "Give the client this redirect address. It has to start with https." %}</p>
+    <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'mail_google_back' %}</code></li>{% endfor %}</ul>
+    {% for row in google %}{% include "_setting.html" %}{% endfor %}
+    <p>{% if account %}{% blocktranslate trimmed %}Connected: <strong>{{ account }}</strong>.{% endblocktranslate %}{% elif can_connect %}{% translate "No account is connected yet." %}{% else %}{% translate "Save the client ID and secret, then connect the account here." %}{% endif %}</p>
+    <p class="row">{% if can_connect %}<a class="btn" href="{% url 'mail_google' %}">{% if account %}{% translate "Connect again" %}{% else %}{% translate "Connect a Google account" %}{% endif %}</a>{% endif %}{% if account %}<button class="btn" form="disconnect">{% translate "Disconnect" %}</button>{% endif %}</p></fieldset>
+  <fieldset><legend>{% translate "Mail server" %}</legend>
+    {% for row in server %}{% include "_setting.html" %}{% endfor %}</fieldset>
+  <button class="btn go">{% translate "Save" %}</button></form>
+  {% if account %}<form method="post" id="disconnect">{% csrf_token %}<input type="hidden" name="action" value="disconnect"></form>{% endif %}
   <form method="post" style="margin-top:36px">{% csrf_token %}<fieldset><legend>{% translate "Try it" %}</legend>
-    <div class="f"><label for="to">{% translate "Send a test to" %}</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %}>{% if not ready %}<small>{% translate "Save a mail server, an address to send from and the address people open first." %}</small>{% endif %}</div>
+    <div class="f"><label for="to">{% translate "Send a test to" %}</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %}>{% if not ready %}<small>{% translate "Set up a Google account or a mail server and the address people open first." %}</small>{% endif %}</div>
     <button class="btn" name="action" value="test"{% if not ready %} disabled{% endif %}>{% translate "Send a test" %}</button></fieldset></form>
 </div>
 {% endblock %}

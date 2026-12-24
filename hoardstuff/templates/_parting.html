@@ -1,0 +1,4 @@
+{% if form.fields %}<fieldset><legend>{% translate "Your things" %}</legend>
+  {% for field in form %}{% include "_field.html" %}{% endfor %}
+  <p class="soft">{% translate "What you take along disappears for everyone else there. What belongs to everyone stays." %}{% if stay %} {% translate "What you leave stays yours, and you can still take it along later, under People." %}{% endif %}</p>
+</fieldset>{% endif %}

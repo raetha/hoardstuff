@@ -19,7 +19,7 @@ from hoardstuff.accounts import access
 from hoardstuff.accounts.models import User
 from hoardstuff.setup import databases
 
-ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret"}
+ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret", "address": "Alex@Example.org"}
 STEPS = ("setup_database", "setup_server", "setup_account")
 
 

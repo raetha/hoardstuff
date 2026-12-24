@@ -11,7 +11,7 @@ def _tidy(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("inventory", "0008_series"),
+        ("inventory", "0009_place_codes"),
     ]
 
     operations = [

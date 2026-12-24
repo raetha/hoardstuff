@@ -5,13 +5,13 @@ from urllib.parse import urlencode
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import siteconfig
 
-from . import boxes, copies, facets, identifiers, statistics
+from . import boxes, columns, copies, facets, identifiers, picking, private, statistics
 from .models import Item
 from .places import Places
 from .views import PER_PAGE, _collections, _matching
@@ -25,6 +25,7 @@ SORTS = {
     "young": (_("Most recent"), lambda i: -(i.year or -9999)),
     "new": (_("Newest here"), lambda i: -i.added_at.timestamp()),
     "got": (_("Last bought"), lambda i: -(i.acquired_on.toordinal() if i.acquired_on else 0)),
+    "rating": (_("Your best rated"), lambda i: -(i.rated if i.rated is not None else -1)),
     "price": (_("Most paid"), lambda i: -(i.price if i.price is not None else -1)),
     "worth": (_("Worth the most"), lambda i: -(i.worth if i.worth is not None else -1)),
 }
@@ -45,6 +46,7 @@ class Found(facets.Narrowed):
     def __init__(self, user, asked):
         from hoardstuff.lending.loans import out
         from hoardstuff.lists.keeping import by_item
+        from hoardstuff.tracking import progress
 
         self.query = asked.get("q", "").strip()
         self.shelves = _shelves(user)
@@ -55,13 +57,21 @@ class Found(facets.Narrowed):
         else:
             items = _matching(items, self.query, places, self.shelves.values())
         things = facets.things(items, self.shelves, user)
-        ways = facets.facets_of(self.shelves.values(), places, by_item(user), out(user, things))
+        self.lent = out(user, things)
+        named, kinds = asked.getlist("in"), asked.getlist("type")
+        near = [
+            shelf
+            for shelf in self.shelves.values()
+            if (not any(named) or str(shelf.pk) in named) and (not any(kinds) or shelf.type.slug in kinds)
+        ]
+        self.words = progress.words(near or self.shelves.values())
+        ways = facets.facets_of(self.shelves.values(), places, by_item(user), self.lent, asked=near)
         super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 
 
 def search(request):
     from hoardstuff.lending import loans
-    from hoardstuff.lists.models import ThingList
+    from hoardstuff.lists.keeping import open_lists
 
     found = Found(request.user, request.GET)
     query, mine, ranges = found.query, found.shelves, found.ranges
@@ -92,9 +102,62 @@ def search(request):
         "between": bool(found.between),
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
-        "asked": request.GET.urlencode(), "your_lists": ThingList.objects.filter(owner=request.user),
+        "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
     }  # fmt: skip
     return render(request, "search.html", context)
+
+
+def pick(request):
+    """Suggests one of the things that a search finds. Asked without a thing, it goes to one, so that going back and
+    reloading show the same. `seen` in the address are the ones suggested before."""
+    from hoardstuff.lending import loans
+    from hoardstuff.tracking import progress
+
+    asked = request.GET.copy()
+    shown, seen = asked.pop("it", [""])[-1], [int(pk) for pk in asked.pop("seen", []) if pk.isdecimal()][-MOST:]
+    for name in ("sort", "page"):
+        asked.pop(name, None)
+    found = Found(request.user, asked)
+    could = picking.to_pick_from(found.items, found.lent, request.user)
+    thing = next((item for item in found.items if str(item.pk) == shown), None)
+    if could and not thing:
+        thing = picking.one_of(could, seen)
+        return redirect(
+            f"{reverse('pick')}?" + urlencode([*_pairs(asked), *(("seen", pk) for pk in seen), ("it", thing.pk)])
+        )
+    new_only = found.picked["far"] == {progress.NEW}
+    offers_new = found.splits("far", progress.NEW)
+    chips = [  # without what the choice beside it already says
+        chip
+        for chip in found.chips(found.choices(only_picked=True))
+        if not (new_only and offers_new and chip[1] == found.address(without=[("far", progress.NEW)]))
+    ]
+    context = {
+        "total": len(could), "chips": chips, "asked": asked.urlencode(), "new_only": new_only, "thing": None,
+        "offers_new": offers_new, "new": found.words[progress.NEW],
+        "any_href": "?" + urlencode([pair for pair in _pairs(asked) if pair[0] != "far"]),
+        "new_href": "?" + urlencode([*(pair for pair in _pairs(asked) if pair[0] != "far"), ("far", progress.NEW)]),
+    }  # fmt: skip
+    if thing:
+        whole = Item.objects.select_related("box", "owner").get(pk=thing.pk)
+        whole.collection = found.shelves[whole.collection_id]
+        private.withhold(request.user, whole)
+        boxes.tell(whole)
+        copies.tell_whose(request.user, whole)
+        Places(request.user).tell(whole)
+        loans.tell(request.user, whole)
+        columns.fill([whole])
+        seen = [pk for pk in seen if pk != whole.pk] + [whole.pk]
+        context |= {
+            "thing": whole, "summary": next((d["value"] for d in whole.details if d["key"] == "summary"), ""),
+            "steps": [found.words[step] for step in thing.far], "rated": thing.rated,
+            "another": "?" + urlencode([*_pairs(asked), *(("seen", pk) for pk in seen)]),
+        }  # fmt: skip
+    return render(request, "pick.html", context)
+
+
+def _pairs(asked) -> list[tuple[str, str]]:
+    return [(key, value) for key, values in asked.lists() for value in values if value]
 
 
 def linked(item) -> dict:

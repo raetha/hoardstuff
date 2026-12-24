@@ -40,20 +40,24 @@ class User(AbstractUser):
     # Empty means the server's own (clock.py).
     time_zone = models.CharField(max_length=60, blank=True, default="")
     hours = models.CharField(max_length=2, blank=True, default="")
+    # How they arranged their first page (inventory/home_views.py). Empty until they do.
+    home = models.JSONField(default=dict, blank=True, editable=False)
     # Only ever an address that proved to be theirs, since a password can be reset through it. It is written by
     # addresses.confirm. One that still waits for that is in new_email, where several people can have the same.
     email = models.EmailField("email address", unique=True, null=True, blank=True, editable=False)
-    new_email = models.EmailField(blank=True, default="", editable=False)
+    # Every account has one of the two. Older ones are asked for it (AddressMiddleware).
+    new_email = models.EmailField("email address", default="", editable=False)
     # The authenticator app's key, and the time step of the last code used, since each works once.
     totp_secret = models.CharField(max_length=32, blank=True, default="", editable=False)
     totp_step = models.BigIntegerField(default=0, editable=False)
 
     objects = CaseInsensitiveUserManager()
-    REQUIRED_FIELDS = ["name"]
+    REQUIRED_FIELDS = ["name", "new_email"]  # what createsuperuser asks for
 
     def save(self, *args, **kwargs):
         self.username = self.username.lower()
         self.email = User.objects.normalize_email(self.email)
+        self.new_email = User.objects.normalize_email(self.new_email) or ""
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -73,6 +77,11 @@ class User(AbstractUser):
     def invited(self) -> bool:
         """Whether someone made this account for them, and they haven't been in it yet."""
         return self.last_login is None and not self.has_usable_password()
+
+    @property
+    def has_address(self) -> bool:
+        """Whether they gave one, confirmed or not: a server that can't send email can't confirm any."""
+        return bool(self.email or self.new_email)
 
     @property
     def reachable_at(self) -> str:

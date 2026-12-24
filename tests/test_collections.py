@@ -20,6 +20,7 @@ def _pages(shelf, book):
     c, i = [shelf.pk], [book.pk]
     return [
         (reverse("collection", args=c), "get", "viewer"),
+        (reverse("collection_leave", args=c), "get", "viewer"),
         (reverse("item", args=i), "get", "viewer"),
         (reverse("item_lists", args=i), "post", "viewer"),
         (reverse("item_ask", args=i), "post", "viewer"),
@@ -301,7 +302,7 @@ def test_an_administrator_picks_the_types_of_the_server(client, people, shelf, b
 
     # What is there already is as it was.
     client.force_login(people["robin"])
-    assert client.get("/").context["shelves"] == [shelf]
+    assert [part.shelf for part in client.get("/").context["parts"] if part.shelf] == [shelf]
     assert client.get(reverse("search"), {"q": "hobbit"}).context["page"].paginator.count == 1
     assert client.post(reverse("item_new", args=[shelf.pk]), _form(title="Dune")).status_code == 302
     assert shelf.items.count() == 2
