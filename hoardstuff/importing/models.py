@@ -92,9 +92,16 @@ def clear_uploads() -> None:
 
 
 class Unfilled(models.Model):
-    """A thing that came from a list, whose cover and missing details are still to be looked up."""
+    """A thing that was just added or came from a list, whose cover and missing details are still to be looked up."""
+
+    MOST_TRIES = 5  # by itself. After that it waits for someone to ask.
 
     item = models.OneToOneField("inventory.Item", models.CASCADE, related_name="+")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="+")  # whose keys to use
     tries = models.PositiveSmallIntegerField(default=0)
     not_before = models.DateTimeField(default=timezone.now, db_index=True)
+    found = models.JSONField(null=True)  # the lookup result that was picked, when it was added from one
+
+    @property
+    def given_up(self) -> bool:
+        return self.tries >= self.MOST_TRIES

@@ -451,6 +451,13 @@ A home server has little to spare, so what someone can take is limited, most of 
 
 A function decorated with `@jobs.every(minutes=…)` runs in a thread of the web process, which looks for work once a minute. That needs no second process to start, watch and stop, and it shares the memory that paces outside requests. With several workers, the database lets one of them take each job.
 
+`jobs.soon(work, …)` does something right after the page that asked for it, in one more thread and one thing at a time, so a small machine still answers pages meanwhile. A restart forgets what was waiting.
+
+- **Adding uses it.** A thing goes on the shelf with what the search said. Its last details, which a source only gives for one thing at a time, and its cover come after that (`importing/filling.py`). The result that was picked is noted in `Unfilled`, so a job does it when the server stops halfway.
+- What fails is tried again after one, two, three and four hours. The thing's page says so, and has buttons to try now or to leave it. After five times it waits for someone. A source that says there is no cover hasn't failed.
+- What someone changed in the meantime is their own word, and stays.
+- A cover's files are written before the database is changed (`covers.stored`), because making them can take a small machine a second, and on SQLite everyone who changes something would wait for that.
+
 ## Other services
 
 Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a class that says what it can do, which is reading a file, or fetching from and writing to someone's account. Ours and other people's are the same kind of class. [plugins.md](plugins.md) is the guide, and [integrations.md](integrations.md) lists what each service allows.

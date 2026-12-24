@@ -1,11 +1,11 @@
-"""Looks up covers and missing details for things that came from a list, bit by bit.
+"""Looks up covers and missing details: at once for what someone just added, bit by bit for what came from a list.
 
-What the list said stays: details.save() marked it as the person's own word."""
+What a list said stays: details.save() marked it as the person's own word."""
 
 import logging
 import re
 import time
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import timedelta
 
 from django.db import transaction
@@ -15,14 +15,14 @@ from hoardstuff import connections, jobs, lookup
 from hoardstuff.inventory import covers, details, identifiers, seasons
 from hoardstuff.inventory.access import for_a_job
 from hoardstuff.inventory.models import HERE, Item
-from hoardstuff.inventory.refresh import refresh
+from hoardstuff.inventory.refresh import complete, refresh
 
 from .models import Unfilled
 from .saving import first_maker, simple
 
 log = logging.getLogger(__name__)
 LONGEST = 40  # seconds for each turn, so that other work gets its own
-MOST_TRIES = 5
+HEAD_START = timedelta(minutes=5)  # for what is fetched at once, before the job thinks it was forgotten
 
 
 def _same_work(item: Item, found) -> bool:
@@ -92,8 +92,11 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
     return match and lookup.enrich(match), this_edition
 
 
-def fill(item: Item) -> None:
-    """Raises lookup.SourceError when a source can't answer now."""
+def fill(item: Item, picked: dict | None = None) -> None:
+    """Raises lookup.SourceError when a source can't answer now. *picked* is the result it was added from."""
+    if picked:
+        complete(item, lookup.Candidate(**picked))
+        return
     if item.source:  # it came back from an export without its pictures
         refresh(item)
         return
@@ -104,7 +107,7 @@ def fill(item: Item) -> None:
         found = replace(found, identifier="")  # the barcode is on the paper one
     fetched = covers.fetch(found.pictures)
     # The source can take seconds, so only now is the thing read again and changed.
-    with transaction.atomic():
+    with covers.stored(fetched) as cover, transaction.atomic():
         fresh = Item.objects.select_for_update().filter(pk=item.pk, source="").first()
         if fresh is None:
             return
@@ -120,37 +123,57 @@ def fill(item: Item) -> None:
                     if details.read(fresh, path) is None:
                         details.write(fresh, path, details.tidy(known[path], found.data.get(known[path].key)))
             if this_edition or item.collection.type.lookup != "cards":  # another printing looks different
-                covers.take(fresh, found.pictures, fetched)
+                covers.take(fresh, found.pictures, cover)
+
+
+def look_up(waiting: Unfilled, item: Item) -> Exception | None:
+    """Fetches what a thing still lacks. What went wrong comes back, and then it is tried again later."""
+    try:
+        with connections.asking_as(waiting.user):
+            fill(item, waiting.found)
+    except lookup.SourceError as exc:
+        log.info("%s not looked up: %s", item.pk, exc)
+        problem = exc
+    except Exception as exc:  # one thing that can't be filled in doesn't keep the rest waiting
+        log.exception("%s could not be filled in", item.pk)
+        problem = exc
+    else:
+        waiting.delete()
+        return None
+    tries = waiting.tries + 1
+    Unfilled.objects.filter(pk=waiting.pk).update(tries=tries, not_before=timezone.now() + timedelta(hours=tries))
+    return problem
+
+
+def _item_of(waiting: Unfilled) -> Item | None:
+    return next(iter(for_a_job(Item.objects.filter(pk=waiting.item_id))), None)
+
+
+def complete_soon(item: Item, found: lookup.Candidate, *, by) -> None:
+    """Fetches the last details and the cover of a thing that was just added, after the page has answered. It is
+    noted too, so that the job does it when that is cut off."""
+    begin = timezone.now() + HEAD_START
+    waiting = Unfilled.objects.create(item=item, user=by, found=asdict(found), not_before=begin)
+    jobs.soon(_complete, waiting.pk)
+
+
+def _complete(pk: int) -> None:
+    waiting = Unfilled.objects.select_related("user").filter(pk=pk).first()
+    if waiting and (item := _item_of(waiting)):
+        look_up(waiting, item)
 
 
 @jobs.every(minutes=1)
 def fill_in() -> None:
     until, busy = time.monotonic() + LONGEST, set()
     here = {f"item__{name}": value for name, value in {**HERE, "collection__binned_at": None}.items()}
-    due = Unfilled.objects.filter(not_before__lte=timezone.now(), **here).select_related("user")
-    for waiting in due.order_by("pk")[:60]:
+    due = Unfilled.objects.filter(not_before__lte=timezone.now(), tries__lt=Unfilled.MOST_TRIES, **here)
+    for waiting in due.select_related("user").order_by("pk")[:60]:
         if time.monotonic() > until:
             return
-        found = for_a_job(Item.objects.filter(pk=waiting.item_id))
-        if not found:  # removed since
+        item = _item_of(waiting)
+        if item is None:  # removed since
             continue
-        item = found[0]
         kind = item.collection.type.lookup
-        if kind in busy:
-            continue
-        try:
-            with connections.asking_as(waiting.user):
-                fill(item)
-            waiting.delete()
-            continue
-        except lookup.SourceError as exc:
-            log.info("%s not looked up: %s", item.pk, exc)
+        if kind not in busy and isinstance(look_up(waiting, item), lookup.SourceError):
             busy.add(kind)
-        except Exception:  # one thing that can't be filled in doesn't keep the rest waiting
-            log.exception("%s could not be filled in", item.pk)
-        tries = waiting.tries + 1
-        if tries < MOST_TRIES:
-            later = timezone.now() + timedelta(hours=tries)
-            Unfilled.objects.filter(pk=waiting.pk).update(tries=tries, not_before=later)
-        else:
-            waiting.delete()

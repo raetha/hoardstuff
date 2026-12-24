@@ -95,6 +95,7 @@ urlpatterns = [
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
+    path("items/<int:pk>/waiting/", things.item_waiting, name="item_waiting"),
     path("items/<int:pk>/price/", things.item_price, name="item_price"),
     path("items/<int:pk>/spine/", things.item_spine, name="item_spine"),
     path("items/<int:pk>/spine/<int:picture>/", things.spine_cut, name="spine_cut"),

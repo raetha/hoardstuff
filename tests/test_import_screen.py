@@ -342,4 +342,9 @@ def test_a_source_that_is_down_is_asked_later(shelf, people):
     assert left.tries == 1 and left.not_before > timezone.now()
     Unfilled.objects.update(tries=4, not_before=timezone.now())
     filling.fill_in()
-    assert not Unfilled.objects.exists()
+    left.refresh_from_db()
+    assert left.given_up
+    Unfilled.objects.update(not_before=timezone.now())
+    filling.fill_in()  # it waits for someone now
+    left.refresh_from_db()
+    assert left.tries == 5
