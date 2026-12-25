@@ -197,7 +197,10 @@ def drop(item, picture) -> None:
         if item.cover == picture.name:
             choose(item, None)
         return
+    from hoardstuff.seeing import keeping
+
     Picture.objects.filter(pk=picture.pk).update(dropped_at=timezone.now())
+    keeping.settle([item.pk])  # its keywords go along
     history.note(item, "picture", picture.name, None)
     if item.cover == picture.name:
         show_the_sources(item)

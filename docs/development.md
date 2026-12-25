@@ -12,6 +12,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
+| `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
 | `hoardstuff/lending/` | Loans, and asking to borrow |
@@ -86,6 +87,12 @@ Text that people see is marked where it is written:
 ## The barcode reader
 
 Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
+
+## The words for pictures
+
+The words that HoardStuff recognizes in pictures are in `hoardstuff/seeing/words.py`. After adding or changing one, run `.venv/bin/pip install sentencepiece` and `.venv/bin/python scripts/make_words.py /tmp/words`. It downloads the whole model (1.5 GB) and some 2,600 public domain pictures of the Metropolitan Museum the first time, writes `words.npz`, and says how many of the pictures each word fits. Look at what a new word finds before you keep it: some only work with another prompt, or with `strict`. Servers judge their pictures again by themselves after the update.
+
+Another model needs another `NAME`, address, length and hash in `fetching.py`, the sizes in `model.py`, and new words from the script.
 
 ## The image
 

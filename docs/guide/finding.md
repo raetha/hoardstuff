@@ -26,6 +26,14 @@ You can also search for a coin the way collectors write it: **1909-S** finds the
 
 The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md), and **Change several** [changes them together](collections.md#change-several-at-once).
 
+### What is in the picture
+
+On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship or a portrait, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too.
+
+A thing's page lists them under **Seen in its pictures**. A computer guessed them, so some will be wrong or missing. It can't tell a diamond from glass, for example. Anyone who can change the thing can take one away with **×**, and it doesn't come back unless you bring it back there.
+
+They are kept apart from everything you fill in, and never change your own fields, tags or lists. To have your own words on something, use [a list](lists.md) or [a field](types.md#your-own-fields).
+
 ### Unread, unwatched and unplayed
 
 This goes by what you said under [You and this book](importing.md#you-and-this-book), or what a [linked account](linking.md) said. Only you see it: everyone who shares a collection has their own.

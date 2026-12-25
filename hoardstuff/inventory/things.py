@@ -22,7 +22,7 @@ COLUMNS = (
 )  # fmt: skip
 TOLD = (  # by _tell below
     "collection", "belongs_to", "inside", "goes_along", "again", "elsewhere", "seasons_missing", "rated", "far",
-    "withheld", "market",
+    "withheld", "market", "seen",
 )  # fmt: skip
 
 
@@ -50,6 +50,7 @@ class Seen:
 @kept.until_changed(most=4)
 def seen_by(user) -> Seen:
     """What someone can see. Everyone who asks gets the same ones, so nothing here may be changed."""
+    from hoardstuff.seeing import keeping
     from hoardstuff.tracking import progress
 
     shelves = shelves_of(user)
@@ -57,7 +58,9 @@ def seen_by(user) -> Seen:
     things = [Thing(*row) for row in here.values_list(*COLUMNS)]
     owners = get_user_model().objects.in_bulk({thing.owner_id for thing in things} - {None})
     boxes, along = {thing.box_id for thing in things}, additions.along_with(shelves)
+    keywords = keeping.by_item(shelves)
     for thing in things:
+        thing.seen = keywords.get(thing.pk, ())
         shelf = thing.collection = shelves[thing.collection_id]
         thing.belongs_to = owners.get(thing.owner_id) or (None if shelf.joint else shelf.owner)
         thing.goes_along = thing.pk in along

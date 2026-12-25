@@ -26,6 +26,10 @@ Known work for later, most useful first within each group.
 - Series of board games from BoardGameGeek's families, once there is a token.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
+- More with the numbers that each picture has already (`docs/architecture.md`, "Keywords from pictures"): "looks like this one" on a thing's page, finding a thing by taking a photo of it, and telling that the same picture was added twice.
+- Read the text on a cover, spine or label with a small model for just that, to fill in a title or number.
+- Cut the background away around a photo of jewelry or a figure.
+- Optional help from a language model, such as describing a picture or filling in a whole form from it, with a key or a server of one's own. Never needed for anything: it is heavy to run at home, or paid.
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site

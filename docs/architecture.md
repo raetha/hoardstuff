@@ -211,7 +211,7 @@ What someone does in one go is an `Action`, whether to one thing or to 2,000. Un
 - A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
 - **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
 - An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
-- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. Nor keywords from pictures: one that was taken away has its own way back on the thing's page. A collection has the bin.
 
 ## Where things are
 
@@ -256,6 +256,22 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
 - "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
 - None of these pages has a public version.
+
+## Keywords from pictures
+
+`hoardstuff/seeing/` recognizes what is in a picture, so that people can find every painting with flowers. It is a model with one task, not a language model, and runs on the server itself.
+
+- **The model** is SigLIP 2 from Google (B/32, 256 pixels), which turns a picture and a text into numbers that are alike when they fit. Its licences, Apache 2.0 for the code and the model and CC BY 4.0 for the rest, allow a paid service. The better known models for tags don't all.
+- **No second container.** Immich has one because it goes through tens of thousands of photos and faces. A household has some hundreds of pictures, looked at once each. The usual library for this (ONNX Runtime) doesn't run on Alpine, so `model.py` does the few steps of the model with numpy, in whole numbers of 8 bits. It takes 0.16 seconds for a picture on one core of a server and about 160 MB, only in the job, and gives nearly what the full model does (a cosine of 0.999).
+- **Only half of the model is needed.** The words are fixed, so `scripts/make_words.py` works out their numbers beforehand (`words.npz`), and a server only downloads the half that looks.
+- **It is off at first,** since it downloads 380 MB and uses a small machine's time. One thread, half a minute at a time.
+- **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures. Jewelry gets one kind, and at most three materials.
+- **Which things:** types whose details people fill in themselves: art, jewelry, stamps and people's own. A book's or film's genre says more than its cover.
+- **Running again:** `Look` has each picture's numbers and which model they are from. Another model (`fetching.NAME`) means looking again. Other words or limits (`judging.version()`) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
+- **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
+- **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
+
+Anything else that needs a picture's numbers uses `model.See(fetching.ready()).look(pictures)`, or the ones in `Look`.
 
 ## What is kept in memory
 

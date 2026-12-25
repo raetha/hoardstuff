@@ -37,6 +37,7 @@ from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
 from hoardstuff.notices import views as notices
 from hoardstuff.phone import views as phone
+from hoardstuff.seeing import views as seeing
 from hoardstuff.setup import views as setup
 from hoardstuff.siteconfig import views as siteconfig
 from hoardstuff.sso import views as sso
@@ -123,6 +124,7 @@ urlpatterns = [
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
     path("items/<int:pk>/tags/", tagging.item_tags, name="item_tags"),
+    path("items/<int:pk>/keywords/", seeing.item_keywords, name="item_keywords"),
     path("items/<int:pk>/files/", files.add, name="file_add"),
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
@@ -207,6 +209,7 @@ urlpatterns = [
     path("settings/backups/send/", backups.send, name="backup_send"),
     path("settings/backups/restore/", backups.restore, name="backup_restore"),
     path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
+    path("settings/keywords/", seeing.settings, name="keywords"),
     path("settings/email/", mail.edit, name="mail"),
     path("settings/email/google/", mail.google_start, name="mail_google"),
     path("settings/email/google/back/", mail.google_back, name="mail_google_back"),
