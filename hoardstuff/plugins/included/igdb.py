@@ -69,6 +69,8 @@ class Igdb(Plugin):
         "multiplayer_modes.offlinecoopmax,multiplayer_modes.onlinemax,multiplayer_modes.onlinecoopmax"
     )
 
+    BY_FANS = ("Mod", "Fork")
+
     @classmethod
     def _token(cls, client: str, secret: str, new: bool = False) -> str:
         """The pass that the client id and secret are traded for. It lasts about two months."""
@@ -94,7 +96,9 @@ class Igdb(Plugin):
 
     @classmethod
     def _ask(cls, query: str) -> list[Candidate]:
-        return [cls._game(game) for game in cls._games(cls.FIELDS, query) if game.get("name")]
+        found = [cls._game(game) for game in cls._games(cls.FIELDS, query) if game.get("name")]
+        # What fans made of a game often has the name that was typed, and few have it on a shelf.
+        return sorted(found, key=lambda game: game.data["release"] in cls.BY_FANS)
 
     @classmethod
     def _games(cls, fields: str, query: str) -> list[dict]:

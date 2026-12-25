@@ -79,7 +79,9 @@ class Tmdb(Plugin):
             else:
                 # Each of its pages holds two of ours.
                 found = found[PAGE:] if page % 2 == 0 else found[:PAGE]
-                return cls._candidates(found, words.year)
+                # It puts what is talked about now first, also before what is called just that.
+                made = cls._candidates(found, words.year)
+                return sorted(made, key=lambda one: one.title.casefold() != title.strip().casefold())
         else:
             return []
         return cls._candidates(found, words.year)[(page - 1) * PAGE : page * PAGE]

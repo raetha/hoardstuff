@@ -102,6 +102,20 @@ def test_second_source_is_asked_when_the_first_fails(web):
     assert result.problems == ["Open Library answered with an error (503)."]
 
 
+def test_a_wrong_key_for_google_books_is_said_plainly(web):
+    web.answers["googleapis.com"] = Answer({"error": {"code": 400, "status": "INVALID_ARGUMENT"}}, 400)
+    assert "Google Books answered with an error (400)." in lookup.find("books", ISBN).problems
+    siteconfig.save("google_books_key", "wrong")
+    assert "Google Books refused the request. Check its key." in lookup.find("books", ISBN).problems
+
+
+def test_a_film_with_just_that_name_comes_first(web):
+    siteconfig.save("tmdb_key", "k")
+    films = [("Heat Wave", 1), ("Heatwave", 2), ("Heat", 949)]
+    web.answers["search/multi"] = {"results": [{"media_type": "movie", "id": n, "title": t} for t, n in films]}
+    assert [c.title for c in lookup.find("screen", "heat").candidates[:3]] == ["Heat", "Heat Wave", "Heatwave"]
+
+
 def test_album_by_barcode_gets_its_tracks_when_picked(web):
     web.answers["ws/2/release/b84ee12a"] = MUSICBRAINZ_ONE
     web.answers["ws/2/release"] = MUSICBRAINZ
