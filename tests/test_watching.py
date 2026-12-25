@@ -155,6 +155,7 @@ def test_a_full_account_at_trakt(monkeypatch, on_trakt, heat, films, people):
     assert heat.personal.get().status == "read" and len(tried) == 1
     assert [sent["media_type"] for sent in on_trakt["sent"]] == ["digital"]
     full = False
+    on_trakt["collection"].clear()  # the fixture puts Heat there, whatever was sent
     syncing.sync(link)
     assert not link.problem and len(on_trakt["sent"]) == 4
 
