@@ -4,7 +4,8 @@ from django.db.models import Q
 
 
 class Connection(models.Model):
-    """One person's or one family's key or account for a service. The server's own are in siteconfig."""
+    """A person's account at a service, or their key for one that wants everyone to have their own. The server's keys
+    are in siteconfig. A family only has one from when that was still possible."""
 
     service = models.CharField(max_length=30)  # the key of a plugin
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="connections")

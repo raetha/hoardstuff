@@ -102,7 +102,7 @@ class BricksetCollection(Plugin):
 
     key, name, kinds = "brickset-collection", "Brickset", ("lego",)
     about = gettext_lazy("Keeps your sets and your ratings the same here and there.")
-    key_help = gettext_lazy("A key of your own, which is free. The one for looking things up works here too.")
+    key_help = gettext_lazy("A key of your own, which is free.")
     key_link = STEPS
     reads = gettext_lazy("The sets you own, with how many, your ratings and your notes.")
     changes = gettext_lazy("Marks the sets you have here as owned, and changes ratings. Takes nothing away.")

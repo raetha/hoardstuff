@@ -6,8 +6,7 @@ import pytest
 import requests
 from django.urls import reverse
 
-from hoardstuff import connections, lookup, siteconfig
-from hoardstuff.connections.models import Connection
+from hoardstuff import lookup, siteconfig
 from hoardstuff.importing.filling import fill
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -197,23 +196,6 @@ def test_picking_a_platform_and_keeping_it_up_to_date(client, people, games, igd
 
     lookup_again = lookup.again(item.source, item.source_id, "videogames")
     assert (lookup_again.year, lookup_again.data["platform"]) == (2018, "Nintendo Switch")
-
-
-def test_an_id_and_secret_are_kept_together(client, people, family):
-    siteconfig.save("igdb_client_id", "servers")
-    siteconfig.save("igdb_client_secret", "servers-secret")
-    client.force_login(people["alex"])
-    url, mine = reverse("keys"), {"holder": "me", "service": "igdb"}
-    assert "needs both" in client.post(url, mine | {"id": "alexs"}, follow=True).text
-    assert not Connection.objects.exists()
-    client.post(url, mine | {"id": "alexs", "secret": "a-long-secret-key-1234"})
-    client.post(url, mine | {"id": "alexs-new", "secret": ""})
-    with connections.asking_as(people["alex"]):
-        assert connections.login("igdb") == ("alexs-new", "a-long-secret-key-1234")
-    with connections.asking_as(people["sam"]):
-        assert connections.login("igdb") == ("servers", "servers-secret")
-    page = client.get(url).text
-    assert "alexs-new" in page and "a-long-secret" not in page
 
 
 def test_the_secret_is_never_in_what_is_logged_or_shown(igdb, caplog):

@@ -242,16 +242,13 @@ def test_a_personal_key_works_only_for_ones_own_things(client, people, game, web
     page = client.get(reverse("item", args=[game.pk])).text
     assert "$429.95" in page and "Only you see this price" in page and "Check the market price" in page
     # Once the key is gone, so is what it gave.
-    client.post("/keys/", {"holder": "me", "service": "pricecharting", "forget": "1"})
+    client.post("/sources/", {"own-pricecharting_clear": "on"})
     assert not MarketPrice.objects.exists()
 
 
-def test_no_family_or_server_can_hold_a_personal_key(client, people, family, monkeypatch):
+def test_the_server_cannot_hold_a_personal_key(client, people, monkeypatch):
     client.force_login(people["alex"])
-    page = client.get("/keys/").text
-    assert page.count('value="numista"') == 1 and page.count('value="tmdb"') == 2
-    answer = client.post("/keys/", {"holder": str(family.pk), "service": "numista", "secret": "x"})
-    assert answer.status_code == 404
+    assert client.get("/sources/").text.count('name="own-numista"') == 1
     monkeypatch.setenv("HOARDSTUFF_PLUGIN_NUMISTA_KEY", "the-servers")
     assert not Numista.ready()
 

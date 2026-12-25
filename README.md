@@ -16,6 +16,8 @@ Self-hosted shelves for everything your household collects: books, DVDs, music, 
 - **Nothing in the way.** You only see the types you collect, and all the others when you start a new collection.
 - **One container.** SQLite is built in; PostgreSQL, MariaDB, and Redis or Valkey are there if you want them.
 
+HoardStuff is meant for families and friends: a household, and the people you know. Running it as a large or public service isn't supported.
+
 > HoardStuff is a prototype. There is no release yet, so for now you get the newest test build.
 
 ## Run it

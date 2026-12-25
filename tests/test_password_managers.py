@@ -12,7 +12,7 @@ def kept_off(page) -> bool:
     return "data-1p-ignore" in re.search(r"<body[^>]*>", page.text)[0]
 
 
-@pytest.mark.parametrize("name", ["home", "search", "scan", "lists", "wishes", "loans", "places", "settings", "keys"])
+@pytest.mark.parametrize("name", ["home", "search", "scan", "lists", "wishes", "loans", "places", "sources"])
 def test_kept_off_ordinary_pages(client, people, name):
     client.force_login(people["alex"])
     page = client.get(reverse(name))

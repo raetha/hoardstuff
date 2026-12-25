@@ -9,7 +9,6 @@ from markdown.extensions.toc import slugify
 
 from hoardstuff import siteconfig
 from hoardstuff.connections import sources
-from hoardstuff.connections.models import Connection
 from hoardstuff.plugins.loading import find, loaded
 from hoardstuff.plugins.marks import service_mark
 
@@ -58,28 +57,11 @@ def test_saving_one_type_leaves_the_other_keys_alone(client, people):
     address = reverse("sources") + "?type=lego"
     page = client.get(address).text
     assert "Brickset" in page and "Rebrickable" in page and "No key needed" in page and "igdb_client_id" not in page
-    assert "a key of their own" in page  # for BrickEconomy, which only takes a person's
+    assert 'name="own-brickeconomy"' in page  # for BrickEconomy, which only takes a person's
     answer = client.post(address, {"brickset_key": "bricks", "igdb_client_id": "other", "refresh_days": "5"})
     assert answer["Location"] == address
     saved = siteconfig.values()
     assert (saved["brickset_key"], saved["igdb_client_id"], saved["refresh_days"]) == ("bricks", "twitch", "5")
-
-
-@pytest.mark.django_db
-def test_only_who_runs_the_server_sees_its_sources(client, people):
-    client.force_login(people["robin"])
-    assert client.get(reverse("sources")).status_code == 403
-
-
-@pytest.mark.django_db
-def test_a_person_sees_every_source_and_a_box_for_each_key(client, people, family):
-    client.force_login(people["alex"])
-    page = client.get(reverse("keys")).text
-    assert "MusicBrainz" in page and 'id="me-tmdb"' in page and f'id="{family.pk}-tmdb"' in page
-    assert 'id="me-numista"' in page and f'id="{family.pk}-numista"' not in page
-    address = reverse("keys") + "?type=screen"
-    answer = client.post(address, {"holder": "me", "service": "tmdb", "secret": "a key"})
-    assert answer["Location"] == f"{address}#tmdb" and Connection.objects.get().secret == "a key"
 
 
 PLUGIN = """

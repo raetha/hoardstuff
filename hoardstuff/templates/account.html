@@ -13,7 +13,7 @@
     {% if not user.has_usable_password %}<p>{% translate "You don't have one: you sign in another way. With a password you can always get in, also when that doesn't work." %}</p>{% endif %}
     {% for field in password %}<div class="f"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
     <button class="btn">{% if user.has_usable_password %}{% translate "Change password" %}{% else %}{% translate "Choose this password" %}{% endif %}</button></fieldset></form>
-  <p style="margin-top:36px">{% url 'keys' as keys_url %}{% blocktranslate trimmed %}<a href="{{ keys_url }}">Your lookup keys</a>, for places that know about films, games and books.{% endblocktranslate %}</p>
+  <p style="margin-top:36px">{% url 'sources' as sources_url %}{% blocktranslate trimmed %}<a href="{{ sources_url }}">Data sources</a>: where details and prices come from, and which of those are on.{% endblocktranslate %}</p>
   <p>{% url 'linked' as linked_url %}{% blocktranslate trimmed %}<a href="{{ linked_url }}">Linked accounts</a>, to keep your collections in step with other services.{% endblocktranslate %}</p>
   <p>{% url 'export' as export_url %}{% blocktranslate trimmed %}<a href="{{ export_url }}">Export your collections</a> to a file, to keep or to use elsewhere.{% endblocktranslate %} {% url 'bring_back' as bring_back_url %}{% blocktranslate trimmed %}You can also <a href="{{ bring_back_url }}">bring an export back</a>.{% endblocktranslate %}</p>
   <p>{% url 'offline' as offline_url %}{% blocktranslate trimmed %}<a href="{{ offline_url }}">On your phone</a>: put HoardStuff on the home screen, and keep a copy for when there is no connection.{% endblocktranslate %}</p>

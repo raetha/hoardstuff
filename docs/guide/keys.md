@@ -15,7 +15,7 @@ You don't need all of these. Start with the type you collect:
 | Music | [Discogs](#discogs): pressings that MusicBrainz doesn't have, and linking your account | Free | A short form |
 | Books | [Google Books](#google-books): more requests | Free | Several steps, and you can do without |
 
-These three say what things are [worth](values.md#market-prices). Their terms allow only your own use:
+These say what things are [worth](values.md#market-prices), and each person needs a key of their own for them:
 
 | You collect | Get a key for | What it costs |
 | --- | --- | --- |
@@ -27,8 +27,11 @@ Everything else works [without a key](lookups.md). Sending email through a Googl
 
 ## Where to paste a key
 
-- **For just yourself:** open **Your account → Your lookup keys**, find the service, paste the key and choose **Save**. If you manage a family, there is a second box for a key that works for everyone in it.
-- **For everyone on the server,** if you run it: open **Server settings → Data sources**, paste it there and choose **Save** at the bottom.
+Open **Your account → Data sources**, find the service, paste the key and choose **Save** at the bottom.
+
+- **Most keys work for everyone on the server,** so only one person has to get them: whoever runs it. The others see there which sources are on, and have nothing to enter.
+- **Three keys are yours alone:** PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
+- **Metron can be either.** One token for the server will do for a household or a few friends. Anyone can also enter their own, which is then used for them.
 
 A key is a kind of password. Don't put it in an email or a screenshot. HoardStuff shows only its last four characters once it is saved.
 
@@ -92,7 +95,7 @@ BoardGameGeek has its own page about this: [Using the XML API](https://boardgame
 
 ## Metron
 
-For comics. Metron wants each person to have an account of their own, so if several of you collect comics, let everyone do this for themselves.
+For comics. One token, from whoever runs the server, will do for a household or a few friends. Metron wants the users of anything larger to have an account each. To sync a comics collection, everyone needs their own anyway.
 
 1. [Make an account at Metron](https://metron.cloud), or sign in.
 2. Open your profile page there and choose **API Tokens**. That is [this page](https://metron.cloud/accounts/tokens/).
@@ -160,7 +163,7 @@ For what video games are worth. This costs money: only its **Legendary** subscri
 1. [See what it costs](https://www.pricecharting.com/pricecharting-pro), and subscribe if it is worth it to you.
 2. Signed in there, open [your subscription](https://www.pricecharting.com/subscriptions) and choose **API/Download**.
 3. Copy the token, which has 40 characters.
-4. Paste it in the box for PriceCharting under **Your account → Your lookup keys**.
+4. Paste it in the box for PriceCharting under **Your account → Data sources**.
 
 ## BrickEconomy
 
@@ -169,7 +172,7 @@ For what LEGO sets are worth. This costs money: it comes with the Premium member
 1. Sign up at BrickEconomy, and choose **Subscribe** on [its page about Premium](https://www.brickeconomy.com/premium).
 2. Open [your API page](https://www.brickeconomy.com/my-api) and copy the key. If there is none yet, make one there.
 3. Leave write access off. HoardStuff only reads.
-4. Paste it in the box for BrickEconomy under **Your account → Your lookup keys**.
+4. Paste it in the box for BrickEconomy under **Your account → Data sources**.
 
 A key is good for 100 sets a day.
 
@@ -181,7 +184,7 @@ For what coins are worth.
 2. Open [its page about the API](https://en.numista.com/api/index.php) and choose **Activate API access**.
 3. Choose the **free plan**. It needs no credit card.
 4. Copy the key it gives you.
-5. Paste it in the box for Numista under **Your account → Your lookup keys**.
+5. Paste it in the box for Numista under **Your account → Data sources**.
 
 The free plan is good for 2,000 requests a month, or about 250 coins a week.
 
@@ -190,7 +193,7 @@ The free plan is good for 2,000 requests a month, or about 250 coins a week.
 - **Copy it again.** A space or a missing last character is the usual reason.
 - **Look for a second step** at the service: an email to confirm, or an application still waiting for approval.
 - **Check the right box.** IGDB's client ID and secret are easily swapped.
-- **Your own key comes first.** If yours is wrong, HoardStuff doesn't try your family's or the server's. Choose **Forget** beside it to use theirs.
+- **Do you see a key from before?** People and families could once have a key of their own for every service. Such a key still works for them until the server has one. Under **Data sources** you can remove yours, or, if you run the server, make it the one for everyone.
 - When a source can't answer, the page where you look something up says so.
 
 ## How we checked these steps

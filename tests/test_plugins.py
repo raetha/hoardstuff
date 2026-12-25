@@ -79,11 +79,11 @@ def test_someone_elses_plugin_looks_things_up(tmp_path, monkeypatch, client, peo
     assert set(found.problems) == {"both.py"}
     monkeypatch.setattr("hoardstuff.plugins.loading.loaded", lambda: found)
     client.force_login(people["robin"])
-    assert "Every film." in client.get("/keys/").text
+    assert "Every film." in client.get("/sources/").text
     code = "0025192354328"
     assert not lookup.ready("film-ery") and not lookup.find("screen", code, shops=False).candidates
     monkeypatch.setenv("HOARDSTUFF_PLUGIN_FILM_ERY_KEY", "the-servers")
-    assert "This server has one" in client.get("/keys/").text
+    assert "This server has a key" in client.get("/sources/").text
     result = lookup.find("screen", code, shops=False)
     assert result.certain and result.candidates[0].title.endswith("for the-servers")
     assert result.candidates[0].source == "film-ery" and result.candidates[0].source_name == "Filmery"
