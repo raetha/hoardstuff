@@ -106,6 +106,8 @@ A new Python version changes the Dockerfile, the workflows, `.ruff.toml`, `.gryp
 - **The demo** is saved from the app: every page that Alex can reach after `manage.py demo`. New pages, fields and looks appear in it by themselves, and new kinds of things once the `demo` command adds some. Searching and collection filters work, from lists written down while building. A new filter works by itself if it is a `<select>` in the collection page's search form.
 - **The front page** takes its features and install steps from the README. The logo, icon, colours and type are the app's own.
 
+The picture at the top of the README, `docs/images/home.png`, is a screenshot of the first page after `manage.py demo`, light, 1280 by 1500 pixels at twice the density. Make a new one when that page looks different.
+
 There is no wiki: these pages change in the same pull request as what they describe, and the tests check every link in them.
 
 ## Branches and releases

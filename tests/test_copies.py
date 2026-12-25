@@ -53,12 +53,6 @@ def sams(club):
     )  # fmt: skip
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 @pytest.mark.parametrize(
     ("one", "other", "are"),
     [
