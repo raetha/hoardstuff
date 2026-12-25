@@ -57,7 +57,7 @@ A coin book is the folder with a hole for each year and mint. In a collection of
 The coins in your collection fill the places by themselves. An empty place is a dashed circle.
 
 - **What a coin needs:** its year, its country and face value and, for a coin that has one, its mint mark. Fill in **Variety or error** for one that is special, such as **VDB** or **doubled die**. A year and mark in the title work too, such as **1909-S VDB Lincoln cent**.
-- **These may belong here**, below the book, lists coins that don't say enough yet, for example because the year is missing.
+- **These may belong here**, below the book, lists coins that don't say enough yet, for example because the country or the design is missing. In a book that goes by year, a coin needs its year first.
 - **Choose an empty place** to add that coin, with its details filled in, or to put it on a wish list.
 - **Missing**, at the top, shows only what you still need, as a list to take to a coin fair.
 - **Leave it out** takes a place that you aren't after out of the count. You can put it back.

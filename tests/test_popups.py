@@ -21,12 +21,6 @@ def dune(shelf):
     return Item.objects.create(collection=shelf, title="Dune")
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def test_page_leaves_out_what_is_around_it_only_for_a_popup(robin, dune):
     url = reverse("item_lend", args=[dune.pk])
     whole, popup = robin.get(url), robin.get(url, headers=POPUP)
