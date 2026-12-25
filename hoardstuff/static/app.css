@@ -140,6 +140,14 @@ h2 { font-size: 32px; }
 h3 { font-size: 24px; }
 p { margin: 0 0 12px; max-width: 68ch; }
 a { color: inherit; text-underline-offset: 3px; }
+/* A link that leaves HoardStuff opens a new tab. The arrow shows it, and screen readers say it. The footer is mostly such links. */
+a[target="_blank"]::after { content: "\a0↗"; }
+footer a[target="_blank"]::after { content: none; }
+@supports (content: "↗" / "new tab") {
+  a[target="_blank"]::after { content: "\a0↗" / ", " var(--new-tab, "opens in a new tab"); }
+  a[target="_blank"][aria-label]::after { content: "\a0↗" / ""; }
+  footer a[target="_blank"]::after { content: "" / ", " var(--new-tab, "opens in a new tab"); }
+}
 img { max-width: 100%; display: block; }
 /* Two rings, one light and one dark in every theme, so that one of them shows on any colour. */
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 2px var(--on-accent); }

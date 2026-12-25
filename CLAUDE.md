@@ -69,6 +69,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A picture that was taken away stays 30 days for undoing: `Picture.objects` and `item.pictures` leave it out, `Picture.everything` has it.
 - `@kept.until_changed` keeps a function's answers in memory until anything in the database changes (`docs/architecture.md`, "What is kept in memory"). Never change what comes out of one, and never let one depend on a table in `kept.QUIET`, the time or the language.
 - Search and statistics read `things.seen_by(person)`. Its things only have some columns and are shared: fetch an `Item` to show or change one.
+- A link that leaves HoardStuff has `target="_blank" rel="noreferrer"`, or the tests fail. `app.css` gives it its arrow. Only signing in or linking somewhere that sends people back stays in the same tab.
 - A link or form that only downloads has `data-stays`, or the line that says a page is on its way stays.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.

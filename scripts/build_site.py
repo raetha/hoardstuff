@@ -320,7 +320,8 @@ def to_html(text: str, source: str, page: str) -> tuple[str, list]:
                 return f'{name}="{REPO}/blob/{BRANCH}/{file}{part}"'
         return f'{name}="{html.escape("../" * page.count("/") + to) or "./"}"'
 
-    return ATTRIBUTE.sub(link, body).replace("<table>", '<div class="table"><table>').replace(
+    body = re.sub(r'<a (?=href="https?:)', '<a target="_blank" ', ATTRIBUTE.sub(link, body))
+    return body.replace("<table>", '<div class="table"><table>').replace(
         "</table>", "</table></div>"
     ), writer.toc_tokens
 
