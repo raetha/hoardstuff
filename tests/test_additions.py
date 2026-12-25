@@ -528,3 +528,36 @@ def test_expansions_that_were_here_before_get_their_games(games, catan):
     row = seafarers.belongs_with.get()
     assert (row.base, row.title, row.source_id) == (catan, "Catan", "13")
     assert row.key == lookup.series.plain_title("Catan") and not lonely.belongs_with.exists()
+
+
+def test_wikidata_knows_a_game_by_another_name_and_kind(monkeypatch):
+    """Catan is "The Settlers of Catan" there, and a game can be filed as a kind that nobody thought of."""
+    from hoardstuff.plugins.included.wikidata import Wikidata
+
+    def entity(number, title, *also, year=None, of=""):
+        claims = {"P577": {"time": f"+{year}-00-00T00:00:00Z"}} if year else {}
+        claims |= {"P8646": {"id": of}} if of else {}
+        return {
+            "id": number,
+            "labels": {"en": {"value": title}},
+            "aliases": {"en": [{"value": name} for name in also]} if also else {},
+            "claims": {prop: [{"mainsnak": {"datavalue": {"value": value}}}] for prop, value in claims.items()},
+        }
+
+    there = {
+        "Q1": entity("Q1", "The Settlers of Catan", "Catan", year=1995),
+        "Q2": entity("Q2", "Catan: Seafarers", year=1997, of="Q1"),
+        "Q3": entity("Q3", "Catan", year=2008),  # a video game
+    }
+
+    def answer(**asked):
+        if asked["action"] == "wbgetentities":
+            return {"entities": {number: there[number] for number in asked["ids"].split("|")}}
+        found = {"P31": ["Q3"], "P8646": ["Q2"], "P8646=Q1": ["Q2"]}
+        words = asked["srsearch"].partition("haswbstatement:")[2]
+        return {"query": {"search": [{"title": q} for q in found["P31" if words.startswith("P31") else words]]}}
+
+    monkeypatch.setattr(Wikidata, "_get", answer)
+    whole = Wikidata.additions(lookup.Candidate("Catan", "", year=1995), "boardgames")
+    assert [member.title for member in whole.members] == ["Catan: Seafarers"] and whole.source_id == "Q1"
+    assert Wikidata.additions(lookup.Candidate("Catan", "", year=2020), "boardgames") is None

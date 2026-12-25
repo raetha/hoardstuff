@@ -223,13 +223,6 @@ def check_amazon() -> int:
 
 def main() -> None:
     call_command("migrate", verbosity=0)
-    for q, e in Wikidata._entities(["Q17262", "Q1238110", "Q17271", "Q5038134", "Q107473916"], "labels|aliases|claims").items():
-        ids = Wikidata._ids(e, "P31")
-        print("##", q, Wikidata._label(e), [(i, n) for i, n in Wikidata._names(ids).items()], e.get("aliases"))
-    print("##", Wikidata._names(["Q131436", "Q142714", "Q1191150"]))
-    check_additions()
-    raise SystemExit(0)
-    call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
     for ask, words, *expected in QUESTIONS:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")

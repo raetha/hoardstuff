@@ -40,7 +40,8 @@ class Wikidata(Plugin):
     GAME_MAKERS = ("P287", "P50", "P170", "P178")  # designed by, author, creator, developer
     KINDS = {
         "screen": ["Q11424", "Q5398426", "Q24869", "Q202866", "Q29168811", "Q1259759"],
-        "boardgames": ["Q131436", "Q142714", "Q1191150"],
+        # Tabletop games, such as Carcassonne, and games with cards of their own, such as Dominion, are filed apart.
+        "boardgames": ["Q131436", "Q142714", "Q1191150", "Q3244175", "Q3177859"],
         # Video games, their expansions, compilations, remakes and remasters.
         "videogames": ["Q7889", "Q209163", "Q16070115", "Q4393107", "Q65963104"],
     }
