@@ -229,10 +229,12 @@ class DiscogsCollection(Plugin):
     key, name, kinds = "discogs-collection", "Discogs", ("music",)
     about = gettext_lazy("Keeps your records and your ratings the same here and there, by folder if you like.")
     key_help = gettext_lazy(
-        "A personal access token, which you make on Discogs' page for developers with Generate new token. If whoever "
-        "runs this server enters a Discogs key in Server settings, you can sign in there instead."
+        "A personal access token, which lets HoardStuff into your account until you make a new one there."
     )
     key_link = STEPS
+    key_page = f"{SITE}/settings/developers"
+    key_steps = gettext_lazy("Choose Generate new token.")
+    server_key = "discogs"
     icon = ICON
     reads = gettext_lazy("The records in your collection, with their folder, rating, grade and notes.")
     changes = gettext_lazy(

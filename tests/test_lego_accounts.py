@@ -8,6 +8,7 @@ import pytest
 import requests
 from django.utils import timezone
 
+from hoardstuff import siteconfig
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.saving import Known
 from hoardstuff.importing.spreadsheet import guess
@@ -148,7 +149,8 @@ def test_a_password_is_used_once_and_not_kept(robin, sets, request, caplog, serv
     page = robin.get(f"/collections/{sets.pk}/sync/").text
     assert "Your password is used once" in page
     filled_in = {"for": sets.pk, "secret": " my-key ", "username": username, "password": "hush hush"}
-    assert "Fill in the key" in robin.post(f"/linked/{service}/", filled_in | {"password": ""}, follow=True).text
+    assert "Fill in your username" in robin.post(f"/linked/{service}/", filled_in | {"password": ""}, follow=True).text
+    assert "Fill in the key" in robin.post(f"/linked/{service}/", filled_in | {"secret": ""}, follow=True).text
     wrong = robin.post(f"/linked/{service}/", filled_in | {"password": "nope"}, follow=True).text
     assert re.search("didn&#x27;t accept that|Invalid username or password", wrong) and "nope" not in wrong
     assert not Connection.objects.exists()
@@ -159,6 +161,42 @@ def test_a_password_is_used_once_and_not_kept(robin, sets, request, caplog, serv
     # What is there and not here is what people link it for.
     assert re.search(rf'<option value="owned" selected>|name="{service}-add" value="owned"[^>]* checked', seen)
     assert not any(secret in caplog.text for secret in SECRETS)
+
+
+@pytest.mark.parametrize(
+    ("setting", "service", "username", "kept"),
+    [
+        ("rebrickable_key", "rebrickable-collection", "robin", " tok-123"),
+        ("brickset_key", "brickset-collection", "robin b", " hash-9 robin b"),
+    ],
+)
+def test_the_servers_key_does_for_everyone(robin, people, sets, request, setting, service, username, kept):
+    there = request.getfixturevalue("theirs" if service.startswith("re") else "bricks")
+    page = f"/collections/{sets.pk}/sync/"
+    part = f'<form method="post" action="/linked/{service}/"'
+    assert "Whoever runs this server can set" in robin.get(page).text
+    people["robin"].is_staff = True
+    people["robin"].save()
+    seen = robin.get(page).text
+    assert f'<a href="/sources/#{setting.removesuffix("_key")}">Enter a key' in seen.split(part)[0]
+    siteconfig.save(setting, "my-key")
+    form = robin.get(page).text.split(part)[1].split("</form>")[0]
+    # Only Brickset counts what is asked with a key, so only there may someone want their own.
+    assert ("Use a key of your own" in form) == ('name="secret"' in form) == (setting == "brickset_key")
+    filled_in = {"for": sets.pk, "username": username, "password": "hush hush"}
+    wrong = robin.post(f"/linked/{service}/", filled_in | {"password": "nope"}, follow=True).text
+    assert re.search("has to check its key|Invalid username or password", wrong)
+    robin.post(f"/linked/{service}/", filled_in)
+    link = Link.objects.get()
+    assert link.connection.secret == kept and link.name.startswith("robin")
+    there.have("10294-1", **({"owned": True} if setting == "brickset_key" else {}))
+    link.synced.create(collection=sets, add="owned")
+    _sync(link)
+    assert [item.title for item in sets.items.all()] == ["Titanic"]
+    siteconfig.save(setting, "")
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert link.stopped and "no longer has a key" in link.problem
 
 
 def test_a_token_in_an_address_stays_out_of_the_log(theirs, people, sets, monkeypatch, caplog):

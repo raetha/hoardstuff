@@ -79,7 +79,7 @@ Covers in search results, and of what is missing from a series, are loaded by yo
 
 ## Accounts you link
 
-You approve HoardStuff at the service itself, or give it a key, and it doesn't see your password there. Rebrickable and Brickset are the exception, since they have no other way: your server sends your username and password to the service once, over an encrypted connection, to get a pass. It never saves the password or writes it in a log. You choose which of your collections sync with it. While at least one does, your server asks the service for changes about every hour. While none does, it asks nothing.
+You approve HoardStuff at the service itself, or give it a key, and it doesn't see your password there. Discogs is told your server's address, to send you back to it. With Discogs, Rebrickable and Brickset, your server's owner may have entered a key for everyone. The service then knows that whoever it gave that key to runs the program you link. Rebrickable and Brickset are the exception, since they have no other way: your server sends your username and password to the service once, over an encrypted connection, to get a pass. It never saves the password or writes it in a log. You choose which of your collections sync with it. While at least one does, your server asks the service for changes about every hour. While none does, it asks nothing.
 
 | Service | Read from there | Sent there |
 | --- | --- | --- |

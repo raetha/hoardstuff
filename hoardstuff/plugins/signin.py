@@ -8,7 +8,7 @@ import logging
 import secrets
 import time
 from dataclasses import dataclass, field
-from urllib.parse import parse_qsl, quote, urlencode
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from django.utils.translation import gettext as _
 
@@ -31,13 +31,16 @@ class DeviceSignIn:
     json: bool = False
     code_name: str = "device_code"
     headers: dict = field(default_factory=dict)
+    # What goes after the link to have the code filled in there, for a service that doesn't give such a link itself.
+    filled_in: str = ""
 
 
 @dataclass(frozen=True)
 class SecretSignIn:
-    """OAuth 1.0a, for a service that never went further. The person says yes there and gets a code to bring back here,
-    so this too works for a server that the service can't reach. It wants a secret of the app, which each server's
-    owner gets for themselves: one of ours would be for all to read.
+    """OAuth 1.0a, for a service that never went further. The person says yes there, and their browser brings them
+    back here. If the service doesn't want our address, it shows them a code to enter here instead. The service never
+    has to reach this server. It wants a secret of the app, which each server's owner gets for themselves: one of ours
+    would be for all to read.
 
     What comes of it is a token and its secret with a space between them, which never expire."""
 
@@ -80,6 +83,13 @@ class Pending:
     device_code: str = field(repr=False)
     interval: int = 5  # seconds to leave between asking whether they did
     expires_at: float = 0
+    opens: str = ""  # the same place with the code already filled in, where the service has that
+    returns: bool = False  # the service sends them back here by itself
+
+    def is_for(self, token: str) -> bool:
+        """Whether this is the sign-in that someone comes back from, for a service that sends them back."""
+        ours = self.device_code.partition(" ")[0]
+        return self.returns and bool(ours) and secrets.compare_digest(ours.encode(), token.encode())
 
 
 def _post(name: str, signin: DeviceSignIn, url: str, form: dict):
@@ -110,19 +120,23 @@ def _with_secret(name: str, signin: SecretSignIn, url: str, *held: str, **more):
     return status, (given["oauth_token"], given["oauth_token_secret"])
 
 
-def _begin_with_secret(name: str, signin: SecretSignIn) -> Pending:
-    status, answer = _with_secret(name, signin, signin.start)
+def _begin_with_secret(name: str, signin: SecretSignIn, back: str) -> Pending:
+    status, answer = _with_secret(name, signin, signin.start, **({"oauth_callback": back} if back else {}))
+    if back and status in (400, 401, 403):  # it may not like the address of a server at home
+        status, answer = _with_secret(name, signin, signin.start)
+        back = ""
     if status == 200:
         return Pending(
             code="",
             link=f"{signin.approve}?{urlencode({'oauth_token': answer[0]})}",
             device_code=" ".join(answer),
             expires_at=time.time() + 15 * 60,
+            returns=bool(back),
         )
     log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
     if status in (400, 401, 403):
         raise ServiceError(
-            _("%(name)s doesn't know this server. Its owner has to check the key and secret in Server settings.")
+            _("%(name)s doesn't know this server. Its owner has to check the key and secret under Data sources.")
             % {"name": name}
         )
     raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})
@@ -143,9 +157,17 @@ def _finish_with_secret(name: str, signin: SecretSignIn, pending: Pending, code:
     raise ServiceError(_("%(name)s couldn't finish signing in (%(status)s).") % {"name": name, "status": status})
 
 
-def begin(name: str, signin: DeviceSignIn | SecretSignIn) -> Pending:
+def _opens(signin: DeviceSignIn, link: str, code: str, given) -> str:
+    """The link with the code in it. One that a service gives is only followed to the place it names itself."""
+    if isinstance(given, str) and given.startswith("https://") and urlsplit(given).netloc == urlsplit(link).netloc:
+        return given
+    return link.rstrip("/") + signin.filled_in.format(code=quote(code, safe="")) if signin.filled_in else ""
+
+
+def begin(name: str, signin: DeviceSignIn | SecretSignIn, back: str = "") -> Pending:
+    """*back* is where a service may send people once they said yes, when it can."""
     if isinstance(signin, SecretSignIn):
-        return _begin_with_secret(name, signin)
+        return _begin_with_secret(name, signin, back)
     form = {"client_id": signin.client_id, **({"scope": signin.scope} if signin.scope else {})}
     status, answer = _post(name, signin, signin.start, form)
     try:
@@ -158,6 +180,7 @@ def begin(name: str, signin: DeviceSignIn | SecretSignIn) -> Pending:
                 device_code=answer["device_code"],
                 interval=max(int(answer.get("interval") or 5), 1),
                 expires_at=time.time() + int(answer["expires_in"]),
+                opens=_opens(signin, link, answer["user_code"], answer.get("verification_uri_complete")),
             )
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as exc:
         log.warning("%s started a sign-in in a way that can't be read (%s)", name, type(exc).__name__)

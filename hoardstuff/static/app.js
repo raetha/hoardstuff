@@ -256,6 +256,19 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     for (const button of document.querySelectorAll("[data-once] button")) button.disabled = false;
   });
 
+  // Whoever comes back from saying yes somewhere else doesn't have to say here that they did.
+  const linking = $("[data-looks]");
+  if (linking) {
+    const since = Date.now();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || Date.now() - since < linking.dataset.looks * 1000) return;
+      const looked = document.createElement("input");
+      Object.assign(looked, { type: "hidden", name: "looked", value: "1" });
+      linking.append(looked);
+      linking.requestSubmit();
+    });
+  }
+
   // Ticking many things: all or none, a row of them with Shift, and how many there are.
   for (const form of document.querySelectorAll("[data-tick]")) {
     const things = $("[data-things]", form); // where the form has other boxes too

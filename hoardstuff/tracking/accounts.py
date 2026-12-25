@@ -8,11 +8,12 @@ from django import forms
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from hoardstuff.asked import number, refused
 from hoardstuff.connections.models import Connection
@@ -221,13 +222,23 @@ def _log_in(request, plugin: Plugin) -> str:
     """What a service gives for someone's password, which goes no further than here."""
     filled_in = [request.POST.get(name, "") for name in ("secret", "username", "password")]
     key, username, password = filled_in[0].strip(), filled_in[1].strip(), filled_in[2]
-    if not (key and username and password):
+    if not (username and password):
+        raise ServiceError(_("Fill in your username and your password first."))
+    if not key and not plugin.has_server_key:
         raise ServiceError(_("Fill in the key, your username and your password first."))
     try:
         with _answering(plugin):
             return plugin.log_in(key, username, password)
     except Refused as exc:
-        raise _not_let_in(plugin) from exc
+        if key:
+            raise _not_let_in(plugin) from exc
+        raise ServiceError(
+            _(
+                "%(name)s didn't accept that. Check your username and password. If those are right, whoever runs this "
+                "server has to check its key."
+            )
+            % {"name": plugin.name}
+        ) from exc
 
 
 def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = "", tokens=None) -> None:
@@ -289,7 +300,7 @@ def link(request, service):
             raise Http404
     try:
         if plugin.signin:
-            pending = begin(plugin.name, plugin.signin)
+            pending = begin(plugin.name, plugin.signin, request.build_absolute_uri(reverse("link_back")))
             request.session[WAITING] = {
                 "service": plugin.key, "name": plugin.name, "shelf": shelf and shelf.pk, **asdict(pending)
             }  # fmt: skip
@@ -311,18 +322,44 @@ def link_finish(request):
     if not waiting or "stop" in request.POST:
         request.session.pop(WAITING, None)
         return _back(waiting and waiting["shelf"])
+    return _finish(request, waiting, request.POST.get("code", "").strip()[:200], quietly="looked" in request.POST)
+
+
+@require_GET
+def link_back(request):
+    """Where a service sends someone who said yes or no there. Only for the sign-in this browser started, or a link
+    from someone else could put their account here."""
+    waiting = request.session.get(WAITING)
+    refused = request.GET.get("denied", "")
+    if not waiting or not _pending(waiting).is_for(refused or request.GET.get("oauth_token", "")):
+        messages.error(request, _("That sign-in is no longer going on. Start again."))
+        return _back(waiting and waiting["shelf"])
+    if refused:
+        del request.session[WAITING]
+        messages.error(request, _("You said no at %(name)s, so nothing is linked.") % {"name": waiting["name"]})
+        return _back(waiting["shelf"])
+    return _finish(request, waiting, request.GET.get("oauth_verifier", "")[:200])
+
+
+def _pending(waiting: dict) -> Pending:
+    return Pending(**{key: value for key, value in waiting.items() if key not in ("service", "name", "shelf")})
+
+
+def _finish(request, waiting: dict, code: str, quietly: bool = False):
+    """Asks the service whether they said yes. *quietly* says nothing when they haven't yet, for a page that looks by
+    itself."""
     plugin = _plugin(waiting["service"])
     # They may have lost the collection since they started.
     shelf = next((shelf for shelf in _fitting(request.user, plugin) if shelf.pk == waiting["shelf"]), None)
-    pending = Pending(**{key: value for key, value in waiting.items() if key not in ("service", "name", "shelf")})
     try:
         if not plugin.signin:  # its key was taken out of the settings in the meantime
             raise SignInNeeded(_("That took too long. Start again for a new code."))
-        tokens = finish(plugin.name, plugin.signin, pending, request.POST.get("code", "").strip()[:200])
+        tokens = finish(plugin.name, plugin.signin, _pending(waiting), code)
         if tokens is None:
-            messages.error(
-                request, _("%(name)s hasn't heard from you yet. Enter the code there first.") % {"name": plugin.name}
-            )
+            if not quietly:
+                messages.error(
+                    request, _("%(name)s hasn't heard from you yet. Say yes there first.") % {"name": plugin.name}
+                )
         else:
             del request.session[WAITING]
             _keep(request, plugin, shelf, tokens=tokens)
