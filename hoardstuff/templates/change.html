@@ -9,7 +9,7 @@
   {% if yours %}<p>{% blocktranslate trimmed count yours=yours %}What you noted for yourself changed on {{ yours }} thing.{% plural %}What you noted for yourself changed on {{ yours }} things.{% endblocktranslate %}</p>{% endif %}
   {% for one in found %}<section class="change">
     <h2>{% if one.thing.has_page %}<a href="{% url 'item' one.thing.pk %}">{{ one.thing.called }}</a>{% else %}{{ one.thing.called }}{% endif %}</h2>
-    {% if one.change.can_undo %}<form method="post" action="{% url 'change_undo_one' action.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ one.change.pk }}"><button class="btn" aria-label="{% blocktranslate trimmed with called=one.thing.called %}Undo it for {{ called }}{% endblocktranslate %}">{% translate "Undo it for this one" %}</button></form>{% endif %}
+    {% if one.change.can_undo %}<form method="post" action="{% url 'change_undo_one' action.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ one.change.pk }}"><button class="btn" aria-label="{% translate "Undo it for this one" %}: {{ one.thing.called }}">{% translate "Undo it for this one" %}</button></form>{% endif %}
     {% include "_was.html" with rows=one.rows item=one.thing change=one.change %}
   </section>{% endfor %}
   {% if more > 0 %}<p>{% blocktranslate trimmed count more=more %}And {{ more }} more.{% plural %}And {{ more }} more.{% endblocktranslate %}</p>{% endif %}

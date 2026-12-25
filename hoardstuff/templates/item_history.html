@@ -8,7 +8,7 @@
     <h2>{{ entry.change.at|moment }}</h2>
     <p class="soft">{% if entry.change.source %}{% if entry.source %}{% blocktranslate trimmed with source=entry.source %}New from {{ source }}{% endblocktranslate %}{% else %}{% translate "New from its source" %}{% endif %}{% elif entry.change.by %}{% blocktranslate trimmed with person=entry.change.by %}Changed by {{ person }}{% endblocktranslate %}{% else %}{% translate "Changed by someone who has left" %}{% endif %}</p>
     {% if entry.change.action.undone_at %}<p class="soft">{% translate "Undone since." %}</p>{% endif %}
-    {% if entry.change.has_button %}<form method="post" action="{% url 'item_restore' item.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ entry.change.pk }}"><button class="btn" aria-label="{% blocktranslate trimmed with when=entry.change.at|moment %}Undo the change of {{ when }}{% endblocktranslate %}">{% translate "Undo this change" %}</button></form>{% endif %}
+    {% if entry.change.has_button %}<form method="post" action="{% url 'item_restore' item.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ entry.change.pk }}"><button class="btn" aria-label="{% translate "Undo this change" %}: {{ entry.change.at|moment }}">{% translate "Undo this change" %}</button></form>{% endif %}
     {% include "_was.html" with rows=entry.rows change=entry.change restore=1 %}
   </section>{% empty %}<p>{% blocktranslate trimmed with day=item.added_at|date:_("j F Y") %}Nothing has changed lately. It was added on {{ day }}.{% endblocktranslate %}</p>{% endfor %}
   {% if kept %}<p class="soft">{% blocktranslate trimmed count days=kept.days %}Changes are kept for {{ days }} day.{% plural %}Changes are kept for {{ days }} days.{% endblocktranslate %}</p>{% endif %}

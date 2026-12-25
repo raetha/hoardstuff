@@ -317,7 +317,7 @@ def test_one_thing_of_many(robin, more):
     several(robin, more, condition="good")
     action = Action.objects.get()
     page = robin.get(reverse("change", args=[action.pk]))
-    assert page.text.count("Undo it for this one") == 3 and "Undo all of it" in page.text
+    assert page.text.count(">Undo it for this one<") == 3 and "Undo all of it" in page.text
     one = action.changes.get(item=more[1])
     robin.post(reverse("change_undo_one", args=[action.pk]), {"change": one.pk})
     assert [fresh(item).condition for item in more] == ["good", "", "good"]
