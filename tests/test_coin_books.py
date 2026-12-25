@@ -21,12 +21,6 @@ def stamps(people):
     )
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def coin(shelf, title="Lincoln cent", year=None, mint="", variety="", value="1 cent", maker="United States", **more):
     data = {"mint_mark": mint, "variety": variety, "face_value": value} | more
     return Item.objects.create(
@@ -268,6 +262,16 @@ def test_a_collection_is_narrowed_by_year_mint_and_variety(robin, coins):
     assert len(robin.get(f"{page}?data.variety=nonsense&year=x").context["page"].object_list) == 4
     more = robin.get(f"{page}?year=1909&data.mint_mark=s").context["several"]
     assert _titles(robin.get(f"/search/?{more}")) == {"1909-S"}
+
+
+def test_narrowing_finds_a_coin_in_a_set(robin, coins):
+    whole = coin(coins, "Proof set", 1990, value="")
+    inside = coin(coins, year=1990, mint="S")
+    Item.objects.filter(pk=inside.pk).update(box=whole)
+    page = f"/collections/{coins.pk}/"
+    assert len(robin.get(page).context["page"].object_list) == 1
+    assert ("s", "S") in robin.get(page).context["picks"][1].options
+    assert _titles(robin.get(f"{page}?data.mint_mark=s")) == {"1990-S"}
 
 
 def test_a_search_finds_a_coin_as_collectors_write_it(robin, coins):

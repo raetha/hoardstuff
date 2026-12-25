@@ -16,6 +16,53 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, everything before 0.1.0, after tags, views for each type and coin books
+
+At the owner's request, the whole project with every step of the general checklist, with most care for what the review before could only do in part and for what came since (pull requests 94 to 99). Reviewed at `2fade6b`.
+
+1. **Pull requests and versions:** none open at the start. Every package, the barcode reader and the proxy images are the newest. PostgreSQL 19 and MariaDB 13 are new major versions, held until their first patch release. The commits of the actions haven't changed since they were last compared with their tags.
+2. **Security:** nothing found that holds. All code since the last review was read, and CodeQL (Python, JavaScript, workflows) and pip-audit ran: only CVE-2026-137940 in Pillow, in a part that isn't used, still without a fix. On a running server: strangers get nothing from the new addresses (tags, scanning, labels, coin books), an upload of 3 GB to the sign-in page is refused at once without using memory, guessing stops after 10 tries whatever address someone claims, odd values in every filter of a public page's address never gave an error or a slow answer, nor did they in the new pages with an account, and a new server shows nothing without its code. 60 half-sent requests still hold everyone up for half a minute (`architecture.md`, "What one person can use up"). Workflows were read again. Alerts on GitHub can't be read from a session.
+3. **Correctness:** fixed.
+    - The year or mint of a coin inside a set could be picked above a collection, and then found nothing.
+    - A test took any three words with hyphens for a recovery code.
+
+    The tests pass on SQLite, PostgreSQL and MariaDB, with a coverage of 96%. The image was built and tried in CI only: Alpine's packages can't be reached from here. `dev` had one failed run since the last review, fixed in the next push.
+4. **Tests and tooling:** fixed. The website's build asked for each filtered list once for every page of a collection, which took 5 minutes, and now asks once: about a minute and a half. `measure.py` also times coins and coin books. Eleven test files had the same fixture. No fixture or helper is unused. The live check of the sources ran on 24 December and passed.
+5. **Performance:** fixed. Four people who opened a coin book of 10,000 coins at the same time waited 14 seconds, and 18 for the page to start one. Now 0.7 and 0.9: what coins say is kept in memory. In milliseconds:
+
+    | | SQLite, 5,000 books and as many coins | SQLite, 10,000 of each | MariaDB, 5,000 | PostgreSQL, 5,000 |
+    | --- | --- | --- | --- | --- |
+    | Home | 60 | 74 | 99 | 92 |
+    | A collection | 48 | 68 | 90 | 61 |
+    | A thing | 45 | 57 | 83 | 84 |
+    | Search | 62 | 80 | 100 | 99 |
+    | Search, everything | 127 | 222 | 173 | 150 |
+    | Statistics | 131 | 208 | 139 | 140 |
+    | A coin book, before | 185 | 241 | 239 | 143 |
+    | A coin book, now | 27 | 27 | | |
+    | Starting a coin book, before | 536 | 596 | 411 | 357 |
+    | Starting a coin book, now | 76 | 74 | | |
+    | Export, JSON | 1,913 | 3,856 | 2,293 | 2,061 |
+    | Export, Excel | 3,384 | 5,035 | 3,769 | 2,719 |
+
+    The MariaDB and PostgreSQL figures are from before the coin books got quicker. The same page can take half as long again from one run to the next. Queries don't grow with the number of things. Valkey changes little for one person. With gunicorn, four people who each open every main page with 10,000 things wait 5 seconds in all, where it was 25. One processor core is as quick for one person. Memory is 200 to 280 MB. Not measured: a real Raspberry Pi.
+6. **Quality bar:** doesn't apply, since there is no outside one for this kind of project.
+7. **Upstream:** nothing to change. Trakt now gives its lists of what was watched in pages and without seasons, which the plugin expects. Simkl's old way to link stops around April 2027, and we use the new one. MusicBrainz changes its search on 19 January 2027, in fields that we don't read. Scryfall allows two searches a second, and we ask one. BoardGameGeek's page on using its API was read again, and its "Powered by BGG" mark is in the footer now. The terms of the other sources weren't read again.
+8. **Translations:** everything on screen is marked. A trial language with an accent on every vowel showed no English on 190 pages, other than names and what people typed.
+9. **Documentation:** fixed. The guide gave a wrong example of a coin that doesn't say enough, and the README's picture was from the first day. All other pages were read and nothing else was found wrong. The names of settings and files in them, and all links, were checked against the code by script. The steps for getting keys weren't tried again at the services.
+10. **Leftovers:** moving things between types and quicker exports are off the backlog, as the owner decided. No unused code found.
+11. **Structure:** fixed. The view of a collection's page had grown to 96 statements. How it is shown, the place and the person are functions of their own now. Copied code: no more than a few lines anywhere. `restoring.py`, 920 lines, is long but does one job.
+12. **As people see it:** fixed.
+    - Names on drawn coins ran into the drawing. A coin now has a rim.
+    - In a forced-colours mode, such as Windows' contrast themes, places in a coin book that were filled looked empty.
+    - On a collection of cards, the selectors moved when a game was picked.
+    - The cover of a card is now called by its title and game, as it reads.
+
+    axe-core on 190 pages in four themes and with a server's own colours, light and dark, at 320 and 1280 pixels finds nothing else that holds. With the longest names, no page is wider than the screen, also at 200%. The main pages work with only a keyboard, and nothing moves with reduced motion. Only Chromium was used, and no screen reader or real phone.
+13. **Workflow:** as it should be, settings on GitHub included.
+14. **Before a release:** 0.1.0 is still right. The changelog has to become a short announcement, the migrations one clean start, and Trakt needs a production client ID.
+15. **Record:** this.
+
 ## 2026-12-24, everything before 0.1.0, with speed and structure first
 
 At the owner's request, the whole project with every step of the general checklist, looking hardest for code that is written twice, designs that turned out wrong, and what makes a small machine wait. Reviewed at `b777f91`; the fixes are in pull requests 91, 92 and the one with this record.

@@ -9,8 +9,6 @@ Known work for later, most useful first within each group.
 - Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are plugins (`docs/plugins.md`). Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Quicker exports: 10,000 things take 4 to 5 seconds.
-- Move things between types.
 - Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
@@ -25,7 +23,6 @@ Known work for later, most useful first within each group.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
-- BoardGameGeek's "Powered by BGG" logo in the footer, before a public server uses it. It has to be one of the files on [its page](https://boardgamegeek.com/using_the_xml_api). The footer says it in words until then.
 - What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).

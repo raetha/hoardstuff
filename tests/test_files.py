@@ -33,12 +33,6 @@ def zipped(**members) -> bytes:
 
 
 @pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
-@pytest.fixture
 def add(robin, book):
     def send(item=book, **more):
         given = {"what": "receipt", "file": upload(), **more}

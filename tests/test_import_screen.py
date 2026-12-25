@@ -27,12 +27,6 @@ def _own_folder(settings, tmp_path):
 
 
 @pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
-@pytest.fixture
 def films(people):
     return Collection.objects.create(
         owner=people["robin"], name="Films", type=CollectionType.objects.get(lookup="screen")
