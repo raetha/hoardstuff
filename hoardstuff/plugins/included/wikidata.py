@@ -254,11 +254,17 @@ class Wikidata(Plugin):
     @classmethod
     def _number_of(cls, thing: Candidate, kind: str) -> str:
         """The game of this name and year there, for one that came from another source."""
-        ids = cls._find(thing.title, "|".join(f"P31={q}" for q in cls.KINDS[kind]), limit=5)
-        for number, entity in (cls._entities(ids, "labels|claims") if ids else {}).items():
+        ids = cls._find(thing.title, "|".join(f"P31={q}" for q in cls.KINDS[kind]), limit=PAGE)
+        # Its expansions point to it as well, also when it is filed there as another kind of game.
+        more = cls._find(thing.title, cls.EXTENDS, limit=PAGE)
+        for one in (cls._entities(more, "claims") if more else {}).values():
+            ids += cls._ids(one, cls.EXTENDS)
+        ids = list(dict.fromkeys(ids))[:50]
+        for number, entity in (cls._entities(ids, "labels|aliases|claims") if ids else {}).items():
             came_out = cls._first_year(entity)
             near = thing.year and came_out and abs(came_out - thing.year) <= 1
-            if near and plain_name(cls._label(entity)) == plain_name(thing.title):
+            called = [cls._label(entity), *(a["value"] for a in entity.get("aliases", {}).get("en", []))]
+            if near and plain_name(thing.title) in map(plain_name, called):
                 return number
         return ""
 

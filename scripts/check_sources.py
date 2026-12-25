@@ -223,24 +223,11 @@ def check_amazon() -> int:
 
 def main() -> None:
     call_command("migrate", verbosity=0)
-    for kind, title in (
-        ("boardgames", "Catan"), ("boardgames", "Carcassonne"), ("boardgames", "Dominion"), ("boardgames", "Pandemic"),
-        ("videogames", "The Elder Scrolls V: Skyrim"), ("videogames", "Stellaris"),
-    ):  # fmt: skip
-        only = "|".join(f"P31={q}" for q in Wikidata.KINDS[kind])
-        for how, ids in (
-            ("kinds", Wikidata._find(title, only, limit=20)),
-            ("any", Wikidata._find(title, limit=8)),
-            ("intitle", Wikidata._find(title, "P8646", limit=20)),
-        ):
-            found = Wikidata._entities(ids, "labels|claims") if ids else {}
-            of = {q for e in found.values() for p in ("P31", "P8646") for q in Wikidata._ids(e, p)}
-            names = Wikidata._names(of)
-            print("##", title, how)
-            for q, e in found.items():
-                print("  ", q, Wikidata._label(e), Wikidata._first_year(e), Wikidata._values(e, "P571")[:1] and
-                      Wikidata._values(e, "P571")[0].get("time"), [names.get(k) for k in Wikidata._ids(e, "P31")],
-                      "of", [(k, names.get(k)) for k in Wikidata._ids(e, "P8646")])
+    for q, e in Wikidata._entities(["Q17262", "Q1238110", "Q17271", "Q5038134", "Q107473916"], "labels|aliases|claims").items():
+        ids = Wikidata._ids(e, "P31")
+        print("##", q, Wikidata._label(e), [(i, n) for i, n in Wikidata._names(ids).items()], e.get("aliases"))
+    print("##", Wikidata._names(["Q131436", "Q142714", "Q1191150"]))
+    check_additions()
     raise SystemExit(0)
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
