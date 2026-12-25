@@ -3,7 +3,7 @@ import base64,json,random,sys,time,multiprocessing as mp
 from pathlib import Path
 import cv2,numpy as np,requests
 sys.path.insert(0,str(Path(__file__).parent));import photos
-HOME=Path.home()/"scans";SETS="lea leb ced 2ed 3ed sum fbb 4ed 4bb 5ed arn atq leg drk fem ice hml all chr mir vis wth por tmp sth none".split();RADIUS={"lea":4.05,"ced":0}
+HOME=Path.home()/"scans";SETS="lea leb ced 2ed 3ed sum fbb 4ed 5ed arn atq leg drk fem ice hml all chr mir vis wth por tmp sth none".split();RADIUS={"lea":4.05,"ced":0}
 S=requests.Session();S.headers={"User-Agent":"HoardStuff card pictures (+https://github.com/raetha/hoardstuff)","Accept":"*/*"}
 def cards(q,name):
     f=HOME/f"{name}.json"

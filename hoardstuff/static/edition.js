@@ -1,5 +1,5 @@
 // A closer look at a card that was recognized, for what tells its printings apart: its border, its corners, the edge of
-// its frame, its set's sign and the small print. All of it stays on the phone, and only what was found is sent.
+// its frame, its set's sign and the small print. The picture stays on the phone, and only what was found is sent.
 const CardEdition = (() => {
   const [WIDE, HIGH] = [63, 88]; // of a card, in millimetres. Everything below is in those
 
@@ -198,45 +198,70 @@ const CardEdition = (() => {
     return { numbers: Float32Array.from(out), groups };
   };
 
-  // ---- the small print
+  // ---- beside the pictures of its printings
 
-  // Where it is, as parts of the card's height: at the bottom, or for Yu-Gi-Oh! under the picture.
-  const PRINT = { bottom: [0.905, 0.99], code: [0.695, 0.765] };
+  const [ACROSS, DOWN] = [504, 704]; // eight to a millimetre
+  const TILE = 24;
+  const STEP = 12;
+  const SHIFT = 4; // a print is seldom quite in the middle of its card
 
-  // A line of it, dark on light and evenly lit, as a picture for the text reader.
-  const strip = (picture, corners, band, high = 150) => {
-    const [top, bottom] = PRINT[band].map((part) => part * HIGH);
-    const wide = Math.round((high * 58) / (bottom - top));
-    const light = lightOf(cut(picture, placing(corners), 2.5, top, 60.5, bottom, wide, high));
-    // Beside the average around it, so that neither shine nor the frame's own colours count.
-    const sums = new Float64Array((wide + 1) * (high + 1));
-    const squares = new Float64Array((wide + 1) * (high + 1));
-    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
-      const [at, one] = [(y + 1) * (wide + 1) + x + 1, light[y * wide + x]];
-      sums[at] = one + sums[at - 1] + sums[at - wide - 1] - sums[at - wide - 2];
-      squares[at] = one * one + squares[at - 1] + squares[at - wide - 1] - squares[at - wide - 2];
+  // A whole card, straightened, with each spot beside what is around it. So neither light nor faded ink counts, only
+  // what is drawn there.
+  const drawing = (picture, corners) => {
+    const light = lightOf(cut(picture, placing(corners), 0, 0, WIDE, HIGH, ACROSS, DOWN));
+    const sums = new Float64Array((ACROSS + 1) * (DOWN + 1));
+    const squares = new Float64Array(sums.length);
+    for (let y = 0; y < DOWN; y++) for (let x = 0; x < ACROSS; x++) {
+      const [at, one] = [(y + 1) * (ACROSS + 1) + x + 1, light[y * ACROSS + x]];
+      sums[at] = one + sums[at - 1] + sums[at - ACROSS - 1] - sums[at - ACROSS - 2];
+      squares[at] = one * one + squares[at - 1] + squares[at - ACROSS - 1] - squares[at - ACROSS - 2];
     }
-    const [reachX, reachY] = [Math.round(high / 3), Math.round(high / 6)];
-    const even = new Float32Array(light.length);
-    let bright = 0;
-    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
-      const [l, t, r, b] = [Math.max(0, x - reachX), Math.max(0, y - reachY), Math.min(wide, x + reachX), Math.min(high, y + reachY)];
-      const within = (table) => (table[b * (wide + 1) + r] - table[t * (wide + 1) + r] - table[b * (wide + 1) + l] + table[t * (wide + 1) + l]) / ((r - l) * (b - t));
-      const average = within(sums);
-      const one = (light[y * wide + x] - average) / (Math.sqrt(Math.max(0, within(squares) - average * average)) + 6);
-      even[y * wide + x] = one;
-      bright += one ** 3;
+    const out = new Float32Array(light.length);
+    for (let y = 0; y < DOWN; y++) for (let x = 0; x < ACROSS; x++) {
+      const [l, t, r, b] = [Math.max(0, x - 10), Math.max(0, y - 10), Math.min(ACROSS, x + 11), Math.min(DOWN, y + 11)];
+      const [a1, a2, a3, a4] = [b * (ACROSS + 1) + r, t * (ACROSS + 1) + r, b * (ACROSS + 1) + l, t * (ACROSS + 1) + l];
+      const count = (r - l) * (b - t);
+      const mean = (sums[a1] - sums[a2] - sums[a3] + sums[a4]) / count;
+      const square = (squares[a1] - squares[a2] - squares[a3] + squares[a4]) / count;
+      out[y * ACROSS + x] = (light[y * ACROSS + x] - mean) / (Math.sqrt(Math.max(0, square - mean * mean)) + 8);
     }
-    // Letters are the fewer cells, so whichever way it leans is their side.
-    const sign = bright > 0 ? -1 : 1;
-    const data = new Uint8ClampedArray(4 * even.length);
-    for (let i = 0; i < even.length; i++) {
-      const one = Math.min(255, Math.max(0, 190 + 75 * sign * even[i]));
-      data.set([one, one, one, 255], 4 * i);
-    }
-    return { data, width: wide, height: high };
+    return out;
   };
 
-  return { cut, features, lightOf, placing, sharpen, strip };
+  // How alike two drawings are in each tile, from -1 to 1, where they fit best.
+  const COLUMNS = Math.floor((ACROSS - TILE - 2 * SHIFT) / STEP) + 1;
+  const ROWS = Math.floor((DOWN - TILE - 2 * SHIFT) / STEP) + 1;
+  const alike = (one, other) => {
+    const out = new Float32Array(COLUMNS * ROWS);
+    for (let row = 0; row < ROWS; row++) for (let column = 0; column < COLUMNS; column++) {
+      const [left, top] = [SHIFT + column * STEP, SHIFT + row * STEP];
+      const at = (dx, dy) => {
+        let [ab, aa, bb] = [0, 0, 0];
+        for (let y = 0; y < TILE; y += 2) for (let x = (y >> 1) & 1; x < TILE; x += 2) {
+          const a = one[(top + y) * ACROSS + left + x];
+          const b = other[(top + dy + y) * ACROSS + left + dx + x];
+          ab += a * b;
+          aa += a * a;
+          bb += b * b;
+        }
+        return ab / (Math.sqrt(aa * bb) + 12);
+      };
+      let best = [-1, 0, 0];
+      for (let dy = -SHIFT; dy <= SHIFT; dy += 2) for (let dx = -SHIFT; dx <= SHIFT; dx += 2) {
+        const found = at(dx, dy);
+        if (found > best[0]) best = [found, dx, dy];
+      }
+      const [, x0, y0] = best;
+      for (let dy = Math.max(-SHIFT, y0 - 1); dy <= Math.min(SHIFT, y0 + 1); dy++) for (let dx = Math.max(-SHIFT, x0 - 1); dx <= Math.min(SHIFT, x0 + 1); dx++) {
+        if (dx === x0 && dy === y0) continue;
+        const found = at(dx, dy);
+        if (found > best[0]) best = [found, dx, dy];
+      }
+      out[row * COLUMNS + column] = best[0];
+    }
+    return out;
+  };
+
+  return { alike, COLUMNS, cut, drawing, features, lightOf, placing, ROWS, sharpen };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;
