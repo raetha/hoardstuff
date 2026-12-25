@@ -2,6 +2,8 @@
 
 How to run HoardStuff and how to use it. To see it first, [look around the demo](https://raetha.github.io/hoardstuff/demo/).
 
+HoardStuff is meant for families and friends: a household, and the people you know. Running it as a large or public service isn't supported. Some places that details come from only allow that too.
+
 ## Using it
 
 - [Collections](collections.md): put up a shelf, find things on it, and move them

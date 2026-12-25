@@ -11,7 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from hoardstuff import lookup
+from hoardstuff import lookup, siteconfig
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing.filling import fill
 from hoardstuff.importing.spreadsheet import read_spreadsheet
@@ -72,8 +72,8 @@ def comics(people):
 
 
 @pytest.fixture
-def metron(db, web, monkeypatch):
-    monkeypatch.setattr(Metron, "lookup_login", classmethod(lambda cls: ("", "tok")))
+def metron(db, web):
+    siteconfig.save("metron_token", "tok")
     web.answers["metron.cloud/api/issue/71/"] = CLOSER
     web.answers["metron.cloud/api/issue/"] = {"count": 1, "next": None, "results": [LISTED]}
     return web
@@ -141,7 +141,7 @@ def test_a_variant_keeps_its_own_cover(metron):
 
 
 def test_without_the_small_barcode_someone_picks(client, people, comics, web, monkeypatch):
-    Connection.objects.create(service="metron", user=people["robin"], secret="tok")
+    siteconfig.save("metron_token", "tok")
     client.force_login(people["robin"])
     asked = []
 

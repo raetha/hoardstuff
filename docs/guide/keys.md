@@ -9,16 +9,16 @@ You don't need all of these. Start with the type you collect:
 | DVDs and Blu-rays | [TMDB](#tmdb): posters, cast, running times | Free for personal use | A form |
 | Video games | [IGDB](#igdb): box art, series, summary | Free for personal use | The most steps |
 | Board games | [BoardGameGeek](#boardgamegeek): box art, complexity | Free for non-commercial use | A form, then waiting a week or more |
+| Comics | [Metron](#metron): covers, variants | Free | An account and two clicks |
 | LEGO sets | [Brickset](#brickset): barcodes, ages, larger pictures | Free | A form |
 | LEGO sets | [Rebrickable](#rebrickable): only for linking your account | Free | An account and a click |
 | Music | [Discogs](#discogs): pressings that MusicBrainz doesn't have, and linking your account | Free | A short form |
 | Books | [Google Books](#google-books): more requests | Free | Several steps, and you can do without |
 
-These want each person to use a key of their own. Metron gives details of comics, and the others say what things are [worth](values.md#market-prices):
+These say what things are [worth](values.md#market-prices), and each person needs a key of their own for them:
 
 | You collect | Get a key for | What it costs |
 | --- | --- | --- |
-| Comics | [Metron](#metron): covers, variants | Free |
 | Video games | [PriceCharting](#pricecharting) | A paid subscription |
 | LEGO sets | [BrickEconomy](#brickeconomy) | A paid membership |
 | Coins | [Numista](#numista) | Free |
@@ -30,7 +30,8 @@ Everything else works [without a key](lookups.md). Sending email through a Googl
 Open **Your account → Data sources**, find the service, paste the key and choose **Save** at the bottom.
 
 - **Most keys work for everyone on the server,** so only one person has to get them: whoever runs it. The others see there which sources are on, and have nothing to enter.
-- **Four keys are yours alone:** Metron, PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
+- **Three keys are yours alone:** PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
+- **Metron can be either.** One token for the server will do for a household or a few friends. Anyone can also enter their own, which is then used for them.
 
 A key is a kind of password. Don't put it in an email or a screenshot. HoardStuff shows only its last four characters once it is saved.
 
@@ -94,7 +95,7 @@ BoardGameGeek has its own page about this: [Using the XML API](https://boardgame
 
 ## Metron
 
-For comics. Metron wants each person to have an account of their own, so everyone who collects comics does this for themselves.
+For comics. One token, from whoever runs the server, will do for a household or a few friends. Metron wants the users of anything larger to have an account each. To sync a comics collection, everyone needs their own anyway.
 
 1. [Make an account at Metron](https://metron.cloud), or sign in.
 2. Open your profile page there and choose **API Tokens**. That is [this page](https://metron.cloud/accounts/tokens/).

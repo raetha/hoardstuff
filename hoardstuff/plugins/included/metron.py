@@ -58,7 +58,7 @@ class Metron(Plugin):
             "Covers, writers, artists and variants for comics. Free: make an account, then an API token on its page."
         ),
         TOKENS,
-        personal=True,
+        own_first=True,
     )
 
     @classmethod

@@ -25,7 +25,7 @@ Whoever runs the server pastes keys under **Data sources**, which is in **Your a
 
 Everyone can open that page. It lists every source by the type it is for, also those that need no key, and says what each one gives and whether it is on.
 
-Four services want each person to use a key of their own: Metron, and three that say [what things are worth](values.md#market-prices). Those have a box that is only yours. Choose a type at the top to see only its sources. **Several types** has those that know more than one, such as Wikidata, and UPCitemdb, which is asked when nobody else knows a barcode.
+Three services want each person to use a key of their own: those that say [what things are worth](values.md#market-prices). Those have a box that is only yours. Choose a type at the top to see only its sources. **Several types** has those that know more than one, such as Wikidata, and UPCitemdb, which is asked when nobody else knows a barcode.
 
 If you collect films, the TMDB key is the one worth getting. For comics, it's the Metron token.
 
@@ -33,7 +33,7 @@ If you collect films, the TMDB key is the one worth getting. For comics, it's th
 
 Metron is a database that comic readers keep together. It wants [a token](keys.md#metron).
 
-It asks for an account for each person, and allows each 20 requests a minute and 5,000 a day. So the server can't have one for everybody: each of you who collects comics enters their own under **Your account → Data sources**.
+Whoever runs the server can enter one for a household or a few friends. An account can make 20 requests a minute and 5,000 a day. Metron asks that apps used by many people don't share one account, so on a larger server everyone enters their own under **Your account → Data sources**. Your own is used for you, also when the server has one.
 
 Without a token, HoardStuff asks the Grand Comics Database. It knows comics from all over the world and from every time, but gives other programs no lasting covers, and answers only 30 requests an hour. A search takes two to four of those. You can always [add your own picture](collections.md#add-pictures).
 

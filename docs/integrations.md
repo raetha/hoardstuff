@@ -212,7 +212,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 
 - [Its data](https://metron-project.github.io/blog/commercial-api-use) is CC BY-SA 4.0, and commercial use is allowed: name Metron, link to it and the licence, and share changed data the same way. The footer does that.
 - **Covers aren't part of that licence.** Metron shows them as fair use. At home that is a picture beside a comic you own. A public or paid site has to decide for itself.
-- Each person needs an account and token of their own: [Metron says](https://metron-project.github.io/blog/commercial-api-use) that an app shouldn't have one account that all its users share. So a server can't have one for everybody. 20 requests a minute and 5,000 a day.
+- **Whose token:** [Metron asks](https://metron-project.github.io/blog/commercial-api-use) apps that many people use to let each sign in with their own account, and not to ship with one that all users share. It says nothing about one household's server. So an administrator can enter theirs for a household or a few friends, and anyone can use their own. A larger or public server has to let everyone enter their own. 20 requests a minute and 5,000 a day.
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
 - **Runs:** `series/{id}/issue_list` has every issue of a run, 100 to a page. The books that collect it are a series of the same name and year, so its type tells them apart. Not tried with a real token yet.

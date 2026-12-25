@@ -1,19 +1,14 @@
 from datetime import timedelta
-from importlib import import_module
-from types import SimpleNamespace
 
 import pytest
-from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, siteconfig
 from hoardstuff.connections.models import Connection
-from hoardstuff.groups.models import Group
 from hoardstuff.jobs.models import Job
-from hoardstuff.siteconfig.models import Setting
 
 pytestmark = pytest.mark.django_db
 SOURCES = reverse_lazy("sources")
@@ -92,18 +87,18 @@ def test_everyone_sees_what_is_on_and_only_administrators_a_box(client, people):
 
 def test_a_personal_key_is_ones_own(client, people):
     client.force_login(people["sam"])
-    client.post(SOURCES, {"own-metron": "a-long-secret-key-1234", "own-tmdb": "not taken"})
+    client.post(SOURCES, {"own-numista": "a-long-secret-key-1234", "own-tmdb": "not taken"})
     assert Connection.objects.get().user == people["sam"]
     page = client.get(SOURCES).text
-    assert "a-long-secret" not in page and "ends in 1234" in _part(page, "metron")
-    client.post(SOURCES, {"own-metron": " "})
+    assert "a-long-secret" not in page and "ends in 1234" in _part(page, "numista")
+    client.post(SOURCES, {"own-numista": " "})
     assert Connection.objects.get().secret == "a-long-secret-key-1234"
     client.force_login(people["alex"])  # runs the server, and still has none
-    assert "Needs a key of your own" in _part(client.get(SOURCES).text, "metron")
-    client.post(SOURCES, {"own-metron_clear": "on"})
+    assert "Needs a key of your own" in _part(client.get(SOURCES).text, "numista")
+    client.post(SOURCES, {"own-numista_clear": "on"})
     assert Connection.objects.exists()
     client.force_login(people["sam"])
-    client.post(SOURCES, {"own-metron_clear": "on"})
+    client.post(SOURCES, {"own-numista_clear": "on"})
     assert not Connection.objects.exists()
 
 
@@ -138,16 +133,26 @@ def test_a_family_key_with_two_managers_is_not_ones_to_give_away(client, people,
     assert f"remove-{shared.pk}" in page and f"share-{shared.pk}" not in page
 
 
-def test_metron_tokens_go_to_a_person(people, family):
-    move = import_module("hoardstuff.connections.migrations.0003_own_metron_tokens").to_their_people
-    Setting.objects.create(key="metron_token", value="servers")
-    Connection.objects.create(service="metron", family=family, secret="family")
-    other = Group.objects.create(name="Robins")
-    other.people.create(user=people["robin"], manager=True)
-    Connection.objects.create(service="metron", family=other, secret="robins")
-    move(apps, SimpleNamespace(connection=connection))
-    held = {one.user.username: one.secret for one in Connection.objects.all()}
-    assert held == {"alex": "servers", "robin": "robins"} and not Setting.objects.filter(key="metron_token").exists()
+def test_metron_takes_one_for_the_server_and_ones_own_goes_first(client, people):
+    client.force_login(people["alex"])
+    assert "own-metron" not in client.get(SOURCES).text  # an administrator enters one for everyone
+    client.post(SOURCES, {"metron_token": "servers"})
+    client.force_login(people["robin"])
+    page = _part(client.get(SOURCES).text, "metron")
+    assert "This server has a key" in page and "You can leave this empty" in page
+    client.post(SOURCES, {"own-metron": "robins"})
+    assert "With your own key" in _part(client.get(SOURCES).text, "metron")
+    assert [_used(people[name], "metron")[1] for name in ("alex", "robin", "sam")] == ["servers", "robins", "servers"]
+    assert _used(None, "metron")[1] == "servers"
+
+
+def test_an_administrator_can_give_their_own_metron_token_to_everyone(client, people):
+    held = Connection.objects.create(service="metron", user=people["alex"], secret="alexs")
+    client.force_login(people["alex"])
+    page = _part(client.get(SOURCES).text, "metron")
+    assert "own-metron" in page and page.count(f'name="share-{held.pk}"') == 1 and "from before" not in page
+    client.post(SOURCES, {f"share-{held.pk}": "on"})
+    assert siteconfig.get("metron_token") == "alexs" and not Connection.objects.exists()
 
 
 def test_a_familys_keys_go_with_it(client, people, family):

@@ -18,9 +18,10 @@ def _is_on(plugin, has_key: bool, user) -> tuple[bool, str]:
     wants = plugin.lookup_key
     if not wants:
         return True, _("No key needed")
+    if (wants.personal or wants.own_first) and own(plugin.key, user):
+        return True, _("With your own key")
     if wants.personal:
-        if has_key:
-            return True, _("With your own key")
+        pass
     elif has_key:
         return True, _("This server has a key")
     elif found := earlier(plugin.key, user):
@@ -34,17 +35,23 @@ def _is_on(plugin, has_key: bool, user) -> tuple[bool, str]:
     return False, _("Needs a key of your own") if wants.personal else _("Needs a key")
 
 
-def _older(service: str, user) -> list[dict]:
+def _shareable(service: str, user) -> bool:
+    """Whether this person can make a key the server's."""
+    names = [name for name in SETTINGS.get(service, ()) if name]
+    pinned = any(siteconfig.OPTIONS[name].pinned for name in names)
+    return bool(user.is_staff and names and not pinned and not server_has(service))
+
+
+def _older(service: str, user, own_too: bool) -> list[dict]:
     """The keys this person can still do something about, from when people and families had their own."""
-    found = [(held, True) for held in Connection.objects.filter(service=service, user=user)]
+    found = [(held, True) for held in Connection.objects.filter(service=service, user=user) if own_too]
     for held in Connection.objects.filter(
         service=service, family__kind="family", family__people__user=user, family__people__manager=True
     ).select_related("family"):
         # What another manager may have entered isn't one person's to hand out to everyone.
         found.append((held, not held.family.people.filter(manager=True).exclude(user=user).exists()))
-    names = [name for name in SETTINGS.get(service, ()) if name]
-    can_share = user.is_staff and names and not any(siteconfig.OPTIONS[name].pinned for name in names)
-    return [{"held": held, "share": can_share and theirs and not server_has(service)} for held, theirs in found]
+    can_share = _shareable(service, user)
+    return [{"held": held, "share": can_share and theirs} for held, theirs in found]
 
 
 def _row(source, user) -> dict:
@@ -52,19 +59,21 @@ def _row(source, user) -> dict:
     plugin, wants = source.plugin, source.plugin.lookup_key
     names = [name for name in SETTINGS.get(plugin.key, ()) if name]
     row = {"source": source, "names": names}
-    if wants and wants.personal:
-        row["own"] = kept = own(plugin.key, user)
+    has_key = False
+    kept = own(plugin.key, user) if wants and (wants.personal or wants.own_first) else None
+    # An administrator enters a key for everyone, and only sees their own box if they filled it in before.
+    if wants and (wants.personal or (wants.own_first and (kept or not user.is_staff))):
+        row["own"] = kept
         row["tail"] = kept.secret[-4:] if kept and len(kept.secret) > 12 else ""
-        has_key = kept is not None
-    elif wants:
+        row["share"] = bool(kept) and _shareable(plugin.key, user)
+    if wants and not wants.personal:
         has_key = server_has(plugin.key)
-        row["older"] = _older(plugin.key, user)
+        row["server_has"] = has_key
+        row["older"] = _older(plugin.key, user, own_too=not wants.own_first)
         row["used"] = not has_key
         if user.is_staff:
             row["rows"] = option_rows({name: siteconfig.OPTIONS[name] for name in names})
             row["variables"] = [] if names else variables(plugin.key)[0 if wants.has_id else 1 :]
-    else:
-        has_key = False
     row["on"], row["why"] = _is_on(plugin, has_key, user)
     return row
 
@@ -91,15 +100,20 @@ def _save_own(request, plugin) -> bool:
     return True
 
 
+def _share(service: str, held) -> None:
+    """Makes someone's key the server's."""
+    for name, value in zip(SETTINGS[service], (held.settings.get("id", ""), held.secret), strict=True):
+        if name:
+            siteconfig.save(name, value)
+    held.delete()
+
+
 def _settle_older(request, service: str, older: list[dict]) -> None:
     """Makes an older key the server's, or removes it, as was ticked."""
     for row in older:
         held = row["held"]
         if row["share"] and f"share-{held.pk}" in request.POST and not server_has(service):
-            for name, value in zip(SETTINGS[service], (held.settings.get("id", ""), held.secret), strict=True):
-                if name:
-                    siteconfig.save(name, value)
-            held.delete()
+            _share(service, held)
         elif f"remove-{held.pk}" in request.POST:
             held.delete()
 
@@ -111,7 +125,9 @@ def _save(request, rows: list[dict]) -> bool:
     fine = True
     for row in rows:
         plugin = row["source"].plugin
-        if "own" in row:
+        if row.get("share") and f"share-{row['own'].pk}" in request.POST and not server_has(plugin.key):
+            _share(plugin.key, row["own"])
+        elif "own" in row:
             fine = _save_own(request, plugin) and fine
         _settle_older(request, plugin.key, row.get("older", []))
     return fine
