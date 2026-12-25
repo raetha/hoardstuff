@@ -59,7 +59,7 @@ class BookForm(forms.ModelForm):
             lines.label = _("Coins with a place in it")
             lines.help_text = _(
                 "One on each line, such as 1909-S VDB. A row of years goes in one line, with its mint marks if it has "
-                "any: 1950-1965, or 1950-1965 P D. Put a ? in front of a rarity, so that it doesn't count."
+                "any: 1950-1965, 1950-1965 P D, or 1999-today. Put a ? in front of a rarity, so that it doesn't count."
             )
 
     def clean_lines(self):
@@ -140,7 +140,8 @@ def one(request, pk, book):
     layout = laid.layout
     groups = [
         (_("Missing"), "missing", layout.of("missing")),
-        (_("Rare varieties and errors"), "beside", layout.of("beside")),
+        (_("Newer than this book"), "new", [spot for spot in layout.of("beside") if spot.slot.guessed]),
+        (_("Rare varieties and errors"), "beside", [spot for spot in layout.of("beside") if not spot.slot.guessed]),
         (_("Left out"), "left", layout.of("left")),
     ]
     context = {

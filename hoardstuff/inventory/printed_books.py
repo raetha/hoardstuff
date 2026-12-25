@@ -7,7 +7,11 @@ count. `slots.py` reads the lines, which are written the way someone writes thei
     1909-1958 P D S          a row: each of these years at each of these mints
     1909-S VDB               one coin: its year, its mint, and what sets it apart
     ? 1955 doubled die       a rarity, beside the book
+    2006-today P D           goes on by itself: a year after CHECKED is there but doesn't count yet
     1999 P D | Delaware      a design, when a year has several. A face value and a country can follow
+
+Only a coin whose design and mints have been the same for years may go on by itself. A new design, a coin that ends
+and a country that joins the euro are for people to look up, once a year: scripts/check_coins.py says when and what.
 
 A P is only on a coin where the line says 1943-P, or from the year `marked_from` on.
 
@@ -19,6 +23,7 @@ from functools import cache
 
 from django.utils.translation import gettext_noop as _
 
+CHECKED = 2026  # the last year whose coins someone looked up. docs/development.md, "Coins of a new year"
 US = "United States"  # not shown
 
 
@@ -237,7 +242,7 @@ UNITED_STATES = [
         2004 P D | Keelboat
         2005 P D | Bison
         2005 P D | Ocean in View
-        2006-2026 P D
+        2006-today P D
         ? 1939 doubled Monticello
         ? 1943 3 over 2
         ? 1949-D D over S
@@ -460,9 +465,9 @@ UNITED_STATES = [
         ("eisenhower", "anthony", "ike"), marked_from=1979,
     ),
     Printed(
-        "us-dollar-native", _("Sacagawea and Native American dollars, 2000 to 2025"), "Sacagawea dollar", "1 dollar",
+        "us-dollar-native", _("Sacagawea and Native American dollars, 2000 to today"), "Sacagawea dollar", "1 dollar",
         """
-        2000-2025 P D
+        2000-today P D
         ? 2000 P Cheerios
         ? 2000 P wounded eagle
         """,

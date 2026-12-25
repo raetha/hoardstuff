@@ -12,7 +12,7 @@
 {% if listed %}
 <div class="wrap">
   {% for heading, state, spots in groups %}<section class="part" id="{{ state }}"><h2>{{ heading }}</h2>
-    {% if state == "beside" %}<p class="soft">{% translate "These are hard to find, so they aren't counted." %}</p>{% endif %}
+    {% if state == "new" %}<p class="soft">{% translate "A place for each new year appears by itself. It counts once a new version of HoardStuff confirms that the coin was made." %}</p>{% endif %}{% if state == "beside" %}<p class="soft">{% translate "These are hard to find, so they aren't counted." %}</p>{% endif %}
     <ul class="choose-book">{% for spot in spots %}<li><div><h3>{{ spot.member.title }}</h3>{% for other in spot.others %}<p class="also"><a href="{{ other.href }}">{% include "_whose_in.html" %}</a></p>{% endfor %}</div>
       <div class="row">{% if state == "left" %}{% if can_add %}<form method="post" action="{% url 'book_count' shelf.pk book.pk %}">{% csrf_token %}<button class="btn" name="again" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.member.title %}Count it again: {{ title }}{% endblocktranslate %}">{% translate "Count it again" %}</button></form>{% endif %}
       {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'book_count' shelf.pk book.pk %}">{% csrf_token %}<button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.member.title %}Leave it out: {{ title }}{% endblocktranslate %}">{% translate "Leave it out" %}</button></form>{% endif %}

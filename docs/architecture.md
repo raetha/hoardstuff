@@ -97,6 +97,7 @@ A series has a source that lists its parts. Coins have none that lets us keep it
 - **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored (`SlotBook`). So a corrected book, or a coin that gets its year, is right everywhere at once.
 - **A coin that doesn't say enough is asked about, not guessed.** It shows under "These may belong here". In a book of a US coin that has mint marks, no mark means Philadelphia, as collectors read it.
 - Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
+- **A new year comes by itself only for a coin that stays the same** (`today` in its line), and doesn't count until someone checked that it was made (`printed_books.CHECKED`, `Slot.guessed`). No free source says which coins a mint makes, so designs and endings can't be automated: see "Coins of a new year" in [development.md](development.md).
 - Rarities stand beside the book and don't count, like a companion to a series.
 - `Printed.key` and `Slot.key` are stored, with a book and with what was left out. Never change either for a place that was there.
 - Thousands of coins are many of the same, so places are looked up once for each different set of facts. All 28 books for 10,000 coins take under a second on a laptop.

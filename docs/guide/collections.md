@@ -66,11 +66,14 @@ The coins in your collection fill the places by themselves. An empty place is a 
 
 The books hold what was made for everyday use, and a few coins that only came in mint sets. Proofs aren't in them. Did we miss one? [Tell us](https://github.com/raetha/hoardstuff/issues).
 
+Nickels and Native American dollars look the same way each year, so their books get a place for each new year by themselves. It stands under **Newer than this book** and doesn't count until a new version of HoardStuff confirms that the coin was made. New designs come with new versions too.
+
 **Make your own** for any other country or for stamps. Write one line for each place:
 
 | Line | What it gives |
 | --- | --- |
 | `1950-1965` | A place for each year |
+| `1999-today` | A place for each year, with a new one every January |
 | `1950-1965 P D` | One for each year and mint mark |
 | `1909-S VDB` | One coin, with its mint mark and what is special about it |
 | `? 1955 doubled die` | A rarity, which doesn't count |
