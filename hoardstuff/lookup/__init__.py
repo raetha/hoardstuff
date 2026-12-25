@@ -18,13 +18,13 @@ from hoardstuff.inventory import identifiers, seasons
 from . import platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
-from .series import Member, WholeSeries, numbers_between
+from .series import NUMBERED, Member, WholeSeries, numbers_between, plain_title
 from .spine import Spine
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "Spine", "WholeSeries", "Words", "again",
-    "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_series",
+    "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries", "Words",
+    "again", "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_series",
     "numbers_between", "ready", "source_name", "spine", "whole_series", "with_spines",
 ]  # fmt: skip
 
@@ -384,26 +384,35 @@ def spine(source: str, source_id: str) -> Spine | None:
         return plugin.spine(source_id) if source_id else None
 
 
-def _listing_series(kind: str = "") -> list:
-    """The plugins that can say what is in a series, the one that knows most first."""
-    can = [p for p in _plugins().values() if p.can("whole_series") and p.ready()]
+def _listing_series(kind: str = "", by: str = "") -> list:
+    """The plugins that can say what is in a series, or what one maker made, the one that knows most first."""
+    can = [p for p in _plugins().values() if p.can("everything_of" if by else "whole_series") and p.ready()]
     return sorted((p for p in can if not kind or kind in (p.series_kinds or p.kinds)), key=lambda p: p.rank)
 
 
-def kinds_with_series() -> set[str]:
-    """The kinds of collection for which a source can say what is in a series."""
-    return {kind for plugin in _listing_series() for kind in plugin.series_kinds or plugin.kinds}
+def kinds_with_series(by: str = "") -> set[str]:
+    """The kinds of collection for which a source can say what is in a series, or what one maker made."""
+    return {kind for plugin in _listing_series(by=by) for kind in plugin.series_kinds or plugin.kinds}
 
 
-def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
-    """Everything in a series that someone has these things of. None when no source lists it.
+def _knows_game(plugin, things: list[Candidate]) -> bool:
+    """A source of one card game isn't asked for the sets of another."""
+    games = {plain_title(thing.maker) for thing in things if thing.maker}
+    return not plugin.only or not games or plain_title(plugin.only) in games
+
+
+def whole_series(name: str, things: list[Candidate], kind: str, by: str = "") -> WholeSeries | None:
+    """Everything in a series that someone has these things of, or with *by* "maker" everything that one maker made.
+    None when no source lists it.
 
     A list with none of their things in it is about another series of that name, so it doesn't count. Raises
     SourceError when a source that may know it couldn't answer."""
     trouble = None
-    for plugin in _listing_series(kind):
+    for plugin in _listing_series(kind, by):
+        if not _knows_game(plugin, things):
+            continue
         try:
-            whole = plugin.whole_series(name, things, kind)
+            whole = (plugin.everything_of if by else plugin.whole_series)(name, things, kind)
         except SourceError as exc:
             trouble = trouble or exc
             continue
@@ -412,7 +421,7 @@ def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries |
             trouble = trouble or SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name})
             continue
         if whole and whole.members:
-            whole.source = plugin.key
+            whole.source, whole.kind, whole.by = plugin.key, kind, by
             if whole.tidy().matches(things):
                 return whole
     if trouble:

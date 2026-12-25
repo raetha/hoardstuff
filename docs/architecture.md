@@ -85,8 +85,11 @@ Two people who share collections can both have Dune, and one person can have it 
 - **Each collection keeps its own lists.** One for the whole server would save some requests, but two series can have one name, keys belong to people, and what someone leaves out is up to them.
 - `lookup.whole_series` asks the plugins in order of their rank. A list counts only if at least one of the person's things is in it. That is what keeps out another series of the same name.
 - `WholeSeries.matches` goes by the source's own number, then the title, and then the number in the series, for translations. A title is enough when the thing says it is in the series. Otherwise the maker has to agree, or for a film the year, because many titles are used twice.
+- **Cards, comics and LEGO go by number** (`lookup.NUMBERED`), since many of them share a title. A title only counts for one without a number, when nothing else in the list is called that.
+- **A LEGO theme and an artist's albums go by maker**, so a list has a `by`: nothing for a series, `maker` for these. A plugin gives them with `everything_of`. MusicBrainz counts an album once and we have its releases, so albums are matched by title.
+- **Quiet kinds** (`series.QUIET`: LEGO, cards, comics) say nothing about what is missing until someone asks: no gaps in the Series view or on a thing's page, only a link. Nor does an artist's page of albums. Their lists are only fetched when someone chooses one on the page What's missing, and are then kept fresh like the others. This was asked for: few people want a whole set, and being told about hundreds of missing cards each time is no fun.
 - Where most things in a list have a number, the ones without are companions and maps. They are shown, but not counted.
-- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make. A set of cards has to be half full first, or a few cards would bring hundreds of gaps.
+- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make. A set of cards has to be half full first, or a few cards would bring hundreds of gaps. Numbers never say that a series is complete, since nobody knows what the last one is.
 - What someone has in another collection of their own counts as had. A friend's copy doesn't, but is named. For someone who only looks at a collection, only what is in it counts.
 - A filter or search in the Series view hides the gaps, since what it hides isn't missing. The public page never has them.
 

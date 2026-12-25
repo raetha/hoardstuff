@@ -89,6 +89,12 @@ def card_words(words: Words) -> tuple[str, str]:
     return name, number.strip().lstrip("#").split("/")[0]
 
 
+def beyond(number: str, printed: int | None) -> bool:
+    """Whether a card's number is past what is printed as the size of its set, as with secret cards and other
+    pictures of ones that are in it. Those have letters, or a number such as 205 of 198."""
+    return bool(printed) and (not number.isdecimal() or int(number) > printed)
+
+
 def on_platforms(game: Candidate, years: dict[str, int | None]) -> Candidate:
     """The game with what it came out for. When that is one platform, a copy can only be for that."""
     if len(years) == 1:

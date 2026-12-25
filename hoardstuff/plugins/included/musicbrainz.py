@@ -1,3 +1,4 @@
+import re
 from urllib.parse import quote
 
 from django.utils.translation import gettext_lazy as _
@@ -5,11 +6,14 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Member,
     Plugin,
     Spine,
+    WholeSeries,
     Words,
     fetch,
     joined,
+    plain_name,
     read_json,
     terms,
     year,
@@ -24,6 +28,8 @@ class MusicBrainz(Plugin):
     about = _("Albums by barcode, title and artist, with their tracks.")
     rank = 10
     icon = ICON
+    VARIOUS = "89ad4ac3-39f7-470e-963a-56509c546377"  # "Various Artists", who aren't one
+    TRIED, MOST_ALBUMS = 3, 500
     ADDRESS = "https://musicbrainz.org/ws/2/release"
 
     @classmethod
@@ -68,6 +74,59 @@ class MusicBrainz(Plugin):
     def _one(cls, source_id: str) -> dict:
         params = {"inc": "artist-credits+labels+recordings", "fmt": "json"}
         return read_json(cls.name, fetch(cls.name, f"{cls.ADDRESS}/{quote(source_id)}", params, pace=1))
+
+    @classmethod
+    def everything_of(cls, maker: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        name = re.sub(r"\s+\(\d+\)$", "", maker)  # Discogs calls the second of a name "Nirvana (2)"
+        for artist in cls._artists(name, things)[: cls.TRIED]:
+            whole = WholeSeries(maker, cls._albums(artist), source_url=f"https://musicbrainz.org/artist/{artist}")
+            whole.kind, whole.by = kind, "maker"
+            if whole.matches(things):  # and not someone else of that name
+                return whole
+        return None
+
+    @classmethod
+    def _artists(cls, name: str, things: list[Candidate]) -> list[str]:
+        """The numbers of the artists of this name, those of things from there first."""
+        found = []
+        for thing in things:
+            if thing.source == cls.key and not found:
+                named = cls._one(thing.source_id).get("artist-credit") or []
+                credits = [credit.get("artist") or {} for credit in named]
+                found += [one["id"] for one in credits if plain_name(one.get("name", "")) == plain_name(name)]
+        if not found and (words := cls._terms(name)):
+            asked = {"query": " AND ".join(f"artist:{word}" for word in words), "limit": 10, "fmt": "json"}
+            body = fetch(cls.name, "https://musicbrainz.org/ws/2/artist", asked, pace=1)
+            known = read_json(cls.name, body).get("artists") or []
+            found = [one["id"] for one in known if plain_name(one.get("name", "")) == plain_name(name)]
+        return [one for one in found if one != cls.VARIOUS]
+
+    @classmethod
+    def _albums(cls, artist: str) -> list[Member]:
+        """Each album once, however often it was released. Live albums, collections and EPs stand beside them."""
+        members, start = [], 0
+        while start < cls.MOST_ALBUMS:
+            asked = {
+                "artist": artist, "type": "album|ep", "release-group-status": "website-default", "limit": 100,
+                "offset": start, "fmt": "json",
+            }  # fmt: skip
+            answer = read_json(cls.name, fetch(cls.name, "https://musicbrainz.org/ws/2/release-group", asked, pace=1))
+            albums = answer.get("release-groups") or []
+            for album in albums:
+                more = [album.get("primary-type") or "", *(album.get("secondary-types") or [])]
+                plain = more == ["Album"]
+                members.append(
+                    Member(
+                        album["title"], album["id"], date=album.get("first-release-date") or "", beside=not plain,
+                        cover_url=f"https://coverartarchive.org/release-group/{album['id']}/front-250",
+                        source_url=f"https://musicbrainz.org/release-group/{album['id']}",
+                        part="" if plain else ", ".join(more[1:] or more),
+                    )
+                )  # fmt: skip
+            start += 100
+            if not albums or start >= (answer.get("release-group-count") or 0):
+                break
+        return members
 
     @classmethod
     def _release(cls, release: dict, barcode: str = "") -> Candidate:

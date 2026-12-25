@@ -143,9 +143,9 @@ def _collection_page(request, shelf):
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
     sets = []
     if view == "series":
-        sets = _in_sets(
-            request.user, shelf, page, sizes, gaps=not (shelf.public or query or only or whose or where or picked)
-        )
+        narrowed = query or only or whose or where or picked
+        gaps = not (shelf.public or narrowed or whole_series.is_quiet(shelf))
+        sets = _in_sets(request.user, shelf, page, sizes, gaps=gaps)
     landing = parts and view != "books" and not picked and not any(name in request.GET for name in NARROWS)
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
@@ -163,6 +163,9 @@ def _collection_page(request, shelf):
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
             "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
+            "quiet": whole_series.is_quiet(shelf),
+            "set_view": shelf.usual_view if shelf.usual_view in ("covers", "album", "shelf") else "covers",
+            "has_missing": not shelf.public and whole_series.way_of(shelf) is not None,
             "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],

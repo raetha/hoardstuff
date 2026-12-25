@@ -639,10 +639,12 @@ class Tag(models.Model):
 
 
 class Series(models.Model):
-    """What a source lists in a series that things in this collection are in. series.py lays the two side by side."""
+    """What a source lists in a series that things in this collection are in, or what one maker made. series.py lays
+    the two side by side."""
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="series")
     series_key = models.CharField(max_length=200)  # as on Item
+    by = models.CharField(max_length=10, blank=True, default="")  # "maker" when the key is a maker's, and not a series'
     name = models.CharField(max_length=200)
     source = models.CharField(max_length=30, blank=True)  # empty when none lists it, or none was asked
     source_url = models.URLField(max_length=500, blank=True)
@@ -653,7 +655,7 @@ class Series(models.Model):
     retry_at = models.DateTimeField(null=True)  # not before this, after it failed
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["collection", "series_key"], name="one_series_each")]
+        constraints = [models.UniqueConstraint(fields=["collection", "by", "series_key"], name="one_list_each")]
 
     def __str__(self):
         return self.name
@@ -661,8 +663,10 @@ class Series(models.Model):
     def whole(self):
         from hoardstuff import lookup
 
-        members = [lookup.Member(**member) for member in self.members]
-        return lookup.WholeSeries(self.name, members, source_url=self.source_url, source=self.source)
+        members, kind = [lookup.Member(**member) for member in self.members], self.collection.type.lookup
+        return lookup.WholeSeries(
+            self.name, members, source_url=self.source_url, source=self.source, kind=kind, by=self.by
+        )
 
 
 class SlotBook(models.Model):

@@ -44,6 +44,7 @@ def _pages(shelf, book):
         (reverse("item_tags", args=i), "get", "manager"),
         (reverse("spine_cut", args=[book.pk, 1]), "missing", "manager"),
         (reverse("series", args=c), "missing", "viewer"),
+        (reverse("missing", args=c), "missing", "viewer"),  # not for books: test_missing.py tries it
         (reverse("series_change", args=c), "post", "member"),
         (reverse("book_start", args=c), "missing", "manager"),  # books have none: test_coin_books.py tries these
         (reverse("book_new", args=c), "missing", "manager"),

@@ -168,6 +168,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - [Its API](https://docs.hardcover.app/api/getting-started) is documented, and free for 60 requests a minute and 5,000 a day. It is in beta.
 - Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), so that is what HoardStuff uses.
 - Progress is in pages, or in seconds for audiobooks.
+- **Series:** `series` and `book_series` list the books of one with their places. Several books can have the same place, such as translations, so HoardStuff takes the one that most people have. It only answers someone who linked their account. Not tried with a real account: written from [its pages](https://docs.hardcover.app/api/graphql/schemas/books).
 
 ## Trakt and Simkl
 
@@ -192,6 +193,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
+- **Runs:** `series/{id}/issue_list` has every issue of a run, 100 to a page. The books that collect it are a series of the same name and year, so its type tells them apart. Not tried with a real token yet.
 
 ## Discogs
 

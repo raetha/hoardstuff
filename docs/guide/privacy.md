@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed on 24 December 2026.
+Last changed on 25 December 2026.
 
 HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
 
@@ -32,7 +32,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | Files you bring in, a complete export of yours included | To show what is in them first, and to bring it in | Until you finish or stop, and about a day at most |
 | Market prices of your things, from which service, and whose key they were asked with | To show what things are worth | Until the next answer. What your own key gave goes when you remove that key |
 | Answers from lookup sources | To not ask twice | A day, and six hours for Discogs |
-| What a source lists in the series you have things of, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
+| What a source lists in the series you have things of, or in the card sets, comics, LEGO themes and artists you asked about, and what you left out of it | To show what is missing | Until nothing of it is left in the collection. If you left something out, until the collection is deleted |
 | Your coin and stamp books: which ones, what you wrote in your own, and which places you left out | To show what is missing | Until you delete the book or the collection |
 
 The server's log has each sign-in and each wrong password, with the username and IP address. It also has when someone links or unlinks an account elsewhere and each sync, with the username, the service and how many things there were, but not which. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
@@ -54,7 +54,7 @@ If you mark a gift on a public wish list without an account, a cookie remembers 
 
 Your server only contacts others for what you or its owner use. They see the server's IP address, and that it is HoardStuff asking.
 
-**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, Discogs, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. For a series, its name goes there too, with the titles, makers and numbers of a few things you have of it, to see what else is in it. This happens when you search, when you bring in a list, when something you add is in a series, and now and then to see whether anything has changed. For an album, its MusicBrainz number also goes to the Internet Archive, which keeps the Cover Art Archive's pictures, to see whether there is one of its spine. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
+**Looking things up.** The barcode, title, name or number being looked up goes to the source for that type, without your name: Open Library, Google Books, MusicBrainz, the Cover Art Archive, Discogs, TMDB, BoardGameGeek, IGDB (through Twitch), Metron, the Grand Comics Database, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Rebrickable only sends its whole list of LEGO sets, and isn't told what you look for. For a series, its name goes there too, with the titles, makers and numbers of a few things you have of it, to see what else is in it. The same goes for a set of cards, a run of comics or an artist, but only once you ask what is missing from it. If you linked a Hardcover account, the names of your series of books are asked for there too, as you. This happens when you search, when you bring in a list, when something you add is in a series, and now and then to see whether anything has changed. For an album, its MusicBrainz number also goes to the Internet Archive, which keeps the Cover Art Archive's pictures, to see whether there is one of its spine. A source that needs a key can tell whose key it is. If your server's owner filled in a contact address for lookups, that goes along too.
 
 **Market prices.** Your server asks Scryfall, TCGdex and YGOPRODeck about your Magic, Pokémon and Yu-Gi-Oh! cards, by their number for the card. Only with a key that you enter yourself, it asks PriceCharting about your video games (barcode, or title and platform), BrickEconomy about your LEGO sets (set number) and Numista about your coins (its number for the coin). It does so about every week. Those with a key can tell whose it is. None of them is told your name or how many you have. When a price is in another currency, your server gets the day's exchange rates from the European Central Bank, which learns nothing about your things.
 

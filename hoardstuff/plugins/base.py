@@ -142,6 +142,10 @@ class Plugin:
         """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
         raise NotImplementedError
 
+    def everything_of(self, maker: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Everything of one maker: the albums of an artist, or the sets of a LEGO theme."""
+        raise NotImplementedError
+
     def seasons(self, show: Candidate) -> dict[int, int | None]:
         """The seasons of a series that came out, each with its year. For a candidate with show=True.
 

@@ -142,16 +142,52 @@ SERIES = [
         3,
         "ghostbusters ii",
     ),
+    (
+        "Magic 2010",
+        Candidate("Lightning Bolt", "", series="Magic 2010", series_number="146", maker="Magic: The Gathering"),
+        "cards",
+        240,
+        "serra angel",
+    ),
+    ("Jungle", Candidate("Snorlax", "", series="Jungle", series_number="11", maker="Pokémon"), "cards", 60, "eevee"),
+    (
+        "Legend of Blue Eyes White Dragon",
+        Candidate(
+            "Dark Magician",
+            "",
+            series="Legend of Blue Eyes White Dragon",
+            series_number="LOB-005",
+            maker="Yu-Gi-Oh!",
+        ),
+        "cards",
+        100,
+        "blue-eyes white dragon",
+    ),
     ("Portal", Candidate("Portal 2", "", series="Portal", maker="Valve", year=2011), "videogames", 2, "portal"),
 ]
+# And what one maker made: an artist or a theme.
+MADE_BY = [
+    ("Björk", Candidate("Homogenic", "", maker="Björk", year=1997), "music", 8, "vespertine"),
+    ("Icons", Candidate("Titanic", "", maker="Icons", data={"set_number": "10294"}), "lego", 40, "titanic"),
+]
+if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
+    SERIES.append(
+        (
+            "Saga (2012)",
+            Candidate("Saga #1", "", series="Saga (2012)", series_number="1", data={"format": "Single issue"}),
+            "comics",
+            60,
+            "saga #54",
+        )
+    )
 
 
 def check_series() -> int:
     """How many of the series aren't listed as they should be."""
     failed = 0
-    for name, thing, kind, least, one in SERIES:
+    for name, thing, kind, least, one, by in [*((*one, "") for one in SERIES), *((*one, "maker") for one in MADE_BY)]:
         try:
-            whole = whole_series(name, [thing], kind)
+            whole = whole_series(name, [thing], kind, by)
         except SourceError as error:
             print(f"::warning title=Series::{name}: {error}")
             continue

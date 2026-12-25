@@ -22,6 +22,7 @@ from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, values
 from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import Collection
+from hoardstuff.inventory.series import key_of
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import by_item
 from hoardstuff.lists.models import ThingList
@@ -189,10 +190,13 @@ class Export:
 
     def _series(self, shelf, items) -> list[dict]:
         """What someone said about a series. What is in it, a source can say again."""
-        keys = {item.series_key for item in items}
-        rows = shelf.series.exclude(Q(off=False) & Q(left_out=[])).order_by("series_key")
+        keys = {("", item.series_key) for item in items}
+        keys |= {("maker", key_of(item, "maker")) for item in items}
+        rows = shelf.series.exclude(Q(off=False) & Q(left_out=[])).order_by("series_key", "by")
         return [
-            _filled(name=row.name, left_out=row.left_out) | {"off": row.off} for row in rows if row.series_key in keys
+            _filled(name=row.name, by=row.by, left_out=row.left_out) | {"off": row.off}
+            for row in rows
+            if (row.by, row.series_key) in keys
         ]
 
     @staticmethod

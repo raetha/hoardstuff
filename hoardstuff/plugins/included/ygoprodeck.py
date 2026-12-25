@@ -6,9 +6,11 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Member,
     Plugin,
     SourceError,
     Thing,
+    WholeSeries,
     Words,
     Worth,
     as_priced,
@@ -68,6 +70,20 @@ class YgoProDeck(Plugin):
             if wanted in one.series.casefold() and (not number or one.series_number.endswith(number))
         ]  # fmt: skip
         return found[(page - 1) * PAGE : page * PAGE]
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        called = next((known for known in cls._years() if known and known.casefold() == name.casefold()), None)
+        members = []
+        for card in cls._cards(cardset=called) if called else []:
+            # One card can be in a set more than once, only shinier.
+            printings = [one for one in cls._printings(card) if one.series == called]
+            for one in {one.series_number: one for one in reversed(printings)}.values():
+                released = str(one.year or "")
+                members.append(
+                    Member(one.title, one.source_id, one.series_number, date=released, source_url=one.source_url)
+                )
+        return WholeSeries(called, members) if members else None
 
     @classmethod
     def has_editions(cls, found: Candidate) -> bool:

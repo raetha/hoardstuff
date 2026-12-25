@@ -56,6 +56,7 @@ urlpatterns = [
     path("report/", report.report, name="report"),
     path("collections/new/", setting.collection_new, name="collection_new"),
     path("collections/<int:pk>/", shelf.collection, name="collection"),
+    path("collections/<int:pk>/missing/", series.missing_page, name="missing"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
     path("collections/<int:pk>/books/new/", books.start, name="book_start"),
