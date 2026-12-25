@@ -95,6 +95,14 @@ def test_from_the_code_to_the_first_account(inside):
     assert not inside.cookies["setup"].value
 
 
+def test_password_managers_are_asked_only_about_the_first_account(client, inside):
+    steps = [client.get(reverse(name)).text for name in ("setup_database", "setup_server")]
+    steps.append(client.get(reverse("setup_other_database", args=["postgres"])).text)
+    for box in re.findall(r"<input[^>]*>", "".join(steps)):
+        assert "data-1p-ignore" in box or re.search(r'type="(hidden|radio|checkbox|number)"', box), box
+    assert "data-1p-ignore" not in client.get(reverse("setup_account")).text
+
+
 def test_weak_first_password_is_refused(inside):
     assert "too short" in inside.post(reverse("setup_account"), {**ACCOUNT, "password": "short"}).text
     assert not User.objects.exists()

@@ -5,7 +5,9 @@ from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.accounts import access
 
-PLAIN = {"autocapitalize": "none", "autocomplete": "off", "spellcheck": "false"}
+# Password managers have nothing to do with these: the first account comes after them.
+SECRET = {"autocomplete": "off", "data-1p-ignore": True}
+PLAIN = {**SECRET, "autocapitalize": "none", "spellcheck": "false"}
 
 
 class CodeForm(forms.Form):
@@ -46,7 +48,7 @@ class MakeForm(ServerForm):
         required=False,
         strip=False,
         help_text=_("Used once, to make the database, and not kept."),
-        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
+        widget=forms.PasswordInput(attrs=SECRET),
     )
     name = forms.RegexField(
         r"^[a-z][a-z0-9_]{0,30}\Z",
@@ -65,5 +67,5 @@ class HaveForm(ServerForm):
         label=_("Password"),
         required=False,
         strip=False,
-        widget=forms.PasswordInput(render_value=True, attrs={"autocomplete": "off"}),
+        widget=forms.PasswordInput(render_value=True, attrs=SECRET),
     )
