@@ -16,8 +16,8 @@ Known work for later, most useful first within each group.
 - Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
-- Put a backup back from the browser. It now takes a command, while HoardStuff is stopped.
-- Encrypt backups with a password, for keeping them with someone else.
+- Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
+- Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.

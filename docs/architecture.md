@@ -381,8 +381,23 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - **The making runs in a process of its own,** the `backup` command. Reading a large database would slow every page down, and the copy needs Django to know a second database, which the process that serves pages shouldn't.
 - A backup counts once its folder has its final name, after its database was checked. Only then do old ones go, so a disk that fills up never costs the last good one.
 - How the last try went is in `backups.json` beside the database and not in it, because the database may be what is wrong.
-- **Putting one back needs HoardStuff to be stopped.** While it serves, it holds a lock on `/data/.running`, which works across containers. The backup is made ready beside the data first, updated to this version, and then moved in with renames. What was there is moved aside, so a broken database can be replaced too.
+- **A download can be locked with a password** (`locking.py`), in the [age](https://age-encryption.org/v1) format, so that it opens without HoardStuff too. It is locked while it is sent. What is kept on the server isn't: the data is beside it, a nightly backup would need the password stored there as well, and locked files can't be shared between backups.
+
 - Whoever may download a backup can read everything in it. They could already get into any account with a password link, but not unseen, so a download asks who is there and is written to the log.
+
+### Putting one back
+
+This replaces everything for everyone, so nothing may be half done, whatever happens.
+
+- **Most of it is done while people go on.** `restoring.prepare` unpacks the backup beside the data, checks it, updates its database to this version and tries every table. Only then is someone asked to say yes, with what is in it on the page. Their yes names what they saw, by a random key.
+- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since the secret key can be another one. Several workers are no trouble, because all have stopped.
+- **`closed.py` answers meanwhile,** with 503 and a page that goes on by itself, and with "ok" for the health check, or something might restart the container halfway.
+- **It can be cut off at any moment.** What goes and what comes is written down before the first file moves. Everything is a rename, and calling `put_in` again goes on where it was. After three tries, or when anything fails, all is moved back. With PostgreSQL or MariaDB the files go first and then the database, in one transaction, so a refusal there takes the files back too. A test cuts it off at every rename.
+- **`restore.json` isn't in the database,** which is replaced on the way. A step that nobody finished is forgotten at the next start, and after a day.
+- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. A database with triggers or views is refused, as is one where nobody runs the server. What can't be checked is whose accounts are in it, so the page says to trust whoever made it.
+- **Everyone is signed out,** since a browser that was signed out after the backup was made would be let in again.
+- **An upload goes straight to the data folder,** like an export. `BodyLimitMiddleware` asks for the confirmation before it comes in, since a large one takes longer than a confirmation lasts.
+- The `restore` command does the same while HoardStuff is stopped, for when it doesn't start any more. It leaves the old files in `before-restore-…`.
 
 ## Setting up
 

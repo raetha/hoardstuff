@@ -22,6 +22,7 @@
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
+| `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, and serves http and https |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |

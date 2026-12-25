@@ -1,0 +1,8 @@
+{% extends "_door.html" %}
+{% block title %}{% translate "Putting the backup back" %} · {% endblock %}
+{% block head %}<noscript><meta http-equiv="refresh" content="10"></noscript><script src="{% static 'closed.js' %}" defer></script>{% endblock %}
+{% block door %}
+<h1>{% translate "Putting the backup back" %}</h1>
+<p role="status" data-next="{% url 'backups' %}">{% translate "HoardStuff stops for a moment and starts again with what is in the backup. This page goes on by itself. Then sign in with the password you had when the backup was made." %}</p>
+<p class="soft">{% translate "First it makes a backup of what is here now. With a lot of things that takes a few minutes. If anything goes wrong, everything stays as it is now." %}</p>
+{% endblock %}
