@@ -7,7 +7,7 @@
   <p>{% blocktranslate trimmed with when=backup.made|moment size=backup.size|filesizeformat %}The backup of {{ when }}, {{ size }}. It holds everyone's private notes and prices, and the keys that protect their accounts.{% endblocktranslate %}</p>
   <form method="post" data-stays>{% csrf_token %}
     <fieldset><legend>{% translate "Lock it with a password" %}</legend>
-      <p>{% translate "Do this if you keep it with someone else or in the cloud. Leave both empty for a plain zip file." %}</p>
+      <p>{% translate "Do this if you keep it with someone else or in the cloud. Then nobody else can read it, or change it without you noticing. Leave both empty for a plain zip file." %}</p>
       <div class="pair">
         <div class="f"><label for="password">{% translate "Password" %} <span class="soft">{% translate "(optional)" %}</span></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ shortest }}"{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}><small>{% blocktranslate trimmed %}At least {{ shortest }} characters. A few random words work well.{% endblocktranslate %}</small></div>
         <div class="f"><label for="again">{% translate "The same password again" %}</label><input id="again" name="again" type="password" autocomplete="new-password"></div>

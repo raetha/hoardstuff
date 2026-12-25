@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.plugins import BadFile
 from hoardstuff.plugins.files import open_zip
 
-from . import ABOUT, CHUNK, DATABASE, Failed, making
+from . import ABOUT, CHUNK, DATABASE, Failed, making, sealing
 
 MOST_LISTED = 64 * 1024 * 1024  # bytes of names, which is some hundred thousand pictures
 MOST_ABOUT = 64 * 1024
@@ -55,14 +55,20 @@ def _top(names: list[str]) -> str:
     return found[0].removesuffix(ABOUT)
 
 
+def wanted(name: str) -> bool:
+    """Whether a file in a backup is unpacked, by its name there."""
+    top, _slash, rest = name.partition("/")
+    if not rest and top in (DATABASE, ABOUT, sealing.LIST):
+        return True
+    return making.comes_back(top) and not (top == "media" and rest.startswith("imports/"))
+
+
 def _place(name: str) -> PurePosixPath | None:
     """Where a file goes, below the data folder. None when it doesn't belong in a backup."""
     parts = name.split("/")
     if "\\" in name or "\0" in name or any(part in ("", ".", "..") for part in parts):
         raise _not_a_backup()
-    if parts[0] not in (DATABASE, ABOUT) and not making.in_the_backup(parts[0]) or parts[:2] == ["media", "imports"]:
-        return None
-    return PurePosixPath(*parts)
+    return PurePosixPath(*parts) if wanted(name) else None
 
 
 def _content(packed: zipfile.ZipFile, one: zipfile.ZipInfo):

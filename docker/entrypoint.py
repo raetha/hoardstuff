@@ -100,7 +100,7 @@ def left_behind() -> bool:
 
 def put_back() -> None:
     """Does what someone asked for on the Backups page: puts a backup in the place of everything here. HoardStuff
-    stopped serving for it, and starts over afterwards, since even its secret key can be another one."""
+    stopped serving for it, and starts over afterwards, since everything it has read may be another now."""
     from hoardstuff.backups import RESTORE_STATE, Failed, closed, restoring, state
 
     wanted = state(RESTORE_STATE).get("step") == "go"
