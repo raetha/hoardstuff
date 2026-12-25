@@ -13,7 +13,8 @@ Known work for later, most useful first within each group.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
-- Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
+- Keep a card collection in step with Moxfield or Archidekt.
+- Try Rebrickable and Brickset with a real account, and ask Brickset for more than 100 questions a day before many people sync with it.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
