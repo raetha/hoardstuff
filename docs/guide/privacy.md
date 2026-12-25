@@ -38,7 +38,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 
 The server's log has each sign-in and each wrong password, with the username and IP address. It also has when someone links or unlinks an account elsewhere and each sync, with the username, the service and how many things there were, but not which. Wrong passwords are also counted for 15 minutes, to stop someone guessing. The server's owner can choose to log every page as well. How long logs are kept is up to them.
 
-**Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place.
+**Backups** hold all of this. By itself, the server makes one a day and keeps the last seven, and its owner can change that or keep copies elsewhere. So what you delete, your account included, is still in the backups until newer ones take their place, and comes back if the owner puts such a backup back. A downloaded backup can be locked with a password.
 
 Your browser keeps a cookie that signs you in, one that protects forms, and one choice you make on the page for adding things. If you ask for an [offline copy](phone.md) on a device, that browser also keeps a list of the things you can see, without places, prices, notes or loans. It stays on the device, and goes when you delete it or sign out. If the device was signed out from elsewhere, it goes the next time it reaches the server, or when HoardStuff is opened there after 30 days without reaching it.
 

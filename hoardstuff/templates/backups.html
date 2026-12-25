@@ -4,6 +4,9 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>{% translate "Backups" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
+  {% if restoring.step == "done" %}<div class="callout" role="status"><h2>{% translate "The backup is put back" %}</h2><p>{% blocktranslate trimmed with when=restoring.made|moment name=restoring.by %}Everything is as it was in the backup of {{ when }}. {{ name }} asked for it.{% endblocktranslate %}{% if before %} {% blocktranslate trimmed with when=before|moment %}What was here before is in the backup of {{ when }}. Put that one back if this was a mistake.{% endblocktranslate %}{% endif %}</p>{% include "_backup_seen.html" %}</div>
+  {% elif restoring.step == "failed" %}<div class="callout" role="alert"><h2>{% translate "The backup wasn't put back" %}</h2><p>{{ restoring.error }}</p>{% include "_backup_seen.html" %}</div>
+  {% elif restoring.step %}<div class="callout" role="status"><h2>{% translate "A backup is waiting to be put back" %}</h2><p>{% translate "Nothing is changed until you say so. After a day it is forgotten." %}</p><a class="btn go" href="{% url 'backup_restore' %}">{% translate "Go on with it" %}</a></div>{% endif %}
   {% include "_backup_worry.html" %}
   <p>{% translate "Each backup holds everything on this server: collections, pictures, files, accounts and settings. Pictures and files that didn't change take no extra room." %}</p>
   {% if beside %}<p>{% blocktranslate trimmed %}<strong>The backups are in the data folder itself.</strong> They help after a mistake or a bad update, but not when the disk breaks. Download one now and then, or <a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#keep-backups-on-another-disk">keep them on another disk</a>.{% endblocktranslate %}</p>{% endif %}
@@ -16,11 +19,23 @@
   <section class="ways"><h2>{% translate "Your backups" %}</h2>
     <form method="post">{% csrf_token %}<button class="btn" name="action" value="now"{% if under_way %} disabled{% endif %}>{% translate "Back up now" %}</button></form>
     <p class="soft" role="status" style="margin-top:12px">{% if under_way %}{% translate "Making a backup… The page updates by itself." %}{% elif backups %}{% translate "The newest is on top." %}{% else %}{% translate "There are none yet." %}{% endif %}</p>
-    {% if backups %}<ul class="keys">{% for backup in backups %}<li><div><strong>{{ backup.made|moment }}</strong><br><span class="soft">{% blocktranslate trimmed count things=backup.things %}{{ things }} thing{% plural %}{{ things }} things{% endblocktranslate %}, {% blocktranslate trimmed count people=backup.people %}{{ people }} person{% plural %}{{ people }} people{% endblocktranslate %}, {{ backup.size|filesizeformat }}. {{ backup.reason }}</span></div><form method="post" action="{% url 'backup_download' backup.name %}" data-stays>{% csrf_token %}<button class="btn" aria-label="{% blocktranslate trimmed with when=backup.made|moment %}Download the backup of {{ when }}{% endblocktranslate %}">{% translate "Download" %}</button></form></li>{% endfor %}</ul>
-    <p>{% translate "A download holds everyone's private notes and prices, and the keys that protect their accounts. Keep it somewhere safe." %}</p>{% endif %}
-    <h3>{% translate "Put one back" %}</h3>
-    <p>{% blocktranslate trimmed %}That replaces everything here, so it is done from outside, while HoardStuff is stopped. What is here now is kept aside. <a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-a-backup-back">The guide</a> has the steps.{% endblocktranslate %}</p>
+    {% if backups %}<ul class="keys">{% for backup in backups %}<li><div><strong>{{ backup.made|moment }}</strong><br><span class="soft">{% blocktranslate trimmed count things=backup.things %}{{ things }} thing{% plural %}{{ things }} things{% endblocktranslate %}, {% blocktranslate trimmed count people=backup.people %}{{ people }} person{% plural %}{{ people }} people{% endblocktranslate %}, {{ backup.size|filesizeformat }}. {{ backup.reason }}</span></div><div class="row"><a class="btn" href="{% url 'backup_download' backup.name %}" aria-label="{% blocktranslate trimmed with when=backup.made|moment %}Download the backup of {{ when }}{% endblocktranslate %}">{% translate "Download" %}</a>{% if possible %}<form method="post" action="{% url 'backup_restore' %}">{% csrf_token %}<button class="btn" name="name" value="{{ backup.name }}" aria-label="{% blocktranslate trimmed with when=backup.made|moment %}Put back the backup of {{ when }}{% endblocktranslate %}">{% translate "Put back…" %}</button></form>{% endif %}</div></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  <section class="ways"><h2>{% translate "Put a backup back" %}</h2>
+    <p>{% translate "That makes everything on this server what it was then, for everyone. The backup is checked first, and nothing changes until you have seen what is in it and said yes. What is here now goes in a backup of its own." %}</p>
+    {% if possible %}
+    <form method="post" action="{% url 'backup_send' %}" enctype="multipart/form-data" data-once>{% csrf_token %}
+      <div class="f"><label for="file">{% translate "A backup you downloaded" %}</label><input id="file" type="file" name="file" accept=".zip,.age" required>
+        <small>{% blocktranslate trimmed with room=room|filesizeformat %}There is room for one of up to {{ room }}. A large one takes a while to send, so leave this page open.{% endblocktranslate %}</small></div>
+      <button class="btn">{% translate "See what's in it" %}</button></form>
+    <p style="margin-top:20px">{% blocktranslate trimmed %}If it is too large to send, for example through Cloudflare, copy the file to the folder with the backups, which is <code>{{ folder }}</code> in the container. It then shows up here.{% endblocktranslate %}</p>
+    {% if files %}<ul class="keys">{% for name in files %}<li><strong>{{ name }}</strong><form method="post" action="{% url 'backup_restore' %}">{% csrf_token %}<button class="btn" name="file" value="{{ name }}" aria-label="{% blocktranslate trimmed %}Put back {{ name }}{% endblocktranslate %}">{% translate "Put back…" %}</button></form></li>{% endfor %}</ul>{% endif %}
+    {% else %}
+    <p>{% blocktranslate trimmed %}HoardStuff can't restart itself here, so it takes a command while it is stopped. <a href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-a-backup-back">The guide</a> has the steps.{% endblocktranslate %}</p>
     {% if backups %}<div class="f"><label for="restore">{% translate "The command for the newest one" %}</label><div class="copy"><input id="restore" readonly value="docker compose run --rm hoardstuff restore {{ backups.0.name }}"><button type="button" class="btn" data-copy="restore">{% translate "Copy" %}</button></div></div>{% endif %}
+    {% endif %}
   </section>
 </div>
 {% endblock %}
