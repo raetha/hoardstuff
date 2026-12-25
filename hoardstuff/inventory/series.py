@@ -270,9 +270,9 @@ def can_ask(shelf, by: str = "") -> bool:
     return shelf.type.lookup in lookup.kinds_with_series(by)
 
 
-def wants_key(shelf, by: str = "") -> str:
-    """The source to enter a key for, when none can be asked without."""
-    return "" if can_ask(shelf, by) else lookup.series_with_a_key(shelf.type.lookup, by)
+def wants_key(shelf, by: str = ""):
+    """The source to enter a key for, when none can be asked without, or None."""
+    return None if can_ask(shelf, by) else lookup.series_with_a_key(shelf.type.lookup, by)
 
 
 def look_up(shelf, key: str, by: str = "") -> Series | None:

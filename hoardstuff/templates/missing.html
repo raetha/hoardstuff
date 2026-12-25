@@ -9,7 +9,7 @@
   </div>
 </div>
 <div class="wrap">
-  {% if wants_key and page.object_list %}<p>{% url 'keys' as keys_url %}{% blocktranslate trimmed with kind=shelf.type.lookup label=label|lower %}What is in a {{ label }} comes from {{ wants_key }}, which needs a key. <a href="{{ keys_url }}?type={{ kind }}">Enter one</a>, and you can look it up here.{% endblocktranslate %}</p>{% endif %}
+  {% if wants_key and page.object_list %}{% include "_wants_key.html" %}{% endif %}
   {% if page.object_list %}<ul class="choose-book lists-of">{% for one in page.object_list %}<li>
     <div><h2><a href="{{ one.href }}">{{ one.name }}</a></h2>
     <p>{% if one.layout.total %}{% include "_had.html" with layout=one.layout %}{% else %}{{ shelf.type|counted:one.here }}{% if one.said and can_ask %}. {% blocktranslate trimmed with label=label|lower %}No source lists this {{ label }}.{% endblocktranslate %}{% endif %}{% endif %}</p></div>

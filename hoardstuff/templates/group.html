@@ -17,7 +17,6 @@
     {% elif group.managed and user.is_staff %}<p>{% if asked %}{% translate "Everyone with an account is in it or asked." %}{% else %}{% translate "Everyone with an account is in it." %}{% endif %} {% url 'people' as people_url %}{% blocktranslate trimmed %}<a href="{{ people_url }}">Add an account</a> for someone new.{% endblocktranslate %}</p>{% endif %}
   </fieldset>
   {% if group.managed %}
-  {% if group.is_family %}<p style="margin-top:20px"><a href="{% url 'keys' %}">{% blocktranslate trimmed %}Lookup keys for {{ group }}{% endblocktranslate %}</a></p>{% endif %}
   <form method="post" style="margin-top:28px">{% csrf_token %}<fieldset><legend>{% translate "The group" %}</legend>{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">{% translate "Save" %}</button></fieldset></form>
   <form method="post" action="{% url 'group_delete' group.pk %}" style="margin-top:36px">{% csrf_token %}<details><summary><span class="btn bad">{% translate "Delete this group" %}</span></summary><p style="margin-top:14px">{% translate "Collections shared with it stop being shared with it. Nothing in them is deleted." %}{% if group.is_family %} {% translate "Its places become yours, and only you will see them." %}{% endif %}</p><button class="btn bad">{% translate "Yes, delete it" %}</button></details></form>
   {% endif %}

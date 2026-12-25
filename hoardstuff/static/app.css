@@ -885,6 +885,8 @@ legend h2 { font: inherit; }
 .source { padding-bottom: 14px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .source:last-child { border-bottom: 0; }
 .source h3 { margin: 0 0 8px; scroll-margin-top: 12px; }
+.state { display: inline-block; margin-right: 4px; padding: 0 8px; border: 2px solid var(--field); border-radius: 4px; color: var(--ink); font-size: 15px; }
+.state.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
 /* ---- setting up */
 .way.tick { padding: 14px 0; font-weight: 400; border-bottom: 1px solid var(--line); }

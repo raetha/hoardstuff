@@ -1,7 +1,10 @@
-"""Keys and accounts for outside services, held by one person, by a family, or by the server.
+"""Keys for looking things up at outside services, and the accounts people linked there.
 
-The nearest one counts: a person's own, then one of their families', then the server's. A service says who
-may hold one. Looking things up suits every level, while an account with someone's own lists is theirs alone."""
+A lookup key is the server's and works for everyone. Some services only let people use one for themselves: then
+everyone enters their own. So there is one place for each key, and never a choice between two.
+
+People and families could once hold any key. Those from that time still work for them while the server has none
+(`earlier`), but no new ones are taken."""
 
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -9,15 +12,13 @@ from dataclasses import dataclass
 
 from hoardstuff import env, siteconfig
 
-PERSON, FAMILY, SERVER = "person", "family", "server"
-
 
 @dataclass(frozen=True)
 class Service:
     key: str  # the plugin's
     name: str
     has_id: bool = False  # it wants a client id beside the key
-    levels: tuple = (PERSON, FAMILY, SERVER)
+    personal: bool = False  # everyone needs their own, and the server can have none
 
 
 # The server's own id and key for the services HoardStuff comes with, among siteconfig's options.
@@ -25,7 +26,6 @@ SETTINGS = {
     "tmdb": ("", "tmdb_key"),
     "bgg": ("", "bgg_token"),
     "googlebooks": ("", "google_books_key"),
-    "metron": ("", "metron_token"),
     "brickset": ("", "brickset_key"),
     "discogs": ("discogs_client_id", "discogs_client_secret"),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
@@ -37,13 +37,10 @@ def services() -> dict[str, Service]:
     from hoardstuff.plugins.loading import loaded
 
     return {
-        plugin.key: Service(
-            plugin.key, plugin.name, wants.has_id,
-            (PERSON,) if wants.personal else (PERSON, FAMILY, SERVER),
-        )
+        plugin.key: Service(plugin.key, plugin.name, wants.has_id, wants.personal)
         for plugin in loaded().plugins.values()
         if (wants := plugin.lookup_key)
-    }  # fmt: skip
+    }
 
 
 def variables(service: str) -> tuple[str, str]:
@@ -72,38 +69,46 @@ def asking_as(user):
         _asker.reset(token)
 
 
-def held(service: str, user=None, family=None):
-    """The connection exactly this person or this family has, or None."""
+def _signed_in():
+    user = _asker.get()
+    return user if user is not None and user.is_authenticated else None
+
+
+def own(service: str, user):
+    """The key this person entered, or None."""
     from .models import Connection
 
-    return Connection.objects.filter(service=service, user=user, family=family).first()
+    return Connection.objects.filter(service=service, user=user).first()
+
+
+def earlier(service: str, user):
+    """The key that this person, or else a family of theirs, entered when they still could, or None."""
+    from .models import Connection
+
+    families = Connection.objects.filter(service=service, family__kind="family", family__people__user=user)
+    return own(service, user) or families.select_related("family").order_by("family_id").first()
+
+
+def server_has(service: str) -> bool:
+    """Whether the server's key is complete."""
+    client, secret = of_server(service)
+    return bool(secret and (client or not services()[service].has_id))
 
 
 def login(service: str) -> tuple[str, str]:
     """The id and key to use for whoever is asking, always from the same holder. Either can be empty."""
-    from .models import Connection
-
-    known, user = services()[service], _asker.get()
-    if user is not None and user.is_authenticated:
-        mine = Connection.objects.filter(service=service)
-        if PERSON in known.levels and (own := mine.filter(user=user).first()):
-            return own.settings.get("id", ""), own.secret
-        families = mine.filter(family__kind="family", family__people__user=user).order_by("family_id")
-        if FAMILY in known.levels and (shared := families.first()):
-            return shared.settings.get("id", ""), shared.secret
-    return of_server(service) if SERVER in known.levels else ("", "")
+    user = _signed_in()
+    if services()[service].personal:
+        found = user and own(service, user)
+    elif server_has(service) or not (found := user and earlier(service, user)):
+        return of_server(service)
+    return (found.settings.get("id", ""), found.secret) if found else ("", "")
 
 
 def linked(service: str) -> str:
     """The key or token of the account that whoever is asking linked, or nothing."""
     from .models import Connection
 
-    user = _asker.get()
-    if user is None or not user.is_authenticated:
+    if not (user := _signed_in()):
         return ""
     return Connection.objects.filter(service=service, user=user).values_list("secret", flat=True).first() or ""
-
-
-def key(service: str) -> str:
-    """The key to use for whoever is asking, or nothing."""
-    return login(service)[1]

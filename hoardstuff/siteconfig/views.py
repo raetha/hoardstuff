@@ -6,13 +6,10 @@ from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
-from hoardstuff import connections, siteconfig
+from hoardstuff import siteconfig
 from hoardstuff.accounts.access import admin_required
-from hoardstuff.connections import sources as known
 
-from . import OPTIONS, branding, structure
-
-ALL = ("refresh_days", "price_days", "lookup_contact")  # what counts for every source
+from . import branding, structure
 
 
 def _of(group: str) -> dict:
@@ -67,31 +64,6 @@ def edit(request):
         messages.success(request, _("Settings saved."))
         return redirect("settings")
     return render(request, "settings.html", {"rows": rows("server")})
-
-
-def _with_settings(source) -> dict:
-    """A source, with what its key is saved in for the whole server."""
-    plugin = source.plugin
-    names = [name for name in connections.SETTINGS.get(plugin.key, ()) if name]
-    row = {"source": source, "rows": option_rows({name: siteconfig.OPTIONS[name] for name in names}), "names": names}
-    if plugin.lookup_key and not plugin.lookup_key.personal and not names:
-        row["variables"] = connections.variables(plugin.key)[0 if plugin.lookup_key.has_id else 1 :]
-    return row
-
-
-@admin_required
-def sources(request):
-    """Where details come from, and the server's keys. Only the settings on the page are saved, since it can be
-    narrowed to one type."""
-    kind, kinds = known.choices(request.GET.get("type", ""))
-    parts = [(name, [_with_settings(source) for source in found]) for name, found in known.sections(kind)]
-    if request.method == "POST":
-        shown = {name for _name, found in parts for row in found for name in row["names"]}
-        save_options(request, {key: option for key, option in _of("lookup").items() if key in shown or key in ALL})
-        messages.success(request, _("Settings saved."))
-        return redirect(request.get_full_path())
-    page = {"parts": parts, "kind": kind, "kinds": kinds, "all": option_rows({key: OPTIONS[key] for key in ALL})}
-    return render(request, "sources.html", page)
 
 
 def _save_look(request) -> dict[str, str]:

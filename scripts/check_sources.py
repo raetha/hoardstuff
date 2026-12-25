@@ -199,6 +199,8 @@ MADE_BY = [
     ("Icons", Candidate("Titanic", "", maker="Icons", data={"set_number": "10294"}), "lego", 40, "titanic"),
 ]
 if env.get("METRON_TOKEN"):
+    # In HoardStuff everyone has their own. Here there is nobody, so it comes from the environment.
+    Metron.lookup_login = classmethod(lambda cls: ("", env.get("METRON_TOKEN")))
     SERIES.append(
         (
             "Saga (2012)",

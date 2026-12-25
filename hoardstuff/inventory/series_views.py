@@ -93,7 +93,7 @@ def missing_page(request, pk):
     ]  # fmt: skip
     context = {
         "shelf": shelf, "page": page, "by": by, "can_ask": can_ask,
-        "wants_key": series.wants_key(shelf, by) if shelf.role in ADDS else "", "kept": kept(request, "page"),
+        "wants_key": series.wants_key(shelf, by) if shelf.role in ADDS else None, "kept": kept(request, "page"),
         "label": _label(shelf, by), "wall_style": looks.wall_style(shelf.wall),
     }  # fmt: skip
     return render(request, "missing.html", context)
@@ -130,7 +130,7 @@ def series_page(request, pk):
         "shelf": shelf, "layout": layout, "groups": groups, "can_add": can_add, "by": by, "quiet": quiet,
         "unnumbered": unnumbered,
         "row": layout.on_shelf(shelf, together=20 if layout.total <= 100 else 1), "elsewhere": layout.of("elsewhere"),
-        "can_ask": series.can_ask(shelf, by), "wants_key": series.wants_key(shelf, by) if can_add else "",
+        "can_ask": series.can_ask(shelf, by), "wants_key": series.wants_key(shelf, by) if can_add else None,
         "page": page, "kept": kept(request, "page"), "parts": parts, "part": part,
         "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.lookup),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,

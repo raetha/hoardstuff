@@ -8,13 +8,14 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from hoardstuff import connections, lookup, siteconfig
+from hoardstuff import connections, lookup
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory import series
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Series
 from hoardstuff.lookup import Candidate, Member, WholeSeries
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.plugins import SignInNeeded, beyond
+from hoardstuff.plugins.included.metron import Metron
 
 from .conftest import Answer
 from .test_lego_and_cards import BOLT, BOLT_2010, MAGICIAN, cards, lego  # noqa: F401
@@ -186,8 +187,8 @@ def metron_issue(number, pk):
     }  # fmt: skip
 
 
-def test_metron_lists_the_issues_of_a_run_and_not_the_books(web):
-    siteconfig.save("metron_token", "t")
+def test_metron_lists_the_issues_of_a_run_and_not_the_books(web, monkeypatch):
+    monkeypatch.setattr(Metron, "lookup_login", classmethod(lambda cls: ("", "t")))
     web.answers |= {
         "/series/5/issue_list": {"results": [metron_issue(n, 100 + n) for n in (2, 1, 3)], "next": None},
         "/api/series/?": {"results": [

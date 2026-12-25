@@ -1,90 +1,136 @@
 from django.contrib import messages
-from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
-from hoardstuff.groups.models import Group
+from hoardstuff import siteconfig
 from hoardstuff.inventory import values
+from hoardstuff.siteconfig.views import option_rows, save_options
 
-from . import FAMILY, PERSON, SERVER, of_server, services, sources
+from . import SETTINGS, earlier, own, server_has, variables
+from . import sources as known
 from .models import Connection
 
-
-def _families(user, **more):
-    return Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user, **more)
+ALL = ("refresh_days", "price_days", "lookup_contact")  # what counts for every source
 
 
-def _otherwise(service, user, holder) -> str:
-    """Whose key is used when this holder has none."""
-    if holder == user and FAMILY in service.levels:
-        shared = Connection.objects.filter(service=service.key, family__in=_families(user)).order_by("family_id")
-        if found := shared.select_related("family").first():
-            return str(found.family)
-    return _("This server") if SERVER in service.levels and of_server(service.key)[1] else ""
+def _is_on(plugin, has_key: bool, user) -> tuple[bool, str]:
+    """Whether a source is asked for this person, and why."""
+    wants = plugin.lookup_key
+    if not wants:
+        return True, _("No key needed")
+    if wants.personal:
+        if has_key:
+            return True, _("With your own key")
+    elif has_key:
+        return True, _("This server has a key")
+    elif found := earlier(plugin.key, user):
+        return True, _("With a key from %(family)s") % {"family": found.family} if found.family else _(
+            "With your own key"
+        )
+    if not wants.needed:
+        return True, _("Works without a key")
+    if plugin.ready():
+        return True, _("With the account you linked")
+    return False, _("Needs a key of your own") if wants.personal else _("Needs a key")
 
 
-def _save_login(request, service, whose, given, secret) -> None:
-    """Keeps an id and its secret. An empty box leaves what is saved, but one is no use without the other."""
-    kept = Connection.objects.filter(service=service.key, **whose).first() or Connection(service=service.key, **whose)
-    kept.settings = {**kept.settings, "id": given or kept.settings.get("id", "")}
-    kept.secret = secret or kept.secret
-    if not (kept.settings["id"] and kept.secret):
-        messages.error(request, _("%(name)s needs both the client ID and the client secret.") % {"name": service.name})
-    elif given or secret:
-        kept.save()
-        messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
+def _older(service: str, user) -> list[dict]:
+    """The keys this person can still do something about, from when people and families had their own."""
+    found = [(held, True) for held in Connection.objects.filter(service=service, user=user)]
+    for held in Connection.objects.filter(
+        service=service, family__kind="family", family__people__user=user, family__people__manager=True
+    ).select_related("family"):
+        # What another manager may have entered isn't one person's to hand out to everyone.
+        found.append((held, not held.family.people.filter(manager=True).exclude(user=user).exists()))
+    names = [name for name in SETTINGS.get(service, ()) if name]
+    can_share = user.is_staff and names and not any(siteconfig.OPTIONS[name].pinned for name in names)
+    return [{"held": held, "share": can_share and theirs and not server_has(service)} for held, theirs in found]
+
+
+def _row(source, user) -> dict:
+    """A source, with what this person can fill in for it."""
+    plugin, wants = source.plugin, source.plugin.lookup_key
+    names = [name for name in SETTINGS.get(plugin.key, ()) if name]
+    row = {"source": source, "names": names}
+    if wants and wants.personal:
+        row["own"] = kept = own(plugin.key, user)
+        row["tail"] = kept.secret[-4:] if kept and len(kept.secret) > 12 else ""
+        has_key = kept is not None
+    elif wants:
+        has_key = server_has(plugin.key)
+        row["older"] = _older(plugin.key, user)
+        row["used"] = not has_key
+        if user.is_staff:
+            row["rows"] = option_rows({name: siteconfig.OPTIONS[name] for name in names})
+            row["variables"] = [] if names else variables(plugin.key)[0 if wants.has_id else 1 :]
     else:
-        messages.info(request, _("The boxes were empty, so nothing was changed."))
+        has_key = False
+    row["on"], row["why"] = _is_on(plugin, has_key, user)
+    return row
 
 
-def _boxes(user, holders: dict) -> dict[str, list[dict]]:
-    """For each service, a box for the key of each holder that may have one."""
-    found = {service.key: [] for service in services().values()}
-    for name, holder in holders.items():
-        level = PERSON if holder == user else FAMILY
-        saved = {c.service: c for c in Connection.objects.filter(**{"user" if level == PERSON else "family": holder})}
-        for service in services().values():
-            if level not in service.levels:
-                continue
-            kept = saved.get(service.key)
-            found[service.key].append({
-                "holder": holder, "key": name, "mine": level == PERSON, "service": service, "saved": kept is not None,
-                "tail": kept.secret[-4:] if kept and len(kept.secret) > 12 else "",
-                "id": kept.settings.get("id", "") if kept else "", "otherwise": _otherwise(service, user, holder),
-            })  # fmt: skip
-    return found
+def _save_own(request, plugin) -> bool:
+    """Keeps or forgets this person's own key. False when half of it is missing, which it says."""
+    box = f"own-{plugin.key}"
+    given, secret = (request.POST.get(name, "").strip() for name in (f"{box}-id", box))
+    mine = Connection.objects.filter(service=plugin.key, user=request.user)
+    if f"{box}_clear" in request.POST:
+        mine.delete()
+        values.key_changed(plugin.key, request.user)
+        return True
+    kept = mine.first() or Connection(service=plugin.key, user=request.user)
+    client = given or kept.settings.get("id", "")
+    if not secret and client == kept.settings.get("id", ""):
+        return True  # an empty box keeps what is saved
+    kept.settings, kept.secret = {**kept.settings, "id": client}, secret or kept.secret
+    if not kept.secret or (plugin.lookup_key.has_id and not client):
+        messages.error(request, _("%(name)s needs both the client ID and the client secret.") % {"name": plugin.name})
+        return False
+    kept.save()
+    values.key_changed(plugin.key, request.user)
+    return True
 
 
-def keys(request):
-    """The keys a person holds, and those of the families they manage. The server's are in Settings."""
-    holders = {"me": request.user} | {
-        str(family.pk): family
-        for family in _families(request.user).filter(people__user=request.user, people__manager=True)
-    }
+def _settle_older(request, service: str, older: list[dict]) -> None:
+    """Makes an older key the server's, or removes it, as was ticked."""
+    for row in older:
+        held = row["held"]
+        if row["share"] and f"share-{held.pk}" in request.POST and not server_has(service):
+            for name, value in zip(SETTINGS[service], (held.settings.get("id", ""), held.secret), strict=True):
+                if name:
+                    siteconfig.save(name, value)
+            held.delete()
+        elif f"remove-{held.pk}" in request.POST:
+            held.delete()
+
+
+def _save(request, rows: list[dict]) -> bool:
+    if request.user.is_staff:
+        names = {*ALL, *(name for row in rows for name in row["names"])}
+        save_options(request, {key: option for key, option in siteconfig.OPTIONS.items() if key in names})
+    fine = True
+    for row in rows:
+        plugin = row["source"].plugin
+        if "own" in row:
+            fine = _save_own(request, plugin) and fine
+        _settle_older(request, plugin.key, row.get("older", []))
+    return fine
+
+
+def sources(request):
+    """Where details and prices come from, and which of those are on. Whoever runs the server enters its keys here,
+    and everyone their own for the few services that want that. Only what is on the page is saved, since it can be
+    narrowed to one type."""
+    kind, kinds = known.choices(request.GET.get("type", ""))
+    parts = [(name, [_row(source, request.user) for source in found]) for name, found in known.sections(kind)]
+    rows = [row for _name, found in parts for row in found]
     if request.method == "POST":
-        holder, service = holders.get(request.POST.get("holder")), services().get(request.POST.get("service"))
-        level = PERSON if holder == request.user else FAMILY
-        if holder is None or service is None or level not in service.levels:
-            raise Http404
-        whose = {"user": holder} if level == PERSON else {"family": holder}
-        secret = request.POST.get("secret", "").strip()
-        if "forget" in request.POST:
-            Connection.objects.filter(service=service.key, **whose).delete()
-            messages.success(request, _("The %(name)s key is forgotten.") % {"name": service.name})
-        elif service.has_id:
-            _save_login(request, service, whose, request.POST.get("id", "").strip(), secret)
-        elif secret:
-            Connection.objects.update_or_create(service=service.key, **whose, defaults={"secret": secret})
-            messages.success(request, _("The %(name)s key is saved.") % {"name": service.name})
-        else:
-            messages.error(request, _("Fill in the %(name)s key first.") % {"name": service.name})
-        values.key_changed(service.key, holder if level == PERSON else None)
-        return redirect(f"{request.get_full_path()}#{service.key}")
-    kind, kinds = sources.choices(request.GET.get("type", ""))
-    boxes = _boxes(request.user, holders)
-    parts = [
-        (name, [{"source": source, "boxes": boxes.get(source.plugin.key, [])} for source in found])
-        for name, found in sources.sections(kind)
-    ]
-    families = [holder for holder in holders.values() if holder != request.user]
-    return render(request, "keys.html", {"parts": parts, "kind": kind, "kinds": kinds, "families": families})
+        if _save(request, rows):
+            messages.success(request, _("Settings saved."))
+        return redirect(request.get_full_path())
+    page = {
+        "parts": parts, "kind": kind, "kinds": kinds,
+        "all": option_rows({key: siteconfig.OPTIONS[key] for key in ALL}) if request.user.is_staff else [],
+        "can_save": request.user.is_staff or any("own" in row or row.get("older") for row in rows),
+    }  # fmt: skip
+    return render(request, "sources.html", page)

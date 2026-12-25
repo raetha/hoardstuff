@@ -416,9 +416,9 @@ def kinds_with_series(by: str = "") -> set[str]:
     return {kind for plugin in _listing_series(by=by) for kind in plugin.series_kinds or plugin.kinds}
 
 
-def series_with_a_key(kind: str, by: str = "") -> str:
-    """The source that could say what is in a series if someone enters a key for it."""
-    return next((plugin.name for plugin in _listing_series(kind, by, ready=False) if plugin.lookup_key), "")
+def series_with_a_key(kind: str, by: str = ""):
+    """The source that could say what is in a series if someone enters a key for it, or None."""
+    return next((plugin for plugin in _listing_series(kind, by, ready=False) if plugin.lookup_key), None)
 
 
 def _knows_game(plugin, things: list[Candidate]) -> bool:

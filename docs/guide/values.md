@@ -19,7 +19,7 @@ For some types a service knows what things sell for.
 - For a Pokémon card, write **1st Edition** under **Edition** if it is one.
 - The prices are for English cards in good shape. A card that is graded, worn, damaged or in another language gets none: fill that in yourself.
 
-The others need a key of your own, under **Your account → Your lookup keys**. [Getting keys](keys.md) has the steps for each:
+The others need a key of your own, under **Your account → Data sources**. [Getting keys](keys.md) has the steps for each:
 
 | Type | Service | What it needs |
 | --- | --- | --- |
