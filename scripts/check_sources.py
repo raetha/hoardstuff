@@ -16,6 +16,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "hoardstuff.settings")
 os.environ["HOARDSTUFF_DATA_DIR"] = tempfile.mkdtemp(prefix="hoardstuff-sources-")
 
 import django  # noqa: E402
+import requests  # noqa: E402
 from hiding import hide_keys  # noqa: E402
 
 if __name__ == "__main__":
@@ -37,7 +38,7 @@ from hoardstuff.lookup import (  # noqa: E402
     find,
     whole_series,
 )
-from hoardstuff.lookup.http import SourceError  # noqa: E402
+from hoardstuff.lookup.http import SourceError, body_of  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
 from hoardstuff.plugins.included.discogs import Discogs  # noqa: E402
@@ -95,7 +96,7 @@ QUESTIONS = [
 WITH_KEYS = {
     ("GOOGLE_BOOKS_KEY",): [(GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True)],
     ("TMDB_KEY",): [(Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True)],
-    ("BRICKSET_KEY",): [(Brickset.search, [Words("10294")], "titanic", ["pieces", "minifigs"], True)],
+    ("BRICKSET_KEY",): [(Brickset.search, [Words("75192")], "falcon", ["pieces", "minifigs"], True)],
     ("BGG_TOKEN",): [(BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True)],
     ("IGDB_CLIENT_ID", "IGDB_CLIENT_SECRET"): [
         (Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True),
@@ -108,8 +109,34 @@ WITH_KEYS = {
 }
 
 
+# What some keys look like, to tell one that was copied wrong from one that isn't known there.
+LOOKS = {
+    "GOOGLE_BOOKS_KEY": r"AIza[\w-]{35}|AQ\.[\w-]+",
+    "BGG_TOKEN": r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}",
+    "DISCOGS_CLIENT_ID": r"[A-Za-z]{20}",
+    "DISCOGS_CLIENT_SECRET": r"[A-Za-z]{32}",
+}
+
+
+def saying_why(send):
+    """Sends a request, and prints what a source says when it refuses one. Everyone can read this, so long
+    numbers are left out: they can be those of someone's account."""
+
+    def sent(*args, **kwargs):
+        answer = send(*args, **kwargs)
+        if answer.status_code in (400, 401, 403):
+            said = " ".join(re.sub(r"<[^>]*>", " ", body_of(answer, 2000).decode(errors="replace")).split())
+            print("  it says:", re.sub(r"\d{5,}", "***", said)[:400] or "nothing")
+        return answer
+
+    return sent
+
+
 def with_keys() -> list:
     """What to ask the sources whose keys are there. It says which are left out."""
+    for name, looks in LOOKS.items():
+        if (key := env.get(name)) and not re.fullmatch(looks, key):
+            print(f"::warning title=Keys::HOARDSTUFF_{name} doesn't look like such a key usually does")
     asked = []
     for names, questions in WITH_KEYS.items():
         if lacking := [f"HOARDSTUFF_{name}" for name in names if not env.get(name)]:
@@ -278,6 +305,7 @@ def check_amazon() -> int:
 
 def main() -> None:
     call_command("migrate", verbosity=0)
+    requests.get, requests.post = saying_why(requests.get), saying_why(requests.post)
     failed, answered, hiccups = 0, set(), []
     for ask, words, *expected in [*QUESTIONS, *with_keys()]:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")
