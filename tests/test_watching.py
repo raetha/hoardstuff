@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.models import Collection, CollectionType, Item
-from hoardstuff.plugins import Account, Status
+from hoardstuff.plugins import Account, Full, Record, Status, web
 from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.tracking import syncing
@@ -75,7 +75,12 @@ def test_trakt_gets_what_is_owned_and_nothing_else(on_trakt, heat, people):
         syncing.sync(link)
         assert not link.problem
     assert on_trakt["sent"] == [
-        {"ids": {"tmdb": 949}, "collected_at": "2020-01-02T12:00:00.000Z", "media_type": "bluray"}
+        {
+            "ids": {"tmdb": 949},
+            "collected_at": "2020-01-02T12:00:00.000Z",
+            "media_type": "bluray",
+            "resolution": "hd_1080p",
+        }
     ]
     # Dune was only watched, so it isn't here. What was said about Heat stays, though Trakt knows nothing of it.
     assert [item.title for item in Item.objects.all()] == ["Heat"]
@@ -84,6 +89,90 @@ def test_trakt_gets_what_is_owned_and_nothing_else(on_trakt, heat, people):
     on_trakt["collection"].clear()
     syncing.sync(link)
     assert len(on_trakt["sent"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("form", "barcode", "region", "expected"),
+    [
+        ("4K Ultra HD", "", "", "uhd_4k"),
+        ("Digital", "", "", ""),
+        ("DVD", "085391163145", "", "sd_480i"),  # the United States
+        ("DVD", "5051892000000", "2", "sd_576i"),  # the United Kingdom
+        ("DVD", "4988000000000", "2", "sd_480i"),  # Japan, which is in that region too
+        ("DVD", "", "1", "sd_480i"),
+        ("DVD", "", "2", ""),
+        ("DVD", "not a barcode", "1, 2", ""),
+    ],
+)
+def test_the_resolution_of_a_disc(form, barcode, region, expected):
+    record = Record("Heat", identifier=barcode, data={"format": form, "region": region})
+    assert trakt.resolution(record) == expected
+
+
+def test_what_is_filled_in_later_goes_to_trakt_too(on_trakt, heat, people):
+    heat.data = {"format": "DVD"}
+    heat.save()
+    link = linked("trakt", people["robin"])
+    for _ in range(2):
+        syncing.sync(link)
+    heat.identifier = "085391163145"
+    heat.save()
+    for _ in range(2):
+        syncing.sync(link)
+    assert [sent.get("resolution") for sent in on_trakt["sent"]] == [None, "sd_480i"]
+
+
+def test_what_they_put_there_themselves_is_left_alone(on_trakt, heat, people):
+    on_trakt["collection"] = [{"movie": HEAT}]
+    link = linked("trakt", people["robin"])
+    syncing.sync(link)
+    heat.data = {"format": "DVD"}
+    heat.save()
+    syncing.sync(link)
+    assert not on_trakt["sent"]
+
+
+def test_a_full_account_at_trakt(monkeypatch, on_trakt, heat, films, people):
+    """It is said, what was watched still comes in, and a limit for discs doesn't stop what is digital."""
+    for number, form in ((11, "DVD"), (12, "Digital"), (13, "Blu-ray")):
+        Item.objects.create(
+            collection=films, title=f"Film {number}", source="tmdb", source_id=f"movie/{number}", data={"format": form}
+        )
+    on_trakt["watched"] = [{"plays": 1, "last_watched_at": "2024-05-06T20:00:00.000Z", "movie": HEAT}]
+    usual, tried, full = trakt.ask, [], True
+
+    def ask(name, url, *, json=None, **more):
+        if json and full and json["movies"][0].get("media_type") != "digital":
+            tried.append(json)
+            raise Full("full")
+        return usual(name, url, json=json, **more)
+
+    monkeypatch.setattr(trakt, "ask", ask)
+    link = linked("trakt", people["robin"])
+    syncing.sync(link)
+    link.refresh_from_db()
+    assert "3 things from here aren't on it" in link.problem and link.next_at and not link.stopped
+    assert heat.personal.get().status == "read" and len(tried) == 1
+    assert [sent["media_type"] for sent in on_trakt["sent"]] == ["digital"]
+    full = False
+    syncing.sync(link)
+    assert not link.problem and len(on_trakt["sent"]) == 4
+
+
+def test_what_trakt_did_nothing_with_was_not_sent(monkeypatch):
+    answer = {"added": {"movies": 0}, "existing": {"movies": 0}, "updated": {"movies": 0}, "not_found": {"movies": []}}
+    monkeypatch.setattr(trakt, "PAUSE", 0)
+    monkeypatch.setattr(trakt, "ask", lambda *_, **__: answer)
+    film = Record("Heat", ids={"tmdb": "949"})
+    assert trakt.Trakt().push(Account("x"), film) == ""
+    answer["existing"]["movies"] = 1
+    assert trakt.Trakt().push(Account("x"), film) == "949"
+
+
+def test_a_service_that_says_the_account_is_full(monkeypatch):
+    monkeypatch.setattr(web, "send", lambda *_, **__: (420, None))
+    with pytest.raises(Full, match="Trakt takes no more"):
+        web.ask("Trakt", "https://api.trakt.tv/sync/collection", json={})
 
 
 def test_what_was_watched_comes_back_for_every_copy(on_trakt, heat, films, people):

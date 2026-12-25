@@ -55,6 +55,13 @@ HoardStuff looks at the seasons in each of your sets, so [say which ones it has]
 - A set is matched by its TMDB number, or else by its title. Only sets with a TMDB number can go to Trakt.
 - Simkl keeps anime on a list of its own, which isn't read yet.
 
+## Trakt
+
+Trakt keeps a physical and a digital library. In 2026 it announced two rules for them, and says little about when they apply:
+
+- **A disc needs a format and a resolution,** or it doesn't count as one. HoardStuff sends both for Blu-ray and 4K. A DVD's resolution depends on where it is from, which HoardStuff reads from its barcode, or from its region if that is just 1. So fill in the format, and scan DVDs or type in their barcode. What you fill in later is sent too.
+- **A free account holds 100 things on disc** and 1,000 digital ones. Once Trakt takes no more, the Sync page says how many of yours didn't fit. What you watched still comes in, and HoardStuff tries again every hour, in case you made room.
+
 ## Metron
 
 Metron asks for a token, which you [make on your page there](keys.md#metron). HoardStuff keeps it apart from the one for looking things up, but you can use the same one for both.

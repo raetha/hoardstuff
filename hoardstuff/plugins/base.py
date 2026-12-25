@@ -98,6 +98,14 @@ class Plugin:
     says_all = True  # whether nothing said there means nothing, and not that it has no room for it
     every_read = True  # whether it gives every time someone read or watched it, or only the last
 
+    def copy_of(self, record: Record) -> str:
+        """For sends = "owned": what push says about someone's copy. When it changes, push gets the thing again."""
+        return ""
+
+    def room(self, record: Record) -> str:
+        """Which limit a thing counts for, when the service has several. After Full, only things for others are sent."""
+        return ""
+
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
