@@ -231,21 +231,22 @@ def main() -> None:
         name, wrong = ask.__self__.name, problem(ask, words, *expected)
         if not wrong:
             answered.add(name)
-        elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load", wrong):
+        elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load|too many requests", wrong):
             hiccups.append((name, wrong))
         else:
             failed += 1
             print(f"::error title={name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
     # A source that answered something else in this run was only slow or busy. One that answered
-    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses.
+    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses, and one that
+    # says those have used up what it allows in a day, as UPCitemdb does.
     for name, wrong in hiccups:
-        passing = name in answered or "(503)" in wrong
+        passing = name in answered or "(503)" in wrong or "too many requests" in wrong
         failed += not passing
         print(f"::{'warning' if passing else 'error'} title={name}::{wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
-    failed += not result.product
+    failed += not (result.product or any("too many requests" in problem for problem in result.problems))
     # A video game's barcode, and the platforms Wikidata has for one.
     result = find("videogames", "045496590420")
     print("Barcode to video game:", result.product, "->", result.candidates[:3], result.problems)
