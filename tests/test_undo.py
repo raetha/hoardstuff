@@ -20,12 +20,6 @@ from hoardstuff.tracking.models import Personal
 
 
 @pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
-@pytest.fixture
 def more(shelf, book, people):
     """The book and two others of Robin's."""
     add = Item.objects.create

@@ -53,6 +53,7 @@ class Demo:
         self.out = out
         self.person = User.objects.get(username="alex")
         self.pages: dict[str, str | None] = {}  # address in the app -> file, or None if it isn't saved
+        self.shown: dict[str, list[int]] = {}  # address of a filtered list -> the things in it
 
     def get(self, address: str):
         # A new visitor each time, since the app remembers the last view someone chose.
@@ -164,13 +165,7 @@ class Demo:
                 value = html.unescape(value or label)
                 if value.endswith(": any"):
                     value = ""
-                page = self.get(f"{path}?{urlencode({'view': 'list', name: value})}").text
-                if 'aria-label="Pages"' in page:
-                    raise BadSite(f"demo: {path} has more than one page, which demo.js can't filter")
-                rows = re.search(r"<tbody>(.*?)</tbody>", page, re.DOTALL)
-                choices[name][value] = (
-                    [int(n) for n in re.findall(r'<td><a href="[^"]*/(\d+)/"', rows[1])] if rows else []
-                )
+                choices[name][value] = self.listed(f"{path}?{urlencode({'view': 'list', name: value})}")
         shown = {n for lists in choices.values() for ids in lists.values() for n in ids}
         if not shown:
             raise BadSite(f"demo: found nothing to filter in {path}")
@@ -178,6 +173,17 @@ class Demo:
         items = Item.objects.filter(pk__in=shown)
         texts = {i.pk: f"{i.title}\n{i.maker}".lower() for i in items} if public else self.texts(items)
         return {"choices": choices, "text": texts}
+
+    def listed(self, address: str) -> list[int]:
+        """The numbers of the things in a list. Every view of a collection asks for the same ones."""
+        if address not in self.shown:
+            page = self.get(address).text
+            if 'aria-label="Pages"' in page:
+                raise BadSite(f"demo: {address} has more than one page, which demo.js can't filter")
+            rows = re.search(r"<tbody>(.*?)</tbody>", page, re.DOTALL)
+            found = re.findall(r'<td><a href="[^"]*/(\d+)/"', rows[1]) if rows else []
+            self.shown[address] = [int(number) for number in found]
+        return self.shown[address]
 
     def texts(self, items) -> dict[int, str]:
         """What each thing is found by, the places this person sees included."""

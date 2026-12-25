@@ -203,6 +203,8 @@ summary::-webkit-details-marker { display: none; }
 footer { padding: 18px var(--gutter); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line); }
 footer details p { margin: 8px 0 0; }
 footer summary { cursor: pointer; }
+.bgg { display: inline-block; margin-top: 14px; }
+.bgg img { display: block; }
 .credit .mark { vertical-align: middle; margin-right: 4px; }
 .powered { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 6px; color: var(--soft); font-size: 14px; }
 .powered svg { width: 27px; height: 24px; flex: none; }
@@ -471,6 +473,7 @@ a.slot:focus-visible { outline-color: currentColor; }
 @media (min-width: 700px) {
   .tools form:has(select:nth-of-type(5)) { flex-basis: 100%; }
   .tools form:has(select:nth-of-type(5)) select { flex-basis: auto; max-width: 260px; }
+  .tools form:has(select:nth-of-type(5)) #series { flex-basis: 260px; } /* the sets of one game are fewer, and the rest stays put */
 }
 .wall.tools input, .wall.tools select { border-color: transparent; }
 main:has(.floor) { display: flex; flex-direction: column; }
@@ -506,6 +509,7 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .cover.art-5::before { background: linear-gradient(var(--a) 0 0) 100% 0 / 26% 100% no-repeat; }
 .cover .txt { position: absolute; inset: 8% 9% auto; font: 800 clamp(17px, 15cqw, 46px) / 0.95 var(--tall); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .cover.art-5 .txt { right: 30%; }
+.cover.drawn.coin::before { background: radial-gradient(closest-side, transparent 87%, var(--a) 88% 93%, transparent 94%); } /* a rim, which leaves the name free */
 .cover .txt em { display: block; margin-top: 0.4em; font: 500 max(14px, 0.55em) / 1.1 var(--tall); }
 .work { padding: 26px 0 34px; border-top: 2px solid var(--ink); }
 .work:first-child { border-top: 0; }
@@ -923,7 +927,7 @@ legend h2 { font: inherit; }
 }
 /* Windows' contrast themes replace every background. These say something with theirs. */
 @media (forced-colors: active) {
-  .spine, .cover, .played-on, .album, .slot, .filled, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
+  .spine, .cover, .played-on, .album, .page, .slot, .filled, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
   .btn, .pick, .callout, .face, .owned, .most, .added, .notes li { border: 2px solid; }
   :is(.pick, .scopes, .facet, .bar nav, .menu > div) a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .chips input:checked + i { outline-color: Highlight; }

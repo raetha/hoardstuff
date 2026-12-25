@@ -60,7 +60,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
+| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for its "Powered by BGG" logo, which is in the footer |
 | BG Stats | | | Not checked |
 
 ## Video games
@@ -237,7 +237,7 @@ Icons are black on a white tile in every theme, or in their own colours, since s
 | **Trakt** | Yes | Simple Icons | [Allowed](https://developer.trakt.tv/docs/api-use-policy), with [its own versions](https://app.trakt.tv/branding) only, not recoloured. We couldn't download those here, so nobody has compared ours with the newest one |
 | **Simkl** | Yes | Simple Icons | [Allowed](https://simkl.com/about/branding/): black on light or white on dark, 16 pixels or more, from its original files. Not compared with those either |
 | **MusicBrainz** | Yes | [MetaBrainz](https://github.com/metabrainz/metabrainz-logos) | CC BY-SA 4.0. Not to be recoloured, faded or put on a busy background |
-| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), from its own files. The footer says it in words. Its logo is needed before a public server uses BoardGameGeek |
+| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), unchanged from its own files, large enough to read and linked to its site. It is in the footer, the reversed one on dark pages |
 | **IGDB** | Yes | Simple Icons | Nothing found. Twitch's trademark policy couldn't be read |
 | **Wikidata** | Yes | Simple Icons | Wikimedia has [a trademark policy](https://meta.wikimedia.org/wiki/Trademarks), of which we could only read parts. Those say not to change a logo |
 | **Hardcover** | Yes | selfh.st/icons | Nothing found |

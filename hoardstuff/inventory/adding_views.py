@@ -114,8 +114,8 @@ def item_find(request, pk):
 
 @require_POST
 def item_quick_add(request, pk):
-    shelf = open_collection(request.user, pk, *ADDS)
     """Puts it on the shelf with what the search said, and fetches the rest when that is done."""
+    shelf = open_collection(request.user, pk, *ADDS)
     box, found = _box(request, shelf), looking_up.picked(request)
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)

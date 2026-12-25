@@ -135,12 +135,6 @@ def _here_and_now(settings, tmp_path, monkeypatch):
     monkeypatch.setattr(bringing_back, "begin", lambda waiting: bringing_back.run(waiting.pk))
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def pdf(name="receipt.pdf", more=b""):
     return SimpleUploadedFile(name, b"%PDF-1.4 " + more)
 
