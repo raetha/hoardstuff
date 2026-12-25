@@ -115,7 +115,7 @@ def test_a_search_offers_discogs_beside_musicbrainz(client, people, records, sou
     assert "Homogenic Live" in seen and "Search Discogs too" in seen and "from=discogs" in seen
     seen = client.get(page, {"q": "homogenic", "from": "discogs"}).text
     assert "Homogenic Live" not in seen and "Search Discogs too" not in seen
-    assert f'<a href="https://www.discogs.com/release/2345" rel="noreferrer">{CREDIT}</a>' in seen
+    assert f'<a target="_blank" href="https://www.discogs.com/release/2345" rel="noreferrer">{CREDIT}</a>' in seen
 
 
 def test_an_answer_is_not_kept_longer_than_its_terms_allow(source, monkeypatch):
