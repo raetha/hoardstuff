@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
-from . import covers, details, history, identifiers, seasons
+from . import additions, covers, details, history, identifiers, seasons
 from .access import shelve
 from .models import Item, Place, _plain
 from .wording import said
@@ -22,8 +22,17 @@ MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
 TELLING = (
     "format", "platform", "edition", "publisher", "label", "catalogue_number", "country", "region", "published", "file",
-    "language", "finish", "set_number", "parallel", "grade", "certificate_number", seasons.FIELD,
+    "language", "finish", "set_number", "parallel", "grade", "certificate_number", "medium", "size", seasons.FIELD,
 )  # fmt: skip
+UNTITLED = {"untitled", "no title", "unknown", "sans titre", "ohne titel", "sin título", "senza titolo"}
+
+
+def title_tells(kind, title: str) -> bool:
+    """Whether two things of this type with one title and maker are the same work. Jewelry is only called what it is,
+    such as pearl earrings, and many artworks have no title at all."""
+    if kind.lookup == kind.Lookup.JEWELRY:
+        return False
+    return kind.lookup != kind.Lookup.ART or title.strip(" .()[]").casefold() not in UNTITLED
 
 
 def _traits(item) -> tuple:
@@ -258,6 +267,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     history.note(item, "apart", None, apart.pk)
     copy_cover(apart, item)
     files.copy_all(apart, item)  # the receipt was for all of them
+    additions.copy(apart, item)
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
@@ -347,6 +357,7 @@ def join(item, other, *, by) -> list[str]:
         if once:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
         theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
+    additions.take_over(item, other)
     Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
     return []
 

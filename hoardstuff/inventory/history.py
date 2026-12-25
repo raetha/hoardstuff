@@ -14,6 +14,7 @@ What changed is kept by path, as in details.py, with a few more: `collection`, `
     apart      the number of the copy that was set apart from it
     removed    None while someone has it, or how it went and when it was put in the bin
     picture    a picture that was added or taken away
+    goes_with  the numbers of what it belongs with, when someone said so by hand: see additions.py
 
 undoing.py does the opposite."""
 

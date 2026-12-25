@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if base %}{% blocktranslate trimmed with called=item.called %}What goes with {{ called }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with called=item.called %}What {{ called }} goes with{% endblocktranslate %}{% endif %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <p><a href="{% url 'item' item.pk %}">{{ item.called }}</a></p>
+  <div class="head"><h1>{% if base %}{% blocktranslate trimmed with called=item.called %}What goes with {{ called }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with called=item.called %}What {{ called }} goes with{% endblocktranslate %}{% endif %}</h1></div>
+  <p>{% if base %}{% translate "They show on its page, and on the shelf under it. Each keeps a page, a place and a price of its own, and search finds it." %}{% else %}{% translate "It can go with several. On the shelf it is under each of them." %}{% endif %}</p>
+  {% if rows %}<ul class="plain with-button">{% for row in rows %}<li><span>{% if row.item %}<a href="{% url 'item' row.item.pk %}">{{ row.title }}</a> <span class="soft">{{ row.item.year|default:"" }}</span>{% else %}{% blocktranslate trimmed with title=row.title %}{{ title }}, which isn't here{% endblocktranslate %}{% endif %}</span>{% if row.can %}<form method="post" data-once>{% csrf_token %}<button class="btn" name="out" value="{{ row.item.pk }}" aria-label="{% blocktranslate with title=row.title %}It doesn't go with it: {{ title }}{% endblocktranslate %}">{% translate "It doesn't go with it" %}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <section class="spaced"><h2>{% if base %}{% translate "Tick what goes with it" %}{% else %}{% translate "Tick what it goes with" %}{% endif %}</h2>
+  <form class="pick-things"><label class="hide" for="with-q">{% translate "Title or name" %}</label><input id="with-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Title or name" %}"><button class="btn">{% translate "Show" %}</button></form>
+  {% if found %}<form method="post" data-once>{% csrf_token %}
+    <ul class="plain">{% for one in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ one.pk }}"> <span>{{ one.called }} <span class="soft">{{ one.maker }}{% if one.maker and one.year %}, {% endif %}{{ one.year|default:"" }}{% if one.collection_id != shelf.pk %} {% blocktranslate trimmed with collection=one.collection %}in {{ collection }}{% endblocktranslate %}{% endif %}{% if one.whose %}, {{ one.whose }}{% endif %}</span></span></label></li>{% endfor %}</ul>
+    {% if more > 0 %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to find them.{% endblocktranslate %}</p>{% endif %}
+    <button class="btn go">{% translate "Put the ticked ones together" %}</button></form>
+  {% else %}<p>{% if query %}{% translate "Nothing matches." %}{% else %}{% translate "Nothing else here fits." %}{% endif %}</p>{% endif %}</section>
+</div>
+{% endblock %}

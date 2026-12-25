@@ -13,16 +13,17 @@ Known work for later, most useful first within each group.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
-- Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
+- Keep a card collection in step with Moxfield or Archidekt.
+- Try Rebrickable and Brickset with a real account, and ask Brickset for more than 100 questions a day before many people sync with it.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
-- Put a backup back from the browser. It now takes a command, while HoardStuff is stopped.
-- Encrypt backups with a password, for keeping them with someone else.
+- Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
+- Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
-- What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
+- Series of board games from BoardGameGeek's families, once there is a token.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - More with the numbers that each picture has already (`docs/architecture.md`, "Keywords from pictures"): "looks like this one" on a thing's page, finding a thing by taking a photo of it, and telling that the same picture was added twice.

@@ -98,6 +98,39 @@ def left_behind() -> bool:
         return False
 
 
+def put_back() -> None:
+    """Does what someone asked for on the Backups page: puts a backup in the place of everything here. HoardStuff
+    stopped serving for it, and starts over afterwards, since everything it has read may be another now."""
+    from hoardstuff.backups import RESTORE_STATE, Failed, closed, restoring, state
+
+    wanted = state(RESTORE_STATE).get("step") == "go"
+    for _ in range(20):  # what served until now may need a moment to let go
+        try:
+            with restoring.stopped():
+                if not wanted:
+                    restoring.leave()
+                    return
+                wait_for_database()
+                with closed.sign():
+                    try:
+                        restoring.put_in(lambda line: print(line, flush=True))
+                        print("The backup is put back", flush=True)
+                    except Failed as error:
+                        print(f"The backup wasn't put back. {error}", flush=True)
+                    except restoring.Stuck as error:
+                        fail(str(error))
+            os.execvp("python3", ["python3", __file__])
+        except Failed:
+            if not wanted:
+                return  # something else uses the data folder, and what is there may be its
+            time.sleep(1)
+        except OSError as error:
+            if not wanted:
+                return
+            fail(f"a backup can't be put back: {error}")
+    fail("a backup has to be put back, but another HoardStuff uses the same data folder. Stop that one first.")
+
+
 def hold() -> None:
     """Says that HoardStuff runs, for as long as it does, so that nobody puts a backup back under its feet.
     Gunicorn takes the open file over."""
@@ -129,6 +162,7 @@ def main() -> None:
     except env.ConfigError as error:
         fail(str(error))
     print(f"HoardStuff {BUILD} starting", flush=True)
+    put_back()
     hold()
     wait_for_database()
     bring_up_to_date()
@@ -146,9 +180,11 @@ def main() -> None:
             "paces outside lookups by itself. More guesses at a password get through, and lookups may go too fast. "
             "Use one worker, or add Valkey.", flush=True,
         )  # fmt: skip
+    os.environ["HOARDSTUFF_ENTRYPOINT"] = os.path.abspath(__file__)
     os.execvp(
         "gunicorn",
-        ["gunicorn", "hoardstuff.wsgi", "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
+        ["gunicorn", "hoardstuff.wsgi", "--config", "python:hoardstuff.serving",
+         "--bind", "0.0.0.0:8000", "--workers", str(workers), "--threads", str(threads),
          "--worker-tmp-dir", "/dev/shm", "--timeout", "90", "--keep-alive", "5", "--no-control-socket",
          # https on its own port. FrontDoorMiddleware decides which proxies to believe, so gunicorn believes none.
          # Its shortcut for sending files writes past the encryption.

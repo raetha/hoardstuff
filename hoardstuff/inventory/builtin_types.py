@@ -3,9 +3,12 @@
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
 Words in _() are kept in English and translated when shown: see wording.py.
-`view` is how a collection opens, and `sections` what it is divided by: see sections.py.
-A text with `pick` can be chosen above the collection, among the values that things in it have: see narrowing.py.
-The List view shows those with `column`: see columns.py. One with `spans` holds the seasons of a series: see
+`view` is how a collection opens, and `sections` what it is divided by: see sections.py. `additions` is what things
+that belong with another one are called, if there are any: see additions.py.
+A text or list with `pick` can be chosen above the collection, among the values that things in it have: narrowing.py.
+One with `private` is only for its owner and the collection's managers: see private.py.
+The List view shows those with `column`: see columns.py. The insurance report names those too, but only the lists
+and private ones that have `report`. One with `spans` holds the seasons of a series: see
 seasons.py."""
 
 from django.utils.translation import gettext_noop as _
@@ -46,6 +49,7 @@ BUILTIN_TYPES = [
         "shape": "book",
         "view": "shelf",
         "sections": "",
+        "additions": "",
         "lookup": "books",
         "signable": True,
         "fields": [
@@ -76,6 +80,7 @@ BUILTIN_TYPES = [
         "shape": "case",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "screen",
         "signable": True,
         "fields": [
@@ -107,6 +112,7 @@ BUILTIN_TYPES = [
         "shape": "sleeve",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "music",
         "signable": True,
         "fields": [
@@ -134,6 +140,7 @@ BUILTIN_TYPES = [
         "shape": "box",
         "view": "shelf",
         "sections": "",
+        "additions": _("Expansions"),
         "lookup": "boardgames",
         "signable": True,
         "fields": [
@@ -157,6 +164,7 @@ BUILTIN_TYPES = [
         "shape": "case",
         "view": "covers",
         "sections": "",
+        "additions": _("Add-ons"),
         "lookup": "videogames",
         "signable": True,
         "fields": [
@@ -199,6 +207,7 @@ BUILTIN_TYPES = [
         "shape": "book",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "comics",
         "signable": True,
         "fields": [
@@ -234,6 +243,7 @@ BUILTIN_TYPES = [
         "shape": "box",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "lego",
         "signable": True,
         "fields": [
@@ -261,6 +271,7 @@ BUILTIN_TYPES = [
         "shape": "card",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "cards",
         "signable": True,
         "fields": [
@@ -290,6 +301,7 @@ BUILTIN_TYPES = [
         "shape": "card",
         "view": "album",
         "sections": "data.sport",
+        "additions": "",
         "lookup": "sportscards",
         "signable": True,
         "fields": [
@@ -326,6 +338,7 @@ BUILTIN_TYPES = [
         "shape": "coin",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "coins",
         "signable": False,
         "fields": [
@@ -372,6 +385,7 @@ BUILTIN_TYPES = [
         "shape": "stamp",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "stamps",
         "signable": False,
         "fields": [
@@ -399,6 +413,118 @@ BUILTIN_TYPES = [
             text("colour", _("Colour")),
             text("perforation", _("Perforation")),
             text("watermark", _("Watermark")),
+        ],
+    },
+    {
+        # The fields of these two follow Object ID: see "Art and jewelry" in docs/architecture.md.
+        "slug": "art",
+        "name": _("Art"),
+        "noun": _("artwork"),
+        "maker_label": _("Artist"),
+        "shape": "object",
+        "view": "covers",
+        "sections": "",
+        "additions": "",
+        "lookup": "art",
+        "signable": True,
+        "fields": [
+            choice(
+                "format",
+                _("Kind"),
+                [
+                    _("Painting"),
+                    _("Drawing"),
+                    _("Print"),
+                    _("Photograph"),
+                    _("Sculpture"),
+                    _("Ceramics"),
+                    _("Glass"),
+                    _("Textile"),
+                    _("Mixed media"),
+                    _("Digital"),
+                    _("Other"),
+                ],
+                filter=True,
+                column=True,
+            ),
+            text("medium", _("Made with"), hint=_("Such as oil on canvas, or bronze."), column=True),
+            several("shows", _("Subject"), hint=_("Such as flowers, a harbour or a portrait."), pick=True),
+            text("size", _("Size"), hint=_("Such as 40 × 60 cm, or 16 × 24 in. Height first."), column=True),
+            choice("framed", _("Framed"), [_("Yes"), _("No")]),
+            text("print_run", _("Numbered"), hint=_("Such as 12/50, for a print."), report=True),
+            text("period", _("Style or period"), hint=_("Such as Art Deco, or about 1890.")),
+            choice("commissioned", _("Made for you"), [_("Yes"), _("No")], hint=_("Whether it was commissioned.")),
+            text("markings", _("Marks"), hint=_("What is written or stamped on it, and where."), report=True),
+            choice("authenticity", _("Certificate of authenticity"), [_("Yes"), _("No")]),
+            long("summary", _("About it"), hint=_("What it looks like, or the story behind it.")),
+            long(
+                "provenance",
+                _("Where it came from"),
+                hint=_("Who had it before you. Only its owner and the collection's managers see this."),
+                private=True,
+            ),
+        ],
+    },
+    {
+        "slug": "jewelry",
+        "name": _("Jewelry"),
+        "noun": _("piece of jewelry"),
+        "maker_label": _("Maker"),
+        "shape": "object",
+        "view": "covers",
+        "sections": "",
+        "additions": "",
+        "lookup": "jewelry",
+        "signable": False,
+        "fields": [
+            choice(
+                "format",
+                _("Kind"),
+                [
+                    _("Ring"),
+                    _("Earrings"),
+                    _("Necklace"),
+                    _("Pendant"),
+                    _("Bracelet"),
+                    _("Brooch or pin"),
+                    _("Watch"),
+                    _("Cufflinks"),
+                    _("Set"),
+                    _("Other"),
+                ],
+                filter=True,
+                column=True,
+            ),
+            several(
+                "metals",
+                _("Metal"),
+                hint=_("Such as 18k gold, sterling silver."),
+                pick=True,
+                column=True,
+                report=True,
+            ),
+            several("stones", _("Stones"), hint=_("Such as diamond, pearl."), pick=True, column=True, report=True),
+            text("carats", _("Weight of the stones"), hint=_("Such as 0.5 ct in all."), report=True),
+            text("size", _("Size"), hint=_("Such as ring size 7, or 45 cm long."), report=True),
+            number("weight", _("Weight"), unit=_("g")),
+            text("period", _("Style or period"), hint=_("Such as Art Deco, or about 1890.")),
+            text("markings", _("Marks"), hint=_("Such as 925, 750 or a maker's mark."), report=True),
+            text("graded_by", _("Report or certificate from"), hint=_("Such as GIA, for a diamond.")),
+            text("certificate_number", _("Certificate number"), report=True),
+            text(
+                "serial_number",
+                _("Serial number"),
+                hint=_("For a watch. Only its owner and the collection's managers see this."),
+                private=True,
+                report=True,
+            ),
+            long("summary", _("About it"), hint=_("What it looks like, or the story behind it.")),
+            long(
+                "provenance",
+                _("Where it came from"),
+                hint=_("Who had it before you. Only its owner and the collection's managers see this."),
+                private=True,
+            ),
         ],
     },
 ]

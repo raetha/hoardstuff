@@ -83,7 +83,7 @@ def test_a_backup_is_a_whole_data_folder(book, data):
     assert (made.things, made.people) == (1, 3)
     files = {str(path.relative_to(made.path)) for path in made.path.rglob("*") if path.is_file()}
     assert files == {
-        "backup.json", "hoardstuff.db", "secret_key", "tls/certificate.pem", "media/covers/one.webp",
+        "backup.json", "files.sha256", "hoardstuff.db", "tls/certificate.pem", "media/covers/one.webp",
         "something-new/file",
     }  # fmt: skip
     assert _titles(made.path / "hoardstuff.db") == {"The Hobbit"}
@@ -94,13 +94,14 @@ def test_a_backup_is_a_whole_data_folder(book, data):
 @whole
 def test_what_didnt_change_takes_no_room_and_changes_stay_apart(book, data, monkeypatch):
     _stop_the_clock(monkeypatch)
+    (data / "tls/other").write_text("other")
     first = making.make("when asked").path
     (data / "tls/certificate.pem").write_text("a newer certificate")
     second = making.make("when asked").path
     picture = "media/covers/one.webp"
     assert os.path.samefile(first / picture, data / picture) and os.path.samefile(first / picture, second / picture)
-    assert os.path.samefile(first / "secret_key", second / "secret_key")
-    assert not os.path.samefile(data / "secret_key", second / "secret_key")  # it could be written to
+    assert os.path.samefile(first / "tls/other", second / "tls/other")
+    assert not os.path.samefile(data / "tls/other", second / "tls/other")  # it could be written to
     assert (first / "tls/certificate.pem").read_text() == "certificate"
     assert (second / "tls/certificate.pem").read_text() == "a newer certificate"
 
@@ -259,6 +260,13 @@ def _present(data) -> set:
     return set(Item.objects.values_list("title", flat=True))
 
 
+def _files(data) -> dict:
+    """What is in every file but the backups and what HoardStuff notes about them."""
+    apart = {"backups", "restore.json", "backups.json", ".running", ".changes", ".restoring-opening"}
+    paths = [path for path in data.rglob("*") if path.relative_to(data).parts[0] not in apart and path.is_file()]
+    return {str(path.relative_to(data)): path.read_bytes() for path in paths}
+
+
 def _change_everything(data) -> None:
     Item.objects.update(title="Changed")
     (data / "media/covers/one.webp").unlink()
@@ -281,25 +289,29 @@ def test_everything_comes_back(book, data, zipped, capsys):
     assert _present(data) == {"The Hobbit"}
     assert (data / "media/covers/one.webp").read_bytes() == b"picture"
     assert not (data / "media/covers/two.webp").exists()
-    assert (data / "secret_key").read_text() == "key"
+    assert (data / "secret_key").read_text() == "other"  # a server keeps its own
+    assert "exactly as this server made it" in capsys.readouterr().out
     (aside,) = data.glob("before-restore-*")
     assert (aside / "media/covers/two.webp").read_bytes() == b"newer"
     if connection.vendor == "sqlite":
         assert (aside / "hoardstuff.db").read_bytes() == b"what was here"
     else:
         assert backups.every()[0].why == "before putting another back"
-    assert not (data / restoring.WORK).exists() and not (backups.folder() / restoring.UNPACKED).exists()
+    assert not list(data.glob(".restoring*")) and not (data / "restore.json").exists()
 
 
 @whole
-def test_a_backup_from_an_older_version_is_brought_up_to_date(book, data):
+def test_a_backup_from_an_older_version_is_brought_up_to_date(book, data, capsys):
     made = making.make("when asked")
     with closing(sqlite3.connect(made.path / "hoardstuff.db")) as file:
         file.execute("DELETE FROM django_migrations WHERE app = 'jobs'")
         file.execute("DROP TABLE jobs_job")
         file.commit()
-    restoring.restore(made.name)
+    with pytest.raises(backups.Failed, match="somebody changed it"):
+        restoring.restore(made.name)
+    call_command("restore", made.name, even_if_changed=True)
     assert _present(data) == {"The Hobbit"}
+    assert "You asked to use it all the same" in capsys.readouterr().out
 
 
 @whole
@@ -309,7 +321,7 @@ def test_what_cant_be_put_back_changes_nothing(book, data):
 
     def refused(name, why):
         with pytest.raises(CommandError, match=why):
-            call_command("restore", name)
+            call_command("restore", name, even_if_changed=True)
         assert Item.objects.get().title == "The Hobbit"
         assert [path for path in sorted(data.rglob("*")) if path.name != ".running"] == before
 
@@ -331,7 +343,7 @@ def test_what_cant_be_put_back_changes_nothing(book, data):
 @whole
 def test_a_folder_that_cant_be_moved_puts_everything_back(book, data, monkeypatch):
     made = making.make("when asked")
-    before = sorted(data.rglob("*"))
+    before = _files(data)
     real, moved = os.rename, []
 
     def rename(source, target):
@@ -341,10 +353,9 @@ def test_a_folder_that_cant_be_moved_puts_everything_back(book, data, monkeypatc
         real(source, target)
 
     monkeypatch.setattr(os, "rename", rename)
-    with pytest.raises(backups.Failed, match="Nothing was changed"):
-        restoring._swap(restoring._prepare(made))
-    restoring.shutil.rmtree(data / restoring.WORK)
-    assert sorted(data.rglob("*")) == before
+    with pytest.raises(backups.Failed, match="Not allowed. Nothing was changed"):
+        restoring.restore(made.name, keep_present=False)
+    assert _files(data) == before
 
 
 def test_the_command_lists_them(people, capsys):

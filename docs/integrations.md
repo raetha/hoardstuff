@@ -7,7 +7,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 ## Rules for every service
 
-- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better, and never someone's password.
+- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better. Someone's password only when a service gives its token for nothing else, as Rebrickable and Brickset do: it is then used once and never kept.
 - **What someone owns stays what they own.** Many services also track what people watched, read or played without having it. Syncing with those sends what is owned, and takes back only what happened to those same things. It never adds a thing here.
 
 ## Books
@@ -63,6 +63,12 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for its "Powered by BGG" logo, which is in the footer |
 | BG Stats | | | Not checked |
 
+**Expansions.** Three sources say what was made for a game (looked up December 2026):
+
+- **BoardGameGeek** has the most. A game's page in its API links all its expansions, and an expansion links its games with `inbound="true"`. It doesn't say which are small promos, so those go by their name. Up to 20 things can be asked about at once. **Not tried with the real service**, since that needs the token.
+- **IGDB** gives each add-on and expansion a `parent_game`. Not tried with a real key either.
+- **Wikidata** has "expansion of" (P8646), without a key. Volunteers fill it in, so well-known games have some and most have none. It may call one by another name, such as "Seafarers of Catan", which then shows as missing beside "Catan: Seafarers". `scripts/check_sources.py` asks it.
+
 ## Video games
 
 | Service | Bring in | Stay in step | Status |
@@ -109,7 +115,19 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | --- | --- | --- |
 | **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
 | **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| **LEGO's own account** | Nothing | People add sets on [LEGO's site and in its apps](https://www.lego.com/en-us/service/help-topics/article/registering-your-lego-sets). We found no API, export or sharing of that list, and nobody else who reads it. [Its terms](https://lego.com/legal/terms-of-use) don't mention other programs signing in for someone, and reserve its rights on text and data mining. We don't sign in there as someone. Looked for on 25 December 2026 |
 | BrickLink | | Not checked |
+
+### Sets that someone has
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **Rebrickable** | API | Both ways, by set list | Plugin written, not yet tried with a real account. [Its API](https://rebrickable.com/api/v3/docs/) wants each person's own key, and a token that it only gives for their username and password. One request a second |
+| **Brickset** | API, or its CSV as any spreadsheet | Both ways, with whole stars | Plugin written, not yet tried with a real account. [Its API](https://brickset.com/article/52664/api-version-3-documentation) wants a key, and a hash that it only gives for a username and password. Reading sets counts for the 100 a day, changing them doesn't |
+
+- The field names of Rebrickable's answers come from its documentation and what others wrote about it. Its site can't be reached from where this was built.
+- Changing something at Brickset takes its own number for a set, which costs a question. We don't keep those numbers, since that would be a list of everything someone has there.
+- Details come from Rebrickable's lists for both, since those know the same numbers and have no limit.
 
 ## Card games
 
@@ -168,6 +186,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - [Its API](https://docs.hardcover.app/api/getting-started) is documented, and free for 60 requests a minute and 5,000 a day. It is in beta.
 - Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), so that is what HoardStuff uses.
 - Progress is in pages, or in seconds for audiobooks.
+- **Series:** `series` and `book_series` list the books of one with their places. Several books can have the same place, such as translations, so HoardStuff takes the one that most people have. It only answers someone who linked their account. Not tried with a real account: written from [its pages](https://docs.hardcover.app/api/graphql/schemas/books).
 
 ## Trakt and Simkl
 
@@ -192,6 +211,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
+- **Runs:** `series/{id}/issue_list` has every issue of a run, 100 to a page. The books that collect it are a series of the same name and year, so its type tells them apart. Not tried with a real token yet.
 
 ## Discogs
 

@@ -38,6 +38,8 @@ def _pages(shelf, book):
         (reverse("item_remove", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),
         (reverse("item_contents", args=i), "get", "manager"),
+        *((reverse(name, args=i), "missing", "manager") for name in ("item_additions", "item_goes_with")),
+        (reverse("additions_change", args=i), "post", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("item_spine", args=i), "get", "manager"),
@@ -45,6 +47,7 @@ def _pages(shelf, book):
         (reverse("item_keywords", args=i), "post", "manager"),
         (reverse("spine_cut", args=[book.pk, 1]), "missing", "manager"),
         (reverse("series", args=c), "missing", "viewer"),
+        (reverse("missing", args=c), "missing", "viewer"),  # not for books: test_missing.py tries it
         (reverse("series_change", args=c), "post", "member"),
         (reverse("book_start", args=c), "missing", "manager"),  # books have none: test_coin_books.py tries these
         (reverse("book_new", args=c), "missing", "manager"),

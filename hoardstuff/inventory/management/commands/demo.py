@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, printed_books, removing, spines
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory import additions, boxes, copies, covers, details, places, printed_books, removing, spines
+from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
+from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Status, comic_title, series_name
@@ -79,6 +80,11 @@ Sprawl|Neuromancer, 1984; Count Zero, 1986; Mona Lisa Overdrive, 1988
 The Broken Earth|The Fifth Season, 2015; The Obelisk Gate, 2016; The Stone Sky, 2017
 Hyperion Cantos|Hyperion, 1989; The Fall of Hyperion, 1990; Endymion, 1996; The Rise of Endymion, 1997
 Ghostbusters|Ghostbusters, 1984; Ghostbusters II, 1989; Ghostbusters: Afterlife, 2021; Ghostbusters: Frozen Empire, 2024
+"""  # noqa: E501
+# And what one maker made: type | maker | source | things, each with its year, and a number if it has one
+WHOLE_MAKERS = """
+music|Radiohead|musicbrainz|Pablo Honey, 1993; The Bends, 1995; OK Computer, 1997; Kid A, 2000; Amnesiac, 2001; Hail to the Thief, 2003; In Rainbows, 2007; The King of Limbs, 2011; A Moon Shaped Pool, 2016
+lego|Icons|rebrickable|Titanic, 2021, 10294; Orchid, 2022, 10311; Lion Knights' Castle, 2022, 10305; Eiffel Tower, 2022, 10307; Rivendell, 2023, 10316; Tranquil Garden, 2023, 10315; Jazz Club, 2023, 10312
 """  # noqa: E501
 # series | first number | how many | writer | year it started | year of the first | publisher | format
 COMICS = """
@@ -182,6 +188,7 @@ Carcassonne|Klaus-Jürgen Wrede|2000|2|5|45|7|Base game
 Pandemic|Matt Leacock|2008|2|4|45|8|Base game
 Wingspan|Elizabeth Hargrave|2019|1|5|70|10|Base game
 Wingspan: European Expansion|Elizabeth Hargrave|2019|1|5|70|10|Expansion
+Catan: Seafarers|Klaus Teuber|1997|3|4|90|10|Expansion
 Azul|Michael Kiesling|2017|2|4|45|8|Base game
 Root|Cole Wehrle|2018|2|4|90|10|Base game
 Spirit Island|R. Eric Reuss|2017|1|4|120|13|Base game
@@ -193,6 +200,12 @@ Cascadia|Randy Flynn|2021|1|4|45|10|Base game
 Everdell|James A. Wilson|2018|1|4|80|13|Base game
 Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
 Hive|John Yianni|2001|2|2|20|9|Base game
+"""
+# game | what was made for it, with its year
+EXPANSIONS = """
+Wingspan|European Expansion, 2019; Oceania Expansion, 2020; Asia, 2023
+Catan|Seafarers, 1997; Cities & Knights, 1998; Traders & Barbarians, 2007; Explorers & Pirates, 2013
+Root|The Riverfolk Expansion, 2018; The Underworld Expansion, 2020; The Marauder Expansion, 2022
 """
 # title | developer | year | publisher | platform | format | what there is | genre | series
 VIDEO_GAMES = """
@@ -223,6 +236,13 @@ Typewriter|21327-1|2021|LEGO Ideas and CUUSOO|2079|No box|Built
 Orchid|10311-1|2022|Icons|608|Complete|Built
 Lion Knights' Castle|10305-1|2022|Icons|4514|Complete|In pieces
 Tree House|21318-1|2019|LEGO Ideas and CUUSOO|3036|Sealed|
+Medieval Blacksmith|21325-1|2021|LEGO Ideas and CUUSOO|2164|Complete|Built
+Titanic|10294-1|2021|Icons|9092|Complete|Built
+Galaxy Explorer|10497-1|2022|Icons|1254|Complete|Built
+AT-AT|75313-1|2021|Star Wars|6785|Complete|Built
+Millennium Falcon|75257-1|2019|Star Wars|1353|No box|In pieces
+Medieval Castle|31120-1|2021|Creator|1426|Complete|Built
+Ferrari Daytona SP3|42143-1|2022|Technic|3778|Sealed|
 """
 # name | game | year | set | number in it | rarity | finish | grade
 CARDS = """
@@ -272,6 +292,24 @@ Sweden, three crowns|Sweden|1951|5 öre|Michel 355|Mint, never hinged
 Moon landing|United States|1969|10 cents|Scott C76|Mint, never hinged
 Liberty Bell|United States|1926|2 cents|Scott 627|Used
 Overland Express|Canada|1951|15 cents|Scott 314|Mint, hinged
+"""
+# title | artist | year | kind | made with | what it shows | size | the picture that stands in for it
+ART = """
+Harbour before the rain|Ines Moreau|2016|Painting|Oil on canvas|sea, boats|50 × 70 cm|140x100 #8fb3c4 #2c5a73 #f1e2c0
+Untitled|Ines Moreau|2018|Painting|Acrylic on board|flowers|40 × 30 cm|90x120 #f3d9d0 #55692c #d9412b
+Our street in winter|Tomasz Lind|2021|Painting|Watercolour|houses, snow|24 × 32 cm|128x96 #dfe6ee #7a8798 #f4b81f
+Fox at the bins|Tomasz Lind|2020|Print|Linocut|animals, fox|30 × 30 cm|110x110 #f2ede4 #1f2a35 #e9793a
+Long dune|Adaeze Bello|2012|Photograph|Silver print|desert|30 × 90 cm|210x70 #e9e4da #8d8172 #cfc6b8
+Sleeping heron|Adaeze Bello|2019|Sculpture|Bronze|animals, birds|38 × 14 × 12 cm|70x130 #d8d2c6 #4b4238 #a8793a
+"""
+# title | maker | year | kind | metal | stones | size
+JEWELRY = """
+Grandma's engagement ring||1948|Ring|18k gold|Diamond, sapphire|Size 6½
+Pearl drop earrings|Lumen & Daughter|2015|Earrings|14k gold|Pearl|
+Moon pendant|Lumen & Daughter|2019|Pendant|Sterling silver|Moonstone|45 cm chain
+Leaf brooch||1925|Brooch or pin|Sterling silver|Marcasite|
+Charm bracelet||1972|Bracelet|Sterling silver||18 cm
+Everyday studs||2022|Earrings|Platinum|Diamond|
 """
 # name | brand | nib | ink
 PENS = """
@@ -331,6 +369,19 @@ def _side(title, color, ink, band, long, wide):
     font = ImageFont.load_default(min(size[1] * 0.62, 1.2 * size[0] / len(title)))
     pen.text((size[0] * 0.47, size[1] / 2), title, ink, font, anchor="mm")
     return spines.cut(side)
+
+
+def _artwork(look: str) -> Image.Image:
+    """Stands in for a photo of a picture on the wall: some land, something in it, and a frame of its own shape."""
+    size, sky, land, thing = look.split()
+    wide, high = (6 * int(side) for side in size.split("x"))
+    made = Image.new("RGB", (wide, high), sky)
+    pen = ImageDraw.Draw(made)
+    pen.ellipse((-wide * 0.3, high * 0.62, wide * 0.9, high * 1.6), land)
+    pen.ellipse((wide * 0.4, high * 0.72, wide * 1.4, high * 1.7), land)
+    middle, across = (wide * 0.64, high * 0.4), min(wide, high) * 0.19
+    pen.ellipse((middle[0] - across, middle[1] - across, middle[0] + across, middle[1] + across), thing)
+    return made
 
 
 class Command(BaseCommand):
@@ -409,6 +460,19 @@ class Command(BaseCommand):
                 format=fmt, complete=complete, genre=genre, series=series,
                 shop="Steam" if (platform, fmt) == ("Windows", "Digital") else "",
             )  # fmt: skip
+        zelda = "The Legend of Zelda: Breath of the Wild"
+        extra = self._add(
+            played, robin, f"{zelda} Expansion Pass", "Nintendo", 2017, "",
+            platform="Nintendo Switch", format="Digital",
+        )  # fmt: skip
+        additions.join(extra, played.items.get(title=zelda))
+        for name, things in rows(EXPANSIONS):
+            listed = [thing.strip().rsplit(", ", 1) for thing in things.split(";")]
+            AdditionList.objects.create(
+                item=games.items.get(title=name), source="wikidata", source_url="https://www.wikidata.org/",
+                members=[{"title": f"{name}: {title}", "date": year} for title, year in listed],
+                checked_at=timezone.now(),
+            )  # fmt: skip
         self._know_series(books, films)
         comics = shelf(robin, "Comics", "comics", "rose")
         comics.memberships.create(user=alex, role="viewer")
@@ -438,6 +502,7 @@ class Command(BaseCommand):
                 state=state,
                 built=built,
             )
+        self._know_makers(music=music, lego=attic)
         cards = shelf(robin, "Card binder", "card-games", "plum")
         for title, game, year, its_set, number, rarity, finish, grade in rows(CARDS):
             self._add(
@@ -471,6 +536,22 @@ class Command(BaseCommand):
                 stamps, alex, title, country, year, "Study > Drawer", face_value=face_value,
                 catalogue_number=number, state=state,
             )  # fmt: skip
+
+        walls = shelf(alex, "On our walls", "art", "slate")
+        for title, artist, year, kind, medium, shows, size, picture in rows(ART):
+            made = self._add(
+                walls, alex, title, artist, year, "Living room", format=kind, medium=medium,
+                shows=shows.split(", "), size=size,
+            )  # fmt: skip
+            covers.choose(made, covers.add(made, _artwork(picture), by=alex))
+            made.save()
+        jewels = shelf(robin, "Jewelry box", "jewelry", "plum")
+        for title, maker, year, kind, metals, stones, size in rows(JEWELRY):
+            self._add(
+                jewels, robin, title, maker, year, "Bedroom > Dresser", format=kind, metals=metals.split(", "),
+                stones=stones.split(", ") if stones else "", size=size,
+            )  # fmt: skip
+        jewels.memberships.create(user=alex, role="viewer")
 
         pen = CollectionType.objects.create(
             slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="box",
@@ -561,6 +642,22 @@ class Command(BaseCommand):
                         checked_at=timezone.now(),
                     )  # fmt: skip
 
+    def _know_makers(self, **shelves):
+        for kind, maker, source, things in rows(WHOLE_MAKERS):
+            split = [thing.strip().split(", ") for thing in things.split(";")]
+            listed = [
+                {
+                    "title": title,
+                    "date": year,
+                    **({"number": number[0], "source_id": f"{number[0]}-1"} if number else {}),
+                }
+                for title, year, *number in split
+            ]
+            shelves[kind].series.create(
+                series_key=maker_key(maker), by="maker", name=maker, source=source, members=listed,
+                checked_at=timezone.now(),
+            )  # fmt: skip
+
     def _paper(self, person, title, what, name, *, text, shared):
         page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()
         ImageDraw.Draw(page).text((70, 80), text, "black", ImageFont.load_default(30), spacing=14)
@@ -606,13 +703,15 @@ class Command(BaseCommand):
         item.year = int(year) if year else None
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
-        item.data = {key: value for key, value in data.items() if value != ""}
+        item.data = {key: value for key, value in data.items() if value not in ("", [])}
         if "genre" in data:
             item.data["genre"] = details.split(data["genre"])
         if item.seed % 5:
             item.store, usual = STORES[item.seed % len(STORES)]
             item.price = usual + item.seed % 7 + 0.5
             item.acquired_on = date.today() - timedelta(days=item.seed % 1500)
+            if data.get("pieces"):  # which a set's price goes by
+                item.price = round(data["pieces"] * 0.09) + 0.99
         if title == "The Princess Bride":
             item.copies = 2
         if title == "Dune":  # both of them have it

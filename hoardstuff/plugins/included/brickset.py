@@ -6,16 +6,30 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import (
     PAGE,
+    Account,
+    Busy,
     Candidate,
     LookupKey,
     Plugin,
+    Record,
+    ServiceError,
+    SignInNeeded,
     SourceError,
     Words,
+    ask,
     fetch,
+    filled,
     identifier,
+    rating,
     read_json,
     terms,
 )
+
+API = "https://brickset.com/api/v3.asmx"
+STEPS = "https://raetha.github.io/hoardstuff/guide/keys.html#brickset"
+AT_ONCE = 500  # sets on a page, the most it gives
+USED_UP = 6 * 60 * 60  # seconds to leave it alone after a hundred questions in a day
+MOST_COPIES = 999
 
 
 class Brickset(Plugin):
@@ -26,13 +40,13 @@ class Brickset(Plugin):
     rank = 10
     lookup_key = LookupKey(
         gettext_lazy("Barcodes, minifigures and ages for LEGO sets."),
-        "https://raetha.github.io/hoardstuff/guide/keys.html#brickset",
+        STEPS,
     )
 
     @classmethod
     def _sets(cls, **asked) -> list[Candidate]:
         params = {"apiKey": cls.lookup_login()[1], "userHash": "", "params": json.dumps(asked)}
-        answer = read_json(cls.name, fetch(cls.name, "https://brickset.com/api/v3.asmx/getSets", params))
+        answer = read_json(cls.name, fetch(cls.name, f"{API}/getSets", params))
         if answer.get("status") == "error":
             raise SourceError(_("Brickset says: %(error)s.") % {"error": str(answer.get("message") or "error")[:100]})
         return [cls._set(found) for found in answer.get("sets") or [] if found.get("name")]
@@ -81,3 +95,92 @@ class Brickset(Plugin):
             source_id=number,
             source_url=found.get("bricksetURL") or "",
         )
+
+
+class BricksetCollection(Plugin):
+    """The sets someone has there. HoardStuff adds sets and rates them, and never takes one away."""
+
+    key, name, kinds = "brickset-collection", "Brickset", ("lego",)
+    about = gettext_lazy("Keeps your sets and your ratings the same here and there.")
+    key_help = gettext_lazy("A key of your own, which is free. The one for looking things up works here too.")
+    key_link = STEPS
+    reads = gettext_lazy("The sets you own, with how many, your ratings and your notes.")
+    changes = gettext_lazy("Marks the sets you have here as owned, and changes ratings. Takes nothing away.")
+    details_from = "rebrickable"  # which knows the same numbers, and doesn't count how often it is asked
+    sends = "both"
+    whole_stars = True
+    says_all = False
+
+    def log_in(self, key, username, password):
+        key = key.replace(" ", "")
+        found = self._ask("login", apiKey=key, username=username, password=password).get("hash")
+        if not found:
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
+        return f"{key} {found} {username}"  # it never says whose account it is
+
+    def check(self, account):
+        self._mine(account, "checkUserHash")
+        return account.secret.split(" ", 2)[2]
+
+    def pull(self, account):
+        page = 1
+        while True:
+            answer = self._sets(account, owned=1, pageSize=AT_ONCE, pageNumber=page)
+            sets = answer.get("sets") or []
+            yield from (owned(one) for one in sets if one.get("name"))
+            if not sets or page * AT_ONCE >= (answer.get("matches") or 0):
+                return
+            page += 1
+
+    def push(self, account, record):
+        number = record.source_id or record.ids.get("lego", "")
+        found = self._sets(account, setNumber=number).get("sets") if number else None
+        if not found:
+            return ""
+        there = found[0].get("collection") or {}
+        change = {}
+        if not there.get("owned") and not record.source_id:
+            change = {"own": 1, "qtyOwned": min(max(1, record.copies), MOST_COPIES)}
+        stars = min(5, max(1, round(record.rating))) if record.rating else 0
+        if stars and stars != there.get("rating"):
+            change["rating"] = stars
+        if change:
+            self._mine(account, "setCollection", SetID=found[0]["setID"], params=json.dumps(change))
+        return number
+
+    def _sets(self, account: Account, **asked) -> dict:
+        return self._mine(account, "getSets", params=json.dumps(asked))
+
+    def _mine(self, account: Account, what: str, **more) -> dict:
+        key, found, _name = account.secret.split(" ", 2)
+        return self._ask(what, apiKey=key, userHash=found, **more)
+
+    def _ask(self, what: str, **asked) -> dict:
+        """In the body, since an address with a password in it could end up in someone's log."""
+        answer = ask(self.name, f"{API}/{what}", form=asked)
+        if not isinstance(answer, dict):
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
+        if answer.get("status") != "error":
+            return answer
+        said = str(answer.get("message") or "error")[:100]
+        if "limit" in said.casefold():
+            raise Busy(_("%(name)s has had too many requests for now.") % {"name": self.name}, USED_UP)
+        kind = SignInNeeded if "invalid" in said.casefold() else ServiceError
+        raise kind(_("Brickset says: %(error)s.") % {"error": said.rstrip(".")})
+
+
+def owned(found: dict) -> Record:
+    about, mine = Brickset._set(found), found.get("collection") or {}
+    return Record(
+        title=about.title,
+        maker=about.maker,
+        year=about.year,
+        identifier=about.identifier,
+        data=filled(**{name: value for name, value in about.data.items() if name != "release"}),
+        owned=True,
+        copies=mine.get("qtyOwned") or 1,
+        notes=mine.get("notes") or "",
+        rating=rating(str(mine.get("rating") or "")),
+        ids={"lego": about.source_id},
+        source_id=about.source_id,
+    )

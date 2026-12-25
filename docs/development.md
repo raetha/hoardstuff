@@ -23,6 +23,7 @@
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
+| `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, and serves http and https |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
@@ -60,7 +61,7 @@ Whoever runs a test build keeps their database from one build to the next. So a 
 
 1. Change the models and run `.venv/bin/python manage.py makemigrations`. Give the file a name that says what it does.
 2. Put its name, without `.py`, in the `latest.txt` beside it. Two branches that both add a migration to an app then conflict in git, instead of leaving `dev` with two that don't know of each other.
-3. If things that exist already need a value in the new column, fill it in the same migration with `RunPython`, using `apps.get_model`.
+3. If things that exist already need a value in the new column, fill it in the same migration with `RunPython`, using `apps.get_model` and `.objects.using(schema_editor.connection.alias)`. Without the second, a backup of PostgreSQL or MariaDB, which makes a new database beside the one in use, runs it on the one in use.
 4. Run `.venv/bin/python scripts/test_upgrade.py origin/dev`. It makes the sample collections with `dev`, brings that database up to date with your branch, and checks it.
 
 When `latest.txt` conflicts, delete your migration, take `dev`'s version of the file, merge, and run `makemigrations` again.
@@ -132,10 +133,16 @@ Day to day:
 
 Releasing, only when the owner asks:
 
-1. Do a full review and record it in [audits.md](audits.md).
+1. Do a full review and record it in [audits.md](audits.md). Run `python3 scripts/check_coins.py`, and do what it says.
 2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README, and change `IMAGE_TAG:-dev` to `IMAGE_TAG:-latest` in the Compose files and `IMAGE_TAG=dev` to `IMAGE_TAG=latest` in the `.env.example` files (`grep -rl IMAGE_TAG examples`). A test fails until they agree. The install steps stay as they are. Also for the first release, replace each app's migrations with a new `0001_initial`: databases of test builds have run a step of that name, so they are left as they are. Try that with `scripts/test_upgrade.py origin/dev`, and see what `backups/restoring.py` makes of a backup from a test build, which has steps that are then unknown. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
 3. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
 4. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
+
+### Coins of a new year
+
+The coin books that come with HoardStuff (`inventory/printed_books.py`) keep up by themselves only where nothing has to be decided: a coin with `today` in its line gets a place for each new year. That place doesn't count until `CHECKED` reaches its year, so a server that is never updated shows it, but never says that a coin is missing which nobody made.
+
+Everything else needs someone to look: new designs, coins that end, countries that join the euro. `.github/workflows/coins.yml` opens an issue about it in March, with the steps. Before a release, `python3 scripts/check_coins.py` says whether it still has to be done.
 
 ### Repository settings
 
@@ -156,5 +163,7 @@ For the owner, once:
 `.github/workflows/rebuild.yml`, on the 1st of each month: builds the latest release again with that day's Alpine packages, Python 3.15 and dependencies' dependencies. If anything changed and the new image passes the smoke tests on amd64 and arm64, `latest` and `X.Y` move to it, and it gets a tag of its own, `X.Y.Z.<n>`. The release's code and pinned packages stay the same, and so does `X.Y.Z`. It also publishes a new test build from `dev`. Until there is a release, that is all it does. Problems are reported in an issue. For an urgent fix, run it by hand; "dry run" publishes nothing. It runs `main`'s copy, so it starts once it is on `main`.
 
 `.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
+
+`.github/workflows/coins.yml` asks monthly whether a new year's coins have to be looked up, and opens an issue when they do. It runs `main`'s copy, so it starts once it is on `main`.
 
 `.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. It has the plain Compose file too, at `/compose.yaml`, which the install steps download. The tests build it too, so a change that breaks it can't merge.

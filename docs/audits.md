@@ -16,6 +16,41 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, what a tampered file can do
+
+At the owner's request: backups first, then exports that are brought back, lists and other files people bring in, SQL across the project, and the open holes in the image's SQLite. Reviewed at `9266afb`.
+
+- **Backups:** fixed.
+    - A virtual table got past the check for one when its layout was written with a comment in it, and SQLite's own check of the file, which came first, ran its code. With the open holes in FTS5 that was a way to damage memory with a file. Now see "Putting one back" in `architecture.md`: strict reading, guards, and only rows are copied.
+    - A backup held the server's secret key, and putting one back took over the key in it. Whoever had changed or only read a backup could make links that set a password for anyone who hadn't signed in since. The key now stays out, and older backups' keys are ignored.
+    - On a disk that takes large and small letters for the same, `Database_url` in a backup could have named another database server. Worked out from the code, not tried on such a disk.
+    - Nothing told that a backup was changed. Now a seal does.
+    - The page named the first ten who run the server, by names they choose. An added administrator could stay out of sight. It now names all, with usernames, and who is new.
+- **Exports, lists, spreadsheets, EPUB, CBZ and XML:** nothing found that holds. An export is read value by value and saved through the same rules as the forms. It names no accounts, roles or settings of the server, and shares only when that is ticked. Pictures are written anew, nothing from a zip file is written under its own name, and XML can't fetch files or grow without end.
+- **SQL:** nothing found. Every query with something from outside goes through Django or as a parameter. The few that are put together have only names of our own tables, or names and numbers checked just before.
+- **SQLite in the image:** 3.54.1, Alpine's newest for 3.25. 3.55.0 fixes more holes, and only Alpine's test branch has it, which we don't mix in. The known ones need SQL of an attacker's own, or a view, a virtual table, a generated column, the session extension or a changed layout. HoardStuff uses none of those and now refuses a file with them, so none is known to be reachable. Every build takes Alpine's newest package, and fails while a fixed one is missing.
+- **Not tried:** SQLite with damaged files made by a fuzzer, and a Mac's or Windows computer's disk.
+
+## 2026-12-25, expansions with their game (pull request 106)
+
+Not a full review: the steps that fit this one change, with backups from the browser and undoing merged in.
+
+- **Security:** all of the change was read. Its addresses are in the access tests for each role, a game that someone can't see isn't named to them, also not in the history, and a public page has none of it.
+- **Correctness:** fixed. A backup of PostgreSQL or MariaDB failed, since the new migration filled the database in use instead of the backup's: a test now covers every migration. Games that Wikidata files under another name or kind weren't found. A test of who sees what failed now and then on random letters.
+- **Performance:** fixed. A shelf of 5,000 games, four in five of them expansions, took 2.7 s and now 0.11. Bringing in 1,000 expansions into 1,000 games took 13.7 s and now 9.9, against 2.5 for books, since each looks for its game. `measure.py` times all of this from now on.
+- **Accessibility:** axe-core finds nothing on the eleven pages that changed, light and dark, at 320 and 1280 pixels, and none scrolls sideways. Putting an expansion with its game works with only a keyboard. Only the usual theme was tried, and no screen reader.
+- **Not tried:** BoardGameGeek and IGDB with real keys.
+
+## 2026-12-25, putting backups back from the browser
+
+Only pull request 100, with the steps of the general checklist that fit it, security above all. It was looked at again after the fixes of the full review below were merged in.
+
+1. **Security:** nothing open. A backup that is sent is unknown content until someone says yes to it: only the files that a backup has are unpacked, never outside their folder, never as links, and never more than fits on the disk. A locked one can't ask for more memory than opening it needs. Only someone who runs the server and has just confirmed their sign-in gets to any of it. The password of a backup is never stored, logged or shown in a list of processes. The page says that whoever made a backup decides who can sign in afterwards.
+2. **Correctness:** the tests pass on SQLite, PostgreSQL and MariaDB. Fixed on the way: copying into a MariaDB database that has things in it failed, also with the `restore` command. The container was killed at five moments after the yes, and a test stops it at every rename: each time it finished or went back at the next start. Locked files were opened with the real `age` program, and its files with ours.
+3. **Performance:** a locked backup of 3.1 GB, in a container that may use 700 MB of memory, took 22 seconds to download, 20 to send, 23 to check, and closed HoardStuff for about 6.
+4. **As people see it:** axe-core on each step, light and dark, at 380 and 1100 pixels, finds only that the page that waits for the check loads itself again every 3 seconds, as other waiting pages here do. Keyboard only, forced colours and text at 200% work.
+5. **Not tried:** a real Raspberry Pi, Safari, Firefox and a screen reader.
+
 ## 2026-12-25, undoing changes (pull request 101)
 
 Not a full review: the steps that fit this one change, made after the review below.

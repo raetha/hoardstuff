@@ -4,12 +4,13 @@
 
 HoardStuff makes a backup of itself every night at 3:00 and keeps the last seven. **Server settings → Backups** has them all. There you change when they are made and how many are kept, make one straight away, and download one.
 
-A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the secret key and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file, `.env` and [which database you chose](install.md#a-database-server-you-already-have) aren't in it, so a backup also fits a server with another database.
+A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](../plugins.md) you added, your Compose file, `.env` and [which database you chose](install.md#a-database-server-you-already-have) aren't in it, so a backup also fits a server with another database. The two keys that your server makes for itself, `secret_key` and `backup_key`, stay out too, so that nobody can misuse them who gets hold of a backup. A new server makes its own.
 
 - **Room:** pictures and files that didn't change are shared between the backups and the data folder, so each new backup takes about as much room as the database. HoardStuff leaves at least 200 MB of the disk free.
 - **When something is wrong:** whoever runs the server sees a warning on their first page when a backup failed, or when the last one is more than a day late. A failed one is tried again after three hours.
 - **Before an update** that changes the database, HoardStuff makes one more by itself when it starts. It can only do that with SQLite. With PostgreSQL or MariaDB, press **Back up now** before you update.
 - **Who can get one:** a downloaded backup holds what people keep private, such as prices and notes, and what protects their accounts. So downloading asks for your password or passkey first, and the container's log says who did it.
+- **Lock a download with a password** if you keep it with someone else or in the cloud. Then nobody else can read it, or change it without you noticing. **If you lose that password, the file is lost too:** HoardStuff doesn't keep it, and nobody can open the file without it. The file is in the [age](https://age-encryption.org) format, so you can also open it without HoardStuff: `age -d backup.zip.age > backup.zip`. The backups on the server itself aren't locked.
 
 To make one from the command line, for your own scripts:
 
@@ -35,7 +36,26 @@ You can also copy `data/backups` elsewhere with your own backup program. Each ba
 
 ### Put a backup back
 
-This replaces everything on the server with what is in the backup.
+This replaces everything on the server, for everyone, with what is in the backup.
+
+1. Open **Server settings → Backups**. Choose **Put back…** beside a backup, or send one you downloaded. If it is locked, fill in its password.
+2. HoardStuff checks it and gets it ready, while everyone can go on. Then you see what is in it.
+3. Tick the box and choose **Put it back**. HoardStuff stops for a moment, makes a backup of what is there now, and starts again with the other. With SQLite and a small collection that takes a few seconds.
+4. Sign in with the password you had when the backup was made. Everyone else has to sign in again too.
+
+If you change your mind, put back the backup that was made just before. If anything goes wrong on the way, even a power cut, HoardStuff finishes it at the next start or leaves everything as it was, and the Backups page says which.
+
+- **Only use a backup from someone you trust.** Whoever made it decides who can sign in to your server.
+- **Was it changed?** HoardStuff seals each backup it makes, and the page says whether this one is still exactly as your server made it. One that was changed or damaged is refused. On another server, or after the data folder was lost, HoardStuff can't tell, unless the backup was locked: opening it with your password shows that nobody changed it since. So lock the ones you keep elsewhere. Backups from before HoardStuff had seals can't be told either.
+- **Look at who runs the server** in the backup. The page names whoever does there and doesn't now.
+- **Older versions:** a backup from one is brought up to date. For one from a newer version, update HoardStuff first.
+- **Large files:** a proxy may stop them, such as Cloudflare at 100 MB. Copy the file to `data/backups` (or your own backup folder) instead, and it shows up on the page.
+- **On a new server:** start HoardStuff, make an account, and send the backup. It replaces that account. This also works with another database than the backup came from.
+- **Linked accounts** at other services may ask you to sign in there again.
+
+### Put one back without the browser
+
+For when HoardStuff doesn't start any more.
 
 1. Stop HoardStuff. Leave the database running, if it has its own container.
 
@@ -54,9 +74,9 @@ This replaces everything on the server with what is in the backup.
 
 What was there before isn't lost. The old files are in `data/before-restore-…`, with the SQLite database if you use that. With PostgreSQL or MariaDB, a backup of the old database is made first. Delete the folder once all is well. If the old database is broken and can't be backed up, add `--discard-present` to the command.
 
-If anything doesn't fit, the command says what, and changes nothing. A backup from an older version is brought up to date. For one from a newer version, update HoardStuff first.
+If anything doesn't fit, the command says what, and changes nothing. You can also name a downloaded file that you put in the backup folder, such as `restore hoardstuff-2027-01-31-030000.zip`. If it is locked, the command asks for the password.
 
-**On a new server:** put the downloaded zip in `data/backups` (or your own backup folder), and name it in the command, such as `restore hoardstuff-2027-01-31-030000.zip`. That also works with another database than the backup came from.
+A backup that was changed or damaged is refused here too. If it is all you have, and you know why it differs, such as from a failing disk, add `--even-if-changed`. Its database still has to be whole.
 
 ## Move to another database
 

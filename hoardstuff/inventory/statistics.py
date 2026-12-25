@@ -20,11 +20,18 @@ from .places import BETWEEN
 ROWS = 7  # bars in a list before the rest is only a number
 YEARS = 15  # the most years in one chart
 LABELS = 8  # what fits under a small chart
-# Details that mean something added up, by key: what the sum is called, and what the largest one is.
+THEMES = 15  # the same as ROWS, for LEGO's themes
+# Details that mean something added up, by key: what the sum is called, what the largest one is, and how much that is.
 SUMS = {
-    "pages": (gettext_lazy("Pages in all"), gettext_lazy("The longest")),
-    "runtime": (gettext_lazy("Hours in all"), gettext_lazy("The longest")),
-}
+    "pages": (gettext_lazy("Pages in all"), gettext_lazy("The longest"), gettext_lazy("%(number)s pages")),
+    "runtime": (gettext_lazy("Hours in all"), gettext_lazy("The longest"), gettext_lazy("%(number)s minutes")),
+    "pieces": (gettext_lazy("Pieces in all"), gettext_lazy("The largest"), gettext_lazy("%(number)s pieces")),
+    "minifigs": (
+        gettext_lazy("Minifigures in all"), gettext_lazy("The most minifigures"), gettext_lazy("%(number)s of them")
+    ),
+}  # fmt: skip
+EACH_COPY = ("pieces", "minifigs")  # someone who has a set twice has twice the pieces, but not twice the reading
+SIZES = (1, 100, 250, 500, 1000, 2000, 4000)  # pieces from which a set counts as the next size
 # Shown for the whole page, so not again under each type.
 OVERALL = ("in", "type", "whose", "place", "store", "got", "again", "box", "seasons")
 # Only shown for a type when there is room, which is when it is the only one.
@@ -117,12 +124,12 @@ class Page:
 
     # ---- bars
 
-    def bars(self, items, facet, *, scope=(), paid=()) -> dict | None:
-        """A ranked list, or columns for what has an order of its own."""
+    def bars(self, items, facet, *, scope=(), paid=(), most=ROWS, singles=False) -> dict | None:
+        """A ranked list, or columns for what has an order of its own. With *singles* a pile of one thing counts too."""
         found, alone = facets.piles(items, facet), []
         if facet.key == "place":
             found = self.places(found, len(items))
-        elif not facet.chosen and not facet.ordered:
+        elif not facet.chosen and not facet.ordered and not singles:
             alone = [pile for pile in found if pile.total == 1]  # a row of ones says little
             found = [pile for pile in found if pile.total > 1]
         if not found or len(found) < 2 and not facet.ordered:
@@ -144,7 +151,7 @@ class Page:
                 "href": self.href(*scope, (facet.key, pile.key)),
                 "paid": self.money(self.spent(pile.items)) if self.spent(i for i in pile.items if i in paid) else "",
             }
-            for pile in found[:ROWS]
+            for pile in found[:most]
         ]  # fmt: skip
         return chart | {"rows": rows, "more": len(found) + len(alone) - len(rows)}
 
@@ -159,42 +166,122 @@ class Page:
             and (pile.total < total or len(found) == 1)
         ]
 
+    # ---- LEGO sets
+
+    def pieces(self, items, themes, scope) -> dict | None:
+        """How many pieces there are of each theme."""
+        found = [(sum(_counted(item, "pieces") for item in pile.items), pile) for pile in facets.piles(items, themes)]
+        found = sorted((one for one in found if one[0]), key=lambda one: (-one[0], one[1].name.casefold()))
+        if len(found) < 2:
+            return None
+        rows = [
+            {
+                "name": pile.name, "total": f"{total:,}", "wide": f"{total / found[0][0] * 100:.1f}", "paid": "",
+                "href": self.href(*scope, (themes.key, pile.key)),
+            }
+            for total, pile in found[:ROWS]
+        ]  # fmt: skip
+        return {
+            "label": _("Pieces in each theme"), "key": themes.key, "all": self.href(*scope), "rows": rows,
+            "more": len(found) - len(rows),
+        }  # fmt: skip
+
+    def _spread(self, label: str, periods) -> dict | None:
+        chart = self.columns(periods, lambda things: Decimal(len(things)), lambda n: f"{n:,.0f}")
+        return chart and {"label": label, "chart": chart}
+
+    def sizes(self, items, scope) -> dict | None:
+        known = [(item.data["pieces"], item) for item in items if _counted(item, "pieces") > 0]
+        if len(known) < 2:
+            return None
+        periods = []
+        for first, after in zip(SIZES, [*SIZES[1:], None], strict=True):
+            its = [item for pieces, item in known if first <= pieces and (not after or pieces < after)]
+            name = f"{first:,}+" if not after else _("under %(number)s") % {"number": after}
+            if after and first > 1:
+                name = f"{first:,}–{after - 1:,}"
+            ends = [("from.data.pieces", first), *([("to.data.pieces", after - 1)] if after else [])]
+            periods.append((f"{first:,}+" if first > 1 else f"<{after}", name, its, self.href(*scope, *ends)))
+        return self._spread(_("Size, in pieces"), periods)
+
+    def released(self, items, scope) -> dict | None:
+        """By year, or nothing when they are too far apart for that."""
+        known = [item for item in items if item.year]
+        years = {item.year for item in known}
+        if len(years) < 2 or max(years) - min(years) >= YEARS:
+            return None
+        periods = [
+            (
+                str(year), str(year), [item for item in known if item.year == year],
+                self.href(*scope, ("from.year", year), ("to.year", year)),
+            )
+            for year in range(min(years), max(years) + 1)
+        ]  # fmt: skip
+        return self._spread(_("Came out in"), periods)
+
+    def lego(self, items, ways: dict, scope, paid) -> list[dict | None]:
+        """What people who collect sets want to know first. What this has is taken out of *ways*."""
+        themes, more = ways.pop("maker"), []
+        if released := self.released(items, scope):
+            ways.pop("decade")
+            more.append(released)
+        if subthemes := ways.pop("data.subtheme", None):
+            more.append(self.bars(items, subthemes, scope=scope, singles=True))
+        return [
+            self.bars(items, themes, scope=scope, paid=paid, most=THEMES, singles=True),
+            self.pieces(items, themes, scope), self.sizes(items, scope), *more,
+        ]  # fmt: skip
+
     # ---- one type
 
-    def section(self, kind, shelves, items, alone: bool) -> dict:
+    def section(self, kind, shelves, items, alone: bool, paid=()) -> dict:
+        """*paid* are the things with a price that counts as this person's."""
         scope = [("type", kind.slug)] if not alone else []
-        charts = []
-        for facet in facets.facets_of(shelves):
-            if facet.key in OVERALL or (facet.key in ALONE and not alone):
-                continue
+        ways = {
+            facet.key: facet
+            for facet in facets.facets_of(shelves)
+            if facet.key not in OVERALL and (alone or facet.key not in ALONE)
+        }
+        charts = [one for one in self.lego(items, ways, scope, paid) if one] if kind.lookup == "lego" else []
+        for facet in ways.values():
             if chart := self.bars(items, facet, scope=scope):
                 charts.append(chart)
         return {
-            "kind": kind, "total": len(items), "href": self.href(*scope), "facts": self.facts(items),
+            "kind": kind, "total": len(items), "href": self.href(*scope), "facts": self.facts(items, paid),
             "charts": charts if alone else charts[:8],
         }  # fmt: skip
 
-    def facts(self, items) -> list[dict]:
+    def facts(self, items, paid=()) -> list[dict]:
         """A few things worth knowing, as (label, item, what about it)."""
         found = []
         works = len({item.work_key for item in items if item.work_key}) + sum(1 for item in items if not item.work_key)
         if works < len(items):
             found.append({"label": _("Different works"), "says": f"{works:,}"})
-        for key, (called, largest) in SUMS.items():
+        for key, (called, largest, says) in SUMS.items():
             known = [item for item in items if isinstance(item.data.get(key), int | float)]
             if len(known) < 2:
                 continue
-            total = sum(item.data[key] for item in known)
+            total = sum(_counted(item, key) for item in known)
             most = max(known, key=lambda item: item.data[key])
-            says = _("%(number)s pages") if key == "pages" else _("%(number)s minutes")
-            total = total if key == "pages" else total / 60
+            total = total / 60 if key == "runtime" else total
             found.append({"label": called, "says": f"{total:,.0f}"})
             found.append({"label": largest, "item": most, "says": says % {"number": f"{most.data[key]:,.0f}"}})
+        bought = [item for item in items if item in paid and _counted(item, "pieces") > 0]
+        if len(bought) > 1:
+            each = self.spent(bought) / Decimal(str(sum(_counted(item, "pieces") for item in bought)))
+            found.append({"label": _("Paid per piece"), "says": f"{self.currency}{each:,.2f}"})
         dated = [item for item in items if item.year]
         if len(dated) > 1:
             oldest = min(dated, key=lambda item: (item.year, item.sort_title))
             found.append({"label": _("The oldest"), "item": oldest, "says": str(oldest.year)})
         return found
+
+
+def _counted(item, key: str):
+    value = item.data.get(key)
+    if not isinstance(value, int | float):
+        return 0
+    return value * item.copies if key in EACH_COPY else value
 
 
 def _apart(items, known) -> int:
@@ -232,7 +319,7 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
     for item in items:
         kinds.setdefault(item.collection.type, []).append(item)
     sections = [
-        page.section(kind, [s for s in shelves if s.type_id == kind.pk], found, alone=len(kinds) == 1)
+        page.section(kind, [s for s in shelves if s.type_id == kind.pk], found, len(kinds) == 1, set(priced))
         for kind, found in sorted(kinds.items(), key=lambda pair: -len(pair[1]))
     ]
     return {

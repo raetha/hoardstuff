@@ -337,7 +337,7 @@ def test_a_card_from_a_list_takes_only_what_is_sure(people, cards):
 # ---- filled in by hand
 
 
-@pytest.mark.parametrize("slug", ["sports-cards", "coins", "stamps"])
+@pytest.mark.parametrize("slug", ["sports-cards", "coins", "stamps", "art", "jewelry"])
 def test_types_without_a_source_go_straight_to_the_form(client, people, slug):
     shelf = _shelf(people["sam"], slug)
     client.force_login(people["sam"])
@@ -360,7 +360,7 @@ def test_a_card_can_be_wished_for_and_coins_only_by_hand(client, people, cards):
 def test_own_types_are_not_offered_what_only_built_in_ones_use(client, people):
     client.force_login(people["sam"])
     offered = [key for key, _ in client.get(reverse("type_new")).context["form"].fields["lookup"].choices]
-    assert "lego" in offered and not {"coins", "stamps", "sportscards"} & set(offered)
+    assert "lego" in offered and not {"coins", "stamps", "sportscards", "art", "jewelry"} & set(offered)
 
 
 def test_columns_of_a_card_list():

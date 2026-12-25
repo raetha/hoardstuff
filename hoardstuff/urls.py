@@ -13,6 +13,7 @@ from hoardstuff.https import views as https
 from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
+from hoardstuff.inventory import addition_views as adding_to
 from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import history_views as history
@@ -58,6 +59,7 @@ urlpatterns = [
     path("report/", report.report, name="report"),
     path("collections/new/", setting.collection_new, name="collection_new"),
     path("collections/<int:pk>/", shelf.collection, name="collection"),
+    path("collections/<int:pk>/missing/", series.missing_page, name="missing"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
     path("collections/<int:pk>/books/new/", books.start, name="book_start"),
@@ -107,6 +109,9 @@ urlpatterns = [
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
     path("items/<int:pk>/same/", things.item_same, name="item_same"),
     path("items/<int:pk>/contents/", things.item_contents, name="item_contents"),
+    path("items/<int:pk>/additions/", adding_to.item_additions, name="item_additions"),
+    path("items/<int:pk>/additions/change/", adding_to.additions_change, name="additions_change"),
+    path("items/<int:pk>/goes-with/", adding_to.item_goes_with, name="item_goes_with"),
     path("items/<int:pk>/out/", things.item_out, name="item_out"),
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
@@ -201,6 +206,8 @@ urlpatterns = [
     path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
+    path("settings/backups/send/", backups.send, name="backup_send"),
+    path("settings/backups/restore/", backups.restore, name="backup_restore"),
     path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
     path("settings/keywords/", seeing.settings, name="keywords"),
     path("settings/email/", mail.edit, name="mail"),

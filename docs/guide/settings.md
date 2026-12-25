@@ -77,7 +77,7 @@ Set these in your Compose file, or in a `.env` file next to it.
 | `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. Only needed with more than one worker, whichever database you use: see [Workers and Valkey](install.md#workers-and-valkey). |
 | `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
 | `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `16` | How many copies of HoardStuff answer people, and how many requests each takes at once. One worker is right for most homes, and more than one needs Redis or Valkey: see [Workers and Valkey](install.md#workers-and-valkey). |
-| `HOARDSTUFF_SECRET_KEY` | made on first start | Signs sessions. Kept in `/data/secret_key`. |
+| `HOARDSTUFF_SECRET_KEY` | made on first start | Signs links and forms. Kept in `/data/secret_key`, and never in a backup. |
 | `HOARDSTUFF_LOG_LEVEL` | `INFO` | `DEBUG` to `ERROR`. |
 | `PUID`, `PGID` | `1000` | Who owns the files in `/data` on the host. |
 | `TZ` | `UTC` | Time zone of the log, and of everything else until you pick one in the browser. |

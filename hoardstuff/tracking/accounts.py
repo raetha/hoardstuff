@@ -10,6 +10,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
 from hoardstuff.asked import refused
@@ -191,9 +192,28 @@ def sync(request, pk):
 
 def _new(link: Link, shelf: Collection, plugin: Plugin) -> Synced:
     synced = Synced(link=link, collection=shelf)
-    if plugin.knows_owned and plugin.sends != "owned" and not _adding(synced):
+    # One with folders is about what someone has, also when it is only told that they have it.
+    if plugin.knows_owned and (plugin.sends != "owned" or plugin.can("folders")) and not _adding(synced):
         synced.add = Synced.Add.OWNED
     return synced
+
+
+def _not_let_in(plugin: Plugin) -> ServiceError:
+    return ServiceError(
+        _("%(name)s didn't accept that. Check what you filled in and try again.") % {"name": plugin.name}
+    )
+
+
+def _log_in(request, plugin: Plugin) -> str:
+    """What a service gives for someone's password, which goes no further than here."""
+    filled_in = [request.POST.get(name, "") for name in ("secret", "username", "password")]
+    key, username, password = filled_in[0].strip(), filled_in[1].strip(), filled_in[2]
+    if not (key and username and password):
+        raise ServiceError(_("Fill in the key, your username and your password first."))
+    try:
+        return plugin.log_in(key, username, password)
+    except Refused as exc:
+        raise _not_let_in(plugin) from exc
 
 
 def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = "", tokens=None) -> None:
@@ -205,9 +225,7 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
         name = str(plugin.check(account) or "")
     except Exception as exc:
         if isinstance(exc, Refused) and not tokens:  # it never let them in, so "no longer" would be wrong
-            raise ServiceError(
-                _("%(name)s didn't accept that. Check what you filled in and try again.") % {"name": plugin.name}
-            ) from exc
+            raise _not_let_in(plugin) from exc
         if not tokens:
             raise
         log.warning("%s doesn't say whose account was linked", plugin.name, exc_info=not isinstance(exc, ServiceError))
@@ -245,6 +263,7 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
         messages.success(request, _("%(name)s is linked. Now choose a collection to sync.") % {"name": plugin.name})
 
 
+@sensitive_post_parameters("secret", "password")
 @require_POST
 def link(request, service):
     """Starts signing in with a code, or takes a key where a service has nothing better."""
@@ -259,6 +278,8 @@ def link(request, service):
             request.session[WAITING] = {
                 "service": plugin.key, "name": plugin.name, "shelf": shelf and shelf.pk, **asdict(pending)
             }  # fmt: skip
+        elif plugin.logs_in:
+            _keep(request, plugin, shelf, secret=_log_in(request, plugin))
         elif secret := request.POST.get("secret", "").strip():
             _keep(request, plugin, shelf, secret=secret)
         else:

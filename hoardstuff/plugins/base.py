@@ -51,10 +51,15 @@ class Plugin:
     # ---- an account to stay in step with
 
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
-    # and never for the password they use there.
+    # and for the password they use there only when that is the one way to get a key: see log_in.
     signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
     key_link = ""  # the page that says how to get it
+
+    def log_in(self, key: str, username: str, password: str) -> str:
+        """For a service that only gives a token to who fills in their password in the app itself. Returns what lets us
+        in from then on, for Account.secret. The password is never kept, so it can't be in there."""
+        raise NotImplementedError
 
     # What people read before they link their account: what HoardStuff sees there, and what it changes there when they
     # choose both ways. Leave out the second when there is no push.
@@ -142,6 +147,16 @@ class Plugin:
         """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
         raise NotImplementedError
 
+    def everything_of(self, maker: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Everything of one maker: the albums of an artist, or the sets of a LEGO theme."""
+        raise NotImplementedError
+
+    def additions(self, thing: Candidate, kind: str) -> WholeSeries | None:
+        """The expansions or add-ons that were made for a game, also what nobody here has. *thing* may come from
+        another source: then find it by its title, and only when that is sure. For the other way round, fill in
+        `extends` of what search and by_id give."""
+        raise NotImplementedError
+
     def seasons(self, show: Candidate) -> dict[int, int | None]:
         """The seasons of a series that came out, each with its year. For a candidate with show=True.
 
@@ -195,6 +210,10 @@ class Plugin:
     @property
     def pulls(self) -> bool:
         return self._fills_in("check", "pull")
+
+    @property
+    def logs_in(self) -> bool:
+        return self._fills_in("log_in")
 
     def can(self, name: str) -> bool:
         """Whether it fills in this one way of looking things up."""

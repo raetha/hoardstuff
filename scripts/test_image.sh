@@ -2,7 +2,7 @@
 # Smoke-test a built image: scripts/test_image.sh <image> sqlite|postgres|mariadb
 #
 # Starts it the way a new user would, makes sample collections, signs in, replaces the container
-# and checks that everything is still there, also after putting a backup back. It gets only the rights
+# and checks that everything is still there, also after putting a backup back, with the command and in the browser. It gets only the rights
 # that the Compose examples give it. postgres and mariadb also run it with Valkey, and go through the
 # setup steps of a new server. sqlite also has it get a certificate from Pebble, Let's Encrypt's own
 # test server, and serve https with it.
@@ -60,11 +60,11 @@ start() {
     fail "it never answered"
 }
 page() { curl -sS -L -b "$work/jar" -c "$work/jar" "$@"; }
-sign_in() {
+sign_in() { # sign_in [<who>]
     rm -f "$work/jar"
     page "$address/login/" > "$work/login"
     token=$(sed -n 's/.*name="csrfmiddlewaretoken" value="\([^"]*\)".*/\1/p' "$work/login" | head -1)
-    page -d "csrfmiddlewaretoken=$token" -d username=robin -d password=look-around "$address/login/" > "$work/home"
+    page -d "csrfmiddlewaretoken=$token" -d "username=${1:-robin}" -d password=look-around "$address/login/" > "$work/home"
 }
 
 start
@@ -105,6 +105,44 @@ restore > /dev/null || fail "the backup could not be put back"
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections didn't come back from the backup"
+
+# The same from the browser: download it with a password, lose everything, send it back and say yes.
+sign_in alex
+token() { sed -n 's/.*name="csrfmiddlewaretoken" value="\([^"]*\)".*/\1/p' "$work/page" | head -1; }
+page "$address/settings/backups/" > "$work/page"
+page -d "csrfmiddlewaretoken=$(token)" --data-urlencode "password=four random words" --data-urlencode "again=four random words" \
+    "$address/settings/backups/$backup/" > "$work/backup.age"
+head -c 21 "$work/backup.age" | grep -Fx "age-encryption.org/v1" > /dev/null || fail "the download isn't locked"
+docker exec "$name" python3 entrypoint.py shell -v0 -c \
+    'from hoardstuff.inventory.models import Collection; Collection.objects.all().delete()' > /dev/null
+began=$(docker inspect -f '{{.State.StartedAt}}' "$name")
+page -F "csrfmiddlewaretoken=$(token)" -F "file=@$work/backup.age" "$address/settings/backups/send/" > "$work/page"
+grep -F "This backup is locked" "$work/page" > /dev/null || fail "the locked backup didn't arrive"
+page -d "csrfmiddlewaretoken=$(token)" --data-urlencode "password=four random words" "$address/settings/backups/restore/" > "$work/page"
+for _ in $(seq 60); do
+    if ! grep -F 'http-equiv="refresh"' "$work/page" > /dev/null; then break; fi
+    sleep 1
+    page "$address/settings/backups/restore/" > "$work/page"
+done
+key=$(sed -n 's/.*name="key" value="\([^"]*\)".*/\1/p' "$work/page")
+[ -n "$key" ] || { cat "$work/page"; fail "the backup wasn't made ready"; }
+page -d "csrfmiddlewaretoken=$(token)" -d "key=$key" -d sure=1 "$address/settings/backups/restore/" > "$work/page"
+grep -F "stops for a moment" "$work/page" > /dev/null || fail "it didn't start to put the backup back"
+for _ in $(seq 120); do
+    sleep 1
+    status=$(curl -s -o "$work/page" -w '%{http_code}' "$address/login/" || true)
+    if [ "$status" = 200 ]; then break; fi
+done
+[ "$status" = 200 ] || fail "it didn't come back after the backup"
+docker logs "$name" 2>&1 | grep -F "The backup is put back" > /dev/null || fail "the backup wasn't put back"
+page "$address/settings/backups/" | grep -F "The backup is put back" > /dev/null && fail "nobody was signed out"
+sign_in alex
+grep -F "Our music" "$work/home" > /dev/null || fail "the collections didn't come back from the browser's backup"
+page "$address/settings/backups/" | grep -F "What was here before is in the backup of" > /dev/null || fail "it doesn't say how it went"
+[ "$(docker inspect -f '{{.State.StartedAt}}' "$name")" = "$began" ] || fail "the container stopped on the way"
+if docker exec "$name" python3 -c 'import glob, sys; sys.exit(not glob.glob("/data/.restoring-[asu]*") + glob.glob("/data/.restoring"))'; then
+    fail "something is left of putting it back"
+fi
 
 # Another new server, whose setup steps make a database on the same database server.
 if [ "$kind" != sqlite ]; then

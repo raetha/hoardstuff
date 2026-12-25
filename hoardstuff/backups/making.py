@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import time
@@ -20,33 +21,67 @@ from psycopg import IsolationLevel
 
 from hoardstuff import BUILD, env, kept
 
-from . import ABOUT, DATABASE, STATE, Backup, Failed, alone, every, folder, name_for, note, read, schedule
+from . import (
+    ABOUT,
+    BEFORE_ANOTHER,
+    DATABASE,
+    RESTORE_STATE,
+    STATE,
+    Backup,
+    Failed,
+    alone,
+    every,
+    folder,
+    name_for,
+    note,
+    read,
+    schedule,
+    sealing,
+)
 
 log = logging.getLogger(__name__)
 
 PART = ".making"
 SET_ASIDE = "before-restore-"
+RESTORING = ".restoring"  # what the names of everything that putting one back needs start with
 RUNNING = ".running"
+# What else is at the top of the data folder and never in a backup. Not the keys either: whoever gets hold of a backup
+# could make links and seals with them, and a server is as well off with its own.
 LEFT_OUT = {
+    ABOUT,
+    sealing.LIST,
+    sealing.KEY,
+    "secret_key",
     DATABASE,
     f"{DATABASE}-wal",
     f"{DATABASE}-shm",
     f"{DATABASE}-journal",
     STATE,
+    RESTORE_STATE,
     RUNNING,
     kept.FILE,
     "lost+found",
     env.CHOSEN_DATABASE,
     "models",  # downloaded again when it is needed: see seeing/fetching.py
 }
+PLAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9]+)?")
 SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop HoardStuff itself
 
 
 def in_the_backup(name: str) -> bool:
-    """Whether something at the top of the data folder belongs in a backup. The database goes its own way."""
+    """Whether something at the top of the data folder belongs in a backup. The database goes its own way.
+
+    Plugins are code that runs here, so where those are is never filled from a backup."""
     path = settings.DATA_DIR / name
-    mine = name in LEFT_OUT or name.startswith((SET_ASIDE, ".restoring"))
-    return not mine and not path.is_symlink() and path.resolve() != folder().resolve()
+    mine = name in LEFT_OUT or name.startswith((SET_ASIDE, RESTORING))
+    holds = any(other.resolve().is_relative_to(path.resolve()) for other in (folder(), settings.PLUGINS_DIR))
+    return not mine and not path.is_symlink() and not holds
+
+
+def comes_back(name: str) -> bool:
+    """Whether something at the top of a backup's folder is put back. Its own name has to be plain: some disks take
+    Restore.json or restore.json. for restore.json, and would let a backup write what it may not."""
+    return bool(PLAIN_NAME.fullmatch(name)) and in_the_backup(name)
 
 
 def _refuse(error: OSError) -> None:
@@ -71,7 +106,8 @@ def _same(one: Path, other: Path) -> bool:
     return (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns)
 
 
-def _need(room: int, where: Path) -> None:
+def need(room: int, where: Path) -> None:
+    """Failed when a disk hasn't room for so many bytes more."""
     if shutil.disk_usage(where).free < room + SPARE:
         raise Failed(_("There isn't enough room on the disk."))
 
@@ -86,7 +122,7 @@ def put(source: Path, target: Path, *others: Path) -> None:
                 return
         except OSError:
             pass  # there is none, or this disk has no links
-    _need(source.stat().st_size, target.parent)
+    need(source.stat().st_size, target.parent)
     shutil.copyfile(source, target)
     times = source.stat()
     try:
@@ -115,12 +151,13 @@ def _copy_database(into: Path) -> None:
         connection.ensure_connection()
         with connection.cursor() as cursor:
             cursor.execute("SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()")  # not shown
-            _need(cursor.fetchone()[0], into)
+            need(cursor.fetchone()[0], into)
         with closing(sqlite3.connect(into / DATABASE)) as copy:
             connection.connection.backup(copy)
     else:
         from hoardstuff.siteconfig import copying
 
+        need(0, into)  # how large it gets, only shows on the way
         # Everything as it is at one moment, while people go on changing things.
         still = {"postgresql": IsolationLevel.REPEATABLE_READ, "mysql": "repeatable read"}[connection.vendor]
         now = connection.settings_dict
@@ -143,13 +180,14 @@ def check(database: Path) -> None:
     raise Failed(_("The database is damaged."))
 
 
-def _count(database: Path, table: str) -> int:
+def count(database: Path, table: str) -> int:
     with closing(sqlite3.connect(database)) as copy:
         return copy.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
 
 def _make(why: str) -> Backup:
-    now = timezone.now()
+    while (folder() / name_for(now := timezone.now())).exists():  # there is one of this very second
+        time.sleep(0.1)
     earlier = every()
     part = folder() / PART
     shutil.rmtree(part, ignore_errors=True)  # of one that was cut off
@@ -165,21 +203,23 @@ def _make(why: str) -> Backup:
             "made": now.isoformat(),
             "why": why,
             "version": BUILD,
-            "things": _count(part / DATABASE, "inventory_item"),
-            "people": _count(part / DATABASE, "accounts_user"),
+            "things": count(part / DATABASE, "inventory_item"),
+            "people": count(part / DATABASE, "accounts_user"),
             "size": sum(path.stat().st_size for path in part.rglob("*") if path.is_file()),
         }
+        about = sealing.sealed(about, sealing.write_list(part, before))
         with (part / ABOUT).open("w") as out:
             json.dump(about, out, indent=2)
-        for name in (DATABASE, ABOUT):  # on the disk before it counts as a backup
+        for name in (DATABASE, sealing.LIST, ABOUT):  # on the disk before it counts as a backup
             with (part / name).open("rb") as file:
                 os.fsync(file.fileno())
         done = part.rename(folder() / name_for(now))
     except BaseException:
         shutil.rmtree(part, ignore_errors=True)
         raise
-    for old in every()[schedule.kept() :]:
-        shutil.rmtree(old.path, ignore_errors=True)
+    if why != BEFORE_ANOTHER:  # the oldest may be the one that is put back
+        for old in every()[schedule.kept() :]:
+            shutil.rmtree(old.path, ignore_errors=True)
     return read(done)
 
 

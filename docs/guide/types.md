@@ -15,6 +15,8 @@ A type says what a collection holds and which details each thing has. Everything
 | Sports cards | Sport, team, brand, set and number, parallel or insert, rookie card, numbering such as 17/99, who graded it and the grade |
 | Coins & banknotes | Country, kind, face value, mint mark, variety or error, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
 | Stamps | Country, state (such as mint, never hinged), format, face value, variety or error, catalogue number, colour, perforation, watermark |
+| Art | Artist, kind (such as painting, print or sculpture), what it's made with, subject, size, framed, numbering such as 12/50, style or period, whether it was made for you, marks, certificate of authenticity, about it, where it came from |
+| Jewelry | Maker, kind (such as ring, necklace or watch), metal, stones and their weight, size, weight, style or period, marks such as 925, report or certificate, serial number, about it, where it came from |
 
 Each type opens in the view that suits it, such as a binder for cards. You can [choose another](collections.md#choose-how-it-opens) for each collection.
 
@@ -34,6 +36,16 @@ You fill these in yourself. Lookups never touch them.
 
 Removing a field only hides what was entered in it.
 
+## Art and jewelry
+
+No source knows the work of a local artist, or a ring that was made for someone. So you fill these in yourself, with your own photos: **Cover picture** on the form takes one, and **Add a picture** on its page more, such as the signature, the back or a hallmark.
+
+- **Subject**, **Metal** and **Stones** take several, with commas between them. Pick one above the collection to see everything with it, such as each painting with flowers or each piece with a diamond.
+- **Size** is text, so use centimetres or inches as you like.
+- **Where it came from**, and the **serial number** of a watch, only show to its owner and the collection's managers, like the price.
+- Things called **Untitled**, and pieces of jewelry with the same name, are never taken for copies of each other.
+- The [insurance report](values.md#the-insurance-report) names the metal, stones, size, marks and numbers, and what an artwork is made with. Keep an appraisal or certificate [with the thing](collections.md#keep-the-receipt-the-rules-and-other-files).
+
 ## Your own types
 
 Choose **Make a new type** for anything else: pens, mugs, records of the other kind. You decide:
@@ -43,6 +55,7 @@ Choose **Make a new type** for anything else: pens, mugs, records of the other k
 - their shape. Books, cases, records and boxes have a spine on the shelf. Cards, coins, stamps and **Any other shape** show their front, which suits pens, mugs or figures
 - how a collection of them opens: shelf, covers, album or list
 - what a collection is [divided by](collections.md#cards-of-several-games-coins-of-several-countries), such as the brand. For one of your own fields, save the type first
+- what goes with one of them, such as **Lenses** with a camera. Those then show [on its page and under it on the shelf](collections.md#expansions-and-what-else-goes-with-a-thing). Leave it empty if there is nothing like that
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 
