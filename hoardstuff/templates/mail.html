@@ -10,7 +10,7 @@
   <fieldset><legend>{% translate "How it goes out" %}</legend>
     {% for row in how %}{% include "_setting.html" %}{% endfor %}</fieldset>
   <fieldset><legend>{% translate "Google account" %}</legend>
-    <p>{% blocktranslate trimmed %}HoardStuff can then send from it, but not read its email. You make a client for it at Google once. <a href="https://raetha.github.io/hoardstuff/guide/settings.html#a-google-account" rel="noreferrer">How to set it up</a>.{% endblocktranslate %}</p>
+    <p>{% blocktranslate trimmed %}HoardStuff can then send from it, but not read its email. You make a client for it at Google once. <a target="_blank" href="https://raetha.github.io/hoardstuff/guide/settings.html#a-google-account" rel="noreferrer">How to set it up</a>.{% endblocktranslate %}</p>
     <p>{% translate "Give the client this redirect address. It has to start with https." %}</p>
     <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'mail_google_back' %}</code></li>{% endfor %}</ul>
     {% for row in google %}{% include "_setting.html" %}{% endfor %}

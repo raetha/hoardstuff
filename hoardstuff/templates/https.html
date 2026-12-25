@@ -18,7 +18,7 @@
     {% elif error and renewing %}<p class="errorlist" role="alert">{{ error }}</p><p class="soft">{% translate "HoardStuff tries again in 12 hours, or when you ask." %}</p>{% endif %}
     {% if not fixed %}
     <h3>{% translate "From Let's Encrypt" %}</h3>
-    <p>{% blocktranslate trimmed with host=host|default:_("the name above") %}Free, and renewed by itself. Let's Encrypt checks that {{ host }} leads here, so port 80 of it must reach port 8000 of the container from the internet. By asking you agree to <a href="https://letsencrypt.org/repository/" rel="noreferrer">its terms</a>.{% endblocktranslate %}</p>
+    <p>{% blocktranslate trimmed with host=host|default:_("the name above") %}Free, and renewed by itself. Let's Encrypt checks that {{ host }} leads here, so port 80 of it must reach port 8000 of the container from the internet. By asking you agree to <a target="_blank" href="https://letsencrypt.org/repository/" rel="noreferrer">its terms</a>.{% endblocktranslate %}</p>
     <form method="post">{% csrf_token %}<button class="btn" name="action" value="ask"{% if asking %} disabled{% endif %}>{% if renewing and ours %}{% translate "Get a new one now" %}{% else %}{% translate "Get a certificate" %}{% endif %}</button></form>
     <h3>{% translate "Your own" %}</h3>
     <p>{% translate "Two PEM files, from your own certificate authority or bought. Put any intermediate certificates in the first file too." %}</p>
