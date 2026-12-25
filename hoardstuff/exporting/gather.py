@@ -214,7 +214,7 @@ class Export:
             items = items.filter(Q(gone="") | private.known_to(self.user, [shelf]))
         if self.mine:
             items = items.filter(private.belonging_to(self.user))
-        items = items.select_related("owner", "added_by", "box").prefetch_related(
+        items = items.select_related("owner", "added_by", "box", "keywords").prefetch_related(
             "pictures__added_by", "changes__by", "attachments__file", "tags"
         )
         items = items.prefetch_related(
@@ -300,6 +300,8 @@ class Export:
             found["pictures"] = pictures
         if spine := self._spine(item):
             found["spine"] = spine
+        if seen := getattr(item, "keywords", None):
+            found |= _filled(keywords=_filled(seen=list(seen.listed), taken_away=seen.dropped))
         if papers := [self._paper(item, one) for one in item.attachments.all() if one.shared or not item.withheld]:
             found["files"] = papers
         if can_change:  # it can name something that only they may know of

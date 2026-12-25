@@ -37,6 +37,7 @@ LEFT_OUT = {
     kept.FILE,
     "lost+found",
     env.CHOSEN_DATABASE,
+    "models",  # downloaded again when it is needed: see seeing/fetching.py
 }
 SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop HoardStuff itself
 

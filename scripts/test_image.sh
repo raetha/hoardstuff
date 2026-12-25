@@ -86,6 +86,9 @@ for tool in sh busybox apk pip3 wget; do
     if inside "import shutil, sys; sys.exit(shutil.which('$tool') is None)"; then fail "the image has $tool"; fi
 done
 
+inside "import sys; sys.path.insert(0, '/app'); from hoardstuff.seeing import model; model.np.ones((9, 9)) @ model.np.ones((9, 9))" \
+    || fail "it can't calculate with pictures"
+
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections were gone after a restart"

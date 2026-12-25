@@ -196,6 +196,16 @@ OPTIONS = {
             group="lookup",
         ),
         Option(
+            "keywords",
+            _("Recognize what is in pictures"),
+            _(
+                "Art, jewelry, stamps and things of types that people made themselves then get keywords from their "
+                "pictures, such as flowers or earrings. This server does that itself: no picture leaves it."
+            ),
+            kind="switch",
+            group="keywords",
+        ),
+        Option(
             "refresh_days",
             _("Look for newer details every so many days"),
             _(

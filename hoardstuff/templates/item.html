@@ -67,6 +67,7 @@
     </dl>
     {% for d in facts %}{% if d.kind == "long" %}<h2>{{ d.label|said }}</h2>{% if d.key == "tracks" %}<ul class="tracks">{% for line in d.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}{{ d.value|linebreaks }}{% endif %}{% endif %}{% endfor %}
     {% endif %}
+    {% if keywords or keywords_dropped %}{% include "_keywords.html" %}{% endif %}
     {% if editions or can_add or could_be_same %}<h2>{% if editions %}{% translate "Other editions and formats" %}{% else %}{% translate "Another edition?" %}{% endif %}</h2>
     {% if editions %}<ul class="plain">{% for other in editions %}<li><a href="{{ other.href }}">{{ other.kind_value|default:other.title }}</a> <span class="soft">{% if other.which %}{{ other.which }}, {% endif %}{% if other.whose %}{{ other.whose }}, {% endif %}{% blocktranslate trimmed with collection=other.collection %}in {{ collection }}{% endblocktranslate %}{% if other.box_id %}{% blocktranslate trimmed with box=other.box %}, in the box set {{ box }}{% endblocktranslate %}{% endif %}{% if other.title != item.title %}{% blocktranslate trimmed with title=other.title %}, as {{ title }}{% endblocktranslate %}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
     {% if can_add %}<p><a class="btn" href="{% url 'item_new' shelf.pk %}?like={{ item.pk }}">{% translate "Add another edition or format" %}</a></p>{% endif %}

@@ -9,6 +9,7 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.lending import loans
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
+from hoardstuff.seeing import views as seeing
 from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
@@ -67,7 +68,7 @@ def item(request, pk):
         "contents": _contents(user, thing), "box": _box_of(thing), "tags": tagged,
         "waiting": Unfilled.objects.filter(item=thing).first() if can_edit else None,
         "several": len(thing.collection.people) > 1, "targets": targets_for(user, thing, shelves.values()),
-        **files.shown(user, thing, can_edit=can_edit),
+        **files.shown(user, thing, can_edit=can_edit), **seeing.of_item(thing, can_edit=can_edit),
     }  # fmt: skip
     kind = thing.collection.type.lookup
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
