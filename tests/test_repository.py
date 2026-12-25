@@ -165,7 +165,7 @@ def test_sources_are_asked_with_keys_that_nobody_gets_to_see():
     assert "pull_request_target" not in workflow[True]  # it would give a stranger's code the keys. True is "on"
     asked = next(step for _name, _job, step in _steps(workflow) if "check_sources" in step.get("run", ""))
     assert asked["env"] == {name: f"${{{{ secrets.{name} }}}}" for name in asked["env"]}
-    script = (ROOT / "scripts/check_sources.py").read_text().split("WITH_KEYS = {", 1)[1].split("\n}", 1)[0]
+    script = (ROOT / "scripts/check_sources.py").read_text()
     wanted = re.findall(r'"([A-Z_]+_(?:KEY|TOKEN|ID|SECRET))"', script)
     assert {f"HOARDSTUFF_{name}" for name in wanted} == set(asked["env"])
     assert all(name.endswith(hiding.SECRET) for name in asked["env"])
