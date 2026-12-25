@@ -81,6 +81,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - A service gets someone's password only in a plugin's `log_in`, once, in the body of a request. Never keep or log it. A token that a service wants in its address goes in `ask(hide=…)`.
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
+- What a sync or import plugin reads, sends or can't do is also in `docs/guide/comparing.md`, beside the others for that type: a change to one, or a new one, updates its column there.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
 - Discogs' pictures, prices and collection data may not be used commercially, so never keep its pictures (`docs/integrations.md`, "Discogs").
 - A card's fingerprint is made in `static/cards.js` and in `lookup/pictures.py`, bit for bit the same (`docs/architecture.md`, "Cards by their picture"). Never send the camera's picture to the server.

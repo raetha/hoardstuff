@@ -40,6 +40,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Link your Metron account** to a collection of comics: what you have, the days you read it and your ratings stay the same here and there.
 - **Link your Discogs account** to your music: the records you have and your ratings stay the same here and there. Give each folder there a collection of its own, or keep everything in one.
 - **Link your Rebrickable or Brickset account** to your LEGO sets: what you have is the same here and there. Give each set list at Rebrickable a collection of its own, or keep everything in one. Brickset gets your ratings too. LEGO itself lets no other program see the sets in your account.
+- **Pick a service quickly:** a page in the guide sets Trakt beside Simkl, Rebrickable beside Brickset, and the services for books, comics and music beside each other: what each does with HoardStuff, and where one can do less. The Sync page links to it when there is a choice.
 - **See what syncs:** a collection that you sync shows the service's icon, with a mark when the service wants you to sign in again. One collection can sync with several services, and your other collections are left alone.
 - **Privacy:** no trackers, and nothing is sent to HoardStuff's makers. A page in the guide lists what is kept and what goes to which service, and the footer links to it.
 - **Plugins:** whoever runs the server can add services that HoardStuff doesn't have, by putting a file in a folder: to look things up, to read a list or to link an account.
