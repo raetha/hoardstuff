@@ -1,6 +1,7 @@
 """Putting a backup back.
 
-First everything is made ready beside the data: unpacked, checked and brought up to date (prepare). That can be
+First everything is made ready beside the data: unpacked, checked, brought up to date and its database written anew
+(prepare). That can be
 done while HoardStuff serves pages. Then it trades places with what is here (put_in), which can't.
 
 How far it is, is noted in a file in the data folder: a power cut can come at any moment, and the database is one
@@ -28,14 +29,29 @@ from hoardstuff import env, kept
 from hoardstuff.accounts.models import Device, User
 from hoardstuff.siteconfig import copying, structure
 
-from . import ABOUT, BEFORE_ANOTHER, DATABASE, RESTORE_STATE, Failed, folder, locking, making, note, read, state
-from .unpacking import save, unpack
+from . import (
+    ABOUT,
+    BEFORE_ANOTHER,
+    DATABASE,
+    RESTORE_STATE,
+    Failed,
+    doubting,
+    folder,
+    locking,
+    making,
+    note,
+    read,
+    sealing,
+    state,
+)
+from .unpacking import save, unpack, wanted
 
 WORK = making.RESTORING
 SENT = f"{making.RESTORING}-sent"  # a file from someone's computer
 UNLOCKED = f"{making.RESTORING}-unlocked"
 ASIDE = f"{making.RESTORING}-aside"
-ALIAS = "backup"
+FRESH = f"{making.RESTORING}-fresh"
+ALIAS, ANEW = "backup", "anew"
 MOST_TRIES = 3
 PATIENCE = 10 * 60  # seconds to wait for a backup that is being made
 
@@ -73,24 +89,12 @@ def _refuse_newer(database: Path) -> None:
         raise Failed(_("This backup is from a newer version of HoardStuff. Update first."))
 
 
-def _refuse_strange(database: Path) -> None:
-    """HoardStuff has no triggers, views or virtual tables. They would do things that nobody asked for."""
-    with closing(sqlite3.connect(database)) as copy:
-        copy.execute("PRAGMA trusted_schema=OFF")
-        strange = copy.execute(
-            "SELECT count(*) FROM sqlite_master WHERE type NOT IN ('table', 'index') OR sql LIKE 'CREATE VIRTUAL%'"
-        )
-        if strange.fetchone()[0]:
-            raise Failed(_("This isn't a whole HoardStuff backup."))
-
-
 def _fetch(source: Path, work: Path, password: str) -> None:
     """Everything in the backup, in the folder where it is made ready."""
     if source.is_dir():
         for path in source.rglob("*"):
             name = path.relative_to(source)
-            wanted = name.parts[0] in (DATABASE, ABOUT) or making.in_the_backup(name.parts[0])
-            if wanted and path.is_file() and not path.is_symlink():
+            if wanted(name.as_posix()) and path.is_file() and not path.is_symlink():
                 making.put(path, work / name, *([path] if name.parts[0] == "media" else []))
         return
     with source.open("rb") as file:
@@ -107,50 +111,99 @@ def _fetch(source: Path, work: Path, password: str) -> None:
     unlocked.unlink()
 
 
-def _bring_up_to_date(database: Path) -> dict:
-    """Updates the backup's own database, and tries what HoardStuff needs of it to start. Gives what is in it."""
-    making.check(database)
-    _refuse_strange(database)
-    _refuse_newer(database)
-    with copying.known_as(ALIAS, env.database("", database.parent)) as there:
-        call_command("migrate", database=ALIAS, interactive=False, verbosity=0)
-        structure.repair(there)
-        for model in copying.all_models():
-            model._base_manager.using(ALIAS).first()
-        if connection.vendor != "sqlite":
-            there.check_constraints()  # the other database would refuse it later
-        # A browser that was signed out since would be let in again.
-        Session.objects.using(ALIAS).all().delete()
-        Device.objects.using(ALIAS).all().delete()
-        people = User.objects.using(ALIAS).filter(is_active=True)
-        admins = [str(person) for person in people.filter(is_staff=True).order_by("pk")[:10]]
-        if not admins:
-            raise Failed(_("Nobody in this backup can run the server."))
-        with there.cursor() as cursor:
+def _bring_up_to_date(there) -> None:
+    """Updates the backup's own database, as far as copying its rows needs it."""
+    call_command("migrate", database=ALIAS, interactive=False, verbosity=0)
+    structure.repair(there)
+    # A browser that was signed out since would be let in again.
+    Session.objects.using(ALIAS).all().delete()
+    Device.objects.using(ALIAS).all().delete()
+
+
+def _write_anew(database: Path) -> None:
+    """Replaces the database with a new one that has the same rows. So HoardStuff never goes on with a file that
+    somebody else may have made, and all that it doesn't know stays behind. Refuses rows that contradict each other."""
+    fresh = here(FRESH)
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir(mode=0o700)
+    making.need(database.stat().st_size, fresh)
+    with (
+        copying.known_as(ALIAS, env.database("", database.parent)) as there,
+        copying.known_as(ANEW, env.database("", fresh)) as anew,
+    ):
+        there.ensure_connection()
+        doubting.guard(there.connection)
+        _bring_up_to_date(there)
+        call_command("migrate", database=ANEW, interactive=False, verbosity=0)
+        copying.everything(ALIAS, ANEW)
+        with anew.cursor() as cursor:
             cursor.execute("PRAGMA journal_mode=DELETE")  # one file again
+    for name in _database_files():
+        (database.parent / name).unlink(missing_ok=True)
+    os.rename(fresh / DATABASE, database)
+    shutil.rmtree(fresh)
+
+
+def _who_runs_this() -> set[str]:
+    try:
+        return set(User.objects.filter(is_active=True, is_staff=True).values_list("username", flat=True))
+    except DatabaseError:  # it may be why a backup is put back
+        return set()
+
+
+def _what_is_in(database: Path) -> dict:
+    with copying.known_as(ALIAS, env.database("", database.parent)) as there:
+        found = User.objects.using(ALIAS).filter(is_active=True, is_staff=True).order_by("pk")
+        admins = {person.username: str(person) for person in found}
+        with there.cursor() as cursor:
+            cursor.execute("PRAGMA journal_mode=DELETE")
+    if not admins:
+        raise Failed(_("Nobody in this backup can run the server."))
+    # A name can be anyone's, and is what someone who added an account would choose well.
+    shown = {username: f"{name} ({username})" if name != username else name for username, name in admins.items()}
+    now = _who_runs_this()
     return {
-        "admins": admins,
+        "admins": list(shown.values()),
+        "new_admins": [shown[username] for username in shown if now and username not in now],
         "things": making.count(database, "inventory_item"),
         "people": making.count(database, "accounts_user"),
     }
 
 
-def prepare(source: Path, password: str = "") -> dict:
-    """Makes a backup ready beside the data: a folder, or a zip file that may be locked. Gives what is in it."""
+def _database(database: Path) -> dict:
+    """Gets the backup's database ready, and says what is in it."""
+    try:
+        doubting.look(database)
+        _refuse_newer(database)
+        _write_anew(database)
+        return _what_is_in(database)
+    except (
+        copying.Failed, DatabaseError, sqlite3.Error, ValueError, LookupError, TypeError, ArithmeticError,
+        RecursionError,
+    ) as error:  # it can hold anything  # fmt: skip
+        raise Failed(_("The database in this backup can't be used: %(error)s") % {"error": error}) from error
+
+
+def prepare(source: Path, password: str = "", *, changed_too: bool = False) -> dict:
+    """Makes a backup ready beside the data: a folder, or a zip file that may be locked. Gives what is in it.
+
+    One that was changed since it was made is refused, as far as that can be told, unless *changed_too*."""
     work = here(WORK)
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(mode=0o700)
     try:
+        locked = is_locked(source)
         _fetch(source, work, password)
         backup = read(work)
         if backup is None or not (work / DATABASE).is_file():
             raise Failed(_("This isn't a whole HoardStuff backup."))
+        seal = sealing.check(work, wanted, changed_too=changed_too)
         (work / ABOUT).unlink()
-        try:
-            found = _bring_up_to_date(work / DATABASE)
-        except (DatabaseError, sqlite3.Error, ValueError, LookupError) as error:  # it can hold anything
-            raise Failed(_("The database in this backup can't be used: %(error)s") % {"error": error}) from error
-        return {"made": backup.made.isoformat(), "version": backup.version, **found}
+        if not (work / DATABASE).is_file():
+            raise Failed(_("This isn't a whole HoardStuff backup."))
+        found = _database(work / DATABASE)
+        about = {"made": backup.made.isoformat(), "version": backup.version, "seal": seal, "locked": locked}
+        return {**about, **found}
     except OSError as error:
         clear()
         raise Failed(f"{error.strerror or error}: {error.filename}") from error
@@ -161,7 +214,8 @@ def prepare(source: Path, password: str = "") -> dict:
 
 def clear() -> None:
     """Takes away everything that was made ready. Not what is set aside, which may be all there is of it."""
-    shutil.rmtree(here(WORK), ignore_errors=True)
+    for name in (WORK, FRESH):
+        shutil.rmtree(here(name), ignore_errors=True)
     for name in (SENT, UNLOCKED):
         here(name).unlink(missing_ok=True)
 
@@ -178,7 +232,7 @@ def _plan(aside: str) -> dict:
     lite = connection.vendor == "sqlite"
     if not (here(WORK) / DATABASE).is_file():
         raise Failed(_("The backup that was made ready is gone."))
-    goes = [path.name for path in settings.DATA_DIR.iterdir() if making.in_the_backup(path.name)]
+    goes = [path.name for path in settings.DATA_DIR.iterdir() if making.comes_back(path.name)]
     goes += [name for name in _database_files() if lite and here(name).exists()]
     comes = [path.name for path in here(WORK).iterdir() if lite or path.name not in _database_files()]
     return {"aside": aside, "goes": goes, "comes": comes}
@@ -291,6 +345,13 @@ def leave() -> None:
 # ---- the command
 
 
+SEALS = {
+    sealing.AS_MADE: "The backup is exactly as this server made it.",
+    sealing.UNKNOWN: "This server can't tell whether the backup was changed since it was made.",
+    sealing.CHANGED: "The backup was changed since it was made, or is damaged. You asked to use it all the same.",
+}
+
+
 def _find(name: str) -> Path:
     path = folder() / name  # a whole path stays what it is
     for one in (path, path.with_name(f"{path.name}.zip"), path.with_name(f"{path.name}.zip{locking.ENDING}")):
@@ -308,7 +369,7 @@ def is_locked(source: Path) -> bool:
 
 def restore(
     name: str, tell: Callable[[str], None] = lambda line: None, *,
-    keep_present: bool = True, ask: Callable[[], str] = str,
+    keep_present: bool = True, changed_too: bool = False, ask: Callable[[], str] = str,
 ) -> Path:  # fmt: skip
     """Puts a backup in the place of everything here. Gives the folder where the old files are."""
     folder().mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -317,7 +378,8 @@ def restore(
             if state(RESTORE_STATE).get("step") == "go":
                 raise Failed("Another one is halfway. Start HoardStuff, which finishes it, and then stop it again.")
             source = _find(name)
-            prepare(source, ask() if is_locked(source) else "")
+            found = prepare(source, ask() if is_locked(source) else "", changed_too=changed_too)
+            tell(SEALS[found["seal"]])
             aside = f"{making.SET_ASIDE}{datetime.now():%Y-%m-%d-%H%M%S}"
             begin(aside=aside, back_up=keep_present and connection.vendor != "sqlite")
             put_in(tell)
