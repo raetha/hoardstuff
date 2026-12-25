@@ -30,8 +30,7 @@ Everything else works [without a key](lookups.md). Sending email through a Googl
 Open **Your account → Data sources**, find the service, paste the key and choose **Save** at the bottom.
 
 - **Most keys work for everyone on the server,** so only one person has to get them: whoever runs it. The others see there which sources are on, and have nothing to enter.
-- **Three keys are yours alone:** PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
-- **Metron can be either.** It asks that everyone has their own account, so enter your own. There is also a box for one that the server uses for whoever has none.
+- **Four keys are yours alone:** Metron, PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
 
 A key is a kind of password. Don't put it in an email or a screenshot. HoardStuff shows only its last four characters once it is saved.
 

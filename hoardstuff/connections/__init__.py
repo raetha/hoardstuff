@@ -1,8 +1,7 @@
 """Keys for looking things up at outside services, and the accounts people linked there.
 
 A lookup key is the server's and works for everyone. Some services only let people use one for themselves: then
-everyone enters their own. So there is one place for each key. Metron alone has both: a household can share
-one, but anyone may use their own instead.
+everyone enters their own. So there is one place for each key.
 
 People and families could once hold any key. Those from that time still work for them while the server has none
 (`earlier`), but no new ones are taken."""
@@ -20,7 +19,6 @@ class Service:
     name: str
     has_id: bool = False  # it wants a client id beside the key
     personal: bool = False  # everyone needs their own, and the server can have none
-    own_first: bool = False  # someone's own goes before the server's
 
 
 # The server's own id and key for the services HoardStuff comes with, among siteconfig's options.
@@ -28,7 +26,6 @@ SETTINGS = {
     "tmdb": ("", "tmdb_key"),
     "bgg": ("", "bgg_token"),
     "googlebooks": ("", "google_books_key"),
-    "metron": ("", "metron_token"),
     "brickset": ("", "brickset_key"),
     "discogs": ("discogs_client_id", "discogs_client_secret"),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
@@ -40,7 +37,7 @@ def services() -> dict[str, Service]:
     from hoardstuff.plugins.loading import loaded
 
     return {
-        plugin.key: Service(plugin.key, plugin.name, wants.has_id, wants.personal, wants.own_first)
+        plugin.key: Service(plugin.key, plugin.name, wants.has_id, wants.personal)
         for plugin in loaded().plugins.values()
         if (wants := plugin.lookup_key)
     }
@@ -101,7 +98,7 @@ def server_has(service: str) -> bool:
 def login(service: str) -> tuple[str, str]:
     """The id and key to use for whoever is asking, always from the same holder. Either can be empty."""
     known, user = services()[service], _signed_in()
-    found = own(service, user) if user and (known.personal or known.own_first) else None
+    found = own(service, user) if user and known.personal else None
     if not found and not known.personal:
         if server_has(service) or not (found := user and earlier(service, user)):
             return of_server(service)

@@ -175,17 +175,6 @@ OPTIONS = {
             group="lookup",
         ),
         Option(
-            "metron_token",
-            _("Metron token"),
-            _(
-                "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
-                "Without it, comics come from the Grand Comics Database, without covers and only a few an hour. "
-                "Metron asks that each person on a server uses their own. This one is for whoever hasn't entered any."
-            ),
-            kind="secret",
-            group="lookup",
-        ),
-        Option(
             "brickset_key",
             _("Brickset key"),
             _(

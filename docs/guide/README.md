@@ -16,7 +16,7 @@ If you run a server, you are responsible for using each service's [key](keys.md)
 | Google Books | Don't ask people money for using it | [Terms](https://developers.google.com/books/terms.html) |
 | Discogs | Its pictures, prices and people's collections aren't for commercial use or for passing on | [Terms](https://support.discogs.com/hc/en-us/articles/360009334593) |
 | Brickset | 100 searches a day for everyone together. It wants to hear from you if you need more | [Web services](https://www.brickset.com/article/52666/brickset-web-services) |
-| Metron | It asks that everyone has an account of their own, also on a self-hosted server | [How many accounts](https://metron-project.github.io/blog/commercial-api-use) |
+| Metron | It asks that everyone has an account of their own, also on a self-hosted server, so the server can't have a token for everyone | [How many accounts](https://metron-project.github.io/blog/commercial-api-use) |
 | PriceCharting, BrickEconomy, Numista | Each key is for one person, so the server can't have one | [PriceCharting](https://www.pricecharting.com/api-documentation), [BrickEconomy](https://brickeconomy.com/legal-terms-of-service), [Numista](https://en.numista.com/api/license.php) |
 
 This describes what HoardStuff is made for. What you may do with it is in its [license](../../LICENSE.md), which this doesn't change.

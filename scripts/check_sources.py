@@ -230,7 +230,9 @@ MADE_BY = [
     ("Björk", Candidate("Homogenic", "", maker="Björk", year=1997), "music", 8, "vespertine"),
     ("Icons", Candidate("Titanic", "", maker="Icons", data={"set_number": "10294"}), "lego", 40, "titanic"),
 ]
-if env.get("METRON_TOKEN"):
+if METRON := env.get("METRON_TOKEN"):
+    # The server has none for everyone, so this is as if whoever runs the check had entered theirs.
+    Metron.lookup_login = classmethod(lambda cls: ("", METRON))
     SERIES.append(
         (
             "Saga (2012)",

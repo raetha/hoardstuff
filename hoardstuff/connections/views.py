@@ -18,10 +18,9 @@ def _is_on(plugin, has_key: bool, user) -> tuple[bool, str]:
     wants = plugin.lookup_key
     if not wants:
         return True, _("No key needed")
-    if (wants.personal or wants.own_first) and own(plugin.key, user):
-        return True, _("With your own key")
     if wants.personal:
-        pass
+        if own(plugin.key, user):
+            return True, _("With your own key")
     elif has_key:
         return True, _("This server has a key")
     elif found := earlier(plugin.key, user):
@@ -42,9 +41,9 @@ def _shareable(service: str, user) -> bool:
     return bool(user.is_staff and names and not pinned and not server_has(service))
 
 
-def _older(service: str, user, own_too: bool) -> list[dict]:
+def _older(service: str, user) -> list[dict]:
     """The keys this person can still do something about, from when people and families had their own."""
-    found = [(held, True) for held in Connection.objects.filter(service=service, user=user) if own_too]
+    found = [(held, True) for held in Connection.objects.filter(service=service, user=user)]
     for held in Connection.objects.filter(
         service=service, family__kind="family", family__people__user=user, family__people__manager=True
     ).select_related("family"):
@@ -60,16 +59,12 @@ def _row(source, user) -> dict:
     names = [name for name in SETTINGS.get(plugin.key, ()) if name]
     row = {"source": source, "names": names}
     has_key = False
-    kept = own(plugin.key, user) if wants and (wants.personal or wants.own_first) else None
-    # An administrator enters a key for everyone, and only sees their own box if they filled it in before.
-    if wants and (wants.personal or (wants.own_first and (kept or not user.is_staff))):
-        row["own"] = kept
+    if wants and wants.personal:
+        row["own"] = kept = own(plugin.key, user)
         row["tail"] = kept.secret[-4:] if kept and len(kept.secret) > 12 else ""
-        row["share"] = bool(kept) and _shareable(plugin.key, user)
-    if wants and not wants.personal:
+    elif wants:
         has_key = server_has(plugin.key)
-        row["server_has"] = has_key
-        row["older"] = _older(plugin.key, user, own_too=not wants.own_first)
+        row["older"] = _older(plugin.key, user)
         row["used"] = not has_key
         if user.is_staff:
             row["rows"] = option_rows({name: siteconfig.OPTIONS[name] for name in names})
@@ -125,9 +120,7 @@ def _save(request, rows: list[dict]) -> bool:
     fine = True
     for row in rows:
         plugin = row["source"].plugin
-        if row.get("share") and f"share-{row['own'].pk}" in request.POST and not server_has(plugin.key):
-            _share(plugin.key, row["own"])
-        elif "own" in row:
+        if "own" in row:
             fine = _save_own(request, plugin) and fine
         _settle_older(request, plugin.key, row.get("older", []))
     return fine

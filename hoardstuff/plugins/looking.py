@@ -22,7 +22,6 @@ class LookupKey:
     has_id: bool = False  # it comes in two parts: a client id and a secret
     needed: bool = True  # without it, the service isn't asked
     personal: bool = False  # it wants everyone to use their own, so the server can't have one
-    own_first: bool = False  # the server can have one, and whoever has their own uses that instead
 
 
 @dataclass(frozen=True)

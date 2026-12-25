@@ -2,7 +2,7 @@
 Metron is credited. Its covers belong to their publishers.
 
 https://metron-project.github.io/blog/commercial-api-use says that everyone needs an account of their own there, so
-HoardStuff comes without a key."""
+the server can't have a key for everyone."""
 
 from urllib.parse import quote
 
@@ -58,7 +58,7 @@ class Metron(Plugin):
             "Covers, writers, artists and variants for comics. Free: make an account, then an API token on its page."
         ),
         TOKENS,
-        own_first=True,
+        personal=True,
     )
 
     @classmethod
