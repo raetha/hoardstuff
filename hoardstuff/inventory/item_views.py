@@ -3,6 +3,7 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
+from django.db import transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
@@ -14,7 +15,7 @@ from hoardstuff.asked import number
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
-from . import boxes, copies, covers, details, looks, spines, values
+from . import additions, boxes, copies, covers, details, looks, spines, values
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
 from .places import Places
@@ -366,7 +367,10 @@ def item_move(request, pk):
     if target is None:
         messages.error(request, _("Choose where to move it."))
         return redirect("item", pk)
-    move_to(thing, target, by=request.user)
+    along = additions.that_go_along(thing, request.user) if "along" in request.POST else []
+    with transaction.atomic():
+        for one in [thing, *(one for one in along if one.can_move(request.user))]:
+            move_to(one, target, by=request.user)
     messages.success(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name})
     return redirect("item", pk)
 

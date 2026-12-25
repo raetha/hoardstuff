@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import jobs
 
-from . import boxes, copies, private
+from . import additions, boxes, copies, private
 from .access import open_collection, shelve, shelves_of
 from .models import Collection, Item
 
@@ -178,10 +178,11 @@ class RemoveForm(forms.Form):
     )  # fmt: skip
 
     keep = forms.BooleanField(required=False, label=gettext_lazy("Keep what is in it, each on its own"))
+    along = forms.BooleanField(required=False, label=gettext_lazy("What goes with it goes too"))
 
-    def __init__(self, *args, item: Item, **kwargs):
+    def __init__(self, *args, item: Item, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.item = item
+        self.item, self.with_it = item, [] if item.gone else additions.that_go_along(item, user)
         self.initial = {
             "why": item.gone or BIN, "on": item.gone_on if item.gone else timezone.localdate(),
             "to": item.gone_to, "got": item.gone_for, "count": 1,
@@ -194,6 +195,10 @@ class RemoveForm(forms.Form):
                 "%(inside)s things in this box. Without this, they go too.",
                 inside,
             ) % {"inside": inside}
+        if self.with_it:
+            self.fields["along"].help_text = ", ".join(one.called for one in self.with_it)
+        else:
+            del self.fields["along"]
         if item.gone or item.copies < 2 or item.box_id:
             del self.fields["count"]
         else:
@@ -238,6 +243,11 @@ class RemoveForm(forms.Form):
             boxes.empty(item)
         if said.get("count", item.copies) < item.copies:
             item = copies.set_apart(item, by=by, count=said["count"]) or item
+        for one in self.with_it if said.get("along") and item.pk == self.item.pk else []:
+            if said["why"] == BIN:
+                put_in_bin(one, by=by)
+            else:
+                let_go(one, said["why"], on=said["on"], to=said["to"])
         if said["why"] == BIN:
             put_in_bin(item, by=by)
         else:

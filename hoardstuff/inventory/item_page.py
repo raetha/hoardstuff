@@ -13,12 +13,12 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import boxes, columns, copies, looks, private, seasons, values
+from . import additions, boxes, columns, copies, looks, missing, private, seasons, values
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
 from .item_views import own_values
-from .models import ADDS, Item
+from .models import ADDS, CollectionType, Item
 from .places import Places
 
 IN_A_BAY = 40  # of the thing's series
@@ -65,8 +65,10 @@ def item(request, pk):
         "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
         "contents": _contents(user, thing), "box": _box_of(thing), "tags": tagged,
+        **_goes_with(user, thing, shelves, can_edit=can_edit),
         "waiting": Unfilled.objects.filter(item=thing).first() if can_edit else None,
         "several": len(thing.collection.people) > 1, "targets": targets_for(user, thing, shelves.values()),
+        "along": [one for one in additions.that_go_along(thing, user) if one.can_move(user)],
         **files.shown(user, thing, can_edit=can_edit),
     }  # fmt: skip
     kind = thing.collection.type.lookup
@@ -86,6 +88,10 @@ def public_item(request, token, pk):
     }  # fmt: skip
     boxes.tell(thing)
     context["contents"] = _contents(None, thing)
+    here = {thing.collection_id: thing.collection}
+    context["goes_with"] = additions.bases_of(thing, here, all_names=False)
+    if thing.collection.type.additions:
+        context["additions"] = {"had": shelve(additions.with_it(thing, here), here)}
     return public_links.unlisted(render(request, "item.html", context))
 
 
@@ -103,6 +109,24 @@ def _series_of(user, thing, items: list[Item], shelves: dict) -> dict:
     layout = whole_series.lay_out(user, thing.collection, [thing.series_key], shelves)[thing.series_key]
     row = layout.on_shelf(thing.collection) if len(items) < IN_A_BAY else items
     return {"series": row if len(row) > 1 else [], "layout": layout}
+
+
+def _goes_with(user, thing, shelves: dict, *, can_edit: bool) -> dict:
+    """What this thing goes with, and what goes with it: what is here, and what a source lists beside that."""
+    if not thing.collection.type.additions:
+        return {}
+    shown, bases = additions.lay_out(user, thing, shelves), additions.bases_of(thing, shelves, all_names=can_edit)
+    copies.tell_whose(user, *shown.had)
+    adds = thing.collection.role in ADDS
+    for spot in shown.spots:
+        spot.add = missing.to_add(thing.collection, spot.member) if adds else ""
+        spot.wish = missing.to_wish(thing.collection, spot.member)
+    return {
+        "goes_with": bases, "additions": shown, "can_ask_additions": can_edit and additions.can_ask(thing),
+        "additions_source": lookup.source_name(shown.row.source) if shown.row and shown.row.source else "",
+        # A board game's expansions are few, and why someone looks. Add-ons can be dozens of costumes.
+        "open_missing": thing.collection.type.lookup == CollectionType.Lookup.BOARDGAMES,
+    }  # fmt: skip
 
 
 def _contents(user, thing) -> list[Item]:

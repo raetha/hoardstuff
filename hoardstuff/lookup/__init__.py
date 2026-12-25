@@ -23,8 +23,9 @@ from .spine import Spine
 from .words import Words
 
 __all__ = [
-    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "Spine", "WholeSeries", "Words", "again",
-    "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_series",
+    "ASKS", "BadCandidate", "Candidate", "Member", "Result", "SourceError", "Spine", "WholeSeries", "Words",
+    "additions", "again", "asked_again", "credit", "details_from", "editions", "enrich", "find", "kinds_with_additions",
+    "kinds_with_series",
     "numbers_between", "ready", "source_name", "spine", "whole_series", "with_spines",
 ]  # fmt: skip
 
@@ -415,6 +416,31 @@ def whole_series(name: str, things: list[Candidate], kind: str) -> WholeSeries |
             whole.source = plugin.key
             if whole.tidy().matches(things):
                 return whole
+    if trouble:
+        raise trouble
+    return None
+
+
+def kinds_with_additions() -> set[str]:
+    """The kinds of collection for which a source can say what was made to go with a thing."""
+    return {kind for plugin in _sources("additions") for kind in plugin.kinds}
+
+
+def additions(thing: Candidate, kind: str) -> WholeSeries | None:
+    """The expansions and add-ons of a game, by the first source that knows any. None when no source does.
+
+    Raises SourceError when one that may know couldn't answer."""
+    trouble = None
+    for plugin in _sources("additions", kind):
+        try:
+            with _answering(plugin):
+                whole = plugin.additions(thing, kind)
+        except SourceError as exc:
+            trouble = trouble or exc
+            continue
+        if whole and whole.members:
+            whole.source = plugin.key
+            return whole.tidy()
     if trouble:
         raise trouble
     return None

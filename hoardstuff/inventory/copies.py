@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
-from . import covers, details, identifiers, seasons
+from . import additions, covers, details, identifiers, seasons
 from .access import shelve
 from .models import Item, Place, _plain
 from .wording import said
@@ -254,6 +254,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     apart.save()
     copy_cover(apart, item)
     files.copy_all(apart, item)  # the receipt was for all of them
+    additions.copy(apart, item)
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
@@ -338,6 +339,7 @@ def join(item, other, *, by) -> list[str]:
         if once:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
         theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
+    additions.take_over(item, other)
     Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
     return []
 

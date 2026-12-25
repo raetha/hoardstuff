@@ -16,7 +16,7 @@
     <div class="stay row"><button class="btn go" name="do" value="change">{% blocktranslate trimmed count total=total %}Change {{ total }} thing{% plural %}Change {{ total }} things{% endblocktranslate %}</button><a class="btn" href="{{ again }}">{% translate "Cancel" %}</a></div>
   </form>
   {% if targets %}<section class="spaced"><h2>{% translate "Move them to another collection" %}</h2>
-  <p>{% translate "Each person can only move what is theirs, or everyone's." %}</p>
+  <p>{% translate "Each person can only move what is theirs, or everyone's." %}{% if takes_along %} {% translate "What goes with them goes along." %}{% endif %}</p>
   <form class="row" method="post" action="{% url 'several_change' %}" data-once>{% csrf_token %}<input type="hidden" name="asked" value="{{ asked }}"><input type="hidden" name="items" value="{{ items }}"><input type="hidden" name="do" value="move">
     <label class="hide" for="several-to">{% translate "Move to" %}</label><select id="several-to" name="to" class="short"><option value="">{% translate "Choose a collection" %}</option>{% for shelf in targets %}<option value="{{ shelf.pk }}">{{ shelf }}</option>{% endfor %}</select><button class="btn">{% translate "Move them" %}</button></form></section>{% endif %}
   {% if can %}<section class="spaced"><h2>{% translate "Print labels for them" %}</h2>

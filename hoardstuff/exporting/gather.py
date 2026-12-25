@@ -20,6 +20,7 @@ from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.accounts.models import PREFERENCES, User
 from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, values
+from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import Collection
 from hoardstuff.lending.models import Loan
@@ -75,6 +76,7 @@ class Export:
         """*whole* also takes what isn't in any of these collections: all their lists, places and wish lists."""
         self.user, self.shelves, self.pictures, self.papers = user, shelves, pictures, papers
         self.mine, self.let_go = mine, let_go
+        self.seen = set(shelves_of(user))
         self.places, self.lists = places.Places(user), by_item(user)
         self.files: dict[str, str] = {}
         self.told: set[int] = set()  # the things that are in it
@@ -184,7 +186,7 @@ class Export:
         """Enough to make it again, together with the collection's fields. A wish names one without its fields."""
         return _filled(
             key=kind.slug, name=kind.name, noun=kind.noun, maker=kind.maker_label, lookup=kind.lookup,
-            shape=kind.shape, view=kind.view, sections=kind.sections,
+            shape=kind.shape, view=kind.view, sections=kind.sections, additions=kind.additions,
         ) | {"built_in": kind.builtin, "signable": kind.signable}  # fmt: skip
 
     def _series(self, shelf, items) -> list[dict]:
@@ -217,6 +219,8 @@ class Export:
         items = items.select_related("owner", "added_by", "box").prefetch_related(
             "pictures__added_by", "changes__by", "attachments__file", "tags"
         )
+        if shelf.type.additions:
+            items = items.select_related("addition_list").prefetch_related("belongs_with__base")
         items = items.prefetch_related(
             Prefetch("personal", Personal.objects.filter(user=self.user), to_attr="yours")  # never someone else's
         ).prefetch_related(Prefetch("loans", Loan.objects.select_related("borrower")))
@@ -268,6 +272,8 @@ class Export:
             found["details"] = own
         if item.box:
             found["box"] = {"id": item.box_id, "title": item.box.title}
+        if item.collection.type.additions:
+            found |= self._goes_with(item)
         if item.gone:
             found["gone"] = _filled(how=item.gone, on=item.gone_on, to=item.gone_to, got=item.gone_for)
         if item.where:
@@ -307,6 +313,21 @@ class Export:
         if can_change and (history := self._history(item)):
             found["history"] = history
         return found
+
+    def _goes_with(self, item) -> dict:
+        """What it is an expansion of, and what someone said about what goes with it. What a source lists, it can say
+        again."""
+        can_change, rows = item.can_change(self.user), []
+        for row in item.belongs_with.all():
+            seen = row.base is not None and row.base.collection_id in self.seen
+            # Anyone else isn't told of something that they can't see here either.
+            if not (seen and not row.apart or can_change and (seen or row.base is None)):
+                continue
+            told = _filled(title=row.title, id=row.base_id, source=row.source, source_id=row.source_id)
+            rows.append(told | ({"apart": True} if row.apart else {}))
+        said = getattr(item, "addition_list", None) if can_change else None
+        told = _filled(left_out=said.left_out) | ({"off": True} if said.off else {}) if said else {}
+        return _filled(goes_with=rows, additions=told)
 
     @staticmethod
     def _tag(tag) -> dict:

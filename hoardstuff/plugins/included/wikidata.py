@@ -36,6 +36,7 @@ class Wikidata(Plugin):
     rank = 90  # last, since it has no covers
     icon = ICON
     ADDRESS = "https://www.wikidata.org/w/api.php"
+    EXTENDS = "P8646"  # expansion of
     GAME_MAKERS = ("P287", "P50", "P170", "P178")  # designed by, author, creator, developer
     KINDS = {
         "screen": ["Q11424", "Q5398426", "Q24869", "Q202866", "Q29168811", "Q1259759"],
@@ -118,6 +119,7 @@ class Wikidata(Plugin):
                 "P404",
                 "P852",
                 "P908",
+                cls.EXTENDS,
             )
             for q in cls._ids(entity, prop)[: 20 if prop == "P400" else 6]
         }
@@ -178,6 +180,7 @@ class Wikidata(Plugin):
             source=cls.key,
             source_id=entity["id"],
             source_url=f"https://www.wikidata.org/wiki/{entity['id']}",
+            extends=[{"title": names[q], "source_id": q} for q in cls._ids(entity, cls.EXTENDS)[:6] if names.get(q)],
         )
 
     @classmethod
@@ -232,6 +235,32 @@ class Wikidata(Plugin):
                 if when and ours in years:
                     years[ours] = min(when, years[ours] or when)
         return on_platforms(found, years)
+
+    # ---- what was made for a game
+
+    @classmethod
+    def additions(cls, thing: Candidate, kind: str) -> WholeSeries | None:
+        if kind not in ("boardgames", "videogames"):
+            return None
+        game = thing.source_id.partition("@")[0] if thing.source == cls.key else cls._number_of(thing, kind)
+        ids = cls._find("", f"{cls.EXTENDS}={game}", limit=50) if game else []
+        if not ids:
+            return None
+        found = [entity for entity in cls._entities(ids, "labels|claims").values() if cls._label(entity)]
+        names = cls._names({q for entity in found for q in cls._made_by(entity, kind)})
+        members = [cls._member(entity, "", kind, names) for entity in found]
+        return WholeSeries(thing.title, members, source_id=game, source_url=f"https://www.wikidata.org/wiki/{game}")
+
+    @classmethod
+    def _number_of(cls, thing: Candidate, kind: str) -> str:
+        """The game of this name and year there, for one that came from another source."""
+        ids = cls._find(thing.title, "|".join(f"P31={q}" for q in cls.KINDS[kind]), limit=5)
+        for number, entity in (cls._entities(ids, "labels|claims") if ids else {}).items():
+            came_out = cls._first_year(entity)
+            near = thing.year and came_out and abs(came_out - thing.year) <= 1
+            if near and plain_name(cls._label(entity)) == plain_name(thing.title):
+                return number
+        return ""
 
     # ---- what is in a series
 

@@ -30,7 +30,7 @@ def item_remove(request, pk):
             raise Http404
         if not thing.can_change(request.user):
             raise PermissionDenied
-    form = RemoveForm(request.POST or None, item=thing)
+    form = RemoveForm(request.POST or None, item=thing, user=request.user)
     if form.is_valid():
         gone = form.save(by=request.user)
         if gone.binned_at:

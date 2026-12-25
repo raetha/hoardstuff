@@ -8,6 +8,8 @@ Open the thing and choose **Lend it to someone**. Pick a person with an account,
 
 Lending a [box set](adding.md#box-sets) lends everything in it, and each thing's page says so. You can also lend one thing out of a box.
 
+Lending a game asks which of its [expansions](collections.md#expansions-and-what-else-goes-with-a-thing) go with it. Each is a loan of its own, so one can come back later than the rest.
+
 The thing stays in its collection and keeps its [place](places.md), which its page now calls **Goes back to**. When it returns, choose **It's back**.
 
 ## See who has what

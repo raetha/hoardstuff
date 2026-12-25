@@ -25,7 +25,7 @@ Known work for later, most useful first within each group.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - BoardGameGeek's "Powered by BGG" logo in the footer, before a public server uses it. It has to be one of the files on [its page](https://boardgamegeek.com/using_the_xml_api). The footer says it in words until then.
-- What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families and expansions once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
+- What is missing from more kinds of series: comics from Metron, LEGO themes and card sets, BoardGameGeek's families once there is a token, an artist's albums from MusicBrainz, and Hardcover's series, which are likely more complete for books than Wikidata's but need a linked account.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.

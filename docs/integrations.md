@@ -63,6 +63,12 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 | **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
 | BG Stats | | | Not checked |
 
+**Expansions.** Three sources say what was made for a game (looked up December 2026):
+
+- **BoardGameGeek** has the most. A game's page in its API links all its expansions, and an expansion links its games with `inbound="true"`. It doesn't say which are small promos, so those go by their name. Up to 20 things can be asked about at once. **Not tried with the real service**, since that needs the token.
+- **IGDB** gives each add-on and expansion a `parent_game`. Not tried with a real key either.
+- **Wikidata** has "expansion of" (P8646), without a key. Volunteers fill it in, so well-known games have some and most have none. `scripts/check_sources.py` asks it.
+
 ## Video games
 
 | Service | Bring in | Stay in step | Status |
