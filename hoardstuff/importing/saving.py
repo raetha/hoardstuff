@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.db.models import Q
 
-from hoardstuff.inventory import boxes, covers, details, places, removing, seasons, spines
+from hoardstuff.inventory import boxes, covers, details, history, places, removing, seasons, spines
 from hoardstuff.inventory.models import Item
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
@@ -206,6 +206,7 @@ def _fill_blanks(item: Item, record: Record, *, by, kept_in: _Places, theirs: bo
     place = kept_in.of(record.location) if theirs and record.location and not item.place_id else None
     if not new and not place:
         return False
+    history.watch(item)
     with details.changing(item, by=by):
         for path, value in new.items():
             details.write(item, path, value)

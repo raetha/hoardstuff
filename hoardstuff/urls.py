@@ -15,6 +15,7 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import finding_views as finding
+from hoardstuff.inventory import history_views as history
 from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
@@ -71,6 +72,10 @@ urlpatterns = [
     path("collections/<int:pk>/delete/", setting.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
+    path("changes/", history.changes, name="changes"),
+    path("changes/<int:pk>/", history.change, name="change"),
+    path("changes/<int:pk>/undo/", history.undo, name="undo"),
+    path("changes/<int:pk>/undo/one/", history.undo_one, name="change_undo_one"),
     path("removed/", removing.bin_page, name="bin"),
     path("removed/put-back/", several.put_back, name="several_put_back"),
     path("removed/let-go/", removing.let_go_page, name="let_go"),
@@ -96,8 +101,8 @@ urlpatterns = [
     path("items/<int:pk>/put-back/", removing.item_put_back, name="item_put_back"),
     path("items/<int:pk>/delete/", removing.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", pictures.item_cover, name="item_cover"),
-    path("items/<int:pk>/history/", things.item_history, name="item_history"),
-    path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
+    path("items/<int:pk>/history/", history.item_history, name="item_history"),
+    path("items/<int:pk>/restore/", history.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
     path("items/<int:pk>/same/", things.item_same, name="item_same"),
     path("items/<int:pk>/contents/", things.item_contents, name="item_contents"),

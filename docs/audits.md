@@ -26,6 +26,16 @@ Only pull request 100, with the steps of the general checklist that fit it, secu
 4. **As people see it:** axe-core on each step, light and dark, at 380 and 1100 pixels, finds only that the page that waits for the check loads itself again every 3 seconds, as other waiting pages here do. Keyboard only, forced colours and text at 200% work.
 5. **Not tried:** a real Raspberry Pi, Safari, Firefox and a screen reader.
 
+## 2026-12-25, undoing changes (pull request 101)
+
+Not a full review: the steps that fit this one change, made after the review below.
+
+- **Security:** all of the change was read. Fixed: an export still had fields that were private before someone got a thing, which the history leaves out.
+- **Correctness:** fixed. Scanning a thing that someone else moved to the same place at that moment gave an error. Tests pass on the three databases, and a database from `dev` upgrades.
+- **Performance:** `measure.py` with 5,000 things beside `dev`: pages take as many queries and as long. Bringing in 1,000 things takes 3.0 s, and took 2.7. With 10,000 things, changing 2,000 takes 1.8 s and undoing it 2.0, and Recent changes opens in 0.06 s with 134,000 changes kept.
+- **Accessibility:** axe-core on the new pages and the line with Undo, in four themes, light and dark, at 320 and 1280 pixels. Fixed: the names of some buttons didn't have the words on them. Undo works with only a keyboard. No screen reader was used.
+- **Not looked at:** the other steps, which the review below did for everything else.
+
 ## 2026-12-25, everything before 0.1.0, after tags, views for each type and coin books
 
 At the owner's request, the whole project with every step of the general checklist, with most care for what the review before could only do in part and for what came since (pull requests 94 to 99). Reviewed at `2fade6b`.

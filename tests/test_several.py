@@ -96,7 +96,7 @@ def test_changing_details_leaves_the_rest_and_keeps_a_history(client, people, sh
         assert thing.data["format"] == "Hardcover" and thing.condition == "good"
         assert thing.price == Decimal("9.50") and thing.valued_on == timezone.localdate()
         assert "data.format" in thing.edited and thing.changes.get().by == people["robin"]
-        assert list(thing.changes.get().values) == ["data.format"]
+        assert set(thing.changes.get().values) == {"data.format", "condition", "price", "value", "valued_on"}
     assert _fresh(shared["dune"]).maker == "Frank Herbert"
     again = _send(client, things, data_format="Hardcover")
     assert "Nothing changed. 2 were like that already." in _says(again)
