@@ -424,7 +424,9 @@ td a { font-weight: 650; }
 .choose-book { list-style: none; margin: 0; padding: 0; }
 .choose-book li { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .choose-book li > div:first-child { flex: 1 1 260px; }
-.choose-book :is(h3, p) { margin: 0; }
+.choose-book :is(h2, h3, p) { margin: 0; }
+.lists-of h2 { font-size: 21px; }
+.by-part form { flex: 0 1 380px; }
 .page { margin: 0 var(--gutter) 26px; padding: 16px 14px 18px; border-radius: 8px; background: var(--board); color: var(--on-board); }
 .page h2 { margin: 0 0 12px; font-size: 24px; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 8px; list-style: none; margin: 0; padding: 0; }

@@ -151,16 +151,52 @@ SERIES = [
         3,
         "ghostbusters ii",
     ),
+    (
+        "Magic 2010",
+        Candidate("Lightning Bolt", "", series="Magic 2010", series_number="146", maker="Magic: The Gathering"),
+        "cards",
+        240,
+        "serra angel",
+    ),
+    ("Jungle", Candidate("Snorlax", "", series="Jungle", series_number="11", maker="Pokémon"), "cards", 60, "eevee"),
+    (
+        "Legend of Blue Eyes White Dragon",
+        Candidate(
+            "Dark Magician",
+            "",
+            series="Legend of Blue Eyes White Dragon",
+            series_number="LOB-005",
+            maker="Yu-Gi-Oh!",
+        ),
+        "cards",
+        100,
+        "blue-eyes white dragon",
+    ),
     ("Portal", Candidate("Portal 2", "", series="Portal", maker="Valve", year=2011), "videogames", 2, "portal"),
 ]
+# And what one maker made: an artist or a theme.
+MADE_BY = [
+    ("Björk", Candidate("Homogenic", "", maker="Björk", year=1997), "music", 8, "vespertine"),
+    ("Icons", Candidate("Titanic", "", maker="Icons", data={"set_number": "10294"}), "lego", 40, "titanic"),
+]
+if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
+    SERIES.append(
+        (
+            "Saga (2012)",
+            Candidate("Saga #1", "", series="Saga (2012)", series_number="1", data={"format": "Single issue"}),
+            "comics",
+            60,
+            "saga #54",
+        )
+    )
 
 
 def check_series() -> int:
     """How many of the series aren't listed as they should be."""
     failed = 0
-    for name, thing, kind, least, one in SERIES:
+    for name, thing, kind, least, one, by in [*((*one, "") for one in SERIES), *((*one, "maker") for one in MADE_BY)]:
         try:
-            whole = whole_series(name, [thing], kind)
+            whole = whole_series(name, [thing], kind, by)
         except SourceError as error:
             print(f"::warning title=Series::{name}: {error}")
             continue
@@ -169,7 +205,7 @@ def check_series() -> int:
         for member in members[:60]:
             print(f"  {member.number or '-'} {member.title} ({member.date}) {member.maker}{' *' * member.beside}")
         counted = [member.title.lower() for member in members if not member.beside]
-        if len(counted) < least or one not in counted:
+        if len(counted) < least or one not in counted or len(set(counted)) * 2 < len(counted):
             failed += 1
             print(f"::error title=Series::{name} has {len(counted)} counted things, or lacks {one!r}")
     return failed
@@ -229,21 +265,22 @@ def main() -> None:
         name, wrong = ask.__self__.name, problem(ask, words, *expected)
         if not wrong:
             answered.add(name)
-        elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load", wrong):
+        elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load|too many requests", wrong):
             hiccups.append((name, wrong))
         else:
             failed += 1
             print(f"::error title={name}::{ask.__name__}({', '.join(map(str, words))}): {wrong}")
     # A source that answered something else in this run was only slow or busy. One that answered
-    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses.
+    # nothing may have moved, except MusicBrainz, which often turns away GitHub's shared addresses, and one that
+    # says those have used up what it allows in a day, as UPCitemdb does.
     for name, wrong in hiccups:
-        passing = name in answered or "(503)" in wrong
+        passing = name in answered or "(503)" in wrong or "too many requests" in wrong
         failed += not passing
         print(f"::{'warning' if passing else 'error'} title={name}::{wrong}")
     # The whole way, for a thing whose database doesn't know barcodes.
     result = find("boardgames", "029877030712")
     print("Barcode to game:", result.product, "->", [c.title for c in result.candidates], result.problems)
-    failed += not result.product
+    failed += not (result.product or any("too many requests" in problem for problem in result.problems))
     # A video game's barcode, and the platforms Wikidata has for one.
     result = find("videogames", "045496590420")
     print("Barcode to video game:", result.product, "->", result.candidates[:3], result.problems)

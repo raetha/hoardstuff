@@ -12,6 +12,7 @@ from functools import cached_property, lru_cache
 from typing import NamedTuple
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff import kept, lookup
@@ -154,6 +155,7 @@ class Slot:
     maker: str = ""
     number: str = ""  # in a catalogue
     beside: bool = False  # a rarity: shown after the book, and not counted
+    guessed: bool = False  # it follows from the years before it, and nobody checked yet that it was made
 
     @cached_property
     def wanted(self) -> str:
@@ -167,12 +169,13 @@ class Slot:
         return "|".join(plain(part) if part else "" for part in parts)[:300]
 
 
-def _coins(line: str, us: bool, marked_from: int | None) -> list[Slot]:
+def _coins(line: str, us: bool, marked_from: int | None, today: int) -> list[Slot]:
     head, title, face_value, maker = [part.strip() for part in [*line.split("|"), "", "", ""][:4]]
-    dated = re.match(r"(\d{3,4})(?:\s?[-–]\s?(\d{4})\b)?", head)
+    dated = re.match(r"(\d{3,4})(?:\s?[-–]\s?(\d{4}\b|today\b))?", head, re.IGNORECASE)
     if not dated:
         return [Slot(title or head, title=title or head, face_value=face_value, maker=maker)]
-    first, last, rest = int(dated[1]), int(dated[2] or dated[1]), head[dated.end() :]
+    first, last, rest = int(dated[1]), dated[2] or dated[1], head[dated.end() :]
+    last = today if last.casefold() == "today" else int(last)
     on_it = re.match(r"\s?[-–]\s?([A-Za-z]{1,2})\b", rest)
     marks, rest = ([on_it[1].upper()], rest[on_it.end() :]) if on_it else ([], rest)
     tokens = rest.replace(",", " ").split()
@@ -206,17 +209,15 @@ def _stamps(line: str) -> list[Slot]:
 
 
 @lru_cache(maxsize=200)
-def read(lines: str, *, stamps: bool = False, us: bool = False, marked_from: int | None = None) -> tuple[Slot, ...]:
-    """The places that these lines ask for, each once: by year, and otherwise as they were written.
-
-    *marked_from* is only known for our own books: see printed_books.py."""
+def _read(lines: str, stamps: bool, us: bool, marked_from: int | None, checked: int, today: int) -> tuple[Slot, ...]:
     found = {}
     for line in lines.splitlines():
         text = line.strip()[:LONGEST]
         beside, text = text.startswith("?"), text.removeprefix("?").strip()
         if text:
-            for slot in _stamps(text) if stamps else _coins(text, us, marked_from):
-                slot = replace(slot, beside=beside)
+            for slot in _stamps(text) if stamps else _coins(text, us, marked_from, today):
+                guessed = bool(checked and slot.year and slot.year > checked)
+                slot = replace(slot, beside=beside or guessed, guessed=guessed)
                 found.setdefault(slot.key, slot)
         if len(found) >= MOST:
             break
@@ -224,6 +225,16 @@ def read(lines: str, *, stamps: bool = False, us: bool = False, marked_from: int
     if not stamps:
         slots.sort(key=lambda slot: slot.year or 0)
     return tuple(slots)
+
+
+def read(
+    lines: str, *, stamps: bool = False, us: bool = False, marked_from: int | None = None, checked: int = 0
+) -> tuple[Slot, ...]:
+    """The places that these lines ask for, each once: by year, and otherwise as they were written.
+
+    *marked_from* is only known for our own books, and so is *checked*, the last year that is sure: see
+    printed_books.py."""
+    return _read(lines, stamps, us, marked_from, checked, timezone.localdate().year)
 
 
 @dataclass(frozen=True)
@@ -331,10 +342,14 @@ class Design:
         return len(last) > 3 and bool(alone[last]) and len(titles) == 1 and _words(last) in words
 
 
-@lru_cache(maxsize=100)
 def design_of(printed: printed_books.Printed) -> Design:
+    return _design_of(printed, timezone.localdate().year)
+
+
+@lru_cache(maxsize=100)
+def _design_of(printed: printed_books.Printed, today: int) -> Design:
     us = printed.maker == printed_books.US
-    slots = read(printed.lines, us=us, marked_from=printed.marked_from)
+    slots = read(printed.lines, us=us, marked_from=printed.marked_from, checked=printed_books.CHECKED)
     return Design(slots, printed.maker, printed.face_value, printed.coin, printed.known_by, printed)
 
 
@@ -372,9 +387,12 @@ class Laid:
 
     def pages(self) -> list[tuple[str, list]]:
         """The places with a heading above each group, and the rarities last."""
-        found, rare = {}, []
+        found, rare, new = {}, [], []
         for spot in self.layout.spots:
             slot = spot.slot
+            if slot.guessed:
+                new.append(spot)
+                continue
             if slot.beside:
                 rare.append(spot)
                 continue
@@ -385,6 +403,8 @@ class Laid:
             else:
                 heading = _("%(year)ss") % {"year": slot.year // 10 * 10} if slot.year else ""
             found.setdefault(heading, []).append(spot)
+        if new:
+            found[_("Newer than this book")] = new
         return [*found.items(), *([(_("Rare varieties and errors"), rare)] if rare else [])]
 
 

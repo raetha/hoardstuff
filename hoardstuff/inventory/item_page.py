@@ -104,11 +104,16 @@ def _other_side(thing, pictures: list):
 
 def _series_of(user, thing, items: list[Item], shelves: dict) -> dict:
     """What stands on the shelf of a thing's series, and what is missing there."""
+    by_maker = whole_series.way_of(thing.collection) == "maker"
+    made = whole_series.key_of(thing, "maker") if by_maker else ""
+    found = {"made_by": made if made not in whole_series.NOBODY else ""}
     if not items:
-        return {}
+        return found
+    if whole_series.is_quiet(thing.collection):
+        return found | {"series": items if len(items) > 1 else [], "quiet": True}
     layout = whole_series.lay_out(user, thing.collection, [thing.series_key], shelves)[thing.series_key]
     row = layout.on_shelf(thing.collection) if len(items) < IN_A_BAY else items
-    return {"series": row if len(row) > 1 else [], "layout": layout}
+    return found | {"series": row if len(row) > 1 else [], "layout": layout}
 
 
 def _goes_with(user, thing, shelves: dict, *, can_edit: bool) -> dict:

@@ -1,5 +1,8 @@
 """Coin books and stamp books: which coin goes in which place, and what is missing."""
 
+from datetime import date
+from pathlib import Path
+from runpy import run_path
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
@@ -42,7 +45,9 @@ def test_our_books_have_what_was_made():
     for book in printed_books.BOOKS:
         found = slots.design_of(book).slots
         assert len({slot.key for slot in found}) == len(found), book.key
-        assert all(slot.beside or not slot.year or 1850 < slot.year < 2027 for slot in found)
+        assert all(
+            slot.beside or not slot.year or 1850 < slot.year <= printed_books.CHECKED or slot.guessed for slot in found
+        )
         sizes[book.key] = sum(not slot.beside for slot in found)
     assert len(sizes) == len(printed_books.BOOKS)
     # As collectors count them.
@@ -51,6 +56,42 @@ def test_our_books_have_what_was_made():
     assert sizes["us-half-franklin"] == 35 and sizes["us-dime-mercury"] == 77
     assert sizes["us-dollar-presidents"] == 80 and sizes["us-quarter-washington"] == 146
     assert sizes["euro"] == 200
+
+
+def test_a_coin_that_never_changes_gets_a_place_for_a_new_year(robin, coins, monkeypatch):
+    nickel = printed_books.by_key()["us-nickel-jefferson"]
+    before = slots.design_of(nickel).slots
+    monkeypatch.setattr(slots.timezone, "localdate", lambda *args: date(printed_books.CHECKED + 2, 1, 1))
+    new = [slot for slot in slots.design_of(nickel).slots if slot not in before]
+    first = printed_books.CHECKED + 1
+    assert [slot.label for slot in new] == [f"{first}-P", f"{first}-D", f"{first + 1}-P", f"{first + 1}-D"]
+    assert all(slot.guessed and slot.beside for slot in new)
+    # One whose design changes, or that ended, gets none.
+    cents = slots.design_of(printed_books.by_key()["us-cent-shield"]).slots
+    assert max(slot.year for slot in cents) == 2025
+
+    book = coins.slot_books.create(printed=nickel.key, name=nickel.name)
+    coin(coins, "Jefferson nickel", first, "D", value="5 cents")
+    page = robin.get(reverse("book", args=[coins.pk, book.pk]))
+    layout = page.context["laid"].layout
+    assert layout.total == sum(not slot.beside for slot in before)  # not counted before someone looked it up
+    assert next(s for s in layout.spots if s.slot.label == f"{first}-D").state == "here"
+    assert "Newer than this book" in page.content.decode()
+    listed = robin.get(reverse("book", args=[coins.pk, book.pk]), {"show": "missing"}).context["groups"]
+    assert [len(spots) for _name, state, spots in listed if state == "new"] == [3]
+
+
+def test_a_book_of_ones_own_can_go_on(monkeypatch):
+    monkeypatch.setattr(slots.timezone, "localdate", lambda *args: date(2030, 6, 1))
+    found = slots.read("2027-today P D")
+    assert [slot.label for slot in found[-2:]] == ["2030-P", "2030-D"] and not any(slot.beside for slot in found)
+
+
+def test_someone_is_told_to_look_up_a_new_year():
+    script = run_path(str(Path(__file__).parent.parent / "scripts/check_coins.py"))
+    assert not script["due"](date(2027, 2, 28), 2026)
+    assert "Look up 2027:" in script["due"](date(2027, 3, 1), 2026)
+    assert "2027 and 2028" in script["due"](date(2028, 5, 1), 2026)
 
 
 def test_what_a_place_is_called():

@@ -28,7 +28,7 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Binder**, **Tray** or **Album** shows the fronts of cards, coins or stamps close together, 120 to a page. A card you have three of has **×3** on it.
 - **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins and stamps this view is called **Pictures**.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
-- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series). For cards it is called **Sets**, and has the first cards of each.
+- **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. For books, films and games it also shows [what is missing](#see-what-is-missing). For cards it is called **Sets**, and has the first cards of each.
 - **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
@@ -68,11 +68,14 @@ The coins in your collection fill the places by themselves. An empty place is a 
 
 The books hold what was made for everyday use, and a few coins that only came in mint sets. Proofs aren't in them. Did we miss one? [Tell us](https://github.com/raetha/hoardstuff/issues).
 
+Nickels and Native American dollars look the same way each year, so their books get a place for each new year by themselves. It stands under **Newer than this book** and doesn't count until a new version of HoardStuff confirms that the coin was made. New designs come with new versions too.
+
 **Make your own** for any other country or for stamps. Write one line for each place:
 
 | Line | What it gives |
 | --- | --- |
 | `1950-1965` | A place for each year |
+| `1999-today` | A place for each year, with a new one every January |
 | `1950-1965 P D` | One for each year and mint mark |
 | `1909-S VDB` | One coin, with its mint mark and what is special about it |
 | `? 1955 doubled die` | A rarity, which doesn't count |
@@ -89,7 +92,9 @@ Each video game has a mark with a colour, a drawing and a short name: red for a 
 
 The drawings are ours, of the kind of machine. Most makers don't let others use their logos.
 
-## See what is missing from a series
+## See what is missing
+
+### From a series
 
 In the **Series** view, and under a thing that is in a series, a dotted outline stands where something is missing, and the text beside it counts: "4 of 6, 2 missing". Three or more in a row are one gap with a number on it. Choose the name of the series, or a gap, for its own page. That lists what is missing, and what isn't out yet.
 
@@ -99,9 +104,26 @@ In the **Series** view, and under a thing that is in a series, a dotted outline 
 - **Don't show what is missing** stops this for the whole series.
 - **Look again** asks for the list anew. That also happens by itself, as often as details are [checked again](lookups.md).
 
-The list comes from TMDB or IGDB if you have [a key for them](lookups.md), and otherwise from Wikidata, which also knows many series of books. A series is found by its name and the things you have of it, so correct the name under **Edit** if nothing is found. Wikidata is written by volunteers, and for books it can lack some.
+The list comes from TMDB or IGDB if you have [a key for them](lookups.md), and otherwise from Wikidata, which also knows many series of books. If you [linked your Hardcover account](linking.md), series of books come from there first. Books without a whole number, such as a novella at 2.5, stand beside the series and don't count. A series is found by its name and the things you have of it, so correct the name under **Edit** if nothing is found. Wikidata is written by volunteers, and for books it can lack some.
 
-When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**. A set of cards shows its gaps once you have at least half of the numbers, since few people want every card.
+When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**. 
+### LEGO, cards, comics and albums
+
+Few people want every set of a LEGO theme or every card of a set. So for these nothing says that something is missing while you look through a collection. When you want to know, choose **What's missing** at the top of the collection, and then a theme, set, run or artist. **See what's missing** beside one asks its source, and from then on it says how many you have.
+
+| Collection | What you choose | Where the list comes from |
+| --- | --- | --- |
+| LEGO sets | A theme, and then a subtheme if you like | Rebrickable |
+| Card games | A set | Scryfall for Magic, TCGdex for Pokémon, YGOPRODeck for Yu-Gi-Oh! |
+| Comics | A run, such as Saga (2012) | Metron, with [a token](keys.md#metron) |
+| Music | An artist | MusicBrainz |
+| Sports cards | A set | Nobody: the numbers tell, once you have at least half of them |
+
+The page of each works as that of a series: add, wish for or leave out what is missing. Some things are shown but not counted: LEGO without pieces such as key rings, cards numbered past the size printed on the set, and live albums, compilations and EPs.
+
+A LEGO set is recognised by its set number, a card or comic by its number, and an album by its title, whichever edition you have. Fill those in under **Edit** if something you have is said to be missing.
+
+### What counts as yours
 
 Something you have in another of your collections isn't missing, and the page says where it is. When a friend who shares a collection with you has it, the page says so too, but it still counts as missing. Someone who can only look at your collection sees what you lack, which helps with presents. A public link never shows it.
 
@@ -116,7 +138,7 @@ HoardStuff puts them together by itself, by what the source says, or by a name s
 
 If you have an expansion but not its game, it stands on the shelf by itself, and its page says which game it needs. When you add that game, the two find each other.
 
-**What is missing:** a board game's page lists the expansions you don't have, with **Add it**, **Wish for it** and **Leave it out**, as for [a series](#see-what-is-missing-from-a-series). Promos and what fans made are listed apart and don't count as missing. For a video game the list is folded up, since some have dozens of add-ons. **Don't show what is missing** stops it for that game.
+**What is missing:** a board game's page lists the expansions you don't have, with **Add it**, **Wish for it** and **Leave it out**, as for [a series](#see-what-is-missing). Promos and what fans made are listed apart and don't count as missing. For a video game the list is folded up, since some have dozens of add-ons. **Don't show what is missing** stops it for that game.
 
 The lists come from BoardGameGeek and IGDB with [a key](keys.md), and otherwise from Wikidata, which has fewer. HoardStuff looks up a few games every five minutes, so a big collection takes a while. **Look up what is missing** doesn't wait. Someone who can only look at your collection sees what you lack too, but a public link never shows it.
 

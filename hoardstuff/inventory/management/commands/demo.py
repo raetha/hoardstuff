@@ -15,6 +15,7 @@ from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import additions, boxes, copies, details, places, printed_books, removing, spines
 from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
+from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Status, comic_title, series_name
@@ -79,6 +80,11 @@ Sprawl|Neuromancer, 1984; Count Zero, 1986; Mona Lisa Overdrive, 1988
 The Broken Earth|The Fifth Season, 2015; The Obelisk Gate, 2016; The Stone Sky, 2017
 Hyperion Cantos|Hyperion, 1989; The Fall of Hyperion, 1990; Endymion, 1996; The Rise of Endymion, 1997
 Ghostbusters|Ghostbusters, 1984; Ghostbusters II, 1989; Ghostbusters: Afterlife, 2021; Ghostbusters: Frozen Empire, 2024
+"""  # noqa: E501
+# And what one maker made: type | maker | source | things, each with its year, and a number if it has one
+WHOLE_MAKERS = """
+music|Radiohead|musicbrainz|Pablo Honey, 1993; The Bends, 1995; OK Computer, 1997; Kid A, 2000; Amnesiac, 2001; Hail to the Thief, 2003; In Rainbows, 2007; The King of Limbs, 2011; A Moon Shaped Pool, 2016
+lego|Icons|rebrickable|Titanic, 2021, 10294; Orchid, 2022, 10311; Lion Knights' Castle, 2022, 10305; Eiffel Tower, 2022, 10307; Rivendell, 2023, 10316; Tranquil Garden, 2023, 10315; Jazz Club, 2023, 10312
 """  # noqa: E501
 # series | first number | how many | writer | year it started | year of the first | publisher | format
 COMICS = """
@@ -458,6 +464,7 @@ class Command(BaseCommand):
                 state=state,
                 built=built,
             )
+        self._know_makers(music=music, lego=attic)
         cards = shelf(robin, "Card binder", "card-games", "plum")
         for title, game, year, its_set, number, rarity, finish, grade in rows(CARDS):
             self._add(
@@ -580,6 +587,22 @@ class Command(BaseCommand):
                         series_key=made.series_key, name=name, source="wikidata", members=listed,
                         checked_at=timezone.now(),
                     )  # fmt: skip
+
+    def _know_makers(self, **shelves):
+        for kind, maker, source, things in rows(WHOLE_MAKERS):
+            split = [thing.strip().split(", ") for thing in things.split(";")]
+            listed = [
+                {
+                    "title": title,
+                    "date": year,
+                    **({"number": number[0], "source_id": f"{number[0]}-1"} if number else {}),
+                }
+                for title, year, *number in split
+            ]
+            shelves[kind].series.create(
+                series_key=maker_key(maker), by="maker", name=maker, source=source, members=listed,
+                checked_at=timezone.now(),
+            )  # fmt: skip
 
     def _paper(self, person, title, what, name, *, text, shared):
         page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()
