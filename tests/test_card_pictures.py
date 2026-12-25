@@ -320,6 +320,17 @@ def test_the_list_has_every_card_on_paper_and_only_new_pictures_are_fetched(make
     assert not [url for url in asked if url[-1].isdigit() or url.endswith("low.webp")]
 
 
+def test_the_back_that_many_cards_share_is_left_out(maker, tmp_path, monkeypatch):
+    script, asked = maker
+    script.main(str(tmp_path / "old.gz"))
+    monkeypatch.setattr(script, "BACK", whole(drawn(3)) ^ 0b111)
+    asked.clear()
+    script.main(str(tmp_path / "new.gz"), str(tmp_path / "old.gz"))
+    made = pictures.Known.unpack(gzip.decompress((tmp_path / "new.gz").read_bytes()))
+    assert made.numbers == ["one", "two", "base1-4", "46986414"]
+    assert "https://p.example/3" not in asked
+
+
 def test_a_source_with_too_little_stops_the_list(maker, tmp_path, monkeypatch):
     script, _asked = maker
     monkeypatch.setattr(script, "look", lambda cards, a_second: [])
