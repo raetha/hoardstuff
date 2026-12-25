@@ -2,13 +2,15 @@ import html
 import re
 from urllib.parse import quote
 
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
     LookupKey,
     Plugin,
+    SourceError,
     Words,
     fetch,
     is_isbn,
@@ -23,10 +25,10 @@ from hoardstuff.plugins import (
 
 class GoogleBooks(Plugin):
     key, name, kinds = "googlebooks", "Google Books", ("books",)
-    about = _("Books by ISBN and title, when Open Library doesn't know them.")
+    about = gettext_lazy("Books by ISBN and title, when Open Library doesn't know them.")
     rank = 20
     lookup_key = LookupKey(
-        _("A second place to look for books."),
+        gettext_lazy("A second place to look for books."),
         "https://raetha.github.io/hoardstuff/guide/keys.html#google-books",
         needed=False,
     )
@@ -59,7 +61,12 @@ class GoogleBooks(Plugin):
     def _get(cls, path: str = "", **params) -> dict:
         if key := cls.lookup_login()[1]:
             params["key"] = key
-        return read_json(cls.name, fetch(cls.name, f"https://www.googleapis.com/books/v1/volumes{path}", params))
+        try:
+            return read_json(cls.name, fetch(cls.name, f"https://www.googleapis.com/books/v1/volumes{path}", params))
+        except SourceError as exc:
+            if exc.status == 400 and key:  # which is how it answers a key it doesn't know
+                raise SourceError(_("Google Books refused the request. Check its key."), exc.status) from exc
+            raise
 
     @classmethod
     def _ask(cls, query: str, isbn: str = "", page: int = 1) -> list[Candidate]:

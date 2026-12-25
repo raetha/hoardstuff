@@ -98,6 +98,11 @@ def test_a_name_that_is_no_game_may_be_its_maker(igdb):
     assert 'company.name ~ *"nintendo"*' in igdb.asked[1][0]
 
 
+def test_what_fans_made_of_a_game_comes_after_it(igdb):
+    igdb.games = [Answer([{"id": 9, "name": "Zelda Multiplayer", "game_type": {"id": 5, "type": "Mod"}}, ZELDA])]
+    assert [c.source_id for c in lookup.find("videogames", "zelda").candidates][:2] == [str(ZELDA["id"]), "9"]
+
+
 def test_a_token_that_ended_early_is_replaced(igdb):
     igdb.games = [Answer({}, 401), Answer([ZELDA])]
     assert lookup.find("videogames", "zelda").candidates
