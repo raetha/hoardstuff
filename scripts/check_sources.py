@@ -390,6 +390,14 @@ def main() -> None:
         prints = editions(first, Words())
         print(f"Printings of {name}:", len(prints.candidates), prints.candidates[:2], prints.problems)
         failed += not any(c.series and c.series_number and c.year for c in prints.candidates)
+    # The early sets that a photo can't tell apart, and what each says to look for.
+    alpha = Scryfall.search(Words("Lightning Bolt", publisher="lea"))[0]
+    groups = Scryfall().look_alikes(alpha)
+    for group in groups:
+        print("Look alike:", [(c.series, c.series_number, c.how_to_tell) for c in group])
+    named = {c.series for group in groups for c in group}
+    early = {f"Limited Edition {name}" for name in ("Alpha", "Beta")} | {"Unlimited Edition", "Revised Edition"}
+    failed += not early <= named or not all(c.how_to_tell for group in groups for c in group)
     first = TcgDex.search(Words("Charizard 4/102"))[0]
     print("Charizard 4/102 is from", first.series)
     failed += first.series != "Base Set"
