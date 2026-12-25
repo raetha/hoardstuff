@@ -127,6 +127,7 @@ def one(request, pk, book):
     row = get_object_or_404(shelf.slot_books, pk=book)
     row.collection = shelf
     [laid] = slots.lay_out(request.user, shelf, [row])
+    slots.show(request.user, shelf, laid)
     can_add = shelf.role in ADDS
     for spot in laid.layout.spots:
         spot.item = next(iter([*spot.items, *spot.others]), None)
