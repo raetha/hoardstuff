@@ -94,3 +94,11 @@ for v in VAR:
     if v=="L192+C32":
         for g in set(games):
             m=games[truth]==g;ordr=np.argsort(d,1,kind="stable")[:,:10];print("   ",g,m.sum(),"name5",(names[ordr[m][:,:5]]==names[truth][m][:,None]).any(1).mean(),"exact10",(ordr[m]==truth[m][:,None]).any(1).mean())
+
+    if v=="L128+C64":
+        d=dist[:,:4].min(1);a=d.argmin(1);best=d.min(1);good=names[a]==names[truth];pic=d[np.arange(N),truth]
+        for t in range(28,92,4):
+            print(f"    within {t}: right {((best<=t)&good).mean():.3f} wrong {((best<=t)&~good).mean():.4f} own card {(pic<=t).mean():.3f}")
+        for g in sorted(set(games)):
+            m=games[truth]==g;o=np.argsort(d[m],1,kind="stable")[:,:10]
+            print("   ",g,m.sum(),"name1",good[m].mean().round(3),"name10",(names[o]==names[truth][m][:,None]).any(1).mean().round(3),"exact10",(o==truth[m][:,None]).any(1).mean().round(3))

@@ -14,11 +14,15 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: lab/cards
           key: cards-${{ github.run_id }}
           restore-keys: cards-
       - run: test -e lab/cards/meta.json || { pip install -q -r requirements.txt && python lab/fetch.py; }
+      - uses: actions/cache/save@v4
+        with:
+          path: lab/cards
+          key: cards-${{ github.run_id }}
       - run: python3.12 -m venv v && v/bin/pip install -q numpy opencv-python-headless
-      - run: v/bin/python lab/evalcards.py lab/cards hoardstuff/static/cards.js lab/pipe.js 600
+      - run: v/bin/python lab/evalcards.py lab/cards $PWD/hoardstuff/static/cards.js lab/pipe.js 600
