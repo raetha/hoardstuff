@@ -16,6 +16,24 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, everything that comes from elsewhere
+
+At the owner's request, after the review below: uploaded lists once more, answers of every service as if it had been broken into, sign-in services, pictures and downloads, and our own forms. Reviewed at `e69c2e9`, with the LEGO accounts, card pictures and keyword models that came since.
+
+- **Covered before, and still right:** limits on the size and time of an answer, pictures only from public addresses and written anew, signed results, escaping on every page and a page policy without inline scripts, keys that never follow a redirect of an account's service, exports and backups, the model for keywords by its checksum, and sign-in that checks signatures and links nobody by name or email address.
+- **Answers of services:** fixed.
+    - Values of the wrong kind, half characters and numbers beyond the database's gave an error page when the thing was added, and could stop an account's sync. All now go through one check.
+    - Links to a source weren't checked. The page policy already stopped `javascript:`, and now it isn't shown at all.
+    - A lookup service could send HoardStuff on to any address, also in the home network and without https, and a key that isn't sent as a sign-in header went along. Little of the answer would have been shown.
+    - An account's list that never ends would have held up everyone's syncing for ever, and a series with a billion seasons would have filled the memory.
+    - Four patterns took more than 6 seconds for a title or series of 60,000 letters, while nobody else got an answer.
+- **Uploaded lists:** nothing found that holds. The same check now goes over every record, and very long numbers are left out.
+- **Sign-in services and email through Google:** fixed: some odd answers gave an error page. Nobody could get in with one.
+- **Pictures, card list, models, shops' pages:** the card list is refused sooner when it says it is longer than it is. Shops' pages of 3 MB made to be slow take 1.4 seconds at most.
+- **Our own forms:** fixed: error pages for a NUL on PostgreSQL, for row numbers of 20 digits on SQLite, and for an odd `next`. No text got onto a page as code, and no address led away.
+- **How:** the tests that use a service ran 36 times with random changes in the answers, those that read a file 4 times with changes in the files, and 65,000 requests with odd values on each of SQLite and PostgreSQL, in every field of every form that was reached and at every address, as someone who runs the server. The lasting part of that is in the tests.
+- **Not tried:** the real services, MariaDB with the odd requests, and plugins of others.
+
 ## 2026-12-25, what a tampered file can do
 
 At the owner's request: backups first, then exports that are brought back, lists and other files people bring in, SQL across the project, and the open holes in the image's SQLite. Reviewed at `9266afb`.

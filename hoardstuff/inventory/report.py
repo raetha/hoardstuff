@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff import lookup, siteconfig
+from hoardstuff.asked import numbers
 
 from . import private, statistics, values
 from .access import shelve, shelves_of
@@ -129,7 +130,7 @@ def _in_boxes(items) -> list[Item]:
 def report(request):
     asked = request.GET
     everything = shelves_of(request.user)
-    named = {int(pk) for pk in asked.getlist("in") if pk.isdecimal()} & everything.keys()
+    named = set(numbers(asked.getlist("in"))) & everything.keys()
     shelves = {pk: shelf for pk, shelf in everything.items() if not named or pk in named}
     by = "collection" if asked.get("by") == "collection" else "room"
     least = _least(asked.get("least", ""))

@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import siteconfig
 from hoardstuff.accounts.access import admin_required, confirm_and_redo, confirm_first
 from hoardstuff.accounts.models import User
+from hoardstuff.asked import number
 from hoardstuff.inventory.models import Item
 
 from . import Failed, asking, every, folder, locking, making, schedule, zipped
@@ -31,7 +32,7 @@ def _save(request) -> str:
         if option.choices and found[key] not in dict(option.choices):
             return _("Choose one of the options.")
     keep = found.get("backup_keep", "1")
-    if not keep.isdecimal() or not 1 <= int(keep) <= 365:
+    if not 1 <= number(keep) <= 365:
         return _("Keep between 1 and 365 backups.")
     for key, value in found.items():
         siteconfig.save(key, value)

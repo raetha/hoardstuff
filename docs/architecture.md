@@ -495,6 +495,19 @@ Sending is optional, since many homes have no mail server to use. Everything it 
 - Connecting is the same trip as signing in with Google (`sso/openid.py`), under another name, so that an answer to one can't be used for the other. Only the lasting token is kept, among the settings, as `kept`: a page never shows it. Another client ID ends it.
 - An unknown value for the encryption counts as STARTTLS, and STARTTLS never falls back to none.
 
+## What comes from elsewhere
+
+Any service can be broken into, and anyone can hand someone a file. So nothing from outside is taken for what it should be, however long it has been fine.
+
+- What plugins give passes through `lookup/doubt.py` before it is shown, kept or asked with: results, editions, series, seasons, prices, folders, and each record of a file or an account. A value of the wrong kind counts as missing, texts are cut to what a detail can be, numbers have to fit the database, and an address has to be one on the web, so never `javascript:`. This is in `lookup/__init__.py`, `values.py`, `syncing.py` and `importing.read`, not in the plugins, so that it holds for a plugin of someone else too. A new way to ask a plugin goes through it as well.
+- JSON from a service is read with `doubt.loads`, which also takes out what PostgreSQL can't keep (NUL, half a character) and refuses an answer with more than two million values, since those take far more memory than they have letters.
+- A service that sends us on (`http.getting`) can only do so to a public https address, so none can have us ask something of a router or another machine at home, and a key never goes along to another server. With someone's account (`plugins/web.py`) redirects aren't followed at all.
+- A list in an account comes in pages, and the service says when there are no more. `web.at_most` gives up after 20 minutes or 300 MB, and a sync takes 100,000 things at most, so that one service can't hold up everyone else's.
+- An export, a backup and a shop's page have checks of their own: see "Bringing it back", "Putting one back" and `wishes/pages.py`.
+- Our own forms may be filled in by a program. `PlainTextMiddleware` refuses NUL anywhere, numbers of rows are read with `asked.number` and `asked.numbers`, which give nothing for one that is too long for SQLite, and `next` only leads to an address of ours.
+- `tests/test_hostile_answers.py` puts odd values in every place of an answer, and `tests/test_odd_values.py` asks every address for everything its code reads, with values no page sends.
+- What no check can tell: a service that lies in a believable way. One that was taken over can give wrong details, prices and pictures, and change how far someone is and their ratings where they sync both ways. It can't remove things here. Someone's sign-in service can let anyone in as the people who linked it, which is what it is for.
+
 ## What one person can use up
 
 A home server has little to spare, so what someone can take is limited, most of all without an account.

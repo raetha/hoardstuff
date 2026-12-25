@@ -1,6 +1,7 @@
 """Linking accounts at other services, and which collections stay in step with them."""
 
 import logging
+from contextlib import contextmanager
 from dataclasses import asdict
 
 from django import forms
@@ -13,7 +14,7 @@ from django.utils.translation import gettext_lazy
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from hoardstuff.asked import refused
+from hoardstuff.asked import number, refused
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.access import open_collection
 from hoardstuff.inventory.models import ADDS, Collection
@@ -198,6 +199,18 @@ def _new(link: Link, shelf: Collection, plugin: Plugin) -> Synced:
     return synced
 
 
+@contextmanager
+def _answering(plugin: Plugin):
+    """An answer that a plugin can't make sense of is told like any other that isn't what it should be."""
+    try:
+        yield
+    except ServiceError:
+        raise
+    except Exception as exc:
+        log.exception("%s failed", plugin.name)
+        raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name}) from exc
+
+
 def _not_let_in(plugin: Plugin) -> ServiceError:
     return ServiceError(
         _("%(name)s didn't accept that. Check what you filled in and try again.") % {"name": plugin.name}
@@ -211,7 +224,8 @@ def _log_in(request, plugin: Plugin) -> str:
     if not (key and username and password):
         raise ServiceError(_("Fill in the key, your username and your password first."))
     try:
-        return plugin.log_in(key, username, password)
+        with _answering(plugin):
+            return plugin.log_in(key, username, password)
     except Refused as exc:
         raise _not_let_in(plugin) from exc
 
@@ -222,13 +236,14 @@ def _keep(request, plugin: Plugin, shelf: Collection | None, *, secret: str = ""
     account = Account(tokens.access if tokens else secret)
     name = problem = ""
     try:
-        name = str(plugin.check(account) or "")
-    except Exception as exc:
+        with _answering(plugin):
+            name = str(plugin.check(account) or "")
+    except ServiceError as exc:
         if isinstance(exc, Refused) and not tokens:  # it never let them in, so "no longer" would be wrong
             raise _not_let_in(plugin) from exc
         if not tokens:
             raise
-        log.warning("%s doesn't say whose account was linked", plugin.name, exc_info=not isinstance(exc, ServiceError))
+        log.warning("%s doesn't say whose account was linked", plugin.name)
         if isinstance(exc, SignInNeeded):
             problem = str(exc)
     held, _made = Connection.objects.update_or_create(
@@ -269,7 +284,7 @@ def link(request, service):
     """Starts signing in with a code, or takes a key where a service has nothing better."""
     plugin, shelf = _plugin(service), None
     if (wanted := request.POST.get("for", "")).isdecimal():
-        shelf = open_collection(request.user, int(wanted), *ADDS)
+        shelf = open_collection(request.user, number(wanted), *ADDS)
         if shelf.type.lookup not in plugin.kinds:
             raise Http404
     try:

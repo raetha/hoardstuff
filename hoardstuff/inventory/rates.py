@@ -23,7 +23,7 @@ def ours() -> str:
 
 def _per_euro() -> dict[str, Decimal]:
     text = fetch("The European Central Bank", ADDRESS).decode(errors="replace")
-    found = re.findall(r"""currency=['"]([A-Z]{3})['"]\s+rate=['"]([\d.]+)['"]""", text)
+    found = re.findall(r"""currency=['"]([A-Z]{3})['"]\s+rate=['"](\d{1,7}(?:\.\d{1,7})?)['"]""", text)
     return {"EUR": Decimal(1)} | {code: Decimal(rate) for code, rate in found}
 
 

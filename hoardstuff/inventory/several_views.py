@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff.asked import numbers
 from hoardstuff.lists.keeping import Lists, open_lists, put, seen_by
 from hoardstuff.tracking.models import WORDS
 
@@ -250,11 +251,11 @@ def change(request):
     asked = QueryDict(request.POST.get("asked", ""))
     do = request.POST.get("do", "")
     if "items" in request.POST:
-        wanted = several.numbers(request.POST["items"].split(","))
+        wanted = numbers(request.POST["items"].split(","))
     elif "all" in request.POST:
         wanted = [item.pk for item in Found(request.user, asked).items]
     else:
-        wanted = several.numbers(request.POST.getlist("item"))
+        wanted = numbers(request.POST.getlist("item"))
     again = f"{reverse('several')}?{asked.urlencode()}"
     if len(wanted) > several.MOST:
         messages.error(request, _("That is more than %(most)s things. Narrow it down.") % {"most": several.MOST})
@@ -367,7 +368,7 @@ def put_back(request):
     """Puts back the ticked things of what was removed."""
     seen, back = removing.Removed(request.user), 0
     here = "let_go" if "let_go" in request.POST else "bin"
-    wanted = several.numbers(request.POST.getlist("item"))[: several.MOST]
+    wanted = numbers(request.POST.getlist("item"))[: several.MOST]
     found = Item.everything.filter(pk__in=wanted, collection__in=list(seen.shelves)).select_related("owner")
     things = shelve(found, seen.shelves)
     with history.doing(request.user, Action.Kind.BACK, *things) as doing:

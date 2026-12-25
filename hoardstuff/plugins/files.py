@@ -198,8 +198,8 @@ def listed(value: str) -> list[str]:
 
 
 def whole(value: str) -> int | None:
-    match = re.match(r"\d+", value.replace(",", ""))
-    return int(match[0]) if match else None
+    match = re.match(r"\d+", value[:100].replace(",", ""))
+    return int(match[0]) if match and len(match[0]) < 16 else None
 
 
 def year(value) -> int | None:

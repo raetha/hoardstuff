@@ -19,11 +19,10 @@ from datetime import timedelta
 from functools import cache
 from pathlib import Path
 
-import requests
 from django.conf import settings
 from django.utils import timezone
 
-from .http import SourceError, body_of, reaching, user_agent
+from .http import SourceError, body_of, getting, reaching, user_agent
 
 log = logging.getLogger(__name__)
 
@@ -104,9 +103,9 @@ class Known:
             raise ValueError("made in another way")
         sources = [(str(key), int(count)) for key, count in about["sources"]]
         many = sum(count for _key, count in sources)
-        numbers = rest[many * LONG :].decode().split("\n")
-        if len(numbers) != many or any(count < 0 for _key, count in sources):
+        if any(count < 0 for _key, count in sources) or rest.count(b"\n", many * LONG) != max(many - 1, 0):
             raise ValueError("not complete")
+        numbers = rest[many * LONG :].decode().split("\n")
         prints = [int.from_bytes(rest[start : start + LONG]) for start in range(0, many * LONG, LONG)]
         return cls(prints, numbers, sources)
 
@@ -168,10 +167,7 @@ def known() -> Known | None:
 def fetch() -> None:
     """Gets the list anew. Raises SourceError when that doesn't work, and leaves the old one."""
     name = "GitHub"
-    with (
-        reaching(name),
-        requests.get(ADDRESS, headers={"User-Agent": user_agent()}, timeout=(5, 30), stream=True) as answer,
-    ):
+    with reaching(name), getting(ADDRESS, {"User-Agent": user_agent()}, (5, 30)) as answer:
         if answer.status_code != 200:
             raise SourceError(f"{name} answered {answer.status_code}", answer.status_code)
         packed = body_of(answer, MOST, within=600)

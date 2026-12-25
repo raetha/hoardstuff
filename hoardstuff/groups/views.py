@@ -40,7 +40,9 @@ def invitations_for(user):
 def group_answer(request, pk):
     """What someone who was asked to join says to that."""
     with transaction.atomic():
-        invitation = get_object_or_404(Invitation.objects.select_related("group"), group=pk, user=request.user)
+        invitation = get_object_or_404(
+            Invitation.objects.select_related("group"), group__in=Group.objects.filter(pk=pk), user=request.user
+        )
         found = invitation.group
         invitation.delete()
         if joined := "yes" in request.POST:
@@ -135,7 +137,7 @@ def group_person(request, pk):
     if not found.managed:
         raise PermissionDenied
     if (asked := request.POST.get("asked", "")).isdecimal():
-        found.invitations.filter(pk=asked).delete()
+        found.invitations.filter(pk=number(asked)).delete()
         messages.success(request, _("Taken back."))
         return redirect("group", pk)
     if member is None:

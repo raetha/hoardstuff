@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff.asked import number
+from hoardstuff.asked import number, numbers
 
 from . import copies, labels, several, tags
 from .access import open_to_change, shelve, shelves_of
@@ -115,7 +115,7 @@ def put(request):
 @require_POST
 def label_things(request):
     """Gives each of these things a code from here, and shows their labels."""
-    wanted = several.numbers(request.POST.get("items", "").split(","))
+    wanted = numbers(request.POST.get("items", "").split(","))
     things = [thing for thing in several.open_all(request.user, wanted) if thing.can_change(request.user)]
     if not things:
         raise PermissionDenied

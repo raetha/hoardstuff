@@ -9,6 +9,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from hoardstuff.asked import number
 from hoardstuff.groups.models import Group, GroupMember
 
 from .models import Item, Place
@@ -89,7 +90,7 @@ class Places:
 
     def get(self, pk) -> Place | None:
         """The place with this number, which may come straight from a request."""
-        return self._known.get(int(pk)) if str(pk or "").isdecimal() else None
+        return self._known.get(number(str(pk or "")))
 
     def labelled(self, code: str) -> Place | None:
         """The place whose label has this code."""

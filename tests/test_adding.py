@@ -11,6 +11,7 @@ from hoardstuff import jobs, lookup
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.inventory import covers
+from hoardstuff.lookup import http
 from tests.conftest import Answer
 
 DUNE = lookup.Candidate(
@@ -137,14 +138,14 @@ def test_a_thing_removed_meanwhile_gets_no_files(shelf, people, add, later, web,
 def test_only_a_name_that_cannot_be_found_now_is_tried_again(monkeypatch):
     def look(number):
         def fail(*args, **more):
-            raise covers.socket.gaierror(number, "no")
+            raise http.socket.gaierror(number, "no")
 
         return fail
 
-    monkeypatch.setattr(covers.socket, "getaddrinfo", look(covers.socket.EAI_AGAIN))
+    monkeypatch.setattr(http.socket, "getaddrinfo", look(http.socket.EAI_AGAIN))
     with pytest.raises(covers.NotNow):
         covers.fetch(["https://covers.example/1.jpg"], sure=True)
-    monkeypatch.setattr(covers.socket, "getaddrinfo", look(covers.socket.EAI_NONAME))
+    monkeypatch.setattr(http.socket, "getaddrinfo", look(http.socket.EAI_NONAME))
     assert covers.fetch(["https://covers.example/1.jpg"], sure=True) is None
 
 

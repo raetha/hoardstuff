@@ -3,6 +3,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.accounts.models import User
+from hoardstuff.asked import number
 
 from .models import Group
 
@@ -37,8 +38,13 @@ class GroupForm(forms.ModelForm):
         return kind
 
 
+class PeopleField(forms.ModelMultipleChoiceField):
+    def clean(self, value):
+        return super().clean([str(number(pk)) for pk in value or ()])  # SQLite gives an error for a longer one
+
+
 class NewGroupForm(GroupForm):
-    people = forms.ModelMultipleChoiceField(
+    people = PeopleField(
         User.objects.none(),
         label=gettext_lazy("Who's in it, besides you"),
         required=False,

@@ -1,16 +1,21 @@
 """Talking to a service with someone's account. Nothing here is cached or logged, since it is theirs."""
 
-import json as jsonlib
 import logging
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 import requests
 from django.utils.translation import gettext as _
 
+from hoardstuff.lookup.doubt import loads
 from hoardstuff.lookup.http import SourceError, reaching, read, user_agent
 
 log = logging.getLogger(__name__)
 MAX_BYTES = 20 * 1024 * 1024
+# How long all requests in a block may take together, and how much they may bring: [until, bytes left].
+_allowed: ContextVar[list | None] = ContextVar("allowed", default=None)
 
 
 class ServiceError(SourceError):
@@ -37,6 +42,17 @@ class Full(ServiceError):
     """The account has reached a limit of the service, so it takes nothing more until the person makes room."""
 
 
+@contextmanager
+def at_most(seconds: int, size: int):
+    """Stops the requests in this block when they go on for too long. A list comes in pages, and a service that never
+    says which is the last would otherwise be asked for ever, while everyone else's accounts wait."""
+    before = _allowed.set([time.monotonic() + seconds, size])
+    try:
+        yield
+    finally:
+        _allowed.reset(before)
+
+
 def _path(url: str, hide: str) -> str:
     path = urlsplit(url).path
     return path.replace(hide, "…") if hide else path
@@ -53,6 +69,10 @@ def send(
     that wants someone's token in the address itself."""
     if not url.startswith("https://"):
         raise ValueError("only https addresses")
+    allowed = _allowed.get()
+    if allowed and (time.monotonic() > allowed[0] or allowed[1] < 0):
+        log.warning("%s goes on for too long", name)
+        raise ServiceError(_("%(name)s sent more than expected.") % {"name": name})
     sent = {"User-Agent": user_agent(), "Accept": "application/json", **(headers or {})}
     method = method or ("GET" if json is None and form is None else "POST")
     with (
@@ -67,13 +87,15 @@ def send(
             wait = answer.headers.get("Retry-After", "")
             raise Busy(
                 _("%(name)s has had too many requests for now.") % {"name": name},
-                int(wait) if wait.isdecimal() else 60,
+                int(wait) if wait.isdecimal() and len(wait) < 9 else 60,
             )
         status, body = answer.status_code, read(name, answer, MAX_BYTES, ServiceError)
+    if allowed:
+        allowed[1] -= len(body)
     if text and status == 200:
         return status, body.decode(errors="replace")
     try:
-        return status, jsonlib.loads(body)
+        return status, loads(body)
     except ValueError as exc:
         if status == 200:
             log.warning("%s sent something that isn't JSON from %s", name, _path(url, hide))

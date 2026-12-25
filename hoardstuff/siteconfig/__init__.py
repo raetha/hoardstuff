@@ -446,7 +446,7 @@ def enabled(key: str) -> bool:
 def days(key: str, usual: int) -> timedelta | None:
     """A setting that is a number of days, with *usual* for one that can't be read. None is never."""
     text = get(key)
-    number = int(text) if text.isdecimal() else usual
+    number = int(text) if text.isdecimal() and len(text) < 9 else usual
     return timedelta(days=min(number, 3650)) if number else None
 
 

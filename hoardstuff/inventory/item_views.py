@@ -12,7 +12,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups
-from hoardstuff.asked import number
+from hoardstuff.asked import number, numbers
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
@@ -169,8 +169,7 @@ def item_contents(request, pk):
             done = ngettext("%(total)s thing added.", "%(total)s things added.", len(made)) % {"total": len(made)}
             _said(request, done if made else "", _("Type a title that isn't in there yet."), doing)
         else:
-            ticked = [int(pk) for pk in request.POST.getlist("item") if pk.isdecimal()]
-            things = list(shelf.items.filter(pk__in=ticked))
+            things = list(shelf.items.filter(pk__in=numbers(request.POST.getlist("item"))))
             for thing in things:
                 thing.collection = shelf
             with history.doing(request.user, Action.Kind.BOX, *things) as doing:

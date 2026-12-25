@@ -10,6 +10,11 @@ def number(text: str | None) -> int:
     return int(text) if text and text.isdecimal() and len(text) < 19 else 0
 
 
+def numbers(texts) -> list[int]:
+    """The numbers of several rows as a page sends them, each once."""
+    return [found for text in dict.fromkeys(texts) if (found := number(text))]
+
+
 PER_PAGE = 120
 
 
@@ -30,7 +35,7 @@ def after(request) -> str:
     """Where `next` says to go on to, when that is a page of this site."""
     there = request.GET.get("next", "")
     ours = url_has_allowed_host_and_scheme(there, {request.get_host()}, require_https=request.is_secure())
-    return there if ours else ""
+    return there if ours and there.startswith("/") else ""  # anything else would be taken for the name of a page
 
 
 def refused(request, form) -> None:
