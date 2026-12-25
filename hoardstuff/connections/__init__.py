@@ -102,10 +102,9 @@ def login(service: str) -> tuple[str, str]:
     """The id and key to use for whoever is asking, always from the same holder. Either can be empty."""
     known, user = services()[service], _signed_in()
     found = own(service, user) if user and (known.personal or known.own_first) else None
-    if found or known.personal:
-        pass
-    elif server_has(service) or not (found := user and earlier(service, user)):
-        return of_server(service)
+    if not found and not known.personal:
+        if server_has(service) or not (found := user and earlier(service, user)):
+            return of_server(service)
     return (found.settings.get("id", ""), found.secret) if found else ("", "")
 
 
