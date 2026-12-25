@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 
 from hoardstuff import public_links
 
+from . import history
 from .models import ADDS, CHANGES_ALL, Collection, Item
 
 
@@ -96,6 +97,7 @@ def targets_for(user, thing, shelves=None) -> list[Collection]:
 def move_to(thing, target, *, by) -> None:
     """Moves a thing to one of targets_for(). Its owner goes with it. What was everyone's becomes the mover's where
     nothing is everyone's."""
+    history.watch(thing)
     thing.owner = thing.belongs_to or (None if target.joint else by)
     thing.collection = target
     thing.save()

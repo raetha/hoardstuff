@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ action.get_kind_display }} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <p><a href="{% url 'changes' %}">{% translate "Recent changes" %}</a></p>
+  <div class="head"><div><h1>{{ action.get_kind_display }}</h1><p style="margin-top:10px">{{ action.at|moment }}, {% blocktranslate trimmed with person=action.by %}by {{ person }}{% endblocktranslate %}.{% if total %} {% blocktranslate trimmed count total=total %}{{ total }} thing.{% plural %}{{ total }} things.{% endblocktranslate %}{% endif %}{% if action.undone_at %} {% translate "Undone since." %}{% endif %}</p></div>
+    {% if action.can_undo %}<form method="post" action="{% url 'undo' action.pk %}" data-once>{% csrf_token %}<button class="btn go">{% if action.kind == "undo" %}{% translate "Redo" %}{% elif total > 1 %}{% translate "Undo all of it" %}{% else %}{% translate "Undo" %}{% endif %}</button></form>{% endif %}</div>
+  {% for list in lists %}<p>{% if list.put %}{% blocktranslate trimmed count put=list.put with name=list.name %}{{ put }} thing was put in {{ name }}.{% plural %}{{ put }} things were put in {{ name }}.{% endblocktranslate %}{% endif %} {% if list.out %}{% blocktranslate trimmed count out=list.out with name=list.name %}{{ out }} thing was taken out of {{ name }}.{% plural %}{{ out }} things were taken out of {{ name }}.{% endblocktranslate %}{% endif %}</p>{% endfor %}
+  {% if yours %}<p>{% blocktranslate trimmed count yours=yours %}What you noted for yourself changed on {{ yours }} thing.{% plural %}What you noted for yourself changed on {{ yours }} things.{% endblocktranslate %}</p>{% endif %}
+  {% for one in found %}<section class="change">
+    <h2>{% if one.thing.has_page %}<a href="{% url 'item' one.thing.pk %}">{{ one.thing.called }}</a>{% else %}{{ one.thing.called }}{% endif %}</h2>
+    {% if one.change.can_undo %}<form method="post" action="{% url 'change_undo_one' action.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ one.change.pk }}"><button class="btn" aria-label="{% blocktranslate trimmed with called=one.thing.called %}Undo it for {{ called }}{% endblocktranslate %}">{% translate "Undo it for this one" %}</button></form>{% endif %}
+    {% include "_was.html" with rows=one.rows item=one.thing change=one.change %}
+  </section>{% endfor %}
+  {% if more > 0 %}<p>{% blocktranslate trimmed count more=more %}And {{ more }} more.{% plural %}And {{ more }} more.{% endblocktranslate %}</p>{% endif %}
+</div>
+{% endblock %}

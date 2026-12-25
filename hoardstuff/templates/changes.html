@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Recent changes" %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <div class="head"><h1>{% translate "Recent changes" %}</h1></div>
+  {% if others %}<div class="pick" role="group" aria-label="{% translate "Whose changes to show" %}" style="margin-bottom:28px"><a href="{% url 'changes' %}"{% if not mine %} aria-current="true"{% endif %}>{% translate "Everyone's" %}</a><a href="?whose=mine"{% if mine %} aria-current="true"{% endif %}>{% translate "Only yours" %}</a></div>{% endif %}
+  <p>{% if others %}{% translate "What you did, and what others did to things that you can change." %}{% else %}{% translate "What you did to your things." %}{% endif %} {% translate "Undoing one leaves alone what was changed again since." %}{% if days %} {% blocktranslate trimmed count days=days %}Changes are kept for {{ days }} day.{% plural %}Changes are kept for {{ days }} days.{% endblocktranslate %}{% endif %}</p>
+  {% if page.object_list %}<ul class="plain did">{% for action in page %}<li><div><a href="{% url 'change' action.pk %}">{{ action.get_kind_display }}</a>{% if action.thing %}: <strong>{{ action.thing.called }}</strong>{% if action.more > 0 %} {% blocktranslate trimmed count more=action.more %}and {{ more }} more{% plural %}and {{ more }} more{% endblocktranslate %}{% endif %}{% elif action.beside %}: {% blocktranslate trimmed count total=action.beside %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}{% endif %}<br>
+    <span class="soft">{{ action.at|moment }}{% if action.by != user %}, {% blocktranslate trimmed with person=action.by %}by {{ person }}{% endblocktranslate %}{% endif %}{% if action.undone_at %}. {% translate "Undone since." %}{% endif %}</span></div>
+    {% if action.can_undo %}<form method="post" action="{% url 'undo' action.pk %}" data-once>{% csrf_token %}<button class="btn" aria-label="{% blocktranslate trimmed with kind=action.get_kind_display thing=action.thing.called|default:"" when=action.at|moment %}Undo: {{ kind }} {{ thing }}, {{ when }}{% endblocktranslate %}">{% if action.kind == "undo" %}{% translate "Redo" %}{% else %}{% translate "Undo" %}{% endif %}</button></form>{% endif %}</li>{% endfor %}</ul>
+  {% include "_pages.html" %}
+  {% else %}<p>{% translate "Nothing yet. What you add, change, move or remove from now on shows here." %}</p>{% endif %}
+</div>
+{% endblock %}

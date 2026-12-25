@@ -12,11 +12,11 @@ from django.utils.translation import gettext as _
 
 from hoardstuff.asked import number
 
-from . import boxes, copies, identifiers, tags
+from . import boxes, copies, history, identifiers, tags, undoing
 from .access import open_item, shelve, shelves_of
 from .forms import PlaceForm
 from .looking_up import may_scan
-from .models import Item, Place, Tag
+from .models import Action, Item, Place, Tag
 from .place_views import open_place
 from .places import Places, put
 
@@ -111,15 +111,16 @@ def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answ
         return Answer(_("%(called)s isn't yours to move.") % {"called": thing.called}, "problem")
     if thing.place_id == here.pk:
         return Answer(_("%(called)s is in %(place)s already.") % {"called": thing.called, "place": here}, "problem")
-    if 0 < count < thing.copies:
-        shelf = thing.collection
-        thing = copies.set_apart(thing, by=request.user, count=count)
-        thing.collection = shelf
-    places.tell(thing)
-    was = thing.where
+    with history.doing(request.user, Action.Kind.PLACE, thing) as done:
+        if 0 < count < thing.copies:
+            shelf = thing.collection
+            thing = copies.set_apart(thing, by=request.user, count=count)
+            thing.collection = shelf
+        places.tell(thing)
+        was = thing.where
+        put([thing], here)
     log = [entry for entry in _entries(request) if entry[0] != thing.pk]
-    request.session["moved"] = [[thing.pk, thing.place_id, here.pk], *log][:KEPT]
-    put([thing], here)
+    request.session["moved"] = [[thing.pk, thing.place_id, here.pk, done.action.pk], *log][:KEPT]
     values = {"called": thing.called, "place": here, "was": was and was.path}
     if was:
         return Answer(_("%(called)s is in %(place)s now. It was in %(was)s.") % values)
@@ -139,20 +140,22 @@ def _put_inside(places: Places, moved: Place | None, here: Place) -> Answer:
     return Answer(_("%(moved)s is in %(place)s now, with all that is in it.") % {"moved": moved, "place": here})
 
 
-# ---- what was moved, newest first, in the session: [thing, where it was, where it went]
+# ---- what was moved, newest first, in the session: [thing, where it was, where it went, the action it was]
 
 
 def _entries(request) -> list:
-    return request.session.get("moved", [])
+    return [entry for entry in request.session.get("moved", []) if len(entry) == 4]
 
 
 def _undo(request, places: Places, here: Place, pk: int) -> Answer:
     entry = next((entry for entry in _entries(request) if entry[0] == pk and entry[2] == here.pk), None)
-    thing = open_item(request.user, pk) if entry else None
-    was = places.get(entry[1]) if entry else None
-    if not entry or thing.place_id != here.pk or not places.can_put(thing) or (entry[1] and not was):
+    action = Action.objects.filter(pk=entry[3], by=request.user).first() if entry else None
+    if not action:
         return Answer(_("That can't be undone any more."), "problem")
-    put([thing], was)
+    thing, was = open_item(request.user, pk), places.get(entry[1])
+    outcome, _done = undoing.undo(request.user, list(action.changes.select_related("action")), action=action)
+    if not outcome.changed:
+        return Answer(f"{_("That can't be undone any more.")} {outcome.rest}".strip(), "problem")
     request.session["moved"] = [other for other in _entries(request) if other != entry]
     if was:
         return Answer(_("%(called)s is back in %(was)s.") % {"called": thing.called, "was": was.path})

@@ -196,6 +196,9 @@ summary::-webkit-details-marker { display: none; }
 }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes li { padding: 12px var(--gutter); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.notes li:has(form) { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+:is(.notes, .added) form { flex: none; }
+:is(.notes, .added) form button { min-height: 44px; margin: -10px 0; padding: 4px 6px; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .notes .error { background: var(--bad); color: var(--on-bad); }
 footer { padding: 18px var(--gutter); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line); }
 footer details p { margin: 8px 0 0; }
@@ -637,6 +640,9 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .addpic form { display: grid; gap: 10px; }
 .change { padding: 24px 0; border-top: 2px solid var(--ink); }
 .change h2 { font-size: 26px; margin-bottom: 4px; }
+.change > form { margin: 12px 0; }
+.did li { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.did li > div { flex: 1 1 260px; }
 .was { display: grid; grid-template-columns: 130px 1fr 1fr 124px; gap: 6px 20px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .was del { color: var(--soft); }
 .was img { height: 110px; width: auto; border-radius: 3px; }
