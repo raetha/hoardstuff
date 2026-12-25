@@ -548,7 +548,7 @@ A home server has little to spare, so what someone can take is limited, most of 
 
 Cards have no barcode, so the camera looks at the card itself. `static/cards.js` finds its edges, straightens it, and makes a **fingerprint**: 256 bits that say how light and colour go up and down over the card. The server counts in how many bits that differs from each card it knows (`lookup/pictures.py`).
 
-- **No model that learned from pictures.** Such a model needs a library and tens of megabytes, and a second or more for each look on a small server. All there is to tell apart are printed pictures that are known beforehand, and comparing 150,000 fingerprints takes about a twentieth of a second for a look, in plain Python.
+- **No model that learned from pictures.** The one for keywords (`hoardstuff/seeing/`) is off until an administrator turns it on, and takes much longer for each look. All there is to tell apart are printed pictures that are known beforehand, and comparing 150,000 fingerprints takes about a twentieth of a second for a look, in plain Python.
 - **The phone makes the fingerprint**, so no picture leaves it, and the server has little to do. Python makes the same one for the list. Change both together, and raise `FORM` and the number in `ADDRESS`.
 - **The edges are guessed**, since a table, a sleeve or the card's own frame has lines too. The phone sends the four likeliest places, and the best match among them counts.
 - **The list is made once for everyone** (`scripts/card_pictures.py`) and has only fingerprints and numbers. If each server made its own, each would have to download over a hundred thousand pictures. A server only fetches it when it has a collection of cards. It is in `/data/card-pictures`, and not in backups.
