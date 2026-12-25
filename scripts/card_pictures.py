@@ -30,6 +30,8 @@ AGENT = {"User-Agent": "HoardStuff card pictures (+https://github.com/raetha/hoa
 PACE = {"scryfall": 20, "tcgdex": 10, "ygoprodeck": 8}  # pictures a second. YGOPRODeck blocks who asks for over 20
 TRIES = 3
 MISSING = 0.03  # a list that lacks more of a source's cards than this isn't published
+# About 1,500 Magic cards with two sides have this same picture as their second, so it doesn't tell which card it is.
+BACK = 0xD234827FFFD661B26A52485491CFAD732D4B7D88002D9E6F2DEB7CA000089E6F
 
 
 def ask(address: str) -> requests.Response:
@@ -115,9 +117,10 @@ def make(last: pictures.Known) -> pictures.Known:
         new = [card for card in cards if card[0] not in there]
         print(f"{key}: {len(cards)} pictures, {len(new)} of them new", flush=True)
         kept = [(number, one) for number in dict.fromkeys(card[0] for card in cards) for one in there.get(number, ())]
-        found = kept + look(new, PACE[key])
-        if len(found) < len(cards) * (1 - MISSING) or not found:
-            sys.exit(f"{key} only gave {len(found)} of {len(cards)}. Nothing is written.")
+        fresh = look(new, PACE[key])
+        if len(new) - len(fresh) > len(cards) * MISSING or not kept + fresh:
+            sys.exit(f"{key} only gave {len(fresh)} of {len(new)} new pictures. Nothing is written.")
+        found = [(number, one) for number, one in kept + fresh if (one ^ BACK).bit_count() > pictures.SURE]
         made.numbers += [number for number, _one in found]
         made.prints += [one for _number, one in found]
         made.sources.append((key, len(found)))
