@@ -1,0 +1,58 @@
+name: Card pictures
+# Makes the list that servers recognize cards by (scripts/card_pictures.py), and puts it in the release
+# `card-pictures`, where lookup/pictures.py gets it. Weekly, and until the first release, when schedules start, on a
+# push to dev if the list is older than a week. Only new cards are looked at: the rest comes from the last list.
+
+on:
+  schedule:
+    - cron: "17 6 * * 3"
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-pictures
+  cancel-in-progress: false
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # to replace the file in its release
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LIST: cards-1.gz
+    steps:
+      - name: Get the last list, and see how old it is
+        id: last
+        run: |
+          made=$(gh release view card-pictures --json assets --jq ".assets[] | select(.name == \"$LIST\") | .updatedAt" || true)
+          if [ -n "$made" ]; then gh release download card-pictures --pattern "$LIST" --output "$RUNNER_TEMP/last.gz"; fi
+          due=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$made" ] && [ "$(date -d "$made" +%s)" -gt "$(date -d '7 days ago' +%s)" ]; then due=false; fi
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.last.outputs.due == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.last.outputs.due == 'true'
+        with:
+          python-version: "3.15"
+      - name: Make the new one
+        if: steps.last.outputs.due == 'true'
+        run: |
+          pip install -r requirements.txt
+          python3 scripts/card_pictures.py "$LIST" "$RUNNER_TEMP/last.gz"
+      - name: Publish it
+        if: steps.last.outputs.due == 'true'
+        run: |
+          gh release view card-pictures > /dev/null 2>&1 || gh release create card-pictures --prerelease --latest=false \
+            --target "$GITHUB_SHA" --title "Card pictures" \
+            --notes "What HoardStuff recognizes cards by. Servers with a collection of cards fetch it by themselves. It isn't a version of HoardStuff."
+          gh release upload card-pictures "$LIST" --clobber
