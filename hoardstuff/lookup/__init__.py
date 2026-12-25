@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.inventory import identifiers, seasons
 
-from . import platforms
+from . import pictures, platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .series import NUMBERED, Member, WholeSeries, numbers_between, plain_title
@@ -25,8 +25,8 @@ from .words import Words
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "credit", "details_from", "editions", "enrich", "find",
-    "kinds_with_additions", "kinds_with_series", "numbers_between", "ready", "source_name", "spine", "whole_series",
-    "with_spines",
+    "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "ready", "source_name", "spine",
+    "whole_series", "with_spines",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -95,6 +95,7 @@ class Result:
     of: Candidate | None = None  # the book or game these are editions of
     seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
     others: list = field(default_factory=list)  # sources worth asking too, as (key, name)
+    pictured: bool = False  # found by what a card looks like
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
@@ -296,6 +297,24 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True, so
         shops = False  # they only know the series, which has one barcode for all its issues
     found = _first(kind, result, "by_identifier", code, kind)
     result.candidates = found or (_by_product(kind, code, result) if shops else [])
+    return result
+
+
+def pictured(guesses: list[bytes]) -> Result:
+    """The cards that look most like one, by its fingerprint. *guesses* are for one card, see pictures.py."""
+    result = Result("", pictured=True)
+    if (known := pictures.known()) is None:
+        result.problems.append(_("Cards can't be recognized yet. Try again in a few minutes, or type the name."))
+        return result
+    matches = known.nearest(guesses, PAGE)
+    asked: dict[str, list[str]] = {}
+    for match in matches:
+        asked.setdefault(match.source, []).append(match.source_id)
+    found = {}
+    for key, numbers in asked.items():
+        if (plugin := _plugins().get(key)) and plugin.can("by_id") and plugin.ready():
+            found |= {(key, one.source_id): one for one in result.ask(plugin, "by_ids", numbers, "cards")}
+    result.candidates = [found[at] for match in matches if (at := (match.source, match.source_id)) in found]
     return result
 
 

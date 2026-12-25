@@ -12,6 +12,7 @@ Known work for later, most useful first within each group.
 - Undo more kinds of changes: removed receipts and files, deleted places, copies counted together, spines, tags, loans and wishes (`docs/architecture.md`, "Undoing").
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
+- Recognize cards without a connection to the server, and those that lie on their side or upside down.
 - Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
 - Keep a card collection in step with Moxfield or Archidekt.
 - Try Rebrickable and Brickset with a real account, and ask Brickset for more than 100 questions a day before many people sync with it.

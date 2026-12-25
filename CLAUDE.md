@@ -83,6 +83,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
 - Discogs' pictures, prices and collection data may not be used commercially, so never keep its pictures (`docs/integrations.md`, "Discogs").
+- A card's fingerprint is made in `static/cards.js` and in `lookup/pictures.py`, bit for bit the same (`docs/architecture.md`, "Cards by their picture"). Never send the camera's picture to the server.
 - Read a service's key with `connections.key`, never from siteconfig.
 - Text on screen is marked for translation, never with an f-string (`docs/development.md`, "Translations"). A test finds what isn't.
 - A built-in type's names, labels, choices and units are stored and compared in English. Show them with `said` or `counted` (`inventory/wording.py`), and never save or compare what those give.

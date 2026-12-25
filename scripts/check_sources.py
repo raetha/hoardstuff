@@ -81,6 +81,9 @@ QUESTIONS = [
     (TcgDex.search, [Words(publisher="jungle", number="11")], "snorlax", ["rarity", "artist"], True),
     (YgoProDeck.search, [Words("dark magician")], "dark magician", ["kind", "rules"], True),
     (YgoProDeck.search, [Words("LOB-005")], "dark magician", ["rarity", "series", "year"], True),
+    # What the camera finds.
+    (Scryfall.by_ids, [["d573ef03-4730-45aa-93dd-e45ac1dbaf4a"], "cards"], "lightning bolt", ["rarity"], True),
+    (YgoProDeck.by_ids, [["46986414", "89631139"], "cards"], "", ["kind", "rules"], True),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
 if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):

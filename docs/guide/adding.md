@@ -23,6 +23,16 @@ A book's own barcode starts with 978 or 979. Older paperbacks often have a shop'
 
 If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick.
 
+### A card without a barcode
+
+In a collection of card games, the camera also recognizes the card itself, if it is from Magic, Pokémon or Yu-Gi-Oh!. Choose **Scan with the camera** and hold the card upright, so that it about fills the frame. Once HoardStuff is sure, it lists the cards that look most like yours, the most alike first. If that takes long, **Show the closest cards** lists them anyway.
+
+The same picture is often on several printings. The set's sign and the number at the bottom of the card tell which one is yours. For Yu-Gi-Oh!, choose **Printings** to pick the set.
+
+It works best on a plain surface in even light. Shine on a foil card or its sleeve makes it harder: tilt it a little. A card in another language is often found too, since the picture is the same, but its details are the English ones. When a card isn't recognized, search for its name and number.
+
+The first time, your server needs a few minutes to get the list of what all cards look like. It then gets a new one every week. That list only comes to servers with a collection of cards. Without https, take a photo of the card instead.
+
 ### A comic's barcode
 
 A comic has a small barcode beside the big one. The big one only says which series it is. The small one says which issue, which cover and which printing. A phone reads both, so keep both in the frame. A USB scanner may have to be told to read the small one: look for "add-on" or "supplemental" in its manual. When you type the number, type all 17 digits.

@@ -451,12 +451,14 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
 
     finder.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const query = input.value.trim();
+      const picture = finder.elements.picture?.value; // of a card, from scan.js
+      const name = picture ? "picture" : "q";
+      const query = picture || input.value.trim();
       if (!query) return;
       const mine = ++turn;
       say(gettext("Looking…"));
       try {
-        const address = `${finder.action}?q=${encodeURIComponent(query)}`;
+        const address = `${finder.action}?${name}=${encodeURIComponent(query)}`;
         const markup = await ask(address);
         if (mine !== turn) return;
         results.innerHTML = markup;
@@ -464,7 +466,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         history.replaceState(null, "", address);
         // And so that choosing whose they are, or where they go, does too.
         for (const asked of finder.parentElement.querySelectorAll("form[data-autosubmit] input[type=hidden]")) {
-          if (asked.name === "q") asked.value = query;
+          if (asked.name === "q" || asked.name === "picture") Object.assign(asked, { name, value: query });
           else if (asked.name !== "box") asked.remove();
         }
         if (!scanned()) input.select();

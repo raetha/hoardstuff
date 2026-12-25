@@ -1,7 +1,7 @@
-    <input class="hide" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-label="{% translate "Photo of a barcode" %}">
+    <input class="hide" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-label="{% if kind.lookup == "cards" %}{% translate "Photo of a card or a barcode" %}{% else %}{% translate "Photo of a barcode" %}{% endif %}">
     <p id="camera-note" role="status" hidden></p>
-    <div id="camera" class="camera" data-reader="{% static 'vendor/zxing-wasm/reader.js' %}" data-wasm="{% static 'vendor/zxing-wasm/reader.wasm' %}"{% if small or kind.lookup == "comics" %} data-small{% endif %}{% if labels %} data-labels{% endif %} hidden>
+    <div id="camera" class="camera" data-reader="{% static 'vendor/zxing-wasm/reader.js' %}" data-wasm="{% static 'vendor/zxing-wasm/reader.wasm' %}"{% if small or kind.lookup == "comics" %} data-small{% endif %}{% if labels %} data-labels{% endif %}{% if kind.lookup == "cards" %} data-cards="{% url 'card_seen' %}"{% endif %} hidden>
       <div class="view"><video playsinline muted></video></div>
       <p role="status"></p>
-      <div class="row"><button class="btn" type="button" data-close>{% translate "Close the camera" %}</button><button class="btn" type="button" data-light aria-pressed="false" hidden>{% translate "Light" %}</button></div>
+      <div class="row">{% if kind.lookup == "cards" %}<button class="btn" type="button" data-closest>{% translate "Show the closest cards" %}</button>{% endif %}<button class="btn" type="button" data-close>{% translate "Close the camera" %}</button><button class="btn" type="button" data-light aria-pressed="false" hidden>{% translate "Light" %}</button></div>
     </div>
