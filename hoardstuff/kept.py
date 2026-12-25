@@ -25,7 +25,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.db.backends.signals import connection_created
 
-QUIET = {"django_session", "accounts_device", "jobs_job"}
+QUIET = {"django_session", "accounts_device", "jobs_job", "seeing_look"}
 # A UNION starts with a bracket, on databases other than SQLite.
 READS = re.compile(r"[\s(]*(SELECT|PRAGMA|SAVEPOINT|RELEASE|ROLLBACK|BEGIN|COMMIT|SET|SHOW|EXPLAIN)\b", re.IGNORECASE)
 TABLE = re.compile(r"\s*(?:INSERT(?: OR \w+| IGNORE)? INTO|UPDATE|DELETE FROM)\s+[\"`]?(\w+)", re.IGNORECASE)

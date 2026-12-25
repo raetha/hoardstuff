@@ -12,6 +12,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
+| `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
 | `hoardstuff/lending/` | Loans, and asking to borrow |
@@ -87,6 +88,12 @@ Text that people see is marked where it is written:
 
 Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
 
+## The words for pictures
+
+The words that HoardStuff recognizes in pictures are in `hoardstuff/seeing/words.py`. After adding or changing one, run `.venv/bin/pip install sentencepiece` and `.venv/bin/python scripts/make_words.py /tmp/words`. It downloads the whole model (1.5 GB) and some 2,600 public domain pictures of the Metropolitan Museum the first time, writes `words.npz`, and says how many of the pictures each word fits. Look at what a new word finds before you keep it: some only work with another prompt, or with `strict`. Servers judge their pictures again by themselves after the update.
+
+Another model needs another `NAME`, address, length and hash in `fetching.py`, the sizes in `model.py`, and new words from the script.
+
 ## The image
 
 `docker/Dockerfile` builds in one stage and copies the result into an empty image, so nothing removed is left in an earlier layer. Rules to keep:
@@ -160,3 +167,5 @@ For the owner, once:
 `.github/workflows/coins.yml` asks monthly whether a new year's coins have to be looked up, and opens an issue when they do. It runs `main`'s copy, so it starts once it is on `main`.
 
 `.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. It has the plain Compose file too, at `/compose.yaml`, which the install steps download. The tests build it too, so a change that breaks it can't merge.
+
+`.github/workflows/cards.yml` makes the list that servers recognize cards by (`scripts/card_pictures.py`), and puts it in the release `card-pictures`, which isn't a version of HoardStuff: leave it there. It runs weekly from `main`, and until that has the code, on a push to `dev` when the list is over a week old. The first run looks at about 150,000 pictures and takes some three hours. Later ones only look at new cards. When the fingerprint changes, raise `FORM` and the number in `ADDRESS` in `lookup/pictures.py`, and in `LIST` in the workflow.

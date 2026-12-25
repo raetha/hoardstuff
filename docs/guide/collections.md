@@ -1,6 +1,6 @@
 # Collections
 
-A collection holds one kind of thing: books, films, music, comics, board games, video games, LEGO sets, cards, coins, stamps, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
+A collection holds one kind of thing: books, films, music, comics, board games, video games, LEGO sets, cards, coins, stamps, art, jewelry, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
 
 ## Put up a shelf
 
@@ -24,9 +24,9 @@ A new collection comes last until you move it. **Back to how it started** shows 
 
 Every collection can be seen in these views, and HoardStuff remembers the one you used last, for each collection by itself:
 
-- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one. Cards, coins and stamps have no spine, so they have no shelf either, unless you [ask for it](#choose-how-it-opens). Where they are shown between spines, such as on the first page, they stand with their front to you.
+- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one. Cards, coins, stamps, art and jewelry have no spine, so they have no shelf either, unless you [ask for it](#choose-how-it-opens). Where they are shown between spines, such as on the first page, they stand with their front to you.
 - **Binder**, **Tray** or **Album** shows the fronts of cards, coins or stamps close together, 120 to a page. A card you have three of has **×3** on it.
-- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins and stamps this view is called **Pictures**.
+- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins, stamps, art and jewelry this view is called **Pictures**.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. For books, films and games it also shows [what is missing](#see-what-is-missing). For cards it is called **Sets**, and has the first cards of each.
 - **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
@@ -40,7 +40,7 @@ A [box set](adding.md#box-sets) stands there once. What is in it shows under **S
 
 ## Choose how it opens
 
-Books and board games open as a shelf. Films, music, video games, comics and LEGO sets open as covers, since few people have pictures of their spines. Cards open as a binder, coins as a tray and stamps as an album.
+Books and board games open as a shelf. Films, music, video games, comics and LEGO sets open as covers, since few people have pictures of their spines. Cards open as a binder, coins as a tray and stamps as an album. Art and jewelry open as pictures, each in its own shape.
 
 To change that for one collection, open **Sharing and settings** and pick another view at **Opens as**. Everyone who opens it gets that view first, and can still pick another. For a type of your own, [the type says it](types.md#your-own-types).
 
@@ -193,9 +193,12 @@ Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing:
 
 **Its spine on the shelf**, under a thing's pictures, puts a photo of the spine in place of the drawn one. For a board game, take the side of the box that you see on the shelf.
 
-1. Take a photo straight from the front, or pick a picture the thing already has, such as a scan of the whole wrapper.
-2. Draw a box around the spine, or move its four edges. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
-3. Choose **Put it on the shelf**.
+1. Take a photo, or pick a picture the thing already has, such as a scan of the whole wrapper. Get close, but keep a little of what is around the spine in view. It doesn't have to be straight, and the thing can stay in its row: aim at the middle of its spine.
+2. HoardStuff finds the spine, cuts it out and straightens it, also when you took it from an angle. The page shows where it thinks the spine is, and how it will look on the shelf. This happens on your own server: the photo goes nowhere else.
+3. If the outline is wrong, choose **Try another place**, or drag in the picture to move the nearest corner. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
+4. Choose **Put it on the shelf**.
+
+The first place is right for about four in five photos of a single thing, and less often in a full row, where two thin spines can look like one. Plain, even light helps, and so does a background that looks different from the spine.
 
 It gets the width it has in the picture, and the height of the drawn ones of its kind. Cases for films, games and CDs keep the size that such a case has, so that they stand in an even row when a photo wasn't taken quite straight. A Switch case is narrower than one for a PlayStation 4, and a DVD's is taller than both. A case that is clearly wider, such as a box set, gets the width of its photo. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
 

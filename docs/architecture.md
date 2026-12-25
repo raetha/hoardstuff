@@ -43,6 +43,17 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
 - A **spine** is a picture on the item itself (`spine`, `spine_ratio`), cut out of one of its pictures or fetched, and kept in one size. Only `inventory/spines.py` writes it. `spine_own` says that someone chose it, or chose to have none, so the source leaves it alone.
 
+### Photos of spines
+
+Someone who photographs a spine holds the phone at an angle, with a table or other spines around it. `inventory/edges.py` finds the four corners, and `spines.straighten` makes it look as if seen from the front.
+
+- **No model that learned from pictures, and no other service.** A spine has four straight sides, which can be looked for directly. That takes numpy, no download, and about 0.4 seconds on one core of a server. Models that cut things out are tens to hundreds of megabytes, and give a shape with soft edges, not corners.
+- **How it looks:** the clearest straight lines in a small copy of the photo, then every pair of them that could be the two long sides, with the best place for each end. Each guess is judged by how clear its sides and ends are, its size, and how near the middle it is. It loses when its sides go on past its ends, since it is then only a part, and when a clear line runs all along inside it, since it is then two things in a row. The corners are then put right on a sharper copy.
+- **How often it is right:** tried on 137 frames of phone videos of books and cereal boxes from Google's Objectron set, with half of them kept apart until the numbers above were chosen. On that half the first guess was right in 57 of 68, judged by eye, and one of the three in about 61. In 60 made-up rows of seven, put together from the same spines, the first was right in 68% and one of the three in 88%. The pictures aren't in the repository. No photos that people took for this were tried yet.
+- **So it is a guess, and shown as one.** Nothing is kept until someone has seen it, and there are two more places to try. Without JavaScript, those are links, and the corners are numbers.
+- The page draws its preview with the same steps in `app.js`. Change both together.
+- A picture that is long and narrow already was cut out before, and is taken whole.
+
 ## Files
 
 `hoardstuff/files` keeps receipts, rules, warranties and other papers with a thing. The content is in the data folder, beside the pictures, and what is known about it is in the database: `StoredFile` for the content, `Attachment` for a thing having it.
@@ -73,7 +84,7 @@ How it works:
 
 Two people who share collections can both have Dune, and one person can have it twice. Each of those is an item, and nothing ties them together in the database: `inventory/copies.py` works out which items are copies of one edition when a page asks, among the things that person may see. A table of editions that items point to was the other option. It would let one person's correction change someone else's thing, and tell people that a copy they can't see exists.
 
-- `copies.same` goes by ISBN first, then by the source's number, then by barcode. A source's number outranks a barcode because everything in one box can carry the same one. Without any of those, it is the same work with nothing that tells the two apart, such as another format, publisher or year. When in doubt, they are shown as editions.
+- `copies.same` goes by ISBN first, then by the source's number, then by barcode. A source's number outranks a barcode because everything in one box can carry the same one. Without any of those, it is the same work with nothing that tells the two apart, such as another format, publisher or year, or for art another size. When in doubt, they are shown as editions.
 - A count is enough while nothing differs. "One more" raises it, and `copies.set_apart` takes one out again as an item of its own, with its share of the price. `copies.join` puts two back into one count. It only does that when nothing would be lost: what someone noted differently is named, and both stay.
 - A new copy started from someone else's item takes what the thing is, never what was noted about their copy or fields they marked private.
 - While adding, `copies.find` tells a person's own copy in this collection from the copies of others and those in other collections. Only the first stops a scanned stack from being added by itself.
@@ -211,7 +222,7 @@ What someone does in one go is an `Action`, whether to one thing or to 2,000. Un
 - A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
 - **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
 - An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
-- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. Nor keywords from pictures: one that was taken away has its own way back on the thing's page. A collection has the bin.
 
 ## Where things are
 
@@ -252,9 +263,26 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
+- LEGO sets have charts of their own (`Page.lego`), which count pieces or sort by size. Those link to a search too, with a range where there is no pile.
 - How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
 - "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
 - None of these pages has a public version.
+
+## Keywords from pictures
+
+`hoardstuff/seeing/` recognizes what is in a picture, so that people can find every painting with flowers. It is a model with one task, not a language model, and runs on the server itself.
+
+- **The model** is SigLIP 2 from Google (B/32, 256 pixels), which turns a picture and a text into numbers that are alike when they fit. Its licences, Apache 2.0 for the code and the model and CC BY 4.0 for the rest, allow a paid service. The better known models for tags don't all.
+- **No second container.** Immich has one because it goes through tens of thousands of photos and faces. A household has some hundreds of pictures, looked at once each. The usual library for this (ONNX Runtime) doesn't run on Alpine, so `model.py` does the few steps of the model with numpy, in whole numbers of 8 bits. It takes 0.16 seconds for a picture on one core of a server and about 160 MB, only in the job, and gives nearly what the full model does (a cosine of 0.999).
+- **Only half of the model is needed.** The words are fixed, so `scripts/make_words.py` works out their numbers beforehand (`words.npz`), and a server only downloads the half that looks.
+- **It is off at first,** since it downloads 380 MB and uses a small machine's time. One thread, half a minute at a time.
+- **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures. Jewelry gets one kind, and at most three materials.
+- **Which things:** types whose details people fill in themselves: art, jewelry, stamps and people's own. A book's or film's genre says more than its cover.
+- **Running again:** `Look` has each picture's numbers and which model they are from. Another model (`fetching.NAME`) means looking again. Other words or limits (`judging.version()`) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
+- **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
+- **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
+
+Anything else that needs a picture's numbers uses `model.See(fetching.ready()).look(pictures)`, or the ones in `Look`.
 
 ## What is kept in memory
 
@@ -394,11 +422,13 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 This replaces everything for everyone, so nothing may be half done, whatever happens.
 
 - **Most of it is done while people go on.** `restoring.prepare` unpacks the backup beside the data, checks it, updates its database to this version and tries every table. Only then is someone asked to say yes, with what is in it on the page. Their yes names what they saw, by a random key.
-- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since the secret key can be another one. Several workers are no trouble, because all have stopped.
+- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since everything it had read may be another. Several workers are no trouble, because all have stopped.
 - **`closed.py` answers meanwhile,** with 503 and a page that goes on by itself, and with "ok" for the health check, or something might restart the container halfway.
 - **It can be cut off at any moment.** What goes and what comes is written down before the first file moves. Everything is a rename, and calling `put_in` again goes on where it was. After three tries, or when anything fails, all is moved back. With PostgreSQL or MariaDB the files go first and then the database, in one transaction, so a refusal there takes the files back too. A test cuts it off at every rename.
 - **`restore.json` isn't in the database,** which is replaced on the way. A step that nobody finished is forgotten at the next start, and after a day.
-- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. A database with triggers or views is refused, as is one where nobody runs the server. What can't be checked is whose accounts are in it, so the page says to trust whoever made it.
+- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. The name of what is at the top has to be plain: a disk of a Mac or a Windows computer takes `Database_url` for `database_url`. What can't be checked is whose accounts are in it, so the page says to trust whoever made it, and names who runs the server there and not here.
+- **Only the rows of its database are used.** A SQLite file has its layout as SQL, which SQLite runs when it uses the file, and most of the holes found in SQLite are in the parts that a layout can call on. So `doubting.py` first turns on SQLite's own guards and refuses any layout but plain tables and indexes: no triggers, views, virtual tables (such as FTS5) or generated columns. SQLite's check of the whole file comes after that, since it runs code of virtual tables too. Then the backup is brought up to date and its rows are copied to a database that HoardStuff makes itself, with the code of `copy_database`. That takes about 6 seconds with 10,000 things. Rows that contradict each other are refused.
+- **A changed backup is told by its seal** (`sealing.py`). `files.sha256` has what each file comes to, and `backup.json` a seal (HMAC) over that list and itself, made with `backup_key` from the data folder. That key and `secret_key` are never in a backup, or whoever changes one could seal it again, or make links that sign them in. A seal that is wrong refuses the backup; no seal, or another server's, says that HoardStuff can't tell, as an attacker can always take a seal off. Whoever can write to the data folder has the key, but also everything else. We didn't sign with a public key: a new server wouldn't know whose it is, and a password on the download already answers that.
 - **Everyone is signed out,** since a browser that was signed out after the backup was made would be let in again.
 - **An upload goes straight to the data folder,** like an export. `BodyLimitMiddleware` asks for the confirmation before it comes in, since a large one takes longer than a confirmation lasts.
 - The `restore` command does the same while HoardStuff is stopped, for when it doesn't start any more. It leaves the old files in `before-restore-…`.
@@ -502,6 +532,7 @@ A home server has little to spare, so what someone can take is limited, most of 
 - Shops don't list single issues, so UPCitemdb isn't asked about comics.
 - LEGO sets come from the lists Rebrickable publishes each day for anyone to use, searched here. That needs no key, and nobody is told what someone looks for. Brickset comes first for whoever has a key.
 - **Cards** are known by one source for each game. A plugin that says which game it knows in `only` is asked together with the others, instead of only the first that answers, and results are mixed. A card's `maker` is its game, its set is the `series` and its number the `series_number`, so printings of one card are editions of one work and a set is a series. What tells copies apart includes the finish and the grade (`copies.TELLING`).
+- A card in front of the camera is found by its picture: see below, "Cards by their picture".
 - Yu-Gi-Oh! results show no picture until one is added, since YGOPRODeck asks not to load pictures straight from its site.
 - Sports cards, coins and stamps are typed in. Numista lets nobody store or share its details outside one person's private project, CardSight AI only allows a short cache, SportsCardsPro wants a commercial licence for use in an app, and Colnect approves each application. Prices are another matter: see Numista there. `CollectionType.BY_HAND` has their lookup values, which say what fields a list fills.
 - Answers are kept for a day, and each source's pace limit is respected.
@@ -511,6 +542,18 @@ A home server has little to spare, so what someone can take is limited, most of 
 - **Keys and accounts** (`hoardstuff/connections/`) belong to a person, a family or the server, and the nearest one counts. Each service says which of those may hold one: a lookup key suits all three, an account with someone's own lists only the person. A request uses the keys of whoever makes it, a refresh those of the collection's owner.
 - **The pages about sources** (`connections/sources.py`) list every plugin that finds details or prices, under the built-in type it is for, or under Several types. What needs no key is there too. Choosing a type is a link, so it works without JavaScript, and Save then only touches the keys on the page. Each key links to its steps in the guide.
 - The sources are [plugins](plugins.md), so anyone can add one. A plugin's `rank` says when it is asked, and an unexpected failure in one is logged and shown as a source that couldn't answer. `lookup/` decides what to ask and keeps the requests; it never names a source.
+
+
+### Cards by their picture
+
+Cards have no barcode, so the camera looks at the card itself. `static/cards.js` finds its edges, straightens it, and makes a **fingerprint**: 256 bits that say how light and colour go up and down over the card. The server counts in how many bits that differs from each card it knows (`lookup/pictures.py`).
+
+- **No model that learned from pictures.** The one for keywords (`hoardstuff/seeing/`) is off until an administrator turns it on, and takes much longer for each look. All there is to tell apart are printed pictures that are known beforehand, and comparing 150,000 fingerprints takes about a twentieth of a second for a look, in plain Python.
+- **The phone makes the fingerprint**, so no picture leaves it, and the server has little to do. Python makes the same one for the list. Change both together, and raise `FORM` and the number in `ADDRESS`.
+- **The edges are guessed**, since a table, a sleeve or the card's own frame has lines too. The phone sends the four likeliest places, and the best match among them counts.
+- **The list is made once for everyone** (`scripts/card_pictures.py`) and has only fingerprints and numbers. If each server made its own, each would have to download over a hundred thousand pictures. A server only fetches it when it has a collection of cards. It is in `/data/card-pictures`, and not in backups.
+- **How well it does:** measured on 25 December 2026 with 600 photos made from real card pictures, turned, tilted, blurred, unevenly lit and with shine on half of them, against 13,500 cards of the three games. The card itself was among the first ten in 97 of 100, and a card of that name came first in 96. A single look was sure for 72, and wrong for 1 in 300. The colours matter: without them it was 93. Real phones, foil cards and the whole list of 150,000 were not measured.
+- **Sure or alike:** the camera goes on by itself once a card is within `SURE` bits twice in a row. The button shows whatever is within `ALIKE`. Nothing is added without asking, because one picture can be on many printings.
 
 ## Scanning
 
@@ -560,6 +603,8 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - A plugin that doesn't load is left out, and the rest still work.
 
 - OAuth 1.0a (`SecretSignIn`) wants a secret of the app, and one in our source would be for all to read. So for Discogs whoever runs the server registers an application there. Without one, people enter a personal token. No address to come back to is given: Discogs then shows a code to bring back, which works for a server that it can't reach.
+- Rebrickable and Brickset only give a token to a program that sends someone's username and password. Such a plugin fills in `log_in`, which gets them once and returns what to keep, so the password is in no table, no address and no log. Rebrickable then wants the token in the address: `ask` takes `hide` to keep it out of the log.
+- A LEGO set is matched by its number (`saving.lego_number`), never by name alone: several are called Millennium Falcon.
 - Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
 
 ## Export
@@ -596,6 +641,8 @@ Controls are plain and the same everywhere: ink, paper, and one strong colour fo
 **Views.** A type's shape says whether its things have a spine. Those in `looks.FLAT` have none, and `_bay.html`, lists and series show their front where a spine would be. A type says how it opens (`view`, or else what its shape suits) and a collection can say otherwise. The last view someone picked is kept in their session for each collection, since what suits books says nothing about coins.
 
 **Sections** are the level between a collection and its things, for collections of thousands: cards by game, coins by country. A field says it (`maker`, `series` or `data.` and a key), on the type or the collection. One collection for each game was the other way to do this. It would have made people choose before they add anything, and move cards afterwards. The first page of a collection shows them only when there are two or more, and any filter or search goes past them. Everyone who opens a collection sees its sections, also on a public link, so a private field never is one. They are counted in one pass over the collection and kept in memory until something changes. A page of a binder of 6,000 cards took 0.1 to 0.2 seconds where this was built.
+
+**Art and jewelry** are filled in by hand. Their fields follow [Object ID](https://icom.museum/en/resources/standards-guidelines/objectid/), the short list museums, police and insurers use to describe an object: kind, materials, measurements, marks, subject, period, maker and a description. Sizes are text, since people measure in centimetres or inches and a sculpture has three of them. The kind is in `format`, as for board games. `copies.title_tells` keeps their titles from joining things: a name like "pearl earrings" or "Untitled" says nothing about being the same one. Keywords found in pictures by a program never go in these fields.
 
 **Sets of cards** can have hundreds of cards, so the Sets view fetches the first of each and pages by set. Other series are short, and are shown whole.
 

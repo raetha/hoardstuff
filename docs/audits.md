@@ -16,6 +16,21 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, what a tampered file can do
+
+At the owner's request: backups first, then exports that are brought back, lists and other files people bring in, SQL across the project, and the open holes in the image's SQLite. Reviewed at `9266afb`.
+
+- **Backups:** fixed.
+    - A virtual table got past the check for one when its layout was written with a comment in it, and SQLite's own check of the file, which came first, ran its code. With the open holes in FTS5 that was a way to damage memory with a file. Now see "Putting one back" in `architecture.md`: strict reading, guards, and only rows are copied.
+    - A backup held the server's secret key, and putting one back took over the key in it. Whoever had changed or only read a backup could make links that set a password for anyone who hadn't signed in since. The key now stays out, and older backups' keys are ignored.
+    - On a disk that takes large and small letters for the same, `Database_url` in a backup could have named another database server. Worked out from the code, not tried on such a disk.
+    - Nothing told that a backup was changed. Now a seal does.
+    - The page named the first ten who run the server, by names they choose. An added administrator could stay out of sight. It now names all, with usernames, and who is new.
+- **Exports, lists, spreadsheets, EPUB, CBZ and XML:** nothing found that holds. An export is read value by value and saved through the same rules as the forms. It names no accounts, roles or settings of the server, and shares only when that is ticked. Pictures are written anew, nothing from a zip file is written under its own name, and XML can't fetch files or grow without end.
+- **SQL:** nothing found. Every query with something from outside goes through Django or as a parameter. The few that are put together have only names of our own tables, or names and numbers checked just before.
+- **SQLite in the image:** 3.54.1, Alpine's newest for 3.25. 3.55.0 fixes more holes, and only Alpine's test branch has it, which we don't mix in. The known ones need SQL of an attacker's own, or a view, a virtual table, a generated column, the session extension or a changed layout. HoardStuff uses none of those and now refuses a file with them, so none is known to be reachable. Every build takes Alpine's newest package, and fails while a fixed one is missing.
+- **Not tried:** SQLite with damaged files made by a fuzzer, and a Mac's or Windows computer's disk.
+
 ## 2026-12-25, expansions with their game (pull request 106)
 
 Not a full review: the steps that fit this one change, with backups from the browser and undoing merged in.

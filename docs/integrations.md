@@ -1,13 +1,13 @@
 # Other services
 
-Services HoardStuff could bring lists in from or stay in step with, by what they are for. It doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
+Services HoardStuff could bring lists in from or stay in step with, by what they are for. What people should know to choose one is in [the guide](guide/comparing.md). This page doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
 
 - **Bring in** is a file or an API. **Stay in step** needs an API that the service lets others use, and belongs to one person, not to the server.
 - *Raetha uses it* puts a service first. *Reads its file* means that its list can be [brought in](guide/importing.md) now. *Not checked* means that nobody has looked at what it allows.
 
 ## Rules for every service
 
-- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better, and never someone's password.
+- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better. Someone's password only when a service gives its token for nothing else, as Rebrickable and Brickset do: it is then used once and never kept.
 - **What someone owns stays what they own.** Many services also track what people watched, read or played without having it. Syncing with those sends what is owned, and takes back only what happened to those same things. It never adds a thing here.
 
 ## Books
@@ -115,7 +115,19 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | --- | --- | --- |
 | **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
 | **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| **LEGO's own account** | Nothing | People add sets on [LEGO's site and in its apps](https://www.lego.com/en-us/service/help-topics/article/registering-your-lego-sets). We found no API, export or sharing of that list, and nobody else who reads it. [Its terms](https://lego.com/legal/terms-of-use) don't mention other programs signing in for someone, and reserve its rights on text and data mining. We don't sign in there as someone. Looked for on 25 December 2026 |
 | BrickLink | | Not checked |
+
+### Sets that someone has
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **Rebrickable** | API | Both ways, by set list | Plugin written, not yet tried with a real account. [Its API](https://rebrickable.com/api/v3/docs/) wants each person's own key, and a token that it only gives for their username and password. One request a second |
+| **Brickset** | API, or its CSV as any spreadsheet | Both ways, with whole stars | Plugin written, not yet tried with a real account. [Its API](https://brickset.com/article/52664/api-version-3-documentation) wants a key, and a hash that it only gives for a username and password. Reading sets counts for the 100 a day, changing them doesn't |
+
+- The field names of Rebrickable's answers come from its documentation and what others wrote about it. Its site can't be reached from where this was built.
+- Changing something at Brickset takes its own number for a set, which costs a question. We don't keep those numbers, since that would be a list of everything someone has there.
+- Details come from Rebrickable's lists for both, since those know the same numbers and have no limit.
 
 ## Card games
 
@@ -126,6 +138,8 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | **YGOPRODeck** | Yu-Gi-Oh! | [Free](https://ygoprodeck.com/api-guide/), 20 requests a second. Pictures have to be kept here. Nothing said about commercial use. Has prices |
 | OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
 | Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
+
+HoardStuff recognizes a card by a list of fingerprints, which `scripts/card_pictures.py` makes from the small pictures of all three. It asks for each picture once and keeps 32 bytes that no picture can be made from, with the card's number there. No names, texts or pictures are passed on: a server asks the source itself for the few cards that look alike. Scryfall sets no limit for its pictures, TCGdex asks to be considerate, and YGOPRODeck wants each picture asked for only once.
 
 ## Sports cards, coins and stamps
 
@@ -183,6 +197,8 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **Trakt's client ID is a developer one,** which at most 16 people can sign in with. Before a release for everyone, ask Trakt for a production one, which is separate. It wants a privacy policy on the website, and to be named there.
 - **Signing in differs.** Trakt wants JSON, calls the device code `code`, and answers a bare 400 both while someone hasn't said yes and when the request is wrong. So a mistake there looks like waiting. Simkl follows the standard, and gives an account's name only to a GET. Raetha tried both on 23 December 2026: neither got past that, and both are fixed since.
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
+- **Limits at Trakt:** [announced for 2026](https://forums.trakt.tv/t/updating-trakt-limits-for-2026/101592): 100 things in the physical library of a free account and 10,000 with VIP, 1,000 and 100,000 in the digital one. In October 2026 they were [said not to be applied yet](https://github.com/Taxel/PlexTraktSync/discussions/2407). Its forum has closed since. [A full account answers 420](https://developer.trakt.tv/docs/user-account-limits); HoardStuff then says how many things didn't fit, and counts disc and digital apart.
+- **Things on disc at Trakt** will [need a format and a resolution](https://forums.trakt.tv/t/update-on-physical-library-handling/99933), also from other apps, or not count as physical. Trakt said in February 2026 that its new website asks for them. The plugin sends both: 1080p for Blu-ray, 2160p for 4K, and for a DVD 480 or 576 lines, going by the country its barcode starts with, or by region 1. Without either it sends no resolution. Not checked: how Trakt spells them, since its list couldn't be read, and anything with a real account.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
 - **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.

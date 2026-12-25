@@ -11,6 +11,7 @@ You don't need all of these. Start with the type you collect:
 | Board games | [BoardGameGeek](#boardgamegeek): box art, complexity | Free for non-commercial use | A form, then waiting a week or more |
 | Comics | [Metron](#metron): covers, variants | Free | An account and two clicks |
 | LEGO sets | [Brickset](#brickset): barcodes, ages, larger pictures | Free | A form |
+| LEGO sets | [Rebrickable](#rebrickable): only for linking your account | Free | An account and a click |
 | Music | [Discogs](#discogs): pressings that MusicBrainz doesn't have, and linking your account | Free | A short form |
 | Books | [Google Books](#google-books): more requests | Free | Several steps, and you can do without |
 
@@ -112,7 +113,16 @@ For LEGO sets.
 5. Choose **Submit**. Brickset doesn't say whether the key shows on the page or comes by email, so look in both places.
 6. [Paste it](#where-to-paste-a-key) in the box for Brickset.
 
-A key is good for 100 searches a day.
+A key is good for 100 searches a day. The same one also [keeps a collection in step](linking.md#lego-sets) with your account there.
+
+## Rebrickable
+
+For LEGO sets, and only to link your account. Looking sets up needs no key.
+
+1. [Make an account at Rebrickable](https://rebrickable.com), or sign in to the one you have.
+2. Open your **Settings** there, and then **API**.
+3. Make a key, and copy it.
+4. In HoardStuff, open your LEGO collection, choose **Sync**, and paste it under Rebrickable. More in [Linking accounts](linking.md#lego-sets).
 
 ## Discogs
 
@@ -189,6 +199,6 @@ On 24 December 2026, against what each service writes about it. Most of the page
 
 - **From the service's own pages:** Metron, BoardGameGeek, Google Books, PriceCharting, BrickEconomy, and most of IGDB.
 - **Partly from what others wrote:** the form at TMDB, the names of the buttons at Discogs, and which category to choose at Twitch.
-- **Not sure:** how the key reaches you at Brickset, and what Numista shows after you choose the free plan.
+- **Not sure:** how the key reaches you at Brickset, what the page for a key looks like at Rebrickable, and what Numista shows after you choose the free plan.
 
 Does a page look different? [Tell us](https://github.com/raetha/hoardstuff/issues), and we will correct it.

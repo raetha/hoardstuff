@@ -63,6 +63,7 @@ from hoardstuff.lookup.series import plain_title
 from hoardstuff.notices import reminding
 from hoardstuff.notices.models import Kind
 from hoardstuff.plugins import BadFile, Read, Record, Status
+from hoardstuff.seeing import keeping as keywords
 from hoardstuff.tracking.models import OutsideId, Personal
 from hoardstuff.wishes.models import Wish, WishLink, WishList
 
@@ -482,6 +483,8 @@ class Restorer:
                 self.together.append((item.pk, part, new))
             pictures = self._pictures(item, part, new=new)
             self._spine(item, part.part("spine"), new=new)
+            for word in part.part("keywords").words("taken_away"):
+                keywords.drop(item, word)
             if surely:
                 self._history(item, part, pictures)
             if not new:
@@ -549,11 +552,11 @@ class Restorer:
     def _record(self, title: str, part: Part, values: dict) -> Record:
         """What saving.Known needs to tell whether it is here."""
         source, number = self._source(part)
+        data = {path[5:]: value for path, value in values.items() if path.startswith("data.")}
         return Record(
             title=title, maker=values.get("maker", ""), year=values.get("year"),
             identifier=values.get("identifier", ""), owned=True,
-            data={path[5:]: value for path, value in values.items() if path.startswith("data.")},
-            ids=ids_of(SimpleNamespace(source=source, source_id=number)),
+            data=data, ids=ids_of(SimpleNamespace(source=source, source_id=number, data=data)),
         )  # fmt: skip
 
     @transaction.atomic

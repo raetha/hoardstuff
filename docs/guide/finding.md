@@ -20,11 +20,19 @@ To start from one collection, open it and choose **More filters**. On a thing's 
 
 ### One coin out of thousands
 
-Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
+Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Art has its **subject** there, and jewelry its **metal** and **stones**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
 
 You can also search for a coin the way collectors write it: **1909-S** finds the coins of 1909 with an S, and **1909-S VDB** the one with the initials.
 
 The address of a search holds all of it, so you can bookmark one. **Put all of these in a list** keeps what it found together in [a list](lists.md), and **Change several** [changes them together](collections.md#change-several-at-once).
+
+### What is in the picture
+
+On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship or a portrait, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too.
+
+A thing's page lists them under **Seen in its pictures**. A computer guessed them, so some will be wrong or missing. It can't tell a diamond from glass, for example. Anyone who can change the thing can take one away with **×**, and it doesn't come back unless you bring it back there.
+
+They are kept apart from everything you fill in, and never change your own fields, tags or lists. To have your own words on something, use [a list](lists.md) or [a field](types.md#your-own-fields).
 
 ### Unread, unwatched and unplayed
 
@@ -55,6 +63,7 @@ It doesn't pick what is lent to someone else, and picks a film rather than the b
 - **Where you buy**, with how many things came from each shop and what you spent there
 - **What you got each year**, and where it is kept
 - **For each type**, how far you are and how you rated it, and what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from
+- **For LEGO sets** also how many sets, pieces and minifigures you have, what you paid for each theme and per piece, how large your sets are and when they came out. A set you have twice counts twice in the pieces. Paid per piece only looks at sets with a price
 
 Click any bar or number to see the things it counts. **As a table**, under a chart, gives its exact numbers.
 

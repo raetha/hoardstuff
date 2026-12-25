@@ -30,7 +30,7 @@ class Shelfie(Plugin):
     about = "Your books, and what you paid."
     kinds = (
         "books",
-    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
+    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, art, jewelry, barcode, none
     file_help = "In Shelfie: Settings, then Export."
     file_link = "https://shelfie.example/settings/export"  # if everyone gets it from the same page
 
@@ -95,7 +95,7 @@ class Shelfie(Plugin):
         )
 ```
 
-- **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Never ask for the password they use there. For a service from before the standard, `DeviceSignIn` also takes `json=True`, `headers` and `code_name`, which is what it calls the device code when someone asks for the tokens: see [`trakt.py`](../hoardstuff/plugins/included/trakt.py).
+- **Signing in:** with `signin`, people get a short code to enter at the service, and HoardStuff looks after the tokens (OAuth 2.0 device authorization, RFC 8628). It works for a server at home, which the service can't reach. The client id isn't a secret; never put a client secret in a plugin. When a service has no such thing, set `key_help` and `key_link` instead and people enter a key. Ask for the password they use there only when a service gives its token for nothing else: fill in `log_in(key, username, password)`, which returns what to keep as `account.secret`. HoardStuff never keeps the password, so leave it out of that, and send it in the body (`form`), never in an address: see [`brickset.py`](../hoardstuff/plugins/included/brickset.py). For a service from before the standard, `DeviceSignIn` also takes `json=True`, `headers` and `code_name`, which is what it calls the device code when someone asks for the tokens: see [`trakt.py`](../hoardstuff/plugins/included/trakt.py).
 
 - **OAuth 1.0a:** for a service that has only that, give `signin` a `SecretSignIn`. It needs a secret, which each server's owner enters for themselves, so make `signin` a property that reads it with `server_login` and gives `None` without one: see [`discogs.py`](../hoardstuff/plugins/included/discogs.py). `signed` makes the header for each request.
 - **Folders:** when people sort their things into collections at the service, fill in `folders`, which gives `{number: name}`, and set `folder` on each record. People can then sync each folder with a collection of its own, and `push` gets the number in `record.folder`, or nothing for a collection that syncs with everything.
@@ -105,15 +105,15 @@ class Shelfie(Plugin):
 - `push` makes the service agree with one record, and must change nothing when it already does. It returns the record's `source_id` over there, or an empty text when the service doesn't know the thing.
 - Say what the service is like when it differs from a list of someone's books: `sends = "owned"` when `push` only tells it that someone has a thing, and people can then never add everything on its lists; `sends = "both"` when it keeps a collection and also what someone made of the things in it; `whole_stars = True` when it rounds ratings, so that four and a half here isn't replaced by its four; `says_all = False` when something can be missing there because it has no room for it, such as being halfway, and not because someone took it out; `knows_owned = False` when it can't say what someone has; `every_read = False` when it only gives the last time something was read or watched.
 - With `sends = "owned"`, `copy_of` can give a short text of what `push` says about someone's copy, such as its format. When that text changes, `push` gets the thing again.
-- `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`. Fill it in when the service gives them, since a number is a surer match than a title.
+- `record.ids` has the thing's numbers elsewhere, such as `{"tmdb": "603"}`, or `{"lego": "75192-1"}` for a set. Fill it in when the service gives them, since a number is a surer match than a title.
 - `account.state` is a dictionary to remember things in between runs.
 - `icon` shows beside your service's name, and on a collection that syncs with it: the `d` of one SVG path in a 24 by 24 box, drawn in black on white, or a tuple of several, each with its colour: `(("M0 0h24v24z", "#ba478f"), …)`. Without it, the first letter of the name shows. [Simple Icons](https://simpleicons.org) has many, free to use. Check that the service allows it, as [ours](integrations.md#icons) were.
 - `reads` and `changes` tell people what HoardStuff reads in their account and what it changes there, before they link it. Mark both for translation if you can. People then choose to bring things in once, every hour, or both ways. The last is only offered with `push`, which is never called for the other two.
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
-- `ask` sends a POST when it gets `json`, and anything else with `method="PATCH"`.
+- `ask` sends a POST when it gets `json` or `form`, and anything else with `method="PATCH"`.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy`, `Full` or `ServiceError`, which HoardStuff handles. `Full` is for an account that takes no more (it answers 420): the rest of that turn sends nothing, people see how many things didn't fit, and it is tried again an hour later. When the service has several limits, `room` says which one a thing counts for. Raise them yourself for what only you can tell.
 
-- `ask` puts in the container's log which address answered with an error, and which one, without what was asked for or answered.
+- `ask` puts in the container's log which address answered with an error, and which one, without what was asked for or answered. When a service wants a token in the address itself, give that as `hide`, and it stays out of the log.
 
 [`hardcover.py`](../hoardstuff/plugins/included/hardcover.py) is a full example.
 
@@ -164,6 +164,7 @@ Every method is optional: fill in what the service can do.
 - `amazon` in a `Candidate` or `Record` is Amazon's number (ASIN) for this very edition, if the service has it. Leave it out when it is only about the work.
 - `in_shops` is for a service that only knows what shops call a thing. HoardStuff then looks for that name.
 - `by_id` gives the same thing again, and keeps its details up to date.
+- `by_ids` does that for several things at once. Fill it in when the service can be asked for them together. Otherwise `by_id` is asked for each.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
 - `whole_series` gets the name of a series, a few `things` that someone has of it as `Candidate`s, and the kind. Give a `WholeSeries` with a `Member` for everything in it, or `None`. Find the series through those things where you can, since a name can stand for several. Fill in `number` if the series has them, `date` as a year or a whole date, and `announced=True` for what isn't out and has no date. HoardStuff puts them in order and drops a list that has none of the things in it. `series_kinds` names the kinds you can do this for, if they aren't the same as `kinds`.

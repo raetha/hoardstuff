@@ -86,6 +86,12 @@ for tool in sh busybox apk pip3 wget; do
     if inside "import shutil, sys; sys.exit(shutil.which('$tool') is None)"; then fail "the image has $tool"; fi
 done
 
+docker exec "$name" python3 entrypoint.py shell -v0 -c \
+    "from hoardstuff.seeing.model import np; np.ones((9, 9)) @ np.ones((9, 9))" || fail "it can't calculate with pictures"
+docker exec "$name" python3 entrypoint.py shell -v0 -c \
+    "from PIL import Image; from hoardstuff.inventory import edges; edges.find(Image.effect_noise((300, 400), 90).convert('RGB'))" \
+    || fail "it can't look for a spine in a photo"
+
 start
 sign_in
 grep -F "Our music" "$work/home" > /dev/null || fail "the collections were gone after a restart"

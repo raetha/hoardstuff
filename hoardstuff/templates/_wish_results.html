@@ -5,6 +5,7 @@
   <ul class="plain choose-seasons">{% for s in result.seasons %}<li><label class="tick"><input type="checkbox" name="season" value="{{ s.number }}"> <span>{% if s.number == "0" %}{% translate "Specials" %}{% else %}{% blocktranslate trimmed with number=s.number %}Season {{ number }}{% endblocktranslate %}{% endif %} <span class="soft">{{ s.year|default:"" }}</span></span></label>{% if s.set.others %}<a class="owned" href="{% url 'item' s.set.others.0.pk %}" aria-label="{% if s.number == "0" %}{% blocktranslate trimmed with set=s.set.others.0.called %}Specials: in {{ set }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with number=s.number set=s.set.others.0.called %}Season {{ number }}: in {{ set }}{% endblocktranslate %}{% endif %}">{% translate "You have it" %}</a>{% endif %}</li>{% endfor %}</ul>
   <button class="btn go">{% translate "Wish for these" %}</button></form>{% endif %}
 {% if result.product %}<p>{% blocktranslate trimmed with product=result.product %}That barcode is sold as “{{ product }}”. Which of these is it?{% endblocktranslate %}</p>{% endif %}
+{% if result.pictured and result.candidates %}<h2>{% translate "This looks like" %}</h2>{% endif %}
 {% if result.candidates %}
 <ul class="found">
 {% for found in result.candidates %}
@@ -14,7 +15,7 @@
   <div>
     <h3>{{ found.called }}</h3>
     <p>{{ found.maker }}{% if found.maker and found.year %}, {% endif %}{{ found.year|default:"" }}</p>
-    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}{% if found.credit %}<a href="{{ found.source_url }}" rel="noreferrer">{{ found.credit }}</a>{% else %}{% blocktranslate trimmed with source_name=found.source_name %}From {{ source_name }}.{% endblocktranslate %}{% endif %}</p>
+    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}{% if found.credit %}<a target="_blank" href="{{ found.source_url }}" rel="noreferrer">{{ found.credit }}</a>{% else %}{% blocktranslate trimmed with source_name=found.source_name %}From {{ source_name }}.{% endblocktranslate %}{% endif %}</p>
     {% for other in found.others %}<p class="also"><a class="owned" href="{% url 'item' other.pk %}">{% if other.belongs_to %}{% blocktranslate trimmed with place=other.collection %}You have this in {{ place }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with place=other.collection %}It's in {{ place }}{% endblocktranslate %}{% endif %}{% if other.kind_value %}, {{ other.kind_value }}{% endif %}</a></p>{% endfor %}
   </div>
   <div class="row">
@@ -25,5 +26,5 @@
 {% endfor %}
 </ul>
 {% if result.more or result.page > 1 %}<p class="row" style="margin-top:22px">{% if result.page > 1 %}<a class="btn" href="?{{ kept }}&amp;page={{ result.page|add:-1 }}#results">{% translate "Back a page" %}</a>{% endif %}{% if result.more %}<a class="btn" href="?{{ kept }}&amp;page={{ result.page|add:1 }}#results">{% translate "More results" %}</a>{% endif %}</p>{% endif %}
-{% elif not result.seasons %}<h2>{% if result.page > 1 %}{% translate "No more results" %}{% else %}{% blocktranslate trimmed with query=result.query %}Nothing found for “{{ query }}”{% endblocktranslate %}{% endif %}</h2>
+{% elif not result.seasons %}<h2>{% if result.page > 1 %}{% translate "No more results" %}{% elif result.pictured %}{% translate "That card isn't recognized" %}{% else %}{% blocktranslate trimmed with query=result.query %}Nothing found for “{{ query }}”{% endblocktranslate %}{% endif %}</h2>
 {% if not by_name and not result.identifier %}<p style="margin-top:14px">{% translate "This looks for barcodes only. To search by name, choose a type first." %}</p>{% endif %}{% endif %}

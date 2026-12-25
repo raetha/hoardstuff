@@ -17,6 +17,8 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import ngettext
 
+from hoardstuff.seeing import keeping
+
 from . import additions, boxes, copies, covers, details, history, removing, several
 from .access import owners_for, shelve, shelves_of
 from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture
@@ -181,6 +183,7 @@ class _Undoing:
             return bool(picture)
         back = Picture.everything.filter(item=thing, name=old).exclude(dropped_at=None).update(dropped_at=None)
         if back:
+            keeping.settle([thing.pk])
             history.note(thing, "picture", None, old)
         elif not thing.pictures.filter(name=old).exists():
             why.add("picture")

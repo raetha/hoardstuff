@@ -81,6 +81,13 @@ def test_linking_with_a_key(robin, shelfie, shelf):
     assert not Connection.objects.exists() and not Link.objects.exists()
 
 
+def test_comparing_is_offered_where_there_is_a_choice(robin, people):
+    for slug, offered in (("dvds", True), ("music", False)):  # Trakt and Simkl, and only Discogs
+        kind = CollectionType.objects.get(slug=slug)
+        shelf = Collection.objects.create(owner=people["robin"], name=slug, type=kind)
+        assert ("guide/comparing.html" in robin.get(f"/collections/{shelf.pk}/sync/").text) == offered
+
+
 def test_nothing_starts_before_someone_chose_how(robin, shelfie, shelf, monkeypatch):
     page = f"/collections/{shelf.pk}/sync/"
     before = robin.get(page).text

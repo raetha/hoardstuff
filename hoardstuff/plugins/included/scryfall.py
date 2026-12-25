@@ -1,3 +1,4 @@
+import json
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -124,6 +125,14 @@ class Scryfall(Plugin):
             return cls._card(card, printing=False) if card else None
         card = cls._get(f"cards/{quote(source_id)}")
         return cls._card(card, printing=True) if card.get("id") else None
+
+    @classmethod
+    def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
+        body = json.dumps({"identifiers": [{"id": source_id} for source_id in source_ids[:75]]}).encode()
+        headers = {"Accept": "application/json;q=0.9,*/*;q=0.8", "Content-Type": "application/json"}
+        address = "https://api.scryfall.com/cards/collection"
+        answer = read_json(cls.name, fetch(cls.name, address, headers=headers, pace=1, body=body))
+        return [cls._card(card, printing=True) for card in answer.get("data", [])]
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):

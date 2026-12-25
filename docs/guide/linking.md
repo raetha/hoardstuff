@@ -1,6 +1,6 @@
 # Linking accounts
 
-Do you also keep track of your books, films, comics or records at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
+Do you also keep track of your books, films, comics, records or LEGO sets at another service? Link your account there to a collection, and HoardStuff knows how far you are, when you read or watched something and how you rated it. Open the collection and choose **Sync**.
 
 | Service | For | What it does |
 | --- | --- | --- |
@@ -8,15 +8,21 @@ Do you also keep track of your books, films, comics or records at another servic
 | [Trakt](https://trakt.tv) | Films and series | Marks what you have as watched, with the date and your rating, and puts it in your collection there |
 | [Metron](https://metron.cloud) | Comics | The comics you have, the days you read them and your ratings, both ways |
 | [Discogs](https://www.discogs.com) | Music | The records you have and your ratings, both ways, by folder if you like |
+| [Rebrickable](https://rebrickable.com) | LEGO sets | The sets you have, both ways, by set list if you like |
+| [Brickset](https://brickset.com) | LEGO sets | The sets you have and your ratings, both ways |
 | [Simkl](https://simkl.com) | Films and series | Marks what you have as watched, with the date and your rating. Nothing is changed there |
+
+Not sure which one? [Choosing a service](comparing.md) has them side by side.
 
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
 The Marvel Comics app, Marvel Unlimited and DC Universe Infinite let no other program see your library either, and have no file to take out. [Add those comics by name](adding.md#comics), as **Digital**.
 
+LEGO has no way for other programs to see the sets in your LEGO account, and no file to take out. See [LEGO sets](#lego-sets) for what does work.
+
 ## Sync a collection
 
-1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one.
+1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff then never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one. Only Rebrickable and Brickset need your password there as well, [once](#lego-sets).
 2. Choose [how to sync](#ways-to-sync).
 3. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing. Not every service asks this.
 4. Choose **Start**. HoardStuff begins within a minute or two.
@@ -81,12 +87,25 @@ How you link it depends on your server. If whoever runs it entered [a Discogs ke
 - It keeps whole stars, so four and a half here is four there. Yours stays as it is.
 - Grades and notes from Discogs come along when a record is first added here. Yours are never sent.
 
+## LEGO sets
+
+The sets you added to your LEGO account, on LEGO's site or in its apps, can't be read by other programs. Adding a set there doesn't bring it here. [Scan the box or type its number](adding.md) here instead. If your sets are at Rebrickable or Brickset, link that.
+
+Both want two things: a key of your own ([Rebrickable's](keys.md#rebrickable), [Brickset's](keys.md#brickset)), and your username and password there. Neither has a page of its own where you can say yes. HoardStuff uses your password once, to get a pass from the service, and doesn't keep it. The pass works until you change your password there.
+
+- A set is known by its number, so two sets with the same name stay apart. A set here without a number isn't sent.
+- HoardStuff only adds sets there. A changed number of copies, or a set you remove, isn't changed there.
+- What you paid, places and notes are never sent.
+- **Rebrickable:** each of your collections can sync with one set list, or with every list. HoardStuff takes everything on a list as something you have. If you keep a list of sets you only want, choose the list with your own sets. It has no ratings.
+- **Brickset:** what you only want there isn't added here. It keeps whole stars, so four and a half here is four there. Yours stays as it is. Notes come along when a set is first added here.
+- **Brickset answers 100 questions a day** for each key. Syncing takes 24 of those, or more if you have over 500 sets, and each set that goes there takes one. So a large collection goes there over several days, and looking sets up with the same key can stop for the rest of a day. Rebrickable has no such limit.
+
 ## What happens
 
 - **The first time,** what the service says counts where the two differ. What it doesn't have is filled in from here.
 - **After that,** the latest change counts, wherever you made it. If both changed the same thing within the hour, HoardStuff's stands.
 - **Only your side of a thing** goes there, never where it is, what you paid, your notes, or anything about the people you share with.
-- **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron, Discogs and Trakt get everything in the collection that is yours.
+- **Things here** that you said something about are put on your list there, if the service knows their ISBN. Metron, Discogs, Trakt, Rebrickable and Brickset get everything in the collection that is yours.
 - **Taking something away** on one side doesn't take it away on the other, and it isn't added again.
 
 In a shared collection, each person links their own account. Nobody else can use it or see that you did, and a public page doesn't show the icon either.

@@ -28,6 +28,12 @@ def first_maker(names: str) -> str:
     return simple(re.split(r"[,;]| and ", names)[0])
 
 
+def lego_number(data: dict) -> str:
+    """A set's number with its version. Boxes leave that out, and then it is the first."""
+    number = str(data.get("set_number") or "").strip().lower()
+    return f"{number}-1" if number and "-" not in number else number
+
+
 def ids_of(item: Item) -> dict[str, str]:
     """The numbers other services know a thing by, as far as its own source tells."""
     kind, _, number = item.source_id.partition("/")
@@ -35,6 +41,8 @@ def ids_of(item: Item) -> dict[str, str]:
         return {"metron": item.source_id.partition("@")[0]}  # whichever cover it has
     if item.source == "discogs" and item.source_id:
         return {"discogs": item.source_id}
+    if number_there := lego_number(item.data):
+        return {"lego": number_there}
     return {"tmdb": number} if item.source == "tmdb" and kind == "movie" and number else {}
 
 
@@ -124,6 +132,9 @@ class Known:
         if item.source == "tmdb" and record.ids.get("tmdb") and number != record.ids["tmdb"]:
             return False
         if seasons.read(item.data) != seasons.read(record.data):
+            return False
+        one, other = lego_number(item.data), lego_number(record.data)
+        if one and other and one != other:  # several sets are called Millennium Falcon
             return False
         one, other = item.data.get("format"), record.data.get("format")
         if one and other and one != other:

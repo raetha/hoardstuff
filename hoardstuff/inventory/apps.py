@@ -28,6 +28,7 @@ class InventoryConfig(AppConfig):
     def ready(self):
         from . import (  # noqa: F401, they register their jobs
             additions,
+            cards,
             history,
             refresh,
             removing,

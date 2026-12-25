@@ -107,6 +107,6 @@ We tried both ways with a stand-in for Cloudflare, not with a real tunnel.
 ## Keep it safe
 
 - **Update often.** Look for a new HoardStuff and a new proxy every month, and more often if you hear of a hole. The examples name the proxy's exact version, so raise it in `compose.yaml`. See [Updates and backups](upkeep.md).
-- **Keep a backup somewhere else,** that the server itself can't delete.
+- **Keep a backup somewhere else,** that the server itself can't delete, and [lock it with a password](upkeep.md#backups), so that nobody can read or change it there.
 - **Leave open sign-up off** in Server settings, unless you want strangers to make accounts. Turn public links off if nobody uses them.
 - **Look at the log now and then.** Every sign-in and wrong password is in it, with the address: `docker compose logs hoardstuff`. HoardStuff stops someone at one address after 10 wrong passwords for an account, for 15 minutes. If you use fail2ban or CrowdSec, the line to look for is `Wrong password for 'name' from 203.0.113.7`.

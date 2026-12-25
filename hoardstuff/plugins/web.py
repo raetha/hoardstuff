@@ -37,14 +37,20 @@ class Full(ServiceError):
     """The account has reached a limit of the service, so it takes nothing more until the person makes room."""
 
 
+def _path(url: str, hide: str) -> str:
+    path = urlsplit(url).path
+    return path.replace(hide, "…") if hide else path
+
+
 def send(
     name: str, url: str, *, json: dict | None = None, form: dict | None = None, headers: dict | None = None,
     params: dict | None = None, method: str = "", timeout: tuple[int, int] = (5, 35), verify: bool | str = True,
-    text: bool = False,
+    text: bool = False, hide: str = "",
 ):  # fmt: skip
     """The status and the JSON of what a service answers. With *json* or *form* this is a POST, unless *method* says
     otherwise. Redirects aren't followed, so a key only ever goes to the address it is meant for. With *text* a 200
-    comes back as it was sent, for a service that doesn't answer in JSON."""
+    comes back as it was sent, for a service that doesn't answer in JSON. *hide* is kept out of the log, for a service
+    that wants someone's token in the address itself."""
     if not url.startswith("https://"):
         raise ValueError("only https addresses")
     sent = {"User-Agent": user_agent(), "Accept": "application/json", **(headers or {})}
@@ -70,21 +76,21 @@ def send(
         return status, jsonlib.loads(body)
     except ValueError as exc:
         if status == 200:
-            log.warning("%s sent something that isn't JSON from %s", name, urlsplit(url).path)
+            log.warning("%s sent something that isn't JSON from %s", name, _path(url, hide))
             raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
         return status, None
 
 
 def ask(
     name: str, url: str, *, json: dict | None = None, headers: dict | None = None, params: dict | None = None,
-    statuses: tuple[int, ...] = (200,), method: str = "",
+    statuses: tuple[int, ...] = (200,), method: str = "", form: dict | None = None, hide: str = "",
 ):  # fmt: skip
-    """What a service answers when all is well, read as JSON. With *json* this is a POST, unless *method* says
-    otherwise."""
-    status, answer = send(name, url, json=json, headers=headers, params=params, method=method)
+    """What a service answers when all is well, read as JSON. With *json* or *form* this is a POST, unless
+    *method* says otherwise. *hide* is kept out of the log."""
+    status, answer = send(name, url, json=json, form=form, headers=headers, params=params, method=method, hide=hide)
     if status not in statuses:
         # Without what was asked for or answered, which is someone's own.
-        log.warning("%s answered %s to %s", name, status, urlsplit(url).path)
+        log.warning("%s answered %s to %s", name, status, _path(url, hide))
     if status in (401, 403):
         raise Refused(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
     if status == 420:

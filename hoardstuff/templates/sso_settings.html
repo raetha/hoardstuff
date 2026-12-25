@@ -3,14 +3,14 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>{% translate "Signing in" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
-  <p>{% blocktranslate trimmed %}Let people sign in here with an account they have elsewhere. Passwords and passkeys keep working. <a href="https://raetha.github.io/hoardstuff/guide/single-sign-on.html" rel="noreferrer">How to set it up</a>.{% endblocktranslate %}</p>
+  <p>{% blocktranslate trimmed %}Let people sign in here with an account they have elsewhere. Passwords and passkeys keep working. <a target="_blank" href="https://raetha.github.io/hoardstuff/guide/single-sign-on.html" rel="noreferrer">How to set it up</a>.{% endblocktranslate %}</p>
   <form method="post" autocomplete="off" style="margin-top:28px">{% csrf_token %}
   <fieldset><legend>{% translate "Your own service" %}</legend>
     <p>{% translate "Authentik, Authelia, Keycloak, Pocket ID or anything else that speaks OpenID Connect. Give it this redirect address:" %}</p>
     <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'sso_back' 'sso' %}</code></li>{% endfor %}</ul>
     {% for row in own %}{% include "_setting.html" %}{% endfor %}</fieldset>
   <fieldset><legend>{% translate "Google" %}</legend>
-    <p>{% blocktranslate trimmed %}Make an OAuth client for a web application in the <a href="https://console.cloud.google.com/auth/clients" rel="noreferrer">Google Cloud console</a>, with this redirect address. It has to start with https.{% endblocktranslate %}</p>
+    <p>{% blocktranslate trimmed %}Make an OAuth client for a web application in the <a target="_blank" href="https://console.cloud.google.com/auth/clients" rel="noreferrer">Google Cloud console</a>, with this redirect address. It has to start with https.{% endblocktranslate %}</p>
     <ul class="plain">{% for base in bases %}<li><code>{{ base }}{% url 'sso_back' 'google' %}</code></li>{% endfor %}</ul>
     <p>{% url 'settings' as settings_url %}{% blocktranslate trimmed %}Anyone has a Google account, so people can only make a new account here with it if anyone may, under <a href="{{ settings_url }}">Server settings</a>. Others link it to the account you made for them.{% endblocktranslate %}</p>
     {% for row in google %}{% include "_setting.html" %}{% endfor %}</fieldset>

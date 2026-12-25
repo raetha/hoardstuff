@@ -13,7 +13,7 @@
     <label for="spine-picture">{% translate "Picture of the spine" %}</label>
     <input id="spine-picture" type="file" name="picture" accept="image/*" required{% if form.picture.errors %} aria-invalid="true" aria-describedby="spine-wrong"{% endif %}>
     {% if form.picture.errors %}<p class="err" id="spine-wrong">{{ form.picture.errors.0 }}</p>{% endif %}
-    <small>{% translate "Straight from the front works best. On the next page you cut away what is around it. The photo itself stays with the thing's pictures." %}</small>
+    <small>{% translate "Get close, with a little of what is around it still in view. Its edges are found and straightened on this server, and you can put them right on the next page. The photo itself stays with the thing's pictures." %}</small>
     <div class="row" style="margin-top:14px"><button class="btn go">{% translate "Next" %}</button></div></form>{% endif %}
   {% if pictures %}<h2 style="margin-top:32px">{% translate "Or use a picture it has" %}</h2>
   <p>{% translate "Good for a scan of the whole wrapper, or the back of a CD with its edges." %}</p>
