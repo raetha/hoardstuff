@@ -7,7 +7,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 ## Rules for every service
 
-- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better. Someone's password only when a service gives its token for nothing else, as Rebrickable and Brickset do: it is then used once and never kept.
+- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. Nobody but whoever runs the server ever registers an app or gets a key, unless a service leaves no other way. Sending people back from the service, as larger sites do, needs every server's address registered there beforehand. Only Discogs takes the address along with the question, so only there people come back by themselves. A key only when there is nothing better. Someone's password only when a service gives its token for nothing else, as Rebrickable and Brickset do: it is then used once and never kept.
 - **What someone owns stays what they own.** Many services also track what people watched, read or played without having it. Syncing with those sends what is owned, and takes back only what happened to those same things. It never adds a thing here.
 
 ## Books
@@ -122,8 +122,8 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **Rebrickable** | API | Both ways, by set list | Plugin written, not yet tried with a real account. [Its API](https://rebrickable.com/api/v3/docs/) wants each person's own key, and a token that it only gives for their username and password. One request a second |
-| **Brickset** | API, or its CSV as any spreadsheet | Both ways, with whole stars | Plugin written, not yet tried with a real account. [Its API](https://brickset.com/article/52664/api-version-3-documentation) wants a key, and a hash that it only gives for a username and password. Reading sets counts for the 100 a day, changing them doesn't |
+| **Rebrickable** | API | Both ways, by set list | Plugin written, not yet tried with a real account. [Its API](https://rebrickable.com/api/v3/docs/) wants a key, and a token that it only gives for someone's username and password. Its [terms](https://rebrickable.com/terms/) allow any use and don't say that everyone needs a key of their own, so the server's can serve everyone. One request a second |
+| **Brickset** | API, or its CSV as any spreadsheet | Both ways, with whole stars | Plugin written, not yet tried with a real account. [Its API](https://brickset.com/article/52664/api-version-3-documentation) wants a key, and a hash that it only gives for a username and password. Keys are for [apps and websites with users](https://www.brickset.com/article/52666/brickset-web-services), which can ask for more than 100 a day, so the server's can serve everyone. Reading sets counts for the 100 a day, changing them doesn't |
 
 - The field names of Rebrickable's answers come from its documentation and what others wrote about it. Its site can't be reached from where this was built.
 - Changing something at Brickset takes its own number for a set, which costs a question. We don't keep those numbers, since that would be a list of everything someone has there.

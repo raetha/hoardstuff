@@ -27,6 +27,7 @@ SETTINGS = {
     "bgg": ("", "bgg_token"),
     "googlebooks": ("", "google_books_key"),
     "brickset": ("", "brickset_key"),
+    "rebrickable": ("", "rebrickable_key"),
     "discogs": ("discogs_client_id", "discogs_client_secret"),
     "igdb": ("igdb_client_id", "igdb_client_secret"),
 }

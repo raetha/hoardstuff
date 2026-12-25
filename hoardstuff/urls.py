@@ -198,6 +198,7 @@ urlpatterns = [
     path("sources/", connections.sources, name="sources"),
     path("linked/", links.linked, name="linked"),
     path("linked/finish/", links.link_finish, name="link_finish"),
+    path("linked/back/", links.link_back, name="link_back"),
     path("linked/<slug:service>/", links.link, name="link"),
     path("linked/<slug:service>/unlink/", links.unlink, name="unlink"),
     path("settings/", siteconfig.edit, name="settings"),

@@ -22,7 +22,7 @@ LEGO has no way for other programs to see the sets in your LEGO account, and no 
 
 ## Sync a collection
 
-1. Where a service lets you, choose **Link**, open the address you see, and enter the short code there. HoardStuff then never sees your password. A service that has no such thing asks for a key instead, and the page says where to get one. Only Rebrickable and Brickset need your password there as well, [once](#lego-sets).
+1. Choose **Link**, then the button that opens the service. Sign in there, say yes, and come back. HoardStuff never sees your password. Three services work [a little differently](#what-each-service-asks-of-you).
 2. Choose [how to sync](#ways-to-sync).
 3. Say what to add from there: only what is marked as owned, everything except what you just want, or nothing. Not every service asks this.
 4. Choose **Start**. HoardStuff begins within a minute or two.
@@ -38,6 +38,23 @@ If linking or syncing doesn't work, the Sync page says why, and [the container's
 A collection that syncs shows the service's icon, on your shelves and on its own page. A red mark on it means the service wants you to sign in again. Choose the icon to see how it went, to sync now, or to choose **Stop syncing**.
 
 Trakt and Simkl know everything you ever watched, also what you don't have. A film or series you only watched is never added here.
+
+## What each service asks of you
+
+You never have to register an app. Where a service wants that, whoever runs the server does it once, for everyone.
+
+| Service | What you do | What whoever runs the server does first |
+| --- | --- | --- |
+| Trakt, Simkl, Hardcover | Sign in there and say yes | Nothing |
+| Discogs | Sign in there and say yes | Enters [a Discogs key](keys.md#discogs) |
+| Rebrickable | Enter your username and password there, once | Enters [a Rebrickable key](keys.md#rebrickable) |
+| Brickset | Enter your username and password there, once | Enters [a Brickset key](keys.md#brickset) |
+| Metron | Make a token there and paste it, once | Nothing |
+
+- **Trakt, Simkl and Hardcover** show a short code, usually filled in already. Check that it is the same as the one in HoardStuff. You can also enter it on another device.
+- **Rebrickable and Brickset** have no page where you can say yes, so HoardStuff needs your password [once](#lego-sets).
+- **Metron** has no such page either, but lets you make a token, so it never needs your password here.
+- **No key on the server yet?** The Sync page says so. You can wait for it, or link with a key of your own.
 
 ## Ways to sync
 
@@ -79,7 +96,7 @@ Metron asks for a token, which you [make on your page there](keys.md#metron). Ho
 
 ## Discogs
 
-How you link it depends on your server. If whoever runs it entered [a Discogs key](keys.md#discogs), choose **Link Discogs**, say yes there, and bring back the code it shows you. Otherwise make a personal access token at Discogs, and paste it: [the steps](keys.md#discogs).
+Once whoever runs your server entered [a Discogs key](keys.md#discogs), choose **Link Discogs** and say yes there. Discogs brings you back by itself. If it shows you a code instead, enter that on the Sync page. Without a key on the server, you can make a personal access token at Discogs and paste it: [the steps](keys.md#discogs).
 
 - **Folders:** you link your account once. Then each of your collections can sync with one folder, or with every folder. What is new in a folder is added to its own collection, and the rest to the collection that syncs with every folder. What you add here goes in the collection's folder there, or in Uncategorized.
 - Moving a record to another folder or collection isn't followed on the other side.
@@ -91,14 +108,14 @@ How you link it depends on your server. If whoever runs it entered [a Discogs ke
 
 The sets you added to your LEGO account, on LEGO's site or in its apps, can't be read by other programs. Adding a set there doesn't bring it here. [Scan the box or type its number](adding.md) here instead. If your sets are at Rebrickable or Brickset, link that.
 
-Both want two things: a key of your own ([Rebrickable's](keys.md#rebrickable), [Brickset's](keys.md#brickset)), and your username and password there. Neither has a page of its own where you can say yes. HoardStuff uses your password once, to get a pass from the service, and doesn't keep it. The pass works until you change your password there.
+Neither has a page of its own where you can say yes, so both want your username and password there. HoardStuff uses your password once, to get a pass from the service, and doesn't keep it. The pass works until you change your password there. They also want a key ([Rebrickable's](keys.md#rebrickable), [Brickset's](keys.md#brickset)). One from whoever runs the server does for everyone, and without that you can enter your own.
 
 - A set is known by its number, so two sets with the same name stay apart. A set here without a number isn't sent.
 - HoardStuff only adds sets there. A changed number of copies, or a set you remove, isn't changed there.
 - What you paid, places and notes are never sent.
 - **Rebrickable:** each of your collections can sync with one set list, or with every list. HoardStuff takes everything on a list as something you have. If you keep a list of sets you only want, choose the list with your own sets. It has no ratings.
 - **Brickset:** what you only want there isn't added here. It keeps whole stars, so four and a half here is four there. Yours stays as it is. Notes come along when a set is first added here.
-- **Brickset answers 100 questions a day** for each key. Syncing takes 24 of those, or more if you have over 500 sets, and each set that goes there takes one. So a large collection goes there over several days, and looking sets up with the same key can stop for the rest of a day. Rebrickable has no such limit.
+- **Brickset answers 100 questions a day** for each key. Syncing takes 24 of those, or more if you have over 500 sets, and each set that goes there takes one. So a large collection goes there over several days, and looking sets up with the same key can stop for the rest of a day. Everyone who uses the server's key shares those 100, so with three or more people syncing, or a lot of sets, choose **Use a key of your own** when you link. Rebrickable has no such limit.
 
 ## What happens
 

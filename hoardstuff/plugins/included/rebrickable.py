@@ -12,6 +12,7 @@ from hoardstuff.plugins import (
     PAGE,
     Account,
     Candidate,
+    LookupKey,
     Member,
     Plugin,
     Record,
@@ -30,6 +31,7 @@ from hoardstuff.plugins import (
 MOST = 60 * 1024 * 1024  # unpacked
 USERS = "https://rebrickable.com/api/v3/users"
 AT_ONCE = 500  # sets on a page
+STEPS = "https://raetha.github.io/hoardstuff/guide/keys.html#rebrickable"
 PAUSE = 1  # second between requests, which is what it allows
 
 
@@ -52,6 +54,12 @@ class Rebrickable(Plugin):
     key, name, kinds = "rebrickable", "Rebrickable", ("lego",)
     about = gettext_lazy("LEGO sets by name or number, with pictures and pieces.")
     rank = 20
+    # Looking sets up doesn't use it: it is there for RebrickableCollection.
+    lookup_key = LookupKey(
+        gettext_lazy("Looking sets up needs no key. With one, people can link their account with just their password."),
+        STEPS,
+        needed=False,
+    )
 
     @classmethod
     def _list(cls, name: str) -> list[dict]:
@@ -155,19 +163,20 @@ class RebrickableCollection(Plugin):
     key, name, kinds = "rebrickable-collection", "Rebrickable", ("lego",)
     about = gettext_lazy("Keeps your sets the same here and there, by set list if you like.")
     key_help = gettext_lazy("A key of your own, which is free.")
-    key_link = "https://raetha.github.io/hoardstuff/guide/keys.html#rebrickable"
+    key_link = STEPS
+    server_key = "rebrickable"
     reads = gettext_lazy("Your set lists, and the sets in them with how many you have.")
     changes = gettext_lazy("Adds the sets you have here to a set list. Takes nothing away.")
     details_from = "rebrickable"
     sends = "owned"
 
     def log_in(self, key, username, password):
-        # A key with a space in it would be read as a key and a token later on.
+        key = key.replace(" ", "")  # with a space in it, it would be read as a key and a token later on
         asked = {"username": username, "password": password}
-        answer = self._send("_token/", key.replace(" ", ""), form=asked, statuses=(200, 201))
+        answer = self._send("_token/", self.usable_key(key), form=asked, statuses=(200, 201))
         if not (token := answer.get("user_token")):
             raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
-        return f"{key.replace(' ', '')} {token}"
+        return f"{key} {token}"
 
     def check(self, account):
         return self._mine(account, "profile/").get("username") or ""
@@ -216,7 +225,7 @@ class RebrickableCollection(Plugin):
 
     def _mine(self, account: Account, what: str, **more) -> dict:
         key, _space, token = account.secret.partition(" ")
-        return self._send(f"{quote(token, safe='')}/{what}", key, hide=quote(token, safe=""), **more)
+        return self._send(f"{quote(token, safe='')}/{what}", self.usable_key(key), hide=quote(token, safe=""), **more)
 
     def _send(self, what: str, key: str, **more) -> dict:
         found = ask(self.name, f"{USERS}/{what}", headers={"Authorization": f"key {key}"}, **more)

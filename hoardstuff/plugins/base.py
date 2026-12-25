@@ -1,6 +1,8 @@
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from django.utils.translation import gettext as _
+
 from hoardstuff import connections
 from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.series import WholeSeries
@@ -11,6 +13,7 @@ from .files import File
 from .looking import LookupKey, Thing, Worth
 from .record import Record, Result, Season
 from .signin import DeviceSignIn, SecretSignIn
+from .web import SignInNeeded
 
 API = 1  # raised when a plugin written for the one before would stop working
 
@@ -55,10 +58,32 @@ class Plugin:
     signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
     key_link = ""  # the page that says how to get it
+    # For a key that takes a moment to make: the page at the service, and what to do there, in a sentence.
+    key_page = ""
+    key_steps = ""
+    # The plugin whose key, once whoever runs the server entered it, does for everyone who links their account. Until
+    # then people hear that they can ask for that, before they are shown how to get a key of their own.
+    server_key = ""
+    own_key = ""  # why someone may still want their own, or nothing when there is no reason to
+
+    @property
+    def has_server_key(self) -> bool:
+        return bool(self.server_key) and connections.server_has(self.server_key)
+
+    def usable_key(self, entered: str) -> str:
+        """The key someone entered, or else the server's. Keep only what they entered, so that a new key for the
+        server counts for everyone."""
+        key = (entered or (self.server_login(self.server_key)[1] if self.server_key else "")).replace(" ", "")
+        if not key:
+            raise SignInNeeded(
+                _("This server no longer has a key for %(name)s. Link your account again.") % {"name": self.name}
+            )
+        return key
 
     def log_in(self, key: str, username: str, password: str) -> str:
         """For a service that only gives a token to who fills in their password in the app itself. Returns what lets us
-        in from then on, for Account.secret. The password is never kept, so it can't be in there."""
+        in from then on, for Account.secret. The password is never kept, so it can't be in there. The key is empty
+        when the server's is to be used: see usable_key."""
         raise NotImplementedError
 
     # What people read before they link their account: what HoardStuff sees there, and what it changes there when they

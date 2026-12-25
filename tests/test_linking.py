@@ -208,12 +208,15 @@ def test_the_sign_is_only_for_who_linked_it(robin, client, link, shelf, people):
 def test_linking_with_a_code(robin, shelfie, shelf, monkeypatch):
     shelfie.signin = DeviceSignIn("id", "https://a.example", "https://b.example")
     pending = Pending("WXYZ-1", "https://shelfie.example/go", "secret-device-code")
-    answers = [None, Tokens("access", "refresh", 99.0)]
+    answers = [None, None, Tokens("access", "refresh", 99.0)]
     monkeypatch.setattr(accounts, "begin", lambda *args: pending)
     monkeypatch.setattr(accounts, "finish", lambda *args: answers.pop(0))
     seen = robin.post("/linked/shelfie/", {"for": shelf.pk}, follow=True).text
     assert "WXYZ-1" in seen and "secret-device-code" not in seen
     assert "hasn&#x27;t heard from you yet" in robin.post("/linked/finish/", follow=True).text
+    # The page looks by itself when someone comes back to it, and then says nothing when it is too early.
+    seen = robin.post("/linked/finish/", {"looked": 1}, follow=True).text
+    assert "WXYZ-1" in seen and "heard from you" not in seen and 'data-looks="5"' in seen
     robin.post("/linked/finish/")
     held = Connection.objects.get()
     assert (held.secret, held.state["refresh"]) == ("access", "refresh") and "WXYZ-1" not in robin.get("/linked/").text

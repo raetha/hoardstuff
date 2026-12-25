@@ -11,7 +11,7 @@ You don't need all of these. Start with the type you collect:
 | Board games | [BoardGameGeek](#boardgamegeek): box art, complexity | Free for non-commercial use | A form, then waiting a week or more |
 | Comics | [Metron](#metron): covers, variants | Free | An account and two clicks |
 | LEGO sets | [Brickset](#brickset): barcodes, ages, larger pictures | Free | A form |
-| LEGO sets | [Rebrickable](#rebrickable): only for linking your account | Free | An account and a click |
+| LEGO sets | [Rebrickable](#rebrickable): only for linking accounts | Free | An account and a click |
 | Music | [Discogs](#discogs): pressings that MusicBrainz doesn't have, and linking your account | Free | A short form |
 | Books | [Google Books](#google-books): more requests | Free | Several steps, and you can do without |
 
@@ -30,6 +30,7 @@ Everything else works [without a key](lookups.md). Sending email through a Googl
 Open **Your account → Data sources**, find the service, paste the key and choose **Save** at the bottom.
 
 - **Most keys work for everyone on the server,** so only one person has to get them: whoever runs it. The others see there which sources are on, and have nothing to enter.
+- **Some of those also let people link their accounts.** With a key for Discogs, Brickset or Rebrickable, everyone else [only signs in](linking.md#what-each-service-asks-of-you).
 - **Four keys are yours alone:** Metron, PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
 
 A key is a kind of password. Don't put it in an email or a screenshot. HoardStuff shows only its last four characters once it is saved.
@@ -115,16 +116,18 @@ For LEGO sets.
 5. Choose **Submit**. Brickset doesn't say whether the key shows on the page or comes by email, so look in both places.
 6. [Paste it](#where-to-paste-a-key) in the box for Brickset.
 
-A key is good for 100 searches a day. The same one also [keeps a collection in step](linking.md#lego-sets) with your account there.
+A key is good for 100 searches a day. The same one also lets everyone on the server [link their Brickset account](linking.md#lego-sets) with just their username and password. That takes 24 of the 100 for each of them.
 
 ## Rebrickable
 
-For LEGO sets, and only to link your account. Looking sets up needs no key.
+For LEGO sets, and only to link accounts there. Looking sets up needs no key. One key from whoever runs the server does for everyone.
 
 1. [Make an account at Rebrickable](https://rebrickable.com), or sign in to the one you have.
 2. Open your **Settings** there, and then **API**.
 3. Make a key, and copy it.
-4. In HoardStuff, open your LEGO collection, choose **Sync**, and paste it under Rebrickable. More in [Linking accounts](linking.md#lego-sets).
+4. [Paste it](#where-to-paste-a-key) in the box for Rebrickable. Everyone can then [link their account](linking.md#lego-sets) with just their username and password there.
+
+You don't run the server, and it has no key? Then open your LEGO collection, choose **Sync**, and paste yours under Rebrickable.
 
 ## Discogs
 
