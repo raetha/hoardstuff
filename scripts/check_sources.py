@@ -2,8 +2,8 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek, IGDB, Discogs, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set, and
-it only looks things up with them."""
+TMDB, BoardGameGeek, IGDB, Discogs, Metron, Brickset and Numista are only asked when their HOARDSTUFF_ keys are
+set, and it only looks things up with them. Services whose keys cost money are left out."""
 
 import os
 import re
@@ -47,6 +47,7 @@ from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabas
 from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
 from hoardstuff.plugins.included.metron import Metron  # noqa: E402
 from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
+from hoardstuff.plugins.included.numista import Numista  # noqa: E402
 from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
 from hoardstuff.plugins.included.rebrickable import Rebrickable  # noqa: E402
 from hoardstuff.plugins.included.scryfall import Scryfall  # noqa: E402
@@ -118,6 +119,10 @@ LOOKS = {
 }
 
 
+def looks_right(name: str) -> bool:
+    return bool(re.fullmatch(LOOKS[name], env.get(name)))
+
+
 def saying_why(send):
     """Sends a request, and prints what a source says when it refuses one. Everyone can read this, so long
     numbers are left out: they can be those of someone's account."""
@@ -134,8 +139,8 @@ def saying_why(send):
 
 def with_keys() -> list:
     """What to ask the sources whose keys are there. It says which are left out."""
-    for name, looks in LOOKS.items():
-        if (key := env.get(name)) and not re.fullmatch(looks, key):
+    for name in LOOKS:
+        if env.get(name) and not looks_right(name):
             print(f"::warning title=Keys::HOARDSTUFF_{name} doesn't look like such a key usually does")
     asked = []
     for names, questions in WITH_KEYS.items():
@@ -303,6 +308,28 @@ def check_amazon() -> int:
     return failed
 
 
+def check_coin() -> int:
+    """Whether Numista still says what a coin is worth, in two of the 2,000 requests a month that a key gives. Its
+    licence forbids publishing what it says, and everyone can read this log: so never print the price."""
+    if not (key := env.get("NUMISTA_KEY")):
+        print("Not asked, Numista: no HOARDSTUFF_NUMISTA_KEY")
+        return 0
+    # In HoardStuff everyone has their own. Here there is nobody, so it comes from the environment.
+    Numista.lookup_login = classmethod(lambda cls: ("", key))
+    coin = {"numista": "1492", "grade": "Very fine", "mint_mark": "S"}
+    try:
+        worth = Numista().worth(Thing("Morgan Dollar", "coins", year=1881, data=coin), "USD")
+    except SourceError as error:
+        busy = error.status in (0, 429) or error.status >= 500
+        print(f"::{'warning' if busy else 'error'} title=Numista::{error}")
+        return int(not busy)
+    if not worth or worth.amount <= 0 or worth.currency != "USD":
+        print("::error title=Numista::no price for a well-known coin")
+        return 1
+    print("Numista says what a coin is worth")
+    return 0
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     requests.get, requests.post = saying_why(requests.get), saying_why(requests.post)
@@ -312,6 +339,9 @@ def main() -> None:
         name, wrong = ask.__self__.name, problem(ask, words, *expected)
         if not wrong:
             answered.add(name)
+        elif name == BoardGameGeek.name and "refused" in wrong and not looks_right("BGG_TOKEN"):
+            # They look at each application themselves, so something else stands in for the token until then.
+            print(f"::warning title={name}::{wrong} It isn't a token yet.")
         elif re.search(r"\(5\d\d\)|could not be reached|cover didn't load|too many requests", wrong):
             hiccups.append((name, wrong))
         else:
@@ -379,6 +409,7 @@ def main() -> None:
     failed += check_series()
     failed += check_additions()
     failed += check_amazon()
+    failed += check_coin()
     sys.exit(1 if failed else 0)
 
 
