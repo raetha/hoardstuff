@@ -223,6 +223,13 @@ Typewriter|21327-1|2021|LEGO Ideas and CUUSOO|2079|No box|Built
 Orchid|10311-1|2022|Icons|608|Complete|Built
 Lion Knights' Castle|10305-1|2022|Icons|4514|Complete|In pieces
 Tree House|21318-1|2019|LEGO Ideas and CUUSOO|3036|Sealed|
+Medieval Blacksmith|21325-1|2021|LEGO Ideas and CUUSOO|2164|Complete|Built
+Titanic|10294-1|2021|Icons|9092|Complete|Built
+Galaxy Explorer|10497-1|2022|Icons|1254|Complete|Built
+AT-AT|75313-1|2021|Star Wars|6785|Complete|Built
+Millennium Falcon|75257-1|2019|Star Wars|1353|No box|In pieces
+Medieval Castle|31120-1|2021|Creator|1426|Complete|Built
+Ferrari Daytona SP3|42143-1|2022|Technic|3778|Sealed|
 """
 # name | game | year | set | number in it | rarity | finish | grade
 CARDS = """
@@ -613,6 +620,8 @@ class Command(BaseCommand):
             item.store, usual = STORES[item.seed % len(STORES)]
             item.price = usual + item.seed % 7 + 0.5
             item.acquired_on = date.today() - timedelta(days=item.seed % 1500)
+            if data.get("pieces"):  # which a set's price goes by
+                item.price = round(data["pieces"] * 0.09) + 0.99
         if title == "The Princess Bride":
             item.copies = 2
         if title == "Dune":  # both of them have it

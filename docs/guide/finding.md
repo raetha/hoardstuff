@@ -55,6 +55,7 @@ It doesn't pick what is lent to someone else, and picks a film rather than the b
 - **Where you buy**, with how many things came from each shop and what you spent there
 - **What you got each year**, and where it is kept
 - **For each type**, how far you are and how you rated it, and what you have most of: authors, genres, formats, series, decades, and any field you added that has a list to pick from
+- **For LEGO sets** also how many sets, pieces and minifigures you have, what you paid for each theme and per piece, how large your sets are and when they came out. A set you have twice counts twice in the pieces. Paid per piece only looks at sets with a price
 
 Click any bar or number to see the things it counts. **As a table**, under a chart, gives its exact numbers.
 

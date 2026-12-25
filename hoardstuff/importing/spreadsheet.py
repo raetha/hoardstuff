@@ -63,6 +63,8 @@ FIELD_NAMES = {
     "published": ["publication date", "cover date"],
     "publisher": ["publisher name"],
     "graded_by": ["grading company"],
+    "set_number": ["set num", "number"],
+    "minifigs": ["minifigures", "minifigs"],
     "certificate_number": ["slab certification number"],
 }
 
@@ -91,6 +93,9 @@ def targets(kind: str) -> dict[str, list[str]]:
         found["series"] = ["set", "set name", "edition name", "expansion", *NAMES["series"]]
         found["series_number"] = ["card number", "collector number", "number", *NAMES["series_number"]]
         found["title"] = ["card name", "card", *NAMES["title"]]
+    if kind == "lego":
+        found["title"] = ["set name", *NAMES["title"]]
+        found["copies"] = [*NAMES["copies"], "qty owned"]
     for field in known["fields"]:
         if field["key"] not in found:
             with_unit = simple(f"{field['label']} {field.get('unit', '')}")  # as our own export writes it

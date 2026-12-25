@@ -70,6 +70,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - Which coin or stamp fills which place of a book comes only from `inventory/slots.py`. Never rename a key in `printed_books.py` or change a line's place that is there: books and left out places are stored by them. Never add a catalogue's numbers (`docs/architecture.md`, "Coin books and stamp books").
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
+- A service gets someone's password only in a plugin's `log_in`, once, in the body of a request. Never keep or log it. A token that a service wants in its address goes in `ask(hide=…)`.
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
 - Discogs' pictures, prices and collection data may not be used commercially, so never keep its pictures (`docs/integrations.md`, "Discogs").

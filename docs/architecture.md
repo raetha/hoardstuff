@@ -216,6 +216,7 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
+- LEGO sets have charts of their own (`Page.lego`), which count pieces or sort by size. Those link to a search too, with a range where there is no pile.
 - How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
 - "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
 - None of these pages has a public version.
@@ -509,6 +510,8 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - A plugin that doesn't load is left out, and the rest still work.
 
 - OAuth 1.0a (`SecretSignIn`) wants a secret of the app, and one in our source would be for all to read. So for Discogs whoever runs the server registers an application there. Without one, people enter a personal token. No address to come back to is given: Discogs then shows a code to bring back, which works for a server that it can't reach.
+- Rebrickable and Brickset only give a token to a program that sends someone's username and password. Such a plugin fills in `log_in`, which gets them once and returns what to keep, so the password is in no table, no address and no log. Rebrickable then wants the token in the address: `ask` takes `hide` to keep it out of the log.
+- A LEGO set is matched by its number (`saving.lego_number`), never by name alone: several are called Millennium Falcon.
 - Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
 
 ## Export

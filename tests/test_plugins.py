@@ -38,9 +38,11 @@ def test_included_plugins(tmp_path):
         "kindle",
     }
     assert {key for key, plugin in found.plugins.items() if plugin.pushes} == {
+        "brickset-collection",
         "discogs-collection",
         "hardcover",
         "metron-collection",
+        "rebrickable-collection",
         "trakt",
     }
     for plugin in found.plugins.values():

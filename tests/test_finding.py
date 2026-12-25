@@ -294,6 +294,36 @@ def test_editions_of_one_work_count_once(ask, shelf, book):
     assert part["facts"][0] == {"label": "Different works", "says": "2"}
 
 
+def test_what_lego_statistics_count(ask, people):
+    shelf = Collection.objects.create(
+        owner=people["robin"], name="Bricks", type=CollectionType.objects.get(slug="lego")
+    )
+    for title, theme, year, pieces, copies, price in (
+        ("Falcon", "Star Wars", 2017, 7500, 1, 750), ("X-wing", "Star Wars", 2021, 500, 2, 50),
+        ("Orchid", "Icons", 2022, 600, 1, None), ("Bus", "City", 2022, 99, 1, None),
+    ):  # fmt: skip
+        Item.objects.create(
+            collection=shelf, title=title, maker=theme, year=year, copies=copies, price=price,
+            data={"pieces": pieces, "minifigs": 2, "subtheme": f"{theme} things"},
+        )  # fmt: skip
+    part = ask("", page="statistics").context["sections"][0]
+    facts = {fact["label"]: fact["says"] for fact in part["facts"]}
+    assert facts["Pieces in all"] == "9,199" and facts["Minifigures in all"] == "10"  # both X-wings count
+    assert facts["The largest"] == "7,500 pieces" and facts["Paid per piece"] == "$0.09"  # 800 for 8,500
+    charts = {chart["label"]: chart for chart in part["charts"]}
+    # A theme with one set counts too.
+    assert [(row["name"], row["total"]) for row in charts["Theme"]["rows"]] == [
+        ("Star Wars", 2), ("City", 1), ("Icons", 1),
+    ]  # fmt: skip
+    assert [row["total"] for row in charts["Pieces in each theme"]["rows"]] == ["8,500", "600", "99"]
+    assert len(charts["Subtheme"]["rows"]) == 3 and "Decade" not in charts
+    for label, totals in (("Size, in pieces", [1, 0, 0, 2, 0, 0, 1]), ("Came out in", [1, 0, 0, 0, 1, 2])):
+        columns = charts[label]["chart"]["columns"]
+        assert [column["total"] for column in columns] == totals
+        for column in columns:  # each leads to the sets it counted
+            assert len(_titles(ask(urlsplit(column["href"]).query))) == column["total"]
+
+
 # ---- how far someone is, and picking one
 
 
