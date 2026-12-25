@@ -1,6 +1,6 @@
 # Collections
 
-A collection holds one kind of thing: books, films, music, comics, board games, video games, LEGO sets, cards, coins, stamps, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
+A collection holds one kind of thing: books, films, music, comics, board games, video games, LEGO sets, cards, coins, stamps, art, jewelry, or a type you made yourself. On your home page each one is a painted shelf. Have as many as you like, also several of the same type.
 
 ## Put up a shelf
 
@@ -24,9 +24,9 @@ A new collection comes last until you move it. **Back to how it started** shows 
 
 Every collection can be seen in these views, and HoardStuff remembers the one you used last, for each collection by itself:
 
-- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one. Cards, coins and stamps have no spine, so they have no shelf either, unless you [ask for it](#choose-how-it-opens). Where they are shown between spines, such as on the first page, they stand with their front to you.
+- **Shelf** shows spines. A book's width comes from its pages, a record is taller than a CD, and the colour comes from the cover. Digital copies are only an outline. A picture of [the real spine](#show-the-real-spine) can take the place of a drawn one. Cards, coins, stamps, art and jewelry have no spine, so they have no shelf either, unless you [ask for it](#choose-how-it-opens). Where they are shown between spines, such as on the first page, they stand with their front to you.
 - **Binder**, **Tray** or **Album** shows the fronts of cards, coins or stamps close together, 120 to a page. A card you have three of has **×3** on it.
-- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins and stamps this view is called **Pictures**.
+- **Covers** shows pictures: the cover, or any picture you chose for it, such as a photo of the box. A thing without one gets a drawn cover. For cards, coins, stamps, art and jewelry this view is called **Pictures**.
 - **List** is a table with the details that say the most about each type: pages and publisher for books, running time and genre for films, format and publisher for comics, players and playing time for board games, platform and what you have for video games, finish and rarity for cards. It also has whose each thing is, if you share the collection, and where it is, if you keep [places](places.md). Choose **Title**, **Year** or who made it at the top of the table to sort by that. A column appears once something has a value for it. For your own fields and types, [you choose the columns](types.md).
 - **Series** puts what belongs together on a shelf of its own, in order: all the Ghostbusters films, a run of Discworld books, or every issue of Saga you have. It appears once something has a series, which many sources fill in and you can set under **Edit**. Film databases call this a collection; here a collection is always what you own. It also shows [what is missing](#see-what-is-missing-from-a-series). For cards it is called **Sets**, and has the first cards of each.
 - **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
@@ -38,7 +38,7 @@ A [box set](adding.md#box-sets) stands there once. What is in it shows under **S
 
 ## Choose how it opens
 
-Books and board games open as a shelf. Films, music, video games, comics and LEGO sets open as covers, since few people have pictures of their spines. Cards open as a binder, coins as a tray and stamps as an album.
+Books and board games open as a shelf. Films, music, video games, comics and LEGO sets open as covers, since few people have pictures of their spines. Cards open as a binder, coins as a tray and stamps as an album. Art and jewelry open as pictures, each in its own shape.
 
 To change that for one collection, open **Sharing and settings** and pick another view at **Opens as**. Everyone who opens it gets that view first, and can still pick another. For a type of your own, [the type says it](types.md#your-own-types).
 

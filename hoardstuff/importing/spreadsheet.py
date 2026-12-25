@@ -63,6 +63,13 @@ FIELD_NAMES = {
     "published": ["publication date", "cover date"],
     "publisher": ["publisher name"],
     "graded_by": ["grading company"],
+    "medium": ["medium", "materials", "material", "technique"],
+    "shows": ["subject", "subjects"],
+    "size": ["dimensions", "measurements"],
+    "markings": ["markings", "hallmark", "hallmarks", "inscription"],
+    "metals": ["metals", "material"],
+    "stones": ["stone", "gemstone", "gemstones", "gems"],
+    "carats": ["carat", "carat weight"],
     "certificate_number": ["slab certification number"],
 }
 

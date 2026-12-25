@@ -71,7 +71,8 @@ def item(request, pk):
     }  # fmt: skip
     kind = thing.collection.type.lookup
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
-    context |= {"amazon_page": page, "amazon_search": search}
+    # What was made once isn't for sale there under its name.
+    context |= {"amazon_page": page, "amazon_search": "" if kind in ("art", "jewelry") else search}
     context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing)
     return render(request, "item.html", context)
 

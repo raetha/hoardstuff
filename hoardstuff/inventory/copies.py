@@ -22,8 +22,17 @@ MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
 TELLING = (
     "format", "platform", "edition", "publisher", "label", "catalogue_number", "country", "region", "published", "file",
-    "language", "finish", "set_number", "parallel", "grade", "certificate_number", seasons.FIELD,
+    "language", "finish", "set_number", "parallel", "grade", "certificate_number", "medium", "size", seasons.FIELD,
 )  # fmt: skip
+UNTITLED = {"untitled", "no title", "unknown", "sans titre", "ohne titel", "sin título", "senza titolo"}
+
+
+def title_tells(kind, title: str) -> bool:
+    """Whether two things of this type with one title and maker are the same work. Jewelry is only called what it is,
+    such as pearl earrings, and many artworks have no title at all."""
+    if kind.lookup == kind.Lookup.JEWELRY:
+        return False
+    return kind.lookup != kind.Lookup.ART or title.strip(" .()[]").casefold() not in UNTITLED
 
 
 def _traits(item) -> tuple:

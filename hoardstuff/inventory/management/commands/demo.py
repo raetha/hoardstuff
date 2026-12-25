@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, printed_books, removing, spines
+from hoardstuff.inventory import boxes, copies, covers, details, places, printed_books, removing, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -273,6 +273,24 @@ Moon landing|United States|1969|10 cents|Scott C76|Mint, never hinged
 Liberty Bell|United States|1926|2 cents|Scott 627|Used
 Overland Express|Canada|1951|15 cents|Scott 314|Mint, hinged
 """
+# title | artist | year | kind | made with | what it shows | size | the picture that stands in for it
+ART = """
+Harbour before the rain|Ines Moreau|2016|Painting|Oil on canvas|sea, boats|50 × 70 cm|140x100 #8fb3c4 #2c5a73 #f1e2c0
+Untitled|Ines Moreau|2018|Painting|Acrylic on board|flowers|40 × 30 cm|90x120 #f3d9d0 #55692c #d9412b
+Our street in winter|Tomasz Lind|2021|Painting|Watercolour|houses, snow|24 × 32 cm|128x96 #dfe6ee #7a8798 #f4b81f
+Fox at the bins|Tomasz Lind|2020|Print|Linocut|animals, fox|30 × 30 cm|110x110 #f2ede4 #1f2a35 #e9793a
+Long dune|Adaeze Bello|2012|Photograph|Silver print|desert|30 × 90 cm|210x70 #e9e4da #8d8172 #cfc6b8
+Sleeping heron|Adaeze Bello|2019|Sculpture|Bronze|animals, birds|38 × 14 × 12 cm|70x130 #d8d2c6 #4b4238 #a8793a
+"""
+# title | maker | year | kind | metal | stones | size
+JEWELRY = """
+Grandma's engagement ring||1948|Ring|18k gold|Diamond, sapphire|Size 6½
+Pearl drop earrings|Lumen & Daughter|2015|Earrings|14k gold|Pearl|
+Moon pendant|Lumen & Daughter|2019|Pendant|Sterling silver|Moonstone|45 cm chain
+Leaf brooch||1925|Brooch or pin|Sterling silver|Marcasite|
+Charm bracelet||1972|Bracelet|Sterling silver||18 cm
+Everyday studs||2022|Earrings|Platinum|Diamond|
+"""
 # name | brand | nib | ink
 PENS = """
 Safari|Lamy|Medium|Blue
@@ -331,6 +349,19 @@ def _side(title, color, ink, band, long, wide):
     font = ImageFont.load_default(min(size[1] * 0.62, 1.2 * size[0] / len(title)))
     pen.text((size[0] * 0.47, size[1] / 2), title, ink, font, anchor="mm")
     return spines.cut(side)
+
+
+def _artwork(look: str) -> Image.Image:
+    """Stands in for a photo of a picture on the wall: some land, something in it, and a frame of its own shape."""
+    size, sky, land, thing = look.split()
+    wide, high = (6 * int(side) for side in size.split("x"))
+    made = Image.new("RGB", (wide, high), sky)
+    pen = ImageDraw.Draw(made)
+    pen.ellipse((-wide * 0.3, high * 0.62, wide * 0.9, high * 1.6), land)
+    pen.ellipse((wide * 0.4, high * 0.72, wide * 1.4, high * 1.7), land)
+    middle, across = (wide * 0.64, high * 0.4), min(wide, high) * 0.19
+    pen.ellipse((middle[0] - across, middle[1] - across, middle[0] + across, middle[1] + across), thing)
+    return made
 
 
 class Command(BaseCommand):
@@ -472,6 +503,22 @@ class Command(BaseCommand):
                 catalogue_number=number, state=state,
             )  # fmt: skip
 
+        walls = shelf(alex, "On our walls", "art", "slate")
+        for title, artist, year, kind, medium, shows, size, picture in rows(ART):
+            made = self._add(
+                walls, alex, title, artist, year, "Living room", format=kind, medium=medium,
+                shows=shows.split(", "), size=size,
+            )  # fmt: skip
+            covers.choose(made, covers.add(made, _artwork(picture), by=alex))
+            made.save()
+        jewels = shelf(robin, "Jewelry box", "jewelry", "plum")
+        for title, maker, year, kind, metals, stones, size in rows(JEWELRY):
+            self._add(
+                jewels, robin, title, maker, year, "Bedroom > Dresser", format=kind, metals=metals.split(", "),
+                stones=stones.split(", ") if stones else "", size=size,
+            )  # fmt: skip
+        jewels.memberships.create(user=alex, role="viewer")
+
         pen = CollectionType.objects.create(
             slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="box",
             lookup="none", created_by=alex,
@@ -606,7 +653,7 @@ class Command(BaseCommand):
         item.year = int(year) if year else None
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
-        item.data = {key: value for key, value in data.items() if value != ""}
+        item.data = {key: value for key, value in data.items() if value not in ("", [])}
         if "genre" in data:
             item.data["genre"] = details.split(data["genre"])
         if item.seed % 5:
