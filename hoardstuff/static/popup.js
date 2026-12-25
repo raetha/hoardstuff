@@ -24,7 +24,7 @@ if (window.HTMLDialogElement) {
     place.className = "said";
     place.setAttribute("role", "status");
     // It can lie over a button, so a tap takes it away.
-    place.addEventListener("click", (event) => event.target.closest("a") || place.replaceChildren());
+    place.addEventListener("click", (event) => event.target.closest("a, form") || place.replaceChildren());
     return place;
   };
   document.body.append(voice());
@@ -35,8 +35,8 @@ if (window.HTMLDialogElement) {
     for (const one of shown) one.removeAttribute("role");
     place.replaceChildren(...shown);
     clearTimeout(place.timer);
-    // What went wrong stays until something else is said.
-    if (!$(".error", place)) place.timer = setTimeout(() => place.replaceChildren(), SAID_FOR);
+    // What went wrong stays until something else is said, and so does what can be undone.
+    if (!$(".error, form", place)) place.timer = setTimeout(() => place.replaceChildren(), SAID_FOR);
   };
   const words = (text, kind = "") => {
     const body = document.createElement("div");
