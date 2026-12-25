@@ -1,6 +1,7 @@
 import pytest
 
 from hoardstuff.inventory import covers
+from hoardstuff.lookup import http
 
 
 @pytest.mark.parametrize(
@@ -18,5 +19,5 @@ from hoardstuff.inventory import covers
 )
 def test_pictures_come_from_the_internet_only(monkeypatch, url, address, fine):
     """An address someone gives may not lead into the network that the server is in."""
-    monkeypatch.setattr(covers.socket, "getaddrinfo", lambda *args, **kwargs: [(0, 0, 0, "", (address, 443))])
+    monkeypatch.setattr(http.socket, "getaddrinfo", lambda *args, **kwargs: [(0, 0, 0, "", (address, 443))])
     assert covers._public_address(url) is fine

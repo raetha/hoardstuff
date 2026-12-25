@@ -7,12 +7,11 @@ import shutil
 import time
 from pathlib import Path
 
-import requests
 from django.conf import settings
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop
 
-from hoardstuff.lookup.http import SourceError, body_of, reaching, user_agent
+from hoardstuff.lookup.http import SourceError, body_of, getting, reaching, user_agent
 
 NAME = "siglip2-b32-256"
 ADDRESS = "https://storage.googleapis.com/big_vision/siglip2/siglip2_b32_256.npz"
@@ -77,7 +76,7 @@ def _failed(why: str) -> None:
 def _piece(start: int) -> bytes:
     end = min(start + PIECE, SIZE)
     headers = {"User-Agent": user_agent(), "Range": f"bytes={start}-{end - 1}"}
-    with reaching("Google"), requests.get(ADDRESS, headers=headers, timeout=(5, 30), stream=True) as answer:
+    with reaching("Google"), getting(ADDRESS, headers, (5, 30)) as answer:
         if answer.status_code != 206:
             raise SourceError(f"answered {answer.status_code}", answer.status_code)
         found = body_of(answer, end - start, within=120)

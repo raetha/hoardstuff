@@ -18,7 +18,7 @@ def read(text: str) -> list[Asked]:
     """What a text such as "Batman (2016) #12" can mean, the likeliest first.
 
     A last number without a # is mostly the issue, but not in "Spider-Man 2099"."""
-    began = None
+    began, text = None, text[:300]
     if found := re.search(r"\((1[89]\d\d|20\d\d)\b[^)]*\)", text):
         began, text = int(found[1]), f"{text[: found.start()]} {text[found.end() :]}"
     text = " ".join(text.split())

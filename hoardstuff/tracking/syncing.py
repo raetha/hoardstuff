@@ -7,6 +7,7 @@ import logging
 import time
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import islice
 
 from django.db import transaction
 from django.utils import timezone
@@ -19,9 +20,11 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of, show_of
 from hoardstuff.inventory import private, seasons
 from hoardstuff.inventory.models import ADDS, Collection
+from hoardstuff.lookup import doubt
 from hoardstuff.plugins import Account, Busy, Full, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
+from hoardstuff.plugins.web import at_most
 
 from . import series
 from .models import Link, OutsideId, Personal, Synced
@@ -30,6 +33,8 @@ log = logging.getLogger(__name__)
 EVERY = timedelta(hours=1)
 SOON = timedelta(minutes=1)
 LONGEST = 40  # seconds for each turn
+# For getting the whole list of one account: seconds, bytes and things. Discogs gives 100 things a second.
+LIST_WITHIN, LIST_BYTES, LIST_THINGS = 20 * 60, 300 * 1024 * 1024, 100_000
 ASK_AGAIN = timedelta(days=30)  # about a thing the service didn't know
 SENT = "sent"  # the number of what was only put in a collection there, until a pull tells the real one
 FIELDS = ("status", "rating", "reads", "pages_read", "seconds_heard")
@@ -45,7 +50,7 @@ class OutOfTime(Exception):
 def learn_folders(held: Connection, plugin: Plugin, account: Account) -> None:
     """Remembers which folders there are, for people to pick from. The caller saves it."""
     if plugin.can("folders"):
-        held.state["folders"] = plugin.folders(account)
+        held.state["folders"] = doubt.folders(plugin.folders(account))
 
 
 def account_of(link: Link, plugin: Plugin) -> Account:
@@ -168,7 +173,8 @@ class Turn:
         learn_folders(self.link.connection, self.plugin, self.account)
         records, trouble = [], None
         try:
-            records.extend(self.plugin.pull(self.account))
+            with at_most(LIST_WITHIN, LIST_BYTES):
+                records.extend(map(doubt.record, islice(self.plugin.pull(self.account), LIST_THINGS)))
         except Exception as exc:
             if not records:
                 raise
@@ -263,7 +269,7 @@ class Turn:
             return {}
         if time.monotonic() > self.until:
             raise OutOfTime
-        return self.plugin.watched(self.account, show)
+        return doubt.watched(self.plugin.watched(self.account, show))
 
     def _learn_name(self) -> None:
         """Whose account it is, when the service didn't say while it was linked."""

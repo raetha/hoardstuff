@@ -174,7 +174,7 @@ class Tmdb(Plugin):
     @staticmethod
     def _series_name(collection: dict) -> str:
         """TMDB says "Ghostbusters Collection". Here a collection is what someone owns."""
-        return re.sub(r"\s+collection$", "", collection.get("name") or "", flags=re.IGNORECASE)
+        return re.sub(r"\s+collection$", "", (collection.get("name") or "")[:300], flags=re.IGNORECASE)
 
     @classmethod
     def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:

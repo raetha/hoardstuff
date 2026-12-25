@@ -25,10 +25,11 @@ MANY_EDITIONS = 500
 
 def _series(text: str) -> tuple[str, str]:
     """The name and number in a series statement, such as "Discworld ; 8" or "Discworld (Book 8)"."""
+    text = " ".join(text[:300].split())  # which also keeps the pattern quick
     number = r"(?:\s*[,;:(#\-–]+\s*|\s+(?=(?:no|nr|bk|book|vol|volume|pt|part)\b))"
     number += r"(?:(?:no|nr|bk|book|vol|volume|pt|part)\b\.?)?\s*#?\s*(\d+(?:\.\d+)?)\s*\)?$"
-    found = re.fullmatch(rf"(.*?){number}", text.strip(), re.IGNORECASE)
-    return (found[1].strip(" ,;:(-–"), found[2]) if found else (text.strip(), "")
+    found = re.fullmatch(rf"(.*?){number}", text, re.IGNORECASE)
+    return (found[1].strip(" ,;:(-–"), found[2]) if found else (text, "")
 
 
 class OpenLibrary(Plugin):

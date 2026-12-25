@@ -7,6 +7,7 @@ import logging
 
 from django.utils.translation import gettext as _
 
+from hoardstuff.lookup import doubt
 from hoardstuff.plugins import BadFile, File, Result
 from hoardstuff.plugins.loading import loaded
 
@@ -28,7 +29,7 @@ def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Re
             continue
         try:
             if plugin.recognises(file):
-                return plugin.read_file(file)
+                return _doubted(plugin.read_file(file))
         except BadFile:
             raise
         except Exception as exc:
@@ -38,4 +39,10 @@ def read(content: bytes, kind: str, columns: dict[str, str] | None = None) -> Re
         raise BadFile(_("None of this server's plugins can read this kind of file."))
     if file.root:
         raise BadFile(_("None of this server's plugins can read this kind of XML file."))
-    return read_spreadsheet(file.table, kind, columns)
+    return _doubted(read_spreadsheet(file.table, kind, columns))
+
+
+def _doubted(found: Result) -> Result:
+    """A file can hold anything, so each record is made to fit what it is for."""
+    found.records = [record for record in map(doubt.record, found.records) if record.title]
+    return found

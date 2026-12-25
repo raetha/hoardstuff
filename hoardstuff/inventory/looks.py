@@ -109,7 +109,7 @@ class Look:
 def _number(value, default: int) -> int:
     try:
         return int(float(value))
-    except TypeError, ValueError:
+    except TypeError, ValueError, OverflowError:
         return default
 
 

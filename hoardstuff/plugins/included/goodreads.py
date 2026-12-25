@@ -26,7 +26,7 @@ from hoardstuff.plugins import (
 
 def split_series(title: str) -> tuple[str, str, str]:
     """Goodreads writes "Dune (Dune Chronicles, #1)", with any further series after a semicolon."""
-    match = re.fullmatch(r"(.+?)\s*\(([^()]+?),?\s*#([\d.–-]+)(?:;[^()]*)?\)", title)
+    match = re.fullmatch(r"(.+?)\s*\(([^()]+?),?\s*#([\d.–-]+)(?:;[^()]*)?\)", title) if len(title) < 500 else None
     return match.groups() if match else (title, "", "")
 
 

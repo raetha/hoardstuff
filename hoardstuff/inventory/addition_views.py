@@ -9,7 +9,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
-from hoardstuff.asked import number
+from hoardstuff.asked import number, numbers
 
 from . import additions, copies, history, several
 from .access import open_to_change, shelve, shelves_of
@@ -50,7 +50,7 @@ def _choose(request, pk, *, base: bool):
                     additions.part(*pair(other))
                 history.tell(request, _("They're apart now."), doing)
         else:
-            ticked = shelve(here.filter(pk__in=several.numbers(request.POST.getlist("item"))[: several.MOST]), shelves)
+            ticked = shelve(here.filter(pk__in=numbers(request.POST.getlist("item"))[: several.MOST]), shelves)
             with history.doing(user, Action.Kind.EDIT) as doing:
                 done = sum(_join(user, *pair(one)) for one in ticked)
             if done:

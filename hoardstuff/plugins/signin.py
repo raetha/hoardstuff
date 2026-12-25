@@ -159,7 +159,7 @@ def begin(name: str, signin: DeviceSignIn | SecretSignIn) -> Pending:
                 interval=max(int(answer.get("interval") or 5), 1),
                 expires_at=time.time() + int(answer["expires_in"]),
             )
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as exc:
         log.warning("%s started a sign-in in a way that can't be read (%s)", name, type(exc).__name__)
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
     log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
@@ -214,7 +214,10 @@ def renew(name: str, signin: DeviceSignIn, tokens: Tokens) -> Tokens:
 def _tokens(name: str, answer, refresh: str = "") -> Tokens:
     try:
         lasts = int(answer.get("expires_in") or 0)
-        return Tokens(answer["access_token"], answer.get("refresh_token") or refresh, lasts and time.time() + lasts)
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        access, refresh = answer["access_token"], answer.get("refresh_token") or refresh
+        if not isinstance(access, str) or not isinstance(refresh, str):
+            raise TypeError("no text")
+        return Tokens(access, refresh, lasts and time.time() + lasts)
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as exc:
         log.warning("%s sent tokens that can't be read (%s)", name, type(exc).__name__)
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc

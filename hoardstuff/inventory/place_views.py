@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff.asked import page_of
+from hoardstuff.asked import number, page_of
 from hoardstuff.lending import loans
 
 from . import history, tags
@@ -108,7 +108,7 @@ def place_fill(request, pk):
     places, here = open_place(request.user, pk)
     shelves = shelves_of(request.user)
     query, only = request.GET.get("q", "").strip(), request.GET.get("in", "")
-    only = shelves.get(int(only)) if only.isdecimal() else None
+    only = shelves.get(number(only))
     loose = "loose" in request.GET or "find" not in request.GET
     items = Item.objects.filter(collection__in=[only] if only else shelves).exclude(place=here).select_related("owner")
     items = items.filter(box=None)  # what is in a box is where the box is

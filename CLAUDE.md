@@ -26,6 +26,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Several things at once get their collections with `access.shelve(items, access.shelves_of(person))`, never one by one: that is a query for each. A job uses `access.for_a_job`.
 - What several pages do goes in a module of its own, not in a page's `views.py` for others to import: see "Where things are in the code" in `docs/architecture.md`.
 - Read an answer from another service only with `body_of` or `read` in `lookup/http.py`, which notice one that breaks off or never ends.
+- What a plugin gives is used only after `lookup/doubt.py` has gone over it: a new way to ask one, or a new field of `Candidate`, `Member` or `Record`, is added there. Read JSON from outside with `doubt.loads`, and follow a redirect only through `http.getting` (`docs/architecture.md`, "What comes from elsewhere").
+- The number of a row that a request names is read with `asked.number` or `asked.numbers`, never `int`: SQLite gives an error for a long one.
 - Open a zip file that someone sent only with `open_zip` in `plugins/files.py`, and cut a text to a few hundred letters before looking for a pattern with two repeats next to each other in it (`docs/architecture.md`, "What one person can use up").
 - Anything new on a collection or item page must stay off its public page (`shelf.public`), unless anyone at all may see it.
 - Where a thing is reaches a page, a search or a file only through `places.Places(person)`, which knows what that person may see (`docs/architecture.md`, "Where things are"). Never read `item.place` to show it: pages use `item.where`.

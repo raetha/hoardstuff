@@ -111,6 +111,7 @@ class Shelfie(Plugin):
 - `reads` and `changes` tell people what HoardStuff reads in their account and what it changes there, before they link it. Mark both for translation if you can. People then choose to bring things in once, every hour, or both ways. The last is only offered with `push`, which is never called for the other two.
 - People choose which of their collections sync. The plugin doesn't notice: it gives everything on someone's lists, and `push` gets only things from those collections.
 - `ask` sends a POST when it gets `json` or `form`, and anything else with `method="PATCH"`.
+- What you give is checked before HoardStuff uses it: a value of the wrong kind counts as missing, and a link that isn't http or https is left out. An account's list is read for 20 minutes, 300 MB and 100,000 things at most.
 - Use `ask` for requests: it raises `SignInNeeded`, `Busy`, `Full` or `ServiceError`, which HoardStuff handles. `Full` is for an account that takes no more (it answers 420): the rest of that turn sends nothing, people see how many things didn't fit, and it is tried again an hour later. When the service has several limits, `room` says which one a thing counts for. Raise them yourself for what only you can tell.
 
 - `ask` puts in the container's log which address answered with an error, and which one, without what was asked for or answered. When a service wants a token in the address itself, give that as `hide`, and it stays out of the log.

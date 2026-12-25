@@ -34,7 +34,7 @@ def room() -> int:
     """How many bytes one person's files may take."""
     most = siteconfig.get("files_mb")
     default = siteconfig.OPTIONS["files_mb"].default
-    return int(most if most.isascii() and most.isdecimal() else default) * MB
+    return int(most if most.isascii() and most.isdecimal() and len(most) < 9 else default) * MB
 
 
 def _used(person) -> int:

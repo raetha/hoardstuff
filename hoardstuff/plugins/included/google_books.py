@@ -75,7 +75,7 @@ class GoogleBooks(Plugin):
             title += f": {info['subtitle']}"
         pictures = {size: url.replace("http://", "https://", 1) for size, url in info.get("imageLinks", {}).items()}
         # One volume's description has markup, which a list of them leaves out.
-        summary = re.sub(r"<(br|/p)\b[^>]*>", "\n", info.get("description", ""))
+        summary = re.sub(r"<(br|/p)\b[^<>]*>", "\n", info.get("description", ""))
         return Candidate(
             title=title,
             maker=joined(info.get("authors", [])),
@@ -87,7 +87,7 @@ class GoogleBooks(Plugin):
                 "pages": info.get("pageCount"),
                 "language": language(info.get("language", "")),
                 "subjects": several(info.get("categories", [])),
-                "summary": html.unescape(re.sub(r"<[^>]+>", "", summary)).strip(),
+                "summary": html.unescape(re.sub(r"<[^<>]+>", "", summary)).strip(),
             },
             cover_url=pictures.get("thumbnail", ""),
             cover_full=next((pictures[s] for s in ("extraLarge", "large", "medium", "small") if s in pictures), ""),

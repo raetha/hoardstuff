@@ -115,6 +115,22 @@ class AddressMiddleware(FirstThisMiddleware):
         return redirect_to_login(request.get_full_path(), reverse("address_needed"))
 
 
+class PlainTextMiddleware:
+    """Refuses a text with a NUL in it, in the address or a form. No browser sends one by itself, and PostgreSQL can't
+    keep or look for it, so anyone could otherwise get an error page anywhere."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view, args, kwargs):  # after the one for CSRF, which reads the form
+        sent = (text for form in (request.GET, request.POST) for name, texts in form.lists() for text in (name, *texts))
+        if "\0" in request.path or any("\0" in text for text in sent):
+            return HttpResponse(_("That can't be read."), status=400, content_type="text/plain")
+
+
 class BodyLimitMiddleware:
     """Refuses to take in more than a page here can use. Without it a stranger could fill the server's memory
     by sending the sign-in page something huge, since Django puts whatever comes aside before asking who sent it."""

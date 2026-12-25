@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import languages
+from hoardstuff.asked import numbers
 from hoardstuff.inventory import private
 from hoardstuff.inventory.access import collections_of, open_collection
 from hoardstuff.inventory.models import CHANGES_ALL, Item
@@ -59,7 +60,7 @@ def _sent(response, file: str):
 def export_file(request):
     mine = "mine" in request.GET
     back = "export_mine" if mine else "export"
-    asked = {int(pk) for pk in request.GET.getlist("collection") if pk.isdecimal()}
+    asked = set(numbers(request.GET.getlist("collection")))
     if not asked:
         messages.error(request, _("Choose at least one collection."))
         return redirect(back)

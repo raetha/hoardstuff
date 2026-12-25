@@ -62,6 +62,7 @@ MIDDLEWARE = [
     "hoardstuff.accounts.middleware.DeviceMiddleware",
     "hoardstuff.clock.ClockMiddleware",
     "hoardstuff.accounts.middleware.BodyLimitMiddleware",
+    "hoardstuff.accounts.middleware.PlainTextMiddleware",
     "hoardstuff.accounts.middleware.FirstRunMiddleware",
     "hoardstuff.connections.middleware.AskerMiddleware",
     "hoardstuff.accounts.middleware.TwoStepMiddleware",

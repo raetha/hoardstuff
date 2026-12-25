@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
+from hoardstuff.asked import number
 from hoardstuff.importing import filling
 
 from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags
@@ -161,7 +162,7 @@ def item_new(request, pk):
         picked, found = chosen.signed, lookup.enrich(chosen)
         details.take(item, found)
     copy_of = request.POST.get("copy_of") or request.GET.get("copy_of", "")
-    copied = open_item(request.user, int(copy_of)) if copy_of.isdecimal() and not found else None
+    copied = open_item(request.user, number(copy_of)) if copy_of.isdecimal() and not found else None
     if copied:
         copies.start_like(item, copied, by=request.user)
     saving = request.method == "POST" and "save" in request.POST
@@ -174,7 +175,7 @@ def item_new(request, pk):
             if field["kind"] in ("text", "choice") and (given := request.GET.get(f"data.{field['key']}")):
                 item.data[field["key"]] = given[:200]
         if request.GET.get("like", "").isdecimal():
-            _start_like(item, open_item(request.user, int(request.GET["like"])))
+            _start_like(item, open_item(request.user, number(request.GET["like"])))
     owners = owners_for(shelf, request.user)
     before = details.snapshot(item)
     given = (request.POST, request.FILES) if saving else ()
