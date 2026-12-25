@@ -63,6 +63,13 @@ def people(db):
 
 
 @pytest.fixture
+def robin(client, people):
+    """A browser that Robin is signed in with."""
+    client.force_login(people["robin"])
+    return client
+
+
+@pytest.fixture
 def family(people):
     """Alex, who manages it, and Sam."""
     group = Group.objects.create(name="The family")

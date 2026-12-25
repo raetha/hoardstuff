@@ -26,12 +26,6 @@ def make(people):
     return collection
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def _at(thing) -> str:
     return reverse("item" if isinstance(thing, Item) else "collection", args=[thing.pk])
 

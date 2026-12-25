@@ -51,7 +51,7 @@ def _words() -> set[str]:
 
     found = {SERIES, SET}
     for kind in BUILTIN_TYPES:
-        found |= {kind["name"], kind["noun"], kind["maker_label"]}
+        found |= {kind["name"], kind["noun"], kind["maker_label"], kind["additions"]}
         for field in kind["fields"]:
             found |= {field["label"], field.get("hint", ""), field.get("unit", ""), *field.get("options", ())}
             if isinstance(field.get("column"), str):

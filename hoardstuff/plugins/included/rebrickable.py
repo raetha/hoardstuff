@@ -7,7 +7,19 @@ from urllib.parse import quote
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff.plugins import PAGE, Candidate, Plugin, SourceError, Words, fetch, terms, whole
+from hoardstuff.plugins import (
+    PAGE,
+    Candidate,
+    Member,
+    Plugin,
+    SourceError,
+    WholeSeries,
+    Words,
+    fetch,
+    plain_name,
+    terms,
+    whole,
+)
 
 MOST = 60 * 1024 * 1024  # unpacked
 
@@ -85,6 +97,28 @@ class Rebrickable(Plugin):
             figures = [row for row in cls._list("inventory_minifigs") if row["inventory_id"] == newest]
             found.data["minifigs"] = sum(int(row["quantity"]) for row in figures) or None
         return found
+
+    @classmethod
+    def everything_of(cls, maker: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Every set of a theme. One that is itself inside another counts too, for lists that name it by itself."""
+        wanted, themes = plain_name(maker), cls._themes()
+        within = {number: 0 for number, names in themes.items() if plain_name(names[0]) == wanted}
+        if not within:
+            named = ((number, [plain_name(name) for name in names]) for number, names in themes.items())
+            within = {number: names.index(wanted) for number, names in named if wanted in names}
+        top = min(within, key=lambda number: len(themes[number]), default="")
+        members = [
+            Member(
+                row["name"], row["set_num"], row["set_num"].removesuffix("-1"), date=row["year"],
+                # What has no pieces is a book, a key ring or a bundle.
+                beside=not whole(row["num_parts"]),
+                part=" > ".join(themes[row["theme_id"]][within[row["theme_id"]] + 1 :]),
+                cover_url=picture if (picture := row.get("img_url") or "").startswith("https://") else "",
+                source_url=f"https://rebrickable.com/sets/{quote(row['set_num'])}/",
+            )
+            for row in cls._list("sets") if row["theme_id"] in within
+        ]  # fmt: skip
+        return WholeSeries(maker, members, source_url=f"https://rebrickable.com/sets/?theme={quote(top)}")
 
     @classmethod
     def _set(cls, row: dict, themes: dict) -> Candidate:

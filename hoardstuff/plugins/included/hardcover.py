@@ -5,19 +5,23 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import (
+    Account,
     DeviceSignIn,
+    Member,
     Plugin,
     Read,
     Record,
     ServiceError,
     SignInNeeded,
     Status,
+    WholeSeries,
     ask,
     book_format,
     day,
     filled,
     identifier,
     plain,
+    plain_name,
     rating,
 )  # fmt: skip
 
@@ -59,6 +63,19 @@ ADD_READ = """mutation AddRead($book: Int!, $new: DatesReadInput!) {
 }"""
 CHANGE_READ = """mutation ChangeRead($id: Int!, $new: DatesReadInput!) {
   done: update_user_book_read(id: $id, object: $new) { error }
+}"""
+SERIES = """query Series($names: [String!]!) {
+  series(where: {name: {_in: $names}, canonical_id: {_is_null: true}}, order_by: {books_count: desc}, limit: 5) {
+    id name slug
+  }
+}"""
+IN_SERIES = """query InSeries($series: Int!) {
+  book_series(where: {series_id: {_eq: $series}}, order_by: {position: asc}, limit: 500) {
+    position compilation
+    book {
+      id title slug release_date release_year users_count canonical_id image { url } contributions { author { name } }
+    }
+  }
 }"""
 ICON = (  # from selfh.st/icons, CC BY 4.0, made smaller
     (
@@ -150,6 +167,26 @@ class Hardcover(Plugin):
         self._push_reads(account, record, where, there["user_book_reads"], moved)
         return str(where)
 
+    rank = 10
+
+    def whole_series(self, name, things, kind):
+        """The series of someone who linked their account, since it answers nobody else."""
+        secret = self.linked_secret(self.key)
+        if not secret:
+            return None
+        account = Account(secret)
+        names = [name, f"The {name}", name.removeprefix("The "), f"{name} Series"]
+        try:
+            for series in _ask(account, SERIES, names=list(dict.fromkeys(names)))["series"]:
+                listed = _ask(account, IN_SERIES, series=series["id"])["book_series"]
+                address = f"https://hardcover.app/series/{series['slug']}"
+                whole = WholeSeries(series["name"], _members(listed), source=self.key, source_url=address)
+                if plain_name(whole.name) == plain_name(name) and whole.tidy().matches(things):
+                    return whole
+        except SignInNeeded:
+            pass  # the way in is renewed when the account syncs, and until then others may know the series
+        return None
+
     def _user(self, account) -> int:
         if "user" not in account.state:
             self.check(account)
@@ -191,6 +228,29 @@ class Hardcover(Plugin):
         for read in finished:
             if read.finished.isoformat() not in known:
                 _do(account, ADD_READ, book=where, new=_dates(read, {}))
+
+
+def _members(listed: list[dict]) -> list[Member]:
+    """One book for each place. Translations and doubles share a place with the one that most people have."""
+    best = {}
+    for one in listed:
+        book, place = one["book"], one["position"]
+        if not book or not book["title"] or one["compilation"] or book["canonical_id"]:
+            continue
+        key = book["id"] if place is None else f"place {place}"
+        if key not in best or (book["users_count"] or 0) > (best[key]["book"]["users_count"] or 0):
+            best[key] = one
+    return [
+        Member(
+            book["title"], str(book["id"]), "" if one["position"] is None else f"{float(one['position']):g}",
+            maker=", ".join(dict.fromkeys(part["author"]["name"] for part in book["contributions"] if part["author"])),
+            date=book["release_date"] or str(book["release_year"] or ""),
+            beside=one["position"] is None or float(one["position"]) % 1 > 0,  # a novella, at 2.5
+            cover_url=(book["image"] or {}).get("url") or "",
+            source_url=f"https://hardcover.app/books/{book['slug']}",
+        )
+        for one in best.values() if (book := one["book"])
+    ]  # fmt: skip
 
 
 def _dates(read: Read, there: dict) -> dict:

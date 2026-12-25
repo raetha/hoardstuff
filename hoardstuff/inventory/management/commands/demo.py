@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, covers, details, places, printed_books, removing, spines
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory import additions, boxes, copies, covers, details, places, printed_books, removing, spines
+from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
+from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Status, comic_title, series_name
@@ -79,6 +80,11 @@ Sprawl|Neuromancer, 1984; Count Zero, 1986; Mona Lisa Overdrive, 1988
 The Broken Earth|The Fifth Season, 2015; The Obelisk Gate, 2016; The Stone Sky, 2017
 Hyperion Cantos|Hyperion, 1989; The Fall of Hyperion, 1990; Endymion, 1996; The Rise of Endymion, 1997
 Ghostbusters|Ghostbusters, 1984; Ghostbusters II, 1989; Ghostbusters: Afterlife, 2021; Ghostbusters: Frozen Empire, 2024
+"""  # noqa: E501
+# And what one maker made: type | maker | source | things, each with its year, and a number if it has one
+WHOLE_MAKERS = """
+music|Radiohead|musicbrainz|Pablo Honey, 1993; The Bends, 1995; OK Computer, 1997; Kid A, 2000; Amnesiac, 2001; Hail to the Thief, 2003; In Rainbows, 2007; The King of Limbs, 2011; A Moon Shaped Pool, 2016
+lego|Icons|rebrickable|Titanic, 2021, 10294; Orchid, 2022, 10311; Lion Knights' Castle, 2022, 10305; Eiffel Tower, 2022, 10307; Rivendell, 2023, 10316; Tranquil Garden, 2023, 10315; Jazz Club, 2023, 10312
 """  # noqa: E501
 # series | first number | how many | writer | year it started | year of the first | publisher | format
 COMICS = """
@@ -182,6 +188,7 @@ Carcassonne|Klaus-Jürgen Wrede|2000|2|5|45|7|Base game
 Pandemic|Matt Leacock|2008|2|4|45|8|Base game
 Wingspan|Elizabeth Hargrave|2019|1|5|70|10|Base game
 Wingspan: European Expansion|Elizabeth Hargrave|2019|1|5|70|10|Expansion
+Catan: Seafarers|Klaus Teuber|1997|3|4|90|10|Expansion
 Azul|Michael Kiesling|2017|2|4|45|8|Base game
 Root|Cole Wehrle|2018|2|4|90|10|Base game
 Spirit Island|R. Eric Reuss|2017|1|4|120|13|Base game
@@ -193,6 +200,12 @@ Cascadia|Randy Flynn|2021|1|4|45|10|Base game
 Everdell|James A. Wilson|2018|1|4|80|13|Base game
 Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
 Hive|John Yianni|2001|2|2|20|9|Base game
+"""
+# game | what was made for it, with its year
+EXPANSIONS = """
+Wingspan|European Expansion, 2019; Oceania Expansion, 2020; Asia, 2023
+Catan|Seafarers, 1997; Cities & Knights, 1998; Traders & Barbarians, 2007; Explorers & Pirates, 2013
+Root|The Riverfolk Expansion, 2018; The Underworld Expansion, 2020; The Marauder Expansion, 2022
 """
 # title | developer | year | publisher | platform | format | what there is | genre | series
 VIDEO_GAMES = """
@@ -440,6 +453,19 @@ class Command(BaseCommand):
                 format=fmt, complete=complete, genre=genre, series=series,
                 shop="Steam" if (platform, fmt) == ("Windows", "Digital") else "",
             )  # fmt: skip
+        zelda = "The Legend of Zelda: Breath of the Wild"
+        extra = self._add(
+            played, robin, f"{zelda} Expansion Pass", "Nintendo", 2017, "",
+            platform="Nintendo Switch", format="Digital",
+        )  # fmt: skip
+        additions.join(extra, played.items.get(title=zelda))
+        for name, things in rows(EXPANSIONS):
+            listed = [thing.strip().rsplit(", ", 1) for thing in things.split(";")]
+            AdditionList.objects.create(
+                item=games.items.get(title=name), source="wikidata", source_url="https://www.wikidata.org/",
+                members=[{"title": f"{name}: {title}", "date": year} for title, year in listed],
+                checked_at=timezone.now(),
+            )  # fmt: skip
         self._know_series(books, films)
         comics = shelf(robin, "Comics", "comics", "rose")
         comics.memberships.create(user=alex, role="viewer")
@@ -469,6 +495,7 @@ class Command(BaseCommand):
                 state=state,
                 built=built,
             )
+        self._know_makers(music=music, lego=attic)
         cards = shelf(robin, "Card binder", "card-games", "plum")
         for title, game, year, its_set, number, rarity, finish, grade in rows(CARDS):
             self._add(
@@ -607,6 +634,22 @@ class Command(BaseCommand):
                         series_key=made.series_key, name=name, source="wikidata", members=listed,
                         checked_at=timezone.now(),
                     )  # fmt: skip
+
+    def _know_makers(self, **shelves):
+        for kind, maker, source, things in rows(WHOLE_MAKERS):
+            split = [thing.strip().split(", ") for thing in things.split(";")]
+            listed = [
+                {
+                    "title": title,
+                    "date": year,
+                    **({"number": number[0], "source_id": f"{number[0]}-1"} if number else {}),
+                }
+                for title, year, *number in split
+            ]
+            shelves[kind].series.create(
+                series_key=maker_key(maker), by="maker", name=maker, source=source, members=listed,
+                checked_at=timezone.now(),
+            )  # fmt: skip
 
     def _paper(self, person, title, what, name, *, text, shared):
         page, out = Image.new("RGB", (620, 877), "white"), io.BytesIO()

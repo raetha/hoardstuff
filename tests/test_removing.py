@@ -29,12 +29,6 @@ def _files(settings, tmp_path):
     settings.MEDIA_ROOT = tmp_path
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def remove(client, item, why="bin", **said):
     return client.post(reverse("item_remove", args=[item.pk]), {"why": why, "count": 1, **said})
 

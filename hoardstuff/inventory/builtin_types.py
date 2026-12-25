@@ -3,7 +3,8 @@
 A field's key names its value inside Item.data, so renaming one loses what people entered. One with `work` is
 the same for every edition. One with `only` is asked for just those formats, and one with `hint` explains itself.
 Words in _() are kept in English and translated when shown: see wording.py.
-`view` is how a collection opens, and `sections` what it is divided by: see sections.py.
+`view` is how a collection opens, and `sections` what it is divided by: see sections.py. `additions` is what things
+that belong with another one are called, if there are any: see additions.py.
 A text or list with `pick` can be chosen above the collection, among the values that things in it have: narrowing.py.
 One with `private` is only for its owner and the collection's managers: see private.py.
 The List view shows those with `column`: see columns.py. The insurance report names those too, but only the lists
@@ -48,6 +49,7 @@ BUILTIN_TYPES = [
         "shape": "book",
         "view": "shelf",
         "sections": "",
+        "additions": "",
         "lookup": "books",
         "signable": True,
         "fields": [
@@ -78,6 +80,7 @@ BUILTIN_TYPES = [
         "shape": "case",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "screen",
         "signable": True,
         "fields": [
@@ -109,6 +112,7 @@ BUILTIN_TYPES = [
         "shape": "sleeve",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "music",
         "signable": True,
         "fields": [
@@ -136,6 +140,7 @@ BUILTIN_TYPES = [
         "shape": "box",
         "view": "shelf",
         "sections": "",
+        "additions": _("Expansions"),
         "lookup": "boardgames",
         "signable": True,
         "fields": [
@@ -159,6 +164,7 @@ BUILTIN_TYPES = [
         "shape": "case",
         "view": "covers",
         "sections": "",
+        "additions": _("Add-ons"),
         "lookup": "videogames",
         "signable": True,
         "fields": [
@@ -201,6 +207,7 @@ BUILTIN_TYPES = [
         "shape": "book",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "comics",
         "signable": True,
         "fields": [
@@ -236,6 +243,7 @@ BUILTIN_TYPES = [
         "shape": "box",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "lego",
         "signable": True,
         "fields": [
@@ -263,6 +271,7 @@ BUILTIN_TYPES = [
         "shape": "card",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "cards",
         "signable": True,
         "fields": [
@@ -292,6 +301,7 @@ BUILTIN_TYPES = [
         "shape": "card",
         "view": "album",
         "sections": "data.sport",
+        "additions": "",
         "lookup": "sportscards",
         "signable": True,
         "fields": [
@@ -328,6 +338,7 @@ BUILTIN_TYPES = [
         "shape": "coin",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "coins",
         "signable": False,
         "fields": [
@@ -374,6 +385,7 @@ BUILTIN_TYPES = [
         "shape": "stamp",
         "view": "album",
         "sections": "maker",
+        "additions": "",
         "lookup": "stamps",
         "signable": False,
         "fields": [
@@ -412,6 +424,7 @@ BUILTIN_TYPES = [
         "shape": "object",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "art",
         "signable": True,
         "fields": [
@@ -460,6 +473,7 @@ BUILTIN_TYPES = [
         "shape": "object",
         "view": "covers",
         "sections": "",
+        "additions": "",
         "lookup": "jewelry",
         "signable": False,
         "fields": [

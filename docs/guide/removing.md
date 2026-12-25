@@ -13,6 +13,8 @@ If you have several copies that are the same, say how many of them go.
 
 A [box set](adding.md#box-sets) takes what is in it along, and brings it back too. Tick **Keep what is in it** to remove only the box. Something you sell or give away out of a box is no longer in that box when you put it back.
 
+If a game has [expansions](collections.md#expansions-and-what-else-goes-with-a-thing), they stay, unless you tick **What goes with it goes too**. Each is then in the bin, or sold, by itself.
+
 Either way it leaves the collection for everyone who sees it, and also your lists, search, statistics and public links.
 
 To remove many things, tick them under [**Change several**](collections.md#change-several-at-once).
@@ -24,13 +26,12 @@ Open the menu under your initial and choose **Removed**. It has two pages:
 - **In the bin** has what you removed in the last 30 days, and until when it stays. **Put back** returns it as it was, with its pictures, history and place in your lists. **Delete now** doesn't wait.
 - **Sold, given away or lost** has everything you let go. **Put back** when you have it again, or **Change** what you said about it. To throw one away, choose **Change** and then **It shouldn't be here**.
 
-On both pages you can tick several things and put them back together.
+On both pages you can tick several things and put them back together. Right after you removed something, **Undo** in the line at the top does the same.
 
 ## Who sees it
 
 - The bin shows a thing to those who can change it. They can put it back, but only its owner can delete it before the 30 days are over. For a thing that is everyone's, whoever can change it can.
 - What was sold, given away or lost shows only to a thing's owner and those who manage the collection, like what you paid for it.
-
 - A thing's [receipt and other files](collections.md#keep-the-receipt-the-rules-and-other-files) can't be opened while it is removed. They are there again when you put it back, and are deleted with it when it leaves the bin for good.
 
 ## Whole collections

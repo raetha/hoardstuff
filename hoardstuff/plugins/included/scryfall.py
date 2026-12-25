@@ -6,11 +6,14 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Member,
     Plugin,
     Thing,
+    WholeSeries,
     Words,
     Worth,
     as_priced,
+    beyond,
     card_words,
     fetch,
     read_json,
@@ -30,6 +33,7 @@ class Scryfall(Plugin):
     key, name, kinds, only = "scryfall", "Scryfall", ("cards",), "Magic: The Gathering"
     about = _("Magic cards, with every printing.")
     rank = 10
+    PAGES_OF_A_SET = 10
 
     @classmethod
     def _get(cls, path: str, **params) -> dict:
@@ -74,6 +78,27 @@ class Scryfall(Plugin):
             more = cls._get("cards/search", **params, page=number + 2)
             found += more.get("data", [])[: PAGE - len(found)]
         return found
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        its_set = next((s for s in cls._get("sets").get("data", []) if s["name"].casefold() == name.casefold()), None)
+        if not its_set or its_set.get("digital"):
+            return None
+        asked, cards = {"q": f"set:{its_set['code']} game:paper", "unique": "prints", "order": "set"}, []
+        for page in range(1, cls.PAGES_OF_A_SET + 1):
+            answer = cls._get("cards/search", **asked, page=page)
+            cards += answer.get("data", [])
+            if not answer.get("has_more"):
+                break
+        printed = its_set.get("printed_size")
+        members = [
+            Member(
+                one.title, one.source_id, one.series_number, date=card.get("released_at") or "",
+                beside=beyond(one.series_number, printed), cover_url=one.cover_url, source_url=one.source_url,
+            )
+            for card in cards if (one := cls._card(card, printing=True))
+        ]  # fmt: skip
+        return WholeSeries(its_set["name"], members, source_url=f"https://scryfall.com/sets/{its_set['code']}")
 
     @classmethod
     def has_editions(cls, found: Candidate) -> bool:

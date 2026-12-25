@@ -1,6 +1,7 @@
 """Moving to another database. The new one is the tests' own, and the old one a SQLite file."""
 
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -20,6 +21,7 @@ from hoardstuff.files.models import StoredFile
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import places
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.siteconfig import copying
 
 pytestmark = pytest.mark.django_db(transaction=True)
 THEN = datetime(2020, 5, 17, 12, 30, 15, 123456, tzinfo=UTC)
@@ -85,6 +87,18 @@ def test_everything_moves_as_it_was(moved, client):
     assert client.get("/").status_code == 200
 
 
+def test_an_empty_database_is_made_without_touching_this_one(tmp_path):
+    """As a backup of PostgreSQL or MariaDB does. A migration that fills something has to say in which database."""
+    robin = User.objects.create_user("robin", "robin@example.org", password="a-long-secret")
+    games = Collection.objects.create(owner=robin, name="Games", type=CollectionType.objects.get(slug="board-games"))
+    for title, kind in (("Catan", "Base game"), ("Catan: Seafarers", "Expansion")):
+        Item.objects.create(collection=games, title=title, added_by=robin, data={"format": kind})
+    before = _rows()
+    with copying.known_as("beside", env.database("", tmp_path)):
+        call_command("migrate", database="beside", interactive=False, verbosity=0)
+    assert _rows() == before
+
+
 def test_files_that_did_not_come_along_are_told(moved, capsys):
     call_command("copy_database")
     assert "1 of the files" not in capsys.readouterr().out
@@ -103,7 +117,7 @@ def test_it_never_writes_over_a_server_in_use(moved):
 
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="SQLite takes a text of any length")
 def test_what_doesnt_fit_is_named_and_nothing_is_copied(moved, tmp_path):
-    with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+    with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
         file.execute("UPDATE inventory_item SET title = ? WHERE id = (SELECT max(id) FROM inventory_item)", ["x" * 400])
     with pytest.raises(CommandError, match=r"doesn't take item \d+"):
         call_command("copy_database")
@@ -111,7 +125,7 @@ def test_what_doesnt_fit_is_named_and_nothing_is_copied(moved, tmp_path):
 
 
 def test_an_older_database_is_updated_first(moved, tmp_path):
-    with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+    with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
         file.execute("DELETE FROM django_migrations WHERE app = 'jobs'")
     with pytest.raises(CommandError, match="another version"):
         call_command("copy_database")

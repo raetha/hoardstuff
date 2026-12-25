@@ -526,7 +526,7 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
 class TypeForm(FieldRows, forms.ModelForm):
     class Meta:
         model = CollectionType
-        fields = ["name", "noun", "maker_label", "shape", "view", "sections", "lookup", "signable"]
+        fields = ["name", "noun", "maker_label", "shape", "view", "sections", "lookup", "additions", "signable"]
         labels = {
             "name": gettext_lazy("Name"),
             "noun": gettext_lazy("One of them is a…"),
@@ -535,12 +535,17 @@ class TypeForm(FieldRows, forms.ModelForm):
             "view": gettext_lazy("A collection opens as"),
             "sections": gettext_lazy("Divided by"),
             "lookup": gettext_lazy("Fill details in from"),
+            "additions": gettext_lazy("What goes with one of them is called"),
             "signable": gettext_lazy("People collect signed ones"),
         }
         help_texts = {
             "name": gettext_lazy("For example Fountain pens."),
             "noun": gettext_lazy("For example pen. Used on buttons, as in “Add a pen”."),
             "maker_label": gettext_lazy("For example Mint, Artist or Brand. Leave empty for “Made by”."),
+            "additions": gettext_lazy(
+                "For things that belong with another one, such as Lenses with a camera. They then show on its page, "
+                "and on the shelf under it. Leave empty if there are none."
+            ),
             "sections": gettext_lazy(
                 "Such as by brand: with several, a collection opens with a choice between them. "
                 "To divide it by a field below, save the type first."

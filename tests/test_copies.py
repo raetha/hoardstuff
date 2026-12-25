@@ -53,12 +53,6 @@ def sams(club):
     )  # fmt: skip
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 @pytest.mark.parametrize(
     ("one", "other", "are"),
     [
@@ -132,7 +126,8 @@ def test_nobody_hears_of_a_copy_they_cannot_see(client, people, shelf, book, sam
         reverse("search") + "?again=others",
         reverse("item_find", args=[shelf.pk]) + "?q=hobbit",
     ):
-        page = re.sub(r'name="csrfmiddlewaretoken" value="\w+"', "", client.get(address).text)  # random letters
+        letters = r'name="(csrfmiddlewaretoken|candidate)" value="[^"]*"'  # signed, so any name can be in them
+        page = re.sub(letters, "", client.get(address).text)
         assert "Book club" not in page and "Sam" not in page
     assert client.get(reverse("item_new", args=[shelf.pk]), {"copy_of": sams.pk}).status_code == 404
     for name in ("item_one_more", "item_apart"):

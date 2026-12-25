@@ -16,7 +16,7 @@
 <body>
 <header class="bar">
   <a class="logo" href="./" aria-current="page">{% include "_logo.html" %}HoardStuff</a>
-  <nav aria-label="Main"><a href="guide/">Guide</a><a href="demo/">Demo</a><a href="{{ repo }}">GitHub</a></nav>
+  <nav aria-label="Main"><a href="guide/">Guide</a><a href="demo/">Demo</a><a target="_blank" href="{{ repo }}">GitHub</a></nav>
 </header>
 <main>
 <section class="hero wall">
@@ -34,6 +34,6 @@
 </section>
 <section class="wrap prose"><h2>Help us make a phone app</h2>{{ app|safe }}</section>
 </main>
-<footer>HoardStuff's source is available under the <a href="{{ repo }}/blob/main/LICENSE.md">Functional Source License</a>. <a href="guide/privacy.html">Privacy</a>. The titles on these shelves are sample data.</footer>
+<footer>HoardStuff's source is available under the <a target="_blank" href="{{ repo }}/blob/main/LICENSE.md">Functional Source License</a>. <a href="guide/privacy.html">Privacy</a>. The titles on these shelves are sample data.</footer>
 </body>
 </html>

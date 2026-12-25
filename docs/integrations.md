@@ -60,8 +60,14 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 | Service | Bring in | Stay in step | Status |
 | --- | --- | --- | --- |
-| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for a "Powered by BGG" logo |
+| **BoardGameGeek** | CSV, or API | From there only | Raetha uses it. Reads its file, tried with a real one. No OAuth found. The API needs a registered application's token, is for [non-commercial use](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use), and asks for its "Powered by BGG" logo, which is in the footer |
 | BG Stats | | | Not checked |
+
+**Expansions.** Three sources say what was made for a game (looked up December 2026):
+
+- **BoardGameGeek** has the most. A game's page in its API links all its expansions, and an expansion links its games with `inbound="true"`. It doesn't say which are small promos, so those go by their name. Up to 20 things can be asked about at once. **Not tried with the real service**, since that needs the token.
+- **IGDB** gives each add-on and expansion a `parent_game`. Not tried with a real key either.
+- **Wikidata** has "expansion of" (P8646), without a key. Volunteers fill it in, so well-known games have some and most have none. It may call one by another name, such as "Seafarers of Catan", which then shows as missing beside "Catan: Seafarers". `scripts/check_sources.py` asks it.
 
 ## Video games
 
@@ -168,6 +174,7 @@ Two-way sync isn't possible, and neither is reading progress.
 - [Its API](https://docs.hardcover.app/api/getting-started) is documented, and free for 60 requests a minute and 5,000 a day. It is in beta.
 - Each person makes a key, and picks what it may do and when it ends. Hardcover may also reset keys without notice. For apps that many people sign in to it asks for [OAuth](https://docs.hardcover.app/api/oauth/), so that is what HoardStuff uses.
 - Progress is in pages, or in seconds for audiobooks.
+- **Series:** `series` and `book_series` list the books of one with their places. Several books can have the same place, such as translations, so HoardStuff takes the one that most people have. It only answers someone who linked their account. Not tried with a real account: written from [its pages](https://docs.hardcover.app/api/graphql/schemas/books).
 
 ## Trakt and Simkl
 
@@ -192,6 +199,7 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - Each person needs an account and token of their own. An app may not come with one for everybody. 20 requests a minute and 5,000 a day.
 - **To Metron:** the issue, how many copies, print or digital, the days it was read, and whole stars. Its API can't take a read back, or change a number of copies, so HoardStuff doesn't try.
 - **From Metron:** the same, and the grade. Store, price and place are left where they are.
+- **Runs:** `series/{id}/issue_list` has every issue of a run, 100 to a page. The books that collect it are a series of the same name and year, so its type tells them apart. Not tried with a real token yet.
 
 ## Discogs
 
@@ -237,7 +245,7 @@ Icons are black on a white tile in every theme, or in their own colours, since s
 | **Trakt** | Yes | Simple Icons | [Allowed](https://developer.trakt.tv/docs/api-use-policy), with [its own versions](https://app.trakt.tv/branding) only, not recoloured. We couldn't download those here, so nobody has compared ours with the newest one |
 | **Simkl** | Yes | Simple Icons | [Allowed](https://simkl.com/about/branding/): black on light or white on dark, 16 pixels or more, from its original files. Not compared with those either |
 | **MusicBrainz** | Yes | [MetaBrainz](https://github.com/metabrainz/metabrainz-logos) | CC BY-SA 4.0. Not to be recoloured, faded or put on a busy background |
-| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), from its own files. The footer says it in words. Its logo is needed before a public server uses BoardGameGeek |
+| **BoardGameGeek** | Yes | Simple Icons | Public apps [have to show "Powered by BGG"](https://boardgamegeek.com/using_the_xml_api), unchanged from its own files, large enough to read and linked to its site. It is in the footer, the reversed one on dark pages |
 | **IGDB** | Yes | Simple Icons | Nothing found. Twitch's trademark policy couldn't be read |
 | **Wikidata** | Yes | Simple Icons | Wikimedia has [a trademark policy](https://meta.wikimedia.org/wiki/Trademarks), of which we could only read parts. Those say not to change a logo |
 | **Hardcover** | Yes | selfh.st/icons | Nothing found |

@@ -48,7 +48,7 @@ def test_adding_asks_nobody_anything_first(client, add, later, web, picture):
     later()
     dune.refresh_from_db()
     assert dune.cover and dune.data["edition"] == "First" and not Unfilled.objects.exists()
-    assert not dune.changes.exists()  # it is still part of adding it
+    assert [list(change.values) for change in dune.changes.all()] == [["made"]]  # it is still part of adding it
     assert dune.cover_href in client.get(waiting).text and "data-waits" not in client.get(page).text
 
 
