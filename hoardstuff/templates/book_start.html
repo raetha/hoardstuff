@@ -4,7 +4,7 @@
 <div class="wrap">
   <p><a href="{% url 'collection' shelf.pk %}?view=books">{{ shelf.name }}</a></p>
   <div class="head"><h1>{% translate "Start a book" %}</h1><a class="btn go" href="{% url 'book_new' shelf.pk %}">{% translate "Make your own" %}</a></div>
-  <p>{% translate "What you have fills its places by itself. Make your own for coins that aren't here: any country, any years." %}</p>
+  <p>{% if shelf.stamps %}{% translate "Make a book for the stamps you are after: any country, any years. What you have fills its places by itself." %}{% else %}{% translate "What you have fills its places by itself. Make your own for coins that aren't here: any country, any years." %}{% endif %}</p>
   {% for name, some in groups %}<section class="part"><h2>{{ name }}</h2>
     <ul class="choose-book">{% for laid in some %}<li><div><h3>{{ laid.name }}</h3><p class="soft">{% blocktranslate trimmed with had=laid.layout.had total=laid.layout.total %}You have {{ had }} of {{ total }}{% endblocktranslate %}</p></div>
       {% if laid.started %}<a class="btn" href="{% url 'book' shelf.pk laid.started.pk %}" aria-label="{% blocktranslate with name=laid.name %}Open it: {{ name }}{% endblocktranslate %}">{% translate "Open it" %}</a>{% else %}<form method="post" data-once>{% csrf_token %}<button class="btn" name="printed" value="{{ laid.printed.key }}" aria-label="{% blocktranslate with name=laid.name %}Start it: {{ name }}{% endblocktranslate %}">{% translate "Start it" %}</button></form>{% endif %}</li>{% endfor %}</ul></section>{% endfor %}

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff import connections, lookup, siteconfig
+from hoardstuff.connections.models import Connection
 from hoardstuff.inventory import series
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Series
 from hoardstuff.lookup import Candidate, Member, WholeSeries
@@ -354,6 +355,30 @@ def test_only_kinds_that_keep_quiet_have_the_page(client, people, shelf):
     for slug in ("comics", "lego", "music", "sports-cards"):
         page = client.get(reverse("missing", args=[of_type(people["robin"], slug).pk]))
         assert page.status_code == 200 and "Nothing here says its" in page.text
+
+
+def test_a_run_of_comics_says_which_key_it_needs(client, people):
+    comics = of_type(people["robin"], "comics")
+    for number in "12":
+        put(comics, f"Saga #{number}", series="Saga (2012)", series_number=number)
+    comics.memberships.create(user=people["sam"])
+    addresses = [
+        reverse("missing", args=[comics.pk]),
+        reverse("series", args=[comics.pk]) + "?series=saga+(2012)",
+    ]
+    client.force_login(people["robin"])
+    for address in addresses:
+        assert "comes from Metron" in client.get(address).text
+    page = client.get(addresses[1]).text
+    assert "nothing is missing between these" in page and "Give things their number" not in page
+    put(comics, "Saga special", series="Saga (2012)")
+    assert "Give things their number" in client.get(addresses[1]).text
+    client.force_login(people["sam"])
+    assert "Metron" not in client.get(addresses[0]).text.split("<main")[1].split("</main")[0]
+    client.force_login(people["robin"])
+    Connection.objects.create(service="metron", user=people["robin"], secret="token")
+    page = client.get(addresses[0]).text
+    assert "comes from Metron" not in page and 'name="look"' in page
 
 
 def test_the_page_asks_as_much_for_many_sets_as_for_one(client, asks, people, binder):

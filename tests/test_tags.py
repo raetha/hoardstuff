@@ -259,11 +259,16 @@ def test_a_scanned_place_asks_whether_it_is_next_or_goes_in(robin, people, box):
     other = places.from_text("Box 2", people["robin"])
     answer = into(robin, box, f"https://x.example/at/{other.code}")
     assert answer.kind == "ask" and answer.place == other
+    page = robin.post(reverse("place_scan", args=[box.pk]), {"q": other.code})
+    assert 'name="inside"' in page.text
     into(robin, box, inside=other.pk)
     other.refresh_from_db()
     assert other.parent == box
     assert into(robin, other, inside=box.parent_id).kind == "problem"  # it can't go in itself
     assert into(robin, box, box.code).kind == "problem"
+    for here, scanned in ((other, box), (box, other)):  # neither in what is inside it, nor where it is already
+        page = robin.post(reverse("place_scan", args=[here.pk]), {"q": scanned.code})
+        assert page.context["answer"].place == scanned and 'name="inside"' not in page.text
 
 
 def test_only_what_someone_may_move_moves(client, people, shelf, book):
