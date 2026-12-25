@@ -88,6 +88,9 @@ done
 
 docker exec "$name" python3 entrypoint.py shell -v0 -c \
     "from hoardstuff.seeing.model import np; np.ones((9, 9)) @ np.ones((9, 9))" || fail "it can't calculate with pictures"
+docker exec "$name" python3 entrypoint.py shell -v0 -c \
+    "from PIL import Image; from hoardstuff.inventory import edges; edges.find(Image.effect_noise((300, 400), 90).convert('RGB'))" \
+    || fail "it can't look for a spine in a photo"
 
 start
 sign_in

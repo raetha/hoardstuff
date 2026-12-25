@@ -171,34 +171,42 @@ class PictureForm(forms.Form):
 
 
 class CutForm(forms.Form):
-    """Which part of a picture is the spine, in percent from its left and its top."""
+    """The four corners of the spine in a picture, in percent from its left and its top."""
 
-    left = forms.FloatField(label=gettext_lazy("Left edge"), min_value=0, max_value=100, initial=0)
-    right = forms.FloatField(label=gettext_lazy("Right edge"), min_value=0, max_value=100, initial=100)
-    top = forms.FloatField(label=gettext_lazy("Top edge"), min_value=0, max_value=100, initial=0)
-    bottom = forms.FloatField(label=gettext_lazy("Bottom edge"), min_value=0, max_value=100, initial=100)
+    CORNERS = [
+        ("one", gettext_lazy("Top left corner")), ("two", gettext_lazy("Top right corner")),
+        ("three", gettext_lazy("Bottom right corner")), ("four", gettext_lazy("Bottom left corner")),
+    ]  # fmt: skip
     over = forms.BooleanField(label=gettext_lazy("Turn it upside down"), required=False)
 
-    def __init__(self, *args, picture=None, **kwargs):
+    def __init__(self, *args, picture=None, corners=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.picture = picture
-        for name in ("left", "right", "top", "bottom"):
-            self.fields[name].widget = forms.NumberInput(
-                attrs={"type": "range", "min": 0, "max": 100, "step": 0.1, "autocomplete": "off"}
-            )
+        for i, (name, _label) in enumerate(self.CORNERS):
+            for axis, label in enumerate((gettext_lazy("From the left"), gettext_lazy("From the top"))):
+                self.fields[f"{name}_{'xy'[axis]}"] = forms.FloatField(
+                    label=label, min_value=0, max_value=100, initial=round(corners[i][axis], 1) if corners else None,
+                    widget=forms.NumberInput(attrs={"step": 0.1, "autocomplete": "off", "inputmode": "decimal"}),
+                )  # fmt: skip
 
     @property
-    def edges(self):
-        return [self[name] for name in ("left", "right", "top", "bottom")]
+    def corners(self):
+        return [{"label": label, "fields": [self[f"{name}_x"], self[f"{name}_y"]]} for name, label in self.CORNERS]
+
+    @property
+    def outline(self) -> str:
+        """The corners for the drawing over the picture, or nothing while they aren't all there."""
+        if self.is_bound and any(name != "over" for name in self.errors if name in self.fields):
+            return ""
+        return " ".join(",".join(str(float(field.value())) for field in corner["fields"]) for corner in self.corners)
 
     def clean(self):
         given = super().clean()
         if self.errors:
             return given
-        if given["left"] >= given["right"] or given["top"] >= given["bottom"]:
-            raise forms.ValidationError(_("The left edge goes left of the right one, and the top above the bottom."))
+        corners = [(given[f"{name}_x"], given[f"{name}_y"]) for name, _label in self.CORNERS]
         try:
-            self.spine = spines.cut(self.picture, **given)
+            self.spine = spines.straighten(self.picture, corners, over=given["over"])
         except covers.BadPicture as exc:
             raise forms.ValidationError(_("This part can't be used: %(why)s.") % {"why": exc}) from exc
         return given

@@ -26,6 +26,8 @@ Known work for later, most useful first within each group.
 - Series of board games from BoardGameGeek's families, once there is a token.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
+- Straighten photos of covers and box fronts too, as is done for spines (`inventory/edges.py`), and find a spine in a full row more often.
+- More with pictures, in the next three points: all optional, and none of it urgent. The owner's rule: the analysis stays on the server or the phone, and nobody has to upload a photo to another service. So finding what a thing is from a photo waits for fingerprints or a library that someone already made, instead of making them here for everything there is.
 - More with the numbers that each picture has already (`docs/architecture.md`, "Keywords from pictures"): "looks like this one" on a thing's page, finding a thing by taking a photo of it, and telling that the same picture was added twice.
 - Read the text on a cover, spine or label with a small model for just that, to fill in a title or number.
 - Cut the background away around a photo of jewelry or a figure.
