@@ -2,7 +2,8 @@
 """Asks each lookup source a real question and checks the answer: python3 scripts/check_sources.py
 
 The tests use sample answers, so this is what notices a source that changed. Google Books,
-TMDB, BoardGameGeek, IGDB, Discogs, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set."""
+TMDB, BoardGameGeek, IGDB, Discogs, Metron and Brickset are only asked when their HOARDSTUFF_ keys are set, and
+it only looks things up with them."""
 
 import os
 import re
@@ -15,11 +16,15 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "hoardstuff.settings")
 os.environ["HOARDSTUFF_DATA_DIR"] = tempfile.mkdtemp(prefix="hoardstuff-sources-")
 
 import django  # noqa: E402
+from hiding import hide_keys  # noqa: E402
 
+if __name__ == "__main__":
+    hide_keys()  # before Django sets up logging, which keeps the stream it finds
 django.setup()
 
 from django.core.management import call_command  # noqa: E402
 
+from hoardstuff import env  # noqa: E402
 from hoardstuff.inventory import amazon, covers  # noqa: E402
 from hoardstuff.inventory.spines import fetch as fetch_spine  # noqa: E402
 from hoardstuff.lookup import (  # noqa: E402
@@ -86,21 +91,32 @@ QUESTIONS = [
     (YgoProDeck.by_ids, [["46986414", "89631139"], "cards"], "", ["kind", "rules"], True),
     (UpcItemDb.in_shops, ["029877030712"], "", [], False),
 ]
-if os.environ.get("HOARDSTUFF_GOOGLE_BOOKS_KEY"):
-    QUESTIONS.append((GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True))
-if os.environ.get("HOARDSTUFF_TMDB_KEY"):
-    QUESTIONS.append((Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True))
-if os.environ.get("HOARDSTUFF_BRICKSET_KEY"):
-    QUESTIONS.append((Brickset.search, [Words("10294")], "titanic", ["pieces", "minifigs"], True))
-if os.environ.get("HOARDSTUFF_BGG_TOKEN"):
-    QUESTIONS.append((BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True))
-if os.environ.get("HOARDSTUFF_IGDB_CLIENT_ID") and os.environ.get("HOARDSTUFF_IGDB_CLIENT_SECRET"):
-    QUESTIONS.append((Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True))
-    QUESTIONS.append((Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True))
-if os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_ID") and os.environ.get("HOARDSTUFF_DISCOGS_CLIENT_SECRET"):
-    QUESTIONS.append((Discogs.search, [Words(title="homogenic", maker="björk")], "homogenic", ["tracks"], False))
-if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
-    QUESTIONS.append((Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True))
+# The same for sources that want keys, by the environment variables that hold them.
+WITH_KEYS = {
+    ("GOOGLE_BOOKS_KEY",): [(GoogleBooks.by_identifier, ["9780441013593"], "dune", ["pages"], True)],
+    ("TMDB_KEY",): [(Tmdb.search, [Words("Blade Runner")], "blade runner", ["runtime", "cast"], True)],
+    ("BRICKSET_KEY",): [(Brickset.search, [Words("10294")], "titanic", ["pieces", "minifigs"], True)],
+    ("BGG_TOKEN",): [(BoardGameGeek.search, [Words("Catan")], "catan", ["max_players", "complexity"], True)],
+    ("IGDB_CLIENT_ID", "IGDB_CLIENT_SECRET"): [
+        (Igdb.search, [Words("Breath of the Wild")], "breath", ["maker", "genre"], True),
+        (Igdb.search, [Words(maker="supergiant games", year=2020)], "", ["publisher"], True),
+    ],
+    ("DISCOGS_CLIENT_ID", "DISCOGS_CLIENT_SECRET"): [
+        (Discogs.search, [Words(title="homogenic", maker="björk")], "homogenic", ["tracks"], False)
+    ],
+    ("METRON_TOKEN",): [(Metron.search, [Words("Saga (2012) #1"), "comics"], "saga", ["maker", "publisher"], True)],
+}
+
+
+def with_keys() -> list:
+    """What to ask the sources whose keys are there. It says which are left out."""
+    asked = []
+    for names, questions in WITH_KEYS.items():
+        if lacking := [f"HOARDSTUFF_{name}" for name in names if not env.get(name)]:
+            print(f"Not asked, {questions[0][0].__self__.name}: no {' or '.join(lacking)}")
+        else:
+            asked += questions
+    return asked
 
 
 def problem(ask, words, title, details, cover) -> str:
@@ -182,7 +198,7 @@ MADE_BY = [
     ("Björk", Candidate("Homogenic", "", maker="Björk", year=1997), "music", 8, "vespertine"),
     ("Icons", Candidate("Titanic", "", maker="Icons", data={"set_number": "10294"}), "lego", 40, "titanic"),
 ]
-if os.environ.get("HOARDSTUFF_METRON_TOKEN"):
+if env.get("METRON_TOKEN"):
     SERIES.append(
         (
             "Saga (2012)",
@@ -263,7 +279,7 @@ def check_amazon() -> int:
 def main() -> None:
     call_command("migrate", verbosity=0)
     failed, answered, hiccups = 0, set(), []
-    for ask, words, *expected in QUESTIONS:
+    for ask, words, *expected in [*QUESTIONS, *with_keys()]:
         print(f"{ask.__self__.name}, {ask.__name__}: {', '.join(map(str, words))}")
         name, wrong = ask.__self__.name, problem(ask, words, *expected)
         if not wrong:
