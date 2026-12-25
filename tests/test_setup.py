@@ -5,6 +5,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import psycopg
 import pymysql
@@ -93,6 +94,14 @@ def test_from_the_code_to_the_first_account(inside):
     assert user.is_staff and user.username == "alex"
     assert inside.get(reverse("setup_ready")).status_code == 200
     assert not inside.cookies["setup"].value
+
+
+def test_password_managers_are_asked_only_about_the_first_account(client, inside):
+    steps = [client.get(reverse(name)).text for name in ("setup_database", "setup_server")]
+    steps.append(client.get(reverse("setup_other_database", args=["postgres"])).text)
+    for box in re.findall(r"<input[^>]*>", "".join(steps)):
+        assert "data-1p-ignore" in box or re.search(r'type="(hidden|radio|checkbox|number)"', box), box
+    assert "data-1p-ignore" not in client.get(reverse("setup_account")).text
 
 
 def test_weak_first_password_is_refused(inside):
@@ -310,7 +319,7 @@ class TestAnother:
     def test_a_newer_one_is_refused(self, tmp_path, monkeypatch):
         (tmp_path / "database_url").write_text("postgres://a:b@db/hoard")
         databases.choose("")
-        with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+        with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
             file.execute(
                 "INSERT INTO django_migrations (app, name, applied) VALUES ('jobs', '0099_later', '2030-01-01')"
             )

@@ -20,12 +20,6 @@ def films(people):
     return Collection.objects.create(owner=people["robin"], name="A few films", type=kind)
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def key(shelf):
     return f"shelf-{shelf.pk}"
 

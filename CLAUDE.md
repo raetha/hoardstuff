@@ -83,6 +83,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A short task that starts from a list or a thing opens over it: put `data-popup` on its link (`static/popup.js`, `docs/architecture.md`, "Popups"). It must still work as a page. A redirect to a next step, not the end, goes through `popups.onward`, and a Cancel link has `data-cancel`.
+- Password managers are kept off every page (`data-1p-ignore` on the body), except where someone signs in or changes how they do. Such a page has an empty `{% block fills %}`, and a field on it that isn't about signing in has `data-1p-ignore`.
 - A form with `data-autosubmit` needs a button with `data-go`, for the keyboard.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
 
