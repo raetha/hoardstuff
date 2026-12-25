@@ -13,6 +13,8 @@ If you have several copies that are the same, say how many of them go.
 
 A [box set](adding.md#box-sets) takes what is in it along, and brings it back too. Tick **Keep what is in it** to remove only the box. Something you sell or give away out of a box is no longer in that box when you put it back.
 
+If a game has [expansions](collections.md#expansions-and-what-else-goes-with-a-thing), they stay, unless you tick **What goes with it goes too**. Each is then in the bin, or sold, by itself.
+
 Either way it leaves the collection for everyone who sees it, and also your lists, search, statistics and public links.
 
 To remove many things, tick them under [**Change several**](collections.md#change-several-at-once).

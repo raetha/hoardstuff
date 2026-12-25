@@ -24,6 +24,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish.
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
+- `inventory/additions.py` knows which things go with another one, such as expansions with their game.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
@@ -114,6 +115,19 @@ What is in a box is an item of its own that points to the box (`Item.box`), one 
 
 A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
 
+## What goes with something else
+
+An expansion is of no use without its game, so the shelf shows the game with how many go with it, and the game's page shows them. `CollectionType.additions` says what a type calls them ("Expansions", "Add-ons", or what someone typed for a type of their own). Empty means that the type has none.
+
+- **Not a box set.** What is in a box was bought with it, and follows it in everything. An expansion was bought by itself, can stand elsewhere, be lent by itself, belong to someone else and fit several games. So it is an item like any other, and an `Addition` links it to what it goes with, any number of times.
+- **An `Addition` can name a game that isn't here.** `base` is then empty, and its title and number at the source stay. When the game comes, `additions.settle` finds the two for each other, and a game that is deleted for good leaves its name behind.
+- **How they find each other:** by what the source says (`Candidate.extends`), by the source's list of the game (`AdditionList`), and otherwise by name, for what calls itself an expansion: "Catan: Seafarers" goes with "Catan". Only within the collections of one person, on the same shelf first, and for video games on the same platform. When someone says that two don't belong together, `apart` keeps that.
+- **An expansion without its game** stands on the shelf by itself, and its page says what is missing: "Goes with Catan, which isn't here". Only those who may change it read that, since someone can have linked it to a game that others can't see.
+- `additions.standing` leaves out what goes with something that is among the same things. So a filter that finds only the expansion still shows it. Search, statistics, lists and places know every expansion as a thing of its own. "Pick one" suggests the game.
+- **What is missing** is laid out like a series, by the same code (`series.spot_of`, `WholeSeries.matches`). It is asked for each game by itself and kept in `AdditionList`, with what someone left out. The page of a board game shows it openly. For a video game it is folded up, since that can be dozens of costumes. A public page never has it.
+- Moving a game takes along what goes with it unless someone unticks that, removing and lending only if they tick it. What also goes with another game that stays, stays (`additions.that_go_along`).
+- Everything that goes along gets a loan, or a date it was sold, of its own, so each can come back by itself.
+
 ## What was removed
 
 `inventory/removing.py` puts things and collections in the bin (`binned_at`), marks things as sold, given away or lost (`Item.gone`), and brings both back. A job deletes what has been in the bin for 30 days.
@@ -193,7 +207,7 @@ What someone does in one go is an `Action`, whether to one thing or to 2,000. Un
 - A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
 - **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
 - An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
-- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
 
 ## Where things are
 

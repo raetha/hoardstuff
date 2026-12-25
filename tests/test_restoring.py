@@ -19,8 +19,8 @@ from hoardstuff.accounts.middleware import BodyLimitMiddleware
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
 from hoardstuff.importing.models import Restoring, Unfilled, Upload, clear_uploads, folder
-from hoardstuff.inventory import boxes, covers, details, places, removing, spines
-from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType, Place
+from hoardstuff.inventory import additions, boxes, covers, details, places, removing, spines
+from hoardstuff.inventory.models import Addition, AdditionList, Collection, CollectionType, Item, PersonalType, Place
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.lists.models import ThingList
@@ -59,6 +59,11 @@ NOT_BACK = {
         "color": "worked out from the picture", "dropped_at": "what was taken away isn't exported",
     },
     "inventory.Series": {
+        "source": "asked again", "source_url": "asked again", "members": "asked again", "checked_at": "asked again",
+        "retry_at": "asked again",
+    },
+    "inventory.Addition": {},
+    "inventory.AdditionList": {
         "source": "asked again", "source_url": "asked again", "members": "asked again", "checked_at": "asked again",
         "retry_at": "asked again",
     },
@@ -227,7 +232,7 @@ def hoard(people, picture, shelf):
 
     pens = CollectionType.objects.create(
         slug="fountain-pens", name="Fountain pens", noun="pen", maker_label="Brand", shape="case", signable=True,
-        view="covers", sections="maker",
+        view="covers", sections="maker", additions="Inks",
         created_by=robin,
         fields=[
             {"key": "nib", "label": "Nib", "kind": "choice", "options": ["F", "M"], "column": True},
@@ -241,6 +246,19 @@ def hoard(people, picture, shelf):
     coins.items.create(title="Lincoln cent", added_by=robin, data={"mint_mark": "S", "variety": "VDB"})
     coins.slot_books.create(name="Wheat cents", printed="us-cent-wheat", left_out=["1922||nod||||"])
     coins.slot_books.create(name="Pennies", maker="Ireland", face_value="1 penny", lines="1928-1968\n? 1933")
+
+    ink = desk.items.create(title="Some ink", added_by=robin)
+    additions.join(ink, pen)
+    games = Collection.objects.create(owner=robin, name="Games", type=CollectionType.objects.get(slug="board-games"))
+    catan = games.items.create(title="Catan", added_by=robin, source="boardgamegeek", source_id="13")
+    AdditionList.objects.create(item=catan, left_out=["bgg:926"])
+    AdditionList.objects.create(item=games.items.create(title="Go", added_by=robin), off=True)
+    for title in ("Catan: Seafarers", "Catan: Something else", "Root: The Exiles"):
+        games.items.create(title=title, added_by=robin, data={"format": "Expansion"})
+    additions.part(games.items.get(title="Catan: Something else"), catan)
+    Addition.objects.create(
+        item=games.items.get(title="Root: The Exiles"), title="Root", source="boardgamegeek", source_id="237182"
+    )
 
     favorites = favorites_of(robin)
     put(favorites, [book.pk, pen.pk])
@@ -259,7 +277,7 @@ def hoard(people, picture, shelf):
             "identifier": "", "amazon": "0441013597", "data": {"pages": 400},
             "series": "", "series_number": "", "cover_url": "",
             "cover_full": "", "source_url": "https://openlibrary.org/books/OL2M", "exact": False, "platforms": {},
-            "show": False, "whole": False,
+            "show": False, "whole": False, "extends": [],
         },
     )  # fmt: skip
     wish.show(covers.read(picture()))
@@ -525,7 +543,7 @@ def test_from_a_collections_own_page(hoard, robin, people):
     answer = robin.post(reverse("import", args=[target.pk]), files)
     assert not Upload.objects.exists()
     chosen = {row["name"]: row["chosen"] for row in robin.get(answer.url).context["rows"]}
-    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": "", "Coins": ""}
+    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": "", "Coins": "", "Games": ""}
     # In one for something else it is read as any other list.
     films = Collection.objects.create(
         owner=people["robin"], name="Stamps", type=CollectionType.objects.get(slug="stamps")
@@ -616,9 +634,9 @@ def test_files_only_as_far_as_there_is_room(hoard, robin):
 
 def test_a_new_type_isnt_made_twice(hoard, robin):
     content = download(robin)
-    bring_back(robin, content, **{"into-1": "new", "into-0": "new", "into-2": "new", "into-3": "new"})
+    bring_back(robin, content, **{"into-1": "new", "into-0": "new", "into-2": "new", "into-3": "new", "into-4": "new"})
     assert CollectionType.objects.filter(builtin=False).count() == 1
-    assert Collection.objects.count() == 8 and PersonalType.objects.count() == 1
+    assert Collection.objects.count() == 10 and PersonalType.objects.count() == 1
 
 
 # ---- receiving and clearing up

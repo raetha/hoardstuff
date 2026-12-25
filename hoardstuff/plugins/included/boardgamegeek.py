@@ -9,9 +9,11 @@ from hoardstuff.plugins import (
     PAGE,
     Candidate,
     LookupKey,
+    Member,
     Plugin,
     Record,
     SourceError,
+    WholeSeries,
     Words,
     amount,
     day,
@@ -91,6 +93,48 @@ class BoardGameGeek(Plugin):
         game = cls._get("thing", id=source_id, stats=1).find("item")
         return cls._game(game) if game is not None else None
 
+    TO_A_REQUEST = 20  # things that it answers about at once
+    MANY = 100  # expansions to ask more about than their name
+    BESIDE = r"\b(promo|promos|promotional)\b"
+
+    @classmethod
+    def additions(cls, thing: Candidate, kind: str) -> WholeSeries | None:
+        """A game names all its expansions. When each came out, and which ones fans made, takes more questions."""
+        if thing.source != cls.key or not thing.source_id:
+            return None
+        game = cls._get("thing", id=thing.source_id, stats=1).find("item")
+        if game is None:
+            return None
+        named = {one["source_id"]: one["title"] for one in cls._expansions(game, inbound=False)}
+        ids, known = list(named), {}
+        for start in range(0, min(len(ids), cls.MANY), cls.TO_A_REQUEST):
+            asked = ids[start : min(start + cls.TO_A_REQUEST, cls.MANY)]
+            known |= {one.get("id", ""): one for one in cls._get("thing", id=",".join(asked)).findall("item")}
+        members = [cls._member(number, title, known.get(number)) for number, title in named.items()]
+        address = f"https://boardgamegeek.com/boardgame/{thing.source_id}"
+        return WholeSeries(cls._name(game) or thing.title, members, source_id=thing.source_id, source_url=address)
+
+    @classmethod
+    def _member(cls, number: str, title: str, item: ElementTree.Element | None) -> Member:
+        out, fans = None, False
+        if item is not None:
+            node = item.find("yearpublished")
+            out = year(node.get("value", "")) if node is not None else None
+            fans = any(n.get("value") == "Fan Expansion" for n in item.findall("link"))
+        beside = fans or bool(re.search(cls.BESIDE, title[:300], re.IGNORECASE))
+        address = f"https://boardgamegeek.com/boardgameexpansion/{number}"
+        return Member(title, number, date=str(out or ""), beside=beside, source_url=address)
+
+    @staticmethod
+    def _expansions(item: ElementTree.Element, *, inbound: bool) -> list[dict]:
+        """What it is linked with as an expansion: the games it is for when *inbound*, or else what is for it."""
+        links = [n for n in item.findall("link") if n.get("type") == "boardgameexpansion"]
+        return [
+            {"title": n.get("value", ""), "source_id": n.get("id", "")}
+            for n in links
+            if (n.get("inbound") == "true") == inbound and n.get("id", "").isdigit() and n.get("value")
+        ]
+
     @staticmethod
     def _name(item: ElementTree.Element) -> str:
         names = item.findall("name")
@@ -131,6 +175,7 @@ class BoardGameGeek(Plugin):
             source=cls.key,
             source_id=item.get("id", ""),
             source_url=f"https://boardgamegeek.com/boardgame/{item.get('id', '')}",
+            extends=cls._expansions(item, inbound=True),
         )
 
 

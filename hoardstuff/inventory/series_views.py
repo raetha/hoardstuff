@@ -12,9 +12,9 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
 
-from . import looks, series
+from . import looks, missing, series
 from .access import open_collection
-from .models import ADDS, Collection, CollectionType, Item
+from .models import ADDS, Collection, Item
 
 
 def _to_page(shelf, key: str):
@@ -28,19 +28,12 @@ def _to_add(shelf, spot, layout) -> str:
         first = next((item for each in layout.spots for item in each.items), None)
         known = {"series": layout.name, "series_number": member.number, "maker": first.maker if first else ""}
         return f"{reverse('item_new', args=[shelf.pk])}?{urlencode(known)}"
-    known = {"title": member.title, "maker": member.maker}
-    if shelf.type.lookup == CollectionType.Lookup.SCREEN:
-        known["year"] = member.year or ""
-    known = urlencode({name: value for name, value in known.items() if value})
-    return f"{reverse('item_find', args=[shelf.pk])}?{known}#results"
+    return missing.to_add(shelf, member)
 
 
 def _to_wish(shelf, spot, layout) -> str:
     """Where someone puts a missing thing on a wish list of their own, which they can do without adding rights."""
-    member = spot.member
-    title = member.title if layout.listed else f"{layout.name} {member.number}"
-    known = {"title": title, "maker": member.maker, "year": member.year, "type": shelf.type.slug}
-    return f"{reverse('wish_start')}?{urlencode({name: value for name, value in known.items() if value})}"
+    return missing.to_wish(shelf, spot.member, "" if layout.listed else f"{layout.name} {spot.member.number}")
 
 
 def series_page(request, pk):

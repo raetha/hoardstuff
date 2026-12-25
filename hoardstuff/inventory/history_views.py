@@ -19,7 +19,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked, lookup, siteconfig
 from hoardstuff.lists.models import ThingList
 
-from . import details, history, undoing
+from . import additions, details, history, undoing
 from .access import open_to_change, shelves_of
 from .models import CHANGES_ALL, Action, Item, ItemChange
 from .places import Places
@@ -39,7 +39,7 @@ class _Rows:
         people, boxes = set(), set()
         for change in changes:
             people.update(change.values.get("owner", ()))
-            boxes.update(change.values.get("box", ()))
+            boxes.update(change.values.get("box", ()), *change.values.get("goes_with", ()))
         self._people = get_user_model().objects.in_bulk(people - {None})
         found = Item.everything.filter(pk__in=boxes - {None}, collection__in=list(shelves))
         self._boxes = {thing.pk: thing.called for thing in found}
@@ -54,6 +54,7 @@ class _Rows:
         names = {
             "collection": _("Collection"), "box": _("In the box set"), "same_as": _("Which work it is"),
             "made": _("Added"), "apart": _("Copies"), "removed": _("Removed"), "picture": _("Picture"),
+            "goes_with": _("Goes with"),
         }  # fmt: skip
         if path in names:
             return names[path]
@@ -74,6 +75,8 @@ class _Rows:
                 return place.path if place else _("Somewhere you can't see") if value else ""
             case "box":
                 return self._boxes.get(value) or _("One that isn't there any more") if value else ""
+            case "goes_with":
+                return ", ".join(sorted(self._boxes.get(pk) or _("One that you can't see") for pk in value))
             case "same_as":
                 if not value:
                     return _("As its title and maker say")
@@ -121,6 +124,8 @@ class _Rows:
                 is_now = thing.cover or None if path == "cover" else new if new in pictures else None
             else:
                 row = {"old": self._said(thing, path, old), "new": self._said(thing, path, new)}
+                if path == "goes_with":
+                    now[path] = additions.bases(thing)
                 is_now = now[path] if path in now else None if path in ("made", "apart") else details.read(thing, path)
             row |= {"path": path, "label": label, "still": is_now == new and (here or path == "removed")}
             alone = path not in ("made", "apart", "removed", "picture") and here and not final

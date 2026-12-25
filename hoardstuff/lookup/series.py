@@ -173,12 +173,15 @@ class WholeSeries:
         year = self.members[at].year
         return abs(thing.year - year) if thing.year and year else 9999
 
-    @staticmethod
-    def _same_maker(thing, member: Member) -> bool:
+    def _same_maker(self, thing, member: Member) -> bool:
         """For a thing that doesn't say which series it is in, since many titles are used more than once."""
         if thing.maker and member.maker:
             return bool(_makers(thing.maker) & _makers(member.maker))
-        return bool(thing.year and member.year and abs(thing.year - member.year) <= 1)
+        if thing.year and member.year:
+            return abs(thing.year - member.year) <= 1
+        # Nothing else is known, but "Catan: Seafarers" says enough by itself, where "Season Pass" doesn't.
+        name, title = plain_name(self.name), plain_title(member.title)
+        return bool(name) and title != name and title.startswith(name)
 
 
 def numbers_between(name: str, numbers) -> WholeSeries | None:

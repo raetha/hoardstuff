@@ -77,6 +77,8 @@ class CollectionType(models.Model):
     fields = models.JSONField(default=list)
     view = models.CharField(max_length=6, choices=View, blank=True)  # empty for what suits its shape
     sections = models.CharField(max_length=100, blank=True)  # what it is divided by, if anything: see sections.py
+    # What the things are called that belong with another one, such as "Expansions". Empty when there are none.
+    additions = models.CharField(max_length=40, blank=True)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
     offered = models.BooleanField(default=True)  # for new collections: see collecting.py
@@ -430,6 +432,10 @@ class Item(models.Model):
     withheld = False
     # How many things are in it. Set by boxes.tell().
     inside = 0
+    # How many things belong with it. Set by additions.tell().
+    along = 0
+    # What a source just said it is an expansion of, until save() has kept that. See details.take().
+    extends = None
     # What the market pays, for the person looking. Stays empty until values.tell() says they may know.
     market = None
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
@@ -473,6 +479,11 @@ class Item(models.Model):
             for thing in self.contents.all():
                 if thing.follow(self):
                     thing.save()
+        if (new or self.extends is not None) and self.collection.type.additions:
+            from . import additions
+
+            told, self.extends = self.extends, None
+            additions.settle(self, told or (), new=new)
 
     def follow(self, box) -> bool:
         """Takes over from its box what always goes with it, and says whether that changed anything."""
@@ -610,6 +621,58 @@ class Item(models.Model):
                 value = wording.said(value) if field["kind"] == "choice" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown
+
+
+class Addition(models.Model):
+    """That a thing belongs with another one: an expansion with its game. It can belong with several.
+
+    The other one doesn't have to be here. Its name and number at a source stay, so that the two find each other
+    when it comes. additions.py writes these and says which count."""
+
+    item = models.ForeignKey(Item, models.CASCADE, related_name="belongs_with")
+    base = models.ForeignKey(Item, models.SET_NULL, null=True, related_name="additions")
+    title = models.CharField(max_length=300)  # of the base
+    key = models.CharField(max_length=200, editable=False, db_index=True)  # the same for every way of writing it
+    source = models.CharField(max_length=30, blank=True)
+    source_id = models.CharField(max_length=80, blank=True)  # without the platform that Item.source_id can end with
+    apart = models.BooleanField(default=False)  # someone said that it doesn't belong there
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(fields=["item", "base"], name="one_addition_each")]
+        indexes = [models.Index(fields=["source", "source_id"])]
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, **kwargs):
+        from hoardstuff.lookup.series import plain_title
+
+        self.title = self.title[:300]
+        self.key = plain_title(self.title)[:200]
+        super().save(*args, **kwargs)
+
+
+class AdditionList(models.Model):
+    """What a source lists as made to go with a thing. additions.py lays what someone has beside it."""
+
+    item = models.OneToOneField(Item, models.CASCADE, related_name="addition_list")
+    source = models.CharField(max_length=30, blank=True)  # empty when none lists any
+    source_url = models.URLField(max_length=500, blank=True)
+    members = models.JSONField(default=list)  # lookup.Member, without what is empty
+    left_out = models.JSONField(default=list)  # the keys of members that nobody here is after
+    off = models.BooleanField(default=False)  # someone doesn't want to know what is missing
+    checked_at = models.DateTimeField(null=True)
+    retry_at = models.DateTimeField(null=True)  # not before this, after it failed
+
+    def __str__(self):
+        return self.item.title
+
+    def whole(self):
+        from hoardstuff import lookup
+
+        members = [lookup.Member(**member) for member in self.members]
+        return lookup.WholeSeries(self.item.title, members, source_url=self.source_url, source=self.source)
 
 
 class Tag(models.Model):

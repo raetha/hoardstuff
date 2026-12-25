@@ -287,6 +287,7 @@ def change(request):
         "things": things, "total": len(things), "can": len(can), "theirs": len(things) - len(can),
         "items": ",".join(str(thing.pk) for thing in things), "asked": asked.urlencode(), "again": again,
         "form": form, "leaving": leaving, "targets": several.targets_of(request.user, things),
+        "takes_along": any(thing.collection.type.additions for thing in things),
         "boxes": any(thing.contents.all() for thing in can), "open": do,
     }  # fmt: skip
     return render(request, "several_change.html", context)

@@ -36,8 +36,16 @@ class LoanForm(forms.ModelForm):
             **{name: DAY["widget"] for name in ("lent_on", "due_on", "returned_on")},
         }
 
-    def __init__(self, *args, item, **kwargs):
+    along = forms.MultipleChoiceField(
+        label=gettext_lazy("Lend these with it"), required=False, widget=forms.CheckboxSelectMultiple
+    )
+
+    def __init__(self, *args, item, along=(), **kwargs):
         super().__init__(*args, **kwargs)
+        self.offered = {str(one.pk): one for one in along}
+        self.fields["along"].choices = [(key, one.called) for key, one in self.offered.items()]
+        if not along:
+            del self.fields["along"]
         people = User.objects.filter(is_active=True)
         if self.instance.borrower_id:
             people = people | User.objects.filter(pk=self.instance.borrower_id)
@@ -56,6 +64,11 @@ class LoanForm(forms.ModelForm):
             del self.fields["copies"]
         if not self.instance.returned_on:
             del self.fields["returned_on"]
+
+    @property
+    def chosen(self) -> list:
+        """The things that go along, such as a game's expansions."""
+        return [self.offered[key] for key in self.cleaned_data.get("along", ())]
 
     def clean_copies(self):
         if self.cleaned_data["copies"] < 1:

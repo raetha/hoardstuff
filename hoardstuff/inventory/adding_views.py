@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked, lookup, popups
 from hoardstuff.importing import filling
 
-from . import boxes, copies, covers, details, history, identifiers, looking_up, looks, tags
+from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
 from .models import ADDS, Action, Item
@@ -122,6 +122,7 @@ def item_quick_add(request, pk):
     with history.doing(request.user, Action.Kind.ADD) as done:
         item.save()
         history.made(item)
+        additions.find_listed(item)
         tags.take_waiting(request, item)
     filling.complete_soon(item, found, by=request.user)
     history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
@@ -182,6 +183,7 @@ def item_new(request, pk):
         with history.doing(request.user, Action.Kind.ADD) as done:
             form.put()
             details.save(item, before, by=request.user)
+            additions.find_listed(item)
             tags.take_waiting(request, item)
             if copied and not box:
                 boxes.copy_contents(item, copied, by=request.user)

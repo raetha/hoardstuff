@@ -14,7 +14,7 @@ from hoardstuff.asked import number
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
-from . import boxes, copies, covers, details, history, looks, spines, values
+from . import additions, boxes, copies, covers, details, history, looks, spines, values
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
 from .models import Action
@@ -346,8 +346,10 @@ def item_move(request, pk):
     if target is None:
         messages.error(request, _("Choose where to move it."))
         return redirect("item", pk)
+    along = additions.that_go_along(thing, request.user) if "along" in request.POST else []
     with history.doing(request.user, Action.Kind.MOVE, thing) as done:
-        move_to(thing, target, by=request.user)
+        for one in [thing, *(one for one in along if one.can_move(request.user))]:
+            move_to(one, target, by=request.user)
     history.tell(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name}, done)
     return redirect("item", pk)
 

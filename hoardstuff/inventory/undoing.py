@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import ngettext
 
-from . import boxes, copies, covers, details, history, removing, several
+from . import additions, boxes, copies, covers, details, history, removing, several
 from .access import owners_for, shelve, shelves_of
 from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture
 from .places import Places
@@ -149,7 +149,7 @@ class _Undoing:
                 continue
             todo[path] = old
         if (thing.binned_at or thing.gone) and "removed" not in todo:
-            return False, why | ({"removed"} if todo or "picture" in values else set())
+            return False, why | ({"removed"} if todo or {"picture", "goes_with"} & set(values) else set())
         can_put, moves = self.places.can_put(thing), thing.can_move(self.user)
         done = False
         if "removed" in todo:
@@ -158,6 +158,8 @@ class _Undoing:
         before = details.snapshot(thing)
         if "picture" in values:
             done |= self._picture(thing, *values["picture"], why)
+        if "goes_with" in values:
+            done |= self._goes_with(thing, *values["goes_with"], why)
         written = [self._box(thing, todo, why), self._shelf(thing, todo, moves, why)]
         written.append(self._place(thing, todo, can_put, why))
         for path, old in todo.items():
@@ -183,6 +185,27 @@ class _Undoing:
         elif not thing.pictures.filter(name=old).exists():
             why.add("picture")
         return bool(back)
+
+    def _goes_with(self, thing, old, new, why) -> bool:
+        now = additions.bases(thing)
+        if now == old:
+            return False
+        if now != new and not self.force:
+            why.add("since")
+            return False
+        others = {*old} ^ {*new}
+        others = Item.objects.filter(pk__in=others, collection__in=list(self.shelves)).select_related(
+            "collection__type"
+        )
+        with additions.by_hand(thing):
+            for base in others:
+                if base.pk in new:
+                    additions.part(thing, base)
+                elif not additions.join(thing, base):
+                    why.add("since")
+        if (after := additions.bases(thing)) != old:
+            why.add("since")
+        return after != now
 
     def _box(self, thing, todo, why) -> bool:
         if "box" not in todo:

@@ -32,6 +32,8 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
+[Expansions](#expansions-and-what-else-goes-with-a-thing) are under their game, which says how many there are.
+
 A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
 
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
@@ -102,6 +104,25 @@ The list comes from TMDB or IGDB if you have [a key for them](lookups.md), and o
 When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**. A set of cards shows its gaps once you have at least half of the numbers, since few people want every card.
 
 Something you have in another of your collections isn't missing, and the page says where it is. When a friend who shares a collection with you has it, the page says so too, but it still counts as missing. Someone who can only look at your collection sees what you lack, which helps with presents. A public link never shows it.
+
+## Expansions, and what else goes with a thing
+
+An expansion is of no use without its game. So the shelf shows the game, and under **Covers** and **List** how many expansions you have for it. They are on the game's page, each with a page of its own: it has its own place, price and rating, search finds it, and you can lend it by itself. Add-ons and DLC of video games work the same way. An expansion can go with several games.
+
+HoardStuff puts them together by itself, by what the source says, or by a name such as **Catan: Seafarers**. To change it:
+
+- **Choose which go with it**, on a game's page, lists what you could tick, and has a button to take one out again.
+- **Change**, beside **Goes with** on an expansion's page, does the same from the other side.
+
+If you have an expansion but not its game, it stands on the shelf by itself, and its page says which game it needs. When you add that game, the two find each other.
+
+**What is missing:** a board game's page lists the expansions you don't have, with **Add it**, **Wish for it** and **Leave it out**, as for [a series](#see-what-is-missing-from-a-series). Promos and what fans made are listed apart and don't count as missing. For a video game the list is folded up, since some have dozens of add-ons. **Don't show what is missing** stops it for that game.
+
+The lists come from BoardGameGeek and IGDB with [a key](keys.md), and otherwise from Wikidata, which has fewer. HoardStuff looks up a few games every five minutes, so a big collection takes a while. **Look up what is missing** doesn't wait. Someone who can only look at your collection sees what you lack too, but a public link never shows it.
+
+When you move a game to another collection, its expansions go along unless you untick that. When you [remove](removing.md) or [lend](lending.md) it, you say whether they go too. One that also goes with another game there stays.
+
+For a type of your own, such as cameras and their lenses, [say what goes with one](types.md#your-own-types).
 
 ## Find something
 
