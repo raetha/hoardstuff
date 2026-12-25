@@ -182,7 +182,7 @@ For what coins are worth.
 1. [Make an account at Numista](https://en.numista.com), or sign in.
 2. Open [its page about the API](https://en.numista.com/api/index.php) and choose **Activate API access**.
 3. Choose the **free plan**. It needs no credit card.
-4. Copy the key it gives you.
+4. Copy the API key it gives you. HoardStuff doesn't need the client ID or client name beside it.
 5. Paste it in the box for Numista under **Your account → Data sources**.
 
 The free plan is good for 2,000 requests a month, or about 250 coins a week.
@@ -190,6 +190,7 @@ The free plan is good for 2,000 requests a month, or about 250 coins a week.
 ## If it doesn't work
 
 - **Copy it again.** A space or a missing last character is the usual reason.
+- **Wait a little.** A key you just made may be refused at first. Try again after ten minutes or so.
 - **Look for a second step** at the service: an email to confirm, or an application still waiting for approval.
 - **Check the right box.** IGDB's client ID and secret are easily swapped.
 - **Do you see a key from before?** People and families could once have a key of their own for every service. Such a key still works for them until the server has one. Under **Data sources** you can remove yours, or, if you run the server, make it the one for everyone.
