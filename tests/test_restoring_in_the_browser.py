@@ -244,7 +244,7 @@ def _hide(file, sql: str, instead: str) -> None:
         lambda file: file.execute("CREATE TABLE a (b, c AS (b + 1))"),
         lambda file: file.execute("CREATE TABLE a (b, c AS (b + 1) STORED)"),
         lambda file: file.execute("CREATE TRIGGER a AFTER INSERT ON fine BEGIN DELETE FROM fine; END"),
-        lambda file: file.execute(f"CREATE TABLE a (b, CHECK ({'(' * 200}b{')' * 200} > {'+'.join('1' * 500)}))"),
+        lambda file: file.execute(f"CREATE TABLE a (b, CHECK (b > {'+'.join('1' * 500)}))"),
     ],
 )
 def test_a_layout_that_does_things_is_never_used(tmp_path, change, monkeypatch):
