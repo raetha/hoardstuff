@@ -416,7 +416,8 @@ class Restorer:
             name = one.text("name", 200)
             if not (key := _without_article(name)[:200]):
                 continue
-            row, made = self.shelf.series.get_or_create(series_key=key, defaults={"name": name})
+            by = "maker" if one.text("by", 10) == "maker" else ""
+            row, made = self.shelf.series.get_or_create(series_key=key, by=by, defaults={"name": name})
             if made or self.fresh:
                 row.left_out = sorted({*row.left_out, *(key[:300] for key in one.words("left_out")[:1000])})
                 row.off = one.true("off")

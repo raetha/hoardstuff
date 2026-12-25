@@ -12,7 +12,11 @@ SORT_OF_SERIES = (
     r"\s+(book |film |novel |video game )?(series|collection|franchise|trilogy|saga|cycle|novels|books|films)\s*$"
 )
 LONGEST = 300  # letters of a title or name that are looked at, since a source can send any number
-MOST = 500  # things in one series that are kept
+MOST = 2000  # things in one series that are kept. The largest theme of LEGO has about 1,500
+RUN = 500  # numbers in a row that are worth counting, when no source lists them
+# Kinds whose things are known by a number: a card's in its set, a comic's in its run, a LEGO set's own. Many of
+# them share a title, such as the lands of a set of Magic cards, so there a title says little.
+NUMBERED = ("cards", "comics", "lego")
 
 
 def _letters(text: str) -> str:
@@ -62,6 +66,23 @@ def number_key(text: str) -> float | str:
     return float(plain[1]) if plain else _letters(text or "")
 
 
+def number_of(kind: str, text: str) -> float | str:
+    """number_key for a kind in NUMBERED, however people write the number."""
+    text = (text or "").strip()
+    if kind == "lego":
+        return text.casefold().removesuffix("-1")  # -1 is the set as it first came out, which few people write
+    if kind == "cards":
+        text = text.partition("/")[0]  # "4/102"
+        text = re.sub(r"(?<=-)[A-Za-z]{2}(?=\d{3}$)", "", text)  # LOB-EN005 is LOB-005, in English
+    return number_key(text)
+
+
+def _in_order(number: str) -> tuple:
+    """Puts 9 before 10, and what has letters in front, such as TG12, after all that only have a number."""
+    found = re.match(r"(\D*)(\d*)(.*)", number or "", re.DOTALL)
+    return bool(found[1]), found[1], int(found[2] or 0), found[3]
+
+
 @dataclass
 class Member:
     """One thing in a series, whether anyone has it or not."""
@@ -75,6 +96,7 @@ class Member:
     beside: bool = False  # it belongs to the series but isn't counted, such as a map or a companion
     cover_url: str = ""
     source_url: str = ""
+    part: str = ""  # of a large series, such as a subtheme of LEGO
 
     @property
     def key(self) -> str:
@@ -96,13 +118,15 @@ class Member:
 
 @dataclass
 class WholeSeries:
-    """What a source says is in a series."""
+    """What a source says is in a series, or was made by one maker."""
 
     name: str
     members: list[Member] = field(default_factory=list)
     source_id: str = ""
     source_url: str = ""
     source: str = ""
+    kind: str = ""  # of collection, which says how its things are told apart
+    by: str = ""  # "maker" when it is everything of one maker, such as an artist or a theme
 
     def as_json(self) -> list[dict]:
         empty = asdict(Member(""))
@@ -110,6 +134,13 @@ class WholeSeries:
 
     def tidy(self) -> WholeSeries:
         """Each thing once and in order. Where most have a number, the ones without stand beside the series."""
+        if self.by or self.kind in NUMBERED:
+            every = {member.key: member for member in reversed(self.members) if member.title}
+            self.members = sorted(
+                every.values(),
+                key=lambda m: (m.beside, m.date or "9999", m.title) if self.by else (m.beside, *_in_order(m.number)),
+            )[:MOST]
+            return self
         found: dict[tuple, Member] = {}
         for member in self.members:
             key = (plain_title(member.title), member.year)
@@ -133,6 +164,8 @@ class WholeSeries:
 
         *things* are items or lookup results. The source's own number is the surest, then the title, and then
         the number in the series, for a translation or another spelling."""
+        if self.by or self.kind in NUMBERED:
+            return self._matches_exactly(things)
         ids = {member.source_id: at for at, member in enumerate(self.members) if member.source_id}
         titles = defaultdict(list)
         for at, member in enumerate(self.members):
@@ -151,6 +184,42 @@ class WholeSeries:
             if self._names(thing) and (at := numbers.get(number_key(thing.series_number))) is not None:
                 found[at].append(thing)
         return dict(found)
+
+    def _matches_exactly(self, things) -> dict[int, list]:
+        """For numbered things: the source's number, then its own, and a title only for one without a number. For
+        what a maker made: the title, since a source counts an album once and each of its editions apart."""
+        ids, numbers, titles = {}, {}, defaultdict(list)
+        for at, member in enumerate(self.members):
+            ids.setdefault(member.source_id, at)
+            titles[plain_title(member.title)].append(at)
+            if member.number:
+                numbers.setdefault(number_of(self.kind, member.number), at)
+        found = defaultdict(list)
+        for thing in things:
+            at = ids.get(thing.source_id.partition("@")[0]) if thing.source and thing.source == self.source else None
+            if at is None and (self.by or self._names(thing)):
+                at = self._by_number(thing, numbers, titles) if self.kind in NUMBERED else self._by_title(thing, titles)
+            if at is not None:
+                found[at].append(thing)
+        return dict(found)
+
+    def _by_number(self, thing, numbers: dict, titles: dict) -> int | None:
+        data = thing.data or {}
+        if self.kind == "comics" and data.get("format") in ("Paperback", "Hardcover"):
+            return None  # volume 1 of the books isn't issue 1
+        number = data.get("set_number") if self.kind == "lego" else thing.series_number
+        if number:
+            at = numbers.get(number_of(self.kind, str(number)))
+            if at is not None or self.kind != "cards" or "-" not in str(number):
+                return at  # but the first Yu-Gi-Oh! cards had other numbers in Europe, such as LOB-E008
+        same = titles.get(plain_title(thing.title), [])
+        return same[0] if len(same) == 1 else None
+
+    def _by_title(self, thing, titles: dict) -> int | None:
+        for title in _titles(thing.title, self.name):
+            if same := titles.get(title):
+                return min(same, key=lambda at: self._years_apart(thing, at))
+        return None
 
     def _names(self, thing) -> bool:
         """Whether the thing says that it is in this series."""
@@ -190,7 +259,7 @@ def numbers_between(name: str, numbers) -> WholeSeries | None:
     It starts at 1, unless they only have ones from far on in a long run."""
     keys = [number_key(number) for number in numbers]
     whole = sorted({int(key) for key in keys if isinstance(key, float) and key and key.is_integer()})
-    if not whole or whole[-1] - whole[0] >= MOST:
+    if not whole or whole[-1] - whole[0] >= RUN:
         return None
     first = 1 if whole[0] <= 10 else whole[0]
     members = [Member(f"Number {n}", source_id=f"#{n}", number=str(n)) for n in range(first, whole[-1] + 1)]

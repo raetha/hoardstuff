@@ -9,6 +9,7 @@
   </div>
   <div class="row">
     {% if total and not shelf.public %}<a class="btn" href="{% url 'pick' %}?in={{ shelf.pk }}">{% translate "Pick one for me" %}</a><a class="btn" href="{% url 'statistics' %}?in={{ shelf.pk }}">{% translate "Statistics" %}</a>{% endif %}
+    {% if total and has_missing %}<a class="btn" href="{% url 'missing' shelf.pk %}">{% translate "What's missing" %}</a>{% endif %}
     {% if shelf.role == "owner" %}<a class="btn" href="{% url 'collection_settings' shelf.pk %}">{% translate "Sharing and settings" %}</a>{% endif %}
     {% if shelf.can_sync and not shelf.public %}<a class="btn" href="{% url 'sync' shelf.pk %}">{% translate "Sync" %}</a>{% endif %}
     {% if shelf.role and total %}<a class="btn" href="{% url 'collection_export' shelf.pk %}">{% translate "Export" %}</a>{% endif %}
@@ -54,7 +55,7 @@
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% if has_books %}<p><a class="btn" href="?view=books">{% if shelf.type.shape == "coin" %}{% translate "Start with a coin book" %}{% else %}{% translate "Start with a stamp book" %}{% endif %}</a></p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
-  <div class="plate"><h2><a href="{% if shelf.public %}?series={{ set.key|urlencode:"" }}&amp;view=covers{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ shelf.type|counted:set.total }}{% endif %}</p></div>
+  <div class="plate"><h2><a href="{% if shelf.public or quiet %}?series={{ set.key|urlencode:"" }}&amp;view={{ set_view }}{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ shelf.type|counted:set.total }}{% if has_missing and quiet %}. <a href="{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}">{% translate "See what's missing" %}</a>{% endif %}{% endif %}</p></div>
   <div class="books">{% include "_in_series.html" with row=set.row key=set.key %}</div>
 </section>{% endfor %}
 {% include "_pages.html" %}

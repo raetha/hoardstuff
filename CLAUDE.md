@@ -74,6 +74,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - Which coin or stamp fills which place of a book comes only from `inventory/slots.py`. Never rename a key in `printed_books.py` or change a line's place that is there: books and left out places are stored by them. Never add a catalogue's numbers (`docs/architecture.md`, "Coin books and stamp books").
+- LEGO, cards and comics never say what is missing while someone browses (`series.is_quiet`), only on the pages they open for it. A list that goes by maker instead of series has `by="maker"`.
+- `CHECKED` in `inventory/printed_books.py` is the last year whose coins were looked up. The workflow `coins.yml` opens an issue when it is time for the next.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
