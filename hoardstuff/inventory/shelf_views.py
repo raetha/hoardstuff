@@ -50,10 +50,11 @@ def public(request, token):
     return public_links.unlisted(_collection_page(request, open_public(token)))
 
 
-def _collection_page(request, shelf):
+def _view_asked(request, shelf, twice) -> tuple[str, dict, dict]:
+    """How to show this collection, the ways there are, and which have nothing to show. *twice* are its things that
+    someone has more of."""
     flat, asked_for = shelf.type.shape in looks.FLAT, request.GET.get("view")
     view = asked_for or _last_view(request, shelf) or shelf.usual_view
-    twice = _in_editions(request.user, shelf)
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
     views = looks.views_of(shelf.type)
     # Only what has a spine stands on a shelf, unless its owner wants the others there too.
@@ -64,24 +65,42 @@ def _collection_page(request, shelf):
         view = shelf.usual_view
     if asked_for:
         _remember_view(request, shelf, view)
+    return view, {key: label for key, label in views.items() if key == view or not missing.get(key)}, missing
+
+
+def _in_place(items, shelf, places, where: str) -> tuple:
+    """The things kept in a place, the place that was meant, and all places to choose from. A public page has none."""
+    used = places.used_by(shelf.items) if places else []
+    if used and where == "none":
+        return items.filter(places.without()), where, used
+    if places and (place := places.get(where)):
+        return items.filter(place__in=places.within(place)), where, used
+    return items, "", used
+
+
+def _of_person(items, shelf, people, whose: str) -> tuple:
+    """The things of one person, or of everyone together, and whose were meant."""
+    if whose == "everyone" and shelf.joint and people:
+        return items.filter(owner=None), whose
+    if whose in {str(person.pk) for person in people}:
+        unmarked = Q(owner=None) if whose == str(shelf.owner_id) and not shelf.joint else Q(pk=None)
+        return items.filter(Q(owner=whose) | unmarked), whose
+    return items, ""
+
+
+def _collection_page(request, shelf):
+    flat, twice = shelf.type.shape in looks.FLAT, _in_editions(request.user, shelf)
+    view, views, missing = _view_asked(request, shelf, twice)
     usual_sort = USUAL_SORT.get(shelf.type.shape, "title")
     sort = request.GET.get("sort", usual_sort)
     sort = sort if sort in SORTS else usual_sort
     query = request.GET.get("q", "").strip()
     only = request.GET.get("only", "")
-    whose = request.GET.get("whose", "")
-    where = request.GET.get("where", "")
 
     places = None if shelf.public else Places(request.user)
     items = shelf.items.all()
     items = seen_in_public(items, query) if shelf.public else matching(items, query, places, [shelf])
-    used = places.used_by(shelf.items) if places else []
-    if used and where == "none":
-        items = items.filter(places.without())
-    elif places and (place := places.get(where)):
-        items = items.filter(place__in=places.within(place))
-    else:
-        where = ""
+    items, where, used = _in_place(items, shelf, places, request.GET.get("where", ""))
     parts = sections.Sections(shelf)
     part = parts.get(request.GET.get("part", ""))
     if part:
@@ -97,13 +116,7 @@ def _collection_page(request, shelf):
         items = items.filter(pick.fits)
     picked = any(pick.chosen for pick in picks)
     people = [] if shelf.public else shelf.people
-    if whose == "everyone" and shelf.joint and people:
-        items = items.filter(owner=None)
-    elif whose in {str(person.pk) for person in people}:
-        unmarked = Q(owner=None) if whose == str(shelf.owner_id) and not shelf.joint else Q(pk=None)
-        items = items.filter(Q(owner=whose) | unmarked)
-    else:
-        whose = ""
+    items, whose = _of_person(items, shelf, people, request.GET.get("whose", ""))
     series = request.GET.get("series", "").strip().lower()
     sets_in = _sets_in(items) if shelf.type.series_label == "Set" else []
     if series:
@@ -114,7 +127,7 @@ def _collection_page(request, shelf):
         # Everything someone can see of a work that is in here, also what stands in other collections.
         here = items.filter(work_key__in=twice.values("work_key")).order_by().values("work_key")
         items = _alongside(request.user, shelf).filter(work_key__in=here)
-    if not query and not series and view not in ("series", "editions"):
+    if not (query or series or picked or view in ("series", "editions")):
         items = items.filter(box=None)  # what is in a box isn't on the shelf by itself, but can be found
         items = additions.standing(items, shelf)
     order = (
@@ -166,8 +179,7 @@ def _collection_page(request, shelf):
         request,
         "collection.html",
         {
-            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view,
-            "views": {key: label for key, label in views.items() if key == view or not missing.get(key)},
+            "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": views,
             "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],

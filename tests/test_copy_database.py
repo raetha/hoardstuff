@@ -1,6 +1,7 @@
 """Moving to another database. The new one is the tests' own, and the old one a SQLite file."""
 
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -103,7 +104,7 @@ def test_it_never_writes_over_a_server_in_use(moved):
 
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="SQLite takes a text of any length")
 def test_what_doesnt_fit_is_named_and_nothing_is_copied(moved, tmp_path):
-    with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+    with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
         file.execute("UPDATE inventory_item SET title = ? WHERE id = (SELECT max(id) FROM inventory_item)", ["x" * 400])
     with pytest.raises(CommandError, match=r"doesn't take item \d+"):
         call_command("copy_database")
@@ -111,7 +112,7 @@ def test_what_doesnt_fit_is_named_and_nothing_is_copied(moved, tmp_path):
 
 
 def test_an_older_database_is_updated_first(moved, tmp_path):
-    with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+    with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
         file.execute("DELETE FROM django_migrations WHERE app = 'jobs'")
     with pytest.raises(CommandError, match="another version"):
         call_command("copy_database")

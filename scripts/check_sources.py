@@ -182,15 +182,17 @@ def check_additions() -> int:
         ("boardgames", "Catan", 1995), ("boardgames", "Carcassonne", 2000), ("boardgames", "Dominion", 2008),
         ("videogames", "The Witcher 3: Wild Hunt", 2015), ("videogames", "The Elder Scrolls V: Skyrim", 2011),
     ):  # fmt: skip
+        game = Candidate(title, "", year=year)
         try:
-            whole = additions(Candidate(title, "", year=year), kind)
+            whole = additions(game, kind)
+            there = "" if whole else f" (the game at Wikidata: {Wikidata._number_of(game, kind) or 'not found'})"
         except SourceError as error:
             print(f"::warning title=Expansions::{title}: {error}")
             busy = True
             continue
         members = whole.members if whole else []
         known += bool(members)
-        print(f"What goes with {title}, {len(members)} from {whole and whole.source}:")
+        print(f"What goes with {title}, {len(members)} from {whole and whole.source}{there}:")
         for member in members[:20]:
             print(f"  {member.title} ({member.date}){' *' * member.beside}")
     if not known and not busy:

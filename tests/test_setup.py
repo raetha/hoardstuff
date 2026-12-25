@@ -5,6 +5,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import psycopg
 import pymysql
@@ -310,7 +311,7 @@ class TestAnother:
     def test_a_newer_one_is_refused(self, tmp_path, monkeypatch):
         (tmp_path / "database_url").write_text("postgres://a:b@db/hoard")
         databases.choose("")
-        with sqlite3.connect(tmp_path / "hoardstuff.db") as file:
+        with closing(sqlite3.connect(tmp_path / "hoardstuff.db")) as file, file:
             file.execute(
                 "INSERT INTO django_migrations (app, name, applied) VALUES ('jobs', '0099_later', '2030-01-01')"
             )

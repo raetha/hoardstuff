@@ -100,7 +100,7 @@ A series has a source that lists its parts. Coins have none that lets us keep it
 - Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
 - Rarities stand beside the book and don't count, like a companion to a series.
 - `Printed.key` and `Slot.key` are stored, with a book and with what was left out. Never change either for a place that was there.
-- Thousands of coins are many of the same, so places are looked up once for each different set of facts. All 28 books for 10,000 coins take under a second on a laptop.
+- Thousands of coins are many of the same, so places are looked up once for each different set of facts. What each coin says is kept in memory until something changes, and only the coins that a page shows are fetched whole (`slots.show`). All 28 books for 10,000 coins take about a tenth of a second.
 - The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
 
 ## Box sets and seasons
