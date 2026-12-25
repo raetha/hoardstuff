@@ -16,6 +16,7 @@ How to run HoardStuff and how to use it. To see it first, [look around the demo]
 - [Lending](lending.md): see who has your things, and ask to borrow theirs
 - [Bringing in a list](importing.md): from Goodreads, DVD Profiler, BoardGameGeek, CLZ Comics, ebooks or a spreadsheet
 - [Linking accounts](linking.md): keep your books, films, comics, records and LEGO sets in step with Hardcover, Trakt, Simkl, Metron, Discogs, Rebrickable and Brickset
+- [Choosing a service](comparing.md): Trakt or Simkl, Rebrickable or Brickset, and others side by side
 - [Types and fields](types.md): what each type keeps, add your own details, and make your own types
 - [Removing things](removing.md): the bin, and what you sold, gave away or lost
 - [Sharing](sharing.md): families, friends, single people and public links

@@ -5,6 +5,7 @@
   <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
   <div class="head"><h1>{% blocktranslate trimmed with name=shelf.name %}Sync {{ name }}{% endblocktranslate %}</h1></div>
   <p>{% translate "Keep this collection in step with an account you have somewhere else." %} {% if shelf.shared_with or shelf.role != "owner" %}{% translate "This is only for you: the others don't see it, and can link their own account." %}{% else %}{% translate "Your other collections are left alone." %}{% endif %}</p>
+  {% if rows|length > 1 %}<p><a href="https://raetha.github.io/hoardstuff/guide/comparing.html" target="_blank" rel="noreferrer">{% translate "Compare these services" %}</a></p>{% endif %}
   {% include "_waiting.html" %}
   {% for row in rows %}<fieldset style="margin-top:28px"><legend class="with-mark">{% service_mark row.plugin %}{{ row.plugin.name }}</legend>
     <p>{{ row.plugin.about }}</p>

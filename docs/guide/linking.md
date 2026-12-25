@@ -12,6 +12,8 @@ Do you also keep track of your books, films, comics, records or LEGO sets at ano
 | [Brickset](https://brickset.com) | LEGO sets | The sets you have and your ratings, both ways |
 | [Simkl](https://simkl.com) | Films and series | Marks what you have as watched, with the date and your rating. Nothing is changed there |
 
+Not sure which one? [Choosing a service](comparing.md) has them side by side.
+
 Goodreads lets no other app sync. [Bring in its file](importing.md) instead.
 
 The Marvel Comics app, Marvel Unlimited and DC Universe Infinite let no other program see your library either, and have no file to take out. [Add those comics by name](adding.md#comics), as **Digital**.

@@ -1,6 +1,6 @@
 # Other services
 
-Services HoardStuff could bring lists in from or stay in step with, by what they are for. It doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
+Services HoardStuff could bring lists in from or stay in step with, by what they are for. What people should know to choose one is in [the guide](guide/comparing.md). This page doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
 
 - **Bring in** is a file or an API. **Stay in step** needs an API that the service lets others use, and belongs to one person, not to the server.
 - *Raetha uses it* puts a service first. *Reads its file* means that its list can be [brought in](guide/importing.md) now. *Not checked* means that nobody has looked at what it allows.
@@ -197,6 +197,8 @@ Both keep what someone has watched anywhere: at the cinema, with friends, or str
 - **Trakt's client ID is a developer one,** which at most 16 people can sign in with. Before a release for everyone, ask Trakt for a production one, which is separate. It wants a privacy policy on the website, and to be named there.
 - **Signing in differs.** Trakt wants JSON, calls the device code `code`, and answers a bare 400 both while someone hasn't said yes and when the request is wrong. So a mistake there looks like waiting. Simkl follows the standard, and gives an account's name only to a GET. Raetha tried both on 23 December 2026: neither got past that, and both are fixed since.
 - **To Trakt:** what is owned goes into its collection list, which is meant for that.
+- **Limits at Trakt:** [announced for 2026](https://forums.trakt.tv/t/updating-trakt-limits-for-2026/101592): 100 things in the physical library of a free account and 10,000 with VIP, 1,000 and 100,000 in the digital one. In October 2026 they were [said not to be applied yet](https://github.com/Taxel/PlexTraktSync/discussions/2407). Its forum has closed since.
+- **Things on disc at Trakt** will [need a format and a resolution](https://forums.trakt.tv/t/update-on-physical-library-handling/99933), also from other apps, or not count as physical. The plugin sends a resolution only for 4K. Not yet solved: a DVD can be 480 or 576 lines, which HoardStuff doesn't know for sure.
 - **To Simkl:** nothing. [Its lists](https://api.simkl.org/api-reference/simkl/add-to-list) are watching, plan to watch, on hold, dropped and completed. None means owned, and using one would change someone's watch history.
 - **From both:** whether and when an owned film was watched, matched by its TMDB number, or its title and year without one. Anything not owned is ignored.
 - **Pages:** since [July 2026](https://github.com/trakt/trakt-api/discussions/775) Trakt gives long lists in pages, and only the first 100 when nobody asks for more. The plugin asks for all of them.
