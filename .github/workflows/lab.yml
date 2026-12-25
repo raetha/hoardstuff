@@ -1,0 +1,29 @@
+name: Lab
+# Measures reading a card's edition from its picture. Only on this branch, and removed before it is merged.
+on:
+  push:
+    branches: [claude/project-thread-1kcnuy]
+permissions:
+  contents: read
+concurrency:
+  group: lab
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/scans
+          key: scans-${{ github.run_id }}
+          restore-keys: scans-
+      - run: bash lab/run.sh
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ~/scans
+          key: scans-${{ github.run_id }}
