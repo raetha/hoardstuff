@@ -53,6 +53,10 @@ You also get recovery codes. Each signs you in once, for when your phone is lost
 
 Whoever runs the server can make it a must, for everyone or for those who help run it, under **Server settings → Who has to use two-step sign-in**. People without it are then asked to add an authenticator app or a passkey before they can go on. The exception is who comes from [a service that asks for the second step itself](single-sign-on.md#two-step-sign-in).
 
+## Password managers
+
+A password manager, such as 1Password, is asked to help only where you sign in or change how you do: signing in, making an account, and the pages for your password, email address and second step. HoardStuff asks 1Password, Bitwarden, LastPass and Dashlane to leave every other box alone, such as those for searching. They decide themselves whether to listen, and others may still offer to fill something in.
+
 ## Where you're signed in
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.
