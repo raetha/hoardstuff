@@ -21,12 +21,6 @@ def stamps(people):
     )
 
 
-@pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
 def coin(shelf, title="Lincoln cent", year=None, mint="", variety="", value="1 cent", maker="United States", **more):
     data = {"mint_mark": mint, "variety": variety, "face_value": value} | more
     return Item.objects.create(
