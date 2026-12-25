@@ -11,7 +11,7 @@
   {% elif step == "locked" %}
   <p>{% translate "This backup is locked. Fill in the password it got when it was downloaded." %}</p>
   <form method="post" data-once>{% csrf_token %}
-    <div class="f"><label for="password">{% translate "Password of the backup" %}</label><input id="password" name="password" type="password" autocomplete="off" required autofocus{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}>{% if problem %}<ul class="errorlist" id="problem" role="alert"><li>{{ problem }}</li></ul>{% endif %}</div>
+    <div class="f"><label for="password">{% translate "Password of the backup" %}</label><input id="password" name="password" type="password" autocomplete="off" required autofocus{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
     <button class="btn go">{% translate "Open it" %}</button>
   </form>
   <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Don't put it back" %}</button></form>
@@ -36,7 +36,7 @@
   </fieldset>
   <p class="callout">{% translate "Only put back a backup that you made yourself, or that comes from someone you trust with this server. Whoever made it decides who can sign in here." %}</p>
   <form method="post" data-once>{% csrf_token %}<input type="hidden" name="key" value="{{ found.key }}">
-    <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "Replace everything on this server, for everyone" %}</span></label>{% if problem %}<ul class="errorlist" id="problem" role="alert"><li>{{ problem }}</li></ul>{% endif %}</div>
+    <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "Replace everything on this server, for everyone" %}</span></label>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
     <button class="btn bad">{% translate "Put it back" %}</button>
   </form>
   <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Leave everything as it is" %}</button></form>

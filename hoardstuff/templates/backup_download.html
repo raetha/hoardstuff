@@ -12,7 +12,7 @@
         <div class="f"><label for="password">{% translate "Password" %} <span class="soft">{% translate "(optional)" %}</span></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="{{ shortest }}"{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}><small>{% blocktranslate trimmed %}At least {{ shortest }} characters. A few random words work well.{% endblocktranslate %}</small></div>
         <div class="f"><label for="again">{% translate "The same password again" %}</label><input id="again" name="again" type="password" autocomplete="new-password"></div>
       </div>
-      {% if problem %}<ul class="errorlist" id="problem" role="alert"><li>{{ problem }}</li></ul>{% endif %}
+      {% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}
       <p><strong>{% translate "If you lose this password, the file is lost too." %}</strong> {% translate "HoardStuff doesn't keep it, and nobody can open the file without it." %}</p>
     </fieldset>
     <div class="row"><button class="btn go">{% translate "Download" %}</button><a class="btn" href="{% url 'backups' %}">{% translate "Back" %}</a></div>

@@ -40,14 +40,19 @@ def possible() -> bool:
 
 
 @contextmanager
-def _only_one():
+def _only_one(tries: int = 1):
+    """Tries for a while if asked to, since a page that looks how far it is holds the lock for a moment too."""
     with open(restoring.here(OPEN), "w") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            yield False
-        else:
-            yield True
+        for left in reversed(range(tries)):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                if left:
+                    time.sleep(0.2)
+            else:
+                yield True
+                return
+        yield False
 
 
 def now() -> dict:
@@ -135,7 +140,7 @@ def _open(source: Path, by: str, password: str = "") -> None:
 
 def prepare(source: Path, password: str) -> None:
     """What that process does."""
-    with _only_one() as free:
+    with _only_one(tries=5) as free:
         if not free:
             return
         try:
