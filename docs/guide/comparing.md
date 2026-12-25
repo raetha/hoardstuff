@@ -23,7 +23,7 @@ Two things are the same everywhere. HoardStuff never takes anything away at a se
 
 ### Limits at Trakt
 
-- In 2026 Trakt announced that a free account holds 100 things on disc, and a paid one 10,000. It said it would start applying that later, and we couldn't find out whether it does. If it refuses more, the Sync page shows an error. What you watched still comes in.
+- In 2026 Trakt announced that a free account holds 100 things on disc, and a paid one 10,000. It said it would start applying that later, and we couldn't find out whether it does. If it refuses more, the Sync page says how many of yours didn't fit. What you watched still comes in. Discs also need a format and a resolution there: [what HoardStuff sends](linking.md#trakt).
 - Until HoardStuff's first release, only 16 people in all can link Trakt, because it is registered there as an app in development.
 
 ## LEGO sets

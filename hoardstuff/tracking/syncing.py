@@ -11,6 +11,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from hoardstuff import jobs
 from hoardstuff.connections.models import Connection
@@ -18,7 +19,7 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of, show_of
 from hoardstuff.inventory import private, seasons
 from hoardstuff.inventory.models import ADDS, Collection
-from hoardstuff.plugins import Account, Busy, Plugin, Read, Record, ServiceError, SignInNeeded, Status
+from hoardstuff.plugins import Account, Busy, Full, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
 
@@ -146,6 +147,7 @@ class Turn:
     def __init__(self, link: Link, plugin: Plugin, until: float):
         self.link, self.plugin, self.until = link, plugin, until
         self.user = link.connection.user
+        self.full, self.left = set(), 0  # the limits that were reached, and how many things didn't fit
         self.owns = plugin.sends == "owned"  # it is only told what this person has
         self.keeps = plugin.sends in ("owned", "both")  # it has a list of what this person has
         self.one_way = self.owns or not plugin.pushes  # what someone says here never goes there
@@ -348,16 +350,27 @@ class Turn:
             if far and (old := found.synced.get("far")) and old["of"][1] != far["of"][1]:
                 before = False  # someone changed which seasons are in it
             sent = record.owned or before
-            if not sent and self._has(item):
-                sent = bool(self._push(item, agreed, record.source_id))
+            copy, told_as = self.plugin.copy_of(self._record(item, agreed)), found.synced.get("copy")
+            # They filled in more about their copy since it was sent. What they put there themselves is left alone.
+            again = record.owned and told_as is not None and copy not in ("", told_as)
+            if (not sent or again) and self._has(item):
+                try:
+                    if self._push(item, agreed, record.source_id):
+                        sent, told_as = True, copy
+                except Full:
+                    self.left += not sent
             says["sent"] = sent
+            says |= {"copy": told_as} if told_as is not None else {}
         elif self._sends(item) and not self.one_way:
             # What it has no room for would differ every time, so that only goes when it is new.
             heard = found.synced.get("told", False) and found.synced["here"] == agreed
             against = theirs if heard else told
             if any(not _same(name, agreed[name], against[name], self.plugin.whole_stars) for name in FIELDS):
-                self._push(item, agreed, record.source_id)
-                says["there"], heard = agreed, True
+                try:
+                    self._push(item, agreed, record.source_id)
+                    says["there"], heard = agreed, True
+                except Full:
+                    self.left += 1
             if heard and not self.plugin.says_all:
                 says["told"] = True
         if (found.synced, found.remote_id) != (says, record.source_id[:80]):
@@ -378,10 +391,14 @@ class Turn:
         if not (self._has(item) if self.keeps else mine and mine.status):
             return
         said = _said(mine or Personal())
-        remote_id = self._push(item, said, "")
+        try:
+            remote_id = self._push(item, said, "")
+        except Full:  # nothing is remembered, so that it goes once there is room
+            self.left += 1
+            return
         if self.owns:
             remote_id = remote_id and SENT
-        synced = {} if self.owns else {"here": said, "there": said}
+        synced = {"copy": self.plugin.copy_of(self._record(item, said))} if self.owns else {"here": said, "there": said}
         if synced and not self.plugin.says_all:
             synced["told"] = True
         if not remote_id:
@@ -397,8 +414,30 @@ class Turn:
     def _push(self, item, said: dict, remote_id: str) -> str:
         if time.monotonic() > self.until:
             raise OutOfTime
-        record = _record_of(item, said, remote_id, self.user, self.synced[item.collection_id].folder)
-        return self.plugin.push(self.account, record)[:80]
+        record = self._record(item, said, remote_id)
+        if (room := self.plugin.room(record)) in self.full:
+            raise Full(self.plugin.name)  # caught where it is counted
+        try:
+            return self.plugin.push(self.account, record)[:80]
+        except Full:
+            self.full.add(room)
+            raise
+
+    def _record(self, item, said: dict, remote_id: str = "") -> Record:
+        return _record_of(item, said, remote_id, self.user, self.synced[item.collection_id].folder)
+
+    @property
+    def problem(self) -> str:
+        """What to tell someone whose account over there is full."""
+        if not self.left:
+            return ""
+        return ngettext(
+            "%(name)s takes no more, because your account there is full. %(left)s thing from here isn't on it. "
+            "The rest still syncs.",
+            "%(name)s takes no more, because your account there is full. %(left)s things from here aren't on it. "
+            "The rest still syncs.",
+            self.left,
+        ) % {"name": self.plugin.name, "left": self.left}
 
 
 def sync(link: Link) -> None:
@@ -411,6 +450,7 @@ def sync(link: Link) -> None:
         turn = Turn(link, plugin, time.monotonic() + LONGEST)
         if turn.shelves:
             turn.run()
+            problem = turn.problem
             link.synced_at = now
             link.synced.filter(pk__in=[synced.pk for synced in turn.synced.values() if synced.once]).update(done_at=now)
             if not link.active.exists():

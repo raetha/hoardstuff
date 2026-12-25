@@ -83,7 +83,7 @@ You approve HoardStuff at the service itself, or give it a key, and it doesn't s
 
 | Service | Read from there | Sent there |
 | --- | --- | --- |
-| **Trakt** | Your username, the films and series in your collection, what you watched and when, and your ratings | If you choose both ways for a collection, the films and seasons in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the numbers of the seasons, the date you got them and the kind of disc |
+| **Trakt** | Your username, the films and series in your collection, what you watched and when, and your ratings | If you choose both ways for a collection, the films and seasons in it that are yours or belong to everyone who shares it: their TMDB or IMDb number, the numbers of the seasons, the date you got them, the kind of disc and its resolution |
 | **Simkl** | Your name, your lists of films and series, what you watched and when, and your ratings | Nothing |
 | **Hardcover** | Your username and your books with status, dates, progress, ratings, reviews and notes | If you choose both ways for a collection, the books in it that you have said something about: ISBN, status, dates, progress and rating |
 | **Metron** | Your username and the comics in your collection with when you read them, your ratings, and their grade | If you choose both ways for a collection, the comics in it that are yours or belong to everyone who shares it: the issue, how many copies, whether it is digital, the days you read it and your rating. Its barcode, or series and number, is asked for to find it there |

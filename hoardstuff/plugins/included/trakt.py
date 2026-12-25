@@ -1,3 +1,4 @@
+import re
 import time
 from datetime import date
 
@@ -22,6 +23,18 @@ MOST = 250  # things on a page
 PAGES = 200  # more than anyone has, so that a list without an end stops somewhere
 PAUSE = 1  # second between changes, which is all it allows
 MEDIA = {"DVD": "dvd", "Blu-ray": "bluray", "4K Ultra HD": "bluray", "Digital": "digital"}
+# Trakt wants a resolution for every disc. A DVD has 480 or 576 lines, depending on where it is from.
+RESOLUTIONS = {"Blu-ray": "hd_1080p", "4K Ultra HD": "uhd_4k"}
+NTSC, PAL = "sd_480i", "sd_576i"
+# How barcodes start: the countries where each was the standard, without those that had both.
+STARTS = {
+    NTSC: ((0, 19), (30, 39), (60, 139), (450, 459), (471, 471), (490, 499), (880, 880)),
+    PAL: (
+        (300, 379), (400, 440), (460, 469), (500, 509), (520, 521), (539, 549), (560, 560), (569, 579), (590, 590),
+        (599, 601), (640, 649), (700, 709), (729, 739), (760, 769), (800, 849), (858, 859), (870, 879), (900, 919),
+        (930, 949),
+    ),
+}  # fmt: skip
 ICON = (  # from Simple Icons, CC0
     "m15.082 15.107-.73-.73 9.578-9.583a4.499 4.499 0 0 0-.115-.575L13.662 14.382l1.08 1.08-.73.73-1.81-1.81L23.422"
     " 3.144c-.075-.15-.155-.3-.25-.44L11.508 14.377l2.154 2.155-.73.73-7.193-7.199.73-.73 4.309 4.31L22.546 1.86A5."
@@ -109,9 +122,9 @@ class Trakt(Plugin):
         if not ids or record.show and not numbers:
             return ""
         copy = {"collected_at": f"{record.acquired_on.isoformat()}T12:00:00.000Z"} if record.acquired_on else {}
-        if media := MEDIA.get(record.data.get("format")):
-            copy["media_type"] = media
-            copy |= {"resolution": "uhd_4k"} if record.data["format"] == "4K Ultra HD" else {}
+        media, lines = MEDIA.get(record.data.get("format")), resolution(record)
+        copy |= {"media_type": media} if media else {}
+        copy |= {"resolution": lines} if lines else {}
         if record.show:
             what, thing = "shows", {"ids": ids, "seasons": [{"number": number, **copy} for number in numbers]}
         else:
@@ -119,8 +132,17 @@ class Trakt(Plugin):
         time.sleep(PAUSE)
         done = self._ask(account, "sync/collection", json={what: [thing]})
         missing = (done.get("not_found") or {}).get(what)
+        counts = [done[name] for name in ("added", "updated", "existing") if isinstance(done.get(name), dict)]
+        if counts and not any(value for count in counts for value in count.values()):
+            return ""  # it knows the thing, and still did nothing with it
         # It doesn't say its own number for the thing. The next pull does.
         return "" if missing else (record.source_id or next(iter(record.ids.values())))
+
+    def copy_of(self, record):
+        return f"{MEDIA.get(record.data.get('format'), '')} {resolution(record)}".strip()
+
+    def room(self, record):
+        return "digital" if record.data.get("format") == "Digital" else "disc"
 
     def _list(self, account, what: str, kind: str):
         """Every row of a list. Since July 2026 it comes in pages, and without asking only the first 100 do. How long
@@ -150,6 +172,20 @@ class Trakt(Plugin):
 def record_of(thing: dict, number: str, show: bool = False) -> Record:
     known = {name: str(thing["ids"][name]) for name in ("tmdb", "imdb") if thing["ids"].get(name)}
     return Record(title=thing["title"], year=thing["year"], ids=known, source_id=number, owned=False, show=show)
+
+
+def resolution(record: Record) -> str:
+    """How many lines a disc has, or nothing for a DVD that doesn't show where it is from."""
+    form = record.data.get("format")
+    if form != "DVD":
+        return RESOLUTIONS.get(form, "")
+    if re.findall(r"\d", str(record.data.get("region") or "")) == ["1"]:
+        return NTSC  # the only region where every country had the same
+    code = record.identifier
+    if not code.isdecimal() or len(code) not in (12, 13):
+        return ""
+    start = int(code.zfill(13)[:3])
+    return next((lines for lines, parts in STARTS.items() if any(low <= start <= high for low, high in parts)), "")
 
 
 def last_of(moments) -> date | None:

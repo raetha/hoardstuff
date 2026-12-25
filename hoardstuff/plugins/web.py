@@ -33,6 +33,10 @@ class Busy(ServiceError):
         self.wait = wait
 
 
+class Full(ServiceError):
+    """The account has reached a limit of the service, so it takes nothing more until the person makes room."""
+
+
 def _path(url: str, hide: str) -> str:
     path = urlsplit(url).path
     return path.replace(hide, "…") if hide else path
@@ -89,6 +93,8 @@ def ask(
         log.warning("%s answered %s to %s", name, status, _path(url, hide))
     if status in (401, 403):
         raise Refused(_("%(name)s no longer lets HoardStuff in. Link your account again.") % {"name": name})
+    if status == 420:
+        raise Full(_("%(name)s takes no more, because your account there is full.") % {"name": name})
     if status not in statuses:
         raise ServiceError(_("%(name)s answered with an error (%(status)s).") % {"name": name, "status": status})
     return answer

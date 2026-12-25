@@ -36,10 +36,10 @@ from .looking import (
 )  # fmt: skip
 from .record import Read, Record, Result, Season, Status
 from .signin import DeviceSignIn, SecretSignIn, signed
-from .web import Busy, ServiceError, SignInNeeded, ask
+from .web import Busy, Full, ServiceError, SignInNeeded, ask
 
 __all__ = [
-    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "LookupKey",
+    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "Full", "LookupKey",
     "Member", "PAGE", "Plugin", "Read", "Record", "Result", "Season", "SecretSignIn", "ServiceError", "SignInNeeded",
     "SourceError", "Spine", "Status", "Thing", "WholeSeries", "Words", "Worth", "amount", "as_priced", "ask",
     "ask_once", "beyond", "book_format", "card_words", "comic_format", "comic_title", "comics_in", "day", "day_form",
