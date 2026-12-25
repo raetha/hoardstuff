@@ -86,6 +86,10 @@ class YgoProDeck(Plugin):
             return cls._card(card) if card else None
         return next((one for one in cls._printings(card) if one.source_id == source_id), None)
 
+    @classmethod
+    def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
+        return [cls._card(card) for card in cls._cards(id=",".join(source_ids))]
+
     @staticmethod
     def _printing_id(card: dict, its_set: dict) -> str:
         return f"{card['id']}|{its_set.get('set_code') or ''}|{its_set.get('set_rarity') or ''}"[:80]

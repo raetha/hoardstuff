@@ -124,6 +124,10 @@ class Plugin:
         """What it says now about something it found before. With this, details stay fresh."""
         raise NotImplementedError
 
+    def by_ids(self, source_ids: list[str], kind: str) -> list[Candidate]:
+        """Several of those at once, without what it no longer has. For a service that takes them together."""
+        return [found for source_id in source_ids if (found := self.by_id(source_id, kind))]
+
     def enrich(self, found: Candidate) -> Candidate:
         """Adds what the service only gives for one thing at a time, once someone picked it."""
         return found

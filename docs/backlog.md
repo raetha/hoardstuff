@@ -14,6 +14,7 @@ Known work for later, most useful first within each group.
 - Undo a change to several things in one go. Each thing's history puts back its details, but not its place, owner, price or notes.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
+- Recognize cards without a connection to the server, and those that lie on their side or upside down.
 - Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
 - Keep a LEGO collection in step with Brickset or Rebrickable, and a card collection with Moxfield or Archidekt.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.

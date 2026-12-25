@@ -55,6 +55,8 @@ Type the number on the box, or part of the name. A scanned barcode also works wh
 
 A search looks in all three games at once. To narrow it, open **Search by name, game, set or number**: a set and a number are the quickest way to the very card you have. You can also type a card's number behind its name, such as **Charizard 4/102** or **LOB-005**.
 
+The camera [recognizes cards by their picture](adding.md#a-card-without-a-barcode), so you don't have to type the name.
+
 Magic and Yu-Gi-Oh! cards show up once, with a **Printings** button to pick the set yours is from. Foil or not is for you to say when a card was printed both ways.
 
 Cards of other games, such as Lorcana or One Piece, are filled in by hand in the same collection.

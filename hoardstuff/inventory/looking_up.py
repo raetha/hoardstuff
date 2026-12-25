@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
 
 from hoardstuff import lookup
+from hoardstuff.lookup import pictures
 
 from . import seasons
 
@@ -35,8 +36,11 @@ def _page(request) -> int:
 def answer(request, kind: str):
     """What someone typed, and what was found for it, or None when nothing is asked yet. *kind* is a type's `lookup`."""
     words, page, result = _words(request), _page(request), None
+    guesses = pictures.parse(request.GET.get("picture", "")) if kind == "cards" else []
     if "editions" in request.GET:
         result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
+    elif guesses:
+        result = lookup.pictured(guesses)
     elif words:
         result = lookup.find(kind, words, page, source=request.GET.get("from", ""))
     if result and result.seasons:

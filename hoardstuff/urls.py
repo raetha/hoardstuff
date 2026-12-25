@@ -14,11 +14,11 @@ from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import book_views as books
+from hoardstuff.inventory import cards, labels, report
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
-from hoardstuff.inventory import labels, report
 from hoardstuff.inventory import moving_views as moving
 from hoardstuff.inventory import parting_views as parting
 from hoardstuff.inventory import picture_views as pictures
@@ -46,6 +46,7 @@ urlpatterns = [
     path("", first.home, name="home"),
     path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
+    path("scan/card/", cards.seen, name="card_seen"),
     path("scan/put/", tagging.put, name="tag_put"),
     path("search/", finding.search, name="search"),
     path("search/pick/", finding.pick, name="pick"),

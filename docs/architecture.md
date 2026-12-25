@@ -451,6 +451,7 @@ A home server has little to spare, so what someone can take is limited, most of 
 - Shops don't list single issues, so UPCitemdb isn't asked about comics.
 - LEGO sets come from the lists Rebrickable publishes each day for anyone to use, searched here. That needs no key, and nobody is told what someone looks for. Brickset comes first for whoever has a key.
 - **Cards** are known by one source for each game. A plugin that says which game it knows in `only` is asked together with the others, instead of only the first that answers, and results are mixed. A card's `maker` is its game, its set is the `series` and its number the `series_number`, so printings of one card are editions of one work and a set is a series. What tells copies apart includes the finish and the grade (`copies.TELLING`).
+- A card in front of the camera is found by its picture: see below, "Cards by their picture".
 - Yu-Gi-Oh! results show no picture until one is added, since YGOPRODeck asks not to load pictures straight from its site.
 - Sports cards, coins and stamps are typed in. Numista lets nobody store or share its details outside one person's private project, CardSight AI only allows a short cache, SportsCardsPro wants a commercial licence for use in an app, and Colnect approves each application. Prices are another matter: see Numista there. `CollectionType.BY_HAND` has their lookup values, which say what fields a list fills.
 - Answers are kept for a day, and each source's pace limit is respected.
@@ -460,6 +461,17 @@ A home server has little to spare, so what someone can take is limited, most of 
 - **Keys and accounts** (`hoardstuff/connections/`) belong to a person, a family or the server, and the nearest one counts. Each service says which of those may hold one: a lookup key suits all three, an account with someone's own lists only the person. A request uses the keys of whoever makes it, a refresh those of the collection's owner.
 - **The pages about sources** (`connections/sources.py`) list every plugin that finds details or prices, under the built-in type it is for, or under Several types. What needs no key is there too. Choosing a type is a link, so it works without JavaScript, and Save then only touches the keys on the page. Each key links to its steps in the guide.
 - The sources are [plugins](plugins.md), so anyone can add one. A plugin's `rank` says when it is asked, and an unexpected failure in one is logged and shown as a source that couldn't answer. `lookup/` decides what to ask and keeps the requests; it never names a source.
+
+
+### Cards by their picture
+
+Cards have no barcode, so the camera looks at the card itself. `static/cards.js` finds its edges, straightens it, and makes a **fingerprint**: 256 bits that say how light and colour go up and down over the card. The server counts in how many bits that differs from each card it knows (`lookup/pictures.py`).
+
+- **No model that learned from pictures.** Such a model needs a library and tens of megabytes, and a second or more for each look on a small server. All there is to tell apart are printed pictures that are known beforehand, and comparing 130,000 fingerprints takes about a twentieth of a second for a look, in plain Python.
+- **The phone makes the fingerprint**, so no picture leaves it, and the server has little to do. Python makes the same one for the list. Change both together, and raise `FORM` and the number in `ADDRESS`.
+- **The edges are guessed**, since a table, a sleeve or the card's own frame has lines too. The phone sends the four likeliest places, and the best match among them counts.
+- **The list is made once for everyone** (`scripts/card_pictures.py`) and has only fingerprints and numbers. If each server made its own, each would have to download over a hundred thousand pictures. A server only fetches it when it has a collection of cards. It is in `/data/card-pictures`, and not in backups.
+- **Sure or alike:** the camera goes on by itself once a card is within `SURE` bits twice in a row. The button shows whatever is within `ALIKE`. Nothing is added without asking, because one picture can be on many printings.
 
 ## Scanning
 

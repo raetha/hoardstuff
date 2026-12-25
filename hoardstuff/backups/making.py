@@ -35,6 +35,7 @@ LEFT_OUT = {
     STATE,
     RUNNING,
     kept.FILE,
+    "card-pictures",  # anyone can download it
     "lost+found",
     env.CHOSEN_DATABASE,
 }

@@ -660,6 +660,9 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .camera .view { position: relative; aspect-ratio: 4 / 3; max-height: 60dvh; background: #000; border-radius: 8px; overflow: hidden; }
 .camera video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .camera .view::after { content: ""; position: absolute; inset: 32% 9%; border: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 100vmax #0006; }
+/* A card stands upright. scan.js looks for one of this size, so change HELD there too. */
+.camera[data-cards] .view { aspect-ratio: 3 / 4; width: min(100%, 45dvh); }
+.camera[data-cards] .view::after { inset: 13% 14.7%; }
 .camera p, #camera-note { margin: 10px 0; font-weight: 650; }
 .narrow-by { margin-top: 10px; max-width: 760px; }
 .narrow-by summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; text-decoration: underline; text-underline-offset: 3px; }

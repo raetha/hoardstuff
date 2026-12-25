@@ -11,6 +11,11 @@
   const photo = $("#photo");
   const input = $("#scan", finder);
 
+  // Cards have no barcode, so in their collections the camera also looks at the picture on one (cards.js).
+  const cards = panel.dataset.cards;
+  const HELD = 0.74; // how high the frame for a card is, as a part of what the camera shows: .camera[data-cards]
+  const closest = $("[data-closest]", panel);
+
   const LOOK_EVERY = 120;
   const FORGET_AFTER = 3000; // how long a barcode has to be out of sight before it counts again
   // A comic has a small barcode beside the big one that says which issue it is.
@@ -78,10 +83,35 @@
 
   const lookUp = (code) => {
     finder.dataset.scanned = "";
+    pictured.remove();
     if (!byCamera.isConnected) finder.append(byCamera);
     input.value = code;
     finder.requestSubmit();
   };
+
+  const pictured = Object.assign(document.createElement("input"), { type: "hidden", name: "picture" });
+  const lookUpCard = (prints) => {
+    finder.dataset.scanned = "";
+    byCamera.remove();
+    pictured.value = prints.join(".");
+    finder.append(pictured);
+    input.value = "";
+    finder.requestSubmit();
+  };
+
+  // Whether the server is sure which card this is.
+  const known = async (prints) => {
+    const answer = await fetch(`${cards}?picture=${prints.join(".")}`, { cache: "no-store" });
+    if (!answer.ok || answer.redirected) throw new Error(answer.status);
+    const { ready, sure } = await answer.json();
+    if (!ready) tell(line, gettext("Cards can't be recognized yet: the list of what they look like is still on its way. A barcode works."));
+    else if (waitsForList) tell(line, gettext("Hold the card upright in the frame."));
+    waitsForList = !ready;
+    closest.disabled = !ready;
+    return sure;
+  };
+  let waitsForList = false;
+  const cardInFrame = (high) => CardPicture.look(video, video.videoWidth, video.videoHeight, high * HELD);
 
   const close = () => {
     session++;
@@ -95,6 +125,7 @@
   const watch = async (mine) => {
     let candidate = "";
     let bare = 0; // since when only the big barcode is seen
+    let sure = false; // whether the card was recognized the last time
     let odd = 0; // since when only a code is seen that may not be the one meant
     while (mine === session) {
       await new Promise((done) => setTimeout(done, LOOK_EVERY));
@@ -104,10 +135,10 @@
       const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
       const zoom = Math.max(clientWidth / videoWidth, clientHeight / videoHeight);
       const [width, height] = [clientWidth / zoom, clientHeight / zoom];
-      const { code, sure } = await read(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 1280);
+      const { code, sure: isCode } = await read(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 1280);
       if (mine !== session) return;
       const now = Date.now();
-      odd = code && !sure && code !== last.code ? odd || now : 0;
+      odd = code && !isCode && code !== last.code ? odd || now : 0;
       if (odd && now - odd < WAIT_FOR_BETTER) continue;
       const alone = small && code && code !== last.code && /^(?!97[89])\d{12,13}$/.test(code);
       bare = alone ? bare || now : 0;
@@ -126,6 +157,19 @@
         lookUp(code);
       }
       candidate = code ?? "";
+      if (!cards || code || waiting) continue;
+      const prints = cardInFrame(height);
+      const isSure = await known(prints).catch(() => false);
+      if (mine !== session) return;
+      // Twice in a row, so it isn't a slip.
+      if (isSure && sure && !waiting) {
+        waiting = true;
+        navigator.vibrate?.(60);
+        lookUpCard(prints);
+      }
+      sure = isSure;
+      // One that isn't recognized yet can wait a little. The server has more to do.
+      await new Promise((done) => setTimeout(done, waitsForList ? 5000 : 250));
     }
   };
 
@@ -155,7 +199,7 @@
       light.hidden = !track.getCapabilities?.().torch;
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
-      tell(line, gettext("Hold a barcode in the frame."));
+      tell(line, cards ? gettext("Hold the card upright in the frame.") : gettext("Hold a barcode in the frame."));
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
     } catch (error) {
@@ -180,6 +224,13 @@
       let code;
       // Small first, which is quick and evens out grain, then in more detail.
       for (const most of [1280, 2600]) code ||= (await read(picture, 0, 0, width, height, most)).code;
+      if (!code && cards) {
+        tell(note, "");
+        // Nobody knows how much of the photo the card fills.
+        const most = Math.min(height, width * (88 / 63));
+        lookUpCard([0.96, 0.8, 0.65, 0.5].flatMap((part) => CardPicture.look(picture, width, height, most * part, 2)));
+        return;
+      }
       tell(note, code ? "" : gettext("No barcode found in that photo. Fill the picture with the barcode and try again."));
       if (code) lookUp(code);
     } catch {
@@ -196,8 +247,17 @@
     light.setAttribute("aria-pressed", String(on));
   });
 
+  // For a card that isn't recognized by itself: what it looks most like.
+  closest?.addEventListener("click", () => {
+    if (waiting || !video.videoWidth) return;
+    waiting = true;
+    const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
+    lookUpCard(cardInFrame(clientHeight / Math.max(clientWidth / videoWidth, clientHeight / videoHeight)));
+  });
+
   // Typing, or a USB scanner, which types.
   input.addEventListener("input", () => {
+    pictured.remove();
     delete finder.dataset.scanned;
     byCamera.remove();
   });
