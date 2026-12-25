@@ -191,7 +191,18 @@ OPTIONS = {
             _("Brickset key"),
             _(
                 "Barcodes, minifigures and ages for LEGO sets, and larger pictures. Free, for 100 lookups a day. "
-                "Without it, sets come from Rebrickable."
+                "Without it, sets come from Rebrickable. People can also link their Brickset account with it, without "
+                "a key of their own. That takes 24 of those a day for each of them."
+            ),
+            kind="secret",
+            group="lookup",
+        ),
+        Option(
+            "rebrickable_key",
+            _("Rebrickable key"),
+            _(
+                "Lets people link their Rebrickable account without a key of their own. Free. Looking sets up works "
+                "without it."
             ),
             kind="secret",
             group="lookup",

@@ -338,7 +338,7 @@ def test_linking_by_saying_yes_there(client, people, records, there, key, monkey
         assert (said["consumer_key"], said["signature_method"]) == ("app", "PLAINTEXT") and said["nonce"]
         match method, url:
             case "GET", "https://api.discogs.com/oauth/request_token":
-                right = said["signature"] == "hush&"
+                right = said["signature"] == "hush&" and "callback" not in said  # it doesn't want ours
                 body = b"oauth_token=ask&oauth_token_secret=ask-secret&oauth_callback_confirmed=true"
             case "POST", "https://api.discogs.com/oauth/access_token":
                 right = (said["signature"], said["token"], said["verifier"]) == ("hush&ask-secret", "ask", "WXYZ")
@@ -370,6 +370,57 @@ def test_linking_by_saying_yes_there(client, people, records, there, key, monkey
     syncing.sync(link)
     link.refresh_from_db()
     assert link.stopped and "Link your account again" in link.problem
+
+
+@pytest.fixture
+def sends_back(client, people, records, there, key, monkeypatch):
+    """Discogs as it documents a callback. It keeps what it was asked."""
+    asked = []
+
+    def request(method, url, headers=None, **more):
+        said = _oauth(headers)
+        if url.endswith("/request_token"):
+            asked.append(said.get("callback"))
+            return Answer(b"oauth_token=ask&oauth_token_secret=ask-secret&oauth_callback_confirmed=true")
+        if url.endswith("/access_token"):
+            assert (said["token"], said["verifier"]) == ("ask", "WXYZ")
+            return Answer(b"oauth_token=yes&oauth_token_secret=yes-secret")
+        return there.request(method, url, headers=headers, **more)
+
+    monkeypatch.setattr(plugins_web.requests, "request", request)
+    client.force_login(people["robin"])
+    return asked
+
+
+def test_discogs_sends_people_back(client, records, sends_back):
+    seen = client.post("/linked/discogs-collection/", {"for": records.pk}, follow=True).text
+    assert sends_back == ["http://testserver/linked/back/"]
+    assert 'href="https://www.discogs.com/oauth/authorize?oauth_token=ask">Go to Discogs' in seen
+    assert 'name="code"' not in seen
+    # What someone else started isn't finished here.
+    for wrong in ("", "?oauth_token=other&oauth_verifier=WXYZ", "?denied=other", "?oauth_token=é"):
+        assert "no longer going on" in client.get(f"/linked/back/{wrong}", follow=True).text
+    assert not Connection.objects.exists()
+    seen = client.get("/linked/back/?oauth_token=ask&oauth_verifier=WXYZ", follow=True)
+    assert "Discogs is linked." in seen.text and seen.redirect_chain[-1][0] == f"/collections/{records.pk}/sync/"
+    assert Connection.objects.get().secret == "yes yes-secret"
+    assert "no longer going on" in client.get("/linked/back/?oauth_token=ask&oauth_verifier=WXYZ", follow=True).text
+
+
+def test_saying_no_at_discogs(client, records, sends_back):
+    client.post("/linked/discogs-collection/", {"for": records.pk})
+    seen = client.get("/linked/back/?denied=ask", follow=True).text
+    assert "You said no at Discogs" in seen and "Go to Discogs" not in seen and not Connection.objects.exists()
+
+
+def test_who_can_set_discogs_up(client, people, records):
+    page = f"/collections/{records.pk}/sync/"
+    client.force_login(people["robin"])
+    seen = client.get(page).text
+    assert "Whoever runs this server can set Discogs up once" in seen and "Choose Generate new token." in seen
+    people["robin"].is_staff = True
+    people["robin"].save()
+    assert '#discogs">Enter a key for Discogs once</a>' in client.get(page).text
 
 
 def test_a_key_that_discogs_does_not_know(client, people, records, key, monkeypatch):

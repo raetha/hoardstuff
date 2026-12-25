@@ -104,6 +104,11 @@ class BricksetCollection(Plugin):
     about = gettext_lazy("Keeps your sets and your ratings the same here and there.")
     key_help = gettext_lazy("A key of your own, which is free.")
     key_link = STEPS
+    server_key = "brickset"
+    own_key = gettext_lazy(
+        "Brickset answers 100 questions a day for each key, and syncing takes 24 of those for each person. Do several "
+        "of you sync, or do you have a lot of sets? Then a key of your own keeps you from waiting for the others."
+    )
     reads = gettext_lazy("The sets you own, with how many, your ratings and your notes.")
     changes = gettext_lazy("Marks the sets you have here as owned, and changes ratings. Takes nothing away.")
     details_from = "rebrickable"  # which knows the same numbers, and doesn't count how often it is asked
@@ -113,7 +118,7 @@ class BricksetCollection(Plugin):
 
     def log_in(self, key, username, password):
         key = key.replace(" ", "")
-        found = self._ask("login", apiKey=key, username=username, password=password).get("hash")
+        found = self._ask("login", apiKey=self.usable_key(key), username=username, password=password).get("hash")
         if not found:
             raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
         return f"{key} {found} {username}"  # it never says whose account it is
@@ -153,7 +158,7 @@ class BricksetCollection(Plugin):
 
     def _mine(self, account: Account, what: str, **more) -> dict:
         key, found, _name = account.secret.split(" ", 2)
-        return self._ask(what, apiKey=key, userHash=found, **more)
+        return self._ask(what, apiKey=self.usable_key(key), userHash=found, **more)
 
     def _ask(self, what: str, **asked) -> dict:
         """In the body, since an address with a password in it could end up in someone's log."""

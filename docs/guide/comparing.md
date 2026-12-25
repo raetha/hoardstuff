@@ -33,14 +33,14 @@ Two things are the same everywhere. HoardStuff never takes anything away at a se
 | | Rebrickable | Brickset |
 | --- | --- | --- |
 | **How** | [Linked](linking.md#lego-sets) | [Linked](linking.md#lego-sets) |
-| **You need** | [A free key](keys.md#rebrickable), and your password there once | [A free key](keys.md#brickset), and your password there once |
+| **You need** | Your password there, once. The server needs [a free key](keys.md#rebrickable), or you do | Your password there, once. The server needs [a free key](keys.md#brickset), or you do |
 | **Adds what you own there** | Yes, with how many | Yes, with how many |
 | **Sets you only want** | Added too if they are on a set list you sync, so pick the list with your own sets | Left out |
 | **Ratings** | No | Both ways, in whole stars |
 | **Notes** | No | Come along when a set is first added here |
 | **A collection for each set list** | Yes | No |
 | **What HoardStuff changes there** | Adds your sets to a set list | Marks your sets as owned, and changes ratings |
-| **Limits** | A free account has [25 set lists of 500 different sets](https://rebrickable.com/help/plans/) | 100 questions a day, so about 75 of your sets can go there each day |
+| **Limits** | A free account has [25 set lists of 500 different sets](https://rebrickable.com/help/plans/) | 100 questions a day for each key, so about 75 sets can go there each day. Everyone who syncs with the server's key shares those |
 
 The two can also [keep each other in step](https://brickset.com/article/26571/tutorial-synchronising-your-collection-with-rebrickable), without HoardStuff.
 

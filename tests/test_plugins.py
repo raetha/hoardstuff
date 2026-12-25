@@ -1,6 +1,7 @@
 """Hardcover's answers here follow its documentation. It has not been asked for real."""
 
 import io
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -369,6 +370,23 @@ def test_signing_in_with_a_code(answers):
     assert sent[0] == ("https://shelfie.example/device", {"client_id": "app", "scope": "read write"})
     assert sent[-1][1] == {"grant_type": GRANT, "device_code": "long", "client_id": "app"}
     assert "long" not in repr(pending) and "'a'" not in repr(got)
+
+
+@pytest.mark.parametrize(
+    ("given", "filled_in", "opens"),
+    [
+        ("https://shelfie.example/link?c=ABCD-1234", "", "https://shelfie.example/link?c=ABCD-1234"),
+        (None, "/{code}", "https://shelfie.example/link/ABCD-1234"),
+        (None, "", ""),
+        ("https://elsewhere.example/link", "", ""),
+        ("javascript:alert(1)", "", ""),
+        (7, "", ""),
+    ],
+)
+def test_a_link_with_the_code_filled_in(answers, given, filled_in, opens):
+    answers((200, STARTED | ({"verification_uri_complete": given} if given else {})))
+    pending = begin("Shelfie", replace(SHELFIE, filled_in=filled_in))
+    assert (pending.opens, pending.code, pending.link) == (opens, "ABCD-1234", "https://shelfie.example/link")
 
 
 @pytest.mark.parametrize(

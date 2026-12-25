@@ -252,8 +252,10 @@ class MetronCollection(Plugin):
     key, name, kinds = "metron-collection", gettext_lazy("Metron collection"), ("comics",)
     about = gettext_lazy("Keeps your comics, the days you read them and your ratings the same here and there.")
     key_help = gettext_lazy(
-        "An API token, which you make on your account page at Metron. It has no other way to sign in yet."
+        "Metron has no way to say yes on its own site yet, so it wants a token, once. It works until you remove it."
     )
+    key_page = "https://metron.cloud/accounts/tokens/"
+    key_steps = gettext_lazy("Enter HoardStuff as the name, and choose Generate Token. It is shown only once.")
     key_link = TOKENS
     reads = gettext_lazy("The comics in your collection, the days you read them, and your ratings and their grade.")
     changes = gettext_lazy(

@@ -18,6 +18,7 @@ SIGNIN = DeviceSignIn(
     json=True,
     code_name="code",
     headers=HEADERS,
+    filled_in="/{code}",
 )
 MOST = 250  # things on a page
 PAGES = 200  # more than anyone has, so that a list without an end stops somewhere
