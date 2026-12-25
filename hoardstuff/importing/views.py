@@ -8,10 +8,10 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import lookup
-from hoardstuff.inventory import details
+from hoardstuff.inventory import details, history
 from hoardstuff.inventory.access import open_collection, owners_for
 from hoardstuff.inventory.adding_views import adding_for
-from hoardstuff.inventory.models import ADDS
+from hoardstuff.inventory.models import ADDS, Action
 from hoardstuff.inventory.wording import counted, said
 from hoardstuff.lists.keeping import seen_by
 from hoardstuff.plugins import BadFile, Record, Status
@@ -251,13 +251,14 @@ def _save(request, shelf, waiting: Upload, found: Found):
         owner = offered.get(request.POST["whose"], adding_for(request, shelf))
     else:
         owner = adding_for(request, shelf)
-    outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
+    with history.doing(request.user, Action.Kind.IMPORT) as done:
+        outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
     if "look_up" in request.POST and shelf.type.lookup in lookup.ASKS:
         Unfilled.objects.bulk_create(
             [Unfilled(item=item, user=request.user) for item in outcome.added if not item.gone]
         )
     waiting.discard()
-    messages.success(request, _told(shelf, outcome, "look_up" in request.POST))
+    history.tell(request, _told(shelf, outcome, "look_up" in request.POST), done)
     return redirect("collection", shelf.pk)
 
 

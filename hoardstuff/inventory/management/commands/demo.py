@@ -13,8 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import boxes, copies, details, places, printed_books, removing, spines
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory import additions, boxes, copies, details, places, printed_books, removing, spines
+from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
 from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
@@ -188,6 +188,7 @@ Carcassonne|Klaus-Jürgen Wrede|2000|2|5|45|7|Base game
 Pandemic|Matt Leacock|2008|2|4|45|8|Base game
 Wingspan|Elizabeth Hargrave|2019|1|5|70|10|Base game
 Wingspan: European Expansion|Elizabeth Hargrave|2019|1|5|70|10|Expansion
+Catan: Seafarers|Klaus Teuber|1997|3|4|90|10|Expansion
 Azul|Michael Kiesling|2017|2|4|45|8|Base game
 Root|Cole Wehrle|2018|2|4|90|10|Base game
 Spirit Island|R. Eric Reuss|2017|1|4|120|13|Base game
@@ -199,6 +200,12 @@ Cascadia|Randy Flynn|2021|1|4|45|10|Base game
 Everdell|James A. Wilson|2018|1|4|80|13|Base game
 Dominion|Donald X. Vaccarino|2008|2|4|30|13|Base game
 Hive|John Yianni|2001|2|2|20|9|Base game
+"""
+# game | what was made for it, with its year
+EXPANSIONS = """
+Wingspan|European Expansion, 2019; Oceania Expansion, 2020; Asia, 2023
+Catan|Seafarers, 1997; Cities & Knights, 1998; Traders & Barbarians, 2007; Explorers & Pirates, 2013
+Root|The Riverfolk Expansion, 2018; The Underworld Expansion, 2020; The Marauder Expansion, 2022
 """
 # title | developer | year | publisher | platform | format | what there is | genre | series
 VIDEO_GAMES = """
@@ -414,6 +421,19 @@ class Command(BaseCommand):
                 played, robin, title, maker, year, "Living room > TV cabinet", publisher=publisher, platform=platform,
                 format=fmt, complete=complete, genre=genre, series=series,
                 shop="Steam" if (platform, fmt) == ("Windows", "Digital") else "",
+            )  # fmt: skip
+        zelda = "The Legend of Zelda: Breath of the Wild"
+        extra = self._add(
+            played, robin, f"{zelda} Expansion Pass", "Nintendo", 2017, "",
+            platform="Nintendo Switch", format="Digital",
+        )  # fmt: skip
+        additions.join(extra, played.items.get(title=zelda))
+        for name, things in rows(EXPANSIONS):
+            listed = [thing.strip().rsplit(", ", 1) for thing in things.split(";")]
+            AdditionList.objects.create(
+                item=games.items.get(title=name), source="wikidata", source_url="https://www.wikidata.org/",
+                members=[{"title": f"{name}: {title}", "date": year} for title, year in listed],
+                checked_at=timezone.now(),
             )  # fmt: skip
         self._know_series(books, films)
         comics = shelf(robin, "Comics", "comics", "rose")

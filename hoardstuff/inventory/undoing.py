@@ -1,0 +1,437 @@
+"""Undoing what history.py kept: everything that someone did in one go, one thing of it, or one detail.
+
+Undoing is a change like any other. Each thing is asked about by itself, with the rules that count on its own page,
+so nobody can undo what they couldn't also do by hand. What was changed again since stays as it is, unless someone
+picks that very detail. And undoing is an action itself, so that it can be undone too."""
+
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from itertools import batched
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import prefetch_related_objects
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.utils.translation import ngettext
+
+from . import additions, boxes, copies, covers, details, history, removing, several
+from .access import owners_for, shelve, shelves_of
+from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture
+from .places import Places
+
+DAYS, MONEY = ("acquired_on", "valued_on"), ("price", "value")
+PRIVATE = {"acquired_on", "store", "price", "value", "valued_on", "notes", "removed"}
+
+
+class Outcome(several.Outcome):
+    @property
+    def rest(self) -> str:
+        says = {
+            "since": ngettext(
+                "%(total)s was changed again since, and stays as it is now.",
+                "%(total)s were changed again since, and stay as they are now.",
+                self.kept["since"],
+            ),
+            "removed": ngettext(
+                "%(total)s was removed since. Put it back first.",
+                "%(total)s were removed since. Put them back first.",
+                self.kept["removed"],
+            ),
+            "collection": ngettext(
+                "%(total)s can't go back to its collection, since you can't add to that.",
+                "%(total)s can't go back to their collection, since you can't add to that.",
+                self.kept["collection"],
+            ),
+            "whole": ngettext(
+                "%(total)s can't go back in its box.", "%(total)s can't go back in their box.", self.kept["whole"]
+            ),
+            "picture": ngettext(
+                "%(total)s has a picture that is gone for good.",
+                "%(total)s have a picture that is gone for good.",
+                self.kept["picture"],
+            ),
+            "apart": ngettext(
+                "%(total)s can't be counted together again, since the copies differ now.",
+                "%(total)s can't be counted together again, since the copies differ now.",
+                self.kept["apart"],
+            ),
+        }
+        found = [text % {"total": self.kept[why]} for why, text in says.items() if self.kept[why]]
+        return " ".join(filter(None, (super().rest, *found)))
+
+
+# ---- who may see what
+
+
+def _knew(user, shelf, owner_id) -> bool:
+    """Whether someone may know what was noted about a thing while it was in this collection and this person's."""
+    if shelf is None:
+        return owner_id == user.pk
+    if shelf.role in CHANGES_ALL:
+        return True
+    if owner_id is None and shelf.joint:
+        return shelf.role in ADDS
+    return (owner_id or shelf.owner_id) == user.pk
+
+
+def hidden(user, thing, changes, shelves) -> dict[int, set]:
+    """What this person may not see of a thing's changes, by the number of each: what it cost and what was noted before
+    it came to them. *changes* are all of them, from new to old."""
+    where, whose, found = thing.collection_id, thing.owner_id, {}
+    own = {field.path for field in details.fields_of(thing.collection) if field.private}
+    for change in changes:
+        after = _knew(user, shelves.get(where), whose)
+        where = change.values.get("collection", [where])[0]
+        whose = change.values.get("owner", [whose])[0]
+        if change.by_id != user.pk and not (after and _knew(user, shelves.get(where), whose)):
+            found[change.pk] = (PRIVATE | own) & set(change.values)
+    return found
+
+
+def hidden_in(user, things: dict, changes, shelves) -> dict[int, set]:
+    """The same for what someone else did to many things. Only what came after it counts."""
+    if not changes or all(change.by_id == user.pk for change in changes):
+        return {}
+    later, first = {}, min(change.pk for change in changes)
+    for some in batched(things, history.AT_A_TIME, strict=False):
+        for change in ItemChange.objects.filter(item__in=some, pk__gte=first).order_by("-pk"):
+            later.setdefault(change.item_id, []).append(change)
+    found = {}
+    for pk, rows in later.items():
+        found |= hidden(user, things[pk], rows, shelves)
+    return found
+
+
+# ---- undoing
+
+
+def open_things(user, changes, shelves) -> dict[int, Item]:
+    """The things of these changes that someone sees, also what was removed, by number."""
+    found = {}
+    for some in batched({change.item_id for change in changes}, history.AT_A_TIME, strict=False):
+        rows = Item.everything.filter(pk__in=some, collection__in=list(shelves)).select_related("owner", "box")
+        found |= {thing.pk: thing for thing in shelve(rows, shelves)}
+    for thing in found.values():
+        thing.box = found.get(thing.box_id, thing.box)  # the very same, so that it follows what is about to change
+        if thing.box:
+            thing.box.collection = thing.collection
+    return found
+
+
+@dataclass
+class _Undoing:
+    user: object
+    shelves: dict
+    places: Places
+    force: bool  # also what was changed again since
+
+    def one(self, thing: Item, values: dict) -> tuple[bool, set]:
+        """Puts back the old one of each of these [old, new], and says whether that did anything, and why not."""
+        if not thing.can_change(self.user):
+            return False, {"theirs"}
+        why, was = set(), history.state_of(thing)
+        described = {field.path for field in details.fields_of(thing.collection) if field.described} | {"cover"}
+        todo = {}
+        for path, (old, new) in values.items():
+            if path in described:
+                now = details.read(thing, path)
+            elif path in was:
+                now = was[path]
+            else:
+                continue
+            if now == old:
+                continue
+            if now != new and not self.force:
+                why.add("since")
+                continue
+            todo[path] = old
+        if (thing.binned_at or thing.gone) and "removed" not in todo:
+            return False, why | ({"removed"} if todo or {"picture", "goes_with"} & set(values) else set())
+        can_put, moves = self.places.can_put(thing), thing.can_move(self.user)
+        done = False
+        if "removed" in todo:
+            removing.as_it_was(thing, todo.pop("removed"), by=self.user)
+            done = True
+        before = details.snapshot(thing)
+        if "picture" in values:
+            done |= self._picture(thing, *values["picture"], why)
+        if "goes_with" in values:
+            done |= self._goes_with(thing, *values["goes_with"], why)
+        written = [self._box(thing, todo, why), self._shelf(thing, todo, moves, why)]
+        written.append(self._place(thing, todo, can_put, why))
+        for path, old in todo.items():
+            if path in ("box", "collection", "owner", "place"):
+                continue
+            if thing.box_id and path == "copies":
+                why.add("box")
+                continue
+            written.append(self._detail(thing, path, old, why))
+        if any(written) or done and before != details.snapshot(thing):
+            details.save(thing, before, by=self.user)
+            done = True
+        return done, why
+
+    def _picture(self, thing, old, new, why) -> bool:
+        if new:  # it was added
+            if picture := thing.pictures.filter(name=new).first():
+                covers.drop(thing, picture)
+            return bool(picture)
+        back = Picture.everything.filter(item=thing, name=old).exclude(dropped_at=None).update(dropped_at=None)
+        if back:
+            history.note(thing, "picture", None, old)
+        elif not thing.pictures.filter(name=old).exists():
+            why.add("picture")
+        return bool(back)
+
+    def _goes_with(self, thing, old, new, why) -> bool:
+        now = additions.bases(thing)
+        if now == old:
+            return False
+        if now != new and not self.force:
+            why.add("since")
+            return False
+        others = {*old} ^ {*new}
+        others = Item.objects.filter(pk__in=others, collection__in=list(self.shelves)).select_related(
+            "collection__type"
+        )
+        with additions.by_hand(thing):
+            for base in others:
+                if base.pk in new:
+                    additions.part(thing, base)
+                elif not additions.join(thing, base):
+                    why.add("since")
+        if (after := additions.bases(thing)) != old:
+            why.add("since")
+        return after != now
+
+    def _box(self, thing, todo, why) -> bool:
+        if "box" not in todo:
+            return False
+        if todo["box"] is None:
+            thing.box = None
+            return True
+        box = Item.objects.filter(pk=todo["box"], collection=thing.collection_id).select_related("owner").first()
+        if box:
+            box.collection = thing.collection
+        if not box or not boxes.can_go_in(box, thing, self.user):
+            why.add("whole")
+            return False
+        thing.box = box
+        return True
+
+    def _shelf(self, thing, todo, moves: bool, why) -> bool:
+        """Its collection and whose it is, which go together."""
+        if not {"collection", "owner"} & set(todo):
+            return False
+        if thing.box_id:
+            why.add("box")
+            return False
+        whose, done = thing.belongs_to, False
+        if "collection" in todo:
+            shelf = self.shelves.get(todo["collection"])
+            if not shelf or not moves or shelf.role not in ADDS or shelf.type_id != thing.collection.type_id:
+                why.add("collection" if moves else "owner")
+                return False
+            thing.collection, thing.owner, done = shelf, whose or (None if shelf.joint else self.user), True
+        if "owner" in todo:
+            shelf, old = thing.collection, todo["owner"]
+            owner = old and get_user_model().objects.filter(pk=old).first()
+            before, after = whose, owner or (None if shelf.joint else shelf.owner)
+            allowed = owners_for(shelf, self.user)
+            if (old and not owner) or before != after and not (before in allowed and after in allowed):
+                why.add("owner")
+            else:
+                thing.owner, done = owner, True
+        return done
+
+    def _place(self, thing, todo, can_put: bool, why) -> bool:
+        if "place" not in todo:
+            return False
+        if thing.box_id:
+            why.add("box")
+            return False
+        place = self.places.get(todo["place"])
+        if not can_put or todo["place"] and not place:
+            why.add("place")
+            return False
+        thing.place = place
+        return True
+
+    def _detail(self, thing, path: str, old, why) -> bool:
+        if path != "copies" and details.read(thing, path) == old:
+            return False
+        if path == "cover":
+            picture = thing.pictures.filter(name=old).first() if old else None
+            if old and not picture:
+                why.add("picture")
+                return False
+            covers.choose(thing, picture)
+        else:
+            if old is not None and path in DAYS:
+                old = date.fromisoformat(old)
+            elif old is not None and path in MONEY:
+                old = Decimal(old)
+            details.write(thing, path, old)
+        return True
+
+    def together(self, item: Item | None, apart: Item, values: dict) -> tuple[bool, set]:
+        """Counts a copy with the ones that it was set apart from again."""
+        if not item or not item.can_change(self.user) or not apart.can_change(self.user):
+            return False, {"theirs"}
+        if "removed" in values:
+            if history.state_of(apart)["removed"] != values["removed"][1]:
+                return False, {"since"}
+            removing.as_it_was(apart, None, by=self.user)
+        if apart.binned_at or apart.gone or item.binned_at or item.gone:
+            return False, {"removed"}
+        if apart.place_id != item.place_id and apart.place_id == values["made"][1]["place"]:
+            if not self.places.can_put(apart) or not self.places.can_put(item):
+                return False, {"place"}
+            apart.place = item.place
+            apart.save()
+        if not copies.may_join(item, apart, self.user) or copies.join(item, apart, by=self.user):
+            return False, {"apart"}
+        return True, set()
+
+
+class NotAll(Exception):
+    """Leaves everything as it is."""
+
+
+def undo(user, changes, *, action: Action | None = None, only: str = "", force: bool = False):
+    """Undoes these changes, which are all of an *action* or some, or *only* one detail of them. Returns what happened,
+    and the action that this was."""
+    changes = [change for change in changes if not (change.action and change.action.final)]
+    copies_of = next((one.action for one in changes if parted(one)), None)
+    if copies_of:  # both sides or neither
+        action, changes = copies_of, list(copies_of.changes.select_related("action"))
+    outcome = Outcome()
+    with history.doing(user, Action.Kind.UNDO) as doing:
+        if action:
+            action = Action.objects.select_for_update().get(pk=action.pk)
+            if not action.can_undo:
+                return outcome, None
+        shelves = shelves_of(user)
+        doing.watch([change.item_id for change in changes])  # which also holds them for us
+        things = open_things(user, changes, shelves)
+        if not any("box" in change.values for change in changes):  # or a box would miss what goes back in it
+            prefetch_related_objects(list(things.values()), "contents")
+        total, changes = len(changes), [change for change in changes if change.item_id in things]
+        unseen = hidden_in(user, things, changes, shelves)
+        work = _Undoing(user, shelves, Places(user), force)
+        if copies_of:
+            _together(work, things, changes, outcome)
+            doing.final = True
+        else:
+            _apart_from_new(work, things, changes, unseen, only, outcome)
+        if action and action.also and action.by_id == user.pk and not only:
+            _beside(user, action.also, shelves, doing.beside, outcome)
+        whole = action and not only and outcome.changed and total == action.changes.count()
+        # What only someone else can undo is still there for them.
+        if whole and (action.by_id == user.pk or len(changes) == total and not outcome.kept["theirs"]):
+            _mark(action)
+    done = doing.action
+    if done and whole:
+        done.undoes = action
+        done.save(update_fields=["undoes"])
+    return outcome, done
+
+
+def parted(change) -> bool:
+    """Whether it is about copies that were set apart from others."""
+    return "apart" in change.values or bool(change.values.get("made", (None, None))[1])
+
+
+def _mark(action: Action) -> None:
+    Action.objects.filter(pk=action.pk).update(undone_at=timezone.now())
+    if action.undoes_id:
+        Action.objects.filter(pk=action.undoes_id).update(undone_at=None)
+
+
+def _together(work: _Undoing, things: dict, changes, outcome: Outcome) -> None:
+    for change in changes:
+        if "made" in change.values:
+            with suppress(NotAll), transaction.atomic():
+                item = things.get(change.values["made"][1]["of"])
+                done, why = work.together(item, things[change.item_id], change.values)
+                outcome.note(done, why)
+                if not done:
+                    raise NotAll
+
+
+def _apart_from_new(work: _Undoing, things: dict, changes, unseen: dict, only: str, outcome: Outcome) -> None:
+    new, back = [], []
+    # Boxes first, as what is in them follows.
+    for change in sorted(changes, key=lambda change: things[change.item_id].box_id is not None):
+        thing = things[change.item_id]
+        if "made" in change.values:
+            if only:
+                continue
+            if thing.binned_at:
+                outcome.note(False, set())
+            elif not thing.can_change(work.user):
+                outcome.note(False, {"theirs"})
+            else:
+                new.append(thing)
+                outcome.note(True, set())
+            continue
+        if not thing.box_id and _only_binned(change.values) and thing.can_change(work.user):
+            if history.state_of(thing)["removed"] == change.values["removed"][1]:
+                back.append(thing)
+                outcome.note(True, set())
+                continue
+        left_out = unseen.get(change.pk, ())
+        values = {path: pair for path, pair in change.values.items() if path not in left_out}
+        outcome.note(*work.one(thing, {only: values[only]} if only and only in values else {} if only else values))
+    removing.put_all_in_bin(new, by=work.user)
+    removing.take_all_out(back)
+
+
+def _only_binned(values: dict) -> bool:
+    return set(values) == {"removed"} and values["removed"][0] is None and set(values["removed"][1]) == {"bin"}
+
+
+def _beside(user, also: dict, shelves, beside: history.Beside, outcome: Outcome) -> None:
+    """What this person did in lists, and noted for themselves."""
+    from hoardstuff.lists.keeping import put, removable
+    from hoardstuff.lists.models import ListEntry, ThingList
+    from hoardstuff.tracking.models import Personal
+
+    seen, changed = {}, set()
+    wanted = {int(pk) for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
+    for some in batched(wanted, history.AT_A_TIME, strict=False):
+        seen |= Item.objects.filter(collection__in=list(shelves)).in_bulk(some)
+    lists = ThingList.objects.in_bulk([int(pk) for pk in also.get("lists", {})])
+    can_add = set(ThingList.objects.open_to(user).filter(pk__in=lists).values_list("pk", flat=True))
+    for number, rows in also.get("lists", {}).items():
+        if not (found := lists.get(int(number))):
+            continue
+        beside.watch_list(found, [int(pk) for pk in rows])
+        put_in = [int(pk) for pk, (old, _new) in rows.items() if not old]
+        entries = list(removable(user, *put_in).filter(list=found).values_list("pk", "item_id"))
+        ListEntry.objects.filter(pk__in=[pk for pk, _item in entries]).delete()
+        changed |= {item for _pk, item in entries}
+        back = {int(pk): old for pk, (old, _new) in rows.items() if old and int(pk) in seen}
+        if back and found.pk in can_add:
+            there = set(found.entries.filter(item__in=back).values_list("item_id", flat=True))
+            put(found, [pk for pk in back if pk not in there], by=user)
+            for pk, (_by, at) in back.items():
+                if pk not in there:  # where it was in the list
+                    found.entries.filter(item=pk).update(added_at=parse_datetime(at))
+                    changed.add(pk)
+    yours = {int(pk): pair for pk, pair in also.get("yours", {}).items() if int(pk) in seen}
+    beside.watch_yours([seen[pk] for pk in yours])
+    known = {mine.item_id: mine for mine in Personal.objects.filter(user=user, item__in=yours)}
+    for pk, (old, new) in yours.items():
+        mine = known.get(pk) or Personal(user=user, item=seen[pk])
+        for name in {*old, *new}:
+            field = Personal._meta.get_field(name)
+            if (history.plain(getattr(mine, name)) or None) != new.get(name):
+                continue
+            setattr(mine, name, field.to_python(old[name]) if name in old else field.get_default())
+            changed.add(pk)
+        mine.save()
+    outcome.changed = max(outcome.changed, len(changed))

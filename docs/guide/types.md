@@ -43,6 +43,7 @@ Choose **Make a new type** for anything else: pens, mugs, records of the other k
 - their shape. Books, cases, records and boxes have a spine on the shelf. Cards, coins, stamps and **Any other shape** show their front, which suits pens, mugs or figures
 - how a collection of them opens: shelf, covers, album or list
 - what a collection is [divided by](collections.md#cards-of-several-games-coins-of-several-countries), such as the brand. For one of your own fields, save the type first
+- what goes with one of them, such as **Lenses** with a camera. Those then show [on its page and under it on the shelf](collections.md#expansions-and-what-else-goes-with-a-thing). Leave it empty if there is nothing like that
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 

@@ -38,6 +38,8 @@ def _pages(shelf, book):
         (reverse("item_remove", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),
         (reverse("item_contents", args=i), "get", "manager"),
+        *((reverse(name, args=i), "missing", "manager") for name in ("item_additions", "item_goes_with")),
+        (reverse("additions_change", args=i), "post", "manager"),
         *((reverse(name, args=i), "post", "manager") for name in THING_ACTIONS),
         (reverse("picture_change", args=[book.pk, 1]), "post", "manager"),
         (reverse("item_spine", args=i), "get", "manager"),

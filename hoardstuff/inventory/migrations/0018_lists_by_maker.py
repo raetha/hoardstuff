@@ -3,7 +3,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("inventory", "0015_coin_books"),
+        ("inventory", "0017_additions"),
     ]
 
     # The new constraint comes first: MariaDB needs one that starts with the collection at all times.

@@ -20,7 +20,7 @@ Open a collection and choose **Export**, or tick several under **Export your col
 
 All of them have every detail, also the [fields you added yourself](types.md), when and where you got a thing, what you paid, what it is [worth](values.md), and [where it is](places.md).
 
-What is in a [box set](adding.md#box-sets) has a row of its own, which names the box.
+What is in a [box set](adding.md#box-sets) has a row of its own, which names the box. So does an expansion, which names its game under **Goes with**.
 
 Tick **Add what was sold, given away or lost** to have [those things](removing.md) in it too, with when they went, to whom and for how much. The box shows once there are any.
 

@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import kept
 
+from . import additions
 from .facets import plain
 from .models import Item
 from .wording import said
@@ -57,11 +58,18 @@ class Section:
 
 
 @kept.until_changed(most=100)
-def _written(shelf: int, path: str, order: tuple[str, ...]) -> dict[str, tuple[int, list[int]]]:
-    """How often each value is there, with a few of its things. Those with a picture go first."""
-    found = {}
+def _written(shelf: int, path: str, order: tuple[str, ...], together: bool) -> dict[str, tuple[int, list[int]]]:
+    """How often each value is there, with a few of its things. Those with a picture go first.
+    With *together*, what belongs with another thing of the same section isn't one of its own: see additions.py."""
+    found, bases, values = {}, additions.pairs(shelf) if together else {}, {}
+    if bases:
+        numbers = {base for ones in bases.values() for base in ones} | set(bases)
+        values = dict(Item.objects.filter(pk__in=numbers, box=None).values_list("pk", path))
     rows = Item.objects.filter(collection=shelf, box=None).order_by(*order).values_list("pk", "cover", path)
     for pk, cover, value in rows.iterator(chunk_size=5000):
+        same = plain(str(value or ""))
+        if any(base in values and plain(str(values[base] or "")) == same for base in bases.get(pk, ())):
+            continue
         total, seen, bare = found.get(value := str(value or ""), (0, [], []))
         row = seen if cover else bare
         if len(row) < IN_FRONT:
@@ -82,7 +90,7 @@ class Sections:
             return
         self.path = way.replace(".", "__")
         names = {}
-        for value, (total, first) in _written(shelf.pk, self.path, ("sort_title", "pk")).items():
+        for value, (total, first) in self._read().items():
             key = plain(value) if value else UNSAID
             names.setdefault(key, Counter())[value] += total
             one = self.found.setdefault(key, Section(key, "", 0, [], []))
@@ -91,6 +99,9 @@ class Sections:
             one.first = [*one.first, *first][:IN_FRONT]
         for key, one in self.found.items():
             one.name = said(names[key].most_common(1)[0][0]) if key != UNSAID else _("Not said")
+
+    def _read(self):
+        return _written(self.shelf.pk, self.path, ("sort_title", "pk"), bool(self.shelf.type.additions))
 
     def __bool__(self) -> bool:
         """Whether there is anything to choose between."""

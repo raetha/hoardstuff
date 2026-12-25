@@ -26,12 +26,14 @@ NAME = re.compile(r"hoardstuff-\d{4}-\d\d-\d\d-\d{6}")
 CHUNK = 256 * 1024
 
 
+BEFORE_ANOTHER = "before putting another back"
+
 # Why a backup was made, as its own file says it, and as people read it. A new reason goes in here too.
 REASONS = {
     "by the schedule": gettext_lazy("Made by the schedule."),
     "when asked": gettext_lazy("Made when asked."),
     "before an update": gettext_lazy("Made before an update."),
-    "before putting another back": gettext_lazy("Made before putting another back."),
+    BEFORE_ANOTHER: gettext_lazy("Made before putting another back."),
 }
 
 
@@ -67,8 +69,11 @@ def read(path: Path) -> Backup | None:
     try:
         about = json.loads((path / ABOUT).read_text())
         made = datetime.fromisoformat(about["made"])
-        return Backup(path, made, *(about[key] for key in ("why", "version", "things", "people", "size")))
-    except OSError, ValueError, KeyError, TypeError:
+        if made.tzinfo is None:
+            return None
+        said = [str(about[key])[:60] for key in ("why", "version")]
+        return Backup(path, made, *said, *(int(about[key]) for key in ("things", "people", "size")))
+    except OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError:
         return None
 
 
@@ -114,22 +119,21 @@ def busy() -> bool:
 STATE = "backups.json"
 
 
-def _state() -> Path:
-    return settings.DATA_DIR / STATE
+RESTORE_STATE = "restore.json"  # what is being put back, which restoring.py keeps
 
 
-def state() -> dict:
+def state(name: str = STATE) -> dict:
     """asked (when someone wanted one), tried (when the last one started), and error (why it failed)."""
     try:
-        return json.loads(_state().read_text())
+        return json.loads((settings.DATA_DIR / name).read_text())
     except OSError, ValueError:
         return {}
 
 
-def note(**changes) -> None:
+def note(name: str = STATE, **changes) -> None:
     from hoardstuff.https.certificate import write
 
-    write(_state(), json.dumps({**state(), **changes}).encode())
+    write(settings.DATA_DIR / name, json.dumps({**state(name), **changes}).encode())
 
 
 # ---- downloading one

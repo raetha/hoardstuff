@@ -44,7 +44,7 @@ Can't decide? Choose **Pick one for me** in a collection, in one of your lists o
 - **Unread**, beside it, leaves out what you know already. It says **Unwatched** for films, and **Not started** when there are several types.
 - Narrow a search down first to be more exact: games for five people that take up to an hour, or unwatched comedies.
 
-It doesn't pick what is lent to someone else, and picks a film rather than the box it is in, unless nothing else fits. Of a series, it only picks the first part that is new to you.
+It doesn't pick what is lent to someone else, and picks a film rather than the box it is in, and a game rather than its expansion, unless nothing else fits. Of a series, it only picks the first part that is new to you.
 
 ## Statistics
 

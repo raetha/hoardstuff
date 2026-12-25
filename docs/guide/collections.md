@@ -32,6 +32,8 @@ Every collection can be seen in these views, and HoardStuff remembers the one yo
 - **Books**, for coins and stamps, has a place for each one you are after, and shows [which are still empty](#coin-books-and-stamp-books).
 - **Editions** shows each book, film, album or game that you have more than once, with every edition and format side by side: the hardcover, the ebook and the audiobook of The Hobbit. It also shows the ones in your other collections, and in those shared with you. It appears once there is something to compare.
 
+[Expansions](#expansions-and-what-else-goes-with-a-thing) are under their game, which says how many there are.
+
 A [box set](adding.md#box-sets) stands there once. What is in it shows under **Series** and **Editions**, and when you search.
 
 [Try them in the demo](https://raetha.github.io/hoardstuff/demo/film-night/).
@@ -125,6 +127,25 @@ A LEGO set is recognised by its set number, a card or comic by its number, and a
 
 Something you have in another of your collections isn't missing, and the page says where it is. When a friend who shares a collection with you has it, the page says so too, but it still counts as missing. Someone who can only look at your collection sees what you lack, which helps with presents. A public link never shows it.
 
+## Expansions, and what else goes with a thing
+
+An expansion is of no use without its game. So the shelf shows the game, and under **Covers** and **List** how many expansions you have for it. They are on the game's page, each with a page of its own: it has its own place, price and rating, search finds it, and you can lend it by itself. Add-ons and DLC of video games work the same way. An expansion can go with several games.
+
+HoardStuff puts them together by itself, by what the source says, or by a name such as **Catan: Seafarers**. To change it:
+
+- **Choose which go with it**, on a game's page, lists what you could tick, and has a button to take one out again.
+- **Change**, beside **Goes with** on an expansion's page, does the same from the other side.
+
+If you have an expansion but not its game, it stands on the shelf by itself, and its page says which game it needs. When you add that game, the two find each other.
+
+**What is missing:** a board game's page lists the expansions you don't have, with **Add it**, **Wish for it** and **Leave it out**, as for [a series](#see-what-is-missing). Promos and what fans made are listed apart and don't count as missing. For a video game the list is folded up, since some have dozens of add-ons. **Don't show what is missing** stops it for that game.
+
+The lists come from BoardGameGeek and IGDB with [a key](keys.md), and otherwise from Wikidata, which has fewer. HoardStuff looks up a few games every five minutes, so a big collection takes a while. **Look up what is missing** doesn't wait. Someone who can only look at your collection sees what you lack too, but a public link never shows it.
+
+When you move a game to another collection, its expansions go along unless you untick that. When you [remove](removing.md) or [lend](lending.md) it, you say whether they go too. One that also goes with another game there stays.
+
+For a type of your own, such as cameras and their lenses, [say what goes with one](types.md#your-own-types).
+
 ## Find something
 
 [Finding things and statistics](finding.md) has more on this. The box at the top of every page searches all the collections you can see. Type part of a title or a name, a year, a place, something from your notes, or a barcode. It is the quick way to answer “do we already have this?” in a shop.
@@ -149,7 +170,7 @@ Choose **Change several** at the top of a collection, a list or a [search](findi
 - You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
 - What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
 
-Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
+Changed too much? Choose **Undo** in the line at the top. It takes back everything you filled in on that page, on all of the things. You can also do it [later](#undo-a-change).
 
 ## Its page at Amazon
 
@@ -194,7 +215,24 @@ Removing a thing removes its files, except those that another thing has too.
 
 What you change stays, even when the source has something newer. **Changed here** on a thing's page shows your value beside the source's, and **Use theirs** goes back to that.
 
-**History** lists every change to a thing's details, with who or which source made it, and can put an earlier value back. It covers what the thing is, not your notes, place or price. Only people who can change a thing see its history.
+**History** on a thing's page lists every change to it, with who or which source made it: its details, and also its price, notes, place, owner and collection. **Put back** returns a single detail to what it was, whatever it is now. Only people who can change a thing see its history. Someone who got the thing from you doesn't see the prices and notes from before that, and places show only to [those who may know them](places.md).
+
+## Undo a change
+
+After you add, change, move or remove something, the line that says so has an **Undo**. It stays until you go to another page, and whatever you undo can be done again with **Redo**.
+
+For something from earlier, open the menu under your initial and choose **Recent changes**. It lists what you did, and what others did to things that you can change.
+
+- **Undo** takes back all of a change, also when it was to many things or a list you brought in.
+- Open a change to see what was different on each thing, and choose **Undo it for this one** for only one of them.
+- What was changed again since stays as it is, and HoardStuff tells you how many things that was. To put such a detail back anyway, use the thing's **History**.
+- You can only undo what you could also change by hand. In a [shared collection](sharing.md), what isn't yours to change stays.
+- Undoing something that was added puts it in [the bin](removing.md), so it isn't gone at once.
+- It also covers putting things in your [lists](lists.md), and what you say about reading, watching or playing something. Nobody else sees those two.
+
+Changes are kept for a year. Whoever runs the server can choose [another number of days](settings.md). A picture you took away can come back for 30 days.
+
+Some things can't be undone this way: bringing back an export, taking your things along when you leave a collection, removing a receipt or another file, deleting a place or a collection's fields, counting copies together, and changes to spines, tags, loans, wish lists and settings. A collection you removed is in [the bin](removing.md#whole-collections).
 
 ## Move a thing
 

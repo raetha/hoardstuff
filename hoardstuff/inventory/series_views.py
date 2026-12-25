@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup
 from hoardstuff.asked import kept, page_of
 
-from . import looks, series
+from . import looks, missing, series
 from .access import open_collection
 from .models import ADDS, Collection, CollectionType, Item
 from .wording import said
@@ -38,42 +38,22 @@ def _label(shelf, by: str) -> str:
     return str(series.BY_MAKER.get(shelf.type.lookup, _("Made by"))) if by else said(shelf.type.series_label)
 
 
-def _known(shelf, spot, layout) -> dict:
-    """What finds a missing thing among the sources, by the names of what a search can be narrowed by."""
-    member, kinds = spot.member, CollectionType.Lookup
-    match shelf.type.lookup:
-        case kinds.LEGO:
-            return {"number": member.number}
-        case kinds.COMICS:
-            return {"title": layout.name, "number": member.number}
-        case kinds.CARDS:
-            return {"title": member.title, "publisher": layout.name, "number": member.number}
-        case kinds.SCREEN:
-            return {"title": member.title, "maker": member.maker, "year": member.year}
-    return {"title": member.title, "maker": member.maker or (layout.name if layout.by else "")}
-
-
 def _to_add(shelf, spot, layout) -> str:
     """Where someone who found a missing thing adds it, with what is known about it filled in."""
     if not layout.listed:  # only its number is known
         first = next((item for each in layout.spots for item in each.items), None)
         known = {"series": layout.name, "series_number": spot.member.number, "maker": first.maker if first else ""}
         return f"{reverse('item_new', args=[shelf.pk])}?{urlencode(known)}"
-    known = urlencode({name: value for name, value in _known(shelf, spot, layout).items() if value})
-    return f"{reverse('item_find', args=[shelf.pk])}?{known}#results"
+    return missing.to_add(shelf, spot.member, layout.name, layout.by)
 
 
 def _to_wish(shelf, spot, layout) -> str:
     """Where someone puts a missing thing on a wish list of their own, which they can do without adding rights."""
-    member = spot.member
-    title = member.title if layout.listed else f"{layout.name} {member.number}"
-    if layout.listed and shelf.type.lookup == CollectionType.Lookup.CARDS:
-        title = f"{title} ({layout.name} {member.number})"
-    elif layout.listed and shelf.type.lookup == CollectionType.Lookup.LEGO:
-        title = f"{title} ({member.number})"
-    maker = member.maker or (layout.name if layout.by else "")
-    known = {"title": title, "maker": maker, "year": member.year, "type": shelf.type.slug}
-    return f"{reverse('wish_start')}?{urlencode({name: value for name, value in known.items() if value})}"
+    if not layout.listed:
+        return missing.to_wish(shelf, spot.member, f"{layout.name} {spot.member.number}")
+    return missing.to_wish(
+        shelf, spot.member, missing.named(shelf, spot.member, layout.name), layout.name if layout.by else ""
+    )
 
 
 def _uncounted(kind: str) -> str:

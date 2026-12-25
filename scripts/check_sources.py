@@ -22,7 +22,16 @@ from django.core.management import call_command  # noqa: E402
 
 from hoardstuff.inventory import amazon, covers  # noqa: E402
 from hoardstuff.inventory.spines import fetch as fetch_spine  # noqa: E402
-from hoardstuff.lookup import Candidate, Words, again, asked_again, editions, find, whole_series  # noqa: E402
+from hoardstuff.lookup import (  # noqa: E402
+    Candidate,
+    Words,
+    additions,
+    again,
+    asked_again,
+    editions,
+    find,
+    whole_series,
+)
 from hoardstuff.lookup.http import SourceError  # noqa: E402
 from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
 from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
@@ -202,6 +211,31 @@ def check_series() -> int:
     return failed
 
 
+def check_additions() -> int:
+    """Whether a source still says what was made for well-known games. One may lack a game, but not all of them."""
+    known, busy = 0, False
+    for kind, title, year in (
+        ("boardgames", "Catan", 1995), ("boardgames", "Carcassonne", 2000), ("boardgames", "Dominion", 2008),
+        ("videogames", "The Witcher 3: Wild Hunt", 2015), ("videogames", "The Elder Scrolls V: Skyrim", 2011),
+    ):  # fmt: skip
+        game = Candidate(title, "", year=year)
+        try:
+            whole = additions(game, kind)
+            there = "" if whole else f" (the game at Wikidata: {Wikidata._number_of(game, kind) or 'not found'})"
+        except SourceError as error:
+            print(f"::warning title=Expansions::{title}: {error}")
+            busy = True
+            continue
+        members = whole.members if whole else []
+        known += bool(members)
+        print(f"What goes with {title}, {len(members)} from {whole and whole.source}{there}:")
+        for member in members[:20]:
+            print(f"  {member.title} ({member.date}){' *' * member.beside}")
+    if not known and not busy:
+        print("::error title=Expansions::no source has any for any of these games")
+    return int(not known and not busy)
+
+
 def check_amazon() -> int:
     """How many sources no longer give Amazon's number for any of the editions of something well known."""
     failed = 0
@@ -296,6 +330,7 @@ def main() -> None:
     print(f"Editions of {work.title}, {copies.total or 'all'}:", copies.candidates[:3], copies.problems)
     failed += not any(c.identifier and c.data["publisher"] for c in copies.candidates)
     failed += check_series()
+    failed += check_additions()
     failed += check_amazon()
     sys.exit(1 if failed else 0)
 

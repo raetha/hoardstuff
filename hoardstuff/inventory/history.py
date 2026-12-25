@@ -1,0 +1,300 @@
+"""What people did, kept for a while so that it can be undone.
+
+    with history.doing(person, Action.Kind.EDIT, thing) as done:
+        ...                                     # change it, in any way
+    history.tell(request, _("Saved."), done)    # with a button to undo it
+
+doing() reads the things before and after, and keeps what is different. So nothing that changes a thing has to say
+what it did, and none of it can be forgotten. Only what a thing is, its details, comes from details.save(), which
+also writes that outside of doing(), for what a source changes by itself.
+
+What changed is kept by path, as in details.py, with a few more: `collection`, `box`, `same_as`, and these.
+
+    made       it was added. [None, {}], or {"of": …, "place": …} for a copy that was set apart from another
+    apart      the number of the copy that was set apart from it
+    removed    None while someone has it, or how it went and when it was put in the bin
+    picture    a picture that was added or taken away
+    goes_with  the numbers of what it belongs with, when someone said so by hand: see additions.py
+
+undoing.py does the opposite."""
+
+import re
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from itertools import batched, chain
+from types import SimpleNamespace
+
+from django import template
+from django.contrib import messages
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from hoardstuff import jobs, siteconfig
+
+from .models import Action, Item, ItemChange, Picture
+
+register = template.Library()  # settings.py makes its filter known to every template
+DROPPED_FOR = timedelta(days=30)  # as long as what is in the bin
+AT_A_TIME = 500
+USUAL_DAYS = 365
+
+# What is noted about a copy, and where it is. By path, and the column when that has another name.
+COPY = {
+    "collection": "collection_id", "owner": "owner_id", "place": "place_id", "box": "box_id", "same_as": "same_as",
+    "condition": "condition", "copies": "copies", "signed": "signed", "signed_by": "signed_by",
+    "acquired_on": "acquired_on", "store": "store", "price": "price", "value": "value", "valued_on": "valued_on",
+    "notes": "notes",
+}  # fmt: skip
+GONE = {"how": "gone", "on": "gone_on", "to": "gone_to", "got": "gone_for", "bin": "binned_at"}
+COLUMNS = [*COPY.values(), *GONE.values()]
+FOLLOWS = ("collection", "owner", "place", "copies", "removed")  # what a thing in a box does because its box does
+
+_now: ContextVar[Doing | None] = ContextVar("doing", default=None)
+
+
+def plain(value):
+    if isinstance(value, Decimal):
+        return f"{value:f}"
+    if isinstance(value, date | datetime):
+        return value.isoformat()
+    return None if value == "" else value
+
+
+def state(columns: dict) -> dict:
+    """What a thing's columns say, by path, as it is kept."""
+    removed = {name: plain(columns[column]) for name, column in GONE.items() if columns[column] not in (None, "")}
+    return {path: plain(columns[column]) for path, column in COPY.items()} | {"removed": removed or None}
+
+
+def state_of(item: Item) -> dict:
+    return state({column: getattr(item, column) for column in COLUMNS})
+
+
+def _states(numbers) -> dict[int, dict]:
+    """The same for the things with these numbers and all that is in their boxes, as the database has them now. Nobody
+    else can change them until the transaction is over."""
+    found = {}
+    for some in batched(numbers, AT_A_TIME, strict=False):
+        rows = Item.everything.select_for_update().filter(Q(pk__in=some) | Q(box__in=some)).order_by("pk")
+        found |= {row["pk"]: state(row) for row in rows.values("pk", *COLUMNS)}
+    return found
+
+
+class Beside:
+    """What changed that isn't about the things themselves: what is in lists, and what this person noted for
+    themselves. Only they are told of it."""
+
+    NOTED = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
+
+    def __init__(self, person):
+        self.person, self._lists, self._yours = person, {}, {}
+
+    def _entries(self, found, items) -> dict[int, list]:
+        rows = {}
+        for some in batched(items, AT_A_TIME, strict=False):
+            entries = found.entries.filter(item__in=some).order_by().values_list("item_id", "added_by_id", "added_at")
+            rows |= {item: [by, plain(at)] for item, by, at in entries}
+        return rows
+
+    def watch_list(self, found, items) -> None:
+        """Before things are put in a list or taken out."""
+        items = [getattr(item, "pk", item) for item in items]
+        self._lists[found.pk] = (found, items, self._entries(found, items))
+
+    def _noted(self, items) -> dict[int, dict]:
+        from hoardstuff.tracking.models import Personal
+
+        rows = {}
+        for some in batched(items, AT_A_TIME, strict=False):
+            for row in Personal.objects.filter(user=self.person, item__in=some).values("item_id", *self.NOTED):
+                rows[row["item_id"]] = {name: plain(row[name]) for name in self.NOTED if row[name]}
+        return rows
+
+    def watch_yours(self, items) -> None:
+        """Before this person notes something for themselves about these."""
+        items = [item.pk for item in items]
+        self._yours |= {pk: {} for pk in items} | self._noted(items)
+
+    def changed(self) -> dict | None:
+        """{"lists": {number: {item: [old, new]}}, "yours": {item: [old, new]}}, without what is as it was. In JSON
+        every number is a text."""
+        lists = {}
+        for found, items, before in self._lists.values():
+            after = self._entries(found, items)
+            if rows := {str(pk): [before.get(pk), after.get(pk)] for pk in items if (pk in before) != (pk in after)}:
+                lists[str(found.pk)] = rows
+        after = self._noted(self._yours) if self._yours else {}
+        yours = {str(pk): [old, after.get(pk, {})] for pk, old in self._yours.items() if old != after.get(pk, {})}
+        return {name: rows for name, rows in (("lists", lists), ("yours", yours)) if rows} or None
+
+
+class Doing:
+    """What is being done just now."""
+
+    def __init__(self, person, kind: str):
+        self.person, self.kind = person, kind
+        self.action: Action | None = None  # once it is over, if it changed anything
+        self.final = False
+        self.beside = Beside(person)
+        self._before: dict[int, dict] = {}
+        self._made: dict[int, dict] = {}
+        self._told: dict[int, dict] = {}  # by thing, {path: [old, new]}
+        self._sources: dict[int, str] = {}
+
+    def watch(self, items) -> None:
+        """Before these things, or the ones with these numbers, are changed."""
+        numbers = (getattr(item, "pk", item) for item in items)
+        if new := [pk for pk in numbers if pk not in self._before and pk not in self._made]:
+            self._before = _states(new) | self._before
+
+    def made(self, item: Item, **more) -> None:
+        self._made[item.pk] = self._made.get(item.pk, {}) | more
+
+    def note(self, item: Item, values: dict, source: str = "") -> None:
+        known = self._told.setdefault(item.pk, {})
+        for path, (old, new) in values.items():
+            known[path] = [known[path][0] if path in known else old, new]
+        if source:
+            self._sources[item.pk] = source
+
+    def finish(self) -> None:
+        after = _states({*self._before, *self._made, *self._told})
+        moves = {
+            pk: {path: [old[path], now[path]] for path in old if old[path] != now[path]}
+            for pk, old in self._before.items()
+            if (now := after.get(pk))
+        }
+        rows = []
+        for pk in dict.fromkeys(chain(self._before, self._made, self._told)):
+            if (now := after.get(pk)) is None:
+                continue  # deleted
+            if pk in self._made:
+                more = self._made[pk]
+                values = {"made": [None, more | {"place": now["place"]} if more else {}]}
+                values |= {"removed": [None, now["removed"]]} if now["removed"] else {}
+            else:
+                values = moves.get(pk, {})
+                around = moves.get(now["box"], {})
+                for path in FOLLOWS:
+                    if path in values and path in around and around[path][1] == values[path][1]:
+                        del values[path]
+                told = self._told.get(pk, {})
+                values |= {path: pair for path, pair in told.items() if pair[0] != pair[1]}
+            if values:
+                rows.append((pk, values))
+        also = self.beside.changed()
+        if not rows and not also:
+            return
+        self.action = Action.objects.create(by=self.person, kind=self.kind, also=also, final=self.final)
+        ItemChange.objects.bulk_create(
+            [
+                ItemChange(item_id=pk, by=self.person, action=self.action, values=values)
+                if not (source := self._sources.get(pk))
+                else ItemChange(item_id=pk, source=source, action=self.action, values=values)
+                for pk, values in rows
+            ],
+            batch_size=AT_A_TIME,
+        )
+
+
+@contextmanager
+def doing(person, kind: str, *items):
+    """Everything that is changed in the block is one action. *items* are the things that may change. For one that is
+    only known later there is watch(). In one transaction, so ask other services before it."""
+    if outer := _now.get():
+        outer.watch(items)
+        yield outer
+        return
+    with transaction.atomic():
+        done = Doing(person, kind)
+        done.watch(items)
+        token = _now.set(done)
+        try:
+            yield done
+        finally:
+            _now.reset(token)
+        done.finish()
+
+
+# ---- for what changes things, whether anyone keeps it or not
+
+
+def watch(*items) -> None:
+    if done := _now.get():
+        done.watch(items)
+
+
+def made(item: Item, **more) -> None:
+    """Says that a thing is new."""
+    if done := _now.get():
+        done.made(item, **more)
+
+
+def note(item: Item, path: str, old, new) -> None:
+    if done := _now.get():
+        done.note(item, {path: [old, new]})
+
+
+def described(item: Item, values: dict, *, by, source: str) -> None:
+    """What changed in what a thing is, which is kept also when it isn't part of anything that someone did."""
+    if done := _now.get():
+        done.note(item, values, "" if by else source)
+    else:
+        item.changes.create(by=by, source=source, values=values)
+
+
+def adopt(person, item: Item) -> Action | None:
+    """Makes an action of a thing's last change, which someone asked its source for."""
+    change = item.changes.filter(action=None).exclude(source="").first()
+    if change:
+        change.action = Action.objects.create(by=person, kind=Action.Kind.SOURCE)
+        change.save(update_fields=["action"])
+    return change and change.action
+
+
+# ---- telling
+
+
+@register.filter
+def undo_of(message) -> SimpleNamespace | None:
+    """What the button of a message undoes, if it has one."""
+    found = re.search(r"\b(un|re)do-(\d+)", message.extra_tags or "")
+    return found and SimpleNamespace(pk=int(found[2]), redo=found[1] == "re")
+
+
+def button(done: Doing | Action | None) -> SimpleNamespace | None:
+    """The same for what doesn't come as a message."""
+    action = done.action if isinstance(done, Doing) else done
+    if action is None or not action.can_undo:
+        return None
+    return SimpleNamespace(pk=action.pk, redo=action.kind == Action.Kind.UNDO)
+
+
+def tell(request, text: str, done: Doing | Action | None, *, level=messages.SUCCESS) -> None:
+    """The message after a change, with a button that undoes it."""
+    undo = button(done)
+    messages.add_message(request, level, text, extra_tags=f"{'re' if undo.redo else 'un'}do-{undo.pk}" if undo else "")
+
+
+# ---- how long
+
+
+def kept_for():
+    """How long all of this is kept. None is for ever."""
+    return siteconfig.days("history_days", USUAL_DAYS)
+
+
+@jobs.every(minutes=60)
+def forget() -> None:
+    """Deletes what is too old, and the pictures that were taken away long enough ago."""
+    now = timezone.now()
+    for picture in Picture.everything.filter(dropped_at__lt=now - DROPPED_FOR)[:AT_A_TIME]:
+        picture.delete()
+    if (age := kept_for()) is None:
+        return
+    for model in (ItemChange, Action):
+        while old := list(model.objects.filter(at__lt=now - age).order_by().values_list("pk", flat=True)[:AT_A_TIME]):
+            model.objects.filter(pk__in=old).delete()

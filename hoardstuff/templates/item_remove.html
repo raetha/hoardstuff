@@ -10,6 +10,7 @@
       {% for reason in form.reasons %}<div class="f"><label class="tick"><input type="radio" name="why" value="{{ reason.value }}"{% if reason.on %} checked{% endif %} required><span>{{ reason.label }}{% if reason.about %}<small>{{ reason.about }}</small>{% endif %}</span></label></div>{% endfor %}
       {{ form.why.errors }}
       {% if form.keep %}<div class="f"><label class="tick">{{ form.keep }}<span>{{ form.keep.label }}<small>{{ form.keep.help_text }}</small></span></label></div>{% endif %}
+      {% if form.along %}<div class="f"><label class="tick">{{ form.along }}<span>{{ form.along.label }}<small>{{ form.along.help_text }}</small></span></label></div>{% endif %}
       {% if form.count %}{% include "_field.html" with field=form.count %}{% endif %}
     </fieldset>
     <fieldset><legend>{% translate "If it's sold, given away or lost" %}</legend>

@@ -1,4 +1,4 @@
-"""What can be done with one thing besides editing it: its history, its source, and its pictures."""
+"""What can be done with one thing besides editing it: its source, its box, its copies, and its pictures."""
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -14,9 +14,10 @@ from hoardstuff.asked import number
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
-from . import boxes, copies, covers, details, looks, spines, values
+from . import additions, boxes, copies, covers, details, history, looks, spines, values
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
+from .models import Action
 from .places import Places
 from .refresh import refresh
 from .searching import matching
@@ -37,55 +38,16 @@ def own_values(item) -> list[dict]:
     return found
 
 
-def item_history(request, pk):
-    thing = open_to_change(request.user, pk)
-    # Someone else's own fields don't show after a thing has moved, so they don't show here either.
-    known = {field.path: field for field in details.fields_of(thing.collection)} | {"cover": details.COVER}
-    pictures = set(thing.pictures.values_list("name", flat=True))
-    changes = []
-    for change in thing.changes.select_related("by"):
-        rows = []
-        for path, (old, new) in change.values.items():
-            if path not in known:
-                continue
-            row = {"field": known[path], "old": known[path].shown(old), "new": known[path].shown(new)}
-            row["can_restore"] = details.read(thing, path) != old
-            if path == "cover":
-                row |= {"old": old if old in pictures else "", "new": new if new in pictures else ""}
-                row["can_restore"] = row["can_restore"] and bool(row["old"])
-            rows.append(row)
-        if rows:
-            changes.append({"change": change, "rows": rows, "source": lookup.source_name(change.source)})
-    return render(request, "item_history.html", {"item": thing, "shelf": thing.collection, "changes": changes})
-
-
-@require_POST
-def item_restore(request, pk):
-    """Puts back what a detail was before one change."""
-    thing = open_to_change(request.user, pk)
-    change = get_object_or_404(thing.changes, pk=number(request.POST.get("change")))
-    path = request.POST.get("path", "")
-    shown = {field.path for field in details.fields_of(thing.collection) if field.described} | {"cover"}
-    if path not in change.values or path not in shown:
-        raise Http404
-    old = change.values[path][0]
-    with details.changing(thing, by=request.user):
-        if path == "cover":
-            covers.choose(thing, get_object_or_404(thing.pictures, name=old))
-        else:
-            details.write(thing, path, old)
-    messages.success(request, _("Put back."))
-    return redirect("item_history", pk)
-
-
 @require_POST
 def item_go_back(request, pk):
     """Drops someone's own values for the source's."""
     thing = open_to_change(request.user, pk)
-    details.go_back(thing, request.POST.getlist("path"), by=request.user)
-    messages.success(
+    with history.doing(request.user, Action.Kind.EDIT, thing) as done:
+        details.go_back(thing, request.POST.getlist("path"), by=request.user)
+    history.tell(
         request,
         _("Now it's what %(source_name)s says.") % {"source_name": lookup.source_name(thing.source) or _("the source")},
+        done,
     )
     return redirect("item", pk)
 
@@ -101,11 +63,12 @@ def item_refresh(request, pk):
     except lookup.SourceError as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(
+        history.tell(
             request,
             _("Updated from %(name)s.") % {"name": name}
             if changed
             else _("%(name)s has nothing new.") % {"name": name},
+            history.adopt(request.user, thing) if changed else None,
         )
     return redirect("item", pk)
 
@@ -155,19 +118,23 @@ def item_same(request, pk):
     thing = open_to_change(request.user, pk)
     other = request.POST.get("other", "")
     if "apart" in request.POST:
-        thing.same_as = f"apart|{thing.pk}"
-        messages.success(request, _("It stands on its own now."))
+        said = _("It stands on its own now.")
+        with history.doing(request.user, Action.Kind.EDIT, thing) as done:
+            thing.same_as = f"apart|{thing.pk}"
+            thing.save()
     else:
         same = open_item(request.user, number(other))
         if same.collection.type_id != thing.collection.type_id or not same.work_key:
             raise Http404
-        thing.same_as = same.work_key
-        if same.can_change(request.user) and not same.same_as:
-            # So that they stay together when the other one's title changes.
-            same.same_as = same.work_key
-            same.save()
-        messages.success(request, _("Now an edition of %(title)s.") % {"title": same.title})
-    thing.save()
+        said = _("Now an edition of %(title)s.") % {"title": same.title}
+        with history.doing(request.user, Action.Kind.EDIT, thing, same) as done:
+            thing.same_as = same.work_key
+            if same.can_change(request.user) and not same.same_as:
+                # So that they stay together when the other one's title changes.
+                same.same_as = same.work_key
+                same.save()
+            thing.save()
+    history.tell(request, said, done)
     return redirect("item", pk)
 
 
@@ -189,22 +156,25 @@ def item_contents(request, pk):
     if request.method == "POST":
         if out := request.POST.get("out"):
             thing = get_object_or_404(box.contents, pk=number(out))
-            boxes.take_out(thing)
-            messages.success(request, _("%(called)s is out of the box now.") % {"called": thing.called})
+            with history.doing(request.user, Action.Kind.BOX, thing) as doing:
+                boxes.take_out(thing)
+            history.tell(request, _("%(called)s is out of the box now.") % {"called": thing.called}, doing)
         elif "titles" in request.POST:
-            made = boxes.add_titles(box, request.POST["titles"], by=request.user)
+            with history.doing(request.user, Action.Kind.ADD) as doing:
+                made = boxes.add_titles(box, request.POST["titles"], by=request.user)
             if shelf.type.lookup not in ("none", "barcode"):
                 Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
             done = ngettext("%(total)s thing added.", "%(total)s things added.", len(made)) % {"total": len(made)}
-            _said(request, done if made else "", _("Type a title that isn't in there yet."))
+            _said(request, done if made else "", _("Type a title that isn't in there yet."), doing)
         else:
             ticked = [int(pk) for pk in request.POST.getlist("item") if pk.isdecimal()]
             things = list(shelf.items.filter(pk__in=ticked))
             for thing in things:
                 thing.collection = shelf
-            put = boxes.fill(box, things, by=request.user)
+            with history.doing(request.user, Action.Kind.BOX, *things) as doing:
+                put = boxes.fill(box, things, by=request.user)
             done = ngettext("%(total)s thing put in the box.", "%(total)s things put in the box.", put) % {"total": put}
-            _said(request, done if put else "", _("Tick what is in the box."))
+            _said(request, done if put else "", _("Tick what is in the box."), doing)
         return redirect("item_contents", pk)
     contents = list(box.contents.order_by("series_place", "year", "sort_title", "pk"))
     query = request.GET.get("q", "").strip()
@@ -222,9 +192,9 @@ def item_contents(request, pk):
     return render(request, "item_contents.html", context)
 
 
-def _said(request, done: str, nothing: str) -> None:
+def _said(request, done: str, nothing: str, doing) -> None:
     if done:
-        messages.success(request, done)
+        history.tell(request, done, doing)
     else:
         messages.error(request, nothing)
 
@@ -233,8 +203,9 @@ def _said(request, done: str, nothing: str) -> None:
 def item_out(request, pk):
     """Takes one thing out of the box it is in."""
     thing = open_to_change(request.user, pk)
-    boxes.take_out(thing)
-    messages.success(request, _("It stands on its own now."))
+    with history.doing(request.user, Action.Kind.BOX, thing) as done:
+        boxes.take_out(thing)
+    history.tell(request, _("It stands on its own now."), done)
     return redirect("item", pk)
 
 
@@ -244,22 +215,25 @@ def item_one_more(request, pk):
     thing = open_to_change(request.user, pk)
     if thing.box_id:
         raise Http404
-    copies.count_one_more(thing)
-    messages.success(
-        request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
+    with history.doing(request.user, Action.Kind.ADD, thing) as done:
+        copies.count_one_more(thing)
+    history.tell(
+        request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )
     after = redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
-    return popups.says(after, "_added.html", {"item": thing, "counted": True})
+    return popups.says(after, "_added.html", {"item": thing, "counted": True, "undo": history.button(done)})
 
 
 @require_POST
 def item_apart(request, pk):
     """Takes one out of several copies, to say how that one differs."""
-    apart = copies.set_apart(open_to_change(request.user, pk), by=request.user)
+    thing = open_to_change(request.user, pk)
+    with history.doing(request.user, Action.Kind.APART, thing) as done:
+        apart = copies.set_apart(thing, by=request.user)
     if apart is None:
         messages.error(request, _("There is only one copy."))
         return redirect("item", pk)
-    messages.success(request, _("This copy stands on its own now. Say how it differs from the rest."))
+    history.tell(request, _("This copy stands on its own now. Say how it differs from the rest."), done)
     return redirect("item_edit", apart.pk)
 
 
@@ -270,7 +244,10 @@ def item_join(request, pk):
     other = open_to_change(request.user, number(request.POST.get("other", "")))
     if not copies.can_join(thing, other, request.user):
         raise Http404
-    if differ := copies.join(thing, other, by=request.user):
+    with history.doing(request.user, Action.Kind.JOIN, thing) as done:
+        done.final = True  # they can be set apart again, but nobody can tell what was whose
+        differ = copies.join(thing, other, by=request.user)
+    if differ:
         messages.error(
             request,
             _("These two differ, so they stay apart: %(what)s. Make that the same on both first.")
@@ -293,11 +270,14 @@ def picture_add(request, pk):
             request, _("A thing can have up to %(most)s pictures. Remove one first.") % {"most": covers.MOST}
         )
     elif form.is_valid():
-        picture = covers.add(thing, form.cleaned_data["picture"], by=request.user, caption=form.cleaned_data["caption"])
-        if not thing.cover:
-            with details.changing(thing, by=request.user):
-                covers.choose(thing, picture)
-        messages.success(request, _("Picture added."))
+        with history.doing(request.user, Action.Kind.PICTURE, thing) as done:
+            given = form.cleaned_data
+            picture = covers.add(thing, given["picture"], by=request.user, caption=given["caption"])
+            history.note(thing, "picture", None, picture.name)
+            if not thing.cover:
+                with details.changing(thing, by=request.user):
+                    covers.choose(thing, picture)
+        history.tell(request, _("Picture added."), done)
     else:
         messages.error(request, " ".join(form.errors.get("picture", [_("Choose a picture.")])))
     return redirect("item", pk)
@@ -308,12 +288,12 @@ def picture_change(request, pk, picture):
     """Makes a picture the cover, or takes it away."""
     thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures, pk=picture)
-    with details.changing(thing, by=request.user):
+    with history.doing(request.user, Action.Kind.PICTURE, thing) as done, details.changing(thing, by=request.user):
         if "remove" in request.POST:
             covers.drop(thing, chosen)
         else:
             covers.choose(thing, chosen)
-    messages.success(request, _("Picture removed.") if "remove" in request.POST else _("That's the cover now."))
+    history.tell(request, _("Picture removed.") if "remove" in request.POST else _("That's the cover now."), done)
     return redirect("item", pk)
 
 
@@ -366,8 +346,11 @@ def item_move(request, pk):
     if target is None:
         messages.error(request, _("Choose where to move it."))
         return redirect("item", pk)
-    move_to(thing, target, by=request.user)
-    messages.success(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name})
+    along = additions.that_go_along(thing, request.user) if "along" in request.POST else []
+    with history.doing(request.user, Action.Kind.MOVE, thing) as done:
+        for one in [thing, *(one for one in along if one.can_move(request.user))]:
+            move_to(one, target, by=request.user)
+    history.tell(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name}, done)
     return redirect("item", pk)
 
 
@@ -382,13 +365,14 @@ def item_edit(request, pk):
         seen=Places(request.user), owners=owners,
     )  # fmt: skip
     if request.method == "POST" and form.is_valid():
-        form.put()
-        if form.cleaned_data["cover_file"]:
-            covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
-        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
-            covers.drop(thing, shown)
-        details.save(thing, before, by=request.user)
-        messages.success(request, _("Saved."))
+        with history.doing(request.user, Action.Kind.EDIT, thing) as done:
+            form.put()
+            if form.cleaned_data["cover_file"]:
+                covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
+            elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
+                covers.drop(thing, shown)
+            details.save(thing, before, by=request.user)
+        history.tell(request, _("Saved."), done)
         return redirect("item", pk)
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": thing.box}
     return render(request, "item_form.html", context)
