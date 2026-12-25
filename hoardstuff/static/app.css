@@ -755,6 +755,11 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .narrowed { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: -8px 0 26px; padding: 0; }
 .narrowed a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 14px; border-radius: 6px; background: var(--panel); text-decoration: none; overflow-wrap: anywhere; }
 .narrowed a:hover { background: var(--line); }
+.seen { margin: 0 0 10px; }
+.seen li { display: flex; border-radius: 6px; background: var(--panel); }
+.seen form { display: flex; }
+.seen button { min-width: 40px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.seen button:hover { background: var(--line); }
 .narrowed .clear { background: none; text-decoration: underline; }
 
 /* ---- statistics: columns stand on a shelf, bars lie beside a name */

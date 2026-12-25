@@ -2,7 +2,7 @@
 
 ## In the browser
 
-Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), for how many days a change [can be undone](collections.md#undo-a-change) (365, and 0 is for ever), how much room each person has for receipts and other files, and which country's Amazon [things](collections.md#its-page-at-amazon) and [wishes](wishes.md) link to (eBay follows it). [Where details come from](lookups.md), the [keys](keys.md) for that, and how often details and [market prices](values.md) are checked again are behind its **Data sources** button. [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, the [types of collection](types.md#pick-the-types-of-your-server) people can start behind **Types**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
+Whoever runs the server finds these under **Server settings**, in the menu that opens from their initial at the top right of every page. **Your account** links there too. The page has the server's name, its [language](themes.md#language), the time zone, a 12 or 24 hour clock, the currency symbol and code, whether anyone can make an account, whether people may make public links, who has to use [two-step sign-in](signing-in.md), for how many days a change [can be undone](collections.md#undo-a-change) (365, and 0 is for ever), how much room each person has for receipts and other files, and which country's Amazon [things](collections.md#its-page-at-amazon) and [wishes](wishes.md) link to (eBay follows it). [Where details come from](lookups.md), the [keys](keys.md) for that, and how often details and [market prices](values.md) are checked again are behind its **Data sources** button. [Certificates and proxies](https.md) are behind its **HTTPS and proxies** button, [email](#email) behind **Email**, [Authentik, Google and others](single-sign-on.md) behind **Signing in**, [backups](upkeep.md#backups) behind **Backups**, the [types of collection](types.md#pick-the-types-of-your-server) people can start behind **Types**, [keywords from pictures](#keywords-from-pictures) behind **Keywords from pictures**, and a [check of the database](upkeep.md#check-the-database) behind **Database**.
 
 ### Your own colours and logo
 
@@ -47,6 +47,16 @@ The connection lasts until you choose **Disconnect** or take it away [at Google]
 
 You can use the client that you made for [signing in with Google](single-sign-on.md#google) here too, unless one of them is Personal: give it both redirect addresses, and fill it in on both pages.
 
+### Keywords from pictures
+
+HoardStuff can look at the pictures of art, jewelry, stamps and things of your own types, and note what it recognizes, such as flowers, a ship or earrings. People then [find things by it](finding.md#what-is-in-the-picture). It is off until you turn it on under **Keywords from pictures**.
+
+- It needs no other container, no account and no graphics card. The server downloads a model once, about 380 MB, and keeps 100 MB of it in `/data/models`. It needs 700 MB of free room while it does that.
+- No picture leaves your server.
+- It works in the background, for up to half a minute at a time. A picture takes about 0.2 seconds on a desktop computer. We expect a second or two on a Raspberry Pi. It uses about 200 MB more memory while it looks.
+- When an update brings a better model or better words, it goes through all pictures again by itself. The keywords that are there stay until then, and what someone took away stays away.
+- Backups leave the model out, since it can be downloaded again. Turning it off hides the keywords and keeps them for when you turn it on again.
+
 ### People
 
 Accounts are under **People → Accounts on this server**. There you add people, make a link for a new password, turn off someone's two-step sign-in when they lost their phone, let them help run the server, or block them.
@@ -67,7 +77,7 @@ Set these in your Compose file, or in a `.env` file next to it.
 | `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. Only needed with more than one worker, whichever database you use: see [Workers and Valkey](install.md#workers-and-valkey). |
 | `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
 | `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `16` | How many copies of HoardStuff answer people, and how many requests each takes at once. One worker is right for most homes, and more than one needs Redis or Valkey: see [Workers and Valkey](install.md#workers-and-valkey). |
-| `HOARDSTUFF_SECRET_KEY` | made on first start | Signs sessions. Kept in `/data/secret_key`. |
+| `HOARDSTUFF_SECRET_KEY` | made on first start | Signs links and forms. Kept in `/data/secret_key`, and never in a backup. |
 | `HOARDSTUFF_LOG_LEVEL` | `INFO` | `DEBUG` to `ERROR`. |
 | `PUID`, `PGID` | `1000` | Who owns the files in `/data` on the host. |
 | `TZ` | `UTC` | Time zone of the log, and of everything else until you pick one in the browser. |
@@ -76,7 +86,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 ## Fix a browser setting in the container
 
-Everything on the Server settings pages has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_LANGUAGE` (`en`), `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_HISTORY_DAYS`, `HOARDSTUFF_FILES_MB`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_METRON_TOKEN`, `HOARDSTUFF_IGDB_CLIENT_ID`, `HOARDSTUFF_IGDB_CLIENT_SECRET`, `HOARDSTUFF_DISCOGS_CLIENT_ID`, `HOARDSTUFF_DISCOGS_CLIENT_SECRET`, `HOARDSTUFF_BRICKSET_KEY`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`, `HOARDSTUFF_REQUIRE_TWO_STEP` (`nobody`, `admins` or `everyone`), `HOARDSTUFF_BACKUP_EVERY` (`day`, `week` or `never`), `HOARDSTUFF_BACKUP_HOUR` (`0` to `23`), `HOARDSTUFF_BACKUP_KEEP`.
+Everything on the Server settings pages has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_LANGUAGE` (`en`), `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_HISTORY_DAYS`, `HOARDSTUFF_FILES_MB`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_METRON_TOKEN`, `HOARDSTUFF_IGDB_CLIENT_ID`, `HOARDSTUFF_IGDB_CLIENT_SECRET`, `HOARDSTUFF_DISCOGS_CLIENT_ID`, `HOARDSTUFF_DISCOGS_CLIENT_SECRET`, `HOARDSTUFF_BRICKSET_KEY`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_KEYWORDS`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`, `HOARDSTUFF_REQUIRE_TWO_STEP` (`nobody`, `admins` or `everyone`), `HOARDSTUFF_BACKUP_EVERY` (`day`, `week` or `never`), `HOARDSTUFF_BACKUP_HOUR` (`0` to `23`), `HOARDSTUFF_BACKUP_KEEP`.
 
 The ones for email are `HOARDSTUFF_MAIL_THROUGH` (`server` or `google`), `HOARDSTUFF_MAIL_GOOGLE_ID`, `HOARDSTUFF_MAIL_GOOGLE_SECRET`, `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`. A Google account is always connected in the browser.
 

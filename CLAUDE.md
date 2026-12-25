@@ -41,6 +41,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Price, value, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
 - The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.
 - A file that `offline.html` loads goes in `FILES` there.
+- Keywords from pictures (`hoardstuff/seeing/`) stay in their own table: nothing there may write a detail, a tag or a list, or bring back what is in `Keywords.dropped`. After changing `words.py`, run `scripts/make_words.py`; another model needs another `fetching.NAME` (`docs/architecture.md`, "Keywords from pictures").
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth").
 - A thing without a spine (`looks.FLAT`: cards, coins, stamps) shows `_front.html` where others show `_spine.html`. What a view is called comes from `looks.views_of`.
 - What a collection is divided into comes only from `inventory/sections.py`, and everyone sees it: a private field never may be one.
@@ -59,7 +60,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
 - Backups hold everything in `/data`, and link files in `MEDIA_ROOT` instead of copying them. So a file there is written once and never changed: a new version gets a new name (`docs/architecture.md`, "Backups").
-- Putting a backup back can be cut off at any moment and has to go on or go back: a new step in `backups/restoring.py` must be fine to do twice (`docs/architecture.md`, "Putting one back"). A new file at the top of `/data` that belongs to this machine goes in `making.LEFT_OUT`.
+- Putting a backup back can be cut off at any moment and has to go on or go back: a new step in `backups/restoring.py` must be fine to do twice (`docs/architecture.md`, "Putting one back"). A new file at the top of `/data` that belongs to this machine goes in `making.LEFT_OUT`, and so does every key.
+- A SQLite file that someone else may have made is opened only after `backups/doubting.look`, and only its rows are ever used. A new file in a backup is sealed by itself (`backups/sealing.py`), but its name at the top of `/data` has to fit `making.PLAIN_NAME`, or it isn't put back.
 - What people can put in has to come back from an export: `exporting/gather.py` writes it, `importing/restoring.py` reads it, and `tests/test_restoring.py` fails for a new table or column that neither knows (`docs/architecture.md`, "Bringing it back").
 - The database is checked and repaired when HoardStuff starts, by `siteconfig/structure.py`. A repair only adds: it never drops or overwrites anything, and tells what it can't put right (`docs/architecture.md`, "Keeping the database right").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
@@ -77,6 +79,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - LEGO, cards and comics never say what is missing while someone browses (`series.is_quiet`), only on the pages they open for it. A list that goes by maker instead of series has `by="maker"`.
 - `CHECKED` in `inventory/printed_books.py` is the last year whose coins were looked up. The workflow `coins.yml` opens an issue when it is time for the next.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
+- A service gets someone's password only in a plugin's `log_in`, once, in the body of a request. Never keep or log it. A token that a service wants in its address goes in `ask(hide=…)`.
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
 - Discogs' pictures, prices and collection data may not be used commercially, so never keep its pictures (`docs/integrations.md`, "Discogs").

@@ -51,10 +51,15 @@ class Plugin:
     # ---- an account to stay in step with
 
     # How people sign in: with a code at the service. Ask for a key only when the service has no such thing,
-    # and never for the password they use there.
+    # and for the password they use there only when that is the one way to get a key: see log_in.
     signin: DeviceSignIn | SecretSignIn | None = None
     key_help = ""  # what key to enter
     key_link = ""  # the page that says how to get it
+
+    def log_in(self, key: str, username: str, password: str) -> str:
+        """For a service that only gives a token to who fills in their password in the app itself. Returns what lets us
+        in from then on, for Account.secret. The password is never kept, so it can't be in there."""
+        raise NotImplementedError
 
     # What people read before they link their account: what HoardStuff sees there, and what it changes there when they
     # choose both ways. Leave out the second when there is no push.
@@ -205,6 +210,10 @@ class Plugin:
     @property
     def pulls(self) -> bool:
         return self._fills_in("check", "pull")
+
+    @property
+    def logs_in(self) -> bool:
+        return self._fills_in("log_in")
 
     def can(self, name: str) -> bool:
         """Whether it fills in this one way of looking things up."""

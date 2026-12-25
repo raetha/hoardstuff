@@ -6,8 +6,9 @@ often it is right."""
 
 import math
 
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+
+from hoardstuff.seeing.model import np  # there, so that it never takes every core
 
 COARSE = 320  # pixels of the longer side, to find it
 FINE = 1000  # and to put its edges in the right place

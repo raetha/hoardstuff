@@ -222,7 +222,7 @@ What someone does in one go is an `Action`, whether to one thing or to 2,000. Un
 - A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
 - **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
 - An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
-- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. Nor keywords from pictures: one that was taken away has its own way back on the thing's page. A collection has the bin.
 
 ## Where things are
 
@@ -263,9 +263,26 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - A pile's key is its name with only letters and digits, so "J.R.R. Tolkien" and "J. R. R. Tolkien" are one author. The pile shows the spelling most things use.
 - A detail shows up as a filter by itself once it splits the things in view. New fields and types need nothing extra. One where every value is different, such as a catalogue number, stays away.
 - Statistics start with what is someone's own or everyone's. What a friend paid, and where, is not counted, even where their collection is in sight. Places only come from `places.Places`.
+- LEGO sets have charts of their own (`Page.lego`), which count pieces or sort by size. Those link to a search too, with a range where there is no pile.
 - How far someone is and their rating are read for the person who asks only (`tracking/progress.py`). What nobody said anything about is "new". Finishing one edition finishes the others, found by `work_key`, unless their number or seasons differ, so search and an item's own page can say different things about a second copy. A step is called by the words of its type, or by words for every type when the collections in view disagree.
 - "Pick one for me" suggests from what a search finds (`inventory/picking.py` has what it leaves out). It sends the browser on to an address with the thing in it, so reloading and going back show the same one, and the ones shown before are in the address too. Nothing is stored.
 - None of these pages has a public version.
+
+## Keywords from pictures
+
+`hoardstuff/seeing/` recognizes what is in a picture, so that people can find every painting with flowers. It is a model with one task, not a language model, and runs on the server itself.
+
+- **The model** is SigLIP 2 from Google (B/32, 256 pixels), which turns a picture and a text into numbers that are alike when they fit. Its licences, Apache 2.0 for the code and the model and CC BY 4.0 for the rest, allow a paid service. The better known models for tags don't all.
+- **No second container.** Immich has one because it goes through tens of thousands of photos and faces. A household has some hundreds of pictures, looked at once each. The usual library for this (ONNX Runtime) doesn't run on Alpine, so `model.py` does the few steps of the model with numpy, in whole numbers of 8 bits. It takes 0.16 seconds for a picture on one core of a server and about 160 MB, only in the job, and gives nearly what the full model does (a cosine of 0.999).
+- **Only half of the model is needed.** The words are fixed, so `scripts/make_words.py` works out their numbers beforehand (`words.npz`), and a server only downloads the half that looks.
+- **It is off at first,** since it downloads 380 MB and uses a small machine's time. One thread, half a minute at a time.
+- **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures. Jewelry gets one kind, and at most three materials.
+- **Which things:** types whose details people fill in themselves: art, jewelry, stamps and people's own. A book's or film's genre says more than its cover.
+- **Running again:** `Look` has each picture's numbers and which model they are from. Another model (`fetching.NAME`) means looking again. Other words or limits (`judging.version()`) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
+- **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
+- **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
+
+Anything else that needs a picture's numbers uses `model.See(fetching.ready()).look(pictures)`, or the ones in `Look`.
 
 ## What is kept in memory
 
@@ -405,11 +422,13 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 This replaces everything for everyone, so nothing may be half done, whatever happens.
 
 - **Most of it is done while people go on.** `restoring.prepare` unpacks the backup beside the data, checks it, updates its database to this version and tries every table. Only then is someone asked to say yes, with what is in it on the page. Their yes names what they saw, by a random key.
-- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since the secret key can be another one. Several workers are no trouble, because all have stopped.
+- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since everything it had read may be another. Several workers are no trouble, because all have stopped.
 - **`closed.py` answers meanwhile,** with 503 and a page that goes on by itself, and with "ok" for the health check, or something might restart the container halfway.
 - **It can be cut off at any moment.** What goes and what comes is written down before the first file moves. Everything is a rename, and calling `put_in` again goes on where it was. After three tries, or when anything fails, all is moved back. With PostgreSQL or MariaDB the files go first and then the database, in one transaction, so a refusal there takes the files back too. A test cuts it off at every rename.
 - **`restore.json` isn't in the database,** which is replaced on the way. A step that nobody finished is forgotten at the next start, and after a day.
-- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. A database with triggers or views is refused, as is one where nobody runs the server. What can't be checked is whose accounts are in it, so the page says to trust whoever made it.
+- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. The name of what is at the top has to be plain: a disk of a Mac or a Windows computer takes `Database_url` for `database_url`. What can't be checked is whose accounts are in it, so the page says to trust whoever made it, and names who runs the server there and not here.
+- **Only the rows of its database are used.** A SQLite file has its layout as SQL, which SQLite runs when it uses the file, and most of the holes found in SQLite are in the parts that a layout can call on. So `doubting.py` first turns on SQLite's own guards and refuses any layout but plain tables and indexes: no triggers, views, virtual tables (such as FTS5) or generated columns. SQLite's check of the whole file comes after that, since it runs code of virtual tables too. Then the backup is brought up to date and its rows are copied to a database that HoardStuff makes itself, with the code of `copy_database`. That takes about 6 seconds with 10,000 things. Rows that contradict each other are refused.
+- **A changed backup is told by its seal** (`sealing.py`). `files.sha256` has what each file comes to, and `backup.json` a seal (HMAC) over that list and itself, made with `backup_key` from the data folder. That key and `secret_key` are never in a backup, or whoever changes one could seal it again, or make links that sign them in. A seal that is wrong refuses the backup; no seal, or another server's, says that HoardStuff can't tell, as an attacker can always take a seal off. Whoever can write to the data folder has the key, but also everything else. We didn't sign with a public key: a new server wouldn't know whose it is, and a password on the download already answers that.
 - **Everyone is signed out,** since a browser that was signed out after the backup was made would be let in again.
 - **An upload goes straight to the data folder,** like an export. `BodyLimitMiddleware` asks for the confirmation before it comes in, since a large one takes longer than a confirmation lasts.
 - The `restore` command does the same while HoardStuff is stopped, for when it doesn't start any more. It leaves the old files in `before-restore-…`.
@@ -571,6 +590,8 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - A plugin that doesn't load is left out, and the rest still work.
 
 - OAuth 1.0a (`SecretSignIn`) wants a secret of the app, and one in our source would be for all to read. So for Discogs whoever runs the server registers an application there. Without one, people enter a personal token. No address to come back to is given: Discogs then shows a code to bring back, which works for a server that it can't reach.
+- Rebrickable and Brickset only give a token to a program that sends someone's username and password. Such a plugin fills in `log_in`, which gets them once and returns what to keep, so the password is in no table, no address and no log. Rebrickable then wants the token in the address: `ask` takes `hide` to keep it out of the log.
+- A LEGO set is matched by its number (`saving.lego_number`), never by name alone: several are called Millennium Falcon.
 - Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
 
 ## Export

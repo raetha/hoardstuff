@@ -1,0 +1,88 @@
+"""Looks at pictures in the background: the new ones, and after an update that brings another model or other words,
+all of them again. Keywords stay as they are until their picture had its turn."""
+
+import logging
+import time
+
+from django.core.files.storage import default_storage
+from django.db.models import Q
+from PIL import Image
+
+from hoardstuff import jobs
+from hoardstuff.inventory import covers
+from hoardstuff.inventory.models import HERE, Picture
+
+from . import fetching, keeping, on, words
+from .models import Look
+
+log = logging.getLogger(__name__)
+DOWNLOADING = 5 * 60  # seconds at a time. That takes the machine little work
+AT_A_TIME = 30  # seconds. Other jobs wait for this one, and a small machine has more to do
+JUDGED_AT_ONCE = 200
+
+
+def pictures():
+    """Those of things people have, in the types that get keywords."""
+    fitting = Q(item__collection__type__builtin=False) | Q(item__collection__type__slug__in=words.BUILT_IN)
+    here = {f"item__{name}": value for name, value in HERE.items()}
+    return Picture.objects.filter(fitting, item__collection__binned_at=None, **here)
+
+
+def waiting():
+    return pictures().exclude(look__model=fetching.NAME)
+
+
+@jobs.every(minutes=1)
+def recognize_pictures() -> None:
+    if not on():
+        return
+    file = fetching.fetch(time.monotonic() + DOWNLOADING)
+    until = time.monotonic() + AT_A_TIME
+    if file and waiting().exists():
+        _look(file, until)
+    _judge(until)
+
+
+def _open(picture) -> Image.Image | None:
+    try:
+        with default_storage.open(covers.path(picture.medium)) as stored, Image.open(stored) as found:
+            return found.convert("RGB")
+    except (OSError, ValueError) as error:  # its file is gone or damaged
+        log.info("could not look at %s: %s", picture.name, error)
+        return None
+
+
+def _look(file, until: float) -> None:
+    from . import model
+
+    see = model.See(file)
+    while time.monotonic() < until and (some := list(waiting().order_by("-pk")[: model.AT_ONCE])):
+        opened = {picture.pk: found for picture in some if (found := _open(picture))}
+        numbers = see.look(list(opened.values())) if opened else []
+        kept = model.np.rint(numbers * model.FINE).astype("<i2") if opened else []
+        found = {pk: one.tobytes() for pk, one in zip(opened, kept, strict=True)}
+        there = set(Picture.objects.filter(pk__in=[one.pk for one in some]).values_list("pk", flat=True))
+        for picture in some:
+            if picture.pk in there:  # it may have been removed meanwhile
+                Look.objects.update_or_create(
+                    picture_id=picture.pk,
+                    defaults={"model": fetching.NAME, "numbers": found.get(picture.pk, b""), "judged": ""},
+                )
+
+
+def _judge(until: float) -> None:
+    """Works out the words for what was looked at, and puts them with the things."""
+    rows = Look.objects.filter(picture__in=pictures()).select_related("picture__item__collection__type")
+    if not rows.exists():
+        return
+    from . import judging, model
+
+    now = judging.version()
+    while time.monotonic() < until and (some := list(rows.exclude(judged=now)[:JUDGED_AT_ONCE])):
+        for look in some:
+            kind = look.picture.item.collection.type
+            allowed = words.for_type(kind.slug if kind.builtin else None)
+            numbers = model.np.frombuffer(look.numbers, "<i2").astype("f4") / model.FINE
+            look.words, look.judged = judging.judge(numbers, allowed) if len(numbers) else [], now
+        Look.objects.bulk_update(some, ["words", "judged"])
+        keeping.settle({look.picture.item_id for look in some})
