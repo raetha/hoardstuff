@@ -48,15 +48,12 @@ def ask(address: str) -> requests.Response:
 def scryfall() -> Iterator[tuple[str, str]]:
     """The number and the picture of each printing in English, or in the language it only has."""
     kinds = ask("https://api.scryfall.com/bulk-data").json()["data"]
-    address = next(kind["download_uri"] for kind in kinds if kind["type"] == "default_cards")
+    address = next(kind["jsonl_download_uri"] for kind in kinds if kind["type"] == "default_cards")
     with requests.get(address, headers=AGENT, timeout=60, stream=True) as answer:
         answer.raise_for_status()
-        answer.raw.decode_content = True
-        # Half a gigabyte, with a card on each line.
-        for line in io.BufferedReader(answer.raw, 1024 * 1024):
-            if not line.startswith(b"{"):
-                continue
-            card = json.loads(line.strip().rstrip(b","))
+        # Half a gigabyte once unpacked, with a card on each line.
+        for line in gzip.GzipFile(fileobj=answer.raw):
+            card = json.loads(line)
             if "paper" not in card.get("games", ()) or card.get("image_status") in ("placeholder", "missing"):
                 continue
             for side in [card] if card.get("image_uris") else card.get("card_faces") or []:

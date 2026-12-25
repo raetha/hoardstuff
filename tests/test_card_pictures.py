@@ -271,8 +271,8 @@ def maker(monkeypatch):
         {"id": "none", "games": ["paper"], "image_status": "missing", "image_uris": {"small": "https://p.example/5"}},
     ]  # fmt: skip
     pages = {
-        "https://api.scryfall.com/bulk-data": {"data": [{"type": "default_cards", "download_uri": "https://p.example/all"}]},
-        "https://p.example/all": b"[\n" + b",\n".join(json.dumps(card).encode() for card in magic) + b"\n]",
+        "https://api.scryfall.com/bulk-data": {"data": [{"type": "default_cards", "jsonl_download_uri": "https://p.example/all"}]},
+        "https://p.example/all": gzip.compress(b"\n".join(json.dumps(card).encode() for card in magic)),
         "https://api.tcgdex.net/v2/en/series/tcgp": {"sets": [{"id": "A1"}]},
         "https://api.tcgdex.net/v2/en/cards": [
             {"id": "base1-4", "localId": "4", "image": "https://p.example/6"},
