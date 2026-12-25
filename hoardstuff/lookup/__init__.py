@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.inventory import identifiers, seasons
 
-from . import pictures, platforms
+from . import doubt, pictures, platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .series import NUMBERED, Member, WholeSeries, numbers_between, plain_title
@@ -31,6 +31,7 @@ __all__ = [
 
 log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
+MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called.
 ASKS = {
     "books": {
@@ -100,7 +101,7 @@ class Result:
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
         try:
-            found = list(getattr(plugin, how)(*args) or [])
+            found = doubt.candidates(getattr(plugin, how)(*args))
             for candidate in found:
                 candidate.source = plugin.key
             return found
@@ -327,9 +328,10 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
         return result
     try:
         if work.show:
-            result.seasons = _plugins()[work.source].seasons(work)
+            result.seasons = doubt.seasons(_plugins()[work.source].seasons(work))
             return result
         found, total = _plugins()[work.source].editions(work)
+        found, total = doubt.candidates(found, MOST_EDITIONS), doubt.whole(total) or 0
     except SourceError as exc:
         result.problems.append(str(exc))
         return result
@@ -370,7 +372,7 @@ def enrich(found: Candidate, *, sure: bool = False) -> Candidate:
     if plugin := _plugins().get(found.source):
         try:
             with _answering(plugin):
-                found = plugin.enrich(found)
+                found = doubt.candidate(plugin.enrich(found))
         except SourceError:
             if sure:
                 raise
@@ -389,7 +391,8 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
         raise SourceError(_("The plugin this came from is no longer here."))
     with _answering(plugin):
         found = plugin.by_id(source_id, kind) if source_id else None
-        return plugin.enrich(found) if found else None
+        found = found and doubt.candidate(plugin.enrich(found))
+        return found if found and found.title else None
 
 
 def with_spines() -> list[str]:
@@ -439,17 +442,18 @@ def whole_series(name: str, things: list[Candidate], kind: str, by: str = "") ->
             continue
         try:
             whole = (plugin.everything_of if by else plugin.whole_series)(name, things, kind)
+            if not whole or not whole.members:
+                continue
+            whole = doubt.series(whole)
+            whole.source, whole.kind, whole.by = plugin.key, kind, by
+            if whole.tidy().matches(things):
+                return whole
         except SourceError as exc:
             trouble = trouble or exc
             continue
         except Exception:
             log.exception("%s failed", plugin.name)
             trouble = trouble or SourceError(_("%(name)s sent something that can't be read.") % {"name": plugin.name})
-            continue
-        if whole and whole.members:
-            whole.source, whole.kind, whole.by = plugin.key, kind, by
-            if whole.tidy().matches(things):
-                return whole
     if trouble:
         raise trouble
     return None
@@ -468,13 +472,11 @@ def additions(thing: Candidate, kind: str) -> WholeSeries | None:
     for plugin in _sources("additions", kind):
         try:
             with _answering(plugin):
-                whole = plugin.additions(thing, kind)
+                if (whole := plugin.additions(thing, kind)) and whole.members:
+                    whole.source = plugin.key
+                    return doubt.series(whole).tidy()
         except SourceError as exc:
             trouble = trouble or exc
-            continue
-        if whole and whole.members:
-            whole.source = plugin.key
-            return whole.tidy()
     if trouble:
         raise trouble
     return None

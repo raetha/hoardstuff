@@ -1,6 +1,5 @@
 """What plugins that look things up have in common."""
 
-import json
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -9,6 +8,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff.lookup import PAGE  # noqa: F401, plugins get it from here
 from hoardstuff.lookup.candidate import Candidate
+from hoardstuff.lookup.doubt import loads
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.lookup.words import Words
 
@@ -64,7 +64,7 @@ def read_json(name: str, body: bytes, kind: type = dict):
     if not body:
         return kind()
     try:
-        answer = json.loads(body)
+        answer = loads(body)
     except ValueError as exc:
         raise SourceError(_("%(name)s sent something that can't be read.") % {"name": name}) from exc
     return answer if isinstance(answer, kind) else kind()

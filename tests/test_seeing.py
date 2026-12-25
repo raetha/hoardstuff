@@ -71,7 +71,7 @@ def test_something_else_is_not_the_model(tmp_path):
 
 class Answer:
     def __init__(self, body: bytes, status: int):
-        self.raw, self.status_code = io.BytesIO(body), status
+        self.raw, self.status_code, self.is_redirect = io.BytesIO(body), status, False
         self.raw.read1 = lambda size, decode_content: self.raw.read(size)
 
     def __enter__(self):

@@ -2,6 +2,7 @@ import re
 
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.inventory import seasons
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -100,7 +101,7 @@ class Wikidata(Plugin):
 
     def seasons(self, show: Candidate) -> dict[int, int | None]:
         """It says how many there are, and nothing about each."""
-        return dict.fromkeys(range(1, int(show.data.get("season_count") or 0) + 1))
+        return dict.fromkeys(range(1, seasons.count(show.data) + 1))
 
     @classmethod
     def _made(cls, ids: list[str], kind: str) -> list[Candidate]:

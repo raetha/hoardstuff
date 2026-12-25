@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import connections, jobs, lookup, siteconfig
 from hoardstuff.connections.models import Connection
+from hoardstuff.lookup import doubt
 from hoardstuff.plugins.looking import Thing, Worth
 
 from . import private, rates
@@ -82,6 +83,7 @@ def _worth(plugin, thing: Thing, currency: str) -> Worth | None:
     """What it says, in our currency."""
     try:
         found = plugin.worth(thing, currency)
+        found = found and doubt.worth(found)
     except lookup.SourceError:
         raise
     except Exception as exc:

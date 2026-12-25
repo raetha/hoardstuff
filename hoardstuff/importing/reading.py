@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.lookup.doubt import clean, refuse
 from hoardstuff.plugins import BadFile
 from hoardstuff.plugins.files import open_zip
 
@@ -28,8 +29,6 @@ MOST_WHOLE = 2**31 - 1
 MARK = "hoardstuff-export"
 DAMAGED = gettext_lazy("This export is damaged. Try exporting it again.")
 _on_the_web = URLValidator(schemes=["http", "https"])
-# What PostgreSQL can't keep, or no encoding can write.
-_BROKEN = re.compile("[\0\ud800-\udfff]")
 
 
 class NotAnExport(BadFile):
@@ -117,23 +116,6 @@ class Part:
         return found if plain and ".." not in found else ""
 
 
-def _tidy(value):
-    """The same without signs that can't be saved."""
-    if isinstance(value, str):
-        return _BROKEN.sub("", value)
-    if isinstance(value, list):
-        return [_tidy(one) for one in value]
-    if isinstance(value, dict):
-        return {_tidy(name): _tidy(one) for name, one in value.items()}
-    if isinstance(value, int | float) and not abs(value) < 2**63:  # also what is no number at all
-        return None
-    return value
-
-
-def _refuse(text: str):
-    raise ValueError(text)  # NaN and Infinity, which JSON doesn't have
-
-
 class Export:
     """An export on the disk: the JSON file, or the zip file with pictures and files beside it."""
 
@@ -156,7 +138,7 @@ class Export:
                 _("This isn't an export from HoardStuff. Choose the JSON file, or the zip file it is in.")
             )
         try:
-            found = _tidy(json.loads(content, parse_constant=_refuse))
+            found = clean(json.loads(content, parse_constant=refuse))
         except (ValueError, RecursionError) as exc:
             raise BadFile(DAMAGED) from exc
         self.document = Part(found)

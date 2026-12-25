@@ -130,7 +130,7 @@ def write(item, path: str, value) -> None:
 
 def split(text: str) -> list[str]:
     """The values in a text with commas between them. "King, Jr." stays one."""
-    parts = re.split(r"[,;\n](?!\s*(?:Jr|Sr|II|III|IV|PhD|MD)\b)", text)
+    parts = re.split(r"[,;\n](?![^\S\n]{0,9}(?:Jr|Sr|II|III|IV|PhD|MD)\b)", text)
     return list(dict.fromkeys(part.strip() for part in parts if part.strip()))
 
 
@@ -147,7 +147,9 @@ def tidy(field: Field, value):
         case "number":
             try:
                 number = float(value)
-            except TypeError, ValueError:
+            except TypeError, ValueError, OverflowError:
+                return None
+            if not abs(number) < 2**53:  # also what is no number at all
                 return None
             return int(number) if number.is_integer() else number
         case "choice":
@@ -203,7 +205,7 @@ def take(item, found) -> None:
     for path, value in said.items():
         if path not in item.edited:
             write(item, path, value)
-    item.source, item.source_id, item.source_url = found.source, found.source_id, found.source_url[:500]
+    item.source, item.source_id, item.source_url = found.source, found.source_id[:80], found.source_url[:500]
     item.checked_at = timezone.now()
     item.extends = found.extends
 

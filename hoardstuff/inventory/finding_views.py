@@ -7,7 +7,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 
 from hoardstuff import siteconfig
-from hoardstuff.asked import page_of
+from hoardstuff.asked import number, numbers, page_of
 from hoardstuff.lending import loans
 from hoardstuff.lists.keeping import open_lists
 from hoardstuff.tracking import progress
@@ -60,7 +60,7 @@ def pick(request):
     """Suggests one of the things that a search finds. Asked without a thing, it goes to one, so that going back and
     reloading show the same. `seen` in the address are the ones suggested before."""
     asked = request.GET.copy()
-    shown, seen = asked.pop("it", [""])[-1], [int(pk) for pk in asked.pop("seen", []) if pk.isdecimal()][-MOST:]
+    shown, seen = asked.pop("it", [""])[-1], numbers(asked.pop("seen", []))[-MOST:]
     for name in ("sort", "page"):
         asked.pop(name, None)
     found = Found(request.user, asked)
@@ -110,8 +110,8 @@ def statistics_page(request):
     named = request.GET.get("in", "")
     seen = all_things.seen_by(request.user)
     everything = seen.shelves
-    if named.isdecimal() and int(named) in everything:
-        shelves = {int(named): everything[int(named)]}
+    if number(named) in everything:
+        shelves = {number(named): everything[number(named)]}
     elif named in ("", "all"):
         shelves = everything
     else:
@@ -129,5 +129,5 @@ def statistics_page(request):
         currency=siteconfig.get("currency"), by_year=request.GET.get("by") == "year",
     )  # fmt: skip
     context |= {"named": named, "shelves": list(everything.values()), "others": others or named == "all"}
-    context["shelf"] = shelves[int(named)] if named.isdecimal() else None
+    context["shelf"] = shelves[number(named)] if named.isdecimal() else None
     return render(request, "statistics.html", context)

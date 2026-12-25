@@ -1,9 +1,7 @@
 """Pictures of things: fetched or uploaded, always re-encoded here before anyone sees them."""
 
 import io
-import ipaddress
 import logging
-import socket
 import uuid
 from contextlib import contextmanager
 from typing import NamedTuple
@@ -17,7 +15,7 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from hoardstuff import VERSION
-from hoardstuff.lookup.http import body_of
+from hoardstuff.lookup.http import body_of, is_public
 
 from . import history
 from .models import Picture
@@ -50,16 +48,10 @@ class Stored(NamedTuple):
 
 def _public_address(url: str) -> bool:
     """False for anything that could lead to this server's own network."""
-    parts = urlsplit(url)
     try:
-        if parts.scheme != "https" or not parts.hostname or parts.port not in (None, 443):
-            return False
-        found = socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP)
-    except (OSError, ValueError) as exc:
-        if getattr(exc, "errno", None) == socket.EAI_AGAIN:
-            raise NotNow(_("%(host)s could not be reached.") % {"host": parts.hostname}) from exc
-        return False
-    return bool(found) and all(ipaddress.ip_address(entry[4][0]).is_global for entry in found)
+        return is_public(url)
+    except OSError as exc:
+        raise NotNow(_("%(host)s could not be reached.") % {"host": urlsplit(url).hostname}) from exc
 
 
 def download(url: str) -> bytes:

@@ -39,7 +39,7 @@ def comic_title(series: str, number: str, form: str = "", name: str = "") -> str
 
 def number_comic(record: Record) -> None:
     """Takes the series and number out of a title, for a list that has them nowhere else."""
-    title = record.title
+    title = record.title[:500]
     while (shorter := ENDING.sub("", title)) != title and NUMBERED.search(shorter):
         title = shorter
     if not NUMBERED.search(title):

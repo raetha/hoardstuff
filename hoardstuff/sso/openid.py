@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from hoardstuff.lookup.doubt import LONGEST, address, clean
 from hoardstuff.plugins.web import ServiceError, send
 
 from . import WELL_KNOWN, Service
@@ -96,17 +97,19 @@ def about(service: Service, *, fresh: bool = False) -> dict:
                 % {"name": service.name, "there": str(found.get("issuer"))[:200]}
             )
         for needed in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-            if not str(found.get(needed)).startswith("https://"):
+            if not address(found.get(needed), ("https",)):
                 raise ServiceError(
                     _("%(name)s doesn't give an https address for its %(needed)s.")
                     % {"name": service.name, "needed": needed}
                 )
         offered = found.get("id_token_signing_alg_values_supported") or ["RS256"]
-        if not set(offered) & set(ALGORITHMS):
+        if not isinstance(offered, list) or not any(kind in ALGORITHMS for kind in offered):
             raise ServiceError(
                 _("%(name)s doesn't sign with a key of its own. In Authentik, choose a signing key in the provider.")
                 % {"name": service.name}
             )
+        if not isinstance(found.get("token_endpoint_auth_methods_supported", []), list):
+            del found["token_endpoint_auth_methods_supported"]
         return found
 
     return _cached(service, "about", fetch, fresh)
@@ -159,8 +162,8 @@ def start(request, service: Service, after: str = "", again: bool = False, back:
     elif again:
         asked |= {"prompt": "login", "max_age": "0"}
     asked |= more
-    address = known["authorization_endpoint"]
-    return f"{address}{'&' if urlsplit(address).query else '?'}{urlencode(asked)}"
+    there = known["authorization_endpoint"]
+    return f"{there}{'&' if urlsplit(there).query else '?'}{urlencode(asked)}"
 
 
 # ---- coming back
@@ -251,16 +254,18 @@ def _claims(service: Service, known: dict, token, nonce: str) -> dict:
             leeway=60,
             options={"require": ["iss", "sub", "aud", "exp", "iat"]},
         )
+        if clean(claims["sub"]) != claims["sub"]:
+            raise jwt.InvalidTokenError("its name for them can't be kept")
         if not claims["sub"] or claims.get("azp", service.client_id) != service.client_id:
             raise jwt.InvalidTokenError("it is for someone else")
         if not hmac.compare_digest(str(claims.get("nonce")).encode(), nonce.encode()):
             raise jwt.InvalidTokenError("it is for another sign-in")
-    except jwt.PyJWTError as error:
-        log.warning("What %s says can't be trusted: %s", service.name, error)
+    except (jwt.PyJWTError, ValueError, TypeError, AttributeError, KeyError) as error:  # also a key that is none
+        log.warning("What %s says can't be trusted: %s", service.name, str(error)[:200])
         raise Refused(
             _("What %(name)s answered couldn't be checked, so you aren't signed in.") % {"name": service.name}
         ) from error
-    return claims
+    return clean(claims, LONGEST)
 
 
 def _key(service: Service, name) -> dict:

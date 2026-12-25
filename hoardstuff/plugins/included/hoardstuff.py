@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.lookup.doubt import clean, refuse
 from hoardstuff.plugins import BadFile, Plugin, Read, Record, Result, Status, day
 
 NEWEST = 1  # the format_version this reads: see exporting/gather.py
@@ -27,8 +28,8 @@ class HoardStuff(Plugin):
 
     def read_file(self, file):
         try:
-            document = json.loads(self._json(file))
-        except ValueError as exc:
+            document = clean(json.loads(self._json(file), parse_constant=refuse))
+        except (ValueError, RecursionError) as exc:
             raise BadFile(_("This export is damaged. Try exporting it again.")) from exc
         if document["format_version"] > NEWEST:
             raise BadFile(_("This export is from a newer HoardStuff. Update this one first."))

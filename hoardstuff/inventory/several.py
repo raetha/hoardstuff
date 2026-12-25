@@ -29,11 +29,6 @@ NOT_ASKED = {"title", "identifier", "amazon", "series_number", "owner", "valued_
 ANY_MAKER = gettext_noop("Made by")  # for things of several types
 
 
-def numbers(texts) -> list[int]:
-    """The numbers of things as a page sends them."""
-    return [int(text) for text in dict.fromkeys(texts) if text.isdecimal() and len(text) < 19]
-
-
 def open_all(user, wanted: list[int]) -> list[Item]:
     """The things among these that this person can see, in order. The rest isn't there, as far as they are told."""
     shelves = shelves_of(user)
