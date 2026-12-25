@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Times the pages people wait for, with a collection of 5,000 books: .venv/bin/python scripts/measure.py [things]
+"""Times the pages people wait for, with collections of 5,000 books and 5,000 coins:
+.venv/bin/python scripts/measure.py [things]
 
 Uses a new SQLite database in a temporary folder, or the empty one that HOARDSTUFF_MEASURE_DATABASE_URL names.
 docs/audits.md has the figures of each review to compare with."""
@@ -65,6 +66,18 @@ def fill(total: int) -> tuple[User, Collection]:
     return alex, shelf
 
 
+def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
+    """As many coins, and one of our books for them."""
+    shelf = Collection.objects.create(owner=alex, name="Coins", type=CollectionType.objects.get(slug="coins"))
+    for n in range(total):
+        Item.objects.create(
+            collection=shelf, title=("Lincoln cent", "Jefferson nickel", "Loonie")[n % 3], year=1909 + n % 100,
+            maker="Canada" if n % 3 == 2 else "United States",
+            data={"face_value": ("1 cent", "5 cents", "1 dollar")[n % 3], "mint_mark": ("", "D", "S")[n // 3 % 3]},
+        )  # fmt: skip
+    return shelf, shelf.slot_books.create(name="Cents", printed="us-cent-wheat").pk
+
+
 def timed(name: str, work, before=lambda: None) -> None:
     work()  # the first time also loads templates
     spent = []
@@ -84,6 +97,7 @@ def main() -> None:
     call_command("migrate", verbosity=0)
     with transaction.atomic():
         alex, shelf = fill(total)
+        coins, book = fill_coins(alex, total)
     client = Client()
     client.force_login(alex)
 
@@ -109,10 +123,13 @@ def main() -> None:
         "Search": "/search/?q=book+42", "Search, everything": "/search/", "Statistics": "/statistics/",
         "Places": "/places/", "Lists": "/lists/", "A list": f"/lists/{best.pk}/",
         "A list, by its link": "/shared/list/open/", "A list, by its link, searched": "/shared/list/open/?q=book+42",
+        "Coins, as a tray": f"/collections/{coins.pk}/?part=unitedstates",
+        "A coin book": f"/collections/{coins.pk}/books/{book}/",
+        "Starting a coin book": f"/collections/{coins.pk}/books/new/",
         "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
         "Export, Excel": f"/export/file/?collection={shelf.pk}&format=xlsx",
     }  # fmt: skip
-    print(f"With {total:,} things in one collection")
+    print(f"With {total:,} books in one collection, and as many coins in another")
     for name, address in pages.items():
         timed(name, page(address))
     for name in ("Search, everything", "Statistics"):  # with nothing kept in memory: see hoardstuff/kept.py

@@ -50,12 +50,6 @@ def shelfie(monkeypatch):
 
 
 @pytest.fixture
-def robin(client, people):
-    client.force_login(people["robin"])
-    return client
-
-
-@pytest.fixture
 def link(shelfie, people, shelf):
     held = Connection.objects.create(service="shelfie", user=people["robin"], secret="key")
     link = Link.objects.create(connection=held, next_at=timezone.now())
