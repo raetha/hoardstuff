@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from hoardstuff import backups, serving
 from hoardstuff.accounts.models import User
-from hoardstuff.backups import asking, closed, locking, making, restoring, unpacking
+from hoardstuff.backups import asking, closed, doubting, locking, making, restoring, sealing, unpacking
 from hoardstuff.inventory.models import Item, Place
 from tests.test_backups import _change_everything, _files, _present, _pretend, data  # noqa: F401, a fixture
 
@@ -151,7 +151,9 @@ def test_what_isnt_in_a_backup_isnt_unpacked(tmp_path, data, settings):  # noqa:
     into.mkdir()
     names = [
         "database_url", "restore.json", "backups.json", ".running", ".changes", ".restoring/x",
-        "backups/x/hoardstuff.db", "plugins/bad.py", "before-restore-1/x", "media/imports/x", "hoardstuff.db-wal",
+        "secret_key", "backup_key", "Restore.json", "DATABASE_URL", "database_url.", "database_url ", "DATABA~1",
+        "re\u017ftore.json", "backups/x/hoardstuff.db", "Backups/x/hoardstuff.db", "plugins/bad.py",
+        "before-restore-1/x", "media/imports/x", "hoardstuff.db-wal",
     ]  # fmt: skip
     good = {"backup.json", "hoardstuff.db", "media/covers/a", "new/b"}
     files = dict.fromkeys(names, "bad") | dict.fromkeys(good, "{}")
@@ -222,8 +224,222 @@ def test_a_database_that_would_do_harm_is_refused(book, data, sql, why):  # noqa
     _with_database(made, lambda file: file.execute(sql))
     before = _files(data)
     with pytest.raises(backups.Failed, match=why):
-        restoring.prepare(made.path)
+        restoring.prepare(made.path, changed_too=True)
     assert _files(data) == before
+
+
+def _hide(file, sql: str, instead: str) -> None:
+    """Writes a layout that SQLite reads as *sql*, but that doesn't look like it."""
+    file.execute(sql)
+    file.execute("PRAGMA writable_schema=ON")
+    file.execute("UPDATE sqlite_master SET sql = ? WHERE sql = ?", [instead, sql])
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda file: file.execute("CREATE VIRTUAL TABLE a USING fts5(b)"),
+        lambda file: _hide(file, "CREATE VIRTUAL TABLE a USING fts5(b)", "CREATE/**/VIRTUAL TABLE a USING fts5(b)"),
+        lambda file: _hide(file, "CREATE VIEW a AS SELECT 1", "CREATE  VIEW a AS SELECT 1"),
+        lambda file: file.execute("CREATE TABLE a (b, c AS (b + 1))"),
+        lambda file: file.execute("CREATE TABLE a (b, c AS (b + 1) STORED)"),
+        lambda file: file.execute("CREATE TRIGGER a AFTER INSERT ON fine BEGIN DELETE FROM fine; END"),
+        lambda file: file.execute(f"CREATE TABLE a (b, CHECK ({'(' * 200}b{')' * 200} > {'+'.join('1' * 500)}))"),
+    ],
+)
+def test_a_layout_that_does_things_is_never_used(tmp_path, change, monkeypatch):
+    """Before even checking the file, since SQLite's own check runs parts of the layout."""
+    path = tmp_path / "it is.db"
+    with closing(sqlite3.connect(path)) as file:
+        file.execute("CREATE TABLE fine (a CHECK (a > 0))")
+        file.execute("CREATE UNIQUE INDEX one ON fine (a)")
+        file.commit()
+        doubting.look(path)
+        change(file)
+        file.commit()
+    with pytest.raises(backups.Failed):
+        doubting.look(path)
+
+
+def test_sqlite_trusts_nothing_in_a_guarded_file(tmp_path):
+    with closing(sqlite3.connect(tmp_path / "a.db")) as file:
+        file.execute("CREATE TABLE fine (a)")
+        file.execute("CREATE VIEW v AS SELECT 1")
+        doubting.guard(file)
+        with pytest.raises(sqlite3.Error):
+            file.execute("SELECT * FROM v")
+        file.execute("PRAGMA writable_schema=ON")
+        with pytest.raises(sqlite3.Error):
+            file.execute("DELETE FROM sqlite_master")
+
+
+@whole
+def test_only_the_rows_of_a_database_are_used(book, data):  # noqa: F811
+    """The file that HoardStuff goes on with is one it made, so nothing in the layout of the other counts."""
+    made = making.make("when asked")
+
+    def change(file):
+        file.execute("CREATE TABLE extra (a)")
+        file.execute("CREATE INDEX odd ON inventory_item (upper(title))")
+        file.execute("ALTER TABLE accounts_user ADD COLUMN more TEXT DEFAULT 'x'")
+
+    _with_database(made, change)
+    restoring.prepare(made.path, changed_too=True)
+    with closing(sqlite3.connect(data / ".restoring/hoardstuff.db")) as file:
+        layout = " ".join(sql for (sql,) in file.execute("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL"))
+        assert file.execute("SELECT title FROM inventory_item").fetchall() == [("The Hobbit",)]
+    assert "extra" not in layout and "odd" not in layout and "more" not in layout
+    assert [path.name for path in (data / ".restoring").glob("hoardstuff*")] == ["hoardstuff.db"]
+
+
+@whole
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "UPDATE inventory_item SET collection_id = 999",
+        "UPDATE inventory_item SET added_at = 'yesterday'",
+        "UPDATE inventory_item SET year = 'long ago'",
+    ],
+)
+def test_rows_that_cant_be_are_refused(book, data, sql):  # noqa: F811
+    made = making.make("when asked")
+
+    _with_database(made, lambda file: file.execute(sql))
+    before = _files(data)
+    with pytest.raises(backups.Failed, match="can't be used|damaged"):
+        restoring.prepare(made.path, changed_too=True)
+    assert _files(data) == before
+
+
+# ---- whether it was changed since it was made
+
+
+@pytest.fixture
+def made(people, book, data):  # noqa: F811
+    return making.make("when asked")
+
+
+def _about(backup, **changes) -> None:
+    path = backup.path / "backup.json"
+    path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
+
+
+def _add_an_admin(made) -> None:
+    _with_database(made, lambda file: file.execute("UPDATE accounts_user SET is_staff = 1"))
+
+
+def _swap_a_picture(made) -> None:
+    (made.path / "media/covers/one.webp").unlink()  # a file of its own, not the one that the server has too
+    (made.path / "media/covers/one.webp").write_bytes(b"another")
+
+
+def _hide_it(made) -> None:
+    """Changes the database, and the list to match."""
+    listed = made.path / sealing.LIST
+    before = sealing._digest(made.path / "hoardstuff.db")
+    _add_an_admin(made)
+    listed.write_text(listed.read_text().replace(before, sealing._digest(made.path / "hoardstuff.db")))
+
+
+@whole
+@pytest.mark.parametrize(
+    "change",
+    [
+        _add_an_admin,
+        _swap_a_picture,
+        _hide_it,
+        lambda made: (made.path / "tls/certificate.pem").unlink(),
+        lambda made: (made.path / sealing.LIST).unlink(),
+        lambda made: _about(made, made="2020-01-01T00:00:00+00:00"),
+        lambda made: _about(made, seal=None),
+        lambda made: _about(made, seal="é"),
+    ],
+)
+def test_a_backup_that_was_changed_is_refused(made, data, change):  # noqa: F811
+    change(made)
+    before = _files(data)
+    with pytest.raises(backups.Failed, match="somebody changed it, or it is damaged"):
+        restoring.prepare(made.path)
+    assert not (data / ".restoring").exists()
+    assert _files(data) == before
+
+
+@whole
+def test_what_was_added_to_a_backup_stays_behind(made, data):  # noqa: F811
+    (made.path / "media/covers/more.webp").write_bytes(b"more")
+    assert restoring.prepare(made.path)["seal"] == sealing.AS_MADE
+    assert {path.name for path in (data / ".restoring/media/covers").iterdir()} == {"one.webp"}
+
+
+@whole
+def test_one_from_elsewhere_isnt_known_but_damage_is_seen(made, data, alex, server):  # noqa: F811
+    (data / sealing.KEY).write_text("another server's")
+    alex.post(RESTORE, {"name": made.name})
+    assert "can't tell" in alex.get(RESTORE).text
+    asking.stop()
+    _swap_a_picture(made)
+    with pytest.raises(backups.Failed, match=r"covers/one\.webp is wrong"):
+        restoring.prepare(made.path)
+
+
+@whole
+def test_the_password_speaks_for_a_locked_one(made, data, alex, server):  # noqa: F811
+    (data / sealing.KEY).unlink()
+    content = b"".join(locking.lock([_zip(made)], PASSWORD))
+    alex.post(f"{URL}send/", {"file": SimpleUploadedFile("backup.zip.age", content)})
+    alex.post(RESTORE, {"password": PASSWORD})
+    assert "Not since it was locked" in alex.get(RESTORE).text
+
+
+@whole
+def test_an_older_backup_without_a_list_still_goes(made):
+    (made.path / sealing.LIST).unlink()
+    about = json.loads((made.path / "backup.json").read_text())
+    (made.path / "backup.json").write_text(json.dumps({k: v for k, v in about.items() if not k.startswith("seal")}))
+    (made.path / "secret_key").write_text("from then")
+    assert restoring.prepare(made.path)["seal"] == sealing.UNKNOWN
+    assert not (restoring.here(restoring.WORK) / "secret_key").exists()
+
+
+@whole
+def test_the_keys_of_the_server_are_never_in_a_backup(made, data):  # noqa: F811
+    content = b"".join(path.read_bytes() for path in made.path.rglob("*") if path.is_file())
+    assert (data / sealing.KEY).read_bytes() not in content and (data / sealing.KEY).stat().st_mode & 0o077 == 0
+    assert not {path.name for path in made.path.rglob("*")} & {"secret_key", sealing.KEY}
+
+
+@whole
+def test_the_list_reads_a_shared_file_once_unless_it_was_written_to(made, data, monkeypatch):  # noqa: F811
+    read, real = [], sealing._digest
+    monkeypatch.setattr(sealing, "_digest", lambda path: read.append(path.name) or real(path))
+    making.make("when asked")
+    assert "one.webp" not in read and "hoardstuff.db" in read
+    (data / "media/covers/one.webp").write_bytes(b"written over")
+    again = making.make("when asked")
+    assert "one.webp" in read and restoring.prepare(again.path)["seal"] == sealing.AS_MADE
+
+
+def test_the_list_is_what_sha256sum_reads(tmp_path):
+    tmp_path = tmp_path / "files"
+    tmp_path.mkdir()
+    for name in ("plain", "with space", "new\nline", "back\\slash"):
+        (tmp_path / name).write_text(name)
+    sealing.write_list(tmp_path)
+    done = subprocess.run(["sha256sum", "-c", sealing.LIST], cwd=tmp_path, capture_output=True, check=False)
+    assert done.returncode == 0 and done.stdout.count(b"OK") == 4
+
+
+@whole
+def test_whoever_runs_the_server_only_in_the_backup_is_named(made, alex, server):
+    User.objects.create_user("mallory", password="x", name="Alex", is_staff=True)
+    later = making.make("when asked")
+    User.objects.filter(username="mallory").delete()
+    alex.post(RESTORE, {"name": later.name})
+    page = alex.get(RESTORE).text
+    assert "Alex (mallory)" in page and "don't run this server now" in page
+    asking.stop()
+    alex.post(RESTORE, {"name": made.name})
+    assert "don't run this server now" not in alex.get(RESTORE).text
 
 
 # ---- the pages
@@ -307,7 +523,7 @@ def test_the_whole_way(alex, book, server, data, way):  # noqa: F811
 
     _put_in()
     assert _present(data) == {"The Hobbit"}
-    assert (data / "media/covers/one.webp").read_bytes() == b"picture" and (data / "secret_key").read_text() == "key"
+    assert (data / "media/covers/one.webp").read_bytes() == b"picture" and (data / "secret_key").read_text() == "other"
     assert not (data / "media/covers/two.webp").exists()
     assert not [path.name for path in data.glob(".restoring*") if path.name != ".restoring-opening"]
     assert not list(data.glob("before-restore-*"))
@@ -387,26 +603,28 @@ def _ready(made) -> None:
 
 
 @whole
-def test_a_power_cut_at_any_moment_loses_nothing(book, data, monkeypatch):  # noqa: F811
+def test_a_power_cut_at_any_moment_loses_nothing(book, data, monkeypatch, tmp_path):  # noqa: F811
     if connection.vendor == "sqlite":
         (data / "hoardstuff.db").write_bytes(b"what was here")
     made = making.make("when asked")
     monkeypatch.setattr(making, "make", lambda why: made)
     now = _files(data)
     _ready(made)
+    ready = restoring.shutil.copytree(data / ".restoring", tmp_path / "ready")  # making it ready takes a while
     with restoring.stopped():
         restoring.put_in()
     after, real = _files(data), os.rename
-    assert after["secret_key"] == b"key" and now["secret_key"] == b"key"
 
+    kept = making.LEFT_OUT - {"hoardstuff.db"}
     for cut in range(1, 30):
         for path in data.iterdir():
             if path.name != "backups":
                 restoring.shutil.rmtree(path) if path.is_dir() else path.unlink()
         for name, content in now.items():
             (data / name).parent.mkdir(parents=True, exist_ok=True)
-            (data / name).write_bytes(content if name == "database_url" else content + b"!")
-        _ready(made)
+            (data / name).write_bytes(content if name in kept else content + b"!")
+        restoring.shutil.copytree(ready, data / ".restoring")
+        restoring.begin()
         moved = []
 
         def rename(source, target, cut=cut, moved=moved):
@@ -421,14 +639,12 @@ def test_a_power_cut_at_any_moment_loses_nothing(book, data, monkeypatch):  # no
                 restoring.put_in()
         except PowerCut:
             monkeypatch.setattr(os, "rename", real)
-            if not (data / "secret_key").exists():
-                (data / "secret_key").write_text("a new one, made by the start")
             with restoring.stopped():
                 restoring.put_in()
         else:
             break
         assert _comparable(_files(data)) == _comparable(after), cut
-    assert cut > 6
+    assert cut > 4
 
 
 def _comparable(files: dict) -> dict:
