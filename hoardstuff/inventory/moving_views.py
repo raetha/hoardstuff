@@ -120,7 +120,7 @@ def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answ
         was = thing.where
         put([thing], here)
     log = [entry for entry in _entries(request) if entry[0] != thing.pk]
-    request.session["moved"] = [[thing.pk, thing.place_id, here.pk, done.action.pk], *log][:KEPT]
+    request.session["moved"] = [[thing.pk, thing.place_id, here.pk, done.action and done.action.pk], *log][:KEPT]
     values = {"called": thing.called, "place": here, "was": was and was.path}
     if was:
         return Answer(_("%(called)s is in %(place)s now. It was in %(was)s.") % values)

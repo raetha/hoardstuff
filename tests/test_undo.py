@@ -12,8 +12,8 @@ from django.utils import timezone
 
 from hoardstuff import siteconfig
 from hoardstuff.importing.saving import bring_in
-from hoardstuff.inventory import boxes, history, places, undoing
-from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, ItemChange, Picture
+from hoardstuff.inventory import boxes, details, history, places, undoing
+from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, ItemChange, PersonalType, Picture
 from hoardstuff.lists.models import ThingList
 from hoardstuff.plugins import Record
 from hoardstuff.tracking.models import Personal
@@ -496,13 +496,28 @@ def test_what_someone_did_stays_in_the_history_when_they_leave(client, people, s
 
 
 def test_an_export_leaves_out_what_was_noted_about_a_copy(robin, book, people):
-    from hoardstuff.exporting.gather import _plain  # noqa: F401, the module has to load by itself
-
     edit(robin, book, title="Hobbit", notes="My secret")
     edit(robin, book, notes="")
     made = robin.get(reverse("export_file"), {"collection": book.collection_id, "format": "json"})
     text = b"".join(made.streaming_content).decode() if made.streaming else made.text
     assert "The Hobbit" in text and "My secret" not in text
+
+
+def test_an_export_leaves_out_what_was_private_before_someone_got_it(client, people, shared, shelf):
+    mood = {"key": "my-mood", "label": "Mood", "kind": "text", "private": True}
+    PersonalType.objects.create(user=people["robin"], type=shelf.type, fields=[mood])
+    book = shared[0]
+    for data in ({"my-mood": "Gloomy"}, {}):
+        book = Item.objects.get(pk=book.pk)
+        with details.changing(book, by=people["robin"]):
+            book.data = data
+    for name, told in (("robin", True), ("sam", False)):
+        client.force_login(people[name])
+        made = client.get(reverse("export_file"), {"collection": shelf.pk, "format": "json"})
+        text = b"".join(made.streaming_content).decode() if made.streaming else made.text
+        assert ("Gloomy" in text) == told
+        if told:
+            edit(client, book, owner=people["sam"].pk)
 
 
 def test_a_type_without_details(robin, people):
