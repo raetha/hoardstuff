@@ -77,6 +77,20 @@ KINDS = {
     "boardgames": Kind(["schema:Game", "schema:Product"], {}),
     "lego": Kind(["schema:Product"], {"maker": "schema:category", "set_number": "schema:mpn"}),
     "cards": Kind(["schema:Product"], {"maker": "schema:category", "artist": "schema:creator"}),
+    "art": Kind(
+        ["schema:VisualArtwork", "schema:Product"],
+        {
+            "maker": "schema:artist", "format": "schema:artform", "medium": "schema:artMedium",
+            "shows": "schema:about", "size": "schema:size",
+        },
+    ),
+    "jewelry": Kind(
+        ["schema:Product"],
+        {
+            "format": "schema:category", "metals": "schema:material", "size": "schema:size",
+            "weight": "schema:weight", "serial_number": "schema:serialNumber",
+        },
+    ),
     "videogames": Kind(
         ["schema:VideoGame", "schema:Product"],
         {"platform": "schema:gamePlatform", "modes": "schema:playMode", "age_rating": "schema:contentRating"},

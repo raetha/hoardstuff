@@ -30,7 +30,7 @@ class Shelfie(Plugin):
     about = "Your books, and what you paid."
     kinds = (
         "books",
-    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
+    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, art, jewelry, barcode, none
     file_help = "In Shelfie: Settings, then Export."
     file_link = "https://shelfie.example/settings/export"  # if everyone gets it from the same page
 
