@@ -2,7 +2,7 @@
 
 It turns a picture into 768 numbers, which lie close to those of words that describe it. Its other half does the
 same with words. That one is only needed when the list of words changes, so scripts/make_words.py runs it and the
-numbers of our words are in words.npy: a server never needs it.
+numbers of our words are in words.npz: a server never needs it.
 
 It is a plain vision transformer, so numpy is all it takes. A larger library for models would be quicker, but there
 is none for the image that HoardStuff runs in.
