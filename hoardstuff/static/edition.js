@@ -103,12 +103,14 @@ const CardEdition = (() => {
   // ---- numbers for the small network that tells the early sets apart
 
   const CORNER = 20;
-  const DEEP = 64;
+  const DEEP = 56;
+  const SIGN = [36, 28];
   const STRIP = [48, 8];
   const NAME = [40, 6];
   const features = (picture, corners) => {
     const place = placing(corners);
     const out = [];
+    const groups = []; // what the numbers are about, and where those about it end
     // The border's colour, at the middle of each side, beside how dark and light the card gets.
     const bands = [[12, 0.8, 51, 2], [12, 86, 51, 87.2], [0.8, 15, 2, 73], [61, 15, 62.2, 73]].map(([l, t, r, b]) => cut(picture, place, l, t, r, b, r - l > 5 ? 24 : 3, r - l > 5 ? 3 : 24));
     const border = [0, 1, 2].map((c) => middle(bands.flatMap((band) => Array.from({ length: band.length / 3 }, (_, i) => band[3 * i + c]))));
@@ -116,6 +118,7 @@ const CardEdition = (() => {
     const [dark, bright] = [small[Math.floor(small.length * 0.04)], small[Math.floor(small.length * 0.96)]];
     const range = Math.max(20, bright - dark);
     out.push(...border.map((one) => (one - dark) / range));
+    groups.push(["border", out.length]);
     // The corners, folded onto each other: how much each cell is like what lies beside the card, and not its border.
     const folded = new Float32Array(CORNER * CORNER);
     let weights = 1e-3;
@@ -138,9 +141,29 @@ const CardEdition = (() => {
     }
     for (const one of folded) out.push(one / weights);
     out.push(weights / 4);
-    // From the border inwards, over the middle of each side: the edge of the frame.
-    for (const [where, long] of [[(d, i) => place(i, d), WIDE], [(d, i) => place(i, HIGH - d), WIDE], [(d, i) => place(d, i), HIGH], [(d, i) => place(WIDE - d, i), HIGH]]) {
-      const cells = cut(picture, where, 1, long * 0.2, 9, long * 0.8, DEEP, 40);
+    groups.push(["corners", out.length]);
+    // From the border inwards, over the middle of each side, to where the frame begins: a print is seldom quite in the
+    // middle of its card. And then the edge of the frame, from a little before that.
+    const inwards = [[(d, i) => place(d, i), HIGH], [(d, i) => place(i, d), WIDE], [(d, i) => place(WIDE - d, i), HIGH], [(d, i) => place(i, HIGH - d), WIDE]];
+    const begins = inwards.map(([where, long]) => {
+      const [from, to, count] = [1, 6, 50];
+      const cells = cut(picture, where, from, long * 0.2, to, long * 0.8, count, 24);
+      const line = Array.from({ length: count }, (_, d) => [0, 1, 2].map((c) => {
+        let sum = 0;
+        for (let i = 0; i < 24; i++) sum += cells[3 * (i * count + d) + c];
+        return sum / 24;
+      }));
+      let best = [0, 20];
+      for (let d = 3; d < count - 3; d++) {
+        // The first of the strong changes, not the strongest.
+        const change = [0, 1, 2].reduce((sum, c) => sum + Math.abs(line[d + 2][c] + line[d + 1][c] - line[d - 1][c] - line[d - 2][c]), 0);
+        if (change > 1.35 * best[0] && change > 30) best = [change, d];
+      }
+      return from + ((best[1] + 0.5) * (to - from)) / count;
+    });
+    inwards.forEach(([where, long], side) => {
+      const from = begins[side] - 1;
+      const cells = cut(picture, where, from, long * 0.2, from + 7, long * 0.8, DEEP, 40);
       for (let d = 0; d < DEEP; d++) {
         let [light, warm] = [0, 0];
         for (let i = 0; i < 40; i++) {
@@ -150,20 +173,70 @@ const CardEdition = (() => {
         }
         out.push((light / 40 - dark) / range, warm / 40 / range);
       }
-    }
+    });
+    groups.push(["frame", out.length]);
+    // The rest is measured from the frame, as if that began 3 millimetres from each side.
+    const [left, top, right, bottom] = [begins[0], begins[1], WIDE - begins[2], HIGH - begins[3]];
+    const within = (x, y) => place(left + ((x - 3) * (right - left)) / (WIDE - 6), top + ((y - 3) * (bottom - top)) / (HIGH - 6));
     // How much there is to read in each line at the bottom, and at the top.
-    for (const [top, bottom, [high, wide]] of [[77.5, 86, STRIP], [2, 9, NAME]]) {
+    for (const [above, below, [high, wide], name] of [[77.5, 86, STRIP, "print"], [2, 9, NAME, "name"]]) {
       const fine = 24;
-      const light = lightOf(cut(picture, place, 3, top, 60, bottom, wide * fine, high));
+      const light = lightOf(cut(picture, within, 3, above, 60, below, wide * fine, high));
       for (let row = 0; row < high; row++) for (let block = 0; block < wide; block++) {
         let sum = 0;
         for (let i = 1; i < fine; i++) sum += Math.abs(light[row * wide * fine + block * fine + i] - light[row * wide * fine + block * fine + i - 1]);
         out.push((4 * sum) / fine / range);
       }
+      groups.push([name, out.length]);
     }
-    return Float32Array.from(out);
+    // The set's sign, at the right under the picture.
+    const sign = lightOf(cut(picture, within, 51, 46.5, 60, 53.5, ...SIGN));
+    const [mean, square] = [sign.reduce((sum, one) => sum + one, 0) / sign.length, sign.reduce((sum, one) => sum + one * one, 0) / sign.length];
+    const spread = Math.sqrt(Math.max(0, square - mean * mean)) + 5;
+    for (const one of sign) out.push((one - mean) / spread);
+    groups.push(["sign", out.length]);
+    return { numbers: Float32Array.from(out), groups };
   };
 
-  return { cut, features, lightOf, placing, sharpen };
+  // ---- the small print
+
+  // Where it is, as parts of the card's height: at the bottom, or for Yu-Gi-Oh! under the picture.
+  const PRINT = { bottom: [0.905, 0.99], code: [0.695, 0.765] };
+
+  // A line of it, dark on light and evenly lit, as a picture for the text reader.
+  const strip = (picture, corners, band, high = 150) => {
+    const [top, bottom] = PRINT[band].map((part) => part * HIGH);
+    const wide = Math.round((high * 58) / (bottom - top));
+    const light = lightOf(cut(picture, placing(corners), 2.5, top, 60.5, bottom, wide, high));
+    // Beside the average around it, so that neither shine nor the frame's own colours count.
+    const sums = new Float64Array((wide + 1) * (high + 1));
+    const squares = new Float64Array((wide + 1) * (high + 1));
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const [at, one] = [(y + 1) * (wide + 1) + x + 1, light[y * wide + x]];
+      sums[at] = one + sums[at - 1] + sums[at - wide - 1] - sums[at - wide - 2];
+      squares[at] = one * one + squares[at - 1] + squares[at - wide - 1] - squares[at - wide - 2];
+    }
+    const [reachX, reachY] = [Math.round(high / 3), Math.round(high / 6)];
+    const even = new Float32Array(light.length);
+    let bright = 0;
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const [l, t, r, b] = [Math.max(0, x - reachX), Math.max(0, y - reachY), Math.min(wide, x + reachX), Math.min(high, y + reachY)];
+      const within = (table) => (table[b * (wide + 1) + r] - table[t * (wide + 1) + r] - table[b * (wide + 1) + l] + table[t * (wide + 1) + l]) / ((r - l) * (b - t));
+      const average = within(sums);
+      const one = (light[y * wide + x] - average) / (Math.sqrt(Math.max(0, within(squares) - average * average)) + 6);
+      even[y * wide + x] = one;
+      bright += one ** 3;
+    }
+    // Letters are the fewer cells, so whichever way it leans is their side.
+    const sign = bright > 0 ? -1 : 1;
+    const data = new Uint8ClampedArray(4 * even.length);
+    for (let i = 0; i < even.length; i++) {
+      const one = Math.min(255, Math.max(0, 190 + 75 * sign * even[i]));
+      data.set([one, one, one, 255], 4 * i);
+    }
+    return { data, width: wide, height: high };
+  };
+
+  return { cut, features, lightOf, placing, sharpen, strip };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;

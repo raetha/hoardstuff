@@ -14,5 +14,18 @@ def main(X,y,part,off,SETS,KINDS):
     for k in KINDS:
         m=part==k;top2=np.argsort(-P,1)[:,:2];s=P.max(1)
         print(f"{k:8} right {(g==y)[m].mean():.3f}  in two {(top2==y[:,None]).any(1)[m].mean():.3f}  sure(.9) {(s>.9)[m].mean():.3f} of those right {(g==y)[m&(s>.9)].mean():.3f}")
-    m=part!="train";print("rows: true, columns: said",SETS)
+    base=np.zeros(0);m=part!="train";at=0
+    for name,end in json.load(open("/tmp/groups.json")):# without one of the clues, and with only that one
+        w=Z.clone();w[:,at:end]=0;o=torch.zeros_like(Z);o[:,at:end]=Z[:,at:end]
+        print(f"without {name:8}",(net(w).argmax(1).numpy()==y)[m].mean().round(3),"  only that",(net(o).argmax(1).numpy()==y)[m].mean().round(3));at=end
+    early=[i for i,s in enumerate(SETS) if s in("lea","leb","ced","2ed","3ed","sum","4ed","5ed")];Q=P[:,early]/P[:,early].sum(1,keepdims=True);e=np.isin(y,early)&m;ge=np.array(early)[Q.argmax(1)]
+    print("among the first sets only: right",(ge==y)[e].mean().round(3),"sure",(Q.max(1)>.9)[e].mean().round(3),"of those",(ge==y)[e&(Q.max(1)>.9)].mean().round(4))
+    # The weights in 8 bits, as the page gets them.
+    st=net.state_dict();parts=[mu.astype(np.float16),(1/sd).astype(np.float16)];about={"sets":SETS,"inputs":X.shape[1],"hidden":48,"groups":json.load(open("/tmp/groups.json"))}
+    A=st["1.weight"].numpy();sa=np.abs(A).max(1)/127;C=st["4.weight"].numpy();sc=np.abs(C).max(1)/127
+    parts+=[np.round(A/sa[:,None]).astype(np.int8),sa.astype(np.float32),st["1.bias"].numpy(),np.round(C/sc[:,None]).astype(np.int8),sc.astype(np.float32),st["4.bias"].numpy()]
+    h=np.maximum(0,(Z.numpy()@(parts[2]*sa[:,None]).T)+parts[4]);g8=(h@(parts[5]*sc[:,None]).T+parts[7]).argmax(1);print("in 8 bits",(g8==y)[m].mean().round(3))
+    blob=json.dumps(about).encode()+b"\n"+b"".join(q.tobytes() for q in parts);b=base64.b64encode(blob).decode();print("NET",len(blob))
+    for i in range(0,len(b),4000):print("NET:"+b[i:i+4000])
+    print("rows: true, columns: said",SETS)
     for i,s in enumerate(SETS):print(f"{s:5}",[int(((g==j)&(y==i)&m).sum()) for j in range(len(SETS))])

@@ -19,12 +19,17 @@ def photo(card,radius,g,kind="mixed",W=1080,H=1440):
     """*card* as scanned, *radius* of its corners in mm. Gives the picture and where the corners are in it."""
     ch,cw=card.shape[:2];card=card.astype(np.float32)
     has=lambda name,p:kind==name or(kind=="mixed" and g.random()<p)
+    # Real cards aren't scans: the print is a little off the middle, the cut varies, and inks differ and fade.
+    dx,dy=np.clip(g.normal(0,.35,2),-1,1)*cw/63;card=cv2.warpAffine(card,np.float32([[1,0,dx],[0,1,dy]]),(cw,ch),borderMode=cv2.BORDER_REPLICATE)
+    if radius:radius+=g.uniform(-.25,.25)
     mask=rounded(cw,ch,radius*cw/63)
+    grey=card.mean(-1,keepdims=True);card=np.clip(grey+(card-grey)*g.uniform(.45,1.25),0,255);card=255*(card/255)**g.uniform(.75,1.3);lift=g.uniform(0,28);card=lift+card*(g.uniform(225,255)-lift)/255
     if has("worn",.25):# white where the edge is rubbed off, and scratches
         rub=cv2.GaussianBlur(g.normal(0,1,(ch//8,cw//8)).astype(np.float32),(0,0),1.5);rub=cv2.resize(rub/rub.std(),(cw,ch))
         edge=cv2.distanceTransform((mask>128).astype(np.uint8),cv2.DIST_L2,3);w=np.clip((rub-g.uniform(.3,1.4))*2,0,1)*(edge<g.uniform(3,10));card=card*(1-w[...,None])+215*w[...,None]
         for _ in range(g.integers(0,8)):
             p=g.integers(0,[cw,ch]);cv2.line(card,tuple(int(x) for x in p),tuple(int(x) for x in p+g.integers(-90,90,2)),tuple([float(g.uniform(150,235))]*3),1,cv2.LINE_AA)
+        if radius and g.random()<.5:mask=np.minimum(mask,rounded(cw,ch,(radius+g.uniform(0,.5))*cw/63))
         mask=cv2.erode(mask,np.ones((3,3)),iterations=int(g.integers(0,2)))
     if has("foil",.12):# a rainbow that lies over it
         yy,xx=np.mgrid[0:ch,0:cw].astype(np.float32);a=g.uniform(0,6.28);t=(xx*np.cos(a)+yy*np.sin(a))/g.uniform(120,500)+cv2.resize(g.normal(0,1,(5,4)).astype(np.float32),(cw,ch))*.6
