@@ -75,6 +75,8 @@ def item_find(request, pk):
         others = shelves_of(request.user, type=shelf.type_id)
         whose = box.belongs_to if box else adding_for(request, shelf)
         copies.find(request.user, shelf, others, looking_up.all_of(result), whose)
+        if result.pictured:
+            looking_up.own_first(result)
         for found in result.candidates:
             found.look = looks.of(Item(collection=shelf, title=found.title, maker=found.maker, data=found.data))
     asks = lookup.ASKS.get(shelf.type.lookup, {})
@@ -82,6 +84,7 @@ def item_find(request, pk):
         "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
         "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
         "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
+        "how_many": not box and shelf.type.shape in looks.IN_PILES,
     }  # fmt: skip
     if result:
         context["kept"], context["elsewhere"] = asked.kept(request, "page"), asked.kept(request, "page", "from")
@@ -120,13 +123,16 @@ def item_quick_add(request, pk):
     box, found = _box(request, shelf), looking_up.picked(request)
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
+    if not box:
+        item.copies = asked.how_many(request.POST.get("copies"), copies.MOST)
     with history.doing(request.user, Action.Kind.ADD) as done:
         item.save()
         history.made(item)
         additions.find_listed(item)
         tags.take_waiting(request, item)
     filling.complete_soon(item, found, by=request.user)
-    history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
+    said = _("%(copies)s copies of %(called)s added.") if item.copies > 1 and not box else _("%(called)s added.")
+    history.tell(request, said % {"copies": item.copies, "called": item.called}, done)
     return popups.says(_find_again(pk, box), "_added.html", {"item": item, "undo": history.button(done)})
 
 

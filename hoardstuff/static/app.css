@@ -706,6 +706,15 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .added { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 20px; background: var(--accent); color: var(--on-accent); border-radius: 6px; font-weight: 650; }
 
 #camera ~ #results { margin-top: 28px; }
+#results > .btn:first-child { margin-bottom: 22px; }
+.found .tell { margin-top: 4px; }
+.how-many { display: inline-flex; vertical-align: middle; margin-right: 8px; }
+.how-many input { width: 3.4em; min-height: 44px; text-align: center; border-radius: 0; appearance: textfield; }
+.how-many input::-webkit-inner-spin-button { display: none; }
+.how-many button { width: 44px; min-height: 44px; border: 2px solid var(--field); background: var(--panel); color: var(--ink); font: 22px/1 var(--sans); cursor: pointer; }
+.how-many button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
+.how-many button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+@media (scripting: none) { .how-many button { display: none; } }
 .found h3 a { text-decoration-thickness: 1px; }
 .narrow-text { max-width: 640px; }
 .kept { list-style: none; margin: 18px 0; padding: 0; }

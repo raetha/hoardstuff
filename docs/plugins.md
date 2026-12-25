@@ -167,6 +167,7 @@ Every method is optional: fill in what the service can do.
 - `in_shops` is for a service that only knows what shops call a thing. HoardStuff then looks for that name.
 - `by_id` gives the same thing again, and keeps its details up to date.
 - `by_ids` does that for several things at once. Fill it in when the service can be asked for them together. Otherwise `by_id` is asked for each.
+- `look_alikes` and `how_to_tell` are for cards found by their picture. The first gives every printing that a photo can't tell from one for sure, in lists: those in one list look the same, and those in another differ a little, such as in the colour of the border. The second says what to look for on the card itself.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
 - `whole_series` gets the name of a series, a few `things` that someone has of it as `Candidate`s, and the kind. Give a `WholeSeries` with a `Member` for everything in it, or `None`. Find the series through those things where you can, since a name can stand for several. Fill in `number` if the series has them, `date` as a year or a whole date, and `announced=True` for what isn't out and has no date. HoardStuff puts them in order and drops a list that has none of the things in it. `series_kinds` names the kinds you can do this for, if they aren't the same as `kinds`.

@@ -69,6 +69,13 @@ class Candidate:
         return credit(self.source)
 
     @property
+    def how_to_tell(self) -> str:
+        """What to look for on the thing itself, when it is easily taken for another edition."""
+        from . import how_to_tell
+
+        return how_to_tell(self)
+
+    @property
     def has_editions(self) -> bool:
         """Only the work is known, not the copy in hand: a book as Open Library's search finds it, or a game
         that came out for several platforms."""

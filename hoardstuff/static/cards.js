@@ -168,6 +168,15 @@ const CardPicture = (() => {
     return cornersIn(picture, frame).slice(0, most).map(({ corners }) => fingerprint(gridsOf(picture, corners)));
   };
 
-  return { cornersIn, fingerprint, gridsOf, look };
+  // In how many bits two fingerprints differ.
+  const off = (one, other) => {
+    let sum = 0;
+    for (let i = 0; i < one.length; i += 8) {
+      for (let bits = parseInt(one.slice(i, i + 8), 16) ^ parseInt(other.slice(i, i + 8), 16); bits; bits &= bits - 1) sum++;
+    }
+    return sum;
+  };
+
+  return { cornersIn, fingerprint, gridsOf, look, off };
 })();
 if (typeof module !== "undefined") module.exports = CardPicture;

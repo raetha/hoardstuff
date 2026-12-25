@@ -15,6 +15,11 @@ def numbers(texts) -> list[int]:
     return [found for text in dict.fromkeys(texts) if (found := number(text))]
 
 
+def how_many(text: str | None, most: int) -> int:
+    """How many of something a form asks for: at least one."""
+    return max(1, min(number(text), most))
+
+
 PER_PAGE = 120
 
 

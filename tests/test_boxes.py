@@ -184,7 +184,7 @@ def test_adding_to_a_box_from_a_search(client, box, films, people, web):
 
 
 def test_copies_of_a_box(client, box, films, people):
-    copies.count_one_more(box)
+    copies.count_more(box)
     assert set(box.contents.values_list("copies", flat=True)) == {3}
     box.refresh_from_db()
     apart = copies.set_apart(box, by=people["robin"])

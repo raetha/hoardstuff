@@ -57,6 +57,13 @@ def all_of(result) -> list[lookup.Candidate]:
     return [*result.candidates, *(season["set"] for season in result.seasons or ())]
 
 
+def own_first(result) -> None:
+    """Of the printings that look like a card, the one someone has already is the likeliest to turn up again."""
+    if result.candidates:
+        title = result.candidates[0].title
+        result.candidates.sort(key=lambda found: not (found.title == title and found.owned))
+
+
 def picked(request) -> lookup.Candidate:
     """The result someone picked, with the seasons they ticked. It is signed, so it is one this server found."""
     found = _unsigned(request.POST.get("candidate", ""))

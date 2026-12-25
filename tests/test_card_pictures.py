@@ -253,6 +253,95 @@ def test_a_source_that_cannot_answer_is_named(listed, monkeypatch):
     assert not result.candidates and "Scryfall" in result.problems[0]
 
 
+# ---- early Magic cards, which don't say which set they are from
+
+
+def early(code: str, number: str, **more) -> dict:
+    return BOLT | {
+        "id": f"early-{number}", "set": code, "set_name": f"Set {code}", "illustration_id": "art-1",
+        "scryfall_uri": f"https://scryfall.com/card/{code}/{number}/lightning-bolt?utm_source=api",
+    } | more  # fmt: skip
+
+
+@pytest.fixture
+def printings(settings, tmp_path, web, monkeypatch):
+    """One card in four early sets, of which only Unlimited's is near enough to be found by its picture."""
+    black, white = drawn(1), drawn(1)
+    ImageDraw.Draw(white).rectangle((0, 0, 251, 351), outline=(240, 240, 240), width=12)
+    settings.DATA_DIR = tmp_path
+    prints = [whole(black), whole(black), whole(white), whole(white), whole(drawn(2))]
+    numbers = [f"early-{number}" for number in (1, 2, 3, 4)]
+    known = pictures.Known(prints, [*numbers, "aaaa-2"], [("scryfall", 5)])
+    pictures.path().write_bytes(known.pack())
+    cards = [early("3ed", "4"), early("lea", "1"), early("leb", "2"), early("2ed", "3"),
+             early("4ed", "5", illustration_id="art-2")]  # fmt: skip
+    web.answers["/cards/search"] = {"data": cards}
+    monkeypatch.setattr(pictures, "ALIKE", 0)
+    by_id = {card["id"]: card for card in cards}
+
+    def collection(url, data=None, **more):
+        return Answer({"data": [by_id[one["id"]] for one in json.loads(data)["identifiers"]]})
+
+    monkeypatch.setattr(requests, "post", collection)
+    return black, white
+
+
+def test_printings_that_a_photo_cannot_tell_apart_are_offered_together(client, printings, binder, people):
+    client.force_login(people["robin"])
+    page = reverse("item_find", args=[binder.pk])
+    black, white = (pictures.fingerprint(one).hex() for one in printings)
+    shown = client.get(page, {"picture": white})
+    # Those with a border like it first, the oldest first, and none with another picture on it.
+    assert [one.series for one in shown.context["result"].candidates] == ["Set 2ed", "Set 3ed", "Set lea", "Set leb"]
+    assert "very round corners" in shown.text and "flat frame" in shown.text and "data-certain" not in shown.text
+    assert "look the same in a photo" in shown.text
+    shown = client.get(page, {"picture": black})
+    assert [one.series for one in shown.context["result"].candidates] == ["Set lea", "Set leb", "Set 2ed", "Set 3ed"]
+
+
+def test_without_the_other_printings_the_nearest_are_still_shown(client, printings, binder, people, web):
+    client.force_login(people["robin"])
+    web.answers["/cards/search"] = requests.ConnectionError()
+    shown = client.get(reverse("item_find", args=[binder.pk]), {"picture": pictures.fingerprint(printings[1]).hex()})
+    result = shown.context["result"]
+    assert [one.series for one in result.candidates] == ["Set 2ed", "Set 3ed"] and "Scryfall" in result.problems[0]
+
+
+def test_the_printing_someone_has_comes_first(client, printings, binder, people):
+    client.force_login(people["robin"])
+    Item.objects.create(collection=binder, title="Lightning Bolt", source="scryfall", source_id="early-2")
+    shown = client.get(reverse("item_find", args=[binder.pk]), {"picture": pictures.fingerprint(printings[1]).hex()})
+    first = shown.context["result"].candidates[0]
+    assert first.series == "Set leb" and first.one_more and "Add to the count" in shown.text
+
+
+# ---- several of one card
+
+
+def test_several_of_a_card_are_added_at_once_and_counted_on(client, listed, binder, people, sources):
+    client.force_login(people["robin"])
+    page, add = (reverse(name, args=[binder.pk]) for name in ("item_find", "item_quick_add"))
+    found = client.get(page, {"picture": pictures.fingerprint(drawn(2)).hex()})
+    assert 'name="copies"' in found.text
+    signed = found.context["result"].candidates[0].signed
+    said = client.post(add, {"candidate": signed, "copies": "4"}, headers={"X-Popup": "1"})
+    item = Item.objects.get()
+    assert item.copies == 4 and "4 copies of" in said.text
+    client.post(reverse("item_one_more", args=[item.pk]), {"adding": "1", "copies": "3"})
+    client.post(reverse("item_one_more", args=[item.pk]), {"adding": "1"})
+    item.refresh_from_db()
+    assert item.copies == 8
+
+
+@pytest.mark.parametrize("wrong", ["", "0", "-2", "x", "9" * 30])
+def test_a_count_that_is_no_number_is_one(client, listed, binder, people, sources, wrong):
+    client.force_login(people["robin"])
+    found = client.get(reverse("item_find", args=[binder.pk]), {"picture": pictures.fingerprint(drawn(2)).hex()})
+    signed = found.context["result"].candidates[0].signed
+    client.post(reverse("item_quick_add", args=[binder.pk]), {"candidate": signed, "copies": wrong})
+    assert Item.objects.get().copies == 1
+
+
 # ---- making the list: scripts/card_pictures.py
 
 

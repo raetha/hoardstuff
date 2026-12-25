@@ -460,6 +460,13 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         input.select();
       }
     });
+    // One more or one fewer of a card, coin or stamp, before it is added.
+    document.addEventListener("click", (event) => {
+      const step = event.target.closest?.("[data-step]");
+      if (!step) return;
+      const many = $("input", step.parentElement);
+      many.value = Math.min(Number(many.max), Math.max(1, (parseInt(many.value, 10) || 1) + Number(step.dataset.step)));
+    });
     results.addEventListener("notkept", () => finder.dispatchEvent(new Event("choose")));
 
     finder.addEventListener("submit", async (event) => {
