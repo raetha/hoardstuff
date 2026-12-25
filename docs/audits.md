@@ -16,6 +16,16 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, undoing changes (pull request 101)
+
+Not a full review: the steps that fit this one change, made after the review below.
+
+- **Security:** all of the change was read. Fixed: an export still had fields that were private before someone got a thing, which the history leaves out.
+- **Correctness:** fixed. Scanning a thing that someone else moved to the same place at that moment gave an error. Tests pass on the three databases, and a database from `dev` upgrades.
+- **Performance:** `measure.py` with 5,000 things beside `dev`: pages take as many queries and as long. Bringing in 1,000 things takes 3.0 s, and took 2.7. With 10,000 things, changing 2,000 takes 1.8 s and undoing it 2.0, and Recent changes opens in 0.06 s with 134,000 changes kept.
+- **Accessibility:** axe-core on the new pages and the line with Undo, in four themes, light and dark, at 320 and 1280 pixels. Fixed: the names of some buttons didn't have the words on them. Undo works with only a keyboard. No screen reader was used.
+- **Not looked at:** the other steps, which the review below did for everything else.
+
 ## 2026-12-25, everything before 0.1.0, after tags, views for each type and coin books
 
 At the owner's request, the whole project with every step of the general checklist, with most care for what the review before could only do in part and for what came since (pull requests 94 to 99). Reviewed at `2fade6b`.

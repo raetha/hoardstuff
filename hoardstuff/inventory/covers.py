@@ -12,12 +12,14 @@ from urllib.parse import urljoin, urlsplit
 import requests
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from hoardstuff import VERSION
 from hoardstuff.lookup.http import body_of
 
+from . import history
 from .models import Picture
 
 log = logging.getLogger(__name__)
@@ -189,12 +191,17 @@ def show_the_sources(item) -> None:
 
 
 def drop(item, picture) -> None:
-    """Takes a picture away. The source's is only put out of sight, since a refresh would fetch it again."""
+    """Takes a picture away, for good after a while. The source's is only put out of sight, since a refresh would
+    fetch it again."""
     if picture.source_url:
         if item.cover == picture.name:
             choose(item, None)
         return
-    picture.delete()
+    from hoardstuff.seeing import keeping
+
+    Picture.objects.filter(pk=picture.pk).update(dropped_at=timezone.now())
+    keeping.settle([item.pk])  # its keywords go along
+    history.note(item, "picture", picture.name, None)
     if item.cover == picture.name:
         show_the_sources(item)
         item.edited = [path for path in item.edited if path != "cover"]

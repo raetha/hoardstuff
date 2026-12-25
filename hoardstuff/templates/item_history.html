@@ -3,21 +3,14 @@
 {% block main %}
 <div class="wrap" style="max-width:1040px">
   <p><a href="{% url 'item' item.pk %}">{{ item.title }}</a></p>
-  <div class="head"><h1>{% translate "History" %}</h1></div>
+  <div class="head"><h1>{% translate "History" %}</h1><a class="btn" href="{% url 'changes' %}">{% translate "Recent changes" %}</a></div>
   {% for entry in changes %}<section class="change">
     <h2>{{ entry.change.at|moment }}</h2>
     <p class="soft">{% if entry.change.source %}{% if entry.source %}{% blocktranslate trimmed with source=entry.source %}New from {{ source }}{% endblocktranslate %}{% else %}{% translate "New from its source" %}{% endif %}{% elif entry.change.by %}{% blocktranslate trimmed with person=entry.change.by %}Changed by {{ person }}{% endblocktranslate %}{% else %}{% translate "Changed by someone who has left" %}{% endif %}</p>
-    {% for row in entry.rows %}<div class="was">
-      <strong>{{ row.field.label|said }}</strong>
-      {% if row.field.path == "cover" %}
-      <div>{% if row.old %}<img src="{% url 'item_cover' item.pk row.old %}" alt="{% translate "The cover before" %}">{% else %}<span class="soft">{% translate "None, or since removed" %}</span>{% endif %}</div>
-      <div>{% if row.new %}<img src="{% url 'item_cover' item.pk row.new %}" alt="{% translate "The cover after" %}">{% else %}<span class="soft">{% translate "None, or since removed" %}</span>{% endif %}</div>
-      {% else %}
-      <div><span class="hide">{% translate "Was:" %} </span>{% if row.old %}<del>{{ row.old|truncatewords:40|linebreaksbr }}</del>{% else %}<span class="soft">{% translate "Empty" %}</span>{% endif %}</div>
-      <div><span class="hide">{% translate "Became:" %} </span>{% if row.new %}{{ row.new|truncatewords:40|linebreaksbr }}{% else %}<span class="soft">{% translate "Empty" %}</span>{% endif %}</div>
-      {% endif %}
-      {% if row.can_restore %}<form method="post" action="{% url 'item_restore' item.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ entry.change.pk }}"><input type="hidden" name="path" value="{{ row.field.path }}"><button class="btn" aria-label="{% blocktranslate trimmed with detail=row.field.label|said when=entry.change.at|date:_("j F Y") %}Put back what was in “{{ detail }}” before {{ when }}{% endblocktranslate %}">{% if row.old %}{% translate "Put back" %}{% else %}{% translate "Empty it" %}{% endif %}</button></form>{% else %}<span></span>{% endif %}
-    </div>{% endfor %}
-  </section>{% empty %}<p>{% blocktranslate trimmed with day=item.added_at|date:_("j F Y") %}Nothing has changed since it was added on {{ day }}.{% endblocktranslate %}</p>{% endfor %}
+    {% if entry.change.action.undone_at %}<p class="soft">{% translate "Undone since." %}</p>{% endif %}
+    {% if entry.change.has_button %}<form method="post" action="{% url 'item_restore' item.pk %}">{% csrf_token %}<input type="hidden" name="change" value="{{ entry.change.pk }}"><button class="btn" aria-label="{% translate "Undo this change" %}: {{ entry.change.at|moment }}">{% translate "Undo this change" %}</button></form>{% endif %}
+    {% include "_was.html" with rows=entry.rows change=entry.change restore=1 %}
+  </section>{% empty %}<p>{% blocktranslate trimmed with day=item.added_at|date:_("j F Y") %}Nothing has changed lately. It was added on {{ day }}.{% endblocktranslate %}</p>{% endfor %}
+  {% if kept %}<p class="soft">{% blocktranslate trimmed count days=kept.days %}Changes are kept for {{ days }} day.{% plural %}Changes are kept for {{ days }} days.{% endblocktranslate %}</p>{% endif %}
 </div>
 {% endblock %}

@@ -11,8 +11,8 @@ from django.urls import reverse
 from PIL import Image
 
 from hoardstuff import siteconfig
-from hoardstuff.inventory import covers
-from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.inventory import covers, history, undoing
+from hoardstuff.inventory.models import Action, Collection, CollectionType, Item
 from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.seeing import fetching, judging, keeping, looking, model, words
 from hoardstuff.seeing.models import Keywords, Look
@@ -264,11 +264,16 @@ def test_nothing_people_filled_in_changes(people, wall, hang):
     assert favorites_of(people["robin"]).entries.count() == 1
 
 
-def test_a_picture_that_goes_takes_its_words_along(wall, hang, django_capture_on_commit_callbacks):
+def test_a_picture_that_goes_takes_its_words_along(people, wall, hang, django_capture_on_commit_callbacks):
     pond = hang("By the pond", "Flowers", "Lake")
-    with django_capture_on_commit_callbacks(execute=True):
+    with history.doing(people["robin"], Action.Kind.PICTURE, pond) as done:
         covers.drop(pond, pond.pictures.first())
     assert "Lake" in listed(pond) and "Flowers" not in listed(pond)
+    undoing.undo(people["robin"], list(done.action.changes.all()), action=done.action)
+    assert {"Flowers", "Lake"} <= set(listed(pond))
+    with django_capture_on_commit_callbacks(execute=True):
+        pond.pictures.first().delete()
+    assert "Flowers" not in listed(pond)
     with django_capture_on_commit_callbacks(execute=True):
         pond.delete()
     assert not Keywords.objects.exists() and not Look.objects.exists()

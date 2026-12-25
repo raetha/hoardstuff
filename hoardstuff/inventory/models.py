@@ -689,6 +689,13 @@ class SlotBook(models.Model):
         return name_of(self)
 
 
+class KeptPictures(models.Manager):
+    """The pictures that nobody took away. What an item's `pictures` gives goes through this too."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(dropped_at=None)
+
+
 class Picture(models.Model):
     """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
 
@@ -701,6 +708,10 @@ class Picture(models.Model):
     height = models.PositiveIntegerField()
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     added_at = models.DateTimeField(auto_now_add=True)
+    dropped_at = models.DateTimeField(null=True, db_index=True)  # taken away, but it can still come back
+
+    objects = KeptPictures()
+    everything = models.Manager()
 
     class Meta:
         ordering = ["pk"]
@@ -714,14 +725,51 @@ class Picture(models.Model):
         return self.name.replace(".jpg", "-m.jpg")
 
 
+class Action(models.Model):
+    """One thing that someone did, to one item or to many, so that all of it can be undone. See history.py."""
+
+    class Kind(models.TextChoices):
+        ADD = "add", _("Added")
+        EDIT = "edit", _("Changed")
+        MOVE = "move", _("Moved to another collection")
+        PLACE = "place", _("Put somewhere else")
+        REMOVE = "remove", _("Removed")
+        BACK = "back", _("Put back")
+        IMPORT = "import", _("Imported")
+        BOX = "box", _("Put in a box or taken out")
+        APART = "apart", _("Set apart from other copies")
+        JOIN = "join", _("Counted together with another copy")
+        PICTURE = "picture", _("Changed the pictures")
+        SOURCE = "source", _("Updated from its source")
+        LISTS = "lists", _("Changed what is in a list")
+        YOURS = "yours", _("Changed what you noted for yourself")
+        UNDO = "undo", _("Undid a change")
+
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="actions")
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    kind = models.CharField(max_length=10, choices=Kind)
+    also = models.JSONField(null=True)  # what it did that only this person may know of: see history.Beside
+    final = models.BooleanField(default=False)  # it can't be undone
+    undone_at = models.DateTimeField(null=True)
+    undoes = models.ForeignKey("self", models.SET_NULL, null=True, related_name="+")
+
+    class Meta:
+        ordering = ["-pk"]
+
+    @property
+    def can_undo(self) -> bool:
+        return not self.final and self.undone_at is None
+
+
 class ItemChange(models.Model):
-    """What changed in what an item is, and who or which source changed it."""
+    """What changed about an item, and who or which source changed it."""
 
     item = models.ForeignKey(Item, models.CASCADE, related_name="changes")
-    at = models.DateTimeField(auto_now_add=True)
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
     by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     source = models.CharField(max_length=30, blank=True)  # empty when a person did it
     values = models.JSONField()  # {path: [old, new]}
+    action = models.ForeignKey(Action, models.SET_NULL, null=True, related_name="changes")  # what it was part of
 
     class Meta:
         ordering = ["-pk"]

@@ -96,6 +96,12 @@ OPTIONS = {
             ),
         ),
         Option(
+            "history_days",
+            _("Keep what people changed for so many days"),
+            _("As long as that, a change can be undone. After it, what a thing was before is deleted. 0 keeps it all."),
+            "365",
+        ),
+        Option(
             "files_mb",
             _("Room for each person's files, in MB"),
             _(

@@ -12,7 +12,7 @@ from .words import ALL
 def settle(items) -> None:
     """Brings the keywords of these things, by number, in line with their pictures. Only writes what changed."""
     found = {}
-    looks = Look.objects.filter(picture__item__in=items).order_by("picture_id")
+    looks = Look.objects.filter(picture__item__in=items, picture__dropped_at=None).order_by("picture_id")
     for item, words in looks.values_list("picture__item_id", "words"):
         found.setdefault(item, []).extend(words)
     with transaction.atomic():

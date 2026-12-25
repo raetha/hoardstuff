@@ -25,6 +25,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
+- `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
 ## Data
@@ -174,8 +175,25 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - Showing and searching read one place, and never need to combine two. The other option, keeping only the source's values and laying people's over them, would need that in every query on three databases.
 - A refresh (`details.take`) updates `synced`, and what is shown wherever nobody has their own value. A value that is the same as the source's is nobody's own. A detail someone emptied stays empty. One the source stops giving stays as it was.
 - Going back copies the source's value over and takes the path out of `edited`.
-- Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
-- The history shows only to people who can change the thing.
+- Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history.
+- The history shows only to people who can change the thing. The rest of it is in "Undoing".
+
+## Undoing
+
+What someone does in one go is an `Action`, whether to one thing or to 2,000. Under it is an `ItemChange` for each thing, with what each detail was before and after. `inventory/history.py` writes both, and `inventory/undoing.py` does the opposite.
+
+- **Wrap what changes things in `history.doing(person, kind, *things)`**, and say what happened with `history.tell`, which adds the button. It reads the things before and after, and keeps the difference, so the code in between needn't say what it does. That is why a new way to change something can't forget a detail. A thing that is only known later goes to `watch`, and a new one to `made`. `details.save` tells what a thing is by itself, also outside of an action, for what a source changes.
+- It costs a query for each 500 things before and after, and little time: a change to 2,000 things takes a tenth longer with it.
+- **Undoing asks each thing by itself**, with the rules of its own page, so nobody can undo what they couldn't do by hand. Whoever may change a thing may undo what someone else did to it.
+- **What was changed again since stays.** Otherwise undoing something from last month would also throw away what was done after it. One single detail can be put back over that, from the thing's history, since someone then points at that very detail.
+- **Undoing is an action too**, so it can be undone, which the pages call "Redo". The first one is only marked as undone when whoever did it undid it, or when nothing is left of it that only others can undo.
+- Undoing something new puts it in the bin instead of deleting it. A copy that was set apart from a count is counted with the others again, if they are still alike. Neither that nor joining copies by hand (`final`) can be undone, since the other row is gone.
+- What an action did beside the things, in lists and to someone's own side of a thing, is in `Action.also`. Only whoever did it sees that and can undo it.
+- **Prices and notes in the history** follow who had the thing at the time (`undoing.hidden`): someone it was moved or given to doesn't learn what was noted before. Places go through `Places`.
+- A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
+- **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
+- An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. Nor keywords from pictures: one that was taken away has its own way back on the thing's page. A collection has the bin.
 
 ## Where things are
 
@@ -183,7 +201,7 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 
 - A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
 - A new place is the family's when someone is in just one, and otherwise only theirs.
-- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
+- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text` or `fields_of`, and the history only names one after asking `Places`: an export has to add them itself, with `Places` for whoever asked for it.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
@@ -203,7 +221,7 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - Labels without a name are codes that nobody has yet. They aren't kept: a scan of one is like that of any unknown sticker.
 - Codes are shown and exported for whom `private.knows` says, and never in the offline copy.
 - The scanner takes a barcode of a product or a label from here at once. Any other code counts only after 0.7 seconds without one of those in sight, because boxes have a maker's QR codes too.
-- **Scanning into a place** (`inventory/moving_views.py`) posts each scan and loads only the answer, so the camera stays open. The last 30 moves are in the session, for undoing them. A tag decides by itself, and a barcode that several things have asks which.
+- **Scanning into a place** (`inventory/moving_views.py`) posts each scan and loads only the answer, so the camera stays open. The last 30 moves are in the session, each with the number of its action, for undoing them. A tag decides by itself, and a barcode that several things have asks which.
 - **NFC** in a page is only there in Chrome on Android. Phones open an address on a tag by themselves, so written tags hold the address of a label.
 
 ## Finding and counting
@@ -277,7 +295,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 - Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
 - The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
-- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing.
+- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing. Undoing it takes as long.
 - A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
 
 ## Lists

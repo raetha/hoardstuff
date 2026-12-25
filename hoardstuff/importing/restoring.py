@@ -719,7 +719,7 @@ class Restorer:
 
     @transaction.atomic
     def _history(self, item: Item, part: Part, pictures: dict[str, str]) -> None:
-        if item.changes.exists():
+        if any(self.described.keys() & values for values in item.changes.values_list("values", flat=True)):
             return
         for one in reversed(part.parts("history")):
             values = {}
