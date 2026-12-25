@@ -16,6 +16,16 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-25, expansions with their game (pull request 106)
+
+Not a full review: the steps that fit this one change, with backups from the browser and undoing merged in.
+
+- **Security:** all of the change was read. Its addresses are in the access tests for each role, a game that someone can't see isn't named to them, also not in the history, and a public page has none of it.
+- **Correctness:** fixed. A backup of PostgreSQL or MariaDB failed, since the new migration filled the database in use instead of the backup's: a test now covers every migration. Games that Wikidata files under another name or kind weren't found. A test of who sees what failed now and then on random letters.
+- **Performance:** fixed. A shelf of 5,000 games, four in five of them expansions, took 2.7 s and now 0.11. Bringing in 1,000 expansions into 1,000 games took 13.7 s and now 9.9, against 2.5 for books, since each looks for its game. `measure.py` times all of this from now on.
+- **Accessibility:** axe-core finds nothing on the eleven pages that changed, light and dark, at 320 and 1280 pixels, and none scrolls sideways. Putting an expansion with its game works with only a keyboard. Only the usual theme was tried, and no screen reader.
+- **Not tried:** BoardGameGeek and IGDB with real keys.
+
 ## 2026-12-25, putting backups back from the browser
 
 Only pull request 100, with the steps of the general checklist that fit it, security above all. It was looked at again after the fixes of the full review below were merged in.
