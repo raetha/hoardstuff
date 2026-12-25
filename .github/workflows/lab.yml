@@ -1,0 +1,24 @@
+name: Card lab
+on:
+  push:
+    branches: [claude/project-thread-1kcnuy]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/cache@v4
+        with:
+          path: lab/cards
+          key: cards-${{ github.run_id }}
+          restore-keys: cards-
+      - run: test -e lab/cards/meta.json || { pip install -q -r requirements.txt && python lab/fetch.py; }
+      - run: python3.12 -m venv v && v/bin/pip install -q numpy opencv-python-headless
+      - run: v/bin/python lab/evalcards.py lab/cards hoardstuff/static/cards.js lab/pipe.js 600
