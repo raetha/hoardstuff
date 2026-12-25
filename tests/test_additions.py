@@ -11,7 +11,7 @@ from django.utils import timezone
 from hoardstuff import lookup
 from hoardstuff.inventory import additions, copies, details, picking, removing, sections, several
 from hoardstuff.inventory.finding import Found
-from hoardstuff.inventory.models import Addition, AdditionList, Collection, CollectionType, Item
+from hoardstuff.inventory.models import Action, Addition, AdditionList, Collection, CollectionType, Item
 from hoardstuff.lending.models import Loan
 from hoardstuff.lookup import Candidate, Member, WholeSeries
 from hoardstuff.lookup.http import SourceError
@@ -523,7 +523,7 @@ def test_expansions_that_were_here_before_get_their_games(games, catan):
     seafarers = added(games, "Catan: Seafarers")
     lonely = added(games, "Root: The Exiles")
     Addition.objects.all().delete()
-    fill = import_module("hoardstuff.inventory.migrations.0016_additions").put_expansions_with_their_games
+    fill = import_module("hoardstuff.inventory.migrations.0017_additions").put_expansions_with_their_games
     fill(apps, SimpleNamespace(connection=connection))
     row = seafarers.belongs_with.get()
     assert (row.base, row.title, row.source_id) == (catan, "Catan", "13")
@@ -561,3 +561,67 @@ def test_wikidata_knows_a_game_by_another_name_and_kind(monkeypatch):
     whole = Wikidata.additions(lookup.Candidate("Catan", "", year=1995), "boardgames")
     assert [member.title for member in whole.members] == ["Catan: Seafarers"] and whole.source_id == "Q1"
     assert Wikidata.additions(lookup.Candidate("Catan", "", year=2020), "boardgames") is None
+
+
+# ---- undoing
+
+
+def undo(client, action=None):
+    return client.post(reverse("undo", args=[(action or Action.objects.first()).pk]), follow=True)
+
+
+def test_putting_things_with_a_game_can_be_undone(robin, games, catan):
+    one, other = added(games, "Seafarers"), added(games, "Traders")
+    robin.post(reverse("item_additions", args=[catan.pk]), {"item": [one.pk, other.pk]})
+    assert bases(one) == bases(other) == ["Catan"]
+    page = robin.get(reverse("item_history", args=[one.pk])).text
+    assert "Goes with" in page and "Catan" in page
+    undo(robin)
+    assert bases(one) == bases(other) == []
+    undo(robin)  # which is done again
+    assert bases(one) == bases(other) == ["Catan"]
+    robin.post(reverse("item_additions", args=[catan.pk]), {"out": one.pk})
+    assert bases(one) == []
+    undo(robin)
+    assert bases(one) == ["Catan"]
+
+
+def test_what_was_changed_again_since_stays(robin, games, catan):
+    one, root = added(games, "Seafarers"), games.items.create(title="Root")
+    robin.post(reverse("item_goes_with", args=[one.pk]), {"item": [catan.pk]})
+    first = Action.objects.first()
+    robin.post(reverse("item_goes_with", args=[one.pk]), {"item": [root.pk]})
+    assert "Nothing changed" in undo(robin, first).text
+    assert sorted(bases(one)) == ["Catan", "Root"]
+    change = first.changes.get()
+    robin.post(reverse("item_restore", args=[one.pk]), {"change": change.pk, "path": "goes_with"})
+    assert bases(one) == ["Root"]
+
+
+def test_a_game_that_someone_cannot_see_is_not_named_or_joined(client, people, games, catan):
+    one = added(games, "Seafarers")
+    client.force_login(people["robin"])
+    client.post(reverse("item_goes_with", args=[one.pk]), {"item": [catan.pk]})
+    client.post(reverse("item_goes_with", args=[one.pk]), {"out": catan.pk})
+    shared = Collection.objects.create(owner=people["sam"], name="Shared", type=games.type)
+    Item.objects.filter(pk=one.pk).update(collection=shared, owner=None)
+    client.force_login(people["sam"])
+    page = client.get(reverse("item_history", args=[one.pk])).text
+    assert "One that you can&#x27;t see" in page and "Catan" not in page
+    client.post(reverse("item_restore", args=[one.pk]), {"change": one.changes.first().pk, "path": "goes_with"})
+    assert bases(one) == []
+
+
+@pytest.mark.parametrize("do", ["move", "remove"])
+def test_what_went_along_comes_back_with_the_game(robin, people, games, catan, do):
+    one = added(games, "Catan: Seafarers")
+    assert bases(one) == ["Catan"]
+    if do == "move":
+        away = Collection.objects.create(owner=people["robin"], name="Away", type=games.type)
+        robin.post(reverse("item_move", args=[catan.pk]), {"to": away.pk, "along": "on"})
+        assert away.items.count() == 2
+    else:
+        robin.post(reverse("item_remove", args=[catan.pk]), {"why": "bin", "along": "on"})
+        assert not games.items.exists()
+    undo(robin)
+    assert games.items.count() == 2 and bases(one) == ["Catan"]

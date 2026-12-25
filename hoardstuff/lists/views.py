@@ -15,10 +15,10 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, public_links
 from hoardstuff.asked import kept, number, page_of
-from hoardstuff.inventory import boxes, columns, looks, private
+from hoardstuff.inventory import boxes, columns, history, looks, private
 from hoardstuff.inventory.access import open_item
 from hoardstuff.inventory.finding import Found
-from hoardstuff.inventory.models import HERE, CollectionType, Item
+from hoardstuff.inventory.models import HERE, Action, CollectionType, Item
 from hoardstuff.inventory.picture_views import cover_of
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.searching import matching, seen_in_public
@@ -291,6 +291,13 @@ def _only_some(thing: Item, user) -> str:
     }
 
 
+def _take_out(request, found: ThingList, thing) -> None:
+    with history.doing(request.user, Action.Kind.LISTS) as done:
+        done.beside.watch_list(found, [thing])
+        found.entries.filter(item=thing).delete()
+    history.tell(request, _("%(title)s is out of %(list)s.") % {"title": thing.title, "list": found}, done)
+
+
 @require_POST
 def item_lists(request, pk):
     """Puts a thing in one of this person's lists or one they can add to, or takes it out. Anyone who sees a thing
@@ -303,8 +310,7 @@ def item_lists(request, pk):
         else:
             entries = removable(request.user, thing)
             found = get_object_or_404(entries.select_related("list"), list=number(out)).list
-        found.entries.filter(item=thing).delete()
-        messages.success(request, _("%(title)s is out of %(list)s.") % {"title": thing.title, "list": found})
+        _take_out(request, found, thing)
         return redirect("item", pk)
     favorite = "favorite" in request.POST
     found = (
@@ -313,12 +319,15 @@ def item_lists(request, pk):
     if found is None:
         messages.error(request, _("Choose a list, or type a name for a new one."))
     else:
-        put(found, [thing.pk], by=request.user)
+        with history.doing(request.user, Action.Kind.LISTS) as done:
+            done.beside.watch_list(found, [thing])
+            put(found, [thing.pk], by=request.user)
         others = seen_by(found, request.user)
-        messages.success(
+        history.tell(
             request,
             _("%(title)s is in %(list)s.") % {"title": thing.title, "list": found}
             + (others and others + _only_some(thing, request.user)),
+            done,
         )
     return redirect("item", pk)
 
@@ -332,8 +341,7 @@ def list_out(request, pk, item):
     showing.tell_adders(thing)
     if not thing.can_take_out:
         raise PermissionDenied
-    found.entries.filter(item=thing).delete()
-    messages.success(request, _("%(title)s is out of %(list)s.") % {"title": thing.title, "list": found})
+    _take_out(request, found, thing)
     return redirect("list", pk)
 
 
@@ -347,11 +355,14 @@ def search_to_list(request):
         messages.error(request, _("Give the list a name."))
         return redirect(back)
     items = [item.pk for item in Found(request.user, asked).items]
-    new = put(found, items, by=request.user)
-    messages.success(
+    with history.doing(request.user, Action.Kind.LISTS) as done:
+        done.beside.watch_list(found, items)
+        new = put(found, items, by=request.user)
+    history.tell(
         request,
         ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
         % {"new": new, "list": found}
         + seen_by(found, request.user),
+        done,
     )
     return redirect("list", found.pk)

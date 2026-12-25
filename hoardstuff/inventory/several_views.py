@@ -15,10 +15,11 @@ from django.views.decorators.http import require_POST
 from hoardstuff.lists.keeping import Lists, open_lists, put, seen_by
 from hoardstuff.tracking.models import WORDS
 
-from . import copies, details, places, removing, several
+from . import copies, details, history, places, removing, several
+from .access import shelve
 from .finding import Found
 from .forms import YEARS, ListField, NewPlaceField
-from .models import Item
+from .models import Action, Item
 from .places import Places
 from .wording import said
 
@@ -272,12 +273,13 @@ def change(request):
         _remove(request, leaving.cleaned_data, things)
         return redirect(_back(asked))
     elif do == "move":
-        target, outcome = several.move(request.user, [t.pk for t in things], request.POST.get("to", ""))
+        with history.doing(request.user, Action.Kind.MOVE, *things) as doing:
+            target, outcome = several.move(request.user, [t.pk for t in things], request.POST.get("to", ""))
         if target:
             done = ngettext(
                 "%(total)s thing is in %(name)s now.", "%(total)s things are in %(name)s now.", outcome.changed
             )
-            _tell(request, outcome, done, name=target.name)
+            _tell(request, outcome, done, doing, name=target.name)
             return redirect(_back(asked))
         messages.error(request, _("Choose where to move them."))
     can = [thing for thing in things if thing.can_change(request.user)]
@@ -291,9 +293,9 @@ def change(request):
     return render(request, "several_change.html", context)
 
 
-def _tell(request, outcome, done: str, **values) -> None:
+def _tell(request, outcome, done: str, doing, **values) -> None:
     if outcome.changed:
-        messages.success(request, f"{done % {'total': outcome.changed, **values}} {outcome.rest}".strip())
+        history.tell(request, f"{done % {'total': outcome.changed, **values}} {outcome.rest}".strip(), doing)
     else:
         messages.error(request, f"{_('Nothing changed.')} {outcome.rest}".strip())
 
@@ -305,40 +307,59 @@ def _change(request, form: ChangeForm, things) -> bool:
     if not (changes or named or out or status):
         messages.error(request, _("Fill in what to change."))
         return False
+    with history.doing(user, Action.Kind.EDIT, *(things if changes else ())) as doing:
+        said = _do(form, things, changes, named, out, status, doing.beside)
+    if said and doing.action:
+        said[-1] = (*said[-1], doing)  # one button, for all of it
+    for level, text, *done in said:
+        history.tell(request, text, *(done or [None]), level=level)
+    return True
+
+
+def _do(form: ChangeForm, things, changes, named: str, out, status, beside) -> list[tuple]:
+    """Does all that was asked for, and gives what there is to say about it."""
+    user, says = form.user, []
     if changes:
         outcome = several.change(user, [thing.pk for thing in things], changes)
         done = ngettext("%(total)s thing changed.", "%(total)s things changed.", outcome.changed)
-        _tell(request, outcome, done)
+        if outcome.changed:
+            says.append((messages.SUCCESS, f"{done % {'total': outcome.changed}} {outcome.rest}".strip()))
+        else:
+            says.append((messages.ERROR, f"{_('Nothing changed.')} {outcome.rest}".strip()))
     if named and (found := Lists(user, shared=True).named(named)):
+        beside.watch_list(found, things)
         new = put(found, [thing.pk for thing in things], by=user)
         done = ngettext("%(new)s thing added to %(list)s.", "%(new)s things added to %(list)s.", new)
-        messages.success(request, done % {"new": new, "list": found} + seen_by(found, user))
+        says.append((messages.SUCCESS, done % {"new": new, "list": found} + seen_by(found, user)))
     if out:
+        beside.watch_list(form.there[out], things)
         gone = several.take_out(user, form.there[out], things)
         done = ngettext("%(total)s thing is out of %(list)s.", "%(total)s things are out of %(list)s.", gone)
-        messages.success(request, done % {"total": gone, "list": form.there[out]})
+        says.append((messages.SUCCESS, done % {"total": gone, "list": form.there[out]}))
     if status:
+        beside.watch_yours(things)
         noted = several.say_how_far(user, things, "" if status == NOTHING else status)
         done = ngettext(
             "How far you are is noted on %(total)s thing.", "How far you are is noted on %(total)s things.", noted
         )
-        messages.success(request, done % {"total": noted})
-    return True
+        says.append((messages.SUCCESS, done % {"total": noted}))
+    return says
 
 
 def _remove(request, said: dict, things) -> None:
-    outcome = several.remove(request.user, [t.pk for t in things], said["why"], on=said["on"], to=said["to"])
+    with history.doing(request.user, Action.Kind.REMOVE, *things) as doing:
+        outcome = several.remove(request.user, [t.pk for t in things], said["why"], on=said["on"], to=said["to"])
     if said["why"] == removing.BIN:
         done = ngettext(
             "%(total)s thing is in the bin for %(days)s days.", "%(total)s things are in the bin for %(days)s days.",
             outcome.changed,
         )  # fmt: skip
-        _tell(request, outcome, done, days=removing.KEPT.days)
+        _tell(request, outcome, done, doing, days=removing.KEPT.days)
     else:
         done = ngettext(
             "%(total)s thing is marked as %(gone)s.", "%(total)s things are marked as %(gone)s.", outcome.changed
         )
-        _tell(request, outcome, done, gone=Item.Gone(said["why"]).label.lower())
+        _tell(request, outcome, done, doing, gone=Item.Gone(said["why"]).label.lower())
 
 
 @require_POST
@@ -347,17 +368,17 @@ def put_back(request):
     seen, back = removing.Removed(request.user), 0
     here = "let_go" if "let_go" in request.POST else "bin"
     wanted = several.numbers(request.POST.getlist("item"))[: several.MOST]
-    for thing in Item.everything.filter(pk__in=wanted, collection__in=list(seen.shelves)).select_related("owner"):
-        thing.collection = seen.shelves[thing.collection_id]
-        if (thing.binned_at if here == "bin" else thing.gone and not thing.binned_at) and thing.can_change(
-            request.user
-        ):
-            removing.put_back(thing)
-            back += 1
+    found = Item.everything.filter(pk__in=wanted, collection__in=list(seen.shelves)).select_related("owner")
+    things = shelve(found, seen.shelves)
+    with history.doing(request.user, Action.Kind.BACK, *things) as doing:
+        for thing in things:
+            there = thing.binned_at if here == "bin" else thing.gone and not thing.binned_at
+            if there and thing.can_change(request.user):
+                removing.put_back(thing)
+                back += 1
     if back:
-        messages.success(
-            request, ngettext("%(total)s thing put back.", "%(total)s things put back.", back) % {"total": back}
-        )
+        done = ngettext("%(total)s thing put back.", "%(total)s things put back.", back) % {"total": back}
+        history.tell(request, done, doing)
     else:
         messages.error(request, _("Tick what to put back."))
     return redirect(here)

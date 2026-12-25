@@ -55,7 +55,9 @@ NOT_BACK = {
         "retry_at": "only for asking the source again", "binned_at": "never exported", "binned_by": "the same",
         "spine_ratio": "worked out from the picture", "spine_asked_at": "only for asking the source again",
     },
-    "inventory.Picture": {"color": "worked out from the picture"},
+    "inventory.Picture": {
+        "color": "worked out from the picture", "dropped_at": "what was taken away isn't exported",
+    },
     "inventory.Series": {
         "source": "asked again", "source_url": "asked again", "members": "asked again", "checked_at": "asked again",
         "retry_at": "asked again",
@@ -74,7 +76,7 @@ NOT_BACK = {
     "inventory.SlotBook": {},
     "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
     "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
-    "inventory.ItemChange": {},
+    "inventory.ItemChange": {"action": "undoing all of it together is for where it was done"},
     "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"}, "files.Attachment": {},
     "lists.ListEntry": {
         "added_by": "someone else's word that it may be shown, which only they can give",
@@ -84,6 +86,7 @@ NOT_BACK = {
 }  # fmt: skip
 # What holds things of people's and isn't in an export at all.
 ELSEWHERE = {
+    "inventory.Action": "holds numbers of people, places and lists here, and its changes are in the history",
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",

@@ -1,11 +1,12 @@
-from django.contrib import messages
 from django.shortcuts import redirect
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff.asked import refused
+from hoardstuff.inventory import history
 from hoardstuff.inventory.access import open_item
+from hoardstuff.inventory.models import Action
 
 from .forms import PersonalForm
 from .models import WORDS, Personal
@@ -34,8 +35,10 @@ def personal(request, pk):
     item = open_item(request.user, pk)
     form = PersonalForm(request.POST, instance=of(request.user, item))
     if form.is_valid():
-        form.save()
-        messages.success(request, _("Saved. Only you see this."))
+        with history.doing(request.user, Action.Kind.YOURS) as done:
+            done.beside.watch_yours([item])
+            form.save()
+        history.tell(request, _("Saved. Only you see this."), done)
     else:
         refused(request, form)
     return redirect("item", pk)

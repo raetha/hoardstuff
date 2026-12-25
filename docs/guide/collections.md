@@ -148,7 +148,7 @@ Choose **Change several** at the top of a collection, a list or a [search](findi
 - You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
 - What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
 
-Changed too much? Each thing's **History** can put its details back, one thing at a time. It doesn't cover your notes, place or price.
+Changed too much? Choose **Undo** in the line at the top. It takes back everything you filled in on that page, on all of the things. You can also do it [later](#undo-a-change).
 
 ## Its page at Amazon
 
@@ -193,7 +193,24 @@ Removing a thing removes its files, except those that another thing has too.
 
 What you change stays, even when the source has something newer. **Changed here** on a thing's page shows your value beside the source's, and **Use theirs** goes back to that.
 
-**History** lists every change to a thing's details, with who or which source made it, and can put an earlier value back. It covers what the thing is, not your notes, place or price. Only people who can change a thing see its history.
+**History** on a thing's page lists every change to it, with who or which source made it: its details, and also its price, notes, place, owner and collection. **Put back** returns a single detail to what it was, whatever it is now. Only people who can change a thing see its history. Someone who got the thing from you doesn't see the prices and notes from before that, and places show only to [those who may know them](places.md).
+
+## Undo a change
+
+After you add, change, move or remove something, the line that says so has an **Undo**. It stays until you go to another page, and whatever you undo can be done again with **Redo**.
+
+For something from earlier, open the menu under your initial and choose **Recent changes**. It lists what you did, and what others did to things that you can change.
+
+- **Undo** takes back all of a change, also when it was to many things or a list you brought in.
+- Open a change to see what was different on each thing, and choose **Undo it for this one** for only one of them.
+- What was changed again since stays as it is, and HoardStuff tells you how many things that was. To put such a detail back anyway, use the thing's **History**.
+- You can only undo what you could also change by hand. In a [shared collection](sharing.md), what isn't yours to change stays.
+- Undoing something that was added puts it in [the bin](removing.md), so it isn't gone at once.
+- It also covers putting things in your [lists](lists.md), and what you say about reading, watching or playing something. Nobody else sees those two.
+
+Changes are kept for a year. Whoever runs the server can choose [another number of days](settings.md). A picture you took away can come back for 30 days.
+
+Some things can't be undone this way: bringing back an export, taking your things along when you leave a collection, removing a receipt or another file, deleting a place or a collection's fields, counting copies together, and changes to spines, tags, loans, wish lists and settings. A collection you removed is in [the bin](removing.md#whole-collections).
 
 ## Move a thing
 

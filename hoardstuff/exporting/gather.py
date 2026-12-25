@@ -19,7 +19,7 @@ from django.utils.text import slugify
 from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.accounts.models import PREFERENCES, User
 from hoardstuff.files import keeping
-from hoardstuff.inventory import covers, details, places, private, values
+from hoardstuff.inventory import covers, details, places, private, undoing, values
 from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import Collection
@@ -76,8 +76,8 @@ class Export:
         """*whole* also takes what isn't in any of these collections: all their lists, places and wish lists."""
         self.user, self.shelves, self.pictures, self.papers = user, shelves, pictures, papers
         self.mine, self.let_go = mine, let_go
-        self.seen = set(shelves_of(user))
         self.places, self.lists = places.Places(user), by_item(user)
+        self.seen = shelves_of(user)
         self.files: dict[str, str] = {}
         self.told: set[int] = set()  # the things that are in it
         self.places_used: set[int] = set()
@@ -398,9 +398,13 @@ class Export:
         # Someone else's own fields don't show after a thing has moved, so they aren't in here either.
         known = {field.path for field in self.fields if field.described}
         pictures = {picture.name for picture in item.pictures.all()}
+        hidden = {}
+        if any(field.private and field.described for field in self.fields):
+            hidden = undoing.hidden(self.user, item, item.changes.all(), self.seen)
         found = []
         for change in item.changes.all():
-            values = {path: pair for path, pair in change.values.items() if path in known}
+            left_out = hidden.get(change.pk, ())
+            values = {path: pair for path, pair in change.values.items() if path in known and path not in left_out}
             if "cover" in change.values:
                 pair = [name.removesuffix(".jpg") if name in pictures else None for name in change.values["cover"]]
                 values |= {"cover": pair} if any(pair) else {}

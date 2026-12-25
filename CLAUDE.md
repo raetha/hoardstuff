@@ -34,7 +34,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them, by the rights of whoever added each (`docs/architecture.md`, "Lists"). Put things in with `lists.keeping.put`, with `by` for anyone but the list's owner.
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
 - What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").
-- What goes with what (a game's expansions) is written only by `inventory/additions.py`: `join`, `part` and `settle`. A page that shows a shelf goes through `additions.standing`, and names a base only as `additions.bases_of` allows (`docs/architecture.md`, "What goes with something else").
+- What goes with what (a game's expansions) is written only by `inventory/additions.py`: `join`, `part` and `settle`. Where a person says so, put `additions.by_hand(item)` around it, inside `history.doing`. A page that shows a shelf goes through `additions.standing`, and names a base only as `additions.bases_of` allows (`docs/architecture.md`, "What goes with something else").
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
 - Changing many things goes through `inventory/several.py`, which asks for each one what the person may do. A new kind of detail or a new rule about who may change something belongs there too (`docs/architecture.md`, "Several things at once").
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
@@ -64,6 +64,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
+- A page or job that changes things for someone does it inside `history.doing(person, kind, *items)` and says so with `history.tell`, which adds Undo (`docs/architecture.md`, "Undoing"). Ask other services before it, since it is one transaction. A new column about a copy goes in `COPY` in `inventory/history.py`.
+- A picture that was taken away stays 30 days for undoing: `Picture.objects` and `item.pictures` leave it out, `Picture.everything` has it.
 - `@kept.until_changed` keeps a function's answers in memory until anything in the database changes (`docs/architecture.md`, "What is kept in memory"). Never change what comes out of one, and never let one depend on a table in `kept.QUIET`, the time or the language.
 - Search and statistics read `things.seen_by(person)`. Its things only have some columns and are shared: fetch an `Item` to show or change one.
 - A link or form that only downloads has `data-stays`, or the line that says a page is on its way stays.
@@ -83,6 +85,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A short task that starts from a list or a thing opens over it: put `data-popup` on its link (`static/popup.js`, `docs/architecture.md`, "Popups"). It must still work as a page. A redirect to a next step, not the end, goes through `popups.onward`, and a Cancel link has `data-cancel`.
+- Password managers are kept off every page (`data-1p-ignore` on the body), except where someone signs in or changes how they do. Such a page has an empty `{% block fills %}`, and a field on it that isn't about signing in has `data-1p-ignore`.
 - A form with `data-autosubmit` needs a button with `data-go`, for the keyboard.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
 

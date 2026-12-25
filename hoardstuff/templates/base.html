@@ -17,7 +17,7 @@
 <script src="{% static 'app.js' %}" defer></script>
 <script src="{% static 'keep.js' %}" defer></script>
 {% block head %}{% endblock %}</head>
-<body{% if user.is_authenticated %} data-person="{{ user.pk }}"{% elif user %} data-nobody{% endif %}>
+<body{% block fills %} data-1p-ignore{% endblock %}{% if user.is_authenticated %} data-person="{{ user.pk }}"{% elif user %} data-nobody{% endif %}>
 {% endif %}{% block frame %}{% if not request.headers.x_popup %}
 {% with here=request.resolver_match.url_name %}
 <a class="skip" href="#main">{% translate "Skip to the page" %}</a>
@@ -25,7 +25,7 @@
   <a class="logo" href="{% url 'home' %}">{% include "_brand.html" %}{{ server_name }}</a>
   {% if user.is_authenticated %}<form class="find" action="{% url 'search' %}" role="search" aria-label="{% translate "Everything" %}">
     <label class="hide" for="find">{% translate "Search everything" %}</label>
-    <input id="find" type="search" name="q" placeholder="{% translate "Do we already have…" %}" value="{% if here == 'search' %}{{ query }}{% endif %}">
+    <input id="find" type="search" name="q" autocomplete="off" data-1p-ignore placeholder="{% translate "Do we already have…" %}" value="{% if here == 'search' %}{{ query }}{% endif %}">
     <a class="to-scan" href="{% url 'scan' %}" aria-label="{% translate "Scan a barcode" %}" title="{% translate "Scan a barcode" %}"{% if here == 'scan' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V3h4M18 3h4v4M22 17v4h-4M6 21H2v-4M6 7v10M9.500 7v10M13 7v10M18 7v10"/></svg></a>
   </form>
   <nav aria-label="{% translate "Main" %}">
@@ -42,6 +42,7 @@
         <a href="{% url 'account' %}"{% if here == 'account' %} aria-current="page"{% endif %}>{% translate "Your account" %}</a>
         <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>{% translate "Types" %}</a>
         <a href="{% url 'bin' %}"{% if here == 'bin' or here == 'let_go' %} aria-current="page"{% endif %}>{% translate "Removed" %}</a>
+        <a href="{% url 'changes' %}"{% if here == 'changes' or here == 'change' %} aria-current="page"{% endif %}>{% translate "Recent changes" %}</a>
         {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'sources' or here == 'look' or here == 'https' or here == 'mail' or here == 'backups' or here == 'database' or here == 'server_types' %} aria-current="page"{% endif %}>{% translate "Server settings" %}</a>{% endif %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>{% translate "Sign out" %}</button></form>
       </div>

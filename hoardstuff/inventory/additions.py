@@ -7,6 +7,7 @@ the game, with how many belong with it. One whose game isn't on that shelf stand
 
 import logging
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -17,6 +18,7 @@ from django.utils import timezone
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.lookup.series import plain_title
 
+from . import history
 from .models import ADDS, HERE, Addition, AdditionList, Item, _without_article
 
 log = logging.getLogger(__name__)
@@ -195,6 +197,21 @@ def join(item: Item, base: Item) -> bool:
     row.apart, row.title, row.source, row.source_id = False, base.title, base.source, _number(base)[:80]
     _put(row, base)
     return True
+
+
+def bases(item: Item) -> list[int]:
+    """The numbers of what a thing belongs with, as history.py keeps them."""
+    rows = item.belongs_with.filter(apart=False, base__isnull=False)
+    return sorted(rows.order_by().values_list("base_id", flat=True))
+
+
+@contextmanager
+def by_hand(item: Item):
+    """Around what someone says about what a thing belongs with, so that they can undo it. What is found by itself,
+    such as when a game is added, isn't part of what they did."""
+    before = bases(item)
+    yield
+    history.note(item, "goes_with", before, bases(item))
 
 
 def part(item: Item, base: Item) -> None:

@@ -26,7 +26,7 @@ Open the menu under your initial and choose **Removed**. It has two pages:
 - **In the bin** has what you removed in the last 30 days, and until when it stays. **Put back** returns it as it was, with its pictures, history and place in your lists. **Delete now** doesn't wait.
 - **Sold, given away or lost** has everything you let go. **Put back** when you have it again, or **Change** what you said about it. To throw one away, choose **Change** and then **It shouldn't be here**.
 
-On both pages you can tick several things and put them back together.
+On both pages you can tick several things and put them back together. Right after you removed something, **Undo** in the line at the top does the same.
 
 ## Who sees it
 

@@ -11,9 +11,9 @@ from django.views.decorators.http import require_POST
 from hoardstuff import siteconfig
 from hoardstuff.asked import page_of
 
-from . import private, removing
+from . import history, private, removing
 from .access import open_to_change
-from .models import Collection, Item
+from .models import Action, Collection, Item
 from .removing import Removed, RemoveForm, open_removed
 from .statistics import money
 
@@ -32,17 +32,20 @@ def item_remove(request, pk):
             raise PermissionDenied
     form = RemoveForm(request.POST or None, item=thing, user=request.user)
     if form.is_valid():
-        gone = form.save(by=request.user)
+        with history.doing(request.user, Action.Kind.REMOVE, thing) as done:
+            gone = form.save(by=request.user)
         if gone.binned_at:
-            messages.success(
+            history.tell(
                 request,
                 _("%(called)s is in the bin for %(days)s days.") % {"called": gone.called, "days": removing.KEPT.days},
+                done,
             )
         else:
-            messages.success(
+            history.tell(
                 request,
                 _("%(called)s is marked as %(gone)s.")
                 % {"called": gone.called, "gone": gone.get_gone_display().lower()},
+                done,
             )
         return (
             redirect("let_go") if form.initial["why"] != removing.BIN else redirect("collection", thing.collection_id)
@@ -80,16 +83,20 @@ def item_put_back(request, pk):
     thing = open_removed(request.user, pk)
     if not thing.can_change(request.user):
         raise PermissionDenied
-    removing.put_back(thing)
+    with history.doing(request.user, Action.Kind.BACK, thing) as done:
+        removing.put_back(thing)
     if thing.gone:
-        messages.success(
+        history.tell(
             request,
             _("%(called)s is out of the bin, and still marked as %(gone)s.")
             % {"called": thing.called, "gone": thing.get_gone_display().lower()},
+            done,
         )
         return redirect("let_go")
-    messages.success(
-        request, _("%(called)s is back in %(collection)s.") % {"called": thing.called, "collection": thing.collection}
+    history.tell(
+        request,
+        _("%(called)s is back in %(collection)s.") % {"called": thing.called, "collection": thing.collection},
+        done,
     )
     return redirect("item", pk)
 

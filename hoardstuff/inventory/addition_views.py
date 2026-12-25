@@ -11,9 +11,9 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup
 from hoardstuff.asked import number
 
-from . import additions, copies, several
+from . import additions, copies, history, several
 from .access import open_to_change, shelve, shelves_of
-from .models import AdditionList, Item
+from .models import Action, AdditionList, Item
 from .places import Places
 from .searching import matching
 
@@ -45,15 +45,17 @@ def _choose(request, pk, *, base: bool):
     if request.method == "POST":
         if out := request.POST.get("out"):
             other = shelve([get_object_or_404(here, pk=number(out))], shelves)[0]
-            if pair(other)[0].can_change(user):
-                additions.part(*pair(other))
-                messages.success(request, _("They're apart now."))
+            if (one := pair(other)[0]).can_change(user):
+                with history.doing(user, Action.Kind.EDIT, one) as doing, additions.by_hand(one):
+                    additions.part(*pair(other))
+                history.tell(request, _("They're apart now."), doing)
         else:
             ticked = shelve(here.filter(pk__in=several.numbers(request.POST.getlist("item"))[: several.MOST]), shelves)
-            done = sum(pair(one)[0].can_change(user) and additions.join(*pair(one)) for one in ticked)
+            with history.doing(user, Action.Kind.EDIT) as doing:
+                done = sum(_join(user, *pair(one)) for one in ticked)
             if done:
                 said = ngettext("%(total)s thing put with it.", "%(total)s things put with it.", done) if base else ""
-                messages.success(request, said % {"total": done} if base else _("Saved."))
+                history.tell(request, said % {"total": done} if base else _("Saved."), doing)
             else:
                 messages.error(request, _("Tick what goes with it.") if base else _("Choose what it goes with."))
         return redirect(page, pk)
@@ -78,6 +80,13 @@ def _choose(request, pk, *, base: bool):
         "more": len(found) - TO_PICK, "query": query,
     }  # fmt: skip
     return render(request, "item_additions.html", context)
+
+
+def _join(user, item: Item, base: Item) -> bool:
+    if not item.can_change(user):
+        return False
+    with additions.by_hand(item):
+        return additions.join(item, base)
 
 
 @require_POST
