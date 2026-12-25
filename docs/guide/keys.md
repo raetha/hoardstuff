@@ -31,8 +31,7 @@ Open **Your account → Data sources**, find the service, paste the key and choo
 
 - **Most keys work for everyone on the server,** so only one person has to get them: whoever runs it. The others see there which sources are on, and have nothing to enter.
 - **Some of those also let people link their accounts.** With a key for Discogs, Brickset or Rebrickable, everyone else [only signs in](linking.md#what-each-service-asks-of-you).
-- **Three keys are yours alone:** PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
-- **Metron can be either.** One token for the server will do for a household or a few friends. Anyone can also enter their own, which is then used for them.
+- **Four keys are yours alone:** Metron, PriceCharting, BrickEconomy and Numista. Everyone has a box for those, also whoever runs the server.
 
 A key is a kind of password. Don't put it in an email or a screenshot. HoardStuff shows only its last four characters once it is saved.
 
@@ -96,7 +95,7 @@ BoardGameGeek has its own page about this: [Using the XML API](https://boardgame
 
 ## Metron
 
-For comics. One token, from whoever runs the server, will do for a household or a few friends. Metron wants the users of anything larger to have an account each. To sync a comics collection, everyone needs their own anyway.
+For comics. Metron asks that everyone who uses an app has an account of their own, also on a self-hosted server. So everyone who collects comics does this for themselves. You need it to sync a comics collection too.
 
 1. [Make an account at Metron](https://metron.cloud), or sign in.
 2. Open your profile page there and choose **API Tokens**. That is [this page](https://metron.cloud/accounts/tokens/).

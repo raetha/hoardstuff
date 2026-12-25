@@ -22,7 +22,7 @@ docker compose logs hoardstuff
 2. **This server.** Its name, language, time zone, 12 or 24 hour clock and currency. You can change these later under **Server settings**, and people can pick another language, time zone and clock for themselves under **Your account**.
 3. **Your account.** It runs the server.
 
-HoardStuff is meant for families and friends, and running it as a large or public service isn't supported.
+HoardStuff is made for [small private groups](README.md#who-hoardstuff-is-for), and large or public servers aren't supported.
 
 Then put up [your first collection](collections.md), and add the rest of the household under **People → Accounts on this server**.
 

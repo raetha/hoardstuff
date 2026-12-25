@@ -1,14 +1,18 @@
 from datetime import timedelta
+from importlib import import_module
+from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.contrib.auth.models import AnonymousUser
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, siteconfig
 from hoardstuff.connections.models import Connection
 from hoardstuff.jobs.models import Job
+from hoardstuff.siteconfig.models import Setting
 
 pytestmark = pytest.mark.django_db
 SOURCES = reverse_lazy("sources")
@@ -133,26 +137,41 @@ def test_a_family_key_with_two_managers_is_not_ones_to_give_away(client, people,
     assert f"remove-{shared.pk}" in page and f"share-{shared.pk}" not in page
 
 
-def test_metron_takes_one_for_the_server_and_ones_own_goes_first(client, people):
+def test_metron_is_only_asked_with_ones_own_token(client, people):
     client.force_login(people["alex"])
-    assert "own-metron" not in client.get(SOURCES).text  # an administrator enters one for everyone
-    client.post(SOURCES, {"metron_token": "servers"})
+    client.post(SOURCES, {"metron_token": "servers", "own-metron": "alexs"})
+    assert "With your own key" in _part(client.get(SOURCES).text, "metron")
     client.force_login(people["robin"])
     page = _part(client.get(SOURCES).text, "metron")
-    assert "This server has a key" in page and "You can leave this empty" in page
-    client.post(SOURCES, {"own-metron": "robins"})
-    assert "With your own key" in _part(client.get(SOURCES).text, "metron")
-    assert [_used(people[name], "metron")[1] for name in ("alex", "robin", "sam")] == ["servers", "robins", "servers"]
-    assert _used(None, "metron")[1] == "servers"
+    assert "Needs a key of your own" in page and "own-metron" in page
+    assert [_used(people[name], "metron")[1] for name in ("alex", "robin")] == ["alexs", ""]
+    assert _used(None, "metron")[1] == ""
 
 
-def test_an_administrator_can_give_their_own_metron_token_to_everyone(client, people):
-    held = Connection.objects.create(service="metron", user=people["alex"], secret="alexs")
-    client.force_login(people["alex"])
-    page = _part(client.get(SOURCES).text, "metron")
-    assert "own-metron" in page and page.count(f'name="share-{held.pk}"') == 1 and "from before" not in page
-    client.post(SOURCES, {f"share-{held.pk}": "on"})
-    assert siteconfig.get("metron_token") == "alexs" and not Connection.objects.exists()
+def _give_metron_tokens():
+    give = import_module("hoardstuff.connections.migrations.0003_own_metron_tokens").give_metron_tokens_to_their_people
+    give(apps, SimpleNamespace(connection=connection))
+    assert not Setting.objects.filter(key="metron_token").exists()
+    return dict(Connection.objects.filter(service="metron").values_list("user__username", "secret"))
+
+
+def test_metron_tokens_from_before_go_to_the_one_person_they_can_be_of(people, family):
+    Setting.objects.create(key="metron_token", value="servers")
+    Connection.objects.create(service="tmdb", family=family, secret="stays")
+    assert _give_metron_tokens() == {"alex": "servers"}
+    Setting.objects.create(key="metron_token", value="another")
+    Connection.objects.create(service="metron", family=family, secret="familys")
+    assert _give_metron_tokens() == {"alex": "servers"}  # they have one
+    assert Connection.objects.filter(service="tmdb").exists()
+
+
+def test_a_metron_token_that_can_be_of_two_people_is_removed(people, family):
+    people["robin"].is_staff = True
+    people["robin"].save()
+    family.people.create(user=people["robin"], manager=True)
+    Setting.objects.create(key="metron_token", value="servers")
+    Connection.objects.create(service="metron", family=family, secret="familys")
+    assert _give_metron_tokens() == {}
 
 
 def test_a_familys_keys_go_with_it(client, people, family):
