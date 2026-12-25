@@ -222,6 +222,7 @@ def check_amazon() -> int:
 
 
 def main() -> None:
+    call_command("migrate", verbosity=0)
     for kind, title in (
         ("boardgames", "Catan"), ("boardgames", "Carcassonne"), ("boardgames", "Dominion"), ("boardgames", "Pandemic"),
         ("videogames", "The Elder Scrolls V: Skyrim"), ("videogames", "Stellaris"),
