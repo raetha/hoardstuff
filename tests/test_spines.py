@@ -1,12 +1,15 @@
 import io
+import math
+import re
 from datetime import timedelta
 
+import numpy as np
 import pytest
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from hoardstuff.inventory import copies, covers, details, looks, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -43,6 +46,19 @@ def scan(size, *areas) -> bytes:
     return out.getvalue()
 
 
+def box(left, top, right, bottom) -> dict:
+    return corners((left, top), (right, top), (right, bottom), (left, bottom))
+
+
+def corners(*places) -> dict:
+    names = ("one", "two", "three", "four")
+    return {
+        f"{name}_{axis}": n
+        for name, place in zip(names, places, strict=True)
+        for axis, n in zip("xy", place, strict=True)
+    }
+
+
 def stored(item) -> Image.Image:
     with default_storage.open(covers.path(item.spine)) as kept:
         return Image.open(io.BytesIO(kept.read())).convert("RGB")
@@ -68,7 +84,7 @@ def test_a_photo_becomes_the_spine(client, people, book, django_capture_on_commi
     picture = book.pictures.get()
     assert answer.url == reverse("spine_cut", args=[book.pk, picture.pk])
     assert client.get(answer.url).status_code == 200
-    edges = {"left": 10, "right": 90, "top": 40, "bottom": 60}
+    edges = box(10, 40, 90, 60)
     client.post(answer.url, edges)
     book.refresh_from_db()
     assert book.spine_own and book.spine_ratio == pytest.approx(60 / 320) and not book.cover
@@ -98,11 +114,12 @@ def test_a_photo_becomes_the_spine(client, people, book, django_capture_on_commi
 @pytest.mark.parametrize(
     "edges",
     [
-        {"left": 60, "right": 40, "top": 0, "bottom": 100},
-        {"left": 0, "right": 100, "top": 0, "bottom": 100},  # a square
-        {"left": 0, "right": 1, "top": 0, "bottom": 1},
-        {"left": -5, "right": 50, "top": 0, "bottom": 100},
-        {"left": "nan", "right": 50, "top": 0, "bottom": 100},
+        box(60, 0, 60, 100),
+        box(0, 0, 100, 100),  # a square
+        box(0, 0, 1, 1),
+        corners((0, 0), (20, 0), (5, 10), (0, 90)),  # one corner is inside the others
+        box(-5, 0, 50, 100),
+        box("nan", 0, 50, 100),
         {},
     ],
 )
@@ -113,6 +130,81 @@ def test_what_is_no_spine(client, people, book, picture, edges):
     assert answer.status_code == 200 and b'class="err"' in answer.content
     book.refresh_from_db()
     assert not book.spine
+
+
+def photo_of(place, size=(900, 1200)) -> Image.Image:
+    """A spine with bands and a title, on a table, with its corners at these places in the photo."""
+    grain = Image.effect_noise(size, 22).convert("RGB")
+    photo = Image.blend(Image.new("RGB", size, "#b08a5a"), grain, 0.2)
+    ImageDraw.Draw(photo).rectangle((0, 0, size[0], size[1] // 9), fill="#e8e2d0")  # the wall behind it
+    spine = Image.new("RGB", (120, 800), "#1f3f74")
+    pen = ImageDraw.Draw(spine)
+    pen.rectangle((0, 0, 120, 60), fill="#d02020")
+    pen.rectangle((0, 640, 120, 660), fill="#e0c040")
+    for y in range(140, 560, 40):
+        pen.rectangle((35, y, 85, y + 22), fill="white")
+    inverse = Image.new("L", spine.size, 255)
+    # Pillow wants to know where each place of the photo is on the spine.
+    flat = [(0, 0), (120, 0), (120, 800), (0, 800)]
+    rows, sums = [], []
+    for (x, y), (u, v) in zip(place, flat, strict=True):
+        rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        sums += [u, v]
+    how = tuple(np.linalg.solve(np.array(rows, float), np.array(sums, float)))
+    there = [some.transform(size, Image.Transform.PERSPECTIVE, how) for some in (spine, inverse)]
+    photo.paste(there[0], mask=there[1])
+    return photo
+
+
+@pytest.mark.parametrize(
+    "place",
+    [
+        [(390, 180), (510, 180), (510, 1000), (390, 1000)],
+        [(300, 200), (425, 175), (590, 960), (470, 990)],  # held askew
+        [(400, 220), (520, 230), (490, 1010), (420, 1000)],  # from above, so it gets narrower
+        [(120, 640), (110, 520), (810, 500), (800, 610)],  # lying, its top on the left
+    ],
+)
+def test_the_spine_in_a_photo_is_found_and_straightened(place):
+    photo = photo_of(place)
+    found = spines.guesses(photo)[0]
+    right = spines.around([(x / 9, y / 12) for x, y in place])
+    assert all(math.dist(one, other) < 1.5 for one, other in zip(found, right, strict=True)), found
+    straight = spines.straighten(photo, found)
+    wide, high = straight.size
+    assert wide < high
+    red, blue, gold = (straight.getpixel((wide // 8, round(high * part))) for part in (0.03, 0.5, 0.8125))
+    assert red[0] > 150 > red[2] and blue[2] > blue[0] and gold[0] > 150 > gold[2]
+    assert straight.getpixel((wide * 7 // 8, high - 12))[2] > 80
+    turned = spines.straighten(photo, found, over=True)
+    assert turned.getpixel((wide // 2, round(high * 0.97)))[0] > 150
+
+
+def test_the_corners_may_come_in_any_order():
+    photo = photo_of([(300, 200), (425, 175), (590, 960), (470, 990)])
+    places = [(33.3, 16.7), (47.2, 14.6), (65.6, 80), (52.2, 82.5)]
+    same = spines.straighten(photo, places)
+    for order in ([1, 2, 3, 0], [3, 2, 1, 0], [0, 2, 1, 3]):
+        assert spines.straighten(photo, [places[i] for i in order]).tobytes() == same.tobytes()
+
+
+def test_nothing_to_find(client, people, book):
+    assert spines.guesses(Image.new("RGB", (900, 1200), "white")) == []
+    assert len(spines.guesses(Image.new("RGB", (100, 1200), "white"))) == 1  # cut out before
+    kept = covers.add(book, Image.new("RGB", (900, 1200), "white"))
+    client.force_login(people["robin"])
+    page = client.get(reverse("spine_cut", args=[book.pk, kept.pk])).content.decode()
+    assert "be found" in page and "data-guesses" not in page and 'value="35' in page
+
+
+def test_another_place_to_try(client, people, book):
+    kept = covers.add(book, photo_of([(390, 180), (510, 180), (510, 1000), (390, 1000)]))
+    client.force_login(people["robin"])
+    address = reverse("spine_cut", args=[book.pk, kept.pk])
+    first, second = (client.get(address, {"guess": n}).content.decode() for n in ("0", "1"))
+    outline = re.compile(r'points="([^"]+)"')
+    assert 'href="?guess=1"' in first and outline.search(first)[1] != outline.search(second)[1]
+    assert client.get(address, {"guess": "999"}).status_code == client.get(address, {"guess": "x"}).status_code == 200
 
 
 def test_only_who_can_change_it(client, people, book, picture):

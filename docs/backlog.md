@@ -25,6 +25,7 @@ Known work for later, most useful first within each group.
 - Series of board games from BoardGameGeek's families, once there is a token.
 - More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
+- Straighten photos of covers and box fronts too, as is done for spines (`inventory/edges.py`), and find a spine in a full row more often.
 - Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site

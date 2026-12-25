@@ -193,9 +193,12 @@ Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing:
 
 **Its spine on the shelf**, under a thing's pictures, puts a photo of the spine in place of the drawn one. For a board game, take the side of the box that you see on the shelf.
 
-1. Take a photo straight from the front, or pick a picture the thing already has, such as a scan of the whole wrapper.
-2. Draw a box around the spine, or move its four edges. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
-3. Choose **Put it on the shelf**.
+1. Take a photo, or pick a picture the thing already has, such as a scan of the whole wrapper. Get close, but keep a little of what is around the spine in view. It doesn't have to be straight, and the thing can stay in its row: aim at the middle of its spine.
+2. HoardStuff finds the spine, cuts it out and straightens it, also when you took it from an angle. The page shows where it thinks the spine is, and how it will look on the shelf. This happens on your own server: the photo goes nowhere else.
+3. If the outline is wrong, choose **Try another place**, or drag in the picture to move the nearest corner. One that lies on its side is stood up so that it reads downwards. Tick **Turn it upside down** if it ends up on its head.
+4. Choose **Put it on the shelf**.
+
+The first place is right for about four in five photos of a single thing, and less often in a full row, where two thin spines can look like one. Plain, even light helps, and so does a background that looks different from the spine.
 
 It gets the width it has in the picture, and the height of the drawn ones of its kind. Cases for films, games and CDs keep the size that such a case has, so that they stand in an even row when a photo wasn't taken quite straight. A Switch case is narrower than one for a PlayStation 4, and a DVD's is taller than both. A case that is clearly wider, such as a box set, gets the width of its photo. Very thin ones, such as a CD's, are shown wider so that you can see and tap them. Whoever sees the shelf sees the spine, also on a public link. The High contrast theme keeps the drawn ones, since their words are easier to read.
 

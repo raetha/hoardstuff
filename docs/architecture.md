@@ -43,6 +43,17 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - A **picture** belongs to one item, which names the one shown as its cover. Each is kept in three sizes, the largest 2000 pixels, and re-encoded, which also drops the place a phone wrote into a photo.
 - A **spine** is a picture on the item itself (`spine`, `spine_ratio`), cut out of one of its pictures or fetched, and kept in one size. Only `inventory/spines.py` writes it. `spine_own` says that someone chose it, or chose to have none, so the source leaves it alone.
 
+### Photos of spines
+
+Someone who photographs a spine holds the phone at an angle, with a table or other spines around it. `inventory/edges.py` finds the four corners, and `spines.straighten` makes it look as if seen from the front.
+
+- **No model that learned from pictures, and no other service.** A spine has four straight sides, which can be looked for directly. That takes numpy, no download, and about 0.4 seconds on one core of a server. Models that cut things out are tens to hundreds of megabytes, and give a shape with soft edges, not corners.
+- **How it looks:** the clearest straight lines in a small copy of the photo, then every pair of them that could be the two long sides, with the best place for each end. Each guess is judged by how clear its sides and ends are, its size, and how near the middle it is. It loses when its sides go on past its ends, since it is then only a part, and when a clear line runs all along inside it, since it is then two things in a row. The corners are then put right on a sharper copy.
+- **How often it is right:** tried on 137 frames of phone videos of books and cereal boxes from Google's Objectron set, with half of them kept apart until the numbers above were chosen. On that half the first guess was right in 57 of 68, judged by eye, and one of the three in about 61. In 60 made-up rows of seven, put together from the same spines, the first was right in 68% and one of the three in 88%. The pictures aren't in the repository. No photos that people took for this were tried yet.
+- **So it is a guess, and shown as one.** Nothing is kept until someone has seen it, and there are two more places to try. Without JavaScript, those are links, and the corners are numbers.
+- The page draws its preview with the same steps in `app.js`. Change both together.
+- A picture that is long and narrow already was cut out before, and is taken whole.
+
 ## Files
 
 `hoardstuff/files` keeps receipts, rules, warranties and other papers with a thing. The content is in the data folder, beside the pictures, and what is known about it is in the database: `StoredFile` for the content, `Attachment` for a thing having it.

@@ -77,6 +77,8 @@ style=$(sed -n 's/.*href="\(\/static\/app[^"]*css\)".*/\1/p' "$work/home" | head
 curl -fsS "$address$style" > /dev/null || fail "the stylesheet is missing"
 
 inside() { docker exec "$name" python3 -c "$1"; }
+inside 'from PIL import Image; from hoardstuff.inventory import edges; edges.find(Image.effect_noise((300, 400), 90).convert("RGB"))' \
+    || fail "it can't look for a spine in a photo"
 owner=$(inside 'import os; print(os.stat("/data/secret_key").st_uid)')
 [ "$owner" = 1000 ] || fail "the data folder's files belong to user $owner"
 status=$(inside 'print(open("/proc/1/status").read())')
