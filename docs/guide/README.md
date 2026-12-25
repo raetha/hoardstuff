@@ -2,7 +2,24 @@
 
 How to run HoardStuff and how to use it. To see it first, [look around the demo](https://raetha.github.io/hoardstuff/demo/).
 
-HoardStuff is meant for families and friends: a household, and the people you know. Running it as a large or public service isn't supported. Some places that details come from only allow that too.
+## Who HoardStuff is for
+
+Small private groups of people who know each other: a family, some friends, a team, or a club such as a book club at work. Large or public servers aren't supported.
+
+If you run a server, you are responsible for using each service's [key](keys.md) within that service's terms. For a small group that doesn't pay for it, these matter most:
+
+| Service | What to know | Its own words |
+| --- | --- | --- |
+| TMDB | Free as long as making money isn't the purpose | [Questions and answers](https://developer.themoviedb.org/docs/faq), [terms](https://www.themoviedb.org/api-terms-of-use) |
+| BoardGameGeek | Only for non-commercial use. For a business, or to raise money, it wants another agreement | [Using the XML API](https://boardgamegeek.com/using_the_xml_api), [terms](https://rpggeek.com/wiki/page/XML_API_Terms_of_Use) |
+| IGDB | Keep the client secret to yourself, and don't pass it on | [Twitch's agreement](https://legal.twitch.com/legal/developer-agreement) |
+| Google Books | Don't ask people money for using it | [Terms](https://developers.google.com/books/terms.html) |
+| Discogs | Its pictures, prices and people's collections aren't for commercial use or for passing on | [Terms](https://support.discogs.com/hc/en-us/articles/360009334593) |
+| Brickset | 100 searches a day for everyone together. It wants to hear from you if you need more | [Web services](https://www.brickset.com/article/52666/brickset-web-services) |
+| Metron | It asks that everyone has an account of their own, also on a self-hosted server | [How many accounts](https://metron-project.github.io/blog/commercial-api-use) |
+| PriceCharting, BrickEconomy, Numista | Each key is for one person, so the server can't have one | [PriceCharting](https://www.pricecharting.com/api-documentation), [BrickEconomy](https://brickeconomy.com/legal-terms-of-service), [Numista](https://en.numista.com/api/license.php) |
+
+This describes what HoardStuff is made for. What you may do with it is in its [license](../../LICENSE.md), which this doesn't change.
 
 ## Using it
 

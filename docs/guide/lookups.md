@@ -33,7 +33,7 @@ If you collect films, the TMDB key is the one worth getting. For comics, it's th
 
 Metron is a database that comic readers keep together. It wants [a token](keys.md#metron).
 
-Whoever runs the server can enter one for a household or a few friends. An account can make 20 requests a minute and 5,000 a day. Metron asks that apps used by many people don't share one account, so on a larger server everyone enters their own under **Your account → Data sources**. Your own is used for you, also when the server has one.
+It asks that everyone has their own, also on a self-hosted server: enter yours under **Your account → Data sources**. An account can make 20 requests a minute and 5,000 a day. If the server has a token too, that one is only used for people without their own.
 
 Without a token, HoardStuff asks the Grand Comics Database. It knows comics from all over the world and from every time, but gives other programs no lasting covers, and answers only 30 requests an hour. A search takes two to four of those. You can always [add your own picture](collections.md#add-pictures).
 

@@ -180,8 +180,7 @@ OPTIONS = {
             _(
                 "Covers, writers, artists and variants for comics. Free: make an account at Metron, then an API token. "
                 "Without it, comics come from the Grand Comics Database, without covers and only a few an hour. "
-                "One token will do for a household or a few friends. On a larger server, Metron wants each person to "
-                "enter their own here."
+                "Metron asks that each person on a server uses their own. This one is for whoever hasn't entered any."
             ),
             kind="secret",
             group="lookup",
