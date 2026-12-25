@@ -156,6 +156,7 @@ def _copy_database(into: Path) -> None:
     else:
         from hoardstuff.siteconfig import copying
 
+        need(0, into)  # how large it gets, only shows on the way
         # Everything as it is at one moment, while people go on changing things.
         still = {"postgresql": IsolationLevel.REPEATABLE_READ, "mysql": "repeatable read"}[connection.vendor]
         now = connection.settings_dict
