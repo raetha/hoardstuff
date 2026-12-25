@@ -24,12 +24,26 @@ from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import amazon, collecting, covers, details, looks, places, private, removing, spines, tags
+from hoardstuff.inventory import (
+    additions,
+    amazon,
+    collecting,
+    covers,
+    details,
+    looks,
+    places,
+    private,
+    removing,
+    spines,
+    tags,
+)
 from hoardstuff.inventory.forms import FieldRows
 from hoardstuff.inventory.home_views import SECTIONS
 from hoardstuff.inventory.models import (
     ADDS,
     CHANGES_ALL,
+    Addition,
+    AdditionList,
     Collection,
     CollectionType,
     Item,
@@ -45,6 +59,7 @@ from hoardstuff.inventory.printed_books import by_key
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, favorites_of, put, tidy
 from hoardstuff.lists.models import ListEntry, ThingList
+from hoardstuff.lookup.series import plain_title
 from hoardstuff.notices import reminding
 from hoardstuff.notices.models import Kind
 from hoardstuff.plugins import BadFile, Read, Record, Status
@@ -58,6 +73,7 @@ from .saving import LET_GO, Known, ids_of
 log = logging.getLogger(__name__)
 NEW = "new"
 MOST_BOOKS, MOST_LEFT_OUT = 200, 1500  # coin books in one collection, and places in one
+MOST_WITH = 100  # things that one goes with
 MOST_NAMED = 20  # things that went wrong and are told by name
 SERVICE = r"[a-z0-9_-]{1,30}"
 PERSONAL = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
@@ -124,7 +140,7 @@ def _make_type(kind: Part, specs: list[dict], person) -> CollectionType:
         slug=collecting.free_slug(name), name=name, noun=kind.text("noun", 30) or "thing",
         maker_label=kind.text("maker", 30), lookup=_lookup(kind), signable=kind.true("signable"), fields=specs,
         shape=shape if shape in CollectionType.Shape.values else CollectionType.Shape.BOX, created_by=person,
-        **_shown(kind),
+        additions=kind.text("additions", 40), **_shown(kind),
     )  # fmt: skip
 
 
@@ -220,6 +236,7 @@ class Restorer:
         self.tell = tell or (lambda done, made: None)
         self.sharing, self.done = Sharing(person), 0
         self.things: dict[int, int] = {}  # the number of each here, by its number in the file
+        self.together: list[tuple] = []  # what goes with something, once all of it is here
         self.tagged: dict[str, list[int]] = {}  # from an older export, which only has the names of lists
         self.places = {
             (place.text("family"), tuple(place.words("path"))): place for place in export.document.parts("places")
@@ -242,6 +259,8 @@ class Restorer:
     def run(self) -> dict:
         for at, target in self.into.items():
             self._shelf(at, target, self.export.shelves[int(at)])
+        for number, part, new in self.together:
+            self._goes_with(number, part, new=new)
         if self.export.document.true("everything"):
             for family, path in self.places:
                 self._place(family, path)
@@ -397,7 +416,8 @@ class Restorer:
             name = one.text("name", 200)
             if not (key := _without_article(name)[:200]):
                 continue
-            row, made = self.shelf.series.get_or_create(series_key=key, defaults={"name": name})
+            by = "maker" if one.text("by", 10) == "maker" else ""
+            row, made = self.shelf.series.get_or_create(series_key=key, by=by, defaults={"name": name})
             if made or self.fresh:
                 row.left_out = sorted({*row.left_out, *(key[:300] for key in one.words("left_out")[:1000])})
                 row.off = one.true("off")
@@ -458,6 +478,8 @@ class Restorer:
             self.outcome["gone"] += 1  # they let go of it since
             return
         if new or item.can_change(self.person):
+            if part.parts("goes_with") or part.part("additions"):
+                self.together.append((item.pk, part, new))
             pictures = self._pictures(item, part, new=new)
             self._spine(item, part.part("spine"), new=new)
             if surely:
@@ -611,6 +633,37 @@ class Restorer:
                 details.write(item, path, value)
             item.place = place or item.place
 
+    @transaction.atomic
+    def _goes_with(self, number: int, part: Part, *, new: bool) -> None:
+        """What it is an expansion of. What was said about that here stays."""
+        item = Item.objects.filter(pk=number).select_related("collection__type", "collection__owner", "owner").first()
+        if item is None or not item.collection.type.additions:
+            return
+        for one in part.parts("goes_with")[:MOST_WITH]:
+            title, apart = one.text("title", 300), one.true("apart")
+            base = Item.objects.filter(pk=self.things.get(one.whole("id")) or 0).select_related("collection").first()
+            there = item.belongs_with.filter(base=base).first() if base else None
+            if not title or there and not new:
+                continue
+            if base and additions.join(item, base):
+                if apart:
+                    additions.part(item, base)
+                continue
+            key = plain_title(title)[:200]
+            if not base and not item.belongs_with.filter(key=key).exists():
+                source, known = one.code("source", 30), one.code("source_id")
+                source = source if known and re.fullmatch(SERVICE, source) else ""
+                Addition.objects.create(
+                    item=item, title=title, source=source, source_id=known[:80] if source else "", apart=apart
+                )
+        additions.settle(item)  # with what was here before
+        if told := part.part("additions"):
+            row, made = AdditionList.objects.get_or_create(item=item)
+            if made or new:
+                row.left_out = sorted({*row.left_out, *(key[:300] for key in told.words("left_out")[:1000])})
+                row.off = told.true("off")
+                row.save(update_fields=["left_out", "off"])
+
     # ---- what belongs to a thing
 
     def _mine(self, item: Item, part: Part) -> None:
@@ -716,7 +769,7 @@ class Restorer:
 
     @transaction.atomic
     def _history(self, item: Item, part: Part, pictures: dict[str, str]) -> None:
-        if item.changes.exists():
+        if any(self.described.keys() & values for values in item.changes.values_list("values", flat=True)):
             return
         for one in reversed(part.parts("history")):
             values = {}
@@ -916,5 +969,8 @@ def _candidate(part: Part) -> dict:
             source_url=part.address("source_url"), exact=part.true("exact"),
             platforms={name: platforms.whole(name, 2999) for name in platforms.found}, show=part.true("show"),
             whole=part.true("whole"),
+            extends=[
+                {"title": one.text("title", 300), "source_id": one.code("source_id")} for one in part.parts("extends")
+            ],
         )
     )  # fmt: skip

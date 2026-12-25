@@ -140,6 +140,14 @@ h2 { font-size: 32px; }
 h3 { font-size: 24px; }
 p { margin: 0 0 12px; max-width: 68ch; }
 a { color: inherit; text-underline-offset: 3px; }
+/* A link that leaves HoardStuff opens a new tab. The arrow shows it, and screen readers say it. The footer is mostly such links. */
+a[target="_blank"]::after { content: "\a0↗"; }
+footer a[target="_blank"]::after { content: none; }
+@supports (content: "↗" / "new tab") {
+  a[target="_blank"]::after { content: "\a0↗" / ", " var(--new-tab, "opens in a new tab"); }
+  a[target="_blank"][aria-label]::after { content: "\a0↗" / ""; }
+  footer a[target="_blank"]::after { content: "" / ", " var(--new-tab, "opens in a new tab"); }
+}
 img { max-width: 100%; display: block; }
 /* Two rings, one light and one dark in every theme, so that one of them shows on any colour. */
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 2px var(--on-accent); }
@@ -196,10 +204,15 @@ summary::-webkit-details-marker { display: none; }
 }
 .notes { list-style: none; margin: 0; padding: 0; }
 .notes li { padding: 12px var(--gutter); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.notes li:has(form) { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+:is(.notes, .added) form { flex: none; }
+:is(.notes, .added) form button { min-height: 44px; margin: -10px 0; padding: 4px 6px; border: 0; background: none; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .notes .error { background: var(--bad); color: var(--on-bad); }
 footer { padding: 18px var(--gutter); color: var(--soft); font-size: 14px; border-top: 1px solid var(--line); }
 footer details p { margin: 8px 0 0; }
 footer summary { cursor: pointer; }
+.bgg { display: inline-block; margin-top: 14px; }
+.bgg img { display: block; }
 .credit .mark { vertical-align: middle; margin-right: 4px; }
 .powered { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 6px; color: var(--soft); font-size: 14px; }
 .powered svg { width: 27px; height: 24px; flex: none; }
@@ -391,7 +404,7 @@ td a { font-weight: 650; }
   margin: 0 var(--gutter) 26px; padding: 14px; border-radius: 8px; background: var(--board); color: var(--on-board);
 }
 .album > div { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 9%, transparent); }
-.album .front { width: 100%; height: auto; aspect-ratio: 1; }
+.album .front { width: 100%; height: auto; min-height: 0; aspect-ratio: 1; }
 .album.card .front { aspect-ratio: 5 / 7; }
 .album.coin { --pocket: 104px; }
 .album.stamp { --pocket: 104px; }
@@ -419,7 +432,9 @@ td a { font-weight: 650; }
 .choose-book { list-style: none; margin: 0; padding: 0; }
 .choose-book li { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .choose-book li > div:first-child { flex: 1 1 260px; }
-.choose-book :is(h3, p) { margin: 0; }
+.choose-book :is(h2, h3, p) { margin: 0; }
+.lists-of h2 { font-size: 21px; }
+.by-part form { flex: 0 1 380px; }
 .page { margin: 0 var(--gutter) 26px; padding: 16px 14px 18px; border-radius: 8px; background: var(--board); color: var(--on-board); }
 .page h2 { margin: 0 0 12px; font-size: 24px; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 8px; list-style: none; margin: 0; padding: 0; }
@@ -468,6 +483,7 @@ a.slot:focus-visible { outline-color: currentColor; }
 @media (min-width: 700px) {
   .tools form:has(select:nth-of-type(5)) { flex-basis: 100%; }
   .tools form:has(select:nth-of-type(5)) select { flex-basis: auto; max-width: 260px; }
+  .tools form:has(select:nth-of-type(5)) #series { flex-basis: 260px; } /* the sets of one game are fewer, and the rest stays put */
 }
 .wall.tools input, .wall.tools select { border-color: transparent; }
 main:has(.floor) { display: flex; flex-direction: column; }
@@ -503,6 +519,7 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .cover.art-5::before { background: linear-gradient(var(--a) 0 0) 100% 0 / 26% 100% no-repeat; }
 .cover .txt { position: absolute; inset: 8% 9% auto; font: 800 clamp(17px, 15cqw, 46px) / 0.95 var(--tall); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .cover.art-5 .txt { right: 30%; }
+.cover.drawn.coin::before { background: radial-gradient(closest-side, transparent 87%, var(--a) 88% 93%, transparent 94%); } /* a rim, which leaves the name free */
 .cover .txt em { display: block; margin-top: 0.4em; font: 500 max(14px, 0.55em) / 1.1 var(--tall); }
 .work { padding: 26px 0 34px; border-top: 2px solid var(--ink); }
 .work:first-child { border-top: 0; }
@@ -637,6 +654,9 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .addpic form { display: grid; gap: 10px; }
 .change { padding: 24px 0; border-top: 2px solid var(--ink); }
 .change h2 { font-size: 26px; margin-bottom: 4px; }
+.change > form { margin: 12px 0; }
+.did li { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.did li > div { flex: 1 1 260px; }
 .was { display: grid; grid-template-columns: 130px 1fr 1fr 124px; gap: 6px 20px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .was del { color: var(--soft); }
 .was img { height: 110px; width: auto; border-radius: 3px; }
@@ -917,7 +937,7 @@ legend h2 { font: inherit; }
 }
 /* Windows' contrast themes replace every background. These say something with theirs. */
 @media (forced-colors: active) {
-  .spine, .cover, .played-on, .album, .slot, .filled, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
+  .spine, .cover, .played-on, .album, .page, .slot, .filled, .chips i, .sample *, .track i, .col > i, .thumb { forced-color-adjust: none; }
   .btn, .pick, .callout, .face, .owned, .most, .added, .notes li { border: 2px solid; }
   :is(.pick, .scopes, .facet, .bar nav, .menu > div) a[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .chips input:checked + i { outline-color: Highlight; }

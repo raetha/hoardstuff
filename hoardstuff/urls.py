@@ -13,8 +13,10 @@ from hoardstuff.https import views as https
 from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
+from hoardstuff.inventory import addition_views as adding_to
 from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import finding_views as finding
+from hoardstuff.inventory import history_views as history
 from hoardstuff.inventory import home_views as first
 from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
@@ -56,6 +58,7 @@ urlpatterns = [
     path("report/", report.report, name="report"),
     path("collections/new/", setting.collection_new, name="collection_new"),
     path("collections/<int:pk>/", shelf.collection, name="collection"),
+    path("collections/<int:pk>/missing/", series.missing_page, name="missing"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
     path("collections/<int:pk>/books/new/", books.start, name="book_start"),
@@ -71,6 +74,10 @@ urlpatterns = [
     path("collections/<int:pk>/delete/", setting.collection_delete, name="collection_delete"),
     path("collections/<int:pk>/put-back/", removing.collection_put_back, name="collection_put_back"),
     path("collections/<int:pk>/erase/", removing.collection_erase, name="collection_erase"),
+    path("changes/", history.changes, name="changes"),
+    path("changes/<int:pk>/", history.change, name="change"),
+    path("changes/<int:pk>/undo/", history.undo, name="undo"),
+    path("changes/<int:pk>/undo/one/", history.undo_one, name="change_undo_one"),
     path("removed/", removing.bin_page, name="bin"),
     path("removed/put-back/", several.put_back, name="several_put_back"),
     path("removed/let-go/", removing.let_go_page, name="let_go"),
@@ -96,11 +103,14 @@ urlpatterns = [
     path("items/<int:pk>/put-back/", removing.item_put_back, name="item_put_back"),
     path("items/<int:pk>/delete/", removing.item_delete, name="item_delete"),
     path("items/<int:pk>/cover/<str:name>", pictures.item_cover, name="item_cover"),
-    path("items/<int:pk>/history/", things.item_history, name="item_history"),
-    path("items/<int:pk>/restore/", things.item_restore, name="item_restore"),
+    path("items/<int:pk>/history/", history.item_history, name="item_history"),
+    path("items/<int:pk>/restore/", history.item_restore, name="item_restore"),
     path("items/<int:pk>/go-back/", things.item_go_back, name="item_go_back"),
     path("items/<int:pk>/same/", things.item_same, name="item_same"),
     path("items/<int:pk>/contents/", things.item_contents, name="item_contents"),
+    path("items/<int:pk>/additions/", adding_to.item_additions, name="item_additions"),
+    path("items/<int:pk>/additions/change/", adding_to.additions_change, name="additions_change"),
+    path("items/<int:pk>/goes-with/", adding_to.item_goes_with, name="item_goes_with"),
     path("items/<int:pk>/out/", things.item_out, name="item_out"),
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
@@ -194,6 +204,8 @@ urlpatterns = [
     path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
+    path("settings/backups/send/", backups.send, name="backup_send"),
+    path("settings/backups/restore/", backups.restore, name="backup_restore"),
     path("settings/backups/<slug:name>/", backups.download, name="backup_download"),
     path("settings/email/", mail.edit, name="mail"),
     path("settings/email/google/", mail.google_start, name="mail_google"),

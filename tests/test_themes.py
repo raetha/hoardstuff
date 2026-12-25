@@ -196,7 +196,23 @@ def test_a_logo_for_light_and_one_for_dark(client, people, settings, tmp_path):
     assert client.get(f"/site/{light}.png").status_code == 404
     assert len(list(tmp_path.rglob("*.png"))) == len(branding.KINDS)
     client.post(reverse("look"), {"dark_logo_clear": "on"})
-    assert not list(tmp_path.rglob("*.png")) and "Powered by" not in client.get("/").text
+    assert not list(tmp_path.rglob("*.png")) and "Powered by HoardStuff" not in client.get("/").text
+
+
+def test_the_mark_of_boardgamegeek_suits_light_and_dark(client, people):
+    """Its terms ask for this mark, unchanged, on every site that uses its data."""
+    client.force_login(people["alex"])
+    plain, reversed_ = (f"/static/vendor/powered-by-bgg/powered-by-bgg-{kind}rgb.svg" for kind in ("", "reversed-"))
+    for mode, there, not_there in (
+        ("light", f'<img src="{plain}"', reversed_),
+        ("dark", f'<img src="{reversed_}"', plain),
+        ("auto", f'<source srcset="{reversed_}" media="(prefers-color-scheme: dark)"><img src="{plain}"', None),
+    ):
+        people["alex"].mode = mode
+        people["alex"].save()
+        page = client.get("/").text
+        assert there in page and (not_there is None or not_there not in page)
+        assert '<a target="_blank" class="bgg" href="https://boardgamegeek.com">' in page
 
 
 @pytest.mark.parametrize(

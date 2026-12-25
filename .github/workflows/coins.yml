@@ -1,0 +1,42 @@
+name: Check coin books
+# Opens an issue once a year, when the coins of a new year have to be looked up for the coin books
+# (scripts/check_coins.py). It asks monthly, so that one failed run doesn't cost a year, and closes
+# the issue when that is done. Schedules only run from `main`.
+
+on:
+  schedule:
+    - cron: "23 8 5 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coins:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open or close the issue about it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Look up this year's coins for the coin books"
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          open=$(gh api "$issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if text=$(python3 scripts/check_coins.py); then
+            echo "$text"
+            if [ -n "$open" ]; then
+              gh api -X PATCH "$issues/$open" -f state=closed --silent
+            fi
+          elif [ -z "$text" ]; then
+            exit 1 # it broke, which is something else than being due
+          elif [ -z "$open" ]; then
+            gh api "$issues" -f title="$title" -f body="$text" --silent
+          fi

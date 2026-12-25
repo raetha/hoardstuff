@@ -7,11 +7,14 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Member,
     Plugin,
     Thing,
+    WholeSeries,
     Words,
     Worth,
     as_priced,
+    beyond,
     card_words,
     fetch,
     joined,
@@ -82,6 +85,23 @@ class TcgDex(Plugin):
         of_size = cls._of_size(int(size[1])) if size else set()
         found.sort(key=lambda card: (card["name"].casefold() != name.casefold(), cls._set_id(card) not in of_size))
         return [cls._card(card, sets) for card in found[(page - 1) * PAGE : page * PAGE]]
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        key = next((key for key, called in cls._sets().items() if called.casefold() == name.casefold()), None)
+        if not key:
+            return None
+        its_set = cls._get(f"sets/{quote(key)}")
+        printed, members = (its_set.get("cardCount") or {}).get("official"), []
+        for card in its_set.get("cards") or []:
+            one = cls._card(card, {key: name})
+            members.append(
+                Member(
+                    one.title, one.source_id, one.series_number, date=its_set.get("releaseDate") or "",
+                    beside=beyond(one.series_number, printed), cover_url=one.cover_url,
+                )
+            )  # fmt: skip
+        return WholeSeries(its_set.get("name") or name, members)
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:

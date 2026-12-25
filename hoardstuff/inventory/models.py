@@ -61,10 +61,12 @@ class CollectionType(models.Model):
         SPORTSCARDS = "sportscards", _("Sports cards, by hand")
         COINS = "coins", _("Coins and banknotes, by hand")
         STAMPS = "stamps", _("Stamps, by hand")
+        ART = "art", _("Art, by hand")
+        JEWELRY = "jewelry", _("Jewelry, by hand")
         BARCODE = "barcode", _("Any product with a barcode")
         NONE = "none", _("Nothing, I fill it in by hand")
 
-    BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS)
+    BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS, Lookup.ART, Lookup.JEWELRY)
 
     slug = models.SlugField(max_length=60, unique=True)
     name = models.CharField(max_length=60)
@@ -77,6 +79,8 @@ class CollectionType(models.Model):
     fields = models.JSONField(default=list)
     view = models.CharField(max_length=6, choices=View, blank=True)  # empty for what suits its shape
     sections = models.CharField(max_length=100, blank=True)  # what it is divided by, if anything: see sections.py
+    # What the things are called that belong with another one, such as "Expansions". Empty when there are none.
+    additions = models.CharField(max_length=40, blank=True)
     builtin = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, blank=True)
     offered = models.BooleanField(default=True)  # for new collections: see collecting.py
@@ -430,6 +434,10 @@ class Item(models.Model):
     withheld = False
     # How many things are in it. Set by boxes.tell().
     inside = 0
+    # How many things belong with it. Set by additions.tell().
+    along = 0
+    # What a source just said it is an expansion of, until save() has kept that. See details.take().
+    extends = None
     # What the market pays, for the person looking. Stays empty until values.tell() says they may know.
     market = None
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
@@ -449,7 +457,7 @@ class Item(models.Model):
         return self.title
 
     def save(self, *args, **kwargs):
-        from . import details
+        from . import copies, details
 
         if self.withheld:
             raise ValueError("saving this would lose what was withheld from it")
@@ -462,7 +470,8 @@ class Item(models.Model):
         self.sort_title = f"{plain_title[:290]} {int(held[0]):04d}" if held else plain_title[:300]
         self.series_key = _without_article(self.series)[:200]
         makers = details.split(self.maker)
-        guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if makers else ""
+        named = makers and copies.title_tells(self.collection.type, self.title)
+        guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if named else ""
         self.work_key = self.same_as or guess
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
@@ -473,6 +482,11 @@ class Item(models.Model):
             for thing in self.contents.all():
                 if thing.follow(self):
                     thing.save()
+        if (new or self.extends is not None) and self.collection.type.additions:
+            from . import additions
+
+            told, self.extends = self.extends, None
+            additions.settle(self, told or (), new=new)
 
     def follow(self, box) -> bool:
         """Takes over from its box what always goes with it, and says whether that changed anything."""
@@ -612,6 +626,58 @@ class Item(models.Model):
         return shown
 
 
+class Addition(models.Model):
+    """That a thing belongs with another one: an expansion with its game. It can belong with several.
+
+    The other one doesn't have to be here. Its name and number at a source stay, so that the two find each other
+    when it comes. additions.py writes these and says which count."""
+
+    item = models.ForeignKey(Item, models.CASCADE, related_name="belongs_with")
+    base = models.ForeignKey(Item, models.SET_NULL, null=True, related_name="additions")
+    title = models.CharField(max_length=300)  # of the base
+    key = models.CharField(max_length=200, editable=False, db_index=True)  # the same for every way of writing it
+    source = models.CharField(max_length=30, blank=True)
+    source_id = models.CharField(max_length=80, blank=True)  # without the platform that Item.source_id can end with
+    apart = models.BooleanField(default=False)  # someone said that it doesn't belong there
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(fields=["item", "base"], name="one_addition_each")]
+        indexes = [models.Index(fields=["source", "source_id"])]
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, **kwargs):
+        from hoardstuff.lookup.series import plain_title
+
+        self.title = self.title[:300]
+        self.key = plain_title(self.title)[:200]
+        super().save(*args, **kwargs)
+
+
+class AdditionList(models.Model):
+    """What a source lists as made to go with a thing. additions.py lays what someone has beside it."""
+
+    item = models.OneToOneField(Item, models.CASCADE, related_name="addition_list")
+    source = models.CharField(max_length=30, blank=True)  # empty when none lists any
+    source_url = models.URLField(max_length=500, blank=True)
+    members = models.JSONField(default=list)  # lookup.Member, without what is empty
+    left_out = models.JSONField(default=list)  # the keys of members that nobody here is after
+    off = models.BooleanField(default=False)  # someone doesn't want to know what is missing
+    checked_at = models.DateTimeField(null=True)
+    retry_at = models.DateTimeField(null=True)  # not before this, after it failed
+
+    def __str__(self):
+        return self.item.title
+
+    def whole(self):
+        from hoardstuff import lookup
+
+        members = [lookup.Member(**member) for member in self.members]
+        return lookup.WholeSeries(self.item.title, members, source_url=self.source_url, source=self.source)
+
+
 class Tag(models.Model):
     """A code that someone put on one thing or one place: a sticker with a number, a label from here, an NFC tag.
 
@@ -639,10 +705,12 @@ class Tag(models.Model):
 
 
 class Series(models.Model):
-    """What a source lists in a series that things in this collection are in. series.py lays the two side by side."""
+    """What a source lists in a series that things in this collection are in, or what one maker made. series.py lays
+    the two side by side."""
 
     collection = models.ForeignKey(Collection, models.CASCADE, related_name="series")
     series_key = models.CharField(max_length=200)  # as on Item
+    by = models.CharField(max_length=10, blank=True, default="")  # "maker" when the key is a maker's, and not a series'
     name = models.CharField(max_length=200)
     source = models.CharField(max_length=30, blank=True)  # empty when none lists it, or none was asked
     source_url = models.URLField(max_length=500, blank=True)
@@ -653,7 +721,7 @@ class Series(models.Model):
     retry_at = models.DateTimeField(null=True)  # not before this, after it failed
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["collection", "series_key"], name="one_series_each")]
+        constraints = [models.UniqueConstraint(fields=["collection", "by", "series_key"], name="one_list_each")]
 
     def __str__(self):
         return self.name
@@ -661,8 +729,10 @@ class Series(models.Model):
     def whole(self):
         from hoardstuff import lookup
 
-        members = [lookup.Member(**member) for member in self.members]
-        return lookup.WholeSeries(self.name, members, source_url=self.source_url, source=self.source)
+        members, kind = [lookup.Member(**member) for member in self.members], self.collection.type.lookup
+        return lookup.WholeSeries(
+            self.name, members, source_url=self.source_url, source=self.source, kind=kind, by=self.by
+        )
 
 
 class SlotBook(models.Model):
@@ -689,6 +759,13 @@ class SlotBook(models.Model):
         return name_of(self)
 
 
+class KeptPictures(models.Manager):
+    """The pictures that nobody took away. What an item's `pictures` gives goes through this too."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(dropped_at=None)
+
+
 class Picture(models.Model):
     """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
 
@@ -701,6 +778,10 @@ class Picture(models.Model):
     height = models.PositiveIntegerField()
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     added_at = models.DateTimeField(auto_now_add=True)
+    dropped_at = models.DateTimeField(null=True, db_index=True)  # taken away, but it can still come back
+
+    objects = KeptPictures()
+    everything = models.Manager()
 
     class Meta:
         ordering = ["pk"]
@@ -714,14 +795,51 @@ class Picture(models.Model):
         return self.name.replace(".jpg", "-m.jpg")
 
 
+class Action(models.Model):
+    """One thing that someone did, to one item or to many, so that all of it can be undone. See history.py."""
+
+    class Kind(models.TextChoices):
+        ADD = "add", _("Added")
+        EDIT = "edit", _("Changed")
+        MOVE = "move", _("Moved to another collection")
+        PLACE = "place", _("Put somewhere else")
+        REMOVE = "remove", _("Removed")
+        BACK = "back", _("Put back")
+        IMPORT = "import", _("Imported")
+        BOX = "box", _("Put in a box or taken out")
+        APART = "apart", _("Set apart from other copies")
+        JOIN = "join", _("Counted together with another copy")
+        PICTURE = "picture", _("Changed the pictures")
+        SOURCE = "source", _("Updated from its source")
+        LISTS = "lists", _("Changed what is in a list")
+        YOURS = "yours", _("Changed what you noted for yourself")
+        UNDO = "undo", _("Undid a change")
+
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="actions")
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    kind = models.CharField(max_length=10, choices=Kind)
+    also = models.JSONField(null=True)  # what it did that only this person may know of: see history.Beside
+    final = models.BooleanField(default=False)  # it can't be undone
+    undone_at = models.DateTimeField(null=True)
+    undoes = models.ForeignKey("self", models.SET_NULL, null=True, related_name="+")
+
+    class Meta:
+        ordering = ["-pk"]
+
+    @property
+    def can_undo(self) -> bool:
+        return not self.final and self.undone_at is None
+
+
 class ItemChange(models.Model):
-    """What changed in what an item is, and who or which source changed it."""
+    """What changed about an item, and who or which source changed it."""
 
     item = models.ForeignKey(Item, models.CASCADE, related_name="changes")
-    at = models.DateTimeField(auto_now_add=True)
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
     by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     source = models.CharField(max_length=30, blank=True)  # empty when a person did it
     values = models.JSONField()  # {path: [old, new]}
+    action = models.ForeignKey(Action, models.SET_NULL, null=True, related_name="changes")  # what it was part of
 
     class Meta:
         ordering = ["-pk"]

@@ -9,16 +9,18 @@ import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from functools import cached_property, lru_cache
+from typing import NamedTuple
 
-from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from hoardstuff import lookup
+from hoardstuff import kept, lookup
 
 from . import printed_books
 from .access import shelve, shelves_of
 from .facets import plain
-from .models import ADDS, CollectionType, Item
+from .models import ADDS, Collection, CollectionType, Item
 from .series import Layout, spot_of
 from .wording import said
 
@@ -153,6 +155,7 @@ class Slot:
     maker: str = ""
     number: str = ""  # in a catalogue
     beside: bool = False  # a rarity: shown after the book, and not counted
+    guessed: bool = False  # it follows from the years before it, and nobody checked yet that it was made
 
     @cached_property
     def wanted(self) -> str:
@@ -166,12 +169,13 @@ class Slot:
         return "|".join(plain(part) if part else "" for part in parts)[:300]
 
 
-def _coins(line: str, us: bool, marked_from: int | None) -> list[Slot]:
+def _coins(line: str, us: bool, marked_from: int | None, today: int) -> list[Slot]:
     head, title, face_value, maker = [part.strip() for part in [*line.split("|"), "", "", ""][:4]]
-    dated = re.match(r"(\d{3,4})(?:\s?[-–]\s?(\d{4})\b)?", head)
+    dated = re.match(r"(\d{3,4})(?:\s?[-–]\s?(\d{4}\b|today\b))?", head, re.IGNORECASE)
     if not dated:
         return [Slot(title or head, title=title or head, face_value=face_value, maker=maker)]
-    first, last, rest = int(dated[1]), int(dated[2] or dated[1]), head[dated.end() :]
+    first, last, rest = int(dated[1]), dated[2] or dated[1], head[dated.end() :]
+    last = today if last.casefold() == "today" else int(last)
     on_it = re.match(r"\s?[-–]\s?([A-Za-z]{1,2})\b", rest)
     marks, rest = ([on_it[1].upper()], rest[on_it.end() :]) if on_it else ([], rest)
     tokens = rest.replace(",", " ").split()
@@ -205,17 +209,15 @@ def _stamps(line: str) -> list[Slot]:
 
 
 @lru_cache(maxsize=200)
-def read(lines: str, *, stamps: bool = False, us: bool = False, marked_from: int | None = None) -> tuple[Slot, ...]:
-    """The places that these lines ask for, each once: by year, and otherwise as they were written.
-
-    *marked_from* is only known for our own books: see printed_books.py."""
+def _read(lines: str, stamps: bool, us: bool, marked_from: int | None, checked: int, today: int) -> tuple[Slot, ...]:
     found = {}
     for line in lines.splitlines():
         text = line.strip()[:LONGEST]
         beside, text = text.startswith("?"), text.removeprefix("?").strip()
         if text:
-            for slot in _stamps(text) if stamps else _coins(text, us, marked_from):
-                slot = replace(slot, beside=beside)
+            for slot in _stamps(text) if stamps else _coins(text, us, marked_from, today):
+                guessed = bool(checked and slot.year and slot.year > checked)
+                slot = replace(slot, beside=beside or guessed, guessed=guessed)
                 found.setdefault(slot.key, slot)
         if len(found) >= MOST:
             break
@@ -223,6 +225,16 @@ def read(lines: str, *, stamps: bool = False, us: bool = False, marked_from: int
     if not stamps:
         slots.sort(key=lambda slot: slot.year or 0)
     return tuple(slots)
+
+
+def read(
+    lines: str, *, stamps: bool = False, us: bool = False, marked_from: int | None = None, checked: int = 0
+) -> tuple[Slot, ...]:
+    """The places that these lines ask for, each once: by year, and otherwise as they were written.
+
+    *marked_from* is only known for our own books, and so is *checked*, the last year that is sure: see
+    printed_books.py."""
+    return _read(lines, stamps, us, marked_from, checked, timezone.localdate().year)
 
 
 @dataclass(frozen=True)
@@ -330,10 +342,14 @@ class Design:
         return len(last) > 3 and bool(alone[last]) and len(titles) == 1 and _words(last) in words
 
 
-@lru_cache(maxsize=100)
 def design_of(printed: printed_books.Printed) -> Design:
+    return _design_of(printed, timezone.localdate().year)
+
+
+@lru_cache(maxsize=100)
+def _design_of(printed: printed_books.Printed, today: int) -> Design:
     us = printed.maker == printed_books.US
-    slots = read(printed.lines, us=us, marked_from=printed.marked_from)
+    slots = read(printed.lines, us=us, marked_from=printed.marked_from, checked=printed_books.CHECKED)
     return Design(slots, printed.maker, printed.face_value, printed.coin, printed.known_by, printed)
 
 
@@ -371,9 +387,12 @@ class Laid:
 
     def pages(self) -> list[tuple[str, list]]:
         """The places with a heading above each group, and the rarities last."""
-        found, rare = {}, []
+        found, rare, new = {}, [], []
         for spot in self.layout.spots:
             slot = spot.slot
+            if slot.guessed:
+                new.append(spot)
+                continue
             if slot.beside:
                 rare.append(spot)
                 continue
@@ -384,29 +403,66 @@ class Laid:
             else:
                 heading = _("%(year)ss") % {"year": slot.year // 10 * 10} if slot.year else ""
             found.setdefault(heading, []).append(spot)
+        if new:
+            found[_("Newer than this book")] = new
         return [*found.items(), *([(_("Rare varieties and errors"), rare)] if rare else [])]
+
+
+class Row(NamedTuple):
+    """What is read of a coin or stamp to find its places."""
+
+    pk: int
+    owner_id: int | None
+    title: str
+    maker: str
+    year: int | None
+    series: str
+    data: dict
+
+
+@dataclass(frozen=True)
+class Held:
+    """A coin or stamp that someone has, while looking for its places. *show* gets the ones a page needs whole."""
+
+    pk: int
+    collection_id: int
+    belongs_to: object  # as Item.belongs_to
+
+
+@kept.until_changed(most=50)
+def _held(shelf: int) -> dict[Facts, list[Held]]:
+    """What is in a collection, by what it says it is: someone with thousands of coins has many of the same."""
+    collection = Collection.objects.select_related("owner").get(pk=shelf)
+    usual = None if collection.joint else collection.owner
+    rows = Item.objects.filter(collection=shelf).order_by("sort_title", "pk").values_list(*Row._fields)
+    rows = [Row(*row) for row in rows]
+    owners = get_user_model().objects.in_bulk({row.owner_id for row in rows} - {None})
+    alike = defaultdict(list)
+    for row in rows:
+        alike[Facts.of(row)].append(Held(row.pk, shelf, owners.get(row.owner_id) or usual))
+    return dict(alike)
 
 
 def lay_out(user, shelf, books) -> list[Laid]:
     """What is in these books and what is missing, as far as this person may know. *books* are rows of SlotBook, or
-    the ones that come with HoardStuff."""
+    the ones that come with HoardStuff. What fills the places is Held: see *show*."""
     shelves = shelves_of(user, type=shelf.type_id) | {shelf.pk: shelf}
-    designs = [design_of(book) if isinstance(book, printed_books.Printed) else design(book) for book in books]
-    near = _near(shelves, designs)
-    alike = defaultdict(list)  # someone with thousands of coins has many of the same
-    for item in near:
-        alike[Facts.of(item)].append(item)
+    alike = defaultdict(list)
+    for each in shelves:
+        for facts, held in _held(each).items():
+            alike[facts] += held
     adds = shelf.role_of(user) in ADDS
     found = []
-    for book, each in zip(books, designs, strict=True):
+    for book in books:
+        row = None if isinstance(book, printed_books.Printed) else book
+        each = design(row) if row else design_of(book)
         placed, unsure = defaultdict(list), []
-        for facts, items in alike.items():
+        for facts, held in alike.items():
             places, perhaps = each.places_of(facts)
             for at in places:
-                placed[at] += items
+                placed[at] += held
             if perhaps:
-                unsure += [item for item in items if item.collection_id == shelf.pk]
-        row = None if isinstance(book, printed_books.Printed) else book
+                unsure += [one for one in held if one.collection_id == shelf.pk]
         left_out, spots = set(row.left_out) if row else set(), []
         for at, slot in enumerate(each.slots):
             member = lookup.Member(_titled(slot), source_id=slot.key, date=str(slot.year or ""), beside=slot.beside)
@@ -418,17 +474,27 @@ def lay_out(user, shelf, books) -> list[Laid]:
     return found
 
 
+def show(user, shelf, laid: Laid) -> None:
+    """Gets the things themselves for the page of one book: the first in each place, or the ones elsewhere that could
+    fill it, and those that may belong in it."""
+    spots = laid.layout.spots
+    for spot in spots:
+        spot.items, spot.others = spot.items[:1], [] if spot.items else spot.others
+    wanted = {held.pk for spot in spots for held in [*spot.items, *spot.others]} | {held.pk for held in laid.unsure}
+    shelves = shelves_of(user, type=shelf.type_id) | {shelf.pk: shelf}
+    items = Item.objects.filter(collection__in=list(shelves)).select_related("owner")
+    items = items.defer("search_text", "private_text", "notes", "synced", "edited").in_bulk(wanted)
+    shelve(items.values(), shelves)
+
+    def whole(held: list[Held]) -> list[Item]:
+        return [items[one.pk] for one in held if one.pk in items]
+
+    for spot in spots:
+        spot.items, spot.others = whole(spot.items), whole(spot.others)
+    laid.unsure = sorted(whole(laid.unsure), key=lambda item: (item.sort_title, item.pk))
+
+
 def _titled(slot: Slot) -> str:
     """What a place is called by itself: "1999-P Delaware"."""
     own = slot.title if slot.title and slot.title not in slot.label else ""
     return " ".join(filter(None, (slot.label, own, said(slot.maker) if slot.maker else "")))
-
-
-def _near(shelves: dict, designs: list[Design]) -> list[Item]:
-    """The things that may be in one of these books, by their year."""
-    years = [year for each in designs for year in each.by_year]
-    items = Item.objects.filter(collection__in=list(shelves)).select_related("owner")
-    if years and None not in years:
-        items = items.filter(Q(year=None) | Q(year__range=(min(years), max(years))))
-    items = items.defer("search_text", "private_text", "notes", "synced", "edited")
-    return shelve(items.order_by("sort_title", "pk"), shelves)

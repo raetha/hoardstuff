@@ -20,12 +20,28 @@ from psycopg import IsolationLevel
 
 from hoardstuff import BUILD, env, kept
 
-from . import ABOUT, DATABASE, STATE, Backup, Failed, alone, every, folder, name_for, note, read, schedule
+from . import (
+    ABOUT,
+    BEFORE_ANOTHER,
+    DATABASE,
+    RESTORE_STATE,
+    STATE,
+    Backup,
+    Failed,
+    alone,
+    every,
+    folder,
+    name_for,
+    note,
+    read,
+    schedule,
+)
 
 log = logging.getLogger(__name__)
 
 PART = ".making"
 SET_ASIDE = "before-restore-"
+RESTORING = ".restoring"  # what the names of everything that putting one back needs start with
 RUNNING = ".running"
 LEFT_OUT = {
     DATABASE,
@@ -33,6 +49,7 @@ LEFT_OUT = {
     f"{DATABASE}-shm",
     f"{DATABASE}-journal",
     STATE,
+    RESTORE_STATE,
     RUNNING,
     kept.FILE,
     "lost+found",
@@ -42,10 +59,13 @@ SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop H
 
 
 def in_the_backup(name: str) -> bool:
-    """Whether something at the top of the data folder belongs in a backup. The database goes its own way."""
+    """Whether something at the top of the data folder belongs in a backup. The database goes its own way.
+
+    Plugins are code that runs here, so where those are is never filled from a backup."""
     path = settings.DATA_DIR / name
-    mine = name in LEFT_OUT or name.startswith((SET_ASIDE, ".restoring"))
-    return not mine and not path.is_symlink() and path.resolve() != folder().resolve()
+    mine = name in LEFT_OUT or name.startswith((SET_ASIDE, RESTORING))
+    holds = any(other.resolve().is_relative_to(path.resolve()) for other in (folder(), settings.PLUGINS_DIR))
+    return not mine and not path.is_symlink() and not holds
 
 
 def _refuse(error: OSError) -> None:
@@ -142,13 +162,14 @@ def check(database: Path) -> None:
     raise Failed(_("The database is damaged."))
 
 
-def _count(database: Path, table: str) -> int:
+def count(database: Path, table: str) -> int:
     with closing(sqlite3.connect(database)) as copy:
         return copy.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
 
 def _make(why: str) -> Backup:
-    now = timezone.now()
+    while (folder() / name_for(now := timezone.now())).exists():  # there is one of this very second
+        time.sleep(0.1)
     earlier = every()
     part = folder() / PART
     shutil.rmtree(part, ignore_errors=True)  # of one that was cut off
@@ -164,8 +185,8 @@ def _make(why: str) -> Backup:
             "made": now.isoformat(),
             "why": why,
             "version": BUILD,
-            "things": _count(part / DATABASE, "inventory_item"),
-            "people": _count(part / DATABASE, "accounts_user"),
+            "things": count(part / DATABASE, "inventory_item"),
+            "people": count(part / DATABASE, "accounts_user"),
             "size": sum(path.stat().st_size for path in part.rglob("*") if path.is_file()),
         }
         with (part / ABOUT).open("w") as out:
@@ -177,8 +198,9 @@ def _make(why: str) -> Backup:
     except BaseException:
         shutil.rmtree(part, ignore_errors=True)
         raise
-    for old in every()[schedule.kept() :]:
-        shutil.rmtree(old.path, ignore_errors=True)
+    if why != BEFORE_ANOTHER:  # the oldest may be the one that is put back
+        for old in every()[schedule.kept() :]:
+            shutil.rmtree(old.path, ignore_errors=True)
     return read(done)
 
 

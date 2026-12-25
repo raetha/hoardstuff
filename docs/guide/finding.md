@@ -20,7 +20,7 @@ To start from one collection, open it and choose **More filters**. On a thing's 
 
 ### One coin out of thousands
 
-Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
+Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Art has its **subject** there, and jewelry its **metal** and **stones**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
 
 You can also search for a coin the way collectors write it: **1909-S** finds the coins of 1909 with an S, and **1909-S VDB** the one with the initials.
 
@@ -44,7 +44,7 @@ Can't decide? Choose **Pick one for me** in a collection, in one of your lists o
 - **Unread**, beside it, leaves out what you know already. It says **Unwatched** for films, and **Not started** when there are several types.
 - Narrow a search down first to be more exact: games for five people that take up to an hour, or unwatched comedies.
 
-It doesn't pick what is lent to someone else, and picks a film rather than the box it is in, unless nothing else fits. Of a series, it only picks the first part that is new to you.
+It doesn't pick what is lent to someone else, and picks a film rather than the box it is in, and a game rather than its expansion, unless nothing else fits. Of a series, it only picks the first part that is new to you.
 
 ## Statistics
 

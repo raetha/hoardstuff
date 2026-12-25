@@ -4,7 +4,9 @@
 or shares things has to think of them. Only this module writes the columns that say so."""
 
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
+from itertools import batched
 
 from django import forms
 from django.db import transaction
@@ -16,7 +18,7 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import jobs
 
-from . import boxes, copies, private
+from . import additions, boxes, copies, history, private
 from .access import open_collection, shelve, shelves_of
 from .models import Collection, Item
 
@@ -49,6 +51,26 @@ def put_in_bin(thing, *, by) -> None:
 
 
 @transaction.atomic
+def put_all_in_bin(items, *, by) -> None:
+    """The same for many things at once, none of which is in there yet."""
+    said = {"binned_at": timezone.now(), "binned_by": by}
+    for some in batched((item.pk for item in items), 500, strict=False):
+        Item.everything.filter(Q(pk__in=some) | Q(box__in=some), binned_at=None).update(**said)
+
+
+@transaction.atomic
+def take_all_out(items) -> None:
+    """The opposite, for things that aren't in a box."""
+    together = {}
+    for item in items:
+        together.setdefault(item.binned_at, []).append(item.pk)
+    for when, numbers in together.items():
+        for some in batched(numbers, 500, strict=False):
+            there = Item.everything.filter(Q(pk__in=some) | Q(box__in=some), binned_at=when)
+            there.update(binned_at=None, binned_by=None)
+
+
+@transaction.atomic
 def let_go(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
     """Marks it as sold, given away or lost. What is in a box set goes along, and something that goes by itself is no
     longer in its box."""
@@ -78,6 +100,20 @@ def put_back(thing) -> None:
             _write(thing, box=None)
         elif thing.follow(box):
             thing.save()
+
+
+@transaction.atomic
+def as_it_was(item: Item, was: dict | None, *, by) -> None:
+    """Undoes what the other functions did. *was* is what history.py kept as `removed`."""
+    was = was or {}
+    if item.binned_at and "bin" not in was:
+        put_back(item)
+    how, on, got = was.get("how", ""), was.get("on"), was.get("got")
+    said = {"gone_on": on and date.fromisoformat(on), "gone_to": was.get("to", ""), "gone_for": got and Decimal(got)}
+    if how != item.gone or how and any(getattr(item, name) != value for name, value in said.items()):
+        let_go(item, how, on=said["gone_on"], to=said["gone_to"], got=said["gone_for"])
+    if "bin" in was and not item.binned_at:
+        put_in_bin(item, by=by)
 
 
 @jobs.every(minutes=60)
@@ -178,10 +214,11 @@ class RemoveForm(forms.Form):
     )  # fmt: skip
 
     keep = forms.BooleanField(required=False, label=gettext_lazy("Keep what is in it, each on its own"))
+    along = forms.BooleanField(required=False, label=gettext_lazy("What goes with it goes too"))
 
-    def __init__(self, *args, item: Item, **kwargs):
+    def __init__(self, *args, item: Item, user, **kwargs):
         super().__init__(*args, **kwargs)
-        self.item = item
+        self.item, self.with_it = item, [] if item.gone else additions.that_go_along(item, user)
         self.initial = {
             "why": item.gone or BIN, "on": item.gone_on if item.gone else timezone.localdate(),
             "to": item.gone_to, "got": item.gone_for, "count": 1,
@@ -194,6 +231,10 @@ class RemoveForm(forms.Form):
                 "%(inside)s things in this box. Without this, they go too.",
                 inside,
             ) % {"inside": inside}
+        if self.with_it:
+            self.fields["along"].help_text = ", ".join(one.called for one in self.with_it)
+        else:
+            del self.fields["along"]
         if item.gone or item.copies < 2 or item.box_id:
             del self.fields["count"]
         else:
@@ -238,6 +279,13 @@ class RemoveForm(forms.Form):
             boxes.empty(item)
         if said.get("count", item.copies) < item.copies:
             item = copies.set_apart(item, by=by, count=said["count"]) or item
+        along = self.with_it if said.get("along") and item.pk == self.item.pk else []
+        history.watch(*along)
+        for one in along:
+            if said["why"] == BIN:
+                put_in_bin(one, by=by)
+            else:
+                let_go(one, said["why"], on=said["on"], to=said["to"])
         if said["why"] == BIN:
             put_in_bin(item, by=by)
         else:

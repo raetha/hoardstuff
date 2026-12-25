@@ -30,7 +30,7 @@ class Shelfie(Plugin):
     about = "Your books, and what you paid."
     kinds = (
         "books",
-    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, barcode, none
+    )  # any of books, screen, music, comics, boardgames, videogames, lego, cards, sportscards, coins, stamps, art, jewelry, barcode, none
     file_help = "In Shelfie: Settings, then Export."
     file_link = "https://shelfie.example/settings/export"  # if everyone gets it from the same page
 
@@ -166,6 +166,8 @@ Every method is optional: fill in what the service can do.
 - `enrich` adds what the service only gives for one thing at a time, once someone picked it.
 - `has_editions` and `editions` are for a service whose search finds a work, and not the edition someone has.
 - `whole_series` gets the name of a series, a few `things` that someone has of it as `Candidate`s, and the kind. Give a `WholeSeries` with a `Member` for everything in it, or `None`. Find the series through those things where you can, since a name can stand for several. Fill in `number` if the series has them, `date` as a year or a whole date, and `announced=True` for what isn't out and has no date. HoardStuff puts them in order and drops a list that has none of the things in it. `series_kinds` names the kinds you can do this for, if they aren't the same as `kinds`.
+- `everything_of` is the same for what one maker made, such as the albums of an artist or the sets of a LEGO theme. It gets the maker's name. In both, `beside=True` is for what belongs there but shouldn't count, and `part` names a part of a large list, such as a subtheme. `beyond(number, printed)` says whether a card is numbered past the size of its set.
+- `additions` gets a game as a `Candidate`, and gives a `WholeSeries` with a `Member` for every expansion or add-on that was made for it, or `None`. The game may come from another source, or be typed in: find it by its title and year then, and only when that is sure. Set `beside=True` for promos and what fans made: those show, but don't count as missing. For the other way round, fill in `extends` of an expansion's `Candidate` with the games it is for, each as `{"title": ..., "source_id": ...}`.
 - **Comics:** `comics_in(text)` gives what "Batman (2016) #50" can mean, as a name, a number and the year the series began, likeliest first. Name a series with `series_name(name, began)` and an issue with `comic_title`, so that the same comic is called the same whichever source it comes from. A comic's barcode has 14 or 17 digits with the small one beside it.
 - `spine` gets the `source_id` of something that was added, and says where a picture of its spine or the side of its box is: `Spine(url)`. When the spine is only the right edge of a larger picture, `edge` is how much of the width that is, in percent, and `whole` the width of that picture over its height. Asked by itself, some minutes later.
 - `seasons` is for series on disc. Give the candidate `show=True`, and `seasons` returns the ones that came out, each with its year. Once someone picked a single one, its number stands after an `@` in the `source_id` that `enrich` and `by_id` get, as in `1438@2`.

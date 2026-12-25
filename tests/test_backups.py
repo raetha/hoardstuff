@@ -259,6 +259,13 @@ def _present(data) -> set:
     return set(Item.objects.values_list("title", flat=True))
 
 
+def _files(data) -> dict:
+    """What is in every file but the backups and what HoardStuff notes about them."""
+    apart = {"backups", "restore.json", "backups.json", ".running", ".changes", ".restoring-opening"}
+    paths = [path for path in data.rglob("*") if path.relative_to(data).parts[0] not in apart and path.is_file()]
+    return {str(path.relative_to(data)): path.read_bytes() for path in paths}
+
+
 def _change_everything(data) -> None:
     Item.objects.update(title="Changed")
     (data / "media/covers/one.webp").unlink()
@@ -288,7 +295,7 @@ def test_everything_comes_back(book, data, zipped, capsys):
         assert (aside / "hoardstuff.db").read_bytes() == b"what was here"
     else:
         assert backups.every()[0].why == "before putting another back"
-    assert not (data / restoring.WORK).exists() and not (backups.folder() / restoring.UNPACKED).exists()
+    assert not list(data.glob(".restoring*")) and not (data / "restore.json").exists()
 
 
 @whole
@@ -331,7 +338,7 @@ def test_what_cant_be_put_back_changes_nothing(book, data):
 @whole
 def test_a_folder_that_cant_be_moved_puts_everything_back(book, data, monkeypatch):
     made = making.make("when asked")
-    before = sorted(data.rglob("*"))
+    before = _files(data)
     real, moved = os.rename, []
 
     def rename(source, target):
@@ -341,10 +348,9 @@ def test_a_folder_that_cant_be_moved_puts_everything_back(book, data, monkeypatc
         real(source, target)
 
     monkeypatch.setattr(os, "rename", rename)
-    with pytest.raises(backups.Failed, match="Nothing was changed"):
-        restoring._swap(restoring._prepare(made))
-    restoring.shutil.rmtree(data / restoring.WORK)
-    assert sorted(data.rglob("*")) == before
+    with pytest.raises(backups.Failed, match="Not allowed. Nothing was changed"):
+        restoring.restore(made.name, keep_present=False)
+    assert _files(data) == before
 
 
 def test_the_command_lists_them(people, capsys):

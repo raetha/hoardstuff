@@ -25,6 +25,19 @@ def _written(shelf: int, path: str) -> dict:
     return dict(Counter(value for value in values.iterator(chunk_size=5000) if value))
 
 
+@kept.until_changed(most=200)
+def _listed(shelf: int, path: str) -> dict:
+    """For a field with several values: which things have each, and how it is written there."""
+    found = {}
+    rows = Item.objects.filter(collection=shelf).order_by().values_list("pk", path)
+    for number, values in rows.iterator(chunk_size=5000):
+        for value in values if isinstance(values, list) else ():
+            things, names = found.setdefault(plain(str(value)), (set(), Counter()))
+            things.add(number)
+            names[str(value)] += 1
+    return found
+
+
 @dataclass
 class Pick:
     name: str  # in an address
@@ -41,6 +54,14 @@ class Pick:
         return {self.name: self.chosen} if self.chosen not in ("", ANY) else {}
 
 
+def _among(field: dict, has: dict, chosen: str) -> Pick:
+    """A pick of one value out of those that things have several of, such as the stones in a ring."""
+    chosen = chosen if chosen in has else ""
+    options = sorted(((key, names.most_common(1)[0][0]) for key, (_, names) in has.items()), key=lambda o: o[1])
+    fits = Q(pk__in=has[chosen][0]) if chosen else Q()
+    return Pick(f"data.{field['key']}", said(field["label"]), options, chosen, fits)
+
+
 def picks_of(shelf, given) -> list[Pick]:
     """What can be picked in this collection, and what is. *given* is the query of its page."""
     found = []
@@ -53,6 +74,10 @@ def picks_of(shelf, given) -> list[Pick]:
         if not field.get("pick") or field.get("private"):
             continue
         path, ways, names = f"data__{field['key']}", {}, {}
+        if field["kind"] == "list":
+            if has := _listed(shelf.pk, path):
+                found.append(_among(field, has, given.get(f"data.{field['key']}", "")))
+            continue
         for value, times in _written(shelf.pk, path).items():
             ways.setdefault(plain(str(value)), []).append(value)
             names.setdefault(plain(str(value)), Counter())[str(value)] += times

@@ -168,9 +168,12 @@ def keep(loan: Loan) -> None:
 
 
 @transaction.atomic
-def lend(loan: Loan, *, by, reply: str = "") -> None:
-    """Notes that someone has a thing now. If they had asked for it, that is a yes."""
+def lend(loan: Loan, *, by, reply: str = "", along=()) -> None:
+    """Notes that someone has a thing now. If they had asked for it, that is a yes. What goes *along* gets a loan of
+    its own, since it can come back by itself."""
     keep(loan)
+    for one in along:
+        keep(Loan(item=one, borrower=loan.borrower, name=loan.name, lent_on=loan.lent_on, due_on=loan.due_on))
     if loan.borrower:
         asked = BorrowRequest.objects.filter(item=loan.item_id, user=loan.borrower, answer="")
         asked.update(answer=BorrowRequest.Answer.YES, answered_by=by, reply=reply)

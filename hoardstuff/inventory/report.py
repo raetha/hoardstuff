@@ -18,6 +18,7 @@ from .access import shelve, shelves_of
 from .models import Item
 from .places import Places
 
+UNSAID = ("number", "list")  # kinds of fields that seldom tell which one it is, such as pages or genres
 ROOMS = 2  # how many steps of a place make a heading, such as Home › Study
 
 
@@ -50,9 +51,9 @@ class Room:
 def _about(item) -> list[str]:
     """What an insurer needs to tell which one it is."""
     # A bare number, such as of pages or players, says nothing here.
-    telling = [spec["key"] for spec in item.collection.fields if spec.get("column") and spec["kind"] != "number"]
-    own = [item.data.get(key) for key in telling]
-    short = [str(value) for value in own if value and not isinstance(value, list) and value != item.maker]
+    named = [f for f in item.collection.fields if f.get("report") or f.get("column") and f["kind"] not in UNSAID]
+    own = [", ".join(v) if isinstance(v, list) else v for v in (item.data.get(field["key"]) for field in named)]
+    short = [str(value) for value in own if value and value != item.maker]
     found = [", ".join(str(part) for part in (item.maker, item.year, *short) if part)]
     if item.identifier:
         found.append(_("Number %(identifier)s") % {"identifier": item.identifier})

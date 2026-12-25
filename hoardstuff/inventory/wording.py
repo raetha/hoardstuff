@@ -24,6 +24,8 @@ ONE = {
     "sports card": gettext_lazy("a sports card"),
     "coin": gettext_lazy("a coin"),
     "stamp": gettext_lazy("a stamp"),
+    "artwork": gettext_lazy("an artwork"),
+    "piece of jewelry": gettext_lazy("a piece of jewelry"),
 }
 COUNTED = {
     "book": ngettext_lazy("%(total)s book", "%(total)s books", "total"),
@@ -36,6 +38,8 @@ COUNTED = {
     "sports card": ngettext_lazy("%(total)s sports card", "%(total)s sports cards", "total"),
     "coin": ngettext_lazy("%(total)s coin", "%(total)s coins", "total"),
     "stamp": ngettext_lazy("%(total)s stamp", "%(total)s stamps", "total"),
+    "artwork": ngettext_lazy("%(total)s artwork", "%(total)s artworks", "total"),
+    "piece of jewelry": ngettext_lazy("%(total)s piece of jewelry", "%(total)s pieces of jewelry", "total"),
 }
 SERIES, SET = gettext_noop("Series"), gettext_noop("Set")
 
@@ -47,7 +51,7 @@ def _words() -> set[str]:
 
     found = {SERIES, SET}
     for kind in BUILTIN_TYPES:
-        found |= {kind["name"], kind["noun"], kind["maker_label"]}
+        found |= {kind["name"], kind["noun"], kind["maker_label"], kind["additions"]}
         for field in kind["fields"]:
             found |= {field["label"], field.get("hint", ""), field.get("unit", ""), *field.get("options", ())}
             if isinstance(field.get("column"), str):

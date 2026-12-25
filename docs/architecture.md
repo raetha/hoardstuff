@@ -24,7 +24,9 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish.
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
+- `inventory/additions.py` knows which things go with another one, such as expansions with their game.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
+- `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
 ## Data
@@ -71,7 +73,7 @@ How it works:
 
 Two people who share collections can both have Dune, and one person can have it twice. Each of those is an item, and nothing ties them together in the database: `inventory/copies.py` works out which items are copies of one edition when a page asks, among the things that person may see. A table of editions that items point to was the other option. It would let one person's correction change someone else's thing, and tell people that a copy they can't see exists.
 
-- `copies.same` goes by ISBN first, then by the source's number, then by barcode. A source's number outranks a barcode because everything in one box can carry the same one. Without any of those, it is the same work with nothing that tells the two apart, such as another format, publisher or year. When in doubt, they are shown as editions.
+- `copies.same` goes by ISBN first, then by the source's number, then by barcode. A source's number outranks a barcode because everything in one box can carry the same one. Without any of those, it is the same work with nothing that tells the two apart, such as another format, publisher or year, or for art another size. When in doubt, they are shown as editions.
 - A count is enough while nothing differs. "One more" raises it, and `copies.set_apart` takes one out again as an item of its own, with its share of the price. `copies.join` puts two back into one count. It only does that when nothing would be lost: what someone noted differently is named, and both stay.
 - A new copy started from someone else's item takes what the thing is, never what was noted about their copy or fields they marked private.
 - While adding, `copies.find` tells a person's own copy in this collection from the copies of others and those in other collections. Only the first stops a scanned stack from being added by itself.
@@ -85,8 +87,11 @@ Two people who share collections can both have Dune, and one person can have it 
 - **Each collection keeps its own lists.** One for the whole server would save some requests, but two series can have one name, keys belong to people, and what someone leaves out is up to them.
 - `lookup.whole_series` asks the plugins in order of their rank. A list counts only if at least one of the person's things is in it. That is what keeps out another series of the same name.
 - `WholeSeries.matches` goes by the source's own number, then the title, and then the number in the series, for translations. A title is enough when the thing says it is in the series. Otherwise the maker has to agree, or for a film the year, because many titles are used twice.
+- **Cards, comics and LEGO go by number** (`lookup.NUMBERED`), since many of them share a title. A title only counts for one without a number, when nothing else in the list is called that.
+- **A LEGO theme and an artist's albums go by maker**, so a list has a `by`: nothing for a series, `maker` for these. A plugin gives them with `everything_of`. MusicBrainz counts an album once and we have its releases, so albums are matched by title.
+- **Quiet kinds** (`series.QUIET`: LEGO, cards, comics) say nothing about what is missing until someone asks: no gaps in the Series view or on a thing's page, only a link. Nor does an artist's page of albums. Their lists are only fetched when someone chooses one on the page What's missing, and are then kept fresh like the others. This was asked for: few people want a whole set, and being told about hundreds of missing cards each time is no fun.
 - Where most things in a list have a number, the ones without are companions and maps. They are shown, but not counted.
-- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make. A set of cards has to be half full first, or a few cards would bring hundreds of gaps.
+- Without a list, the numbers of the things that are there tell the gaps. That works for every type, also ones people make. A set of cards has to be half full first, or a few cards would bring hundreds of gaps. Numbers never say that a series is complete, since nobody knows what the last one is.
 - What someone has in another collection of their own counts as had. A friend's copy doesn't, but is named. For someone who only looks at a collection, only what is in it counts.
 - A filter or search in the Series view hides the gaps, since what it hides isn't missing. The public page never has them.
 
@@ -97,9 +102,10 @@ A series has a source that lists its parts. Coins have none that lets us keep it
 - **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored (`SlotBook`). So a corrected book, or a coin that gets its year, is right everywhere at once.
 - **A coin that doesn't say enough is asked about, not guessed.** It shows under "These may belong here". In a book of a US coin that has mint marks, no mark means Philadelphia, as collectors read it.
 - Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
+- **A new year comes by itself only for a coin that stays the same** (`today` in its line), and doesn't count until someone checked that it was made (`printed_books.CHECKED`, `Slot.guessed`). No free source says which coins a mint makes, so designs and endings can't be automated: see "Coins of a new year" in [development.md](development.md).
 - Rarities stand beside the book and don't count, like a companion to a series.
 - `Printed.key` and `Slot.key` are stored, with a book and with what was left out. Never change either for a place that was there.
-- Thousands of coins are many of the same, so places are looked up once for each different set of facts. All 28 books for 10,000 coins take under a second on a laptop.
+- Thousands of coins are many of the same, so places are looked up once for each different set of facts. What each coin says is kept in memory until something changes, and only the coins that a page shows are fetched whole (`slots.show`). All 28 books for 10,000 coins take about a tenth of a second.
 - The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
 
 ## Box sets and seasons
@@ -112,6 +118,19 @@ What is in a box is an item of its own that points to the box (`Item.box`), one 
 - Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
 
 A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
+
+## What goes with something else
+
+An expansion is of no use without its game, so the shelf shows the game with how many go with it, and the game's page shows them. `CollectionType.additions` says what a type calls them ("Expansions", "Add-ons", or what someone typed for a type of their own). Empty means that the type has none.
+
+- **Not a box set.** What is in a box was bought with it, and follows it in everything. An expansion was bought by itself, can stand elsewhere, be lent by itself, belong to someone else and fit several games. So it is an item like any other, and an `Addition` links it to what it goes with, any number of times.
+- **An `Addition` can name a game that isn't here.** `base` is then empty, and its title and number at the source stay. When the game comes, `additions.settle` finds the two for each other, and a game that is deleted for good leaves its name behind.
+- **How they find each other:** by what the source says (`Candidate.extends`), by the source's list of the game (`AdditionList`), and otherwise by name, for what calls itself an expansion: "Catan: Seafarers" goes with "Catan". Only within the collections of one person, on the same shelf first, and for video games on the same platform. When someone says that two don't belong together, `apart` keeps that.
+- **An expansion without its game** stands on the shelf by itself, and its page says what is missing: "Goes with Catan, which isn't here". Only those who may change it read that, since someone can have linked it to a game that others can't see.
+- `additions.standing` leaves out what goes with something that is among the same things. So a filter that finds only the expansion still shows it. Search, statistics, lists and places know every expansion as a thing of its own. "Pick one" suggests the game.
+- **What is missing** is laid out like a series, by the same code (`series.spot_of`, `WholeSeries.matches`). It is asked for each game by itself and kept in `AdditionList`, with what someone left out. The page of a board game shows it openly. For a video game it is folded up, since that can be dozens of costumes. A public page never has it.
+- Moving a game takes along what goes with it unless someone unticks that, removing and lending only if they tick it. What also goes with another game that stays, stays (`additions.that_go_along`).
+- Everything that goes along gets a loan, or a date it was sold, of its own, so each can come back by itself.
 
 ## What was removed
 
@@ -174,8 +193,25 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - Showing and searching read one place, and never need to combine two. The other option, keeping only the source's values and laying people's over them, would need that in every query on three databases.
 - A refresh (`details.take`) updates `synced`, and what is shown wherever nobody has their own value. A value that is the same as the source's is nobody's own. A detail someone emptied stays empty. One the source stops giving stays as it was.
 - Going back copies the source's value over and takes the path out of `edited`.
-- Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history. The history covers what a thing is, not what is noted about a copy: a price or note that was taken out should be gone.
-- The history shows only to people who can change the thing.
+- Change a thing inside `details.changing(item, by=person)` or with `details.save`, which mark what is that person's and write the history.
+- The history shows only to people who can change the thing. The rest of it is in "Undoing".
+
+## Undoing
+
+What someone does in one go is an `Action`, whether to one thing or to 2,000. Under it is an `ItemChange` for each thing, with what each detail was before and after. `inventory/history.py` writes both, and `inventory/undoing.py` does the opposite.
+
+- **Wrap what changes things in `history.doing(person, kind, *things)`**, and say what happened with `history.tell`, which adds the button. It reads the things before and after, and keeps the difference, so the code in between needn't say what it does. That is why a new way to change something can't forget a detail. A thing that is only known later goes to `watch`, and a new one to `made`. `details.save` tells what a thing is by itself, also outside of an action, for what a source changes.
+- It costs a query for each 500 things before and after, and little time: a change to 2,000 things takes a tenth longer with it.
+- **Undoing asks each thing by itself**, with the rules of its own page, so nobody can undo what they couldn't do by hand. Whoever may change a thing may undo what someone else did to it.
+- **What was changed again since stays.** Otherwise undoing something from last month would also throw away what was done after it. One single detail can be put back over that, from the thing's history, since someone then points at that very detail.
+- **Undoing is an action too**, so it can be undone, which the pages call "Redo". The first one is only marked as undone when whoever did it undid it, or when nothing is left of it that only others can undo.
+- Undoing something new puts it in the bin instead of deleting it. A copy that was set apart from a count is counted with the others again, if they are still alike. Neither that nor joining copies by hand (`final`) can be undone, since the other row is gone.
+- What an action did beside the things, in lists and to someone's own side of a thing, is in `Action.also`. Only whoever did it sees that and can undo it.
+- **Prices and notes in the history** follow who had the thing at the time (`undoing.hidden`): someone it was moved or given to doesn't learn what was noted before. Places go through `Places`.
+- A picture that is taken away only gets a `dropped_at`, and `item.pictures` and `Picture.objects` leave it out. A job deletes it after 30 days. `Picture.everything` has them all.
+- **It clears itself.** A job deletes what is older than `history_days`, a year unless the server's owner chose otherwise. 134,000 changes take about 18 MB.
+- An export has what changed in what a thing is, but not the actions, or what was noted about a copy: those only mean something on the server where they happened.
+- **Not covered:** bringing back an export, things that go along with someone who leaves a collection, removed receipts and files, what someone said about what is missing beside a game, places, collections and their fields, joined copies, spines, tags, loans, wishes and settings. A collection has the bin.
 
 ## Where things are
 
@@ -183,7 +219,7 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 
 - A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
 - A new place is the family's when someone is in just one, and otherwise only theirs.
-- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text`, the history, or `fields_of`: an export has to add them itself, with `Places` for whoever asked for it.
+- `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text` or `fields_of`, and the history only names one after asking `Places`: an export has to add them itself, with `Places` for whoever asked for it.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
@@ -203,7 +239,7 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - Labels without a name are codes that nobody has yet. They aren't kept: a scan of one is like that of any unknown sticker.
 - Codes are shown and exported for whom `private.knows` says, and never in the offline copy.
 - The scanner takes a barcode of a product or a label from here at once. Any other code counts only after 0.7 seconds without one of those in sight, because boxes have a maker's QR codes too.
-- **Scanning into a place** (`inventory/moving_views.py`) posts each scan and loads only the answer, so the camera stays open. The last 30 moves are in the session, for undoing them. A tag decides by itself, and a barcode that several things have asks which.
+- **Scanning into a place** (`inventory/moving_views.py`) posts each scan and loads only the answer, so the camera stays open. The last 30 moves are in the session, each with the number of its action, for undoing them. A tag decides by itself, and a barcode that several things have asks which.
 - **NFC** in a page is only there in Chrome on Android. Phones open an address on a tag by themselves, so written tags hold the address of a label.
 
 ## Finding and counting
@@ -262,7 +298,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 - Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
 - The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
-- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing.
+- Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing. Undoing it takes as long.
 - A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
 
 ## Lists
@@ -350,8 +386,23 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - **The making runs in a process of its own,** the `backup` command. Reading a large database would slow every page down, and the copy needs Django to know a second database, which the process that serves pages shouldn't.
 - A backup counts once its folder has its final name, after its database was checked. Only then do old ones go, so a disk that fills up never costs the last good one.
 - How the last try went is in `backups.json` beside the database and not in it, because the database may be what is wrong.
-- **Putting one back needs HoardStuff to be stopped.** While it serves, it holds a lock on `/data/.running`, which works across containers. The backup is made ready beside the data first, updated to this version, and then moved in with renames. What was there is moved aside, so a broken database can be replaced too.
+- **A download can be locked with a password** (`locking.py`), in the [age](https://age-encryption.org/v1) format, so that it opens without HoardStuff too. It is locked while it is sent. What is kept on the server isn't: the data is beside it, a nightly backup would need the password stored there as well, and locked files can't be shared between backups.
+
 - Whoever may download a backup can read everything in it. They could already get into any account with a password link, but not unseen, so a download asks who is there and is written to the log.
+
+### Putting one back
+
+This replaces everything for everyone, so nothing may be half done, whatever happens.
+
+- **Most of it is done while people go on.** `restoring.prepare` unpacks the backup beside the data, checks it, updates its database to this version and tries every table. Only then is someone asked to say yes, with what is in it on the page. Their yes names what they saw, by a random key.
+- **It happens while nothing serves.** `asking.go` notes `go` in `restore.json` and stops gunicorn. Its main process then runs `entrypoint.py` again (`serving.on_exit`) instead of ending, so the container doesn't stop and needs no restart policy. That takes the lock which says that HoardStuff runs, `/data/.running`, makes a backup of what is here now, puts the other in, and starts over once more, since the secret key can be another one. Several workers are no trouble, because all have stopped.
+- **`closed.py` answers meanwhile,** with 503 and a page that goes on by itself, and with "ok" for the health check, or something might restart the container halfway.
+- **It can be cut off at any moment.** What goes and what comes is written down before the first file moves. Everything is a rename, and calling `put_in` again goes on where it was. After three tries, or when anything fails, all is moved back. With PostgreSQL or MariaDB the files go first and then the database, in one transaction, so a refusal there takes the files back too. A test cuts it off at every rename.
+- **`restore.json` isn't in the database,** which is replaced on the way. A step that nobody finished is forgotten at the next start, and after a day.
+- **Anyone may have made the file.** `unpacking.py` writes only plain files, only where a backup's files go, never the address of the database or where plugins are, and stops while there is room on the disk. A database with triggers or views is refused, as is one where nobody runs the server. What can't be checked is whose accounts are in it, so the page says to trust whoever made it.
+- **Everyone is signed out,** since a browser that was signed out after the backup was made would be let in again.
+- **An upload goes straight to the data folder,** like an export. `BodyLimitMiddleware` asks for the confirmation before it comes in, since a large one takes longer than a confirmation lasts.
+- The `restore` command does the same while HoardStuff is stopped, for when it doesn't start any more. It leaves the old files in `before-restore-…`.
 
 ## Setting up
 
@@ -548,6 +599,8 @@ Controls are plain and the same everywhere: ink, paper, and one strong colour fo
 **Views.** A type's shape says whether its things have a spine. Those in `looks.FLAT` have none, and `_bay.html`, lists and series show their front where a spine would be. A type says how it opens (`view`, or else what its shape suits) and a collection can say otherwise. The last view someone picked is kept in their session for each collection, since what suits books says nothing about coins.
 
 **Sections** are the level between a collection and its things, for collections of thousands: cards by game, coins by country. A field says it (`maker`, `series` or `data.` and a key), on the type or the collection. One collection for each game was the other way to do this. It would have made people choose before they add anything, and move cards afterwards. The first page of a collection shows them only when there are two or more, and any filter or search goes past them. Everyone who opens a collection sees its sections, also on a public link, so a private field never is one. They are counted in one pass over the collection and kept in memory until something changes. A page of a binder of 6,000 cards took 0.1 to 0.2 seconds where this was built.
+
+**Art and jewelry** are filled in by hand. Their fields follow [Object ID](https://icom.museum/en/resources/standards-guidelines/objectid/), the short list museums, police and insurers use to describe an object: kind, materials, measurements, marks, subject, period, maker and a description. Sizes are text, since people measure in centimetres or inches and a sculpture has three of them. The kind is in `format`, as for board games. `copies.title_tells` keeps their titles from joining things: a name like "pearl earrings" or "Untitled" says nothing about being the same one. Keywords found in pictures by a program never go in these fields.
 
 **Sets of cards** can have hundreds of cards, so the Sets view fetches the first of each and pages by set. Other series are short, and are shown whole.
 

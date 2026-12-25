@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff.asked import page_of, refused
-from hoardstuff.inventory import copies, private
+from hoardstuff.inventory import additions, copies, private
 from hoardstuff.inventory.access import open_item, shelves_of
 from hoardstuff.notices import telling
 
@@ -77,11 +77,13 @@ def past(request):
 
 def _loan_page(request, loan: Loan):
     item, new = loan.item, not loan.pk
-    form = LoanForm(request.POST or None, instance=loan, item=item)
+    along = additions.that_go_along(item, request.user) if new else []
+    along = [one for one in along if private.knows(one, request.user) and lending.free_of(one)]
+    form = LoanForm(request.POST or None, instance=loan, item=item, along=along)
     if form.is_valid():
         try:
             if new:
-                lending.lend(form.save(commit=False), by=request.user)
+                lending.lend(form.save(commit=False), by=request.user, along=form.chosen)
             else:
                 lending.keep(form.save(commit=False))
         except lending.NotFree:

@@ -15,10 +15,10 @@ from django.views.decorators.http import require_POST
 from hoardstuff.asked import page_of
 from hoardstuff.lending import loans
 
-from . import tags
+from . import history, tags
 from .access import shelve, shelves_of
 from .forms import PlaceForm
-from .models import Item, Place
+from .models import Action, Item, Place
 from .places import Places, put, take_away
 from .searching import matching
 
@@ -119,12 +119,14 @@ def place_fill(request, pk):
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
         chosen = [item for item in found if "all" in request.POST or str(item.pk) in ticked]
-        put(chosen, here)
+        with history.doing(request.user, Action.Kind.PLACE, *chosen) as done:
+            put(chosen, here)
         if chosen:
-            messages.success(
+            history.tell(
                 request,
                 ngettext("%(chosen)s thing put in %(path)s.", "%(chosen)s things put in %(path)s.", len(chosen))
                 % {"chosen": len(chosen), "path": here.path},
+                done,
             )
             return redirect("place", pk)
         messages.error(request, _("Tick what to put here."))

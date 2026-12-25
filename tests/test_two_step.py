@@ -107,7 +107,7 @@ def test_setting_up_an_app_turns_two_step_on_and_gives_recovery_codes(client, pe
     assert "isn&#x27;t right" in client.post(reverse("authenticator"), {"code": "12"}).text
     assert secret.startswith(re.search(r"<strong>([A-Z2-7]{4}) ", client.get(reverse("authenticator")).text)[1])
     done = client.post(reverse("authenticator"), {"code": two_step.totp(secret, int(time.time()) // 30)})
-    codes = re.findall(r"\w{5}-\w{5}-\w{5}", done.text)
+    codes = re.findall(r"\b\w{5}-\w{5}-\w{5}\b", done.text)
     assert len(codes) == 10 and "no-store" in done["Cache-Control"]
     client.logout()
 

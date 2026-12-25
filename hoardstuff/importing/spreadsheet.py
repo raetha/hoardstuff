@@ -65,6 +65,13 @@ FIELD_NAMES = {
     "graded_by": ["grading company"],
     "set_number": ["set num", "number"],
     "minifigs": ["minifigures", "minifigs"],
+    "medium": ["medium", "materials", "material", "technique"],
+    "shows": ["subject", "subjects"],
+    "size": ["dimensions", "measurements"],
+    "markings": ["markings", "hallmark", "hallmarks", "inscription"],
+    "metals": ["metals", "material"],
+    "stones": ["stone", "gemstone", "gemstones", "gems"],
+    "carats": ["carat", "carat weight"],
     "certificate_number": ["slab certification number"],
 }
 

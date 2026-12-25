@@ -286,7 +286,8 @@ def test_other_pictures_are_not_on_the_public_page(client, people, dune, picture
 def test_purchase_and_signature(client, people, dune):
     _edit(client, people["robin"], dune, store="Powell's", price="12.50", signed_by="Frank Herbert")
     assert (dune.store, str(dune.price), dune.signed) == ("Powell's", "12.50", True)
-    assert dune.edited == [] and not dune.changes.exists()  # about the copy, not the book
+    assert dune.edited == []  # about the copy, not the book
+    assert set(dune.changes.get().values) == {"store", "price", "signed", "signed_by"}
     assert client.get(reverse("search"), {"q": "powell"}).context["page"].paginator.count == 1
 
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Times the pages people wait for, with a collection of 5,000 books: .venv/bin/python scripts/measure.py [things]
+"""Times the pages people wait for, with collections of 5,000 books, as many coins and as many board games:
+.venv/bin/python scripts/measure.py [things]
 
 Uses a new SQLite database in a temporary folder, or the empty one that HOARDSTUFF_MEASURE_DATABASE_URL names.
 docs/audits.md has the figures of each review to compare with."""
@@ -26,13 +27,14 @@ from django.core.management import call_command  # noqa: E402
 from django.db import connection, transaction  # noqa: E402
 from django.test import Client  # noqa: E402
 from django.test.utils import CaptureQueriesContext  # noqa: E402
+from django.utils import timezone  # noqa: E402
 
 from hoardstuff import kept  # noqa: E402
 from hoardstuff.accounts.models import User  # noqa: E402
 from hoardstuff.groups.models import Group  # noqa: E402
 from hoardstuff.importing.saving import bring_in  # noqa: E402
-from hoardstuff.inventory import places  # noqa: E402
-from hoardstuff.inventory.models import Collection, CollectionType, Item  # noqa: E402
+from hoardstuff.inventory import additions, places  # noqa: E402
+from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item  # noqa: E402
 from hoardstuff.lists.keeping import Lists, put  # noqa: E402
 from hoardstuff.plugins import Record  # noqa: E402
 
@@ -65,6 +67,30 @@ def fill(total: int) -> tuple[User, Collection]:
     return alex, shelf
 
 
+def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
+    """As many coins, and one of our books for them."""
+    shelf = Collection.objects.create(owner=alex, name="Coins", type=CollectionType.objects.get(slug="coins"))
+    for n in range(total):
+        Item.objects.create(
+            collection=shelf, title=("Lincoln cent", "Jefferson nickel", "Loonie")[n % 3], year=1909 + n % 100,
+            maker="Canada" if n % 3 == 2 else "United States",
+            data={"face_value": ("1 cent", "5 cents", "1 dollar")[n % 3], "mint_mark": ("", "D", "S")[n // 3 % 3]},
+        )  # fmt: skip
+    return shelf, shelf.slot_books.create(name="Cents", printed="us-cent-wheat").pk
+
+
+def fill_games(alex: User, total: int) -> Collection:
+    """As many board games, four in five of which are expansions, and what a source lists for each game."""
+    shelf = Collection.objects.create(owner=alex, name="Games", type=CollectionType.objects.get(slug="board-games"))
+    for n in range(total // 5):
+        game = Item.objects.create(collection=shelf, title=f"Game {n}", year=1990 + n % 35, source="wikidata")
+        for part in "ABCD":
+            Item.objects.create(collection=shelf, title=f"Game {n}: Part {part}", data={"format": "Expansion"})
+        listed = [{"title": f"Game {n}: Part {part}", "source_id": f"{n}{part}"} for part in "ABCDEFGH"]
+        AdditionList.objects.create(item=game, source="wikidata", members=listed, checked_at=timezone.now())
+    return shelf
+
+
 def timed(name: str, work, before=lambda: None) -> None:
     work()  # the first time also loads templates
     spent = []
@@ -84,6 +110,8 @@ def main() -> None:
     call_command("migrate", verbosity=0)
     with transaction.atomic():
         alex, shelf = fill(total)
+        coins, book = fill_coins(alex, total)
+        games = fill_games(alex, total)
     client = Client()
     client.force_login(alex)
 
@@ -100,6 +128,7 @@ def main() -> None:
     best.public_token = "open"
     best.save()
 
+    game = games.items.get(title="Game 1").pk
     here, thing = f"/collections/{shelf.pk}/", shelf.items.first().pk
     pages = {
         "Home": "/", "A collection": here, "A collection, as a list": f"{here}?view=list",
@@ -109,10 +138,15 @@ def main() -> None:
         "Search": "/search/?q=book+42", "Search, everything": "/search/", "Statistics": "/statistics/",
         "Places": "/places/", "Lists": "/lists/", "A list": f"/lists/{best.pk}/",
         "A list, by its link": "/shared/list/open/", "A list, by its link, searched": "/shared/list/open/?q=book+42",
+        "Coins, as a tray": f"/collections/{coins.pk}/?part=unitedstates",
+        "A coin book": f"/collections/{coins.pk}/books/{book}/",
+        "Starting a coin book": f"/collections/{coins.pk}/books/new/",
+        "Games": f"/collections/{games.pk}/", "A game": f"/items/{game}/",
+        "What goes with a game": f"/items/{game}/additions/",
         "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
         "Export, Excel": f"/export/file/?collection={shelf.pk}&format=xlsx",
     }  # fmt: skip
-    print(f"With {total:,} things in one collection")
+    print(f"With {total:,} books in one collection, as many coins in another, and as many games")
     for name, address in pages.items():
         timed(name, page(address))
     for name in ("Search, everything", "Statistics"):  # with nothing kept in memory: see hoardstuff/kept.py
@@ -122,6 +156,15 @@ def main() -> None:
     begun = time.perf_counter()
     bring_in(shelf, records, by=alex)
     print(f"{'Bringing in 1,000 more':<34}{(time.perf_counter() - begun) * 1000:>7.0f} ms")
+    records = [
+        ("bgg", Record(title=f"Game {n}: Part Z", source_id=f"{n}Z", data={"format": "Expansion"}))
+        for n in range(1000)
+    ]  # fmt: skip
+    begun = time.perf_counter()
+    bring_in(games, records, by=alex)
+    print(f"{'Bringing in 1,000 expansions':<34}{(time.perf_counter() - begun) * 1000:>7.0f} ms")
+    new = Item.objects.create(collection=games, title="Something else")
+    timed("Looking for it in every list", lambda: additions.find_listed(new) or 0)
 
 
 if __name__ == "__main__":

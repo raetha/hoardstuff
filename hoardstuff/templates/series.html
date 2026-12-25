@@ -3,39 +3,48 @@
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div>
-    <p><a href="{% url 'collection' shelf.pk %}?view=series">{{ shelf.name }}</a></p>
-    <h1>{{ layout.name }}</h1>
+    <p><a href="{% if quiet %}{% url 'missing' shelf.pk %}{% else %}{% url 'collection' shelf.pk %}?view=series{% endif %}">{{ shelf.name }}</a></p>
+    <h1>{{ layout.name }}{% if part %}: {{ part }}{% endif %}</h1>
     <p>{% if layout.total %}{% include "_had.html" %}{% else %}{% with total=row|length %}{{ shelf.type|counted:total }}{% endwith %}{% endif %}</p>
   </div>
-  <div class="row"><a class="btn" href="{% url 'collection' shelf.pk %}?series={{ layout.key|urlencode:"" }}&amp;view=covers">{% translate "Show the covers" %}</a></div>
+  {% if not by %}<div class="row"><a class="btn" href="{% url 'collection' shelf.pk %}?series={{ layout.key|urlencode:"" }}&amp;view=covers">{% translate "Show the covers" %}</a></div>{% endif %}
 </div>
+{% if parts|length > 1 %}<div class="wall tools by-part" style="{{ wall_style }}">
+  <form data-autosubmit>
+    <input type="hidden" name="by" value="{{ by }}"><input type="hidden" name="series" value="{{ layout.key }}">
+    <label class="hide" for="part">{% translate "Subtheme" %}</label>
+    <select id="part" name="part"><option value="">{% translate "Subtheme: any" %}</option>{% for name, many in parts %}<option value="{{ name }}"{% if name == part %} selected{% endif %}>{{ name }} ({{ many }})</option>{% endfor %}</select>
+    <button class="btn" data-go>{% translate "Show" %}</button>
+  </form>
+</div>{% endif %}
 <div class="floor" style="{{ wall_style }}"><div class="shelf">{% include "_in_series.html" with key=layout.key %}</div></div>
 <div class="wrap">
-  {% if said.off %}<p>{% blocktranslate trimmed with series_label=shelf.type.series_label|said|lower %}What is missing isn't shown for this {{ series_label }}.{% endblocktranslate %}</p>
-  {% elif layout.listed %}<p>{% if said.source_url %}{% blocktranslate trimmed with url=said.source_url day=said.checked_at|date:_("j F Y") %}From the list at <a href="{{ url }}" rel="noreferrer">{{ source_name }}</a>, as it was on {{ day }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with day=said.checked_at|date:_("j F Y") %}From the list at {{ source_name }}, as it was on {{ day }}.{% endblocktranslate %}{% endif %}</p>
-  {% else %}<p>{% if said.checked_at %}{% translate "No source lists this series." %} {% elif can_ask %}{% translate "This series hasn't been looked up yet." %} {% endif %}{% if layout.total %}{% translate "What is missing here goes by the numbers." %}{% elif shelf.type.series_label == "Set" %}{% translate "What is missing shows here once you have at least half of the numbers." %}{% elif can_add %}{% translate "Give things their number in the series under Edit, and what is missing between them shows here." %}{% endif %}</p>{% endif %}
-  {% if can_add %}<form class="row" method="post" action="{% url 'series_change' shelf.pk %}" data-once>{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}">{% if said.off %}<button class="btn" name="on" value="1">{% translate "Show what is missing" %}</button>{% else %}{% if can_ask %}<button class="btn" name="look" value="1">{% if said.checked_at %}{% translate "Look again" %}{% else %}{% translate "Look it up" %}{% endif %}</button>{% endif %}{% if layout.total %}<button class="btn" name="off" value="1">{% translate "Don't show what is missing" %}</button>{% endif %}{% endif %}</form>{% endif %}
+  {% if said.off %}<p>{% blocktranslate trimmed with series_label=label|lower %}What is missing isn't shown for this {{ series_label }}.{% endblocktranslate %}</p>
+  {% elif layout.listed %}<p>{% if said.source_url %}{% blocktranslate trimmed with url=said.source_url day=said.checked_at|date:_("j F Y") %}From the list at <a target="_blank" href="{{ url }}" rel="noreferrer">{{ source_name }}</a>, as it was on {{ day }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with day=said.checked_at|date:_("j F Y") %}From the list at {{ source_name }}, as it was on {{ day }}.{% endblocktranslate %}{% endif %}</p>
+  {% else %}<p>{% if said.checked_at %}{% blocktranslate trimmed with label=label|lower %}No source lists this {{ label }}.{% endblocktranslate %} {% elif can_ask %}{% blocktranslate trimmed with label=label|lower %}This {{ label }} hasn't been looked up yet.{% endblocktranslate %} {% endif %}{% if layout.total %}{% translate "What is missing here goes by the numbers." %}{% elif by %}{% elif shelf.type.series_label == "Set" %}{% translate "What is missing shows here once you have at least half of the numbers." %}{% elif can_add %}{% translate "Give things their number in the series under Edit, and what is missing between them shows here." %}{% endif %}</p>{% endif %}
+  {% if can_add %}<form class="row" method="post" action="{% url 'series_change' shelf.pk %}" data-once>{% csrf_token %}{% include "_which_list.html" %}{% if said.off %}<button class="btn" name="on" value="1">{% translate "Show what is missing" %}</button>{% else %}{% if can_ask %}<button class="btn" name="look" value="1">{% if said.checked_at %}{% translate "Look again" %}{% else %}{% translate "Look it up" %}{% endif %}</button>{% endif %}{% if layout.total and not quiet %}<button class="btn" name="off" value="1">{% translate "Don't show what is missing" %}</button>{% endif %}{% endif %}</form>{% endif %}
   {% for heading, state, spots in groups %}
   <section class="part" id="{{ state }}">
     <h2>{{ heading }}</h2>
-    {% if state == "beside" %}<p class="soft">{% translate "These have no number in the series, so they aren't counted." %}</p>{% endif %}
+    {% if state == "beside" %}<p class="soft">{{ uncounted }}</p>{% endif %}
     <ul class="found">{% for spot in spots %}<li>
       {% if spot.member.cover_url %}<span class="cover" style="{{ spot.look.style }}"><img src="{{ spot.member.cover_url }}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>{% else %}<span class="cover drawn {{ shelf.type.shape }} art-{{ spot.look.art }}" style="{{ spot.look.style }}" aria-hidden="true"><span class="txt">{{ spot.title }}</span></span>{% endif %}
       <div>
         <h3>{{ spot.title }}</h3>
         <p>{{ spot.member.maker }}{% if spot.member.maker and spot.member.year %}, {% endif %}{{ spot.member.year|default:"" }}</p>
-        {% if layout.listed %}<p class="soft">{% if spot.member.number %}{% blocktranslate trimmed with number=spot.member.number %}Number {{ number }}.{% endblocktranslate %} {% endif %}{% if spot.member.source_url %}<a href="{{ spot.member.source_url }}" rel="noreferrer" aria-label="{% blocktranslate with title=spot.title %}{{ title }} at {{ source_name }}{% endblocktranslate %}">{% blocktranslate trimmed %}See it at {{ source_name }}{% endblocktranslate %}</a>{% endif %}</p>{% endif %}
+        {% if layout.listed %}<p class="soft">{% if spot.member.number %}{% blocktranslate trimmed with number=spot.member.number %}Number {{ number }}.{% endblocktranslate %} {% endif %}{% if spot.member.part %}{{ spot.member.part }}. {% endif %}{% if spot.member.source_url %}<a target="_blank" href="{{ spot.member.source_url }}" rel="noreferrer" aria-label="{% blocktranslate with title=spot.title %}{{ title }} at {{ source_name }}, opens in a new tab{% endblocktranslate %}">{% blocktranslate trimmed %}See it at {{ source_name }}{% endblocktranslate %}</a>{% endif %}</p>{% endif %}
         {% for other in spot.others %}<p class="also"><a href="{{ other.href }}">{% include "_whose_in.html" %}</a></p>{% endfor %}
       </div>
       {% if can_add or state != "left" %}<div class="row">
-        {% if state == "left" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="count" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Count it again: {{ title }}{% endblocktranslate %}">{% translate "Count it again" %}</button></form>
-        {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}<input type="hidden" name="series" value="{{ layout.key }}"><button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Leave it out: {{ title }}{% endblocktranslate %}">{% translate "Leave it out" %}</button></form>{% endif %}
+        {% if state == "left" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}{% include "_which_list.html" %}<button class="btn" name="count" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Count it again: {{ title }}{% endblocktranslate %}">{% translate "Count it again" %}</button></form>
+        {% else %}{% if can_add and state == "missing" %}<form method="post" action="{% url 'series_change' shelf.pk %}">{% csrf_token %}{% include "_which_list.html" %}<button class="btn" name="leave" value="{{ spot.member.key }}" aria-label="{% blocktranslate with title=spot.title %}Leave it out: {{ title }}{% endblocktranslate %}">{% translate "Leave it out" %}</button></form>{% endif %}
         <a class="btn" href="{{ spot.wish }}" data-popup="keep" aria-label="{% blocktranslate with title=spot.title %}Wish for it: {{ title }}{% endblocktranslate %}">{% translate "Wish for it" %}</a>
         {% if can_add %}<a class="btn{% if state == "missing" %} go{% endif %}" href="{{ spot.add }}" data-popup aria-label="{% blocktranslate with title=spot.title %}Add it: {{ title }}{% endblocktranslate %}">{% translate "Add it" %}</a>{% endif %}{% endif %}
       </div>{% endif %}
     </li>{% endfor %}</ul>
   </section>
   {% endfor %}
+  {% include "_pages.html" %}
   {% if elsewhere %}<section class="part"><h2>{% translate "In your other collections" %}</h2>
     <ul class="plain">{% for spot in elsewhere %}{% for other in spot.others %}<li>{% blocktranslate trimmed with href=other.href title=other.title collection=other.collection %}<a href="{{ href }}">{{ title }}</a> in {{ collection }}{% endblocktranslate %}</li>{% endfor %}{% endfor %}</ul></section>{% endif %}
 </div>

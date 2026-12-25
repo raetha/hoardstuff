@@ -147,6 +147,16 @@ class Plugin:
         """Everything in the series of this name, also what nobody here has. *things* are a few that someone has."""
         raise NotImplementedError
 
+    def everything_of(self, maker: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        """Everything of one maker: the albums of an artist, or the sets of a LEGO theme."""
+        raise NotImplementedError
+
+    def additions(self, thing: Candidate, kind: str) -> WholeSeries | None:
+        """The expansions or add-ons that were made for a game, also what nobody here has. *thing* may come from
+        another source: then find it by its title, and only when that is sure. For the other way round, fill in
+        `extends` of what search and by_id give."""
+        raise NotImplementedError
+
     def seasons(self, show: Candidate) -> dict[int, int | None]:
         """The seasons of a series that came out, each with its year. For a candidate with show=True.
 

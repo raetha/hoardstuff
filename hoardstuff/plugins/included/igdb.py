@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime
 from hashlib import sha256
 from urllib.parse import quote, urlencode
@@ -61,7 +62,7 @@ class Igdb(Plugin):
         "https://raetha.github.io/hoardstuff/guide/keys.html#igdb", has_id=True,
     )  # fmt: skip
     FIELDS = (
-        "name,summary,url,first_release_date,cover.image_id,game_type.type,platforms.name,release_dates.y,"
+        "name,summary,url,first_release_date,cover.image_id,game_type.type,parent_game.name,platforms.name,release_dates.y,"
         "release_dates.platform.name,genres.name,game_modes.name,collections.name,franchises.name,"
         "involved_companies.developer,involved_companies.publisher,involved_companies.company.name,"
         "age_ratings.organization.name,age_ratings.rating_category.rating,multiplayer_modes.offlinemax,"
@@ -185,6 +186,7 @@ class Igdb(Plugin):
             source=cls.key,
             source_id=str(game["id"]),
             source_url=game.get("url", ""),
+            extends=cls._extends(game),
         )
         years = {ours: None for name in names("platforms") if (ours := platform_name(name))}
         for release in game.get("release_dates") or []:
@@ -220,6 +222,43 @@ class Igdb(Plugin):
                     if plain_name(entry.get("name") or "") == plain_name(name):
                         return group, int(entry["id"]), entry["name"]
         return None
+
+    # What is of no use without the game it was made for. An expansion that stands alone is a game of its own.
+    ADDED = r"\b(dlc|expansion|episode|season|pack|add-?on)\b"
+
+    @classmethod
+    def _is_added(cls, game: dict) -> bool:
+        kind = cls._type(game)
+        return kind not in cls.WHOLE_GAMES and bool(re.search(cls.ADDED, kind, re.IGNORECASE))
+
+    @classmethod
+    def _extends(cls, game: dict) -> list[dict]:
+        parent = game.get("parent_game") or {}
+        if not cls._is_added(game) or not isinstance(parent, dict) or not parent.get("name"):
+            return []
+        return [{"title": parent["name"], "source_id": str(parent["id"])}]
+
+    @classmethod
+    def additions(cls, thing: Candidate, kind: str) -> WholeSeries | None:
+        number = thing.source_id.partition("@")[0]
+        if thing.source != cls.key:
+            number = cls._number_of(thing)
+        if not number.isdecimal():
+            return None
+        fields = "name,url,first_release_date,cover.image_id,game_type.type"
+        games = cls._games(fields, f"where parent_game = {int(number)} & version_parent = null; limit 500;")
+        return WholeSeries(thing.title, [cls._member(g) for g in games if g.get("name") and cls._is_added(g)])
+
+    @classmethod
+    def _number_of(cls, thing: Candidate) -> str:
+        """The game of this name and year here, for one that came from another source."""
+        title = thing.title.replace("\\", "").replace('"', "")
+        found = cls._games("name,first_release_date,game_type.type", f'where name = "{title}"; limit 20;')
+        same = [
+            game for game in found if not cls._is_added(game) and thing.year
+            and abs(datetime.fromtimestamp(game.get("first_release_date") or 0, UTC).year - thing.year) <= 1
+        ]  # fmt: skip
+        return str(same[0]["id"]) if len(same) == 1 else ""
 
     @staticmethod
     def _type(game: dict) -> str:

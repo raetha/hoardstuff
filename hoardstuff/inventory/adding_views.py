@@ -3,7 +3,6 @@
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,10 +13,10 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked, lookup, popups
 from hoardstuff.importing import filling
 
-from . import boxes, copies, covers, details, identifiers, looking_up, looks, tags
+from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
-from .models import ADDS, Item
+from .models import ADDS, Action, Item
 from .places import Places
 
 
@@ -115,16 +114,19 @@ def item_find(request, pk):
 
 @require_POST
 def item_quick_add(request, pk):
-    shelf = open_collection(request.user, pk, *ADDS)
     """Puts it on the shelf with what the search said, and fetches the rest when that is done."""
+    shelf = open_collection(request.user, pk, *ADDS)
     box, found = _box(request, shelf), looking_up.picked(request)
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
-    item.save()
-    tags.take_waiting(request, item)
+    with history.doing(request.user, Action.Kind.ADD) as done:
+        item.save()
+        history.made(item)
+        additions.find_listed(item)
+        tags.take_waiting(request, item)
     filling.complete_soon(item, found, by=request.user)
-    messages.success(request, _("%(called)s added.") % {"called": item.called})
-    return popups.says(_find_again(pk, box), "_added.html", {"item": item})
+    history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
+    return popups.says(_find_again(pk, box), "_added.html", {"item": item, "undo": history.button(done)})
 
 
 def _begin(request, shelf, box: Item | None, places: Places) -> Item:
@@ -178,11 +180,13 @@ def item_new(request, pk):
     given = (request.POST, request.FILES) if saving else ()
     form = ItemForm(*given, instance=item, shelf=shelf, seen=places, owners=owners)
     if saving and form.is_valid():
-        form.put()
-        details.save(item, before, by=request.user)
-        tags.take_waiting(request, item)
-        if copied and not box:
-            boxes.copy_contents(item, copied, by=request.user)
+        with history.doing(request.user, Action.Kind.ADD) as done:
+            form.put()
+            details.save(item, before, by=request.user)
+            additions.find_listed(item)
+            tags.take_waiting(request, item)
+            if copied and not box:
+                boxes.copy_contents(item, copied, by=request.user)
         if found:
             filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
@@ -193,9 +197,9 @@ def item_new(request, pk):
         if "another" in request.POST and not box:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
-        messages.success(request, _("%(called)s added.") % {"called": item.called})
+        history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
-        return popups.says(after, "_added.html", {"item": item})
+        return popups.says(after, "_added.html", {"item": item, "undo": history.button(done)})
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["tag"] = tags.waiting(request)
     context["copied"] = copied
