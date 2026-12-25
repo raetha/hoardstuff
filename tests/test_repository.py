@@ -1,5 +1,6 @@
 """Rules for the workflows and scripts that nothing else would notice breaking."""
 
+import io
 import re
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import dev_build  # noqa: E402
+import hiding  # noqa: E402
 import rebuild  # noqa: E402
 import release_notes  # noqa: E402
 
@@ -156,3 +158,21 @@ def test_only_changes_to_the_image_make_a_test_build():
     assert changed("hoardstuff/urls.py") and changed("requirements.txt")
     assert not changed("docs/backlog.md") and not changed("tests/conftest.py")
     assert dev_build.ships({"status": "diverged", "files": []})
+
+
+def test_sources_are_asked_with_keys_that_nobody_gets_to_see():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/sources.yml").read_text())
+    assert "pull_request_target" not in workflow[True]  # it would give a stranger's code the keys. True is "on"
+    asked = next(step for _name, _job, step in _steps(workflow) if "check_sources" in step.get("run", ""))
+    assert asked["env"] == {name: f"${{{{ secrets.{name} }}}}" for name in asked["env"]}
+    script = (ROOT / "scripts/check_sources.py").read_text().split("WITH_KEYS = {", 1)[1].split("\n}", 1)[0]
+    wanted = re.findall(r'"([A-Z_]+_(?:KEY|TOKEN|ID|SECRET))"', script)
+    assert {f"HOARDSTUFF_{name}" for name in wanted} == set(asked["env"])
+    assert all(name.endswith(hiding.SECRET) for name in asked["env"])
+
+
+def test_a_key_is_not_printed():
+    out = io.StringIO()
+    hidden = hiding.Hiding(out, ["a+b/c=", "a+b/c=longer", ""])
+    print("https://a.example/?key=a%2Bb%2Fc%3D&x=1", "Bearer a+b/c=longer", "fine", file=hidden)
+    assert out.getvalue() == "https://a.example/?key=***&x=1 Bearer *** fine\n"

@@ -101,13 +101,19 @@ def test_an_edit_can_be_undone_and_done_again(robin, book, people):
     assert "Undone." in says(answer) and ">Redo</button>" in answer.text
     now = fresh(book)
     assert (now.title, now.price, now.notes, now.place, now.condition) == ("The Hobbit", None, "", None, "")
-    undo(robin)
+    answer = undo(robin)
+    assert "Done again." in says(answer) and ">Undo</button>" in answer.text
     now = fresh(book)
     assert (now.title, now.price, now.notes, now.place, now.condition) == (
         "Hobbit", Decimal("9.50"), "Gift", study, "good",
     )  # fmt: skip
     first = Action.objects.last()
     assert first.can_undo  # as if it had never been undone
+    assert ">Redo</button>" in undo(robin).text and fresh(book).title == "The Hobbit"
+    # Whichever way it went last, only what still counts can be undone.
+    assert [action.can_undo for action in Action.objects.order_by("pk")] == [False, True, False, True]
+    undo(robin)
+    assert [action.can_undo for action in Action.objects.order_by("pk")] == [True, False, True, False, True]
 
 
 def test_saving_without_a_change_leaves_nothing(robin, book):

@@ -106,7 +106,8 @@ In the **Series** view, and under a thing that is in a series, a dotted outline 
 
 The list comes from TMDB or IGDB if you have [a key for them](lookups.md), and otherwise from Wikidata, which also knows many series of books. If you [linked your Hardcover account](linking.md), series of books come from there first. Books without a whole number, such as a novella at 2.5, stand beside the series and don't count. A series is found by its name and the things you have of it, so correct the name under **Edit** if nothing is found. Wikidata is written by volunteers, and for books it can lack some.
 
-When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**. 
+When no source lists a series, or for a type that has none, the numbers tell: with numbers 1, 2 and 5, HoardStuff knows that 3 and 4 are missing. Set **Number in series** under **Edit**.
+
 ### LEGO, cards, comics and albums
 
 Few people want every set of a LEGO theme or every card of a set. So for these nothing says that something is missing while you look through a collection. When you want to know, choose **What's missing** at the top of the collection, and then a theme, set, run or artist. **See what's missing** beside one asks its source, and from then on it says how many you have.

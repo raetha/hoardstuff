@@ -26,7 +26,7 @@ __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "credit", "details_from", "editions", "enrich", "find",
     "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "ready", "source_name", "spine",
-    "whole_series", "with_spines",
+    "whole_series", "with_spines", "series_with_a_key",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -407,15 +407,21 @@ def spine(source: str, source_id: str) -> Spine | None:
         return plugin.spine(source_id) if source_id else None
 
 
-def _listing_series(kind: str = "", by: str = "") -> list:
-    """The plugins that can say what is in a series, or what one maker made, the one that knows most first."""
-    can = [p for p in _plugins().values() if p.can("everything_of" if by else "whole_series") and p.ready()]
+def _listing_series(kind: str = "", by: str = "", ready: bool = True) -> list:
+    """The plugins that can say what is in a series, or what one maker made, the one that knows most first. The ones
+    that aren't *ready* only need a key."""
+    can = [p for p in _plugins().values() if p.can("everything_of" if by else "whole_series") and p.ready() == ready]
     return sorted((p for p in can if not kind or kind in (p.series_kinds or p.kinds)), key=lambda p: p.rank)
 
 
 def kinds_with_series(by: str = "") -> set[str]:
     """The kinds of collection for which a source can say what is in a series, or what one maker made."""
     return {kind for plugin in _listing_series(by=by) for kind in plugin.series_kinds or plugin.kinds}
+
+
+def series_with_a_key(kind: str, by: str = "") -> str:
+    """The source that could say what is in a series if someone enters a key for it."""
+    return next((plugin.name for plugin in _listing_series(kind, by, ready=False) if plugin.lookup_key), "")
 
 
 def _knows_game(plugin, things: list[Candidate]) -> bool:

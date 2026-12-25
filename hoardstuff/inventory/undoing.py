@@ -312,7 +312,8 @@ def undo(user, changes, *, action: Action | None = None, only: str = "", force: 
     if copies_of:  # both sides or neither
         action, changes = copies_of, list(copies_of.changes.select_related("action"))
     outcome = Outcome()
-    with history.doing(user, Action.Kind.UNDO) as doing:
+    again = action and action.kind == Action.Kind.UNDO
+    with history.doing(user, Action.Kind.REDO if again else Action.Kind.UNDO) as doing:
         if action:
             action = Action.objects.select_for_update().get(pk=action.pk)
             if not action.can_undo:
@@ -349,9 +350,13 @@ def parted(change) -> bool:
 
 
 def _mark(action: Action) -> None:
-    Action.objects.filter(pk=action.pk).update(undone_at=timezone.now())
-    if action.undoes_id:
-        Action.objects.filter(pk=action.undoes_id).update(undone_at=None)
+    """Says that it is undone. What it undid counts again, what that undid doesn't, and so on back to the change that
+    all of them are about."""
+    pk, at = action.pk, timezone.now()
+    while pk:
+        Action.objects.filter(pk=pk).update(undone_at=at)
+        pk = Action.objects.values_list("undoes", flat=True).get(pk=pk)
+        at = None if at else timezone.now()
 
 
 def _together(work: _Undoing, things: dict, changes, outcome: Outcome) -> None:

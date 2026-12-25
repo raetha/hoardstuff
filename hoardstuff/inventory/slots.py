@@ -215,7 +215,10 @@ def _read(lines: str, stamps: bool, us: bool, marked_from: int | None, checked: 
         text = line.strip()[:LONGEST]
         beside, text = text.startswith("?"), text.removeprefix("?").strip()
         if text:
-            for slot in _stamps(text) if stamps else _coins(text, us, marked_from, today):
+            # Several years in one line, as in "1980 S, 1981 S", are a place each.
+            parts = [text] if stamps or "|" in text else re.split(r"\s*[,;]\s*(?=\d{4}\b)", text)
+            asked = _stamps(text) if stamps else [s for part in parts for s in _coins(part, us, marked_from, today)]
+            for slot in asked:
                 guessed = bool(checked and slot.year and slot.year > checked)
                 slot = replace(slot, beside=beside or guessed, guessed=guessed)
                 found.setdefault(slot.key, slot)

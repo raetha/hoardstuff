@@ -2,6 +2,10 @@ name: Check lookup sources
 # Asks the real Open Library, MusicBrainz and others a few questions (scripts/check_sources.py),
 # weekly and when the lookup code changes. Not part of `CI passed`: a source that is down for an
 # hour says nothing about this code.
+#
+# Sources that want a key are asked when the repository's secrets have it, and left out when they don't. The keys only
+# look things up. GitHub gives no secrets to a pull request from a fork: keep it `pull_request`, since
+# `pull_request_target` would hand them to whatever code a stranger sends.
 
 on:
   schedule:
@@ -35,3 +39,13 @@ jobs:
 
       - name: Ask each source
         run: python3 scripts/check_sources.py
+        env:
+          HOARDSTUFF_GOOGLE_BOOKS_KEY: ${{ secrets.HOARDSTUFF_GOOGLE_BOOKS_KEY }}
+          HOARDSTUFF_TMDB_KEY: ${{ secrets.HOARDSTUFF_TMDB_KEY }}
+          HOARDSTUFF_BRICKSET_KEY: ${{ secrets.HOARDSTUFF_BRICKSET_KEY }}
+          HOARDSTUFF_BGG_TOKEN: ${{ secrets.HOARDSTUFF_BGG_TOKEN }}
+          HOARDSTUFF_IGDB_CLIENT_ID: ${{ secrets.HOARDSTUFF_IGDB_CLIENT_ID }}
+          HOARDSTUFF_IGDB_CLIENT_SECRET: ${{ secrets.HOARDSTUFF_IGDB_CLIENT_SECRET }}
+          HOARDSTUFF_DISCOGS_CLIENT_ID: ${{ secrets.HOARDSTUFF_DISCOGS_CLIENT_ID }}
+          HOARDSTUFF_DISCOGS_CLIENT_SECRET: ${{ secrets.HOARDSTUFF_DISCOGS_CLIENT_SECRET }}
+          HOARDSTUFF_METRON_TOKEN: ${{ secrets.HOARDSTUFF_METRON_TOKEN }}

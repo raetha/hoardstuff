@@ -162,7 +162,7 @@ For the owner, once:
 
 `.github/workflows/rebuild.yml`, on the 1st of each month: builds the latest release again with that day's Alpine packages, Python 3.15 and dependencies' dependencies. If anything changed and the new image passes the smoke tests on amd64 and arm64, `latest` and `X.Y` move to it, and it gets a tag of its own, `X.Y.Z.<n>`. The release's code and pinned packages stay the same, and so does `X.Y.Z`. It also publishes a new test build from `dev`. Until there is a release, that is all it does. Problems are reported in an issue. For an urgent fix, run it by hand; "dry run" publishes nothing. It runs `main`'s copy, so it starts once it is on `main`.
 
-`.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code.
+`.github/workflows/sources.yml` asks the real lookup sources a few questions, weekly and when the lookup code changes. It isn't part of `CI passed`, since a source that is down says nothing about this code. Sources that want a key are only asked when the repository's Actions secrets have it, under the name of the environment variable (`HOARDSTUFF_TMDB_KEY` and so on, all in the workflow). They are only used to look things up, the script takes them out of what it prints, and a pull request from a fork gets none.
 
 `.github/workflows/coins.yml` asks monthly whether a new year's coins have to be looked up, and opens an issue when they do. It runs `main`'s copy, so it starts once it is on `main`.
 

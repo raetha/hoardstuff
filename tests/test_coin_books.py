@@ -166,6 +166,14 @@ def test_a_book_of_ones_own():
     assert [slot.number for slot in slots.read("1-3\n12a Penny Black", stamps=True)] == ["1", "2", "3", "12a"]
 
 
+def test_several_years_in_one_line_are_a_place_each():
+    found = slots.read("1968, 1969\n1980 S, 1981 S, D; 1982-1983\n? 1990 G, 1991 mule")
+    assert [slot.label for slot in found] == [
+        "1968", "1969", "1980-S", "1981-S", "1981-D", "1982", "1983", "1990-G", "1991 mule",
+    ]  # fmt: skip
+    assert [slot.label for slot in found if slot.beside] == ["1990-G", "1991 mule"]
+
+
 def test_a_book_page(robin, coins):
     here, gone = coin(coins, year=1950, mint="D"), coin(coins, year=1951)
     Item.objects.filter(pk=gone.pk).update(gone="sold")
@@ -241,6 +249,10 @@ def test_stamps(robin, stamps):
     assert robin.get(made.url).context["layout"].total == 1
     robin.post(reverse("book_delete", args=[stamps.pk, SlotBook.objects.get().pk]))
     assert not SlotBook.objects.exists() and stamps.items.count() == 3
+
+
+def test_starting_a_stamp_book_speaks_of_stamps(robin, stamps):
+    assert "coins" not in robin.get(reverse("book_start", args=[stamps.pk])).text.split("<main")[1]
 
 
 def test_who_may_do_what(client, coins, people, shelf):

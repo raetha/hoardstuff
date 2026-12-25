@@ -29,6 +29,7 @@ class Answer:
     kind: str = "done"  # or "problem", or "ask" when someone has to choose
     things: list = field(default_factory=list)  # to choose from
     place: Place | None = None  # what was scanned, when it is one
+    fits: bool = False  # whether that can go inside this one
     unknown: str = ""  # a code that nothing has
     barcode: bool = False
 
@@ -72,7 +73,8 @@ def _scanned(request, places: Places, here: Place, shelves: dict, text: str) -> 
     if spots:
         if here in spots:
             return Answer(_("You are putting things in %(place)s already.") % {"place": here}, "problem")
-        return Answer(_("%(place)s is a place itself.") % {"place": spots[0].path}, "ask", place=spots[0])
+        fits = here not in places.within(spots[0]) and spots[0].parent_id != here.pk
+        return Answer(_("%(place)s is a place itself.") % {"place": spots[0].path}, "ask", place=spots[0], fits=fits)
     tagged = bool(things)
     if not things:
         things, _issues = tags.with_barcode(code, shelves)

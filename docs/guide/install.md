@@ -107,6 +107,8 @@ Valkey, or Redis, which works the same, is a small memory that all workers share
 
 It took about 11 MB of memory in our test. Once HoardStuff is set to use it, it has to be running: while it is stopped, pages show an error. Your collections are never kept in it.
 
+Its log may start with **"WARNING Memory overcommit must be enabled!"** You can leave that. It is about saving to disk, which these setups turn off. The setting belongs to the machine and not to the container: `sudo sysctl vm.overcommit_memory=1` there stops the warning until the next restart, and the line `vm.overcommit_memory = 1` in a file in `/etc/sysctl.d/` stops it for good.
+
 ### Set it up with SQLite
 
 [sqlite/compose.yaml](../../examples/databases/sqlite/compose.yaml) holds HoardStuff with its built-in database, two workers, and Valkey 9.
