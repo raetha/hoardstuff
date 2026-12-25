@@ -212,7 +212,7 @@ def test_the_mark_of_boardgamegeek_suits_light_and_dark(client, people):
         people["alex"].save()
         page = client.get("/").text
         assert there in page and (not_there is None or not_there not in page)
-        assert '<a class="bgg" href="https://boardgamegeek.com">' in page
+        assert '<a target="_blank" class="bgg" href="https://boardgamegeek.com">' in page
 
 
 @pytest.mark.parametrize(

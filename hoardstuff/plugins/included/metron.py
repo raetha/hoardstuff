@@ -14,11 +14,13 @@ from hoardstuff.plugins import (
     Account,
     Candidate,
     LookupKey,
+    Member,
     Plugin,
     Read,
     Record,
     SourceError,
     Status,
+    WholeSeries,
     Words,
     ask,
     comic_format,
@@ -40,6 +42,7 @@ from hoardstuff.plugins import (
 
 API = "https://metron.cloud/api"
 TOKENS = "https://raetha.github.io/hoardstuff/guide/keys.html#metron"
+MOST_PAGES = 15  # of 100 issues each
 MOST_CLOSER = 3  # with one barcode, that are looked at closer
 WRITERS = {"writer", "script", "story", "plot"}
 ARTISTS = {"artist", "penciller", "illustrator", "breakdowns"}
@@ -89,6 +92,46 @@ class Metron(Plugin):
                 found.sort(key=lambda issue: _plain(issue["series"]["name"]) != _plain(one.name))
                 return [cls._found(issue) for issue in found[start : start + PAGE]]
         return []
+
+    @classmethod
+    def whole_series(cls, name: str, things: list[Candidate], kind: str) -> WholeSeries | None:
+        its = cls._run(name, things)
+        if not its:
+            return None
+        members = []
+        for page in range(1, MOST_PAGES + 1):
+            answer = cls._ask(f"series/{int(its)}/issue_list", page=page)
+            for issue in answer.get("results") or []:
+                one = cls._found(issue)
+                members.append(
+                    Member(
+                        one.title, one.source_id, one.series_number, date=one.data["published"],
+                        cover_url=one.cover_url, source_url=one.source_url,
+                    )
+                )  # fmt: skip
+            if not answer.get("next"):
+                break
+        return WholeSeries(name, members, source_url=f"https://metron.cloud/series/{int(its)}/")
+
+    @classmethod
+    def _run(cls, name: str, things: list[Candidate]) -> int | None:
+        """The number of the run of this name there: "Saga (2012)". Through something they have from there, or else
+        by its name and year. The books that collect a run are a series of their own, with the same name."""
+        for thing in things:
+            if thing.source == cls.key:
+                issue = cls._ask(f"issue/{int(thing.source_id.partition('@')[0])}")
+                series = issue.get("series") or {}
+                if series.get("id") and _plain(series.get("name", "")) == _plain(comics_in(name)[-1].name):
+                    return series["id"]
+        meant = comics_in(name)[-1]
+        found = cls._ask("series", **filled(name=meant.name, year_began=meant.began)).get("results") or []
+        # A list calls each "Saga (2012)".
+        found = [one for one in found if _plain(comics_in(one["series"])[-1].name) == _plain(meant.name)]
+        if not meant.began and len({one.get("year_began") for one in found}) > 1:
+            return None  # nothing says which run it is
+        books = all(thing.data.get("format") in ("Paperback", "Hardcover") for thing in things)
+        fit = [one for one in found if (_form(one) in ("Paperback", "Hardcover")) == books]
+        return max(fit or found, key=lambda one: one.get("issue_count") or 0, default={}).get("id")
 
     @classmethod
     def by_id(cls, source_id: str, kind: str) -> Candidate | None:
@@ -185,6 +228,10 @@ class Metron(Plugin):
             source_url=issue.get("resource_url") or f"https://metron.cloud/issue/{int(issue['id'])}/",
             exact=exact,
         )
+
+
+def _form(series: dict) -> str:
+    return comic_format((series.get("series_type") or {}).get("name", ""))
 
 
 def _cover_key(variant: dict) -> str:

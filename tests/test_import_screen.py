@@ -55,7 +55,7 @@ def test_a_goodreads_list(robin, shelf, people):
     assert (dune.maker, dune.identifier, dune.data["pages"], dune.notes) == (
         "Frank Herbert", "9780441013593", 658, "Lent to Sam",
     )  # fmt: skip
-    assert "title" in dune.edited and not dune.changes.exists()
+    assert "title" in dune.edited and [list(change.values) for change in dune.changes.all()] == [["made"]]
     mine = dune.personal.get()
     assert (mine.user, mine.status, mine.rating, mine.times) == (people["robin"], "read", Decimal(5), 2)
     assert mine.reads == [{"finished": "2024-03-09"}] and mine.review.startswith("Sand.")

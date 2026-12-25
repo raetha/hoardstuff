@@ -34,6 +34,8 @@ class Candidate:
     platforms: dict = field(default_factory=dict)
     show: bool = False  # a series, before anyone said which seasons they have
     whole: bool = False  # a set with every season there is
+    # What it is an expansion or add-on of, each as {"title", "source_id"}. One can go with several games.
+    extends: list = field(default_factory=list)
 
     @property
     def signed(self) -> str:

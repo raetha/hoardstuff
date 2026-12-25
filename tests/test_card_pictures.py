@@ -326,3 +326,9 @@ def test_a_source_with_too_little_stops_the_list(maker, tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         script.main(str(tmp_path / "new.gz"))
     assert not (tmp_path / "new.gz").exists()
+
+
+def test_the_workflow_publishes_the_file_that_servers_fetch():
+    work = (Path(conf.BASE_DIR) / ".github/workflows/cards.yml").read_text()
+    release, name = pictures.ADDRESS.split("/")[-2:]
+    assert f"LIST: {name}\n" in work and f"gh release upload {release} " in work

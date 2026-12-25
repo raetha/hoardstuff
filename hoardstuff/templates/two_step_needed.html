@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block fills %}{% endblock %}
 {% block title %}{% translate "Two-step sign-in" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
@@ -9,7 +10,7 @@
     <a class="btn go" href="{% url 'authenticator' %}">{% translate "Add an authenticator app" %}</a></section>
   <section class="ways"><h2>{% translate "Passkey" %}</h2>
     <p>{% translate "Your fingerprint, face, PIN or security key signs you in, without a password." %}</p>
-    {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">{% blocktranslate trimmed %}Name for the passkey <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="passkey-name" name="name" maxlength="60" placeholder="{% translate "My phone" %}"></div><button class="btn">{% translate "Add a passkey" %}</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>{% translate "This browser doesn't offer passkeys." %}</p>
+    {% if passkeys_work %}<form method="post" action="{% url 'passkey_new' %}" data-passkey="create" data-options="{% url 'passkey_new_options' %}" hidden>{% csrf_token %}<input type="hidden" name="answer"><div class="f"><label for="passkey-name">{% blocktranslate trimmed %}Name for the passkey <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="passkey-name" data-1p-ignore name="name" maxlength="60" placeholder="{% translate "My phone" %}"></div><button class="btn">{% translate "Add a passkey" %}</button><p class="errorlist" role="alert"></p></form><p class="soft" data-no-passkeys>{% translate "This browser doesn't offer passkeys." %}</p>
     {% else %}<p class="soft">{% translate "Passkeys can only be added when HoardStuff is open at a name with https." %}</p>{% endif %}</section>
   <p class="soft" style="margin-top:28px">{% url 'account_delete' as account_delete_url %}{% blocktranslate trimmed %}You can also <a href="{{ account_delete_url }}">delete your account</a> instead.{% endblocktranslate %}</p>
 </div>

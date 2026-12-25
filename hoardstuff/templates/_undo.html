@@ -1,0 +1,1 @@
+<form method="post" action="{% url 'undo' undo.pk %}" data-once>{% csrf_token %}<button>{% if undo.redo %}{% translate "Redo" %}{% else %}{% translate "Undo" %}{% endif %}</button></form>

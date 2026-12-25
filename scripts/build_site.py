@@ -74,7 +74,7 @@ class Demo:
         query = parse_qsl(parts.query)
         if parts.path == "/search/":  # one page, which demo.js narrows by what the address asks for
             return "search/index.html"
-        followed = {"series"} if parts.path.endswith("/series/") else FOLLOWED
+        followed = {"series", "by", "part", "page"} if parts.path.endswith("/series/") else FOLLOWED
         if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= followed:
             return None
         if not parts.path.endswith("/"):
@@ -320,7 +320,8 @@ def to_html(text: str, source: str, page: str) -> tuple[str, list]:
                 return f'{name}="{REPO}/blob/{BRANCH}/{file}{part}"'
         return f'{name}="{html.escape("../" * page.count("/") + to) or "./"}"'
 
-    return ATTRIBUTE.sub(link, body).replace("<table>", '<div class="table"><table>').replace(
+    body = re.sub(r'<a (?=href="https?:)', '<a target="_blank" ', ATTRIBUTE.sub(link, body))
+    return body.replace("<table>", '<div class="table"><table>').replace(
         "</table>", "</table></div>"
     ), writer.toc_tokens
 

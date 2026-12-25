@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_noop as _
 
-from . import amazon, identifiers, seasons, wording
+from . import additions, amazon, history, identifiers, seasons, wording
 
 LONGEST_TEXT = 500
 NUMBER_IN = {wording.SERIES: _("Number in series"), wording.SET: _("Number in set")}
@@ -48,7 +48,8 @@ class Field:
 
     @property
     def described(self) -> bool:
-        """Whether it says what the thing is. These have a history; what is noted about a copy doesn't."""
+        """Whether it says what the thing is, and not what is noted about a copy. These are marked as someone's own
+        word, and their history goes along in an export."""
         return self.part != "copy"
 
 
@@ -204,6 +205,7 @@ def take(item, found) -> None:
             write(item, path, value)
     item.source, item.source_id, item.source_url = found.source, found.source_id, found.source_url[:500]
     item.checked_at = timezone.now()
+    item.extends = found.extends
 
 
 # ---- changing things, with a history
@@ -241,8 +243,12 @@ def save(item, before: dict, *, by=None, source: str = "") -> None:
         keep_own(item, changed)
     with transaction.atomic():
         item.save()
-        if changed and existed:
-            item.changes.create(by=by, source=source, values=changed)
+        if not existed:
+            history.made(item)
+        elif changed:
+            history.described(item, changed, by=by, source=source)
+            if changed.keys() & {"title", "data.format", "data.platform"}:
+                additions.settle(item)  # now it may be known what it belongs with
 
 
 @contextmanager

@@ -14,7 +14,7 @@ from hoardstuff.asked import kept, page_of
 from hoardstuff.lending import loans
 from hoardstuff.tracking.accounts import signs
 
-from . import boxes, columns, copies, facets, looks, narrowing, private, sections, slots
+from . import additions, boxes, columns, copies, facets, looks, narrowing, private, sections, slots
 from . import series as whole_series
 from .access import open_collection, open_public, shelve, shelves_of
 from .models import Collection, Item
@@ -129,6 +129,7 @@ def _collection_page(request, shelf):
         items = _alongside(request.user, shelf).filter(work_key__in=here)
     if not (query or series or picked or view in ("series", "editions")):
         items = items.filter(box=None)  # what is in a box isn't on the shelf by itself, but can be found
+        items = additions.standing(items, shelf)
     order = (
         whole_series.IN_ORDER if series or view == "series" else IN_EDITIONS if view == "editions" else SORTS[sort][1]
     )
@@ -142,6 +143,7 @@ def _collection_page(request, shelf):
         elsewhere = shelves_of(request.user, type=shelf.type_id)
     shelve(page, elsewhere | {shelf.pk: shelf})
     boxes.tell(*page)
+    additions.tell(*page)
     if places:
         places.tell(*page)
     if view == "editions" and not shelf.public:
@@ -156,9 +158,9 @@ def _collection_page(request, shelf):
         table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
     sets = []
     if view == "series":
-        sets = _in_sets(
-            request.user, shelf, page, sizes, gaps=not (shelf.public or query or only or whose or where or picked)
-        )
+        narrowed = query or only or whose or where or picked
+        gaps = not (shelf.public or narrowed or whole_series.is_quiet(shelf))
+        sets = _in_sets(request.user, shelf, page, sizes, gaps=gaps)
     landing = parts and view != "books" and not picked and not any(name in request.GET for name in NARROWS)
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
@@ -170,11 +172,17 @@ def _collection_page(request, shelf):
         asked[f"data.{field['key']}"] = facets.plain(only)
     own = {"maker": said(shelf.type.maker_label) or _("Made by"), "series": said(shelf.type.series_label)}
     sorts = [(key, label or own[key]) for key, (label, _by) in SORTS.items() if not missing.get(key) or key == sort]
+    outside = shelf.items.filter(box=None)
+    total, standing = outside.count(), additions.standing(outside, shelf).count() if shelf.type.additions else None
+    standing = total if standing is None else standing
     return render(
         request,
         "collection.html",
         {
             "shelf": shelf, "wall_style": looks.wall_style(shelf.wall), "page": page, "view": view, "views": views,
+            "quiet": whole_series.is_quiet(shelf),
+            "set_view": shelf.usual_view if shelf.usual_view in ("covers", "album", "shelf") else "covers",
+            "has_missing": not shelf.public and whole_series.way_of(shelf) is not None,
             "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
@@ -182,7 +190,7 @@ def _collection_page(request, shelf):
             "has_books": "books" in views, "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),
-            "total": shelf.items.filter(box=None).count(), "inside": shelf.items.exclude(box=None).count(),
+            "total": standing, "along": total - standing, "inside": shelf.items.exclude(box=None).count(),
             "whose": whose, "where": where, "used": used,
             "several": urlencode({name: value for name, value in asked.items() if value}),
             "people": people if len(people) > 1 else [], **table,

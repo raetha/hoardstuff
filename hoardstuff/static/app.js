@@ -21,6 +21,18 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     $("summary", menu).focus();
   });
 
+  // Password managers only belong where someone signs in or changes how they do (`fills` in base.html). 1Password
+  // reads that from the body. LastPass, Bitwarden and Dashlane want it on each field, also on one that comes later.
+  const quiet = () => {
+    for (const field of document.querySelectorAll(":is(body[data-1p-ignore] :is(input, textarea, select), input[data-1p-ignore]):not([data-bwignore])")) {
+      field.dataset.lpignore = "true";
+      field.dataset.bwignore = "true";
+      field.dataset.formType = "other";
+    }
+  };
+  quiet();
+  new MutationObserver(quiet).observe(document.body, { childList: true, subtree: true });
+
   // The ways to narrow a search are folded away only where there is no room beside the results.
   const sieve = $("[data-sieve]");
   if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;

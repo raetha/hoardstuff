@@ -34,6 +34,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - The things of a list come only through `lists.showing.Showing`, which knows what each viewer may see of them, by the rights of whoever added each (`docs/architecture.md`, "Lists"). Put things in with `lists.keeping.put`, with `by` for anyone but the list's owner.
 - Who has a lent thing reaches a page, a search or a file only through `lending/loans.py`: call `loans.tell(person, *items)` and read `item.lent` (`docs/architecture.md`, "Lending").
 - What is in a box set is an item with a `box`, and follows it (`Item.FOLLOWS`). A bulk `.update()` of those columns must include it, and a page that shows a shelf asks for `box=None` (`docs/architecture.md`, "Box sets and seasons").
+- What goes with what (a game's expansions) is written only by `inventory/additions.py`: `join`, `part` and `settle`. Where a person says so, put `additions.by_hand(item)` around it, inside `history.doing`. A page that shows a shelf goes through `additions.standing`, and names a base only as `additions.bases_of` allows (`docs/architecture.md`, "What goes with something else").
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
 - Changing many things goes through `inventory/several.py`, which asks for each one what the person may do. A new kind of detail or a new rule about who may change something belongs there too (`docs/architecture.md`, "Several things at once").
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
@@ -58,17 +59,23 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.
 - A new table with something about a person needs `on_delete=CASCADE` to them, and a new kind of file has to be removed in `accounts/leaving.py` (`docs/architecture.md`, "When someone leaves").
 - Backups hold everything in `/data`, and link files in `MEDIA_ROOT` instead of copying them. So a file there is written once and never changed: a new version gets a new name (`docs/architecture.md`, "Backups").
+- Putting a backup back can be cut off at any moment and has to go on or go back: a new step in `backups/restoring.py` must be fine to do twice (`docs/architecture.md`, "Putting one back"). A new file at the top of `/data` that belongs to this machine goes in `making.LEFT_OUT`.
 - What people can put in has to come back from an export: `exporting/gather.py` writes it, `importing/restoring.py` reads it, and `tests/test_restoring.py` fails for a new table or column that neither knows (`docs/architecture.md`, "Bringing it back").
 - The database is checked and repaired when HoardStuff starts, by `siteconfig/structure.py`. A repair only adds: it never drops or overwrites anything, and tells what it can't put right (`docs/architecture.md`, "Keeping the database right").
 - A type's field `key` names stored values: never rename one in `builtin_types.py`.
 - Fields people add to a type (`PersonalType.fields`, keys starting `my-`) are never filled by a lookup. Pages use `collection.fields`; anything that needs every detail uses `details.fields_of`.
 - Never write a described detail (title, series, `data`, cover) and only `save()`: go through `details.changing`, `details.save` or `details.take`, or a refresh will overwrite what someone changed. "Whose word a detail is" in `docs/architecture.md` has the rules.
+- A page or job that changes things for someone does it inside `history.doing(person, kind, *items)` and says so with `history.tell`, which adds Undo (`docs/architecture.md`, "Undoing"). Ask other services before it, since it is one transaction. A new column about a copy goes in `COPY` in `inventory/history.py`.
+- A picture that was taken away stays 30 days for undoing: `Picture.objects` and `item.pictures` leave it out, `Picture.everything` has it.
 - `@kept.until_changed` keeps a function's answers in memory until anything in the database changes (`docs/architecture.md`, "What is kept in memory"). Never change what comes out of one, and never let one depend on a table in `kept.QUIET`, the time or the language.
 - Search and statistics read `things.seen_by(person)`. Its things only have some columns and are shared: fetch an `Item` to show or change one.
+- A link that leaves HoardStuff has `target="_blank" rel="noreferrer"`, or the tests fail. `app.css` gives it its arrow. Only signing in or linking somewhere that sends people back stays in the same tab.
 - A link or form that only downloads has `data-stays`, or the line that says a page is on its way stays.
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - Which coin or stamp fills which place of a book comes only from `inventory/slots.py`. Never rename a key in `printed_books.py` or change a line's place that is there: books and left out places are stored by them. Never add a catalogue's numbers (`docs/architecture.md`, "Coin books and stamp books").
+- LEGO, cards and comics never say what is missing while someone browses (`series.is_quiet`), only on the pages they open for it. A list that goes by maker instead of series has `by="maker"`.
+- `CHECKED` in `inventory/printed_books.py` is the last year whose coins were looked up. The workflow `coins.yml` opens an issue when it is time for the next.
 - What someone lacks comes only from `series.lay_out` (`docs/architecture.md`, "What is missing from a series").
 - A source that wants a key has its steps in `docs/guide/keys.md`, under a heading that its `lookup_key` links to. They are for people who have never seen an API.
 - Show a service's icon with `{% service_mark plugin %}`, never recoloured or faded. Which ones may be shown is in `docs/integrations.md`, "Icons".
@@ -83,6 +90,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A short task that starts from a list or a thing opens over it: put `data-popup` on its link (`static/popup.js`, `docs/architecture.md`, "Popups"). It must still work as a page. A redirect to a next step, not the end, goes through `popups.onward`, and a Cancel link has `data-cancel`.
+- Password managers are kept off every page (`data-1p-ignore` on the body), except where someone signs in or changes how they do. Such a page has an empty `{% block fills %}`, and a field on it that isn't about signing in has `data-1p-ignore`.
 - A form with `data-autosubmit` needs a button with `data-go`, for the keyboard.
 - The page policy allows no inline scripts or `<style>`. `style` attributes are allowed, for the colours and sizes worked out per item.
 

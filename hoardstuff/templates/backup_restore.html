@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Put a backup back" %} · {% endblock %}
+{% block head %}{% if step == "opening" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{% url 'backups' %}">{% translate "Backups" %}</a></p>
+  <div class="head"><h1>{% translate "Put a backup back" %}</h1></div>
+  {% if step == "opening" %}
+  <p role="status">{% translate "Checking the backup and getting it ready… The page updates by itself." %}</p>
+  <p class="soft">{% translate "Nothing is changed yet, and everyone can go on using HoardStuff. A large backup takes a few minutes." %}</p>
+  {% elif step == "locked" %}
+  <p>{% translate "This backup is locked. Fill in the password it got when it was downloaded." %}</p>
+  <form method="post" data-once>{% csrf_token %}
+    <div class="f"><label for="password">{% translate "Password of the backup" %}</label><input id="password" name="password" type="password" autocomplete="off" required autofocus{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
+    <button class="btn go">{% translate "Open it" %}</button>
+  </form>
+  <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Don't put it back" %}</button></form>
+  {% else %}
+  <p>{% translate "The backup is checked and ready. Nothing is changed yet." %}</p>
+  <div class="table"><table>
+    <thead><tr><td></td><th scope="col">{% translate "In the backup" %}</th><th scope="col">{% translate "Here now" %}</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">{% translate "Made" %}</th><td>{{ found.made|moment }}</td><td></td></tr>
+      <tr><th scope="row">{% translate "Things" %}</th><td>{{ found.things }}</td><td>{{ things }}</td></tr>
+      <tr><th scope="row">{% translate "People" %}</th><td>{{ found.people }}</td><td>{{ people }}</td></tr>
+      <tr><th scope="row">{% translate "Version" %}</th><td>{{ found.version }}</td><td>{{ version }}</td></tr>
+    </tbody>
+  </table></div>
+  <fieldset><legend>{% translate "What happens" %}</legend>
+    <ul class="plain">
+      <li>{% translate "Everything on this server, for everyone, becomes what it was in the backup: collections, pictures, files, accounts and settings. What was added or changed since is gone from it, and what was deleted since is back, accounts too." %}</li>
+      <li>{% translate "First HoardStuff makes a backup of what is here now, so you can go back to that." %}</li>
+      <li>{% blocktranslate trimmed with names=found.admins|join:", " %}Everyone is signed out, and signs in with the password they had then. In the backup, the server is run by {{ names }}.{% endblocktranslate %}</li>
+      <li>{% translate "HoardStuff can't be used meanwhile. That usually takes less than a minute." %}</li>
+    </ul>
+  </fieldset>
+  <p class="callout">{% translate "Only put back a backup that you made yourself, or that comes from someone you trust with this server. Whoever made it decides who can sign in here." %}</p>
+  <form method="post" data-once>{% csrf_token %}<input type="hidden" name="key" value="{{ found.key }}">
+    <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "Replace everything on this server, for everyone" %}</span></label>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
+    <button class="btn bad">{% translate "Put it back" %}</button>
+  </form>
+  <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Leave everything as it is" %}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

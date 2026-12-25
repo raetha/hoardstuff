@@ -15,7 +15,7 @@
   <div>
     <h3>{{ found.called }}</h3>
     <p>{{ found.maker }}{% if found.maker and found.year %}, {% endif %}{{ found.year|default:"" }}</p>
-    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}{% if found.credit %}<a href="{{ found.source_url }}" rel="noreferrer">{{ found.credit }}</a>{% else %}{% blocktranslate trimmed with source_name=found.source_name %}From {{ source_name }}.{% endblocktranslate %}{% endif %}</p>
+    <p class="soft">{% if found.summary %}{{ found.summary }}. {% endif %}{% if found.credit %}<a target="_blank" href="{{ found.source_url }}" rel="noreferrer">{{ found.credit }}</a>{% else %}{% blocktranslate trimmed with source_name=found.source_name %}From {{ source_name }}.{% endblocktranslate %}{% endif %}</p>
     {% for other in found.others %}<p class="also"><a class="owned" href="{% url 'item' other.pk %}">{% if other.belongs_to %}{% blocktranslate trimmed with place=other.collection %}You have this in {{ place }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with place=other.collection %}It's in {{ place }}{% endblocktranslate %}{% endif %}{% if other.kind_value %}, {{ other.kind_value }}{% endif %}</a></p>{% endfor %}
   </div>
   <div class="row">

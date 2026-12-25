@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.utils.translation import gettext as _
 
-from . import covers, details, identifiers, seasons
+from . import additions, covers, details, history, identifiers, seasons
 from .access import shelve
 from .models import Item, Place, _plain
 from .wording import said
@@ -211,6 +211,7 @@ def count_one_more(item) -> None:
     """One more copy that is just like it."""
     if item.box_id:
         return  # it goes with its box
+    history.watch(item)
     # Counted by the database, so that two people adding one at the same time make two.
     Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lt=MOST).update(copies=F("copies") + 1)
     item.refresh_from_db(fields=["copies"])
@@ -249,11 +250,15 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
             share = (whole * count / item.copies).quantize(Decimal("0.01"))
             setattr(apart, name, share)
             setattr(item, name, whole - share)
+    history.watch(item)
     item.copies -= count
     item.save()
     apart.save()
+    history.made(apart, of=item.pk)
+    history.note(item, "apart", None, apart.pk)
     copy_cover(apart, item)
     files.copy_all(apart, item)  # the receipt was for all of them
+    additions.copy(apart, item)
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
@@ -265,9 +270,14 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
 
 def can_join(item, other, user) -> bool:
     """Whether someone may count two copies as one thing. What sets them apart is for differences() to say."""
+    return same(item, other) and may_join(item, other, user)
+
+
+def may_join(item, other, user) -> bool:
+    """The same for two that are known to be copies of one edition."""
     if item.pk == other.pk or item.collection_id != other.collection_id or item.belongs_to != other.belongs_to:
         return False
-    if item.box_id or other.box_id or item.copies + other.copies > MOST or not same(item, other):
+    if item.box_id or other.box_id or item.copies + other.copies > MOST:
         return False
     if not item.can_change(user) or not other.can_change(user):
         return False
@@ -338,6 +348,7 @@ def join(item, other, *, by) -> list[str]:
         if once:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
         theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
+    additions.take_over(item, other)
     Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
     return []
 

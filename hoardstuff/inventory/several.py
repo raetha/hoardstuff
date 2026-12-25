@@ -17,7 +17,7 @@ from django.utils.translation import gettext_noop, ngettext
 from hoardstuff.lists.keeping import open_lists, removable
 from hoardstuff.lists.models import ListEntry, ThingList
 
-from . import details, removing
+from . import additions, details, removing
 from .access import move_to, owners_for, shelve, shelves_of, targets_for
 from .models import Item
 from .places import Places
@@ -251,6 +251,14 @@ def move(user, wanted: list[int], number: str):
     if target is None:
         return None, outcome
     here = {thing.pk for thing in things}
+    going = [
+        thing for thing in things if thing.collection_id != target.pk and not thing.box_id and thing.can_move(user)
+    ]
+    for thing in going:  # with what goes with them
+        for one in additions.that_go_along(thing, user, among=here):
+            if one.pk not in here and one.can_move(user):
+                here.add(one.pk)
+                things.append(one)
     for thing in things:
         if thing.box_id in here:
             continue  # it goes along

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% translate "What's missing" %} · {% endblock %}
+{% block main %}
+<div class="wall top" style="{{ wall_style }}">
+  <div>
+    <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a></p>
+    <h1>{% translate "What's missing" %}</h1>
+    <p>{% translate "Choose one to see all there is, and what you don't have yet." %}</p>
+  </div>
+</div>
+<div class="wrap">
+  {% if page.object_list %}<ul class="choose-book lists-of">{% for one in page.object_list %}<li>
+    <div><h2><a href="{{ one.href }}">{{ one.name }}</a></h2>
+    <p>{% if one.layout.total %}{% include "_had.html" with layout=one.layout %}{% else %}{{ shelf.type|counted:one.here }}{% if one.said and can_ask %}. {% blocktranslate trimmed with label=label|lower %}No source lists this {{ label }}.{% endblocktranslate %}{% endif %}{% endif %}</p></div>
+    {% if can_ask and not one.said %}<form class="row" method="post" action="{% url 'series_change' shelf.pk %}" data-once>{% csrf_token %}{% include "_which_list.html" with layout=one.layout page=None %}<button class="btn" name="look" value="1" aria-label="{% blocktranslate with name=one.name %}See what's missing: {{ name }}{% endblocktranslate %}">{% translate "See what's missing" %}</button></form>
+    {% else %}<div class="row"><a class="btn" href="{{ one.href }}" aria-label="{% blocktranslate with name=one.name %}Open {{ name }}{% endblocktranslate %}">{% translate "Open" %}</a></div>{% endif %}
+  </li>{% endfor %}</ul>
+  {% include "_pages.html" %}
+  {% else %}<p>{% blocktranslate trimmed with label=label|lower %}Nothing here says its {{ label }} yet. Fill that in under Edit.{% endblocktranslate %}</p>{% endif %}
+</div>
+{% endblock %}
