@@ -1,0 +1,185 @@
+"""The model that looks at pictures: SigLIP 2 (B/32, 256 pixels) by Google, under the Apache License 2.0.
+
+It turns a picture into 768 numbers, which lie close to those of words that describe it. Its other half does the
+same with words. That one is only needed when the list of words changes, so scripts/make_words.py runs it and the
+numbers of our words are in words.npz: a server never needs it.
+
+It is a plain vision transformer, so numpy is all it takes. A larger library for models would be quicker, but there
+is none for the image that HoardStuff runs in.
+
+The weights are kept as whole numbers of one byte, in a file that is read as needed and never held in memory as a
+whole. A picture takes one core of a small machine a second or so."""
+
+import json
+import math
+import os
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # the other cores are for whoever opens a page meanwhile
+
+import numpy as np  # noqa: E402
+
+SIDE, PATCH, WIDTH, LAYERS, HEADS = 256, 32, 768, 12, 12
+AT_ONCE = 8
+FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
+START = 64 * 1024  # where the numbers begin, after the list of what is where
+
+
+class BadModel(ValueError):
+    """What was downloaded isn't the model."""
+
+
+# ---- from Google's file to ours
+
+
+def _arrays(source: Path):
+    """The arrays in the first part of a .npz file, each as its name, its shape and where its numbers begin. The
+    list of contents is at the end of such a file, which we don't have, so this goes from one to the next."""
+    size = source.stat().st_size
+    with source.open("rb") as file:
+        at = 0
+        while at < size:
+            file.seek(at)
+            head = file.read(30)
+            if head[:4] != b"PK\3\4" or head[6] & 8:
+                raise BadModel("not the file it should be")
+            name = file.read(int.from_bytes(head[26:28], "little")).decode()
+            file.seek(int.from_bytes(head[28:30], "little"), 1)
+            np.lib.format.read_magic(file)
+            shape, _fortran, kind = np.lib.format.read_array_header_1_0(file)
+            at = file.tell()
+            yield name.removesuffix(".npy"), shape, at
+            at += math.prod(shape) * kind.itemsize
+
+
+def flat(name: str, kernel):
+    """As two dimensions: what comes in and what goes out. Attention has its heads apart in the file."""
+    return kernel.reshape(WIDTH, WIDTH) if "Attention" in name else kernel.reshape(-1, kernel.shape[-1])
+
+
+def convert(source: Path, target: Path) -> None:
+    """Writes the half that looks at pictures the way See reads it. Goes layer by layer, to need little memory."""
+    contents, at = {}, START
+    with target.open("wb") as out:
+
+        def put(name: str, array) -> None:
+            nonlocal at
+            out.seek(at)
+            out.write(array.tobytes())
+            contents.setdefault(name, []).append([at, list(array.shape), array.dtype.str])
+            at += array.nbytes
+
+        for name, shape, begins in _arrays(source):
+            if not name.startswith("params/img/"):
+                continue
+            name = name.removeprefix("params/img/")
+            whole = np.memmap(source, np.float32, "r", begins, shape)
+            for part in whole if "encoderblock" in name else [whole]:
+                if not name.endswith("kernel"):
+                    put(name, np.asarray(part).reshape(-1))
+                    continue
+                part = np.asarray(flat(name, part))
+                scale = np.abs(part).max(axis=0) / 127
+                put(name, np.rint(part / scale).astype(np.int8))
+                put(f"{name}:scale", scale)
+        told = json.dumps(contents).encode()
+        if len(told) > START:
+            raise BadModel("too much in it")
+        out.seek(0)
+        out.write(told.ljust(START))
+
+
+# ---- looking
+
+
+def _gelu(x):
+    y = x * x
+    y *= 0.044715
+    y += 1
+    y *= x
+    y *= math.sqrt(2 / math.pi)
+    np.tanh(y, out=y)
+    y += 1
+    y *= x
+    y *= 0.5
+    return y
+
+
+def unit(numbers):
+    return numbers / np.linalg.norm(numbers, axis=-1, keepdims=True)
+
+
+class See:
+    """The model, ready to look at pictures."""
+
+    def __init__(self, file: Path):
+        self.all = np.memmap(file, np.uint8, "r")
+        try:
+            self.contents = json.loads(bytes(self.all[:START]))
+        except ValueError as error:
+            raise BadModel("not the file it should be") from error
+
+    def _get(self, name: str, layer: int = 0):
+        at, shape, kind = self.contents[name][layer]
+        return np.frombuffer(self.all, kind, math.prod(shape), at).reshape(shape)
+
+    def _dense(self, x, name: str, layer: int = 0):
+        x = x @ self._get(f"{name}/kernel", layer).astype(np.float32)
+        x *= self._get(f"{name}/kernel:scale", layer)
+        x += self._get(f"{name}/bias", layer)
+        return x
+
+    def _norm(self, x, name: str, layer: int = 0):
+        x = x - x.mean(-1, keepdims=True)
+        x /= np.sqrt(np.square(x).mean(-1, keepdims=True) + 1e-6)
+        x *= self._get(f"{name}/scale", layer)
+        x += self._get(f"{name}/bias", layer)
+        return x
+
+    def _attend(self, asking, x, name: str, layer: int = 0):
+        def heads(of, part):
+            of = self._dense(of, f"{name}/MultiHeadDotProductAttention_0/{part}", layer)
+            return of.reshape(*of.shape[:2], HEADS, -1).transpose(0, 2, 1, 3)
+
+        query, key, value = heads(asking, "query"), heads(x, "key"), heads(x, "value")
+        heed = query @ key.transpose(0, 1, 3, 2)
+        heed /= math.sqrt(WIDTH / HEADS)
+        heed -= heed.max(-1, keepdims=True)
+        np.exp(heed, out=heed)
+        heed /= heed.sum(-1, keepdims=True)
+        found = (heed @ value).transpose(0, 2, 1, 3).reshape(*asking.shape)
+        return self._dense(found, f"{name}/MultiHeadDotProductAttention_0/out", layer)
+
+    def _think(self, x, name: str, layer: int = 0):
+        x = _gelu(self._dense(x, f"{name}/MlpBlock_0/Dense_0", layer))
+        return self._dense(x, f"{name}/MlpBlock_0/Dense_1", layer)
+
+    def _blocks(self, x, name: str):
+        for layer in range(LAYERS):
+            near = self._norm(x, f"{name}/LayerNorm_0", layer)
+            x += self._attend(near, near, name, layer)
+            x += self._think(self._norm(x, f"{name}/LayerNorm_1", layer), name, layer)
+        return x
+
+    def _look(self, pictures):
+        """768 numbers for each picture, from its pixels as whole numbers up to 255."""
+        count, across = len(pictures), SIDE // PATCH
+        x = pictures.astype(np.float32)
+        x /= 127.5
+        x -= 1
+        x = x.reshape(count, across, PATCH, across, PATCH, 3).transpose(0, 1, 3, 2, 4, 5).reshape(count, across**2, -1)
+        x = self._dense(x, "embedding")
+        x += self._get("pos_embedding").reshape(-1, WIDTH)
+        x = self._norm(self._blocks(x, "Transformer/encoderblock"), "Transformer/encoder_norm")
+        probe = np.broadcast_to(self._get("MAPHead_0/probe"), (count, 1, WIDTH))
+        x = self._attend(probe, x, "MAPHead_0")
+        x += self._think(self._norm(x, "MAPHead_0/LayerNorm_0"), "MAPHead_0")
+        return unit(x[:, 0])
+
+    def look(self, pictures: list):
+        """The numbers of PIL pictures. It sees each as a square, as it was taught to."""
+        found = []
+        for start in range(0, len(pictures), AT_ONCE):
+            some = [np.asarray(one.convert("RGB").resize((SIDE, SIDE), 2)) for one in pictures[start : start + AT_ONCE]]
+            found.append(self._look(np.stack(some)))
+        return np.concatenate(found)

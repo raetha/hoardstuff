@@ -18,6 +18,8 @@ from urllib.parse import urlencode
 
 from django.utils.translation import gettext as _
 
+from hoardstuff.seeing.words import shown
+
 from . import details
 from .models import Item, _plain
 from .wording import said
@@ -245,6 +247,10 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None) -> list[Fa
             _players, ordered="up",
         ),
         *fields.values(),
+        Facet(
+            "seen", _("Seen in pictures"), of("seen"),
+            lambda words: [(key.casefold(), shown(key)) for key in words], chosen=True, some=True,
+        ),
         Facet("place", _("Where"), of("place_id"), _place_piles(places), chosen=True),
         Facet("store", _("Bought from"), of("store"), lambda store: _names([store])),
         Facet("got", _("Got in"), of("acquired_on"), _year, ordered="down"),

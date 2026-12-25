@@ -24,6 +24,7 @@ from hoardstuff.inventory.models import Addition, AdditionList, Collection, Coll
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.lists.models import ThingList
+from hoardstuff.seeing.models import Keywords
 from hoardstuff.tracking.models import OutsideId
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
@@ -81,18 +82,20 @@ NOT_BACK = {
     "lists.ListEntry": {
         "added_by": "someone else's word that it may be shown, which only they can give",
     },
+    "seeing.Keywords": {"words": "worked out from the pictures"},
     "lists.ListMembership": {},
     "wishes.WishListMembership": {},
 }  # fmt: skip
 # What holds things of people's and isn't in an export at all.
 ELSEWHERE = {
+    "seeing.Look": "worked out from the pictures",
     "inventory.Action": "holds numbers of people, places and lists here, and its changes are in the history",
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
     "importing.Unfilled": "only waits", "notices.Muted": "one of their settings, tested by itself",
 }  # fmt: skip
-APPS = ("inventory", "files", "lending", "lists", "tracking", "wishes", "importing", "notices")
+APPS = ("inventory", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
 
 
 def everything(person) -> dict:
@@ -183,6 +186,7 @@ def hoard(people, picture, shelf):
     book.save()
     book.tags.create(code="K2M4P6R8")
     book.tags.create(code="0001")
+    Keywords.objects.create(item=book, dropped=["Sea"])
     Place.objects.get(name="Study").tags.create(code="https://qr.example/aB1")
     first = covers.add(book, covers.read(picture()), by=robin, source_url="https://a.example/1.jpg", caption="Front")
     second = covers.add(book, covers.read(picture((1, 2, 200), (300, 500))), by=robin, caption="Signature")

@@ -1,6 +1,7 @@
 import csv
 import gzip
 import io
+import time
 from functools import lru_cache
 from urllib.parse import quote
 
@@ -9,19 +10,27 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import (
     PAGE,
+    Account,
     Candidate,
     Member,
     Plugin,
+    Record,
+    ServiceError,
     SourceError,
     WholeSeries,
     Words,
+    ask,
     fetch,
+    filled,
     plain_name,
     terms,
     whole,
 )
 
 MOST = 60 * 1024 * 1024  # unpacked
+USERS = "https://rebrickable.com/api/v3/users"
+AT_ONCE = 500  # sets on a page
+PAUSE = 1  # second between requests, which is what it allows
 
 
 @lru_cache(maxsize=4)
@@ -138,3 +147,80 @@ class Rebrickable(Plugin):
             source_id=row["set_num"],
             source_url=f"https://rebrickable.com/sets/{quote(row['set_num'])}/",
         )
+
+
+class RebrickableCollection(Plugin):
+    """Someone's set lists there. HoardStuff adds sets to them, and never takes one away or moves it."""
+
+    key, name, kinds = "rebrickable-collection", "Rebrickable", ("lego",)
+    about = gettext_lazy("Keeps your sets the same here and there, by set list if you like.")
+    key_help = gettext_lazy("A key of your own, which is free.")
+    key_link = "https://raetha.github.io/hoardstuff/guide/keys.html#rebrickable"
+    reads = gettext_lazy("Your set lists, and the sets in them with how many you have.")
+    changes = gettext_lazy("Adds the sets you have here to a set list. Takes nothing away.")
+    details_from = "rebrickable"
+    sends = "owned"
+
+    def log_in(self, key, username, password):
+        # A key with a space in it would be read as a key and a token later on.
+        asked = {"username": username, "password": password}
+        answer = self._send("_token/", key.replace(" ", ""), form=asked, statuses=(200, 201))
+        if not (token := answer.get("user_token")):
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
+        return f"{key.replace(' ', '')} {token}"
+
+    def check(self, account):
+        return self._mine(account, "profile/").get("username") or ""
+
+    def folders(self, account):
+        return {str(one["id"]): one["name"] for one in self._all(account, "setlists/")}
+
+    def pull(self, account):
+        for one in self._all(account, "sets/"):
+            found = one["set"]
+            yield Record(
+                title=found["name"],
+                year=found.get("year") or None,
+                data=filled(set_number=found["set_num"], pieces=found.get("num_parts") or None),
+                folder=str(one.get("list_id") or ""),
+                owned=True,
+                copies=one.get("quantity") or 1,
+                ids={"lego": found["set_num"]},
+                source_id=found["set_num"],
+            )
+
+    def push(self, account, record):
+        number = record.source_id or record.ids.get("lego", "")
+        if not number:
+            return ""
+        time.sleep(PAUSE)
+        there = self._mine(account, "sets/", params={"set_num": number}).get("results") or []
+        if any(one["set"]["set_num"] == number for one in there):
+            return number  # whichever list it is in
+        time.sleep(PAUSE)
+        where = f"setlists/{int(record.folder)}/sets/" if record.folder else "sets/"
+        asked = {"set_num": number, "quantity": max(1, record.copies)}
+        # It answers 400 or 404 for a set it doesn't know.
+        made = self._mine(account, where, form=asked, statuses=(200, 201, 400, 404))
+        return number if made.get("set") or made.get("set_num") else ""
+
+    def _all(self, account: Account, what: str):
+        page = 1
+        while True:
+            found = self._mine(account, what, params={"page": page, "page_size": AT_ONCE})
+            yield from found.get("results") or []
+            if not found.get("next"):
+                return
+            page += 1
+            time.sleep(PAUSE)
+
+    def _mine(self, account: Account, what: str, **more) -> dict:
+        key, _space, token = account.secret.partition(" ")
+        return self._send(f"{quote(token, safe='')}/{what}", key, hide=quote(token, safe=""), **more)
+
+    def _send(self, what: str, key: str, **more) -> dict:
+        found = ask(self.name, f"{USERS}/{what}", headers={"Authorization": f"key {key}"}, **more)
+        if not isinstance(found, dict | list | None):
+            raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": self.name})
+        # What was added comes back in a list when several were asked for.
+        return (found[0] if isinstance(found, list) and found else found) or {}

@@ -10,7 +10,7 @@
 | Video games | Wikidata: facts, no box art | [IGDB](keys.md#igdb): box art, series, summary; free for personal use |
 | LEGO sets | [Rebrickable](https://rebrickable.com): picture, theme, pieces, minifigures | [Brickset](keys.md#brickset): barcode, age, larger pictures; free for 100 lookups a day |
 | Card games | [Scryfall](https://scryfall.com) for Magic, [TCGdex](https://tcgdex.dev) for Pokémon, [YGOPRODeck](https://ygoprodeck.com) for Yu-Gi-Oh! | |
-| Sports cards, coins, stamps | Nothing: you fill these in yourself | |
+| Sports cards, coins, stamps, art, jewelry | Nothing: you fill these in yourself | |
 | Any barcode | UPCitemdb, 100 lookups a day | |
 
 What things are worth comes from other places: see [market prices](values.md#market-prices).
@@ -66,6 +66,10 @@ Cards of other games, such as Lorcana or One Piece, are filled in by hand in the
 There are databases for these, but we found none whose terms let an app keep the details and show them to the people you share with. If you know of one, [tell us](https://github.com/raetha/hoardstuff/issues).
 
 For US and euro coins there are [coin books](collections.md#coin-books-and-stamp-books), which know the years and mints and fill in a coin's details when you add it from an empty place.
+
+## Art and jewelry
+
+These are filled in by hand, with [your own pictures](types.md#art-and-jewelry): most of it was only made once.
 
 ## Details stay up to date
 

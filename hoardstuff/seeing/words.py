@@ -1,0 +1,229 @@
+"""The words that HoardStuff can recognize in a picture, and in what kinds of collections it looks for them.
+
+A word is kept in English and translated where it is shown, as the words of the built-in types are. Never change the
+first part of one that is there: it is what the database has. After any other change here, run scripts/make_words.py,
+which writes words.npz. Every picture is then judged again by itself, without looking at it anew.
+
+Only words that did well on real pictures are here. What a picture can't tell isn't: whether a stone is real, who
+made something, or anything about the people in it."""
+
+from dataclasses import dataclass
+from functools import cache
+
+from django.utils.translation import gettext
+from django.utils.translation import gettext_noop as _
+
+
+@dataclass(frozen=True)
+class Word:
+    key: str
+    also: str = ""  # other words that find it
+    asks: tuple[str, ...] = ()  # what the model compares with, when the word itself doesn't say it well
+    strict: float = 0  # how much surer than usual to be, or less sure
+
+
+SUBJECTS = (
+    # Outdoors
+    Word(_("Landscape"), "scenery countryside", ("a landscape painting", "a picture of a landscape")),
+    Word(_("Mountains"), "mountain hills hill"),
+    Word(_("Trees"), "tree woods"),
+    Word(_("Forest"), "woods jungle"),
+    Word(_("Garden"), "park"),
+    Word(_("Sea"), "ocean seascape waves water", ("the sea", "ocean waves", "a seascape painting")),
+    Word(_("River"), "stream water"),
+    Word(_("Lake"), "pond water"),
+    Word(_("Waterfall"), "water"),
+    Word(_("Beach"), "coast shore sand"),
+    Word(_("Desert"), "dunes sand"),
+    Word(_("Snow"), "winter ice"),
+    Word(_("Sunset"), "sunrise dusk dawn"),
+    Word(_("Night"), "dark", ("a night scene", "a painting of the night sky", "a photo taken at night")),
+    Word(_("Moon"), "", ("the moon", "a painting of the moon", "a crescent moon in the sky")),
+    Word(_("Stars"), "star space", ("stars in the night sky", "a pattern of stars")),
+    Word(_("Storm"), "lightning rain", ("a storm", "a painting of a storm at sea", "lightning and dark clouds")),
+    Word(_("Fire"), "flames"),
+    # Places
+    Word(_("City"), "town skyline cityscape", ("a city", "a cityscape", "a city skyline")),
+    Word(_("Street"), "road alley"),
+    Word(_("Houses"), "house building home cottage"),
+    Word(_("Church"), "cathedral chapel", ("a church building", "a painting of a church", "a photo of a cathedral")),
+    Word(_("Castle"), "fortress palace", ("a castle", "a painting of a castle", "a photo of a castle")),
+    Word(_("Bridge"), "", ("a bridge over a river", "a painting of a bridge", "a photo of a bridge")),
+    Word(_("Windmill"), "mill"),
+    Word(_("Lighthouse"), "sea", strict=0.4),
+    Word(_("Farm"), "barn field"),
+    Word(_("Room"), "interior indoors", ("the interior of a room", "a painting of a room", "a photo of a room")),
+    # People and stories
+    Word(
+        _("Portrait"), "face person",
+        ("a portrait of a person", "a portrait painting", "a head and shoulders portrait"),
+        strict=-1.1,
+    ),
+    Word(_("People"), "person crowd group", ("a group of people", "a painting of a group of people", "a crowd"), -0.3),
+    Word(_("Children"), "child kids baby", ("children", "a painting of children", "a photo of a child")),
+    Word(_("Dancers"), "dance dancing ballet"),
+    Word(_("Musicians"), "music band"),
+    Word(_("Soldiers"), "army war military"),
+    Word(_("Battle"), "war fight"),
+    Word(_("Angels"), "angel cherub wings"),
+    Word(
+        _("Mary and Jesus"), "madonna child christ religious bible",
+        ("the Madonna and Child", "a painting of the Virgin Mary with baby Jesus"),
+    ),
+    Word(
+        _("Crucifixion"), "cross christ jesus religious bible",
+        ("the crucifixion of Christ", "Jesus on the cross"),  # not shown
+    ),
+    Word(_("Buddha"), "buddhist religious"),
+    # Animals
+    Word(_("Horses"), "horse pony animal"),
+    Word(_("Dogs"), "dog puppy animal"),
+    Word(_("Cats"), "cat kitten animal"),
+    Word(_("Birds"), "bird animal"),
+    Word(_("Owl"), "bird animal"),
+    Word(_("Eagle"), "bird animal hawk falcon"),
+    Word(_("Peacock"), "bird animal feathers"),
+    Word(_("Chickens"), "chicken rooster hen bird animal"),
+    Word(_("Ducks"), "duck swan goose bird animal"),
+    Word(_("Fish"), "animal"),
+    Word(_("Shells"), "shell seashell"),
+    Word(_("Butterflies"), "butterfly moth insect"),
+    Word(_("Insects"), "insect bee beetle dragonfly bug", ("an insect", "a painting of insects", "a beetle or a bee")),
+    Word(_("Cows"), "cow cattle bull animal"),
+    Word(_("Sheep"), "lamb goat animal"),
+    Word(_("Lion"), "animal cat"),
+    Word(_("Tiger"), "animal cat"),
+    Word(_("Elephant"), "animal"),
+    Word(_("Monkey"), "ape animal", strict=0.3),
+    Word(_("Deer"), "stag animal"),
+    Word(_("Rabbits"), "rabbit hare bunny animal"),
+    Word(_("Snake"), "serpent reptile animal"),
+    Word(_("Bear"), "animal"),
+    Word(_("Fox"), "animal"),
+    Word(_("Wolf"), "animal"),
+    Word(_("Frog"), "toad animal"),
+    Word(_("Turtle"), "tortoise animal"),
+    Word(_("Whale"), "dolphin animal", strict=0.4),
+    Word(_("Dragon"), "monster fantasy"),
+    Word(_("Unicorn"), "horse fantasy"),
+    Word(_("Dinosaur"), "fossil"),
+    # Plants, food and things
+    Word(_("Flowers"), "flower floral bouquet blossom plant"),
+    Word(_("Roses"), "rose flower"),
+    Word(_("Sunflowers"), "sunflower flower"),
+    Word(_("Tulips"), "tulip flower"),
+    Word(_("Leaves"), "leaf plant foliage"),
+    Word(_("Still life"), "", ("a still life", "a still life painting", "a still life with objects on a table")),
+    Word(_("Fruit"), "apple grapes orange food"),
+    Word(_("Food"), "meal bread cake"),
+    Word(_("Books"), "book reading"),
+    Word(_("Musical instruments"), "music instrument guitar violin piano"),
+    Word(_("Skull"), "skeleton death bones"),
+    Word(_("Hearts"), "heart love", ("a heart shape", "hearts", "a picture of a heart symbol")),
+    Word(_("Cross"), "crucifix religious", ("a cross", "a crucifix", "a photo of a cross pendant")),
+    Word(_("Clock"), "time"),
+    Word(_("Mask"), "face"),
+    Word(_("Fan"), "", ("a folding hand fan", "a photo of a hand fan", "a painted fan")),
+    Word(_("Crown"), "royal king queen"),
+    Word(_("Coat of arms"), "heraldry shield emblem crest"),
+    Word(_("Sword"), "dagger knife weapon"),
+    Word(_("Ships"), "ship boat sailing vessel", ("a ship", "a painting of ships at sea", "a sailing ship")),
+    Word(_("Boats"), "boat rowing canoe"),
+    Word(_("Cars"), "car automobile vehicle"),
+    Word(_("Trains"), "train locomotive railway"),
+    Word(_("Airplanes"), "airplane aeroplane plane aircraft"),
+    Word(_("Bicycles"), "bicycle bike cycling"),
+    Word(_("Spaceship"), "rocket space astronaut", ("a spaceship", "a rocket in space", "a picture of a spacecraft")),
+    Word(_("Robot"), "android machine"),
+    Word(_("Map"), "chart atlas", strict=0.4),
+    Word(_("Flag"), "banner", strict=0.4),
+)  # fmt: skip
+MEDIA = (
+    Word(_("Abstract"), "", ("an abstract painting", "abstract art", "a photo of an abstract artwork")),
+    Word(_("Geometric pattern"), "shapes", ("a geometric pattern", "a photo of a geometric pattern")),
+    Word(_("Watercolor"), "watercolour painting", ("a watercolor painting", "this is a watercolor")),
+    Word(_("Drawing"), "sketch pencil ink", ("a pencil drawing", "an ink drawing", "a sketch on paper"), -0.4),
+    Word(
+        _("Japanese print"), "woodblock ukiyo-e japan",
+        ("a Japanese woodblock print", "an ukiyo-e print", "a photo of a Japanese print"),
+    ),
+    Word(_("Black and white photo"), "photograph", ("a black and white photograph of people", "an old photograph")),
+    Word(_("Sculpture"), "statue figure bust carving", ("a statue", "a sculpture", "a photo of a statue"), -0.7),
+    Word(_("Pottery"), "ceramic vase porcelain bowl", ("a vase", "pottery", "a photo of a ceramic vessel"), -0.7),
+    Word(_("Textile"), "fabric cloth tapestry quilt", ("a textile", "a tapestry", "a piece of fabric"), -0.4),
+    Word(_("Stained glass"), "window"),
+    Word(_("Mosaic"), "tiles"),
+    Word(_("Calligraphy"), "writing lettering script"),
+    Word(_("Poster"), "advertisement", ("a poster", "a vintage advertising poster", "a photo of a poster")),
+    Word(_("Cartoon"), "comic caricature illustration", ("a cartoon", "a comic drawing", "a caricature")),
+    Word(_("Street art"), "graffiti mural", ("street art", "graffiti on a wall", "a mural")),
+    Word(_("Miniature portrait"), "small face", ("a miniature portrait", "a portrait miniature in a frame"), 0.6),
+)  # fmt: skip
+KINDS = (  # of a piece of jewelry, which mostly is only one of these
+    Word(_("Earrings"), "earring studs hoops"),
+    Word(_("Ring"), "rings band", ("a finger ring", "a photo of a ring", "jewelry: a ring")),
+    Word(_("Necklace"), "necklaces choker"),
+    Word(_("Bracelet"), "bracelets bangle"),
+    Word(_("Brooch"), "brooches pin"),
+    Word(_("Pendant"), "pendants locket", ("a pendant", "a photo of a pendant", "a locket")),
+    Word(_("Wristwatch"), "watch watches time", ("a wristwatch", "a photo of a wristwatch")),
+    Word(_("Pocket watch"), "watches time"),
+    Word(_("Cufflinks"), "cufflink", ("a pair of cufflinks", "a photo of cufflinks")),
+    Word(_("Tiara"), "crown diadem"),
+    Word(_("Hair comb"), "hairpin"),
+    Word(_("Buckle"), "belt", ("a belt buckle", "a photo of a buckle")),
+    Word(_("Medal"), "medals medallion"),
+)
+STONES = (  # and other materials, as far as they show
+    Word(
+        _("Diamonds"), "diamond gem stone sparkling",
+        ("diamond jewelry", "a photo of jewelry with diamonds", "sparkling clear gemstones"),
+    ),
+    Word(_("Pearls"), "pearl", ("pearls", "pearl jewelry", "a photo of jewelry with pearls"), 0.3),
+    Word(_("Red stones"), "ruby rubies garnet gem", ("ruby jewelry", "a photo of jewelry with red gemstones")),
+    Word(_("Blue stones"), "sapphire sapphires gem", ("sapphire jewelry", "a photo of jewelry with blue gemstones")),
+    Word(_("Green stones"), "emerald emeralds jade", ("emerald jewelry", "a photo of jewelry with green gemstones")),
+    Word(_("Purple stones"), "amethyst amethysts", ("amethyst jewelry", "a photo of jewelry with purple gemstones")),
+    Word(_("Turquoise"), "blue stone", ("turquoise jewelry", "a photo of turquoise stones")),
+    Word(_("Amber"), "", ("amber jewelry", "a photo of amber stones")),
+    Word(_("Opal"), "opals", ("opal jewelry", "a photo of an opal"), 0.4),
+    Word(_("Beads"), "bead beaded", ("beads", "a photo of beads", "a string of beads")),
+    Word(_("Cameo"), "", ("a cameo", "a photo of a cameo brooch with a carved face")),
+    Word(_("Enamel"), "", ("enamel jewelry", "a photo of colorful enamel jewelry")),
+    Word(_("Gold"), "golden yellow metal", ("gold jewelry", "a photo of gold jewelry"), -0.5),
+    Word(_("Silver"), "metal", ("silver jewelry", "a photo of silver jewelry"), 0.3),
+)  # fmt: skip
+ALL = {word.key: word for word in (*SUBJECTS, *MEDIA, *KINDS, *STONES)}
+
+# What to look for, by the key of a built-in type. Those that have their details from a source are left out: a novel
+# with a horse on its cover isn't what someone looking for horses wants.
+BUILT_IN = {
+    "art": (SUBJECTS, MEDIA),
+    "jewelry": (KINDS, STONES, SUBJECTS),
+    "stamps": (SUBJECTS,),
+}
+MADE_HERE = (SUBJECTS, MEDIA, KINDS, STONES)  # for the types that people made, whatever they collect
+MOST, MOST_STONES = 8, 3  # words for one picture, the surest first
+
+
+@cache
+def for_type(slug: str | None) -> frozenset[str]:
+    """The words to look for in a built-in type, or in one that someone made when *slug* is None."""
+    groups = MADE_HERE if slug is None else BUILT_IN.get(slug, ())
+    return frozenset(word.key for group in groups for word in group)
+
+
+def shown(key: str) -> str:
+    """A word in the language of whoever is looking."""
+    return gettext(key) if key in ALL else key
+
+
+def found_by(query: str) -> list[str]:
+    """The words that someone may mean by a word they search for: "boat" and "sail" find ships too."""
+    query = query.casefold()
+    if len(query) < 3:
+        return []
+    return [
+        key for key, word in ALL.items()
+        if any(one.startswith(query) for one in f"{key} {shown(key)} {word.also}".casefold().split())
+    ]  # fmt: skip

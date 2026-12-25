@@ -83,54 +83,115 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   wire(document);
   document.addEventListener("filled", (event) => wire(event.target));
 
-  // Cutting a spine out of a picture: draw a box on it, or move the edges. The server does the same cut.
+  // Cutting a spine out of a photo: its four corners can be moved. The server does the same cut (spines.straighten).
   const cut = $("[data-cut]");
   if (cut) {
-    const photo = $(".photo", cut), img = $("img", photo), part = $(".cutout", photo);
+    const photo = $(".photo", cut), img = $("img", photo), handles = [...photo.querySelectorAll(".corner")];
     const canvas = $("canvas", cut), pen = canvas.getContext("2d");
-    const edge = (name) => cut.elements[name];
-    const show = () => {
-      const [left, right, top, bottom] = ["left", "right", "top", "bottom"].map((name) => Number(edge(name).value));
-      const [wide, high] = [Math.max(right - left, 0), Math.max(bottom - top, 0)];
-      Object.assign(part.style, { left: `${left}%`, top: `${top}%`, width: `${wide}%`, height: `${high}%` });
-      pen.reset();
-      const [w, h] = [(wide * img.naturalWidth) / 100, (high * img.naturalHeight) / 100];
-      if (!w || !h) return;
-      // As in looks.py: at least 22 wide, at most 92.
-      const lies = w > h, ratio = lies ? h / w : w / h;
-      const tall = Math.min(canvas.height, 92 / ratio), across = Math.max(22, tall * ratio);
-      pen.translate(canvas.width / 2, canvas.height - tall / 2);
-      pen.rotate((lies ? Math.PI / 2 : 0) + (edge("over").checked ? Math.PI : 0));
-      const [dw, dh] = lies ? [tall, across] : [across, tall];
-      pen.drawImage(img, (left * img.naturalWidth) / 100, (top * img.naturalHeight) / 100, w, h, -dw / 2, -dh / 2, dw, dh);
+    const fields = ["one", "two", "three", "four"].map((name) => ["x", "y"].map((axis) => cut.elements[`${name}_${axis}`]));
+    const read = () => fields.map((pair) => pair.map((field) => Number(field.value)));
+    const put = (i, place) => place.forEach((value, axis) => (fields[i][axis].value = Math.min(100, Math.max(0, value)).toFixed(1)));
+    let pixels = null; // of the photo, no larger than the preview needs
+
+    // The corners clockwise, so that they never cross, and from the end of the spine that goes on top.
+    const standing = (corners) => {
+      const [x, y] = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis], 0) / 4);
+      const turn = (corner) => Math.atan2(corner[1] - y, corner[0] - x);
+      let c = [...corners].sort((one, other) => turn(one) - turn(other));
+      const long = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]);
+      if (long(0, 1) + long(2, 3) > long(1, 2) + long(3, 0)) c = [...c.slice(1), c[0]];
+      const [right, down] = [0, 1].map((axis) => c[2][axis] + c[3][axis] - c[0][axis] - c[1][axis]);
+      if ((Math.abs(down) >= Math.abs(right) ? down : right) < 0 !== cut.elements.over.checked) c = [...c.slice(2), ...c.slice(0, 2)];
+      return c;
     };
+    const show = () => {
+      const corners = read();
+      handles.forEach((handle, i) => Object.assign(handle.style, { left: `${corners[i][0]}%`, top: `${corners[i][1]}%` }));
+      const c = standing(corners.map(([x, y]) => [(x * pixels.width) / 100, (y * pixels.height) / 100]));
+      const outline = c.map(([x, y]) => `${(100 * x) / pixels.width},${(100 * y) / pixels.height}`).join(" ");
+      for (const line of photo.querySelectorAll("polygon")) line.setAttribute("points", outline);
+      pen.clearRect(0, 0, canvas.width, canvas.height);
+      const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = c;
+      const ratio = (Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x3, y2 - y3)) / (Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x0, y3 - y0));
+      const [dx1, dx2, dx3] = [x1 - x2, x3 - x2, x0 - x1 + x2 - x3], [dy1, dy2, dy3] = [y1 - y2, y3 - y2, y0 - y1 + y2 - y3];
+      const under = dx1 * dy2 - dx2 * dy1;
+      if (!under || !ratio) return;
+      const g = (dx3 * dy2 - dx2 * dy3) / under, h = (dx1 * dy3 - dx3 * dy1) / under;
+      // As in looks.py: at least 22 wide, at most 92.
+      const tall = Math.round(Math.min(canvas.height, 92 / ratio)), across = Math.round(Math.max(22, tall * ratio));
+      const made = pen.createImageData(across, tall), fine = 3;
+      for (let i = 0; i < across * tall; i++) {
+        const sum = [0, 0, 0];
+        for (let j = 0; j < fine * fine; j++) {
+          const u = ((i % across) + ((j % fine) + 0.5) / fine) / across, v = (Math.floor(i / across) + (Math.floor(j / fine) + 0.5) / fine) / tall;
+          const w = g * u + h * v + 1;
+          const x = Math.floor(((x1 - x0 + g * x1) * u + (x3 - x0 + h * x3) * v + x0) / w), y = Math.floor(((y1 - y0 + g * y1) * u + (y3 - y0 + h * y3) * v + y0) / w);
+          const at = 4 * (Math.min(pixels.height - 1, Math.max(0, y)) * pixels.width + Math.min(pixels.width - 1, Math.max(0, x)));
+          for (let k = 0; k < 3; k++) sum[k] += pixels.data[at + k];
+        }
+        for (let k = 0; k < 3; k++) made.data[4 * i + k] = sum[k] / (fine * fine);
+        made.data[4 * i + 3] = 255;
+      }
+      pen.putImageData(made, Math.round((canvas.width - across) / 2), canvas.height - tall);
+    };
+
+    // A finger covers what it is on. So it can be anywhere: the nearest corner moves along with it.
+    let held = null;
     const at = (event) => {
       const box = photo.getBoundingClientRect();
-      const share = (part, whole) => Math.min(100, Math.max(0, (100 * part) / whole));
-      return [share(event.clientX - box.left, box.width), share(event.clientY - box.top, box.height)];
+      return [(100 * (event.clientX - box.left)) / box.width, (100 * (event.clientY - box.top)) / box.height];
     };
-    let from = null;
     photo.addEventListener("pointerdown", (event) => {
-      if (!event.isPrimary || event.button) return;
-      from = at(event);
+      if (!pixels || !event.isPrimary || event.button) return;
+      const from = at(event), box = photo.getBoundingClientRect(), corners = read();
+      const far = ([x, y]) => Math.hypot((x - from[0]) * box.width, (y - from[1]) * box.height);
+      const which = corners.reduce((best, corner, i) => (far(corner) < far(corners[best]) ? i : best), 0);
+      held = { which, from, corner: corners[which] };
+      handles[which].classList.add("held");
       photo.setPointerCapture(event.pointerId);
     });
     photo.addEventListener("pointermove", (event) => {
-      if (!from || !event.isPrimary) return;
+      if (!held || !event.isPrimary) return;
       const to = at(event);
-      // A tap isn't a box.
-      if (Math.abs(to[0] - from[0]) < 1 && Math.abs(to[1] - from[1]) < 1) return;
-      [["left", "right"], ["top", "bottom"]].forEach(([low, high], i) => {
-        edge(low).value = Math.min(from[i], to[i]);
-        edge(high).value = Math.max(from[i], to[i]);
-      });
+      put(held.which, held.corner.map((value, axis) => value + to[axis] - held.from[axis]));
       show();
     });
-    for (const end of ["pointerup", "pointercancel"]) photo.addEventListener(end, () => (from = null));
+    for (const end of ["pointerup", "pointercancel"]) {
+      photo.addEventListener(end, () => {
+        if (held) handles[held.which].classList.remove("held");
+        held = null;
+      });
+    }
+    const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    photo.addEventListener("keydown", (event) => {
+      const which = handles.indexOf(event.target), way = KEYS[event.key];
+      if (which < 0 || !way || event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      put(which, read()[which].map((value, axis) => value + way[axis] * (event.shiftKey ? 5 : 0.5)));
+      show();
+    });
     cut.addEventListener("input", show);
+
+    const other = $("[data-guesses]", cut);
+    if (other) {
+      const guesses = JSON.parse(other.dataset.guesses);
+      let next = Number(new URL(other.href).searchParams.get("guess"));
+      other.addEventListener("click", (event) => {
+        if (!pixels || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        guesses[next].forEach((corner, i) => put(i, corner));
+        next = (next + 1) % guesses.length;
+        show();
+      });
+    }
     const start = () => {
+      const small = document.createElement("canvas"), scale = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+      [small.width, small.height] = [img.naturalWidth, img.naturalHeight].map((length) => Math.round(length * scale));
+      const drawn = small.getContext("2d", { willReadFrequently: true });
+      drawn.drawImage(img, 0, 0, small.width, small.height);
+      pixels = drawn.getImageData(0, 0, small.width, small.height);
       cut.dataset.ready = "";
-      for (const hidden of [part, $("[data-drag]", cut), $("[data-stand]", cut)]) hidden.hidden = false;
+      for (const hidden of [...handles, $("[data-drag]", cut), $("[data-stand]", cut)]) hidden.hidden = false;
       show();
     };
     if (img.complete) start();

@@ -1,5 +1,7 @@
 """What can be done with one thing besides editing it: its source, its box, its copies, and its pictures."""
 
+import json
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
@@ -316,8 +318,11 @@ def item_spine(request, pk):
     return render(request, "item_spine.html", context)
 
 
+NO_GUESS = [(35, 10), (65, 10), (65, 90), (35, 90)]  # somewhere to start from
+
+
 def spine_cut(request, pk, picture):
-    """Picks which part of a picture is the spine."""
+    """Shows where the spine seems to be in a picture, to put right or keep."""
     thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures, pk=picture)
     try:
@@ -325,14 +330,20 @@ def spine_cut(request, pk, picture):
             whole = covers.read(stored.read())
     except (FileNotFoundError, covers.BadPicture) as exc:  # fmt: skip
         raise Http404 from exc
-    form = CutForm(request.POST if request.method == "POST" else None, picture=whole)
+    guesses, which = [], 0
+    if request.method != "POST":
+        guesses = spines.guesses(whole)
+        which = number(request.GET.get("guess")) % max(1, len(guesses))
+    corners = guesses[which] if guesses else NO_GUESS
+    form = CutForm(request.POST if request.method == "POST" else None, picture=whole, corners=corners)
     if form.is_valid():
         spines.keep(thing, form.spine, own=True)
         messages.success(request, _("That's its spine on the shelf now."))
         return redirect("item_spine", pk)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall), "form": form,
-        "picture": chosen,
+        "picture": chosen, "found": bool(guesses), "next": (which + 1) % max(1, len(guesses)),
+        "guesses": json.dumps([[[round(place, 1) for place in corner] for corner in one] for one in guesses]),
     }  # fmt: skip
     return render(request, "spine_cut.html", context)
 

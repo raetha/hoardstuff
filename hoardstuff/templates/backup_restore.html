@@ -26,6 +26,12 @@
       <tr><th scope="row">{% translate "Version" %}</th><td>{{ found.version }}</td><td>{{ version }}</td></tr>
     </tbody>
   </table></div>
+  <fieldset><legend>{% translate "Was it changed since it was made?" %}</legend>
+  {% if found.seal == "as made" %}<p>{% translate "No. It is exactly as this server made it." %}</p>
+  {% elif found.locked %}<p>{% translate "Not since it was locked with your password. HoardStuff can't tell about before that." %}</p>
+  {% else %}<p>{% translate "HoardStuff can't tell. It knows the backups that this server made itself, and this isn't one of those, or it is from before HoardStuff could tell. If you expected one that this server made lately, somebody may have changed it: don't put it back." %}</p>{% endif %}
+  {% if found.new_admins %}<p class="callout">{% blocktranslate trimmed with names=found.new_admins|join:", " %}These people run the server in the backup, and don't run this server now: {{ names }}. Go on only if you know why.{% endblocktranslate %}</p>{% endif %}
+  </fieldset>
   <fieldset><legend>{% translate "What happens" %}</legend>
     <ul class="plain">
       <li>{% translate "Everything on this server, for everyone, becomes what it was in the backup: collections, pictures, files, accounts and settings. What was added or changed since is gone from it, and what was deleted since is back, accounts too." %}</li>

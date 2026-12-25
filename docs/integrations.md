@@ -7,7 +7,7 @@ Services HoardStuff could bring lists in from or stay in step with, by what they
 
 ## Rules for every service
 
-- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better, and never someone's password.
+- **Signing in:** OAuth or another modern way wherever a service has one, with a short code to enter there. A key only when there is nothing better. Someone's password only when a service gives its token for nothing else, as Rebrickable and Brickset do: it is then used once and never kept.
 - **What someone owns stays what they own.** Many services also track what people watched, read or played without having it. Syncing with those sends what is owned, and takes back only what happened to those same things. It never adds a thing here.
 
 ## Books
@@ -115,7 +115,19 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | --- | --- | --- |
 | **Rebrickable** | Details, without a key | [Any purpose, also commercial](https://rebrickable.com/terms/), with a mention. Its [lists](https://rebrickable.com/downloads/) are made daily. Its API can also change someone's sets, with a key |
 | **Brickset** | Details, with a key | 100 lookups a day, more [on request](https://www.brickset.com/article/52666/brickset-web-services), and no copies of its site. Its API can also change someone's sets |
+| **LEGO's own account** | Nothing | People add sets on [LEGO's site and in its apps](https://www.lego.com/en-us/service/help-topics/article/registering-your-lego-sets). We found no API, export or sharing of that list, and nobody else who reads it. [Its terms](https://lego.com/legal/terms-of-use) don't mention other programs signing in for someone, and reserve its rights on text and data mining. We don't sign in there as someone. Looked for on 25 December 2026 |
 | BrickLink | | Not checked |
+
+### Sets that someone has
+
+| Service | Bring in | Stay in step | Status |
+| --- | --- | --- | --- |
+| **Rebrickable** | API | Both ways, by set list | Plugin written, not yet tried with a real account. [Its API](https://rebrickable.com/api/v3/docs/) wants each person's own key, and a token that it only gives for their username and password. One request a second |
+| **Brickset** | API, or its CSV as any spreadsheet | Both ways, with whole stars | Plugin written, not yet tried with a real account. [Its API](https://brickset.com/article/52664/api-version-3-documentation) wants a key, and a hash that it only gives for a username and password. Reading sets counts for the 100 a day, changing them doesn't |
+
+- The field names of Rebrickable's answers come from its documentation and what others wrote about it. Its site can't be reached from where this was built.
+- Changing something at Brickset takes its own number for a set, which costs a question. We don't keep those numbers, since that would be a list of everything someone has there.
+- Details come from Rebrickable's lists for both, since those know the same numbers and have no limit.
 
 ## Card games
 
