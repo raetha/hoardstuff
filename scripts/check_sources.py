@@ -196,7 +196,7 @@ def check_series() -> int:
         for member in members[:60]:
             print(f"  {member.number or '-'} {member.title} ({member.date}) {member.maker}{' *' * member.beside}")
         counted = [member.title.lower() for member in members if not member.beside]
-        if len(counted) < least or one not in counted:
+        if len(counted) < least or one not in counted or len(set(counted)) * 2 < len(counted):
             failed += 1
             print(f"::error title=Series::{name} has {len(counted)} counted things, or lacks {one!r}")
     return failed

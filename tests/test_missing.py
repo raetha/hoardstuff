@@ -74,8 +74,11 @@ def test_a_card_is_known_by_its_number_before_its_name(mine, expected):
 
 def test_a_yugioh_card_in_another_language_is_the_same_place():
     whole = WholeSeries("Legend", [Member("Dark Magician", "x", "LOB-005")], source="ygoprodeck", kind="cards")
-    assert found_in(whole, thing("Magicien Sombre", series="Legend", series_number="LOB-F005")) == "x"
-    assert found_in(whole, thing("Magicien Sombre", series="Legend", series_number="LOB-F006")) is None
+    assert found_in(whole, thing("Magicien Sombre", series="Legend", series_number="LOB-FR005")) == "x"
+    assert found_in(whole, thing("Magicien Sombre", series="Legend", series_number="LOB-FR006")) is None
+    # The first ones in Europe had an order of their own.
+    assert found_in(whole, thing("Dark Magician", series="Legend", series_number="LOB-E003")) == "x"
+    assert found_in(whole, thing("Something else", series="Legend", series_number="LOB-E005")) is None
 
 
 def test_the_first_book_of_a_run_isnt_its_first_issue():
@@ -150,7 +153,15 @@ def test_tcgdex_lists_a_set(cards):  # noqa: F811
 def test_ygoprodeck_lists_a_set_with_each_card_once(cards):  # noqa: F811
     name = "Legend of Blue Eyes White Dragon"
     twice = MAGICIAN["data"][0]
-    twice = twice | {"card_sets": [*twice["card_sets"], twice["card_sets"][0] | {"set_rarity": "Common"}]}
+    twice = twice | {
+        "card_sets": [
+            *twice["card_sets"],
+            *(
+                twice["card_sets"][0] | {"set_code": code, "set_rarity": "Common"}
+                for code in ("LOB-005", "LOB-EN005", "LOB-E003")
+            ),
+        ]
+    }
     cards.answers["ygoprodeck.com/api/v7/cardinfo"] = {"data": [twice]}
     mine = thing("Dark Magician", maker="Yu-Gi-Oh!", series=name, series_number="LOB-EN005")
     whole = lookup.whole_series(name, [mine], "cards")

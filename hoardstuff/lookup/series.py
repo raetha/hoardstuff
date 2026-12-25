@@ -73,7 +73,7 @@ def number_of(kind: str, text: str) -> float | str:
         return text.casefold().removesuffix("-1")  # -1 is the set as it first came out, which few people write
     if kind == "cards":
         text = text.partition("/")[0]  # "4/102"
-        text = re.sub(r"(?<=-)[A-Za-z]{1,2}(?=\d{3}$)", "", text)  # LOB-EN005 is LOB-005, in English
+        text = re.sub(r"(?<=-)[A-Za-z]{2}(?=\d{3}$)", "", text)  # LOB-EN005 is LOB-005, in English
     return number_key(text)
 
 
@@ -209,7 +209,9 @@ class WholeSeries:
             return None  # volume 1 of the books isn't issue 1
         number = data.get("set_number") if self.kind == "lego" else thing.series_number
         if number:
-            return numbers.get(number_of(self.kind, str(number)))
+            at = numbers.get(number_of(self.kind, str(number)))
+            if at is not None or self.kind != "cards" or "-" not in str(number):
+                return at  # but the first Yu-Gi-Oh! cards had other numbers in Europe, such as LOB-E008
         same = titles.get(plain_title(thing.title), [])
         return same[0] if len(same) == 1 else None
 

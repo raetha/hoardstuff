@@ -76,8 +76,12 @@ class YgoProDeck(Plugin):
         called = next((known for known in cls._years() if known and known.casefold() == name.casefold()), None)
         members = []
         for card in cls._cards(cardset=called) if called else []:
-            # One card can be in a set more than once, only shinier.
+            # One card can be in a set more than once: shinier, or as LOB-005, LOB-EN005 and LOB-E008 for other
+            # countries. The old ones with a single letter have an order of their own.
             printings = [one for one in cls._printings(card) if one.series == called]
+            regions = [re.sub(r"\d+$", "", one.series_number.rpartition("-")[2]) for one in printings]
+            first = min(regions, key=lambda region: (region not in ("", "EN"), region), default="")
+            printings = [one for one, region in zip(printings, regions, strict=True) if region == first]
             for one in {one.series_number: one for one in reversed(printings)}.values():
                 released = str(one.year or "")
                 members.append(
