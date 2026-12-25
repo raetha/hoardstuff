@@ -49,20 +49,29 @@ def _fits(one, other) -> bool:
 # ---- what belongs with what
 
 
-def settle(item: Item, told=()) -> None:
+def settle(item: Item, told=(), *, new: bool = False) -> None:
     """Puts a thing with what it belongs with, and what belongs with it, as far as that is sure. *told* is what its
-    source says it is an expansion of. What someone set apart stays apart."""
+    source says it is an expansion of. What someone set apart stays apart. A *new* thing can have nothing yet, which
+    saves asking for each thing of a long list that someone brings in."""
     if not item.collection.type.additions or item.gone or item.binned_at:
         return
     with transaction.atomic():
         _note(item, told)
-        rows = list(item.belongs_with.select_related("base"))
+        rows = list(item.belongs_with.select_related("base")) if told or not new else []
         for row in rows:
             if not row.apart and not _is_here(row.base) and (base := _best(item, _known_as(row, item))):
                 _put(row, base)
-        if not rows and is_added(item) and (base := _by_title(item)):
-            join(item, base)
+        if not rows and is_added(item) and (base := _by_title(item, new=new)):
+            if new:
+                item.belongs_with.create(base=base, **_named(base))
+            else:
+                join(item, base)
         _take_in(item)
+
+
+def _named(base: Item) -> dict:
+    """What an Addition says about the thing it is for, to find it again."""
+    return {"title": base.title, "source": base.source, "source_id": _number(base)[:80]}
 
 
 def _is_here(base) -> bool:
@@ -105,7 +114,7 @@ def _is_it(item: Item, row: Addition) -> bool:
     return plain_title(item.title)[:200] == row.key and not is_added(item)
 
 
-def _best(item: Item, found: list[Item]) -> Item | None:
+def _best(item: Item, found: list[Item], *, new: bool = False) -> Item | None:
     """Which of these it belongs with: on the same shelf rather than another, and of the same person."""
 
     def far(one) -> tuple:
@@ -113,18 +122,22 @@ def _best(item: Item, found: list[Item]) -> Item | None:
 
     near = [one for one in found if _fits(one, item)]
     near = [one for one in near if one.collection_id == item.collection_id or one.belongs_to == item.belongs_to]
-    return next((one for one in sorted(near, key=far) if not _loops(item, one)), None)
+    return next((one for one in sorted(near, key=far) if new or not _loops(item, one)), None)
 
 
-def _by_title(item: Item) -> Item | None:
+def _games_in(title: str) -> list[str]:
+    """What the game may be called that an expansion of this name is for, as in sort_title, the longest first."""
+    names = [title[: end.start()].strip() for end in ENDS.finditer(title)]
+    return [_without_article(name)[:300] for name in reversed(names) if name]
+
+
+def _by_title(item: Item, *, new: bool = False) -> Item | None:
     """The game that an expansion is named after, by the longest name that fits."""
-    names = [item.title[: end.start()].strip() for end in ENDS.finditer(item.title)]
-    if not (names := [name for name in names if name]):
+    if not (names := _games_in(item.title)):
         return None
-    found = list(_around(item).filter(sort_title__in={_without_article(name)[:300] for name in names}))
-    for name in reversed(names):
-        same = [one for one in found if one.sort_title == _without_article(name)[:300]]
-        if base := _best(item, same):
+    found = list(_around(item).filter(sort_title__in=set(names)))
+    for name in names:
+        if base := _best(item, [one for one in found if one.sort_title == name], new=new):
             return base
     return None
 
@@ -143,8 +156,10 @@ def _take_in(item: Item) -> None:
         if _is_it(item, row) and _best(row.item, [item]):
             _put(row, item)
     bare = _around(item).filter(~Exists(Addition.objects.filter(item=OuterRef("pk"))))
-    for one in bare.filter(sort_title__startswith=item.sort_title):
-        if is_added(one) and _by_title(one) == item:
+    named = bare.filter(sort_title__startswith=item.sort_title).values_list("pk", "title", "data")
+    likely = [pk for pk, title, data in named if data.get("format") in KINDS and item.sort_title in _games_in(title)]
+    for one in _around(item).filter(pk__in=likely) if likely else ():
+        if _by_title(one) == item:
             join(one, item)
 
 
@@ -194,7 +209,9 @@ def join(item: Item, base: Item) -> bool:
     key = plain_title(base.title[:300])[:200]
     row = item.belongs_with.filter(base=base).first() or item.belongs_with.filter(base=None, key=key).first()
     row = row or Addition(item=item)
-    row.apart, row.title, row.source, row.source_id = False, base.title, base.source, _number(base)[:80]
+    row.apart = False
+    for name, value in _named(base).items():
+        setattr(row, name, value)
     _put(row, base)
     return True
 
@@ -241,8 +258,9 @@ def standing(items, shelf):
     """The things of a shelf without those that belong with another one among them. That one shows how many."""
     if not shelf.type.additions:
         return items
-    among = Addition.objects.filter(item=OuterRef("pk"), apart=False, base__in=items.order_by().values("pk"))
-    return items.filter(~Exists(among))
+    # Not with Exists: SQLite would then go through all the games again for each thing.
+    among = Addition.objects.filter(apart=False, base__in=items.order_by().values("pk"))
+    return items.exclude(pk__in=among.order_by().values("item"))
 
 
 def pairs(shelf: int) -> dict[int, list[int]]:

@@ -483,7 +483,7 @@ class Item(models.Model):
             from . import additions
 
             told, self.extends = self.extends, None
-            additions.settle(self, told or ())
+            additions.settle(self, told or (), new=new)
 
     def follow(self, box) -> bool:
         """Takes over from its box what always goes with it, and says whether that changed anything."""
