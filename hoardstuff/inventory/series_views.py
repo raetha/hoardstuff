@@ -92,7 +92,8 @@ def missing_page(request, pk):
         for at, names in page if (layout := layouts.get(at))
     ]  # fmt: skip
     context = {
-        "shelf": shelf, "page": page, "by": by, "can_ask": can_ask, "kept": kept(request, "page"),
+        "shelf": shelf, "page": page, "by": by, "can_ask": can_ask,
+        "wants_key": series.wants_key(shelf, by) if shelf.role in ADDS else "", "kept": kept(request, "page"),
         "label": _label(shelf, by), "wall_style": looks.wall_style(shelf.wall),
     }  # fmt: skip
     return render(request, "missing.html", context)
@@ -115,6 +116,7 @@ def series_page(request, pk):
     }  # fmt: skip
     # A theme of LEGO can lack a thousand sets, so all of these together go by the page.
     page = page_of(request, [(state, spot) for state in headings for spot in layout.of(state)], A_PAGE)
+    unnumbered = any(thing.series_place is None for spot in layout.spots for thing in spot.items)
     can_add, groups = shelf.role in ADDS, []
     for state, spot in page:
         member = spot.member
@@ -126,8 +128,10 @@ def series_page(request, pk):
         groups[-1][2].append(spot)
     context = {
         "shelf": shelf, "layout": layout, "groups": groups, "can_add": can_add, "by": by, "quiet": quiet,
+        "unnumbered": unnumbered,
         "row": layout.on_shelf(shelf, together=20 if layout.total <= 100 else 1), "elsewhere": layout.of("elsewhere"),
-        "can_ask": series.can_ask(shelf, by), "page": page, "kept": kept(request, "page"), "parts": parts, "part": part,
+        "can_ask": series.can_ask(shelf, by), "wants_key": series.wants_key(shelf, by) if can_add else "",
+        "page": page, "kept": kept(request, "page"), "parts": parts, "part": part,
         "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.lookup),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,
         "source_name": layout.row and lookup.source_name(layout.row.source) or _("the source"),

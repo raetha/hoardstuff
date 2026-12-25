@@ -143,8 +143,12 @@ def _tell(request, outcome, done, single: bool) -> None:
     if not outcome.changed:
         messages.error(request, f"{_('Nothing changed.')} {outcome.rest}".strip())
         return
-    text = _("Undone.")
-    if not single:
+    again = done and done.kind == Action.Kind.REDO
+    text = _("Done again.") if again else _("Undone.")
+    if not single and again:
+        text = ngettext("%(total)s thing changed again.", "%(total)s things changed again.", outcome.changed)
+        text %= {"total": outcome.changed}
+    elif not single:
         text = ngettext("%(total)s thing is as it was.", "%(total)s things are as they were.", outcome.changed)
         text %= {"total": outcome.changed}
     history.tell(request, f"{text} {outcome.rest if outcome.kept else ''}".strip(), done)

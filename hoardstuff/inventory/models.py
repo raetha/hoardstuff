@@ -814,6 +814,7 @@ class Action(models.Model):
         LISTS = "lists", _("Changed what is in a list")
         YOURS = "yours", _("Changed what you noted for yourself")
         UNDO = "undo", _("Undid a change")
+        REDO = "redo", _("Did a change again")
 
     by = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="actions")
     at = models.DateTimeField(auto_now_add=True, db_index=True)
