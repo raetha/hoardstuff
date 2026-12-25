@@ -25,8 +25,8 @@ from .words import Words
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "credit", "details_from", "editions", "enrich", "find",
-    "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "ready", "source_name", "spine",
-    "whole_series", "with_spines", "series_with_a_key",
+    "how_to_tell", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "ready", "source_name",
+    "spine", "whole_series", "with_spines", "series_with_a_key",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -97,6 +97,7 @@ class Result:
     seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
     others: list = field(default_factory=list)  # sources worth asking too, as (key, name)
     pictured: bool = False  # found by what a card looks like
+    look_alikes: bool = False  # and some of them can't be told apart by that
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
@@ -142,6 +143,11 @@ def source_name(key: str) -> str:
 def credit(key: str) -> str:
     """The words a source wants beside what it gave, if it asks for any."""
     return _plugins()[key].credit if key in _plugins() else ""
+
+
+def how_to_tell(found: Candidate) -> str:
+    plugin = _plugins().get(found.source)
+    return plugin.how_to_tell(found) if plugin else ""
 
 
 def details_from(service: str) -> str:
@@ -316,7 +322,39 @@ def pictured(guesses: list[bytes]) -> Result:
         if (plugin := _plugins().get(key)) and plugin.can("by_id") and plugin.ready():
             found |= {(key, one.source_id): one for one in result.ask(plugin, "by_ids", numbers, "cards")}
     result.candidates = [found[at] for match in matches if (at := (match.source, match.source_id)) in found]
+    if result.candidates:
+        _add_look_alikes(result, known, guesses)
     return result
+
+
+def _add_look_alikes(result: Result, known: pictures.Known, guesses: list[bytes]) -> None:
+    """Puts the printings that a photo can't tell apart together, also those that weren't among the nearest. Which of
+    them is nearest says nothing, only which group is: that is about the colour of the border."""
+    title = result.candidates[0].title
+    for place, first in enumerate(result.candidates):
+        plugin = _plugins()[first.source]
+        if first.title != title or not plugin.can("look_alikes"):
+            continue
+        try:
+            with _answering(plugin):
+                groups = [doubt.candidates(group) for group in plugin.look_alikes(first)]
+        except SourceError as exc:
+            result.problems.append(str(exc))
+            return
+        if not any(groups):
+            continue
+        numbers = {one.source_id for group in groups for one in group}
+        off = known.off(guesses, first.source, numbers)
+        far = pictures.LONG * 8
+        groups.sort(key=lambda group: min((off.get(one.source_id, far) for one in group), default=far))
+        alike = [one for group in groups for one in group]
+        for one in alike:
+            one.source = first.source
+        before = result.candidates[:place]
+        after = [one for one in result.candidates[place:] if (one.source, one.source_id) not in
+                 {(first.source, number) for number in numbers}]  # fmt: skip
+        result.candidates, result.look_alikes = before + alike + after, True
+        return
 
 
 def editions(work: Candidate, words: Words, page: int = 1) -> Result:

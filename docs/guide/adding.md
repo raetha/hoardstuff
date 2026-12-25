@@ -13,6 +13,7 @@ HoardStuff looks the number up and shows what it found:
 - **Add** puts it on the shelf straight away. Its cover and last details follow within seconds. When a source can't be reached, the thing's page says so, and HoardStuff tries again by itself. **Try now** there does it at once.
 - **Check first** opens the full form over the results, filled in, so you can change something before saving.
 - **You already have this** marks what is in the collection already. **One more copy** counts a second one that is just the same, and **Add it separately** keeps it as a thing of its own.
+- Cards, coins and stamps have a number beside the button, for when you hold several of the same. It starts at one. For one you have already, the button says **Add to the count**.
 - **Sam has it in Film night** tells you about copies of other people, and those in your other collections, as far as you can see them. You can still add yours.
 
 The results stay where they are after you add something, and its button says **Added**. So when you have two editions of a book, search once and add both.
@@ -27,7 +28,11 @@ If nobody knows the barcode, look for the thing by name from there. The barcode 
 
 In a collection of card games, the camera also recognizes the card itself, if it is from Magic, Pokémon or Yu-Gi-Oh!. Choose **Scan with the camera** and hold the card upright, so that it about fills the frame. Once HoardStuff is sure, it lists the cards that look most like yours, the most alike first. If that takes long, **Show the closest cards** lists them anyway.
 
+The camera stays open while you choose. Once you add the card, hold up the next one, and so go through a deck card by card. When a card turns up again, the printing you already have comes first, and **Add to the count** makes it one more. HoardStuff only looks for a new card once the last one is out of the frame. **Skip it and scan the next one** goes on without adding.
+
 The same picture is often on several printings. The set's sign and the number at the bottom of the card tell which one is yours. For Yu-Gi-Oh!, choose **Printings** to pick the set.
+
+The first Magic sets have neither: Alpha, Beta, Unlimited, Revised, Fourth and Fifth Edition, and Collectors' Edition. A photo can't tell for sure which of them a card is from. So HoardStuff shows all of those printings together, each with what to look for, such as the corners, the frame or the year at the bottom. It puts the ones with your card's border colour first, which light and a sleeve can still get wrong. Look closely before you choose, since they are worth very different amounts.
 
 It works best on a plain surface in even light. Shine on a foil card or its sleeve makes it harder: tilt it a little. A card in another language is often found too, since the picture is the same, but its details are the English ones. When a card isn't recognized, search for its name and number.
 

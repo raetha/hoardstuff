@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, popups
+from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number, numbers
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
@@ -212,12 +212,12 @@ def item_out(request, pk):
 
 @require_POST
 def item_one_more(request, pk):
-    """Counts one more copy that is just like this one."""
+    """Counts one more copy that is just like this one, or as many as it says."""
     thing = open_to_change(request.user, pk)
     if thing.box_id:
         raise Http404
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
-        copies.count_one_more(thing)
+        copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
     history.tell(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )

@@ -166,6 +166,16 @@ class Plugin:
         """Several of those at once, without what it no longer has. For a service that takes them together."""
         return [found for source_id in source_ids if (found := self.by_id(source_id, kind))]
 
+    def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
+        """For a card that was found by its picture: every printing that nobody can tell from it for sure by a photo,
+        itself too. Those in one list look the same, and those in another a little different, such as with a border of
+        another colour. Nothing when its set is printed on it."""
+        raise NotImplementedError
+
+    def how_to_tell(self, found: Candidate) -> str:
+        """What to look for on the thing itself to know that it is this edition, when that is hard to see."""
+        return ""
+
     def enrich(self, found: Candidate) -> Candidate:
         """Adds what the service only gives for one thing at a time, once someone picked it."""
         return found

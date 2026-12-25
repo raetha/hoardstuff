@@ -216,13 +216,13 @@ def _is(item, found) -> bool:
 # ---- one more, or one apart
 
 
-def count_one_more(item) -> None:
-    """One more copy that is just like it."""
+def count_more(item, many: int = 1) -> None:
+    """One more copy that is just like it, or several."""
     if item.box_id:
         return  # it goes with its box
     history.watch(item)
     # Counted by the database, so that two people adding one at the same time make two.
-    Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lt=MOST).update(copies=F("copies") + 1)
+    Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lte=MOST - many).update(copies=F("copies") + many)
     item.refresh_from_db(fields=["copies"])
 
 

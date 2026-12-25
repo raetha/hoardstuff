@@ -40,6 +40,7 @@ CASES = {
 THINNEST, WIDEST = 22, 92  # of the pictures of spines
 ABOUT_RIGHT = 1.6  # how far the picture of a case may be from its real width: it is seldom taken quite straight
 
+IN_PILES = ("card", "coin", "stamp")  # people often add several of one at once
 FLAT = ("card", "coin", "stamp", "object")  # these have no spine, so they stand with their front to the room
 # Height and width of a thing that shows its front on a shelf.
 FRONTS = {

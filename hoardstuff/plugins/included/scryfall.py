@@ -1,4 +1,5 @@
 import json
+import re
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -25,6 +26,23 @@ from hoardstuff.plugins import (
 ITS_PAGE = 175
 FINISHES = {"nonfoil": "Regular", "foil": "Foil", "etched": "Etched foil"}
 PRICES = {"Regular": "", "Foil": "_foil", "Etched foil": "_etched"}  # how the names of its prices end
+# The sets whose cards don't say which set they are from, oldest first: with a black border, and with a white one.
+# The page about each at mtg.wiki and Wikipedia's "Magic: The Gathering core sets, 1993-2007" say how they differ.
+BLACK = {
+    "lea": _("Black border and very round corners, rounder than on any later card. No year at the bottom."),
+    "leb": _("Black border and corners like on later cards. No year at the bottom."),
+    "ced": _("Black border and square corners. The back says Collectors' Edition in gold."),
+    "cei": _("Black border and square corners. The back says International Edition in gold."),
+    "fbb": _("Black border, and in French, German or Italian. No year at the bottom."),
+    "4bb": _("Black border, and in a language such as Spanish, Portuguese or Japanese."),
+}
+WHITE = {
+    "2ed": _("White border, and the frame inside it has a slanted edge, as if it stood out. No year at the bottom."),
+    "3ed": _("White border, and a flat frame with a thin black line around it. Paler colours. No year at the bottom."),
+    "sum": _("White border, and 1994 at the bottom. Darker colours than Revised."),
+    "4ed": _("White border, and 1995 at the bottom."),
+    "5ed": _("White border, and 1997 at the bottom."),
+}
 WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
 
 
@@ -133,6 +151,30 @@ class Scryfall(Plugin):
         address = "https://api.scryfall.com/cards/collection"
         answer = read_json(cls.name, fetch(cls.name, address, headers=headers, pace=1, body=body))
         return [cls._card(card, printing=True) for card in answer.get("data", [])]
+
+    @staticmethod
+    def _set_of(found: Candidate) -> str:
+        """The code of its set, from an address such as https://scryfall.com/card/lea/161/lightning-bolt."""
+        its = re.match(r"https://scryfall\.com/card/(\w+)/", found.source_url)
+        return its[1] if its and not found.source_id.startswith(WORK) else ""
+
+    def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
+        if self._set_of(found) not in BLACK | WHITE:
+            return []
+        sets = " or ".join(f"set:{code}" for code in BLACK | WHITE)
+        name = found.title.replace('"', "")
+        answer = self._get("cards/search", q=f'!"{name}" ({sets})', unique="prints", order="released")
+        cards = answer.get("data", [])
+        # A land has several pictures in each set, and only those with the same one look alike.
+        picture = next((card.get("illustration_id") for card in cards if card["id"] == found.source_id), None)
+        printed = {}
+        for card in cards:
+            if not picture or card.get("illustration_id") in (picture, None):
+                printed.setdefault(card.get("set"), []).append(self._card(card, printing=True))
+        return [[one for code in sets for one in printed.get(code, ())] for sets in (BLACK, WHITE)]
+
+    def how_to_tell(self, found: Candidate) -> str:
+        return (BLACK | WHITE).get(self._set_of(found), "")
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):

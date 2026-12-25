@@ -116,6 +116,22 @@ class Known:
             row -= count
         raise IndexError
 
+    def off(self, guesses: list[bytes], source: str, numbers: set[str]) -> dict[str, int]:
+        """In how many bits these cards of a source differ from the guess that is nearest to each."""
+        start = 0
+        for key, count in self.sources:
+            if key == source:
+                break
+            start += count
+        else:
+            return {}
+        found, asked = {}, [int.from_bytes(guess) for guess in guesses]
+        for row in range(start, start + count):
+            if (number := self.numbers[row]) in numbers:
+                near = min((self.prints[row] ^ guess).bit_count() for guess in asked)
+                found[number] = min(near, found.get(number, near))
+        return found
+
     def nearest(self, guesses: list[bytes], most: int) -> list[Match]:
         """The cards that look most like one of the guesses, each once, the most alike first."""
         near: dict[int, int] = {}

@@ -90,7 +90,12 @@
   };
 
   const pictured = Object.assign(document.createElement("input"), { type: "hidden", name: "picture" });
+  // The card whose matches are listed. Until it is out of the frame it isn't the next one.
+  let listed = [];
+  const SAME = 60; // bits in which two looks at one card differ at most, nearly always
+  const isListed = (prints) => prints.some((one) => listed.some((other) => CardPicture.off(one, other) <= SAME));
   const lookUpCard = (prints) => {
+    listed = prints;
     finder.dataset.scanned = "";
     byCamera.remove();
     pictured.value = prints.join(".");
@@ -127,6 +132,7 @@
     let bare = 0; // since when only the big barcode is seen
     let sure = false; // whether the card was recognized the last time
     let odd = 0; // since when only a code is seen that may not be the one meant
+    let gone = 0; // how often in a row the listed card wasn't seen
     while (mine === session) {
       await new Promise((done) => setTimeout(done, LOOK_EVERY));
       if (mine !== session) return;
@@ -159,6 +165,12 @@
       candidate = code ?? "";
       if (!cards || code || waiting) continue;
       const prints = cardInFrame(height);
+      if (listed.length) {
+        gone = isListed(prints) ? 0 : gone + 1;
+        if (gone < 2) continue;
+        listed = [];
+        gone = 0;
+      }
       const isSure = await known(prints).catch(() => false);
       if (mine !== session) return;
       // Twice in a row, so it isn't a slip.
@@ -199,6 +211,7 @@
       light.hidden = !track.getCapabilities?.().torch;
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
+      listed = [];
       tell(line, cards ? gettext("Hold the card upright in the frame.") : gettext("Hold a barcode in the frame."));
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
@@ -265,6 +278,7 @@
     if (!("scanned" in finder.dataset)) return;
     if (stream) {
       waiting = false;
+      if (cards) backToCamera();
       tell(
         line,
         event.detail
@@ -280,9 +294,24 @@
   // There is something to choose or to read, so the camera makes way for it.
   finder.addEventListener("choose", () => {
     if (!("scanned" in finder.dataset)) return;
-    close();
+    if (cards && stream) {
+      // Cards come in stacks, so the camera stays open for the next one, and only waits until one is chosen.
+      tell(line, gettext("Choose below, then go on."));
+      const next = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: gettext("Skip it and scan the next one") });
+      next.addEventListener("click", () => {
+        waiting = false;
+        tell(line, gettext("Hold the card upright in the frame."));
+        if (stream) backToCamera();
+        else open();
+      });
+      $("#results").prepend(next);
+    } else close();
     $("#results").scrollIntoView({ block: "start" });
   });
+  const backToCamera = () => {
+    video.play().catch(() => {}); // a phone can stop it while it is out of sight
+    panel.scrollIntoView({ block: "nearest" });
+  };
 
   // Scanning one thing after another into a place: the answers load below, and the camera stays open.
   const results = $("#results");
