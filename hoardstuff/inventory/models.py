@@ -61,10 +61,12 @@ class CollectionType(models.Model):
         SPORTSCARDS = "sportscards", _("Sports cards, by hand")
         COINS = "coins", _("Coins and banknotes, by hand")
         STAMPS = "stamps", _("Stamps, by hand")
+        ART = "art", _("Art, by hand")
+        JEWELRY = "jewelry", _("Jewelry, by hand")
         BARCODE = "barcode", _("Any product with a barcode")
         NONE = "none", _("Nothing, I fill it in by hand")
 
-    BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS)
+    BY_HAND = (Lookup.SPORTSCARDS, Lookup.COINS, Lookup.STAMPS, Lookup.ART, Lookup.JEWELRY)
 
     slug = models.SlugField(max_length=60, unique=True)
     name = models.CharField(max_length=60)
@@ -455,7 +457,7 @@ class Item(models.Model):
         return self.title
 
     def save(self, *args, **kwargs):
-        from . import details
+        from . import copies, details
 
         if self.withheld:
             raise ValueError("saving this would lose what was withheld from it")
@@ -468,7 +470,8 @@ class Item(models.Model):
         self.sort_title = f"{plain_title[:290]} {int(held[0]):04d}" if held else plain_title[:300]
         self.series_key = _without_article(self.series)[:200]
         makers = details.split(self.maker)
-        guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if makers else ""
+        named = makers and copies.title_tells(self.collection.type, self.title)
+        guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if named else ""
         self.work_key = self.same_as or guess
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None

@@ -14,7 +14,7 @@ class HoardStuff(Plugin):
     key, name = "hoardstuff", "HoardStuff"
     kinds = (
         "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
-        "barcode", "none",
+        "art", "jewelry", "barcode", "none",
     )  # fmt: skip
     about = gettext_lazy(
         "An export from this server or another one. Everything in it comes back, with the pictures and files "
