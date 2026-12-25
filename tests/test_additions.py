@@ -515,13 +515,16 @@ def test_an_export_names_only_what_someone_may_see(client, people, games, catan)
 
 def test_expansions_that_were_here_before_get_their_games(games, catan):
     from importlib import import_module
+    from types import SimpleNamespace
 
     from django.apps import apps
+    from django.db import connection
 
     seafarers = added(games, "Catan: Seafarers")
     lonely = added(games, "Root: The Exiles")
     Addition.objects.all().delete()
-    import_module("hoardstuff.inventory.migrations.0016_additions").put_expansions_with_their_games(apps, None)
+    fill = import_module("hoardstuff.inventory.migrations.0016_additions").put_expansions_with_their_games
+    fill(apps, SimpleNamespace(connection=connection))
     row = seafarers.belongs_with.get()
     assert (row.base, row.title, row.source_id) == (catan, "Catan", "13")
     assert row.key == lookup.series.plain_title("Catan") and not lonely.belongs_with.exists()

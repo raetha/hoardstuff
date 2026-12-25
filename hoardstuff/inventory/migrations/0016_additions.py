@@ -15,9 +15,11 @@ def _plain(text):
 def put_expansions_with_their_games(apps, schema_editor):
     """For the board games that are here already: an expansion is named after its game, as in "Catan: Seafarers".
     What a source knows of the others comes when their details are looked up again."""
-    Item, Addition = apps.get_model("inventory", "Item"), apps.get_model("inventory", "Addition")
+    alias = schema_editor.connection.alias  # a backup makes an empty database of its own, beside the one in use
+    things = apps.get_model("inventory", "Item").objects.using(alias)
+    additions = apps.get_model("inventory", "Addition").objects.using(alias)
     shelves = {}
-    rows = Item.objects.filter(collection__type__slug="board-games", collection__type__builtin=True)
+    rows = things.filter(collection__type__slug="board-games", collection__type__builtin=True)
     rows = rows.filter(gone="", binned_at=None).order_by("pk")
     for item in rows.only("pk", "collection_id", "title", "data", "source", "source_id"):
         shelves.setdefault(item.collection_id, []).append(item)
@@ -32,7 +34,7 @@ def put_expansions_with_their_games(apps, schema_editor):
                 name = _plain(item.title[: end.start()])
                 base = by_name.get(name) if name else None
                 if base and base.pk != item.pk:
-                    Addition.objects.create(
+                    additions.create(
                         item=item,
                         base=base,
                         title=base.title,
