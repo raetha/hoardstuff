@@ -5,6 +5,12 @@ sys.path.insert(0,"scripts")
 import card_pictures as C
 out=Path("lab/cards");out.mkdir(parents=True,exist_ok=True);random.seed(3);todo={};names={}
 # names, to tell printings of one card apart from other cards
+b=C.ask("https://api.scryfall.com/bulk-data").json()["data"];print(json.dumps(b,indent=1),flush=True)
+for k in b:
+    if k["type"]=="default_cards":
+        for f,u in k.items():
+            if f.endswith("uri") and f!="uri":
+                r=C.requests.get(u,headers=C.AGENT,timeout=60,stream=True);print(f,r.status_code,dict(r.headers),r.raw.read(300,decode_content=True)[:300],flush=True);r.close()
 real=C.json.loads
 def loads(x,*a,**k):
     c=real(x,*a,**k)
