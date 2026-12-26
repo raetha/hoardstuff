@@ -281,7 +281,7 @@ def hoard(people, picture, shelf):
             "identifier": "", "amazon": "0441013597", "data": {"pages": 400},
             "series": "", "series_number": "", "cover_url": "",
             "cover_full": "", "source_url": "https://openlibrary.org/books/OL2M", "exact": False, "platforms": {},
-            "show": False, "whole": False, "extends": [],
+            "show": False, "whole": False, "extends": [], "finishes": ["Regular", "Foil"],
         },
     )  # fmt: skip
     wish.show(covers.read(picture()))

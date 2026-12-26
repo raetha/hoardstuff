@@ -221,7 +221,11 @@ def item_one_more(request, pk):
     history.tell(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )
-    after = redirect("item_find", thing.collection_id) if "adding" in request.POST else redirect("item", pk)
+    after = (
+        redirect("item_find", thing.collection_id)
+        if {"adding", "candidate"} & set(request.POST)
+        else redirect("item", pk)
+    )
     return popups.says(after, "_added.html", {"item": thing, "counted": True, "undo": history.button(done)})
 
 

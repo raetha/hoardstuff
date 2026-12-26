@@ -43,6 +43,9 @@ WHITE = {
     "4ed": _("White border, and 1995 at the bottom."),
     "5ed": _("White border, and 1997 at the bottom."),
 }
+FOIL = _("Foil shines in rainbow colours all over when you tilt the card.")
+MARK = _("On newer cards the small print says it too: LTC ★ EN with a star is foil, LTC • EN with a dot isn't.")
+ETCHED = _("Etched foil has a fine metallic grain, mostly on the frame, that feels slightly rough and hardly mirrors.")
 WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
 
 
@@ -177,6 +180,10 @@ class Scryfall(Plugin):
     def how_to_tell(self, found: Candidate) -> str:
         return (BLACK | WHITE).get(self.set_of(found), "")
 
+    def how_to_tell_finish(self, found: Candidate) -> str:
+        hints = [FOIL if "Foil" in found.finishes else "", ETCHED if "Etched foil" in found.finishes else "", MARK]
+        return " ".join(str(hint) for hint in hints if hint)
+
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):
             return None
@@ -207,7 +214,7 @@ class Scryfall(Plugin):
             source_url=(card.get("scryfall_uri") or "").partition("?")[0],
         )
         if printing or not oracle:
-            finishes = card.get("finishes") or []
+            finishes = [FINISHES[one] for one in card.get("finishes") or [] if one in FINISHES]
             found.source_id, found.year = card["id"], year(card.get("released_at"))
             found.series, found.series_number = card.get("set_name", ""), card.get("collector_number", "")
             found.data |= {
@@ -215,6 +222,7 @@ class Scryfall(Plugin):
                 "rarity": (card.get("rarity") or "").capitalize(),
                 "artist": card.get("artist") or "",
                 "language": "English" if card.get("lang") == "en" else "",
-                "finish": FINISHES.get(finishes[0], "") if len(finishes) == 1 else "",
+                "finish": finishes[0] if len(finishes) == 1 else "",
             }
+            found.finishes = finishes if len(finishes) > 1 else []
         return found

@@ -28,6 +28,8 @@ If nobody knows the barcode, look for the thing by name from there. The barcode 
 
 In a collection of card games, the camera also recognizes the card itself, if it is from Magic, Pokémon or Yu-Gi-Oh!. Choose **Scan with the camera** and hold the card upright, so that it about fills the frame. Once HoardStuff is sure, it lists the cards that look most like yours, the most alike first. If that takes long, **Show the closest cards** lists them anyway.
 
+Many cards came both plain and as a foil. Those have **Which finish?** beside **Add**, with only the finishes that printing came in, and a line that says how to know them from one another. Foil and regular copies are counted apart: **Add** makes it one more of the finish you choose when you have that already, and a new entry when you don't. You can leave it open and fill it in later. The price depends on it.
+
 The camera stays open while you choose. Once you add the card, hold up the next one, and so go through a deck card by card. When a card turns up again, the printing you already have comes first, and **Add to the count** makes it one more. HoardStuff only looks for a new card once the last one is out of the frame. **Skip it and scan the next one** goes on without adding.
 
 The same picture is often on several printings. For Magic and Pokémon, your phone then compares the whole card with a picture of each of them: the set's sign, the small print with the number and year, the border, the corners and the frame. When those agree, the one or two printings it most likely is come first, with what told them apart. **Other printings** opens the rest. When they don't agree, all are listed, the likeliest first. For Yu-Gi-Oh!, choose **Printings** to pick the set by the code under the picture.
