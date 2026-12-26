@@ -15,7 +15,17 @@ The general checklist is the owner's `repo-review` skill. This project adds:
     - **By hand:** change each selector above a collection, and nothing may move or go away. Try what works on photos with made-up ones too: a card, a spine and framed art, on a table and in the shape of a phone's photo.
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
-8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports (`python scripts/test_floods.py`, and again with `--count 1500`); a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+
+## 2026-12-26, requests that never end
+
+Not a full review: one finding of the review below, that half-sent requests keep everyone out of a server without a proxy.
+
+- **Before:** with 300 half-sent requests held open, a visitor got no page within 30 seconds.
+- **Now:** `scripts/test_floods.py` holds 300 connections open in ten ways, from the visitor's own address. The sign-in page takes 7 ms instead of 4 (18 over https), and 0.7 seconds at worst. With 1,500 it is 2.3 seconds at worst. On one core that is stopped three quarters of the time, a stand-in for a small computer, it is 1.6 seconds at worst.
+- **Someone with a slow connection** at another address, who sends 300 kB or takes 5 MB in 5 seconds, still gets there during each attack. At the attacker's own address they can be cut off.
+- **Speed without an attack:** pages as before. Large files go out several times as fast (5 MB, four at a time: 344 a second instead of 38), because they are sent in larger pieces. An upload of 150 MB takes as long as before.
+- **Not tried:** a real Raspberry Pi, a real phone on a bad connection, and an attack over the internet.
 
 ## 2026-12-26, full review
 

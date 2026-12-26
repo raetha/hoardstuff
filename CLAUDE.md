@@ -65,6 +65,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - `User.email` is confirmed, and written only by `addresses.confirm`. Every account has that or a typed one in `new_email`: show and use only the first. Email goes through `mail.send` or `mail.later`, and links in it come from `mail.link`, never from the request (`docs/architecture.md`, "Email"). A change to how someone signs in calls `addresses.tell`.
 - Emails about what others do go through `notices/telling.py`, which knows who wants which. Call it after the change is saved, outside the transaction. A new kind goes in `Kind`.
 - Someone from another service gets an account only through its `Identity` (`hoardstuff/sso/`), never by name or email address. They may have no usable password: before removing a way in, ask `sso.ways_left`.
+- Nothing in the main loop of `hoardstuff/worker.py` may wait: a thread does that, inside `away`. After a change there, or a new gunicorn, run `scripts/test_floods.py` (`docs/architecture.md`, "What one person can use up").
 - `REMOTE_ADDR` and `request.is_secure()` are already right behind a proxy (`https/middleware.py`). Never read `X-Forwarded-*` headers yourself.
 - A new address with a token in it goes in `loggable` there, so that the token stays out of the log.
 - A session without a `Device` row is signed out by `DeviceMiddleware`. `login` makes the row, so tests use `client.force_login`, never a session made by hand.

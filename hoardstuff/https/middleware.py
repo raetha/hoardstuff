@@ -84,6 +84,8 @@ class FrontDoorMiddleware:
         request.proxy_trusted = peer is not None and any(peer in network for network in trusted)
         if request.proxy_trusted:
             meta["REMOTE_ADDR"] = str(client_address(peer, forwarded, trusted))
+            if tell := getattr(meta.get("gunicorn.socket"), "visitor_is", None):
+                tell(meta["REMOTE_ADDR"])  # so that one slow visitor isn't taken for all of them (worker.py)
         public = urlsplit(current["url"])
         if scheme == "https" and (
             request.proxy_trusted

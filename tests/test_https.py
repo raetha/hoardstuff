@@ -1,8 +1,5 @@
 """HTTPS with a certificate of our own, and who a request is from behind a reverse proxy."""
 
-import socket
-import ssl
-import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -273,71 +270,6 @@ def test_a_new_certificate_is_used_without_a_restart():
     assert second is not first
     certificate.write(certificate.saved(), b"broken")
     assert certificate.context() is second
-
-
-def test_the_worker_encrypts_only_its_https_port():
-    pytest.importorskip("gunicorn")
-    from gunicorn.config import Config
-
-    from hoardstuff.worker import Connection
-
-    def connect(port, **client_side):
-        ours, theirs = socket.socketpair()
-        connection = Connection(Config(), ours, ("127.0.0.1", 1), ("0.0.0.0", port))
-        return connection, theirs
-
-    connection, theirs = connect(https.PORT)
-    with pytest.raises(ConnectionResetError):  # no certificate yet
-        connection.init()
-    theirs.close()
-
-    certificate.save(*make(HOST), certificate.UPLOADED)
-    connection, theirs = connect(https.PORT)
-    trusting = ssl.create_default_context(cadata=certificate.saved().read_text().split("-----BEGIN PRIVATE")[0])
-    names = []
-
-    def browse():
-        with trusting.wrap_socket(theirs, server_hostname=HOST) as secure:
-            names.append(secure.getpeercert()["subjectAltName"])
-
-    browser = threading.Thread(target=browse)
-    browser.start()
-    connection.init()
-    browser.join(5)
-    assert names == [(("DNS", HOST),)] and isinstance(connection.sock, ssl.SSLSocket)
-    connection.close()
-
-    connection, theirs = connect(8000)
-    connection.init()
-    assert not isinstance(connection.sock, ssl.SSLSocket)
-    connection.close()
-    theirs.close()
-
-
-def test_half_a_request_cannot_keep_others_waiting(monkeypatch):
-    """Someone who never finishes what they send is cut off, and can still be answered."""
-    pytest.importorskip("gunicorn")
-    from gunicorn.config import Config
-
-    from hoardstuff import worker
-
-    ours, theirs = socket.socketpair()
-    connection = worker.Connection(Config(), ours, ("127.0.0.1", 1), ("0.0.0.0", 8000))
-    connection.init()
-    theirs.sendall(b"GET /lo")
-    assert ours.recv(100) == b"GET /lo"
-    connection.hurry()  # there is time left
-    ours.setblocking(False)
-    with pytest.raises(BlockingIOError):
-        ours.recv(100)
-    connection.until = 0
-    connection.hurry()
-    ours.setblocking(True)
-    assert ours.recv(100) == b""
-    ours.sendall(b"bye")
-    assert theirs.recv(3) == b"bye"
-    connection.close()
-    theirs.close()
 
 
 # ---- Let's Encrypt. scripts/test_image.sh gets a certificate from its test server for real.

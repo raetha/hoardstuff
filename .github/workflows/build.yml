@@ -153,6 +153,10 @@ jobs:
           HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
         run: python scripts/test_upgrade.py HEAD^1
 
+      - name: Requests that never end keep nobody out
+        if: matrix.database == 'sqlite'
+        run: python scripts/test_floods.py
+
       # In a database of its own, since it drops every table.
       - name: Rehearse the database side of a release
         env:

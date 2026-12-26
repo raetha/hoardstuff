@@ -59,6 +59,21 @@ docker compose exec hoardstuff python3 -c "import socket; socket.create_connecti
 
 Even better is to also give the server a network (VLAN) of its own on your router, such as a UniFi gateway, with a rule that stops it from starting connections to your other networks. That holds even if someone takes over the whole server.
 
+## Without a proxy
+
+HoardStuff can also be on the internet by itself, with [its own https](https.md#hoardstuffs-own-https). It looks after itself in these ways, with or without a proxy:
+
+| Someone who | What happens |
+| --- | --- |
+| Opens hundreds of connections and never finishes what they ask, over http or https | They wait aside, and pages open as usual for everyone else |
+| Sends or takes something large very slowly | Others go first. A real slow connection still gets there: it may take a second for every 20 kB it sends |
+| Sends a huge file without an account | It's refused at once |
+| Guesses passwords | They are stopped after 10 tries, for 15 minutes |
+| Asks for whole pages as fast as they can, or from many computers at once | **Not covered.** HoardStuff answers in the order requests come in, so everyone waits. It gets going again when they stop |
+| Sends more than your internet line can take | **Not covered,** and no program on your server can. Only a service in front of your home can, such as Cloudflare |
+
+So **use a proxy when HoardStuff is on the internet.** The examples for Traefik and nginx also limit how much one address can ask for, all of them keep strangers away from `/setup`, and a hole in one program is then not the whole way in. A Cloudflare Tunnel also takes the flood on Cloudflare's side. On a home network, or through a VPN, you don't need one for this.
+
 ## If you already run a proxy
 
 Everything above still counts. Check these in your own setup:
@@ -67,7 +82,7 @@ Everything above still counts. Check these in your own setup:
 - **[Trust](https.md#behind-a-reverse-proxy) the proxy's own address,** not a whole range. Give it a fixed one, as the examples do. Without this everyone seems to come from one address, so one stranger's wrong passwords can lock the whole family out for a while. The proxy must also replace or add to `X-Forwarded-For`, which the usual ones do.
 - **Nobody can open `/setup` from outside.** Whoever makes the first account runs the server. The page asks for a code from the container's log, and this is a second lock on it.
 - **Files up to 210 MB get through,** or imports and pictures fail. nginx allows 1 MB unless you set `client_max_body_size`. Only a [complete export](export.md#bring-an-export-back) that you bring back can be larger.
-- **The proxy waits until a request is whole before it passes it on,** and limits how many one address can have open. Otherwise a few that never end can keep HoardStuff busy. nginx waits by itself, Traefik needs its `buffering` middleware, and Caddy needs `request_buffers`.
+- **The proxy waits until a request is whole before it passes it on,** and limits how many one address can have open. HoardStuff can cope with those itself, but this way they never reach it. nginx waits by itself, Traefik needs its `buffering` middleware, and Caddy needs `request_buffers`.
 - **The proxy sends HSTS,** which keeps browsers on https. HoardStuff doesn't.
 - **Names you don't use get no answer,** so that people who try every address on the internet find nothing.
 - **The proxy's own dashboard isn't on the internet.** For Traefik that is port 8080, and for Nginx Proxy Manager port 81.
