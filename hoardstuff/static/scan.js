@@ -131,11 +131,11 @@
     compared.remove();
     try {
       const now = !found && source === video && CardEdition.take(source, guesses[0].corners);
-      const { guess, printings } = await ask(prints, { printings: 1 });
+      const { guess, printings, smallPrint } = await ask(prints, { printings: 1 });
       if (printings?.length) {
         const { corners } = found ?? guesses[guess];
         const { picture, within } = found ? { picture: found.picture, within: (places) => places } : now || CardEdition.take(source, corners);
-        const { order, likeliest, by, foil } = await CardEdition.closer(picture, within(corners), printings, files.early, Boolean(found), print);
+        const { order, likeliest, by, foil } = await CardEdition.closer(picture, within(corners), printings, smallPrint, Boolean(found), print);
         compared.value = [likeliest, by, order.join(","), foil === null ? "" : Number(foil)].join(":");
         finder.append(compared);
       }

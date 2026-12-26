@@ -3,8 +3,11 @@ from django.utils.translation import gettext_lazy as _
 from .base import EXTRA, MAIN, SIDE, CardGame, DeckType
 
 GAME = CardGame(
-    name="Yu-Gi-Oh!",
+    # Names that are the same in every language.
     # not shown from here
+    name="Yu-Gi-Oh!",
+    also=("Yu-Gi-Oh! TCG",),
+    tcgplayer="yugioh",
     deck_types={
         "advanced": DeckType("Advanced", 40),
         "traditional": DeckType("Traditional", 40),

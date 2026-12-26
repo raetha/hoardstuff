@@ -13,7 +13,7 @@ Known work for later, most useful first within each group.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Recognize cards without a connection to the server, and those that lie on their side or upside down.
-- Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a plugin with `only`.
+- Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a file and a plugin (`docs/card-games.md`).
 - Keep a card collection in step with Moxfield or Archidekt.
 - Stronger decks, in steps, each useful by itself (`docs/architecture.md`, "Decks"). Whatever it says is a hint: a deck that breaks a rule is never refused, and a custom one isn't checked.
   - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in `hoardstuff/card_games/`. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.

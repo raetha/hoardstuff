@@ -13,6 +13,7 @@ seasons.py."""
 
 from django.utils.translation import gettext_noop as _
 
+from hoardstuff import card_games
 from hoardstuff.lookup.platforms import NAMES as PLATFORMS
 from hoardstuff.lookup.platforms import SHOPS
 
@@ -278,7 +279,7 @@ BUILTIN_TYPES = [
             choice(
                 "finish",
                 _("Finish"),
-                [_("Regular"), _("Foil"), _("Reverse holo"), _("Etched foil")],
+                card_games.finishes(),
                 filter=True,
                 column=True,
             ),

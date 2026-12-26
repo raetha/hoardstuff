@@ -1,5 +1,7 @@
+import gzip
 import json
 import re
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from urllib.parse import quote
 
@@ -8,14 +10,15 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Listed,
     Member,
     Plugin,
+    Printed,
     Thing,
     WholeSeries,
     Words,
     Worth,
     as_priced,
-    at_tcgplayer,
     beyond,
     card_words,
     fetch,
@@ -27,26 +30,6 @@ from hoardstuff.plugins import (
 ITS_PAGE = 175
 FINISHES = {"nonfoil": "Regular", "foil": "Foil", "etched": "Etched foil"}
 PRICES = {"Regular": "", "Foil": "_foil", "Etched foil": "_etched"}  # how the names of its prices end
-# The sets whose cards don't say which set they are from, oldest first: with a black border, and with a white one.
-# The page about each at mtg.wiki and Wikipedia's "Magic: The Gathering core sets, 1993-2007" say how they differ.
-BLACK = {
-    "lea": _("Black border and very round corners, rounder than on any later card. No year at the bottom."),
-    "leb": _("Black border and corners like on later cards. No year at the bottom."),
-    "ced": _("Black border and square corners. The back says Collectors' Edition in gold."),
-    "cei": _("Black border and square corners. The back says International Edition in gold."),
-    "fbb": _("Black border, 1994 at the bottom, and in French, German or Italian."),
-    "4bb": _("Black border, 1995 at the bottom, and in a language such as Spanish, Portuguese or Japanese."),
-}
-WHITE = {
-    "2ed": _("White border, and the frame inside it has a slanted edge, as if it stood out. No year at the bottom."),
-    "3ed": _("White border, and a flat frame with a thin black line around it. Paler colours. No year at the bottom."),
-    "sum": _("White border, and 1994 at the bottom. Darker colours than Revised."),
-    "4ed": _("White border, and 1995 at the bottom."),
-    "5ed": _("White border, and 1997 at the bottom."),
-}
-FOIL = _("Foil shines in rainbow colours all over when you tilt the card.")
-MARK = _("On newer cards the small print says it too: LTC ★ EN with a star is foil, LTC • EN with a dot isn't.")
-ETCHED = _("Etched foil has a fine metallic grain, mostly on the frame, that feels slightly rough and hardly mirrors.")
 COLORS = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
 WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
 
@@ -55,10 +38,10 @@ class Scryfall(Plugin):
     """Magic cards. A search gives each card once, and its printings are the editions to pick from."""
 
     key, name, kinds, only = "scryfall", "Scryfall", ("cards",), "Magic: The Gathering"
-    about = _("Magic cards, with every printing.")
+    about, site = _("Magic cards, with every printing."), "https://scryfall.com"
     rank = 10
     PAGES_OF_A_SET = 10
-    foil_marked_since = 2014
+    pictures_a_second = 20
     together = prices_together = 75
     price_days = 1
     prices_own = True
@@ -175,10 +158,32 @@ class Scryfall(Plugin):
         its = f"{'back' if side else 'front'}/{source_id[0]}/{source_id[1]}/{source_id}"
         return f"https://cards.scryfall.io/small/{its}.jpg"
 
+    def every_card(self, ask: Callable) -> Iterator[Listed]:
+        """Each printing in English, or in the language it only has."""
+        kinds = ask("https://api.scryfall.com/bulk-data").json()["data"]
+        address = next(kind["jsonl_download_uri"] for kind in kinds if kind["type"] == "default_cards")
+        with ask(address, stream=True) as answer:
+            # Half a gigabyte once unpacked, with a card on each line.
+            for line in gzip.GzipFile(fileobj=answer.raw):
+                card = json.loads(line)
+                if "paper" not in card.get("games", ()) or card.get("image_status") in ("placeholder", "missing"):
+                    continue
+                for side in [card] if card.get("image_uris") else card.get("card_faces") or []:
+                    if small := (side.get("image_uris") or {}).get("small"):
+                        # Some printings have another name on them, with the usual one small below it.
+                        names = [side.get("flavor_name") or side.get("printed_name"), side.get("name") or card["name"]]
+                        printed = Printed(
+                            "|".join(dict.fromkeys(filter(None, names))), card.get("set", ""),
+                            card.get("collector_number", ""), (card.get("released_at") or "")[:4],
+                        )  # fmt: skip
+                        yield Listed(card["id"], small, printed)
+
     def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
-        if self.set_of(found) not in BLACK | WHITE:
+        groups = self.game.look_alikes
+        early = [code for group in groups for code in group]
+        if self.set_of(found) not in early:
             return []
-        sets = " or ".join(f"set:{code}" for code in BLACK | WHITE)
+        sets = " or ".join(f"set:{code}" for code in early)
         name = found.title.replace('"', "")
         answer = self._get("cards/search", q=f'!"{name}" ({sets})', unique="prints", order="released")
         cards = answer.get("data", [])
@@ -188,14 +193,7 @@ class Scryfall(Plugin):
         for card in cards:
             if not picture or card.get("illustration_id") in (picture, None):
                 printed.setdefault(card.get("set"), []).append(self._card(card, printing=True))
-        return [[one for code in sets for one in printed.get(code, ())] for sets in (BLACK, WHITE)]
-
-    def how_to_tell(self, found: Candidate) -> str:
-        return (BLACK | WHITE).get(self.set_of(found), "")
-
-    def how_to_tell_finish(self, found: Candidate) -> str:
-        hints = [FOIL if "Foil" in found.finishes else "", ETCHED if "Etched foil" in found.finishes else "", MARK]
-        return " ".join(str(hint) for hint in hints if hint)
+        return [[one for code in group for one in printed.get(code, ())] for group in groups]
 
     def _has_price(self, thing: Thing) -> bool:
         return thing.source == self.key and not thing.source_id.startswith(WORK) and as_priced(thing)
@@ -212,9 +210,6 @@ class Scryfall(Plugin):
             self._price(cards.get(thing.source_id) or {}, thing, currency) if self._has_price(thing) else None
             for thing in things
         ]
-
-    def price_page(self, thing: Thing, currency: str) -> str:
-        return at_tcgplayer("magic", thing.title, thing.series)
 
     @staticmethod
     def _shop(card: dict, name: str, money: str) -> str:

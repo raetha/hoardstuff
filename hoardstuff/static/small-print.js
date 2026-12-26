@@ -1,5 +1,6 @@
 // Reads the small print of a card on the phone: its set and number, its year, and whether it says that it is a foil.
-// Nothing of it is sent, only which printings it leaves. It needs the card's corners from edition.js.
+// Nothing of it is sent, only which printings it leaves. It needs the card's corners from edition.js. *game* is what differs
+// between games: SmallPrint in hoardstuff/card_games/base.py says what is in it.
 const CardPrint = (() => {
   // Parts of the card, in millimetres from its top left corner, with how many cells to a millimetre. They overlap, since
   // the reader makes something else of the same words each time.
@@ -33,30 +34,30 @@ const CardPrint = (() => {
     });
   };
   // The last year in "© 1993-2009 Wizards", and none from a number that only looks like one.
-  const yearIn = (text, latest) => {
+  const yearIn = (text, since, latest) => {
     const years = [...text.matchAll(/(?<!\d)((?:19|20)\d\d)(?!\d|\s?\/)/g)].map(([, year]) => Number(year));
-    return Math.max(0, ...years.filter((year) => year >= 1993 && year <= latest)) || null;
+    return Math.max(0, ...years.filter((year) => year >= since && year <= latest)) || null;
   };
 
-  // What is on the card itself. A promo and a copy in The List keep the set, number and year of the card that they are
-  // of: there is only a P, a date or a small mark more. Scryfall calls the first otj 230p in potj, and the second usg-245.
-  const asPrinted = (one, all) => {
-    const [, set, number] = /^(?=\d*[A-Z])([A-Z\d]{3,5})-(\w+)$/i.exec(one.number ?? "") ?? [];
+  // What is on the card itself, where that is the set, number and year of another printing.
+  const matching = (pattern, text) => (pattern && new RegExp(`^(?:${pattern})$`, "i").exec(text ?? "")) || [];
+  const asPrinted = (one, all, game) => {
+    const [, set, number] = matching(game.copiedNumber, one.number);
     const same = (other, code, its) => other.set?.toUpperCase() === code.toUpperCase() && plain(other.number ?? "")?.one === plain(its)?.one;
     if (set) return { ...one, set, number, year: all.find((its) => same(its, set, number))?.year ?? null };
-    const promo = /^p(\w{3,})$/i.exec(one.set ?? "");
-    return promo && all.some((its) => its.set?.toUpperCase() === promo[1].toUpperCase()) ? { ...one, set: promo[1] } : one;
+    const [, promo] = matching(game.promoSet, one.set);
+    return promo && all.some((its) => its.set?.toUpperCase() === promo.toUpperCase()) ? { ...one, set: promo } : one;
   };
 
   // Which of the *printings* these words leave, and by what: each has an id, and what is printed on it as its set, number
   // and year. Null when they don't tell.
-  const narrow = (texts, printings, latest = new Date().getFullYear() + 1) => {
+  const narrow = (texts, printings, game, latest = new Date().getFullYear() + 1) => {
     const all = printings.map(({ id }) => id);
     const only = (kept, by) => (kept.length && kept.length < all.length ? { kept: kept.map(({ id }) => id), by } : null);
     const count = (has) => texts.filter(has).length;
     const words = texts.map((text) => new Set(text.toUpperCase().match(/[A-Z0-9]{2,6}/g) ?? []));
     const numbers = texts.map(numbersIn);
-    const seen = printings.map((one) => asPrinted(one, printings)).map((one) => ({
+    const seen = printings.map((one) => asPrinted(one, printings, game)).map((one) => ({
       ...one,
       sets: one.set ? words.filter((its) => its.has(one.set.toUpperCase())).length : 0,
       times: one.number ? numbers.filter((found) => hasNumber(found, one.number)).length : 0,
@@ -73,7 +74,7 @@ const CardPrint = (() => {
       if (found) return found;
     }
     if (mostSets || mostTimes > 1) return null;
-    const years = texts.map((text) => yearIn(text, latest));
+    const years = texts.map((text) => yearIn(text, game.since, latest));
     const [year, times] = [...new Set(years)].filter(Boolean).map((one) => [one, count((_text, i) => years[i] === one)]).sort((a, b) => b[1] - a[1])[0] ?? [];
     if (!(times > 1)) return null;
     // A set that comes out early in a year can have the one before on it.
@@ -82,9 +83,8 @@ const CardPrint = (() => {
 
   // ---- the star of a foil
 
-  // On Magic cards since 2014 there is a star between the set and the language when it is a foil, and a dot otherwise
-  // (rule 213.1e). *line* is what edition.js wrote of it, dark on light. True, false or null when it can't be seen.
-  const LINE = [2, 83.6, 18, 87];
+  // Where a game has a star between the set and the language when a card is a foil, and a dot otherwise. The picture is
+  // what edition.js wrote of that line, dark on light. True, false or null when it can't be seen.
   const FINE = 20;
   const foil = ({ data, width, height }) => {
     const seen = new Uint8Array(width * height);
@@ -150,8 +150,8 @@ const CardPrint = (() => {
   };
 
   // What the small print of the card with these *corners* in *picture* leaves of the printings, and whether it is a foil.
-  const read = async (picture, corners, printings, at) => {
-    const marked = foil(CardEdition.written(picture, corners, LINE, FINE));
+  const read = async (picture, corners, printings, game, at) => {
+    const marked = game.foilMark ? foil(CardEdition.written(picture, corners, game.foilMark, FINE)) : null;
     if (printings.length < 2) return { left: null, foil: marked };
     const client = await reader(at);
     const texts = [];
@@ -160,12 +160,12 @@ const CardPrint = (() => {
       await client.loadImage(new ImageData(data, width, height));
       texts.push(await client.getText());
       // The number says it all. A second one makes sure.
-      const left = texts.length > 1 ? narrow(texts, printings) : null;
+      const left = texts.length > 1 ? narrow(texts, printings, game) : null;
       if (left?.by === "number" && left.kept.length === 1) break;
     }
-    return { left: narrow(texts, printings), foil: marked };
+    return { left: narrow(texts, printings, game), foil: marked };
   };
 
-  return { FINE, foil, LINE, narrow, PARTS, read, reader };
+  return { FINE, foil, narrow, PARTS, read, reader };
 })();
 if (typeof module !== "undefined") module.exports = CardPrint;
