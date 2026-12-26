@@ -15,6 +15,7 @@ from django.core.cache import cache
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff import card_games
 from hoardstuff.inventory import identifiers, seasons
 
 from . import doubt, pictures, platforms
@@ -26,9 +27,10 @@ from .words import Words
 
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
-    "Words", "additions", "again", "asked_again", "closer", "credit", "details_from", "editions", "enrich", "find",
-    "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured",
-    "printings", "ready", "set_of", "source_name", "spine", "whole_series", "with_spines", "series_with_a_key",
+    "Words", "additions", "again", "asked_again", "card_sources", "closer", "credit", "details_from", "editions",
+    "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series",
+    "numbers_between", "pictured", "printings", "ready", "set_of", "source_name", "spine", "whole_series",
+    "with_spines", "series_with_a_key", "small_print",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -152,19 +154,37 @@ def credit(key: str) -> str:
     return _plugins()[key].credit if key in _plugins() else ""
 
 
+def _game_of(found: Candidate) -> card_games.CardGame | None:
+    plugin = _plugins().get(found.source)
+    return plugin.game if plugin and plugin.only else None
+
+
 def set_of(found: Candidate) -> str:
     plugin = _plugins().get(found.source)
     return plugin.set_of(found) if plugin else ""
 
 
 def how_to_tell(found: Candidate) -> str:
-    plugin = _plugins().get(found.source)
-    return plugin.how_to_tell(found) if plugin else ""
+    """What to look for on a card to know that it is from this set, when nothing on it says so."""
+    game = _game_of(found)
+    return game.how_to_tell_set(set_of(found)) if game else ""
 
 
 def how_to_tell_finish(found: Candidate) -> str:
-    plugin = _plugins().get(found.source)
-    return plugin.how_to_tell_finish(found) if plugin and found.finishes else ""
+    """How to know the finishes that this card came in from one another, for someone who holds it."""
+    game = _game_of(found)
+    return game.how_to_tell_finish(found.finishes) if game and found.finishes else ""
+
+
+def small_print(source: str) -> dict:
+    """What the phone needs to know to read the cards of this source."""
+    plugin = _plugins().get(source)
+    return plugin.game.small_print.for_the_phone if plugin else {}
+
+
+def card_sources() -> list:
+    """The plugins that each know one card game."""
+    return sorted((p for p in _plugins().values() if p.only and p.site), key=lambda p: p.name.casefold())
 
 
 def details_from(service: str) -> str:
@@ -411,11 +431,11 @@ def closer(result: Result, order: list[str], likeliest: int, told_by: str, foil:
         result.likeliest, result.told_by = likeliest, TOLD_BY[told_by]
     if foil in ("0", "1"):
         for one in sorted_out:
-            since = _plugins()[one.source].foil_marked_since
+            since = _plugins()[one.source].game.small_print.foil_since
             if not since or (one.year or 0) < since:
                 continue
             # The mark says foil or not, and nothing about which kind of foil.
-            could = [finish for finish in one.finishes if (finish == "Regular") != (foil == "1")]
+            could = [finish for finish in one.finishes if (finish == card_games.REGULAR) != (foil == "1")]
             one.finish_seen = could[0] if len(could) == 1 else ""
 
 

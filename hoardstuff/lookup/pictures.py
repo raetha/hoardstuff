@@ -105,6 +105,15 @@ class Printed:
         return cls(*text.split("\t")[:5])
 
 
+@dataclass(frozen=True)
+class Listed:
+    """One side of a card, as its source lists it for scripts/card_pictures.py."""
+
+    source_id: str
+    picture: str  # the address of a small one
+    printed: Printed
+
+
 @dataclass
 class Known:
     """Fingerprints, and what each is of: the plugin that knows the card, its number there, and what is on it."""

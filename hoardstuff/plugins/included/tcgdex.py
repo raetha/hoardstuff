@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from urllib.parse import quote, urlencode
 
@@ -7,14 +8,16 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Listed,
     Member,
     Plugin,
+    Printed,
+    SourceError,
     Thing,
     WholeSeries,
     Words,
     Worth,
     as_priced,
-    at_tcgplayer,
     beyond,
     card_words,
     fetch,
@@ -24,11 +27,6 @@ from hoardstuff.plugins import (
 )
 
 FINISHES = {"normal": "Regular", "holo": "Foil", "reverse": "Reverse holo"}
-HOW_TO_TELL = {
-    "Regular": _("Regular doesn't shine anywhere."),
-    "Foil": _("Foil (holo) shines in the picture only."),
-    "Reverse holo": _("Reverse holo shines everywhere but in the picture."),
-}
 # What TCGplayer calls its prices, for a first edition and for any other.
 FIRST = {"Regular": ["1st-edition"], "Foil": ["1st-edition-holofoil"]}
 LATER = {
@@ -46,8 +44,9 @@ class TcgDex(Plugin):
     """Pokémon cards in English. Every printing is a card of its own there."""
 
     key, name, kinds, only = "tcgdex", "TCGdex", ("cards",), "Pokémon"
-    about = _("Pokémon cards, by name, set and number.")
+    about, site = _("Pokémon cards, by name, set and number."), "https://tcgdex.dev"
     rank = 10
+    pictures_a_second = 10
     price_days = 3  # it has new ones every day, but takes a request for each card
     prices_own = True
 
@@ -142,8 +141,26 @@ class TcgDex(Plugin):
     def scan_of(self, source_id: str, side: int, picture: str) -> str:
         return f"{picture}/low.webp" if picture else ""
 
-    def how_to_tell_finish(self, found: Candidate) -> str:
-        return " ".join(str(HOW_TO_TELL[finish]) for finish in found.finishes)
+    def every_card(self, ask: Callable) -> Iterator[Listed]:
+        root = "https://api.tcgdex.net/v2/en"
+        on_phones = {found["id"] for found in ask(f"{root}/series/tcgp").json()["sets"]}
+        sets = {}
+        for card in ask(f"{root}/cards").json():
+            its_set = self._set_id(card)
+            if not card.get("image") or its_set in on_phones:
+                continue
+            if its_set not in sets:
+                try:
+                    sets[its_set] = ask(f"{root}/sets/{quote(its_set)}").json()
+                except SourceError:
+                    sets[its_set] = {}
+            about = sets[its_set]
+            code = (about.get("abbreviation") or {}).get("official") or its_set
+            size = (about.get("cardCount") or {}).get("official")
+            # As it is on the card: 4/102.
+            number = f"{card['localId']}/{size}" if size else str(card["localId"])
+            printed = Printed(card["name"], code, number, (about.get("releaseDate") or "")[:4], card["image"])
+            yield Listed(card["id"], f"{card['image']}/low.webp", printed)
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or not as_priced(thing):
@@ -168,7 +185,7 @@ class TcgDex(Plugin):
         if currency == "EUR":
             asked = urlencode({"searchString": f"{thing.title} {thing.series}".strip()})
             return f"https://www.cardmarket.com/en/Pokemon/Products/Search?{asked}"
-        return at_tcgplayer("pokemon", thing.title, thing.series)
+        return super().price_page(thing, currency)
 
     @staticmethod
     def _in_dollars(prices: dict, finish: str, first: bool) -> float | None:

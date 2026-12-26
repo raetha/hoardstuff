@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import zlib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from django.conf import settings as conf
 from django.urls import reverse
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
-from hoardstuff import lookup
+from hoardstuff import card_games, lookup
 from hoardstuff.backups import making
 from hoardstuff.inventory import cards
 from hoardstuff.inventory.models import Collection, CollectionType, Item
@@ -467,7 +468,8 @@ def test_the_list_has_every_card_on_paper_and_only_new_pictures_are_fetched(make
 def test_the_back_that_many_cards_share_is_left_out(maker, tmp_path, monkeypatch):
     script, asked = maker
     script.main(str(tmp_path / "old.gz"))
-    monkeypatch.setattr(script, "BACK", whole(drawn(3)) ^ 0b111)
+    magic = replace(card_games.of("Magic: The Gathering"), backs=(whole(drawn(3)) ^ 0b111,))
+    monkeypatch.setitem(card_games.GAMES, magic.name, magic)
     asked.clear()
     script.main(str(tmp_path / "new.gz"), str(tmp_path / "old.gz"))
     made = pictures.Known.unpack(gzip.decompress((tmp_path / "new.gz").read_bytes()))
@@ -498,6 +500,8 @@ def test_the_page_gets_the_printings_to_compare(client, printings, binder, peopl
     answer = shown.json()
     assert answer["guess"] == 0 and {one["set"] for one in answer["printings"]} == {"lea", "leb", "2ed", "3ed"}
     assert all(one["picture"].startswith("https://") for one in answer["printings"])
+    # And how to read cards of this game.
+    assert answer["smallPrint"]["since"] == 1993 and answer["smallPrint"]["early"].endswith("early-sets.bin")
     assert client.get(reverse("card_seen"), {"picture": "nonsense", "printings": "1"}).json()["sure"] is False
 
 
@@ -524,7 +528,9 @@ def test_the_star_picks_the_finish_beforehand(client, printings, binder, people,
         return shown.text.count("<option selected>Foil"), shown.text.count("<option selected>Regular")
 
     assert picked("1") == (0, 0)  # no early card says so
-    monkeypatch.setattr(lookup._plugins()["scryfall"], "foil_marked_since", 1990)
+    magic = card_games.of("Magic: The Gathering")
+    magic = replace(magic, small_print=replace(magic.small_print, foil_since=1990))
+    monkeypatch.setitem(card_games.GAMES, magic.name, magic)
     assert (picked("1"), picked("0"), picked("")) == ((4, 0), (0, 4), (0, 0))
 
 

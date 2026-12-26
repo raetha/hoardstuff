@@ -10,6 +10,9 @@ import pytest
 from django.conf import settings as conf
 from PIL import Image, ImageDraw, ImageFilter
 
+from hoardstuff import card_games
+
+MAGIC = json.dumps(card_games.of("Magic: The Gathering").small_print.for_the_phone)
 STATIC = Path(conf.BASE_DIR) / "hoardstuff/static"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
@@ -51,11 +54,12 @@ def run(script: str, *given, body: bytes = b"") -> object:
 )
 def test_the_small_print_leaves_the_printings_that_fit(printings, texts, kept, by):
     script = """
-      const [, at, texts, all] = process.argv;
+      const [, at, texts, all, game] = process.argv;
       const printings = JSON.parse(all).map(([id, set, number, year]) => ({ id, set, number, year }));
-      console.log(JSON.stringify(require(at + "/small-print.js").narrow(JSON.parse(texts), printings, 2027)));
+      const { narrow } = require(at + "/small-print.js");
+      console.log(JSON.stringify(narrow(JSON.parse(texts), printings, JSON.parse(game), 2027)));
     """
-    left = run(script, json.dumps(texts), json.dumps(printings))
+    left = run(script, json.dumps(texts), json.dumps(printings), MAGIC)
     assert left == (kept and {"kept": list(kept), "by": by})
 
 
