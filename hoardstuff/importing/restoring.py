@@ -776,7 +776,8 @@ class Restorer:
                 lacking.append((one, url))
                 continue
             by = self.names.get(one.text("added_by"))
-            kept = covers.add(item, picture, by=by, source_url=url, caption=one.text("caption", 120))
+            cut = one.text("cut") if one.text("cut") in Picture.Cut else ""
+            kept = covers.add(item, picture, by=by, source_url=url, caption=one.text("caption", 120), cut=cut)
             found[name] = kept.name
             if added:
                 Picture.objects.filter(pk=kept.pk).update(added_at=added)

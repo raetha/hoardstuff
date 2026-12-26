@@ -1,8 +1,8 @@
 {% for row in rows %}<div class="was">
       <strong>{{ row.label }}</strong>
       {% if row.picture %}
-      <div>{% if row.old %}<img src="{% url 'item_cover' item.pk row.old %}" alt="{% translate "The picture before" %}">{% else %}<span class="soft">{% translate "None, or since removed" %}</span>{% endif %}</div>
-      <div>{% if row.new %}<img src="{% url 'item_cover' item.pk row.new %}" alt="{% translate "The picture after" %}">{% else %}<span class="soft">{% translate "None, or since removed" %}</span>{% endif %}</div>
+      <div>{% for name in row.old %}<img src="{% url 'item_cover' item.pk name %}" alt="{% translate "The picture before" %}">{% empty %}<span class="soft">{% translate "None, or since removed" %}</span>{% endfor %}</div>
+      <div>{% for name in row.new %}<img src="{% url 'item_cover' item.pk name %}" alt="{% translate "The picture after" %}">{% empty %}<span class="soft">{% translate "None, or since removed" %}</span>{% endfor %}</div>
       {% else %}
       <div><span class="hide">{% translate "Was:" %} </span>{% if row.old %}<del>{{ row.old|truncatewords:40|linebreaksbr }}</del>{% else %}<span class="soft">{% translate "Empty" %}</span>{% endif %}</div>
       <div><span class="hide">{% translate "Became:" %} </span>{% if row.new %}{{ row.new|truncatewords:40|linebreaksbr }}{% else %}<span class="soft">{% translate "Empty" %}</span>{% endif %}</div>

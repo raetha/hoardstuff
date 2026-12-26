@@ -799,6 +799,12 @@ class KeptPictures(models.Manager):
 class Picture(models.Model):
     """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
 
+    class Cut(models.TextChoices):
+        """What was cut out of a photo of art. The keywords come from the image alone where there is one."""
+
+        IMAGE = "image", _("Only the image")
+        AROUND = "around", _("With what is around it")
+
     item = models.ForeignKey(Item, models.CASCADE, related_name="pictures")
     name = models.CharField(max_length=40, unique=True)
     source_url = models.URLField(max_length=500, blank=True)  # empty for one that someone added
@@ -809,6 +815,7 @@ class Picture(models.Model):
     added_by = models.ForeignKey(settings.AUTH_USER_MODEL, models.SET_NULL, null=True, related_name="+")
     added_at = models.DateTimeField(auto_now_add=True)
     dropped_at = models.DateTimeField(null=True, db_index=True)  # taken away, but it can still come back
+    cut = models.CharField(max_length=6, choices=Cut, blank=True, default="")
 
     objects = KeptPictures()
     everything = models.Manager()

@@ -55,6 +55,14 @@ Someone who photographs a spine holds the phone at an angle, with a table or oth
 - The page draws its preview with the same steps in `app.js`. Change both together.
 - A picture that is long and narrow already was cut out before, and is taken whole.
 
+### Photos of art
+
+`inventory/artwork.py` looks for the image and its frame with the same lines, for another shape (`edges.PAINTING`). A frame is a second outline around the first that is about as wide on every side.
+
+- **Inside a painting are lines too,** and many photos are of nothing but the painting. So a guess only counts when it is clear and large enough (`SURE`). Otherwise the outline is the whole photo. Tried in December 2026 on some 100 pictures of paintings, drawings and walls from Open Images, by eye: every piece on a wall with clear edges was found but a few, and in about one of 15 pictures without any edges it saw some.
+- **Both are ordinary pictures of the thing,** and `Picture.cut` says which is which. Keywords come from the image alone while it is there (`keeping.telling`). The photo is dropped, which can be undone for 30 days.
+- **Nothing is kept until someone has seen it,** as with spines. That page comes by itself after a photo is added, until the thing has its image: later ones are of the back or the signature.
+
 ## Files
 
 `hoardstuff/files` keeps receipts, rules, warranties and other papers with a thing. The content is in the data folder, beside the pictures, and what is known about it is in the database: `StoredFile` for the content, `Attachment` for a thing having it.

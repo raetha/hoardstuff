@@ -4,7 +4,6 @@ import json
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.core.files.storage import default_storage
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
@@ -19,6 +18,7 @@ from hoardstuff.importing.models import Unfilled
 
 from . import (
     additions,
+    art_views,
     boxes,
     copies,
     covers,
@@ -382,6 +382,8 @@ def picture_add(request, pk):
                 with details.changing(thing, by=request.user):
                     covers.choose(thing, picture)
         history.tell(request, _("Picture added."), done)
+        if art_views.is_next(thing):
+            return redirect("art_cut", pk, picture.pk)
     else:
         messages.error(request, " ".join(form.errors.get("picture", [_("Choose a picture.")])))
     return redirect("item", pk)
@@ -427,11 +429,8 @@ def spine_cut(request, pk, picture):
     """Shows where the spine seems to be in a picture, to put right or keep."""
     thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures, pk=picture)
-    try:
-        with default_storage.open(covers.path(chosen.name)) as stored:
-            whole = covers.read(stored.read())
-    except (FileNotFoundError, covers.BadPicture) as exc:  # fmt: skip
-        raise Http404 from exc
+    if (whole := covers.opened(chosen)) is None:
+        raise Http404
     guesses, which = [], 0
     if request.method != "POST":
         guesses = spines.guesses(whole)
@@ -439,7 +438,7 @@ def spine_cut(request, pk, picture):
     corners = guesses[which] if guesses else NO_GUESS
     form = CutForm(request.POST if request.method == "POST" else None, picture=whole, corners=corners)
     if form.is_valid():
-        spines.keep(thing, form.spine, own=True)
+        spines.keep(thing, form.part, own=True)
         messages.success(request, _("That's its spine on the shelf now."))
         return redirect("item_spine", pk)
     context = {
@@ -481,12 +480,15 @@ def item_edit(request, pk):
         with history.doing(request.user, Action.Kind.EDIT, thing) as done:
             form.put()
             if form.cleaned_data["cover_file"]:
-                covers.choose(thing, covers.add(thing, form.cleaned_data["cover_file"], by=request.user))
+                photo = covers.add(thing, form.cleaned_data["cover_file"], by=request.user)
+                covers.choose(thing, photo)
             elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
                 covers.drop(thing, shown)
             details.save(thing, before, by=request.user)
         values.soon(thing)  # another grade or finish has another price
         history.tell(request, _("Saved."), done)
+        if form.cleaned_data["cover_file"] and art_views.is_next(thing):
+            return redirect("art_cut", pk, photo.pk)
         return redirect("item", pk)
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": thing.box}
     return render(request, "item_form.html", context)

@@ -1,10 +1,12 @@
-"""Finds the spine, or the side of a box, in a photo that someone took of it: four corners, however it was held.
+"""Finds the spine, or the side of a box, in a photo that someone took of it: four corners, however it was held. Also
+finds a painting on a wall, for artwork.py.
 
 A spine has four straight sides, two of them long, and that is what this looks for. It takes no model that learned
 from pictures, and the photo stays on this server. See "Photos of spines" in docs/architecture.md, also for how
 often it is right."""
 
 import math
+from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -18,8 +20,6 @@ FAINT = 14.0  # how much light changes at an edge that counts for half
 MISSING = 0.2  # an edge that counts for less than this isn't there
 LEAN = math.radians(14)  # how far two long sides may be from parallel, in a photo from an angle
 TILTS = np.radians([-16, -11, -7, -3.5, 0, 3.5, 7, 11, 16])  # of its ends
-NARROWEST, WIDEST = 0.03, 0.85  # its width for its height
-SHORTEST = 0.25  # its height for the longer side of the photo
 ALIKE = 0.75  # two guesses that share this much are one
 
 # What makes a guess a good one. Tried on real photos: twice or half as much of any of these does worse.
@@ -33,6 +33,18 @@ SPLIT, WHOLE = -0.8, 0.55  # how much clearer than this a line inside goes all a
 PAST = -0.05  # how clearly they go on past its ends: then it is only a part of one
 
 Corners = list[tuple[float, float]]
+
+
+class Shape(NamedTuple):
+    """What the thing to find may look like."""
+
+    narrowest: float  # its width for its height
+    widest: float
+    shortest: float  # its height for the longer side of the photo
+
+
+SPINE = Shape(0.03, 0.85, 0.25)
+PAINTING = Shape(0.2, 1.1, 0.35)  # also a square one. One that lies is found by its other two sides
 
 
 class _Slopes:
@@ -93,7 +105,7 @@ def _lines(slopes: _Slopes) -> list[tuple[float, float]]:
     return found
 
 
-def _between(slopes: _Slopes, one, other, lines):
+def _between(slopes: _Slopes, one, other, lines, shape: Shape):
     """The best places for a spine whose long sides are on these two lines: how good each is, and its corners."""
     (a, p), (b, q) = one, other
     if abs(a - b) > math.pi / 2:  # the same direction, said the other way around
@@ -115,13 +127,14 @@ def _between(slopes: _Slopes, one, other, lines):
     right = (q - places * math.sin(b - middle)) / math.cos(b - middle)
     x, y = at((left + right) / 2, places)
     longest = max(slopes.wide, slopes.high)
-    fine = (right - left > NARROWEST * SHORTEST * longest) & (x > 0) & (x < slopes.wide) & (y > 0) & (y < slopes.high)
+    fine = right - left > shape.narrowest * shape.shortest * longest
+    fine &= (x > 0) & (x < slopes.wide) & (y > 0) & (y < slopes.high)
     places, left, right, x, y = (some[fine] for some in (places, left, right, x, y))
     width, mid = right - left, (left + right) / 2
-    start, stop = np.triu_indices(len(places), round(SHORTEST * longest / STEP))
+    start, stop = np.triu_indices(len(places), round(shape.shortest * longest / STEP))
     long = places[stop] - places[start]
     wide = (width[start] + width[stop]) / 2
-    ok = (wide < WIDEST * long) & (wide > NARROWEST * long)
+    ok = (wide < shape.widest * long) & (wide > shape.narrowest * long)
     if not ok.any():
         return
     start, stop, long, wide = start[ok], stop[ok], long[ok], wide[ok]
@@ -226,13 +239,16 @@ def _shared(one: Corners, other: Corners, size) -> float:
     return (masks[0] & masks[1]).sum() / max(1, (masks[0] | masks[1]).sum())
 
 
-def find(picture: Image.Image, most: int = 3) -> list[Corners]:
-    """Where the spine may be in a photo, the likeliest first: four corners in percent of its width and height, in
-    their order around it. Empty when nothing looks like one."""
+def find(picture: Image.Image, most: int = 3, shape: Shape = SPINE) -> list[Corners]:
+    """Where the spine, or another *shape*, may be in a photo, the likeliest first: four corners in percent of its
+    width and height, in their order around it. Empty when nothing looks like one."""
     slopes = _Slopes(picture, COARSE)
     lines = _lines(slopes)
     guesses = [
-        guess for i, line in enumerate(lines) for other in lines[:i] for guess in _between(slopes, line, other, lines)
+        guess
+        for i, line in enumerate(lines)
+        for other in lines[:i]
+        for guess in _between(slopes, line, other, lines, shape)
     ]
     guesses.sort(key=lambda guess: guess[0], reverse=True)
     kept: list[Corners] = []
@@ -253,3 +269,19 @@ def find(picture: Image.Image, most: int = 3) -> list[Corners]:
             ]
         )
     return found
+
+
+def clearness(picture: Image.Image, corners: Corners) -> float:
+    """How clear the faintest of the four sides is, from 0 to 1. One along the edge of the photo counts as clear."""
+    slopes = _Slopes(picture, FINE)
+    places = [(x * slopes.wide / 100, y * slopes.high / 100) for x, y in corners]
+    parts = (np.arange(200) + 0.5) / 200
+    beside = np.arange(-2, 3)[:, None]
+    sides = []
+    for (x1, y1), (x2, y2) in zip(places, places[1:] + places[:1], strict=True):
+        turn = math.atan2(y2 - y1, x2 - x1) + math.pi / 2
+        x, y = x1 + (x2 - x1) * parts, y1 + (y2 - y1) * parts
+        seen = slopes.along(x + beside * math.cos(turn), y + beside * math.sin(turn), turn).max(axis=0)
+        outside = (np.minimum(x, y) < 6) | (x > slopes.wide - 7) | (y > slopes.high - 7)
+        sides.append(float(np.where(outside, 1, seen).mean()))
+    return min(sides)

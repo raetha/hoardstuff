@@ -16,7 +16,7 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import additions, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
+from . import additions, artwork, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
@@ -65,6 +65,7 @@ def item(request, pk):
         "credit": lookup.credit(thing.source), "can_edit": can_edit,
         **_series_of(user, thing, series, shelves), **same_work,
         **_card_copies(user, thing, same_work["twins"], pictures, places),
+        "can_cut": artwork.is_art(thing.collection.type),
         "pictures": pictures, "other_side": _other_side(thing, pictures), "glance": columns.glance(thing),
         "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],

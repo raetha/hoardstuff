@@ -269,6 +269,10 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None, decked=Non
             "condition", _("Condition"), of("condition"), lambda one: [(one, str(conditions[one]))] if one else [],
             chosen=True,
         ),
+        Facet(
+            "numbered", _("Numbered"), lambda i: bool(i.data.get("print_run")), _marks("yes", _("Numbered")),
+            chosen=True, some=True,
+        ),
         Facet("signed", _("Signed"), of("signed"), _marks("yes", _("Signed")), chosen=True, some=True),
         Facet(
             "lent", _("Lending"), lambda i: lent[i.pk].late if i.pk in lent else None, _lent, chosen=True, some=True

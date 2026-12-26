@@ -11,7 +11,7 @@ from hoardstuff import lookup, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
-from . import amazon, covers, details, looks, places, private, seasons, sections, spines
+from . import amazon, artwork, covers, cropping, details, looks, places, private, seasons, sections, spines
 from .collecting import free_slug
 from .models import Collection, CollectionType, Item, Membership, PersonalType, Place
 from .wording import said
@@ -238,10 +238,23 @@ class CutForm(forms.Form):
             return given
         corners = [(given[f"{name}_x"], given[f"{name}_y"]) for name, _label in self.CORNERS]
         try:
-            self.spine = spines.straighten(self.picture, corners, over=given["over"])
+            self.part = self.cut(corners)
         except covers.BadPicture as exc:
             raise forms.ValidationError(_("This part can't be used: %(why)s.") % {"why": exc}) from exc
         return given
+
+    def cut(self, corners):
+        return spines.straighten(self.picture, corners, over=self.cleaned_data["over"])
+
+
+class ArtCutForm(CutForm):
+    """The same for art, or for its frame. It stays the way up that it is."""
+
+    over = None
+
+    def cut(self, corners):
+        self.is_whole = artwork.is_whole(corners)
+        return self.picture if self.is_whole else cropping.flat(self.picture, corners)
 
 
 class ItemForm(forms.ModelForm):

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Cut out the image" %} · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <p><a href="{% url 'item' item.pk %}">{{ item.called }}</a></p>
+  <div class="head"><h1>{% translate "Cut out the image" %}</h1></div>
+  <form method="post" data-once>{% csrf_token %}
+    {% for part in parts %}{% if part.prefix == "frame" %}<label class="tick also"><input type="checkbox" name="framed" value="1"{% if framed %} checked{% endif %}> <span>{% translate "Also keep a picture with its frame" %}</span></label>{% endif %}
+    {% for error in part.form.non_field_errors %}<p class="err" role="alert">{{ error }}</p>{% endfor %}
+    <fieldset class="cutting" data-cut="art" data-prefix="{{ part.prefix }}-"><legend class="hide">{% if part.prefix == "frame" %}{% translate "With its frame" %}{% else %}{% translate "Only the image" %}{% endif %}</legend>
+      <div class="from"><div class="photo"><img src="{% url 'item_cover' item.pk picture.name %}" alt="{% translate "The whole photo" %}" draggable="false">{% if part.form.outline %}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="{{ part.form.outline }}"/><polygon points="{{ part.form.outline }}"/></svg>{% endif %}
+        {% for corner in part.form.corners %}<button type="button" class="corner" aria-label="{{ corner.label }}" aria-describedby="{{ part.prefix }}-help" hidden></button>{% endfor %}</div></div>
+      <div class="f">
+        <p>{% if part.prefix == "frame" %}{% if part.found %}{% translate "The outline is where the frame seems to end." %}{% else %}{% translate "Put the outline around the frame." %}{% endif %}{% elif part.found %}{% translate "The outline is where the image seems to be. What is inside is straightened." %}{% elif asked %}{% translate "The outline has to follow the edges of the image." %}{% else %}{% translate "No clear edges were found, so the outline is around the whole photo. Leave it there if nothing else is in the photo, or put it around the image." %}{% endif %}</p>
+        <p id="{{ part.prefix }}-help" data-drag hidden>{% translate "Drag anywhere in the photo to move the nearest corner, or use the arrow keys on a corner." %}</p>
+        <div data-stand hidden><canvas class="art-preview" width="300" height="240" role="img" aria-label="{% translate "How it will be kept" %}"></canvas></div>
+        <details class="by-number"{% if part.form.errors %} open{% endif %}><summary>{% translate "Corners in numbers" %}</summary>
+          <p>{% translate "In percent of the picture's width and height." %}</p>
+          {% for corner in part.form.corners %}<fieldset><legend>{{ corner.label }}</legend><div class="pair">{% for place in corner.fields %}<div><label for="{{ place.id_for_label }}">{{ place.label }}</label>{{ place }}{% if place.errors %}<p class="err">{{ place.errors.0 }}</p>{% endif %}</div>{% endfor %}</div></fieldset>{% endfor %}
+        </details>
+      </div>
+    </fieldset>{% endfor %}
+    <label class="tick also"><input type="checkbox" name="whole" value="1"{% if whole %} checked{% endif %}> <span>{% translate "Keep the whole photo too" %}</span></label>
+    <div class="row" style="margin-top:18px"><button class="btn go">{% translate "Keep these" %}</button><a class="btn" href="{% url 'item' item.pk %}">{% translate "Leave the photo as it is" %}</a></div>
+  </form>
+</div>
+{% endblock %}

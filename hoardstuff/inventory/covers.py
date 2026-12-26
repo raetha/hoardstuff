@@ -135,13 +135,23 @@ def keep(picture: Image.Image) -> tuple[str, Image.Image]:
     return name, largest
 
 
-def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: str = ""):
+def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: str = "", cut: str = ""):
     """Keeps a picture with a saved item."""
     name, largest = keep(picture)
     return item.pictures.create(
         name=name, color=spine_color(picture), width=largest.width, height=largest.height,
-        added_by=by, source_url=source_url[:500], caption=caption,
+        added_by=by, source_url=source_url[:500], caption=caption, cut=cut,
     )  # fmt: skip
+
+
+def opened(picture) -> Image.Image | None:
+    """A picture that is here already, in its largest size. None when its file is gone or damaged."""
+    try:
+        with default_storage.open(path(picture.name)) as stored:
+            return read(stored.read())
+    except (FileNotFoundError, BadPicture) as exc:  # fmt: skip
+        log.info("could not open %s: %s", picture.name, exc)
+        return None
 
 
 def copy(picture, item):
@@ -156,7 +166,7 @@ def copy(picture, item):
         return None
     return item.pictures.create(
         name=name, color=picture.color, width=picture.width, height=picture.height, added_by=picture.added_by,
-        source_url=picture.source_url, caption=picture.caption,
+        source_url=picture.source_url, caption=picture.caption, cut=picture.cut,
     )  # fmt: skip
 
 
