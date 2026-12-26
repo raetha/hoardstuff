@@ -19,6 +19,25 @@ For some types a service knows what things sell for.
 - For a Pokémon card, write **1st Edition** under **Edition** if it is one.
 - The prices are for English cards in good shape. A card that is graded, worn, damaged or in another language gets none: fill that in yourself.
 
+A price comes by itself within seconds of adding something, and again when you change its finish or grade. What comes in by the hundred, such as an import, gets its prices over the next minutes or hours. If a service couldn't be reached, HoardStuff tries again within a few hours or a day. **Check the market price** on a thing's page asks right now.
+
+After that, each service is asked again as often as suits it:
+
+| Service | New price | Why |
+| --- | --- | --- |
+| Scryfall (Magic) | Every day | One request is about 75 cards |
+| YGOPRODeck (Yu-Gi-Oh!) | Every 2 days | One request is about 50 cards, and it keeps its own answers for 2 days |
+| TCGdex (Pokémon) | Every 3 days | It takes a request for each card |
+| PriceCharting (video games) | Every week | It takes a request for each game, one a second |
+| BrickEconomy (LEGO) | Every week | It allows 100 requests a day, one for each set |
+| Numista (coins) | Every 30 days | It allows 2,000 requests a month, and a coin can take two |
+
+- The oldest prices are looked up first, so a large collection is worked through in turn.
+- A price always shows the day it was found. If a service can't answer, or has no price any more, the last one stays with its date. It only goes when you change the thing itself, such as its grade or finish, since that price was for something else.
+- **Today's price at …** on a thing's page opens the price at TCGplayer, Cardmarket, YGOPRODeck, PriceCharting, BrickEconomy or Numista, where it can be newer than the one here. It asks nothing of your key, and works without one.
+
+Whoever runs the server can set one number of days for all of them under **Data sources**, or 0 to turn prices off.
+
 The others need a key of your own, under **Your account → Data sources**. [Getting keys](keys.md) has the steps for each:
 
 | Type | Service | What it needs |
@@ -28,7 +47,6 @@ The others need a key of your own, under **Your account → Data sources**. [Get
 | Coins | [Numista](keys.md#numista) | A free key. Fill in the Numista number, the year and the grade, and the mint mark if there are several |
 
 - The services with a key allow only your own use, so **only you see their prices**, not even people who manage your collection. They are used for what is yours, and for everyone's things in a collection you own. When you remove the key, the prices go too.
-- Prices are looked up a few at a time, and again every week. Whoever runs the server can change how often under **Server settings → Data sources**. **Check the market price** on a thing's page does it now.
 - They are converted to your server's currency at the European Central Bank's rate. For a currency other than $, €, £ or ¥, set the **Currency code** in Server settings.
 - A market price is what others paid lately for something like it. It knows nothing of a signature or a torn box. For what is rare, ask an appraiser and fill in the value yourself.
 
@@ -36,7 +54,7 @@ For books, comics, music, films, board games, sports cards and stamps, we found 
 
 ## See it together
 
-**Statistics** adds up what your things are worth and lists what is worth the most. In a search, **Numbers and dates** finds things by what they are worth, and **In order of → Worth the most** puts the dearest first.
+**Statistics** adds up what your things are worth, says from when the oldest of those values is, and lists what is worth the most. In a search, **Numbers and dates** finds things by what they are worth, and **In order of → Worth the most** puts the dearest first.
 
 ## The insurance report
 

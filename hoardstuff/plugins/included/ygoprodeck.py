@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.lookup.http import KEEP
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
@@ -14,6 +15,7 @@ from hoardstuff.plugins import (
     Words,
     Worth,
     as_priced,
+    at_tcgplayer,
     card_words,
     fetch,
     read_json,
@@ -29,11 +31,14 @@ class YgoProDeck(Plugin):
     key, name, kinds, only = "ygoprodeck", "YGOPRODeck", ("cards",), "Yu-Gi-Oh!"
     about = _("Yu-Gi-Oh! cards, with every set they are in.")
     rank = 10
+    prices_together = 50
+    price_days = 2  # it keeps its answers for that long
+    prices_own = True
 
     @classmethod
-    def _cards(cls, **params) -> list[dict]:
+    def _cards(cls, *, keep: int = KEEP, **params) -> list[dict]:
         try:
-            body = fetch(cls.name, "https://db.ygoprodeck.com/api/v7/cardinfo.php", params)
+            body = fetch(cls.name, "https://db.ygoprodeck.com/api/v7/cardinfo.php", params, keep=keep)
         except SourceError as exc:
             if exc.status == 400:  # its way of saying that there is no such card
                 return []
@@ -114,11 +119,29 @@ class YgoProDeck(Plugin):
     def _printing_id(card: dict, its_set: dict) -> str:
         return f"{card['id']}|{its_set.get('set_code') or ''}|{its_set.get('set_rarity') or ''}"[:80]
 
-    def worth(self, thing: Thing, currency: str) -> Worth | None:
+    def _number(self, thing: Thing) -> str:
+        """That of the card, when there can be a price for this one."""
         number, _mark, printing = thing.source_id.partition("|")
-        if thing.source != self.key or not printing or not as_priced(thing):
-            return None
-        for card in self._cards(id=number):
+        return number if thing.source == self.key and printing and as_priced(thing) else ""
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        number = self._number(thing)
+        return self._price(self._cards(id=number), thing) if number else None
+
+    def worths(self, things: list[Thing], currency: str) -> list[Worth | None]:
+        numbers = [self._number(thing) for thing in things]
+        asked = ",".join(dict.fromkeys(number for number in numbers if number))
+        cards = {str(card["id"]): card for card in self._cards(id=asked, keep=0)} if asked else {}
+        return [
+            self._price([cards[number]], thing) if number in cards else None
+            for number, thing in zip(numbers, things, strict=True)
+        ]
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        return at_tcgplayer("yugioh", thing.title, thing.series_number)
+
+    def _price(self, cards: list[dict], thing: Thing) -> Worth | None:
+        for card in cards:
             for its_set in card.get("card_sets") or []:
                 if self._printing_id(card, its_set) == thing.source_id:
                     try:

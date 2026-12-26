@@ -16,7 +16,7 @@ from hoardstuff.asked import number, numbers
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
-from . import additions, boxes, copies, covers, details, history, looks, spines, values
+from . import additions, boxes, copies, covers, details, history, looks, private, spines, values
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
 from .models import Action
@@ -105,13 +105,28 @@ def item_price(request, pk):
     except lookup.SourceError as exc:
         messages.error(request, str(exc))
     else:
-        if found.amount is not None and found.holder in (None, request.user):
+        if found.amount is not None and found.found_at < found.asked_at:
+            messages.info(request, _("Nobody has a newer price for it."))
+        elif found.amount is not None and found.holder in (None, request.user):
             messages.success(
                 request, _("%(source_name)s has a price for it.") % {"source_name": lookup.source_name(found.source)}
             )
         else:
             messages.info(request, _("Nobody has a price for it."))
     return redirect("item", pk)
+
+
+def item_price_coming(request, pk):
+    """The first price of what was just added, for the page that waits for it. Nothing while it isn't there."""
+    thing = open_to_change(request.user, pk)
+    if not values.can_ask(thing, request.user):
+        raise Http404
+    if values.is_coming(thing):
+        return HttpResponse(status=204)
+    private.withhold(request.user, thing)
+    values.tell(request.user, thing)
+    source = lookup.source_name(thing.market.source) if thing.market else ""
+    return render(request, "_market.html", {"item": thing, "market_source": source, "asked": True})
 
 
 @require_POST
@@ -386,6 +401,7 @@ def item_edit(request, pk):
             elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
                 covers.drop(thing, shown)
             details.save(thing, before, by=request.user)
+        values.soon(thing)  # another grade or finish has another price
         history.tell(request, _("Saved."), done)
         return redirect("item", pk)
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": thing.box}

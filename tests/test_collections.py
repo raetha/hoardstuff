@@ -34,6 +34,7 @@ def _pages(shelf, book):
         (reverse("personal", args=i), "post", "viewer"),
         (reverse("item_move", args=i), "post", "owner"),
         (reverse("item_edit", args=i), "get", "manager"),
+        (reverse("item_price_coming", args=i), "missing", "manager"),
         (reverse("item_quick_add", args=c), "post", "member"),
         (reverse("item_remove", args=i), "post", "manager"),
         (reverse("item_history", args=i), "get", "manager"),

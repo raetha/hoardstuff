@@ -15,6 +15,7 @@ from hoardstuff.plugins import (
     Words,
     Worth,
     as_priced,
+    at_tcgplayer,
     beyond,
     card_words,
     fetch,
@@ -56,7 +57,9 @@ class Scryfall(Plugin):
     about = _("Magic cards, with every printing.")
     rank = 10
     PAGES_OF_A_SET = 10
-    together = 75
+    together = prices_together = 75
+    price_days = 1
+    prices_own = True
 
     @classmethod
     def _get(cls, path: str, **params) -> dict:
@@ -149,12 +152,16 @@ class Scryfall(Plugin):
         return cls._card(card, printing=True) if card.get("id") else None
 
     @classmethod
-    def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
+    def _together(cls, source_ids: list[str], **how) -> list[dict]:
         body = json.dumps({"identifiers": [{"id": source_id} for source_id in source_ids[: cls.together]]}).encode()
         headers = {"Accept": "application/json;q=0.9,*/*;q=0.8", "Content-Type": "application/json"}
         address = "https://api.scryfall.com/cards/collection"
-        answer = read_json(cls.name, fetch(cls.name, address, headers=headers, pace=1, body=body))
-        return [cls._card(card, printing=True) for card in answer.get("data", [])]
+        answer = read_json(cls.name, fetch(cls.name, address, headers=headers, pace=1, body=body, **how))
+        return answer.get("data", [])
+
+    @classmethod
+    def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
+        return [cls._card(card, printing=True) for card in cls._together(source_ids)]
 
     @staticmethod
     def set_of(found: Candidate) -> str:
@@ -184,16 +191,42 @@ class Scryfall(Plugin):
         hints = [FOIL if "Foil" in found.finishes else "", ETCHED if "Etched foil" in found.finishes else "", MARK]
         return " ".join(str(hint) for hint in hints if hint)
 
+    def _has_price(self, thing: Thing) -> bool:
+        return thing.source == self.key and not thing.source_id.startswith(WORK) and as_priced(thing)
+
     def worth(self, thing: Thing, currency: str) -> Worth | None:
-        if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):
+        if not self._has_price(thing):
             return None
-        card = self._get(f"cards/{quote(thing.source_id)}")
+        return self._price(self._get(f"cards/{quote(thing.source_id)}"), thing, currency)
+
+    def worths(self, things: list[Thing], currency: str) -> list[Worth | None]:
+        asked = list(dict.fromkeys(thing.source_id for thing in things if self._has_price(thing)))
+        cards = {card["id"]: card for card in self._together(asked, keep=0)} if asked else {}
+        return [
+            self._price(cards.get(thing.source_id) or {}, thing, currency) if self._has_price(thing) else None
+            for thing in things
+        ]
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        return at_tcgplayer("magic", thing.title, thing.series)
+
+    @staticmethod
+    def _shop(card: dict, name: str, money: str) -> str:
+        """Its page at the market that the price is from."""
+        if money == "eur":
+            number = card.get("cardmarket_id")
+            return f"https://www.cardmarket.com/en/Magic/Products?idProduct={number}" if number else ""
+        number = (name == "Etched foil" and card.get("tcgplayer_etched_id")) or card.get("tcgplayer_id")
+        return f"https://www.tcgplayer.com/product/{number}" if number else ""
+
+    @classmethod
+    def _price(cls, card: dict, thing: Thing, currency: str) -> Worth | None:
         prices, finish = card.get("prices") or {}, thing.data.get("finish")
         # Without a word on the finish, the plainest it was printed in.
         for name in [finish] if finish else PRICES:
             for money in ("eur", "usd") if currency == "EUR" else ("usd", "eur"):
                 if name in PRICES and (price := prices.get(money + PRICES[name])):
-                    url = (card.get("scryfall_uri") or "").partition("?")[0]
+                    url = cls._shop(card, name, money) or (card.get("scryfall_uri") or "").partition("?")[0]
                     return Worth(Decimal(price), money.upper(), name, url)
         return None
 

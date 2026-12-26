@@ -18,11 +18,20 @@ class BrickEconomy(Plugin):
         "https://raetha.github.io/hoardstuff/guide/keys.html#brickeconomy", personal=True,
     )  # fmt: skip
 
-    def worth(self, thing: Thing, currency: str) -> Worth | None:
+    @staticmethod
+    def _number(thing: Thing) -> str:
         number = str(thing.data.get("set_number") or "").strip()
-        if not re.fullmatch(r"[\w.]+(-\d+)?", number):
+        if not re.fullmatch(r"[\w.]+(-\d+)?", number, re.ASCII):
+            return ""
+        return number if "-" in number else f"{number}-1"
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        number = self._number(thing)
+        return f"https://www.brickeconomy.com/set/{number}/" if number else ""
+
+    def worth(self, thing: Thing, currency: str) -> Worth | None:
+        if not (number := self._number(thing)):
             return None
-        number = number if "-" in number else f"{number}-1"
         try:
             body = fetch(
                 self.name, f"https://www.brickeconomy.com/api/v1/set/{number}", {"currency": currency},

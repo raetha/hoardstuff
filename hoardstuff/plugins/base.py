@@ -232,6 +232,19 @@ class Plugin:
         the price in that when there is a choice. Any other is converted."""
         raise NotImplementedError
 
+    def worths(self, things: list[Thing], currency: str) -> list[Worth | None]:
+        """The same for several things, in their order. For a service that takes them together."""
+        return [self.worth(thing, currency) for thing in things]
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        """The address of a page with today's price, for people to open themselves. It is worked out without asking
+        the service, so it needs no key. The url of a Worth goes before it."""
+        return ""
+
+    prices_together = 0  # how many things one request for prices can be about, when that is more than one
+    price_days = 7  # how old a price may get. Not less than it takes the service to have new ones
+    prices_own = False  # whether it only knows what things are worth that were looked up with it
+
     @classmethod
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""

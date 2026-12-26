@@ -1,5 +1,6 @@
 import re
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, gettext_noop
@@ -29,6 +30,13 @@ class PriceCharting(Plugin):
         gettext_lazy("What your video games are worth. Needs a paid subscription there, and only you see the prices."),
         "https://raetha.github.io/hoardstuff/guide/keys.html#pricecharting", personal=True,
     )  # fmt: skip
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        if thing.data.get("format") == "Digital":
+            return ""
+        platform = thing.data.get("platform") or ""
+        asked = f"{thing.title} {'' if platform == 'Other' else platform.split(' / ')[0]}".strip()
+        return "https://www.pricecharting.com/search-products?" + urlencode({"type": "prices", "q": asked})
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.data.get("format") == "Digital":  # nobody can sell those on

@@ -411,6 +411,10 @@ def main() -> None:
         price = source().worth(thing, "USD")
         print(f"{card.title} from {source.name} is worth {price}")
         failed += not price or price.amount <= 0
+        if source.prices_together:
+            both = source().worths([thing, thing], "USD")
+            print("Asked about several at once:", both)
+            failed += both != [price, price]
     # From a book's title to the copy in hand.
     work = find("books", "The Hobbit Tolkien").candidates[0]
     copies = editions(work, Words(publisher="Houghton"))

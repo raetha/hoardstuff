@@ -198,6 +198,14 @@ def worth(found):
     return type(found)(found.amount, found.currency, text(found.about, 200), address(found.url, ("https",)))
 
 
+def worths(found, many: int) -> list:
+    """What *many* things sell for. ValueError when it isn't about as many: nobody can tell then which is which."""
+    found = list(islice(found, many + 1))
+    if len(found) != many:
+        refuse("another number of prices than of things")
+    return [one and worth(one) for one in found]
+
+
 def record(found):
     """One thing in a file or an account. What someone wrote themselves, such as a review, isn't cut."""
     for name, longest in (
