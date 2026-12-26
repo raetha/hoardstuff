@@ -166,6 +166,7 @@ class Plugin:
         """Several of those at once, without what it no longer has. For a service that takes them together."""
         return [found for source_id in source_ids if (found := self.by_id(source_id, kind))]
 
+    foil_marked_since: int | None = None  # the first year whose cards say in the small print whether they are foil
     together = 0  # how many of those one request can be about, when that is more than one
 
     def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
@@ -176,6 +177,11 @@ class Plugin:
 
     def set_of(self, found: Candidate) -> str:
         """The short code of the set that a card is from. static/edition.js knows the early Magic sets by those."""
+        return ""
+
+    def scan_of(self, source_id: str, side: int, picture: str) -> str:
+        """Where a small picture of a card is, for the phone to lay beside what it sees. Side 1 is the back of a card
+        with two, and *picture* is what scripts/card_pictures.py noted for it. Empty when no page may read it."""
         return ""
 
     def how_to_tell(self, found: Candidate) -> str:

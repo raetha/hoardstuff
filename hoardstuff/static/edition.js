@@ -205,27 +205,32 @@ const CardEdition = (() => {
   const STEP = 12;
   const SHIFT = 4; // a print is seldom quite in the middle of its card
 
+  // How much lighter each spot is than what is around it, for how much that differs.
+  const besideAround = (light, wide, high, reach, least = 8) => {
+    const sums = new Float64Array((wide + 1) * (high + 1));
+    const squares = new Float64Array(sums.length);
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const [at, one] = [(y + 1) * (wide + 1) + x + 1, light[y * wide + x]];
+      sums[at] = one + sums[at - 1] + sums[at - wide - 1] - sums[at - wide - 2];
+      squares[at] = one * one + squares[at - 1] + squares[at - wide - 1] - squares[at - wide - 2];
+    }
+    const out = new Float32Array(light.length);
+    for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) {
+      const [l, t, r, b] = [Math.max(0, x - reach), Math.max(0, y - reach), Math.min(wide, x + reach + 1), Math.min(high, y + reach + 1)];
+      const [a1, a2, a3, a4] = [b * (wide + 1) + r, t * (wide + 1) + r, b * (wide + 1) + l, t * (wide + 1) + l];
+      const count = (r - l) * (b - t);
+      const mean = (sums[a1] - sums[a2] - sums[a3] + sums[a4]) / count;
+      const square = (squares[a1] - squares[a2] - squares[a3] + squares[a4]) / count;
+      out[y * wide + x] = (light[y * wide + x] - mean) / (Math.sqrt(Math.max(0, square - mean * mean)) + least);
+    }
+    return out;
+  };
+
   // A whole card, straightened, with each spot beside what is around it. So neither light nor faded ink counts, only
   // what is drawn there.
   const drawing = (picture, corners) => {
     const light = lightOf(cut(picture, placing(corners), 0, 0, WIDE, HIGH, ACROSS, DOWN));
-    const sums = new Float64Array((ACROSS + 1) * (DOWN + 1));
-    const squares = new Float64Array(sums.length);
-    for (let y = 0; y < DOWN; y++) for (let x = 0; x < ACROSS; x++) {
-      const [at, one] = [(y + 1) * (ACROSS + 1) + x + 1, light[y * ACROSS + x]];
-      sums[at] = one + sums[at - 1] + sums[at - ACROSS - 1] - sums[at - ACROSS - 2];
-      squares[at] = one * one + squares[at - 1] + squares[at - ACROSS - 1] - squares[at - ACROSS - 2];
-    }
-    const out = new Float32Array(light.length);
-    for (let y = 0; y < DOWN; y++) for (let x = 0; x < ACROSS; x++) {
-      const [l, t, r, b] = [Math.max(0, x - 10), Math.max(0, y - 10), Math.min(ACROSS, x + 11), Math.min(DOWN, y + 11)];
-      const [a1, a2, a3, a4] = [b * (ACROSS + 1) + r, t * (ACROSS + 1) + r, b * (ACROSS + 1) + l, t * (ACROSS + 1) + l];
-      const count = (r - l) * (b - t);
-      const mean = (sums[a1] - sums[a2] - sums[a3] + sums[a4]) / count;
-      const square = (squares[a1] - squares[a2] - squares[a3] + squares[a4]) / count;
-      out[y * ACROSS + x] = (light[y * ACROSS + x] - mean) / (Math.sqrt(Math.max(0, square - mean * mean)) + 8);
-    }
-    return out;
+    return besideAround(light, ACROSS, DOWN, 10);
   };
 
   // How alike two drawings are in each tile, from -1 to 1, where they fit best.
@@ -262,6 +267,97 @@ const CardEdition = (() => {
     return out;
   };
 
+  // ---- lined up with the picture of a known card
+
+  // Without this, the edges are all there is to go by, and a black card on a dark table or in a sleeve has none to see.
+
+  // The light of a card at *fine* cells to a millimetre, each beside its surroundings.
+  const relief = (picture, corners, fine) => {
+    const [wide, high] = [WIDE * fine, HIGH * fine];
+    const light = lightOf(cut(picture, placing(corners), 0, 0, WIDE, HIGH, wide, high));
+    return { wide, high, cells: besideAround(light, wide, high, Math.round(2.5 * fine)) };
+  };
+
+  // The eight numbers that take places on the card to places in the picture, from pairs of them that each count for
+  // *weight*: the least squares.
+  const fitted = (pairs) => {
+    const rows = Array.from({ length: 8 }, () => new Float64Array(9));
+    for (const { from: [x, y], to: [u, v], weight } of pairs) {
+      for (const line of [[x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]]) {
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 9; j++) rows[i][j] += weight * line[i] * line[j];
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      let most = i;
+      for (let k = i + 1; k < 8; k++) if (Math.abs(rows[k][i]) > Math.abs(rows[most][i])) most = k;
+      [rows[i], rows[most]] = [rows[most], rows[i]];
+      if (Math.abs(rows[i][i]) < 1e-9) return null;
+      for (let k = 0; k < 8; k++) {
+        if (k === i) continue;
+        const times = rows[k][i] / rows[i][i];
+        for (let j = i; j < 9; j++) rows[k][j] -= times * rows[i][j];
+      }
+    }
+    const [a, b, c, d, e, f, g, h] = rows.map((row, i) => row[8] / row[i]);
+    return ([x, y]) => [(a * x + b * y + c) / (g * x + h * y + 1), (d * x + e * y + f) / (g * x + h * y + 1)];
+  };
+
+  // Cells to a millimetre, how large a block is, and how far it is looked for, each in millimetres. The coarse ones
+  // take little time, and already tell whether it is another card.
+  const LINING_UP = [[1, 14, 7], [1, 12, 4], [2, 10, 2], [4, 7, 0.75]];
+  const COARSE = 2;
+  // How well it has to fit after the coarse ones and in the end. In photos of real cards the right ones had at least
+  // 0.54 and 0.77, and wrong ones at most 0.32 and 0.23.
+  const FITS = [0.43, 0.5];
+
+  const cornersOf = ({ width, height }) => [[0, 0], [width, 0], [width, height], [0, height]];
+  // The corners again, so that what is printed on the card lies on *scan*, a picture of all of it. Also how well it
+  // then does, from 0 to 1, and whether that is enough for it to be that card. With *coarse*, only roughly.
+  const lineUp = (picture, corners, scan, coarse = false) => {
+    let fit = 0;
+    const whole = cornersOf(scan);
+    for (const [turn, [fine, block, far]] of LINING_UP.entries()) {
+      const [own, its] = [relief(picture, corners, fine), relief(scan, whole, fine)];
+      const place = placing(corners);
+      const [size, reach] = [block * fine, Math.round(far * fine)];
+      const pairs = [];
+      for (let top = fine; top + size <= own.high - fine; top += size / 2) for (let left = fine; left + size <= own.wide - fine; left += size / 2) {
+        const [x0, y0] = [Math.round(left), Math.round(top)];
+        let best = [-1, 0, 0];
+        for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+          let [ab, aa, bb] = [0, 0, 0];
+          for (let y = 0; y < size; y++) {
+            const down = y0 + dy + y;
+            if (down < 0 || down >= own.high) continue;
+            for (let x = y & 1; x < size; x += 2) {
+              const across = x0 + dx + x;
+              if (across < 0 || across >= own.wide) continue;
+              const [a, b] = [own.cells[down * own.wide + across], its.cells[(y0 + y) * its.wide + x0 + x]];
+              ab += a * b;
+              aa += a * a;
+              bb += b * b;
+            }
+          }
+          const like = ab / (Math.sqrt(aa * bb) + 8);
+          if (like > best[0]) best = [like, dx, dy];
+        }
+        const [x, y] = [(x0 + size / 2) / fine, (y0 + size / 2) / fine];
+        pairs.push({ from: [x, y], to: place(x + best[1] / fine, y + best[2] / fine), like: best[0], weight: Math.max(0, best[0] - 0.2) ** 2 });
+      }
+      // A block that landed elsewhere than its neighbours say counts for little.
+      const unit = Math.hypot(corners[2][0] - corners[0][0], corners[2][1] - corners[0][1]) / Math.hypot(WIDE, HIGH);
+      let to = null;
+      for (let again = 0; again < 12; again++) {
+        to = fitted(pairs.map((pair) => ({ ...pair, weight: pair.weight * (to ? 1 / (1 + (Math.hypot(to(pair.from)[0] - pair.to[0], to(pair.from)[1] - pair.to[1]) / unit / (far / 6)) ** 2) : 1) })));
+        if (!to) return { corners, fit: 0, fits: false };
+      }
+      corners = [[0, 0], [WIDE, 0], [WIDE, HIGH], [0, HIGH]].map(to);
+      fit = middle(pairs.map(({ like }) => like));
+      if (turn === COARSE - 1 && (coarse || fit < FITS[0])) return { corners, fit, fits: fit >= FITS[0] };
+    }
+    return { corners, fit, fits: fit >= FITS[1] };
+  };
+
   // What part of the card each tile is on, as lookup.TOLD_BY calls them.
   const PARTS = ["border", "sign", "print", "name", "text", "art"];
   const partOf = Array.from({ length: COLUMNS * ROWS }, (_, tile) => {
@@ -284,6 +380,34 @@ const CardEdition = (() => {
       });
     }
     return out;
+  };
+
+  // How alike the set and number at the bottom left are in two pictures, from -1 to 1. Between printings that share all
+  // else, a single digit is all there is, too little to show in a tile.
+  const NUMBER = [2, 81.8, 14, 86.8];
+  const FINE = 10;
+  const numberOf = (picture, corners, room = 0) => {
+    const [left, top, right, bottom] = NUMBER.map((side, i) => side + (i < 2 ? -room : room));
+    const [wide, high] = [Math.round((right - left) * FINE), Math.round((bottom - top) * FINE)];
+    return { wide, high, cells: besideAround(lightOf(cut(picture, placing(corners), left, top, right, bottom, wide, high)), wide, high, 16, 4) };
+  };
+  const ROOM = 0.6;
+  const alikeNumber = (own, its) => {
+    let best = -1;
+    const n = its.cells.length;
+    for (let top = 0; top + its.high <= own.high; top++) for (let left = 0; left + its.wide <= own.wide; left++) {
+      let [a, b, ab, aa, bb] = [0, 0, 0, 0, 0];
+      for (let y = 0; y < its.high; y++) for (let x = 0; x < its.wide; x++) {
+        const [one, other] = [own.cells[(top + y) * own.wide + left + x], its.cells[y * its.wide + x]];
+        a += one;
+        b += other;
+        ab += one * other;
+        aa += one * one;
+        bb += other * other;
+      }
+      best = Math.max(best, (n * ab - a * b) / Math.sqrt((n * aa - a * a) * (n * bb - b * b) + 1e-6));
+    }
+    return best;
   };
 
   // ---- the early Magic sets, by a small network that learned them (early-sets.bin)
@@ -328,18 +452,57 @@ const CardEdition = (() => {
     return { all: run(values), without };
   };
 
+  // ---- what is written on it
+
+  // A part of the card with text on it, given in millimetres, dark on light and evenly lit, for the text reader.
+  const written = (picture, corners, [left, top, right, bottom], fine) => {
+    const [wide, high] = [Math.round((right - left) * fine), Math.round((bottom - top) * fine)];
+    const light = lightOf(cut(picture, placing(corners), left, top, right, bottom, wide, high));
+    const even = besideAround(light, wide, high, Math.round(1.6 * fine), 4);
+    const lean = even.reduce((sum, one) => sum + one ** 3, 0);
+    // Letters cover less than what is between them, so the way it leans is theirs.
+    const sign = lean > 0 ? -1 : 1;
+    const room = 20;
+    const [width, height] = [wide + 2 * room, high + 2 * room];
+    const data = new Uint8ClampedArray(4 * width * height).fill(255);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      const inside = x >= room && y >= room && x < width - room && y < height - room;
+      const one = inside ? Math.min(255, Math.max(0, 200 + 70 * sign * even[(y - room) * wide + x - room])) : 200;
+      data.fill(one, 4 * (y * width + x), 4 * (y * width + x) + 3);
+    }
+    return { data, width, height };
+  };
+
   // ---- all of it together
 
   const SURE = [0.96, 0.92]; // that it is one, and that it is one of two
   const BETWEEN = 0.15; // how much the scans count between two sets that the network tells apart
+  const NUMBERS = 12; // how much a number that looks more like it counts. Measured, as the others
   const LEAST = 1e-3; // what the network finds impossible still isn't
 
-  // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, or nothing without a picture.
+  // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, and alikeNumber as *digits*, or nothing without a picture.
   // Gives their ids, the likeliest first, how many of the first ones it is for sure, and which part of the card told.
-  const choose = (printings, numbers, net) => {
+  // *left* is what small-print.js read: which ones that leaves, and by what.
+  const choose = (printings, numbers, net, left = null) => {
+    const all = weigh(printings, numbers, net);
+    if (!left) return all;
+    // A year is read wrong more easily than a whole card is taken for another one.
+    if (left.by === "year" && all.likeliest === 1 && !left.kept.includes(all.order[0])) return { ...all, likeliest: 0, by: "" };
+    const some = weigh(printings.filter(({ id }) => left.kept.includes(id)), numbers, net);
+    const answer = { order: [...some.order, ...all.order.filter((id) => !left.kept.includes(id))], likeliest: some.likeliest, by: some.by };
+    if (!some.likeliest && left.kept.length < 10) Object.assign(answer, { likeliest: left.kept.length, by: left.by });
+    return answer;
+  };
+  const weigh = (printings, numbers, net) => {
     const seen = printings.filter((one) => one.alike);
     const fits = misfits(seen.map((one) => one.alike));
     const told = net && seen.some(({ set }) => net.sets.includes(set) && set !== "none") ? setsBy(net, numbers) : null;
+    // The early sets have no number.
+    if (!told && seen.every(({ digits }) => digits >= -1)) {
+      const left = seen.map(({ digits }) => Math.log(1.0001 - Math.max(0, digits) ** 2));
+      const least = Math.min(...left);
+      left.forEach((one, i) => (fits[i][PARTS.indexOf("print")] += (NUMBERS / 2) * (one - least)));
+    }
     const place = ({ set }) => (!told ? 0 : net.sets.includes(set) ? net.sets.indexOf(set) : net.sets.indexOf("none"));
     const chances = (scores) => {
       const most = Math.max(...scores);
@@ -398,42 +561,100 @@ const CardEdition = (() => {
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
     const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
     const room = 0.18 * height; // the edges may turn out to be elsewhere
-    const scale = Math.min(1, 1400 / height);
+    const scale = Math.min(1, 1900 / height); // the small print needs that much
     const picture = drawn(source, left - room, top - room, width + 2 * room, height + 2 * room, (width + 2 * room) * scale, (height + 2 * room) * scale);
     return { picture, within: (places) => places.map(([x, y]) => [(x - left + room) * scale, (y - top + room) * scale]) };
   };
 
+  // The corners of a card that lines up with a picture of it. Where its edge is clear and about there, that is better
+  // still: a print is seldom quite in the middle of its card, and by how much tells the early sets apart.
+  const CLEAR = 30;
+  const steady = (picture, corners) => {
+    const sharp = sharpen(picture, corners);
+    const unit = Math.hypot(corners[3][0] - corners[0][0], corners[3][1] - corners[0][1]) / HIGH;
+    const moved = Math.max(...corners.map(([x, y], i) => Math.hypot(sharp.corners[i][0] - x, sharp.corners[i][1] - y))) / unit;
+    return sharp.strength >= CLEAR && moved < 1.2 ? sharp.corners : corners;
+  };
+
   const pause = (time = 0) => new Promise((done) => setTimeout(done, time));
-  const scanOf = async (address) => {
+  const scans = new Map(); // that were loaded, by address: a deck has many of one card
+  const scanOf = (address) => {
+    const known = scans.get(address);
+    if (known) return known;
+    const loading = load(address);
+    loading.catch(() => scans.delete(address));
+    scans.set(address, loading);
+    if (scans.size > 150) scans.delete(scans.keys().next().value);
+    return loading;
+  };
+  const load = async (address) => {
     const image = new Image();
     // The page needs to read it, and whose card it is concerns nobody.
     Object.assign(image, { crossOrigin: "anonymous", referrerPolicy: "no-referrer", src: address });
     await image.decode();
-    const picture = drawn(image, 0, 0, image.naturalWidth, image.naturalHeight, ACROSS, DOWN);
-    return drawing(picture, [[0, 0], [ACROSS, 0], [ACROSS, DOWN], [0, DOWN]]);
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (width <= height) return drawn(image, 0, 0, width, height, width, height);
+    // A card that lies on its side is held upright.
+    [canvas.width, canvas.height] = [height, width];
+    context.save();
+    context.translate(0, width);
+    context.rotate(-Math.PI / 2);
+    context.drawImage(image, 0, 0);
+    context.restore();
+    return context.getImageData(0, 0, height, width);
   };
+  const inTime = (time, promise) => Promise.race([promise, pause(time)]).catch(() => null);
+
+  // Which of the cards that it *could* be is in the picture, by laying it beside a scan of each. *near* are the corners
+  // that each of the guesses gives. The one that fits, with its corners, or null.
+  const recognize = async (picture, near, could) => {
+    const late = 5000;
+    const found = [];
+    const loading = could.map(({ picture: address }) => inTime(late, scanOf(address)));
+    for (const [i, one] of could.entries()) {
+      const scan = await loading[i];
+      if (!scan) continue;
+      const its = lineUp(picture, near[one.guess], scan, true);
+      if (its.fits) found.push({ ...one, ...its, scan });
+      if (its.fit > 0.6) break; // no other card comes near that
+      await pause();
+    }
+    found.sort((one, other) => other.fit - one.fit);
+    for (const one of found.slice(0, 3)) {
+      const its = lineUp(picture, one.corners, one.scan);
+      if (its.fits) return { print: one.print, scan: one.scan, corners: its.corners };
+      await pause();
+    }
+    return null;
+  };
+  // Whether a card that was recognized is still about there.
+  const isThere = (picture, near, scan) => near.some((corners) => lineUp(picture, corners, scan, true).fits);
 
   let learned;
-  // *picture* is what take gave, with the card's *near* corners in it, and *printings* have an id, a set and the address of a picture.
-  const closer = async (picture, near, printings, address) => {
+  // *picture* is what take gave, with the card's *near* corners in it, and *printings* have an id, a set, the address of a
+  // picture, and what is printed on them. *lined* when the corners come from recognize. *print* reads the small print.
+  const closer = async (picture, near, printings, address, lined, print) => {
     const late = pause(7000);
-    const { corners } = sharpen(picture, near);
+    const corners = lined ? steady(picture, near) : sharpen(picture, near).corners;
     const own = drawing(picture, corners);
-    const scans = printings.map((one) => Promise.race([one.picture ? scanOf(one.picture) : null, late]).catch(() => null));
+    const ownNumber = numberOf(picture, corners, ROOM);
+    const reading = Promise.race([print(picture, lined ? near : corners, printings), pause(9000)]).catch((error) => console.warn(error));
+    const looking = printings.map((one) => Promise.race([one.picture ? scanOf(one.picture) : null, late]).catch(() => null));
     learned ??= fetch(address).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))).then(unpack);
     const net = await Promise.race([learned, late]).catch(() => {
       learned = null;
       return null;
     });
     const looked = [];
-    for (const [i, scan] of scans.entries()) {
+    for (const [i, scan] of looking.entries()) {
       const its = await scan;
-      looked.push({ ...printings[i], alike: its && alike(own, its) });
+      looked.push({ ...printings[i], alike: its && alike(own, drawing(its, cornersOf(its))), digits: its && alikeNumber(ownNumber, numberOf(its, cornersOf(its))) });
       await pause(); // so that the page can still be used
     }
-    return choose(looked, features(picture, corners).numbers, net);
+    const read = await reading;
+    return { ...choose(looked, features(picture, corners).numbers, net, read?.left), foil: read?.foil ?? null };
   };
 
-  return { alike, choose, closer, COLUMNS, cut, drawing, features, lightOf, placing, ROWS, sharpen, take, unpack };
+  return { alike, alikeNumber, choose, closer, COLUMNS, cut, drawing, features, isThere, lightOf, lineUp, numberOf, placing, recognize, ROOM, ROWS, sharpen, steady, take, unpack, written };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;
