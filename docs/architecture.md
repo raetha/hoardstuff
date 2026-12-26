@@ -222,6 +222,7 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **It compares with the models as they were after the last migration that ran,** so it can run before the others do. They then find what they expect.
 - **It only adds and widens:** tables, columns, indexes, rules, and columns that take less than they should. Columns it doesn't know, other kinds of values and rows that break a rule are told and left alone. With SQLite, a backup is made first.
 - **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
+- **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
 - **The built-in types** are compared with `builtin_types.py`, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
 
 ## Whose word a detail is

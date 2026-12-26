@@ -10,7 +10,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - A change to what people see or set also updates its page in `docs/guide/`, in the same pull request. That folder is the website's guide, and the demo there is built from the app (`docs/development.md`, "The website").
 - A change to what is stored, or to what goes to another service, also updates `docs/guide/privacy.md` and its date. Trakt's production access depends on that page and on the notice in the footer.
 - `VERSION` in `hoardstuff/__init__.py` holds the expected next version. Never date the changelog, remove `DRAFT` or open the release pull request unless asked.
-- **Migrations are only added.** The owner's server follows `dev`, so its database has to survive every build: never edit, rename or delete a migration that is on `dev`, also not for a changed choice or label. Add one, name it in that app's `migrations/latest.txt`, and fill what a new column needs for the things that are there already. If `latest.txt` conflicts with `dev`, someone else added one first: delete yours, merge `dev`, and make yours again on top (`docs/development.md`, "Migrations"). They become one clean start at the first release, not before.
+- **Migrations are only added.** The owner's server follows `dev`, so its database has to survive every build: never edit, rename or delete a migration that is on `dev`, also not for a changed choice or label. Add one, name it in that app's `migrations/latest.txt`, and fill what a new column needs for the things that are there already. If `latest.txt` conflicts with `dev`, someone else added one first: delete yours, merge `dev`, and make yours again on top (`docs/development.md`, "Migrations"). A release puts one for each app in their place, with only what differs from the release before (`scripts/release_migrations.py`), on its own branch and not before.
 - HoardStuff is for small private groups who know each other: families, friends, teams, clubs. Large and public servers aren't supported (`docs/guide/README.md`, "Who HoardStuff is for").
 - The licence is FSL-1.1-ALv2, chosen by the owner. Call HoardStuff "source available", never "open source". A new library must allow use in a paid service: no GPL or AGPL.
 
@@ -18,6 +18,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 - `bash scripts/run_tests.sh`: ruff, the changelog check and pytest. Tests never use the network.
 - `python scripts/test_upgrade.py origin/dev`: a database from `dev` still works after your migration.
+- `python scripts/test_release.py`: a release made now would work, for new databases and those of the last one. CI does both.
 - `docker build -f docker/Dockerfile -t hoardstuff:test .`, then `scripts/test_image.sh hoardstuff:test sqlite` (or `postgres`, `mariadb`).
 - Look at interface changes in a browser, narrow and wide, light and dark.
 

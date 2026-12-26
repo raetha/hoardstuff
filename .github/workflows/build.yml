@@ -78,6 +78,17 @@ jobs:
       - name: Migrations are only added
         run: python scripts/check_migrations.py HEAD^1
 
+      # A release has one migration for each app that changed, which says why it deletes what it deletes.
+      - name: Migrations of releases are settled
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ ! -e DRAFT ] && { [ "$BASE_REF" = main ] || [ "$GITHUB_REF" = refs/heads/main ]; }; then
+            python scripts/release_migrations.py check --release
+          else
+            python scripts/release_migrations.py check
+          fi
+
       # Also run on pull requests, where nothing uses the answer, so a problem in it shows there.
       - name: Is there a test build to publish?
         id: test_build
@@ -141,6 +152,23 @@ jobs:
         env:
           HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
         run: python scripts/test_upgrade.py HEAD^1
+
+      # In a database of its own, since it drops every table.
+      - name: Rehearse the database side of a release
+        env:
+          DATABASE: ${{ matrix.database }}
+          HOARDSTUFF_DATABASE_URL: ${{ matrix.url && format('{0}_release', matrix.url) || '' }}
+        run: |
+          case "$DATABASE" in
+            postgres) docker exec db createdb -U hoard hoard_release ;;
+            mariadb) docker exec db mariadb -phoard -e "CREATE DATABASE hoard_release" ;;
+          esac
+          since=$(date +%s)
+          python scripts/test_release.py
+          # What it logs itself, also when HoardStuff didn't notice.
+          if [ "$DATABASE" != sqlite ] && docker logs --since "$since" db 2>&1 | grep -E "ERROR|FATAL|PANIC"; then
+            exit 1
+          fi
 
   # Builds what `image` publishes, so a change that breaks it can't merge or be published.
   image-checks:

@@ -11,6 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 DATA = Path(os.environ["HOARDSTUFF_DATA_DIR"])
+HELP = "https://raetha.github.io/hoardstuff/guide/upkeep.html#check-the-database"
 
 
 def fail(message: str) -> None:
@@ -71,6 +72,8 @@ def bring_up_to_date() -> None:
 
     try:
         left = structure.bring_up_to_date()
+    except structure.Halfway as error:
+        fail(f"{error} Your data is still there. More is on {HELP}")
     except (DatabaseError, InconsistentMigrationHistory) as error:
         traceback.print_exc()
         unknown = structure.unknown_steps()
@@ -78,7 +81,7 @@ def bring_up_to_date() -> None:
         fail(
             f"the database can't be brought up to date: {str(error).rstrip('.')}.{why if unknown else ''} "
             "Your data is still there. What to do is on "
-            "https://raetha.github.io/hoardstuff/guide/upkeep.html#check-the-database"
+            f"{HELP}"
         )
     for one in left:
         print(f"In the database: {one.what}", flush=True)

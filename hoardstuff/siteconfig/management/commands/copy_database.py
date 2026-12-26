@@ -8,7 +8,7 @@ from django.db.migrations.executor import MigrationExecutor
 from hoardstuff import env
 from hoardstuff.accounts.models import User
 from hoardstuff.files import keeping
-from hoardstuff.siteconfig import copying
+from hoardstuff.siteconfig import copying, structure
 
 OLD, NEW = "old", "default"
 
@@ -41,6 +41,10 @@ class Command(BaseCommand):
         except env.ConfigError as error:
             raise CommandError("Write the address like postgres://… or mariadb://user:password@host/name.") from error
         with copying.known_as(OLD, config) as old:
+            try:
+                structure.refuse_halfway(old)
+            except structure.Halfway as error:
+                raise CommandError(str(error)) from None
             executor = MigrationExecutor(old)
             if executor.migration_plan(executor.loader.graph.leaf_nodes()):
                 raise CommandError(

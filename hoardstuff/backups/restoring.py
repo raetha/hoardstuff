@@ -113,6 +113,10 @@ def _fetch(source: Path, work: Path, password: str) -> None:
 
 def _bring_up_to_date(there) -> None:
     """Updates the backup's own database, as far as copying its rows needs it."""
+    try:
+        structure.refuse_halfway(there)
+    except structure.Halfway as error:
+        raise Failed(str(error)) from None
     call_command("migrate", database=ALIAS, interactive=False, verbosity=0)
     structure.repair(there)
     # A browser that was signed out since would be let in again.

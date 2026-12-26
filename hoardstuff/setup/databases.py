@@ -18,13 +18,13 @@ import pymysql
 from django.conf import settings
 from django.core.management import call_command
 from django.db import DatabaseError
-from django.db.migrations.executor import MigrationExecutor
 from django.utils.translation import gettext as _
 from psycopg import sql
 
 from hoardstuff import env
 from hoardstuff.accounts.models import User
 from hoardstuff.https.certificate import write
+from hoardstuff.siteconfig import structure
 from hoardstuff.siteconfig.copying import known_as
 from hoardstuff.siteconfig.models import Setting
 
@@ -185,9 +185,11 @@ def _look(there) -> bool:
         return False
     if not {"django_migrations", User._meta.db_table, Setting._meta.db_table} <= tables:
         raise Failed(_("There is something else in that database. HoardStuff needs one of its own."))
-    loader = MigrationExecutor(there).loader
-    ours = {app for app, name in loader.disk_migrations}
-    if any(step[0] in ours and step not in loader.disk_migrations for step in loader.applied_migrations):
+    try:
+        structure.refuse_halfway(there)
+    except structure.Halfway as error:
+        raise Failed(str(error)) from None
+    if structure.unknown_steps(there):
         raise Failed(_("That database is from a newer version of HoardStuff. Update this one first."))
     with there.cursor() as cursor:
         cursor.execute(f"SELECT 1 FROM {there.ops.quote_name(User._meta.db_table)} LIMIT 1")
