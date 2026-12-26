@@ -34,6 +34,8 @@ The same picture is often on several printings. For Magic and Pokémon, your pho
 
 The first Magic sets have no sign: Alpha, Beta, Unlimited, Revised, Fourth and Fifth Edition, and Collectors' Edition. HoardStuff tells those by the border, the corners, the edge of the frame and the year, and says under each what to look for. Collectors' Edition and International Edition only differ on the back. Look closely before you choose, since these are worth very different amounts.
 
+Tap the picture of a match to see it as large as your screen, and hold your card beside it. Tap again to close it.
+
 Fill the frame with the card and hold still for a moment, since the small print has to be sharp. A black border on a dark table hides the corners, so use a light one.
 
 It works best on a plain surface in even light. Shine on a foil card or its sleeve makes it harder: tilt it a little. A card in another language is often found too, since the picture is the same, but its details are the English ones. When a card isn't recognized, search for its name and number.

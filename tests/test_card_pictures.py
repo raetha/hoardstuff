@@ -216,6 +216,7 @@ def test_the_cards_that_look_alike_are_listed_and_can_be_added(client, listed, b
     found = shown.context["result"].candidates
     assert found[0].source_id == "aaaa-2" and found[0].series == "Magic 2010"
     assert {"id": "aaaa-2"} in sources[0]["identifiers"] and len(sources) == 1
+    assert 'data-larger aria-label="Larger picture of Lightning Bolt"' in shown.text
     assert "This looks like" in shown.text and "data-certain" not in shown.text
     client.post(reverse("item_quick_add", args=[binder.pk]), {"candidate": found[0].signed})
     assert Item.objects.get().series_number == "146"

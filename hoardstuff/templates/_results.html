@@ -24,7 +24,7 @@
 <details class="others"><summary>{% translate "Other printings, and cards that look like it" %}</summary>
 <ul class="found">{% endif %}
 <li>
-  {% if found.cover_url %}<span class="cover" style="{{ found.look.style }}"><img src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer"></span>
+  {% if found.cover_url %}<a class="cover" href="{{ found.cover_full|default:found.cover_url }}" target="_blank" rel="noreferrer" style="{{ found.look.style }}" data-larger aria-label="{% blocktranslate trimmed with called=found.called %}Larger picture of {{ called }}{% endblocktranslate %}"><img src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer"></a>
   {% else %}<span class="cover drawn {{ shelf.type.shape }} art-{{ found.look.art }}" style="{{ found.look.style }}" aria-hidden="true"><span class="txt">{{ found.title }}</span></span>{% endif %}
   <div>
     <h3>{{ found.called }}</h3>

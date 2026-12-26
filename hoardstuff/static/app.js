@@ -21,6 +21,29 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     $("summary", menu).focus();
   });
 
+  // The picture of something that was found, as large as the screen, to hold beside one's own.
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("a[data-larger]");
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const dialog = Object.assign(document.createElement("dialog"), { className: "larger" });
+    dialog.setAttribute("aria-label", link.getAttribute("aria-label"));
+    const shut = Object.assign(document.createElement("button"), { type: "button", className: "shut", textContent: "×" });
+    shut.setAttribute("aria-label", gettext("Close"));
+    // The small one is here already, so it shows until the large one is.
+    const picture = Object.assign(document.createElement("img"), { alt: "", referrerPolicy: "no-referrer", src: $("img", link).src });
+    const large = Object.assign(new Image(), { referrerPolicy: "no-referrer", src: link.href });
+    large.addEventListener("load", () => (picture.src = large.src));
+    dialog.append(shut, picture);
+    dialog.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      link.focus({ preventScroll: true });
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+
   // Password managers only belong where someone signs in or changes how they do (`fills` in base.html). 1Password
   // reads that from the body. LastPass, Bitwarden and Dashlane want it on each field, also on one that comes later.
   const quiet = () => {
