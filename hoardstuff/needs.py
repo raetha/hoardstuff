@@ -21,7 +21,7 @@ KNOWN_FOR = 24 * 60 * 60  # seconds that a size is remembered
 ASKED_FOR = 60 * 60  # and that it couldn't be had
 
 # Measured: of what is downloaded, how much stays on the disk, and the memory on top of that while it is used.
-MODEL_KEPT, MODEL_WORKS = 0.255, 100 * MB
+MODEL_KEPT, MODEL_WORKS = 0.26, 100 * MB
 # The list that cards are recognized by, for each byte of its download. It was 8.4 MB in December 2026.
 CARDS, CARDS_KEPT, CARDS_MEMORY = 15 * MB, 1.75, 13
 

@@ -56,18 +56,18 @@ HoardStuff can look at the pictures of art, jewelry, stamps and things of your o
 
   | Model | Downloaded once | Kept in `/data/models` | Free space to set up | Time for a picture | Extra memory while it looks |
   | --- | --- | --- | --- | --- | --- |
-  | Small | 380 MB | 97 MB | 680 MB | 0.15 seconds | 200 MB |
-  | Medium | 380 MB | 95 MB | 670 MB | 0.45 seconds | 200 MB |
-  | Large | 1.8 GB | 440 MB | 2.4 GB | 2 seconds | 540 MB |
+  | Small | 380 MB | 99 MB | 680 MB | 0.15 seconds | 200 MB |
+  | Medium | 380 MB | 97 MB | 670 MB | 0.45 seconds | 200 MB |
+  | Large | 1.8 GB | 450 MB | 2.4 GB | 2 seconds | 550 MB |
 
   The times are for one core of a server. We expect a Raspberry Pi to take about ten times as long. The page shows the same sizes, rounded up, beside the room there is on your disk. A model that there is no room for can't be turned on.
 - **Search pictures for any phrase** is a second switch. People can then [search for anything](finding.md#any-phrase), such as "a woman reading a book", and not only for the keywords. It needs the other half of the model you chose, on top of the first:
 
   | Model | Downloaded once | Kept in `/data/models` | Free space to set up | Time for a new phrase | Extra memory while it reads |
   | --- | --- | --- | --- | --- | --- |
-  | Small | 1.2 GB | 290 MB | 1.7 GB | 1 second | 200 MB |
-  | Medium | 1.2 GB | 290 MB | 1.7 GB | 1 second | 200 MB |
-  | Large | 2.9 GB | 730 MB | 3.8 GB | 6 seconds | 530 MB |
+  | Small | 1.2 GB | 300 MB | 1.7 GB | 1 second | 200 MB |
+  | Medium | 1.2 GB | 300 MB | 1.7 GB | 1 second | 200 MB |
+  | Large | 2.9 GB | 740 MB | 3.8 GB | 6 seconds | 550 MB |
 
   Searching for the same phrase again takes no time. Turning the switch off deletes that half and gives its space back.
 - You can change the model later. It then goes through all pictures again, and the keywords that are there stay until then.
