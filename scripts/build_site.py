@@ -255,7 +255,7 @@ class Demo:
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
         texts, lent = self.texts(seen), out(self.person, items)
         ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person), lent,
-                               decked=decks_by_card(self.person, shelves))  # fmt: skip
+                               decked=decks_by_card(shelves))  # fmt: skip
         ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding.in_order(items, sort)] for sort in finding.SORTS}
         found = [
