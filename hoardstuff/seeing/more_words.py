@@ -15,7 +15,11 @@ WITHIN = {
         Word(_("Swallow"), called="swallow bird"), Word(_("Finch"), "goldfinch chaffinch"), Word(_("Hummingbird")),
         Word(_("Woodpecker")), Word(_("Kingfisher"), called="kingfisher bird"),
         Word(_("Crow"), "raven rook jackdaw"), Word(_("Magpie")), Word(_("Pigeon"), "dove"),
-        Word(_("Seagull"), "gull"), Word(_("Pelican")), Word(_("Heron"), "egret"),
+        Word(
+            _("Seagull"), "gull",
+            ("seagulls", "a painting of seagulls", "a photo of a seagull", "a drawing of a seagull"),
+        ),
+        Word(_("Pelican")), Word(_("Heron"), "egret"),
         Word(_("Crane"), called="crane bird"), Word(_("Stork")), Word(_("Flamingo")), Word(_("Swan")),
         Word(_("Goose"), "geese"), Word(_("Turkey"), called="turkey bird"),
         Word(_("Pheasant"), "quail partridge grouse"), Word(_("Ostrich"), "emu"), Word(_("Penguin")),
@@ -121,6 +125,11 @@ WITHIN = {
     ),
 }  # fmt: skip
 LOOSE = (
+    # outdoors
+    Word(
+        _("Dunes"), "dune sand beach",
+        ("sand dunes", "a painting of sand dunes", "a photo of sand dunes by the sea", "beach grass on sand dunes"),
+    ),
     # animal
     Word(_("Pig"), "boar piglet hog animal"), Word(_("Leopard"), "jaguar animal"), Word(_("Cheetah"), "animal"),
     Word(_("Puma"), "cougar panther lynx animal"), Word(_("Giraffe"), "animal"),

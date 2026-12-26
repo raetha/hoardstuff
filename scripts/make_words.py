@@ -138,20 +138,37 @@ def looked(folder: Path, which: fetching.Model, weights: Path):
     return found
 
 
+def _asked(word) -> str:
+    return "\n".join(word.asked)
+
+
+def numbers_of(say: Say, before: Path):
+    """The numbers of each word. A word that is asked for as before keeps those it has, since the large model takes
+    a second or more for each text."""
+    known = {}
+    if before.exists():
+        with np.load(before) as found:
+            known = dict(zip(found["asked"].tolist(), found["numbers"] / model.FINE, strict=True))
+    new = {_asked(word): word.asked for word in words.ALL.values() if _asked(word) not in known}
+    said = iter(say.say([text for asked in new.values() for text in asked]) if new else ())
+    known |= {key: np.mean([next(said) for _text in asked], axis=0) for key, asked in new.items()}
+    return model.unit(np.stack([known[_asked(word)] for word in words.ALL.values()]).astype(np.float32))
+
+
 def main(folder: Path, size: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     which = fetching.MODELS[size]
     weights = download(fetching.ADDRESS.format(which.file), folder / f"{which.name}.npz")
     say = Say(weights, download(TOKENS, folder / "tokens.model"))
     museum, photos = looked(folder, which, weights)
-    said = iter(say.say([text for word in words.ALL.values() for text in word.asked]))
-    means = model.unit(np.stack([np.mean([next(said) for _text in word.asked], axis=0) for word in words.ALL.values()]))
+    means = numbers_of(say, judging.FOLDER / f"{which.name}.npz")
     # Art and photos count as much, however many there are of each.
     alike = [pictures @ means.T for pictures in (museum, photos)]
     usual = np.mean([one.mean(0) for one in alike], axis=0)
     spread = np.sqrt(np.mean([np.square(one - usual).mean(0) for one in alike], axis=0))
-    np.savez(
+    np.savez_compressed(
         judging.FOLDER / f"{which.name}.npz", keys=np.array(list(words.ALL)),
+        asked=np.array([_asked(word) for word in words.ALL.values()]),
         numbers=np.rint(means * model.FINE).astype(np.int16),
         usual=usual.astype(np.float32), spread=spread.astype(np.float32),
     )  # fmt: skip

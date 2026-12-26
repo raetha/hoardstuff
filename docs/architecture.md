@@ -288,6 +288,8 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - **It is off at first,** since it downloads 380 MB or more and uses a small machine's time. One thread, half a minute at a time.
 - **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures and 1,500 photos, for each size by itself. The words in `more_words.py` have to fit better than the first ones: with 600 more, one often fits a little by chance.
 - **A kind comes with its broader word** (`BROADER`): a robin is also under Birds. Of the kinds under one word only the best can be right, and only when it stands out. Otherwise the picture gets the broader word alone. On photos the right bird was first in 78% and the right dog breed in 70%.
+- **Styles** (`STYLES`) are only those that a picture can tell. Impressionist paintings of the Metropolitan Museum were recognized in 87%, 96% and 67% (small, medium, large), and other paintings beside them wrongly in 6%, 11% and none. No museum picture was wrongly called abstract. Cubism, surrealism, expressionism, art deco and art nouveau weren't told apart well enough.
+- **Writing** is for pieces with words in them. A signature doesn't set it off: it is too small. That is also why nothing here says whether something is signed or numbered. No model could tell in a photo of the whole piece, let alone whether a signature is printed.
 - **No word says someone's sex or origin,** which a model guesses badly.
 - Jewelry gets one kind, and at most three materials.
 - **Which things:** types whose details people fill in themselves: art, jewelry, stamps and people's own. A book's or film's genre says more than its cover.
