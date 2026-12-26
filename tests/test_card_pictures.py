@@ -502,7 +502,8 @@ const own = E.drawing(seen, corners);
 const looked = scans.map((one, i) => ({ id: "p" + i, set: sets[i], alike: E.alike(own, E.drawing(one, all(one))) }));
 const numbers = E.features(seen, corners).numbers;
 const missing = [...looked, { id: "p9", set: "", alike: null }];
-console.log(JSON.stringify({ corners, chosen: E.choose(looked, numbers, net), missing: E.choose(missing, numbers, net) }));
+const [chosen, less] = [looked, missing].map((printings) => E.choose(printings, numbers, net));
+console.log(JSON.stringify({ corners, chosen, missing: less }));
 """
 
 

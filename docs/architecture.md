@@ -568,7 +568,31 @@ Cards have no barcode, so the camera looks at the card itself. `static/cards.js`
 - **How well it does:** measured on 25 December 2026 with 600 photos made from real card pictures, turned, tilted, blurred, unevenly lit and with shine on half of them, against 13,500 cards of the three games. The card itself was among the first ten in 97 of 100, and a card of that name came first in 96. A single look was sure for 72, and wrong for 1 in 300. The colours matter: without them it was 93. Real phones, foil cards and the whole list of 150,000 were not measured.
 - **Sure or alike:** the camera goes on by itself once a card is within `SURE` bits twice in a row. The button shows whatever is within `ALIKE`. Nothing is added without asking, because one picture can be on many printings.
 - **One card after another:** the camera stays open while its matches are listed. It then waits until two looks in a row differ from the listed card by more than `SAME` bits (`scan.js`), so that the card still lying there isn't listed again. A printing that someone has goes first (`looking_up.own_first`), so a duplicate takes one tap.
-- **Early Magic sets** have no sign, number or, up to Revised, year. When one of them is found, Scryfall is asked for all its early printings with the same picture (`look_alikes`), and each says how to know it. Between Alpha and Beta the fingerprint says nothing, so only the colour of the border sorts them: in 1,200 made-up photos of drawn cards with a black or a white border, the nearer group was the right one in 97 of 100. That is too few to decide by, and real cards weren't measured.
+- **Early Magic sets** have no sign or number. When one of them is found, Scryfall is asked for all its early printings with the same picture (`look_alikes`), and each says how to know it. The fingerprint only sorts them by the colour of the border. The closer look below tells more.
+
+#### Which printing it is
+
+The same picture is on many printings, and a fingerprint is too coarse for the small things that differ. So once a card is known, `static/edition.js` takes one closer look at the whole of it, on the phone:
+
+1. The page asks for the printings that look alike (`/scan/card/?printings=1`). That is one request to Scryfall for up to 75 cards. TCGdex answers for one card at a time, so there only those among the nearest ten count.
+2. It finds the edges again to about 0.2 mm, straightens the card, and lays it beside a picture of each printing, which it loads from the source itself. It compares them in tiles of 3 mm, each beside its own surroundings, so light and faded ink count little. Each tile may move half a millimetre, since a print is seldom quite in the middle. Where printings differ, such as in the set's sign or the small print, the tiles of the right one fit better.
+3. For the Magic sets up to 1999 a small network says how likely each is, from the border's colour, the corners, the edge of the frame, the lines at the top and bottom, and the sign (`early-sets.bin`, 140 KB). It learned from 17,500 photos made from Scryfall's scans. For these sets it is better than comparing, because it has seen many cards of each.
+4. It names one or two printings only when it is 96% or 92% sure, and says which part of the card spoke most for them. The others are in a fold below. When a picture didn't load, it names none. Only the order, that number and that part go to the server, which only sorts by it what it found itself.
+
+- **All before the list shows**, so that nothing moves afterwards. If it takes over 7 seconds, or fails, the list shows without it.
+- **Why not read the text:** Tesseract on the small print got the number of 60 in 100 cards since 2015, and of fewer than 20 of the older ones, and it is 7 MB. Beside the pictures of a few printings, one doesn't need to know what it says.
+- **How well it does:** measured on 26 December 2026 with 2,496 photos made from the scans of 416 cards, plain, in a sleeve, foil, worn, with shine or blurred, each beside all its printings with the same picture. The network had not learned from any of the early ones.
+
+| Cards | Right one first | Among the first two | Named one | and that was right |
+| --- | --- | --- | --- | --- |
+| Magic up to 1999 | 99% | 99.9% | 98% | every time |
+| Newer Magic | 95% | 98% | 42% | 96% |
+| Newer Magic, photo from a scan in another language | 86% | 95% | 48% | 92% |
+| Pokémon | 93% | 99% | 32% | 97% |
+
+- **What that leaves open:** the photos were made by a computer. In the second and fourth row the photo comes from the same scan that it is compared with, which flatters; in the third the text differs too, which is harder than in life. Sleeves, foils and wear cost at most a few in 100 there, but real ones weren't measured, nor was an iPhone.
+- **What it can't tell:** Collectors' Edition from International Edition, which differ on the back; a card of The List from the one it copies, but for a tiny mark; and Yu-Gi-Oh!, where every printing has the same picture at YGOPRODeck.
+- **Learning it anew:** the scripts that learned and measured this are in the commits of the pull request that added it, in `lab/`. They download thousands of scans, so they ran on GitHub and not here. A change to `features` in `edition.js` needs that.
 
 ## Scanning
 
