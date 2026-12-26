@@ -29,7 +29,7 @@ def pictures():
 
 
 def waiting():
-    return pictures().exclude(look__model=fetching.NAME)
+    return pictures().exclude(look__model=fetching.chosen().name)
 
 
 @jobs.every(minutes=1)
@@ -55,7 +55,7 @@ def _open(picture) -> Image.Image | None:
 def _look(file, until: float) -> None:
     from . import model
 
-    see = model.See(file)
+    see, name = model.See(file), fetching.chosen().name
     while time.monotonic() < until and (some := list(waiting().order_by("-pk")[: model.AT_ONCE])):
         opened = {picture.pk: found for picture in some if (found := _open(picture))}
         numbers = see.look(list(opened.values())) if opened else []
@@ -66,23 +66,24 @@ def _look(file, until: float) -> None:
             if picture.pk in there:  # it may have been removed meanwhile
                 Look.objects.update_or_create(
                     picture_id=picture.pk,
-                    defaults={"model": fetching.NAME, "numbers": found.get(picture.pk, b""), "judged": ""},
+                    defaults={"model": name, "numbers": found.get(picture.pk, b""), "judged": ""},
                 )
 
 
 def _judge(until: float) -> None:
     """Works out the words for what was looked at, and puts them with the things."""
-    rows = Look.objects.filter(picture__in=pictures()).select_related("picture__item__collection__type")
+    name = fetching.chosen().name
+    rows = Look.objects.filter(picture__in=pictures(), model=name).select_related("picture__item__collection__type")
     if not rows.exists():
         return
     from . import judging, model
 
-    now = judging.version()
+    now = judging.version(name)
     while time.monotonic() < until and (some := list(rows.exclude(judged=now)[:JUDGED_AT_ONCE])):
         for look in some:
             kind = look.picture.item.collection.type
             allowed = words.for_type(kind.slug if kind.builtin else None)
             numbers = model.np.frombuffer(look.numbers, "<i2").astype("f4") / model.FINE
-            look.words, look.judged = judging.judge(numbers, allowed) if len(numbers) else [], now
+            look.words, look.judged = judging.judge(name, numbers, allowed) if len(numbers) else [], now
         Look.objects.bulk_update(some, ["words", "judged"])
         keeping.settle({look.picture.item_id for look in some})

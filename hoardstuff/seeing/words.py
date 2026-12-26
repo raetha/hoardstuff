@@ -2,25 +2,19 @@
 
 A word is kept in English and translated where it is shown, as the words of the built-in types are. Never change the
 first part of one that is there: it is what the database has. After any other change here, run scripts/make_words.py,
-which writes words.npz. Every picture is then judged again by itself, without looking at it anew.
+which writes the numbers for each model. Every picture is then judged again by itself, without looking at it anew.
 
 Only words that did well on real pictures are here. What a picture can't tell isn't: whether a stone is real, who
 made something, or anything about the people in it."""
 
-from dataclasses import dataclass
+import re
 from functools import cache
 
 from django.utils.translation import gettext
 from django.utils.translation import gettext_noop as _
 
-
-@dataclass(frozen=True)
-class Word:
-    key: str
-    also: str = ""  # other words that find it
-    asks: tuple[str, ...] = ()  # what the model compares with, when the word itself doesn't say it well
-    strict: float = 0  # how much surer than usual to be, or less sure
-
+from .more_words import LOOSE, WITHIN
+from .word import Word
 
 SUBJECTS = (
     # Outdoors
@@ -100,7 +94,7 @@ SUBJECTS = (
     Word(_("Snake"), "serpent reptile animal"),
     Word(_("Bear"), "animal"),
     Word(_("Fox"), "animal"),
-    Word(_("Wolf"), "animal"),
+    Word(_("Wolf"), "wolves animal"),
     Word(_("Frog"), "toad animal"),
     Word(_("Turtle"), "tortoise animal"),
     Word(_("Whale"), "dolphin animal", strict=0.4),
@@ -127,7 +121,7 @@ SUBJECTS = (
     Word(_("Crown"), "royal king queen"),
     Word(_("Coat of arms"), "heraldry shield emblem crest"),
     Word(_("Sword"), "dagger knife weapon"),
-    Word(_("Ships"), "ship boat sailing vessel", ("a ship", "a painting of ships at sea", "a sailing ship")),
+    Word(_("Ships"), "ship boat sail sailing vessel", ("a ship", "a painting of ships at sea", "a sailing ship")),
     Word(_("Boats"), "boat rowing canoe"),
     Word(_("Cars"), "car automobile vehicle"),
     Word(_("Trains"), "train locomotive railway"),
@@ -193,17 +187,24 @@ STONES = (  # and other materials, as far as they show
     Word(_("Gold"), "golden yellow metal", ("gold jewelry", "a photo of gold jewelry"), -0.5),
     Word(_("Silver"), "metal", ("silver jewelry", "a photo of silver jewelry"), 0.3),
 )  # fmt: skip
-ALL = {word.key: word for word in (*SUBJECTS, *MEDIA, *KINDS, *STONES)}
+MORE = (*LOOSE, *(word for group in WITHIN.values() for word in group))
+ALL = {word.key: word for word in (*SUBJECTS, *MORE, *MEDIA, *KINDS, *STONES)}
+# The broader word of each that has one. A few of the first words belong with those in more_words.py.
+BROADER = {word.key: broader for broader, group in WITHIN.items() for word in group} | {
+    "Owl": "Birds", "Eagle": "Birds", "Peacock": "Birds", "Chickens": "Birds", "Ducks": "Birds",
+    "Lion": "Cats", "Tiger": "Cats", "Leopard": "Cats", "Cheetah": "Cats", "Puma": "Cats",
+    "Roses": "Flowers", "Sunflowers": "Flowers", "Tulips": "Flowers",
+}  # fmt: skip
 
 # What to look for, by the key of a built-in type. Those that have their details from a source are left out: a novel
 # with a horse on its cover isn't what someone looking for horses wants.
 BUILT_IN = {
-    "art": (SUBJECTS, MEDIA),
-    "jewelry": (KINDS, STONES, SUBJECTS),
-    "stamps": (SUBJECTS,),
+    "art": (SUBJECTS, MORE, MEDIA),
+    "jewelry": (KINDS, STONES, SUBJECTS, MORE),
+    "stamps": (SUBJECTS, MORE),
 }
-MADE_HERE = (SUBJECTS, MEDIA, KINDS, STONES)  # for the types that people made, whatever they collect
-MOST, MOST_STONES = 8, 3  # words for one picture, the surest first
+MADE_HERE = (SUBJECTS, MORE, MEDIA, KINDS, STONES)  # for the types that people made, whatever they collect
+MOST, MOST_STONES = 10, 3  # words for one picture, the surest first
 
 
 @cache
@@ -218,12 +219,29 @@ def shown(key: str) -> str:
     return gettext(key) if key in ALL else key
 
 
+def _plain(word: str) -> str:
+    """Without what makes it more than one: cherries and cherry are the same word here."""
+    word = re.sub(r"ies$", "y", word) if len(word) > 4 else word
+    return re.sub(r"(?<=[sxh])es$|(?<=[^s])s$", "", word) if len(word) > 3 else word
+
+
+@cache
+def _finds() -> dict[str, set[str]]:
+    found = {}
+    for key, word in ALL.items():
+        for one in re.findall(r"[\w'-]+", f"{key} {word.also}".casefold()):
+            found.setdefault(_plain(one), set()).add(key)
+    return found
+
+
 def found_by(query: str) -> list[str]:
-    """The words that someone may mean by a word they search for: "boat" and "sail" find ships too."""
+    """The words that someone may mean by a word they search for: "boat" and "sail" find ships too. It goes by whole
+    words, since a "car" would otherwise be a cardinal and a carrot. In other languages an ending may differ."""
     query = query.casefold()
     if len(query) < 3:
         return []
-    return [
-        key for key, word in ALL.items()
-        if any(one.startswith(query) for one in f"{key} {shown(key)} {word.also}".casefold().split())
-    ]  # fmt: skip
+    found = set(_finds().get(_plain(query), ()))
+    for key in ALL:
+        if (said := shown(key)) != key:
+            found |= {key for one in said.casefold().split() if one.startswith(query) and len(one) - len(query) < 3}
+    return [key for key in ALL if key in found]

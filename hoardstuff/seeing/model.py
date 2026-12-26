@@ -19,7 +19,6 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # the other cores are for wh
 
 import numpy as np  # noqa: E402
 
-SIDE, PATCH, WIDTH, LAYERS, HEADS = 256, 32, 768, 12, 12
 AT_ONCE = 8
 FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
 START = 64 * 1024  # where the numbers begin, after the list of what is where
@@ -53,8 +52,10 @@ def _arrays(source: Path):
 
 
 def flat(name: str, kernel):
-    """As two dimensions: what comes in and what goes out. Attention has its heads apart in the file."""
-    return kernel.reshape(WIDTH, WIDTH) if "Attention" in name else kernel.reshape(-1, kernel.shape[-1])
+    """As two dimensions: what comes in and what goes out. Attention has its heads apart in the file, which are the
+    last two of what comes out, or for "out" the first two of what comes in."""
+    into = kernel.shape[0] if "Attention" in name and "/out/" not in name else math.prod(kernel.shape[:-1])
+    return kernel.reshape(into, -1)
 
 
 def convert(source: Path, target: Path) -> None:
@@ -74,6 +75,10 @@ def convert(source: Path, target: Path) -> None:
                 continue
             name = name.removeprefix("params/img/")
             whole = np.memmap(source, np.float32, "r", begins, shape)
+            if name.endswith("Attention_0/query/kernel"):
+                contents["heads"] = shape[-2]
+            elif name == "embedding/kernel":
+                contents["patch"] = shape[0]
             for part in whole if "encoderblock" in name else [whole]:
                 if not name.endswith("kernel"):
                     put(name, np.asarray(part).reshape(-1))
@@ -118,6 +123,13 @@ class See:
             self.contents = json.loads(bytes(self.all[:START]))
         except ValueError as error:
             raise BadModel("not the file it should be") from error
+        self.heads, self.patch = (
+            self.contents.get("heads", 12),
+            self.contents.get("patch", 32),
+        )  # the first files had no word on it
+        places = self._get("pos_embedding").size // self._get("MAPHead_0/probe").size
+        self.side = self.patch * math.isqrt(places)
+        self.layers = len(self.contents["Transformer/encoderblock/LayerNorm_0/scale"])
 
     def _get(self, name: str, layer: int = 0):
         at, shape, kind = self.contents[name][layer]
@@ -139,11 +151,11 @@ class See:
     def _attend(self, asking, x, name: str, layer: int = 0):
         def heads(of, part):
             of = self._dense(of, f"{name}/MultiHeadDotProductAttention_0/{part}", layer)
-            return of.reshape(*of.shape[:2], HEADS, -1).transpose(0, 2, 1, 3)
+            return of.reshape(*of.shape[:2], self.heads, -1).transpose(0, 2, 1, 3)
 
         query, key, value = heads(asking, "query"), heads(x, "key"), heads(x, "value")
         heed = query @ key.transpose(0, 1, 3, 2)
-        heed /= math.sqrt(WIDTH / HEADS)
+        heed /= math.sqrt(query.shape[-1])
         heed -= heed.max(-1, keepdims=True)
         np.exp(heed, out=heed)
         heed /= heed.sum(-1, keepdims=True)
@@ -155,23 +167,23 @@ class See:
         return self._dense(x, f"{name}/MlpBlock_0/Dense_1", layer)
 
     def _blocks(self, x, name: str):
-        for layer in range(LAYERS):
+        for layer in range(self.layers):
             near = self._norm(x, f"{name}/LayerNorm_0", layer)
             x += self._attend(near, near, name, layer)
             x += self._think(self._norm(x, f"{name}/LayerNorm_1", layer), name, layer)
         return x
 
     def _look(self, pictures):
-        """768 numbers for each picture, from its pixels as whole numbers up to 255."""
-        count, across = len(pictures), SIDE // PATCH
+        """The numbers for each picture, from its pixels as whole numbers up to 255."""
+        count, across, patch = len(pictures), self.side // self.patch, self.patch
         x = pictures.astype(np.float32)
         x /= 127.5
         x -= 1
-        x = x.reshape(count, across, PATCH, across, PATCH, 3).transpose(0, 1, 3, 2, 4, 5).reshape(count, across**2, -1)
+        x = x.reshape(count, across, patch, across, patch, 3).transpose(0, 1, 3, 2, 4, 5).reshape(count, across**2, -1)
         x = self._dense(x, "embedding")
-        x += self._get("pos_embedding").reshape(-1, WIDTH)
+        x += self._get("pos_embedding").reshape(across**2, -1)
         x = self._norm(self._blocks(x, "Transformer/encoderblock"), "Transformer/encoder_norm")
-        probe = np.broadcast_to(self._get("MAPHead_0/probe"), (count, 1, WIDTH))
+        probe = np.broadcast_to(self._get("MAPHead_0/probe"), (count, 1, x.shape[-1]))
         x = self._attend(probe, x, "MAPHead_0")
         x += self._think(self._norm(x, "MAPHead_0/LayerNorm_0"), "MAPHead_0")
         return unit(x[:, 0])
@@ -180,6 +192,7 @@ class See:
         """The numbers of PIL pictures. It sees each as a square, as it was taught to."""
         found = []
         for start in range(0, len(pictures), AT_ONCE):
-            some = [np.asarray(one.convert("RGB").resize((SIDE, SIDE), 2)) for one in pictures[start : start + AT_ONCE]]
+            size = (self.side, self.side)
+            some = [np.asarray(one.convert("RGB").resize(size, 2)) for one in pictures[start : start + AT_ONCE]]
             found.append(self._look(np.stack(some)))
         return np.concatenate(found)

@@ -65,7 +65,7 @@ Your server only contacts others for what you or its owner use. They see the ser
 
 Covers in search results, and of what is missing from a series, are loaded by your own browser, so those sources see your IP address. Once you add something, its cover comes from your server.
 
-**Keywords from pictures.** If your server's owner turns this on, the server downloads a model from Google once, and again when an update brings another one. It then looks at pictures by itself: no picture, and nothing about your things, goes to Google or anyone else.
+**Keywords from pictures.** If your server's owner turns this on, the server downloads a model from Google once, and again when an update brings another one or they choose another size. It then looks at pictures by itself: no picture, and nothing about your things, goes to Google or anyone else.
 
 **Email.** If your server's owner set it up, emails to you go through the mail service they chose, or a Google account of theirs, and that service can read them. They have your address, your name and username here, and a link or what was changed, with the device and IP address it was changed from. Emails about loans and invitations also have the name of the other person, the thing or the group, the days, and the message that came with a request or an answer. You choose which of those you get. An address that you typed gets one email to confirm it, without your name. If the owner connected a Google account, the server keeps its address and a key that can send email from it. That key can't read the account's email or anything else in it, and it is deleted when they disconnect the account.
 

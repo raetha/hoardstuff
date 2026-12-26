@@ -272,13 +272,26 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 
 `hoardstuff/seeing/` recognizes what is in a picture, so that people can find every painting with flowers. It is a model with one task, not a language model, and runs on the server itself.
 
-- **The model** is SigLIP 2 from Google (B/32, 256 pixels), which turns a picture and a text into numbers that are alike when they fit. Its licences, Apache 2.0 for the code and the model and CC BY 4.0 for the rest, allow a paid service. The better known models for tags don't all.
-- **No second container.** Immich has one because it goes through tens of thousands of photos and faces. A household has some hundreds of pictures, looked at once each. The usual library for this (ONNX Runtime) doesn't run on Alpine, so `model.py` does the few steps of the model with numpy, in whole numbers of 8 bits. It takes 0.16 seconds for a picture on one core of a server and about 160 MB, only in the job, and gives nearly what the full model does (a cosine of 0.999).
-- **Only half of the model is needed.** The words are fixed, so `scripts/make_words.py` works out their numbers beforehand (`words.npz`), and a server only downloads the half that looks.
-- **It is off at first,** since it downloads 380 MB and uses a small machine's time. One thread, half a minute at a time.
-- **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures. Jewelry gets one kind, and at most three materials.
+- **The model** is SigLIP 2 from Google, which turns a picture and a text into numbers that are alike when they fit. Its licences, Apache 2.0 for the code and the model and CC BY 4.0 for the rest, allow a paid service. The better known models for tags don't all.
+- **No second container.** Immich has one because it goes through tens of thousands of photos and faces. A household has some hundreds of pictures, looked at once each. The usual library for this (ONNX Runtime) doesn't run on Alpine, so `model.py` does the few steps of the model with numpy, in whole numbers of 8 bits. It takes 0.16 seconds for a picture on one core of a server and about 170 MB, only in the job, and gives nearly what the full model does (a cosine of 0.999).
+- **Only half of the model is needed.** The words are fixed, so `scripts/make_words.py` works out their numbers beforehand (`numbers/`, a file for each size), and a server only downloads the half that looks.
+- **Three sizes** (`fetching.MODELS`), and an administrator picks one by what the server can do. Immich uses the same family, by default about our medium one. Measured in December 2026, one core each:
+
+  | | Small (B/32) | Medium (B/16) | Large (So400m/16) |
+  | --- | --- | --- | --- |
+  | Time for a picture, memory | 0.15 s, 170 MB | 0.44 s, 170 MB | 1.9 s, 510 MB |
+  | 3,097 photos (Open Images), 82 words: how well right and wrong are told apart (AUC) | 0.83 | 0.84 | 0.84 |
+  | 480 animals made of random colored shapes: the right one of 40 comes first | 35% | 48% | 62% |
+  | The 24 turtles among them that get the keyword "Turtle" | 42% | 83% | 96% |
+
+  A graphics card isn't used: its libraries need another image, several times as large.
+- **It is off at first,** since it downloads 380 MB or more and uses a small machine's time. One thread, half a minute at a time.
+- **A word fits** when a picture is much more like it than pictures usually are (`judging.py`). What is usual was measured on 2,600 museum pictures and 1,500 photos, for each size by itself. The words in `more_words.py` have to fit better than the first ones: with 600 more, one often fits a little by chance.
+- **A kind comes with its broader word** (`BROADER`): a robin is also under Birds. Of the kinds under one word only the best can be right, and only when it stands out. Otherwise the picture gets the broader word alone. On photos the right bird was first in 78% and the right dog breed in 70%.
+- **No word says someone's sex or origin,** which a model guesses badly.
+- Jewelry gets one kind, and at most three materials.
 - **Which things:** types whose details people fill in themselves: art, jewelry, stamps and people's own. A book's or film's genre says more than its cover.
-- **Running again:** `Look` has each picture's numbers and which model they are from. Another model (`fetching.NAME`) means looking again. Other words or limits (`judging.version()`) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
+- **Running again:** `Look` has each picture's numbers and which model they are from. Another model or size (`fetching.chosen()`) means looking again. Other words or limits (`judging.version`) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
 - **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
 - **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
 

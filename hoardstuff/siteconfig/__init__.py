@@ -213,6 +213,22 @@ OPTIONS = {
             group="keywords",
         ),
         Option(
+            "keywords_model",
+            _("Model"),
+            _(
+                "All three do well on photos. A larger one is better at abstract art, and takes longer. After a "
+                "change, every picture is looked at again."
+            ),
+            "small",
+            kind="choice",
+            choices=(
+                ("small", _("Small: fine for a Raspberry Pi")),
+                ("medium", _("Medium: three times the work")),
+                ("large", _("Large: thirteen times the work")),
+            ),
+            group="keywords",
+        ),
+        Option(
             "refresh_days",
             _("Look for newer details every so many days"),
             _(
