@@ -588,18 +588,22 @@ The same picture is on many printings, and a fingerprint is too coarse for the s
 
 - **All before the list shows**, so that nothing moves afterwards. If it takes over 7 seconds, or fails, the list shows without it.
 - **The small print is read too** (`static/small-print.js`), by Tesseract in a worker, from six overlapping parts, since it makes something else of the same words each time. The set and number, the set alone, or the year then leave some printings, and the comparison only chooses among those. A number counts when it was read twice or with the set, a year when it was read twice, and a printing of the year after is kept as well, since a set that comes out in January can have the year before on it. A year never overrules a sure comparison. When nothing can be read, nothing is lost. The reader is 7 MB, comes from the server itself, and only loads when the camera opens for cards.
-- **Foil or not:** Magic cards since 2014 have a star between set and language when they are foil, and a dot otherwise (rule 213.1e). `foil` looks for that shape after the letters of the set. It picks the finish in the form beforehand, and changes nothing else.
+- **Foil or not:** Magic cards since 2014 have a star between set and language when they are foil, and a dot otherwise (rule 213.1e). `foil` looks for that shape after the letters of the set. It picks the finish in the form beforehand, and changes nothing else. In 1,446 photos made from scans it saw the mark in 795: never a dot on a card that only came as foil, and once a star on one that only came regular. In the other 651 it said nothing.
 - **Why not by the shine:** it moves with the lamp, a sleeve shines too, and a single picture can't tell it from a bright drawing.
-- **How well it does:** measured on 26 December 2026 with 2,496 photos made from the scans of 416 cards, plain, in a sleeve, foil, worn, with shine or blurred, each beside all its printings with the same picture. The network had not learned from any of the early ones.
+- **One digit can be all that differs,** such as 361 and 391 of one set, and is too small to show in a tile. So the number at the bottom left is compared once more by itself (`alikeNumber`). Even when it is too blurred to be read, it mostly looks more like the right one.
+- **A promo and a copy in The List** have the set and number of the card they are of printed on them, whatever Scryfall calls them. Reading leaves both (`asPrinted`), and only the comparison chooses between them.
+- **How well it does:** measured on 26 December 2026 with photos made from the scans of 325 cards, plain, in a sleeve, foil, worn, with shine or blurred, each beside all its printings with the same picture. The network had not learned from any of the early ones. A first run had 900 photos of early cards, with the same result.
 
-| Cards | Right one first | Among the first two | Named one | and that was right |
-| --- | --- | --- | --- | --- |
-| Magic up to 1999 | 99% | 99.9% | 98% | every time |
-| Newer Magic | 95% | 98% | 42% | 96% |
-| Newer Magic, photo from a scan in another language | 86% | 95% | 48% | 92% |
-| Pokémon | 93% | 99% | 32% | 97% |
+| Cards | Photos | Right one first | Among the first two | Named one | and that was right |
+| --- | --- | --- | --- | --- | --- |
+| Magic up to 1999 | 150 | 100% | 100% | 99% | every time |
+| Newer Magic | 726 | 99% | 99.7% | 77% | 99% |
+| Newer Magic, photo from a scan in another language | 474 | 95% | 99% | 67% | 97% |
+| Newer Magic, several times in one set, so that only the number tells | 600 | 99.7% | 100% | 74% | every time |
 
-- **What that leaves open:** the photos were made by a computer. In the second and fourth row the photo comes from the same scan that it is compared with, which flatters; in the third the text differs too, which is harder than in life. Sleeves, foils and wear cost at most a few in 100 there, but real ones weren't measured, nor was an iPhone.
+- Before the number was compared and the small print read, one was named for 43 in 100 newer cards. A number was read for about a third of them, and was the wrong one in 1 of 543.
+- Pokémon was last measured the day before, without either: right one first in 93%, one named in 32%.
+- **What that leaves open:** the photos were made by a computer. But for the third row they come from the same scan that they are compared with, which flatters; in the third the text differs too, which is harder than in life. Of real cards there were five, and all came first, though compared with other photos of the same cards and not with Scryfall's scans.
 - **What it can't tell:** Collectors' Edition from International Edition, which differ on the back; a card of The List from the one it copies, but for a tiny mark; and Yu-Gi-Oh!, where every printing has the same picture at YGOPRODeck.
 - **Learning it anew:** the scripts that learned and measured this are in the commits of the pull request that added it, in `lab/`. They download thousands of scans, so they ran on GitHub and not here. A change to `features` in `edition.js` needs that.
 

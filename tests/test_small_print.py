@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 STATIC = Path(conf.BASE_DIR) / "hoardstuff/static"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
-HALLS = [("a", "ltc", "361", 2023), ("b", "ltc", "391", 2023), ("c", "ltc", "391z", 2023), ("d", "pltc", "361p", 2023)]
+HALLS = [("a", "ltc", "361", 2023), ("b", "ltc", "391", 2023), ("c", "ltc", "391z", 2023), ("d", "ltr", "12", 2023)]
 SNAKES = [("leg", "leg", "126", 1994), ("4ed", "4ed", "280", 1995), ("5ed", "5ed", "336", 1997)]
 CHARIZARDS = [("base", "base1", "4/102", 1999), ("evo", "xy12", "11/108", 2016), ("plus", "xx", "4/99", 1999)]
 
