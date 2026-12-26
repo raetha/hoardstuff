@@ -65,9 +65,9 @@ HoardStuff can look at the pictures of art, jewelry, stamps and things of your o
 
   | Model | Downloaded once | Kept in `/data/models` | Free space to set up | Time for a new phrase | Extra memory while it reads |
   | --- | --- | --- | --- | --- | --- |
-  | Small | 1.2 GB | 290 MB | 1.7 GB | 1 second | 390 MB |
-  | Medium | 1.2 GB | 290 MB | 1.7 GB | 1 second | 390 MB |
-  | Large | 2.9 GB | 730 MB | 3.8 GB | 6 seconds | 830 MB |
+  | Small | 1.2 GB | 290 MB | 1.7 GB | 1 second | 200 MB |
+  | Medium | 1.2 GB | 290 MB | 1.7 GB | 1 second | 200 MB |
+  | Large | 2.9 GB | 730 MB | 3.8 GB | 6 seconds | 530 MB |
 
   Searching for the same phrase again takes no time. Turning the switch off deletes that half and gives its space back.
 - You can change the model later. It then goes through all pictures again, and the keywords that are there stay until then.

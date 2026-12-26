@@ -59,10 +59,10 @@ def size(count: float, *, up: bool = True) -> str:
     return _("%(size)s GB") % {"size": number_format(count / 1000, 1 if count < 10_000 and count % 1000 else 0)}
 
 
-def model(download: int) -> Needs:
-    """Of a model that looks at pictures or reads words."""
+def model(download: int, resting: int = 0) -> Needs:
+    """Of a model that looks at pictures or reads words. What is *resting* stays on the disk while it works."""
     kept = round(download * MODEL_KEPT)
-    return Needs(download, download + kept + SPARE, kept, kept + MODEL_WORKS)
+    return Needs(download, download + kept + SPARE, kept, kept - resting + MODEL_WORKS)
 
 
 def cards(download: int) -> Needs:

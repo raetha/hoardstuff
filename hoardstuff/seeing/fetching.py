@@ -29,10 +29,11 @@ class Model:
     sha256: str
     start: int = 0
     reads: bool = False
+    resting: int = 0  # bytes of ours that hardly come into memory: the numbers of the pieces that a phrase hasn't
 
     @property
     def needs(self) -> needs.Needs:
-        return needs.model(self.size)
+        return needs.model(self.size, self.resting)
 
     @property
     def file_here(self) -> Path:
@@ -71,15 +72,15 @@ MODELS = {
 READERS = {
     "small": Model(
         "siglip2-b32-256-reads", "siglip2_b32_256", 1_129_220_185,
-        "90487cfb04d64a934e35ed1a448e7ad3c0dd6d2d933863eff7433c36a0ed9527", 378_218_220, True,
+        "90487cfb04d64a934e35ed1a448e7ad3c0dd6d2d933863eff7433c36a0ed9527", 378_218_220, True, 256_000 * 768,
     ),
     "medium": Model(
         "siglip2-b16-256-reads", "siglip2_b16_256", 1_129_220_379,
-        "28ab467ac98f3a54a93f1af98439dece7a880e4f28d31c39ef77a726ed488366", 371_729_962, True,
+        "28ab467ac98f3a54a93f1af98439dece7a880e4f28d31c39ef77a726ed488366", 371_729_962, True, 256_000 * 768,
     ),
     "large": Model(
         "siglip2-so400m16-256-reads", "siglip2_so400m16_256", 2_831_136_987,
-        "678b8ab84c71040272f4b796e7f37d1f54e4596671c033e379e476d7dee5f2dc", 1_711_561_002, True,
+        "678b8ab84c71040272f4b796e7f37d1f54e4596671c033e379e476d7dee5f2dc", 1_711_561_002, True, 256_000 * 1152,
     ),
 }  # fmt: skip
 # The pieces of words that it knows, which are the same for all of them.
