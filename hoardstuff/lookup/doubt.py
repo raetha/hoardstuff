@@ -136,6 +136,8 @@ def candidate(found):
     found.exact, found.show, found.whole = (value is True for value in (found.exact, found.show, found.whole))
     platforms = found.platforms if isinstance(found.platforms, dict) else {}
     found.platforms = {text(name, 60): year(came) for name, came in islice(platforms.items(), 100) if text(name, 60)}
+    finishes = found.finishes if isinstance(found.finishes, list) else []
+    found.finishes = [name for one in finishes[:10] if (name := text(one, 60))]
     found.extends = [
         {"title": text(base.get("title"), 300), "source_id": text(base.get("source_id"), LONGEST_ID)}
         for base in islice(found.extends if isinstance(found.extends, list) else (), 50)

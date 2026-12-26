@@ -972,6 +972,7 @@ def _candidate(part: Part) -> dict:
             source_url=part.address("source_url"), exact=part.true("exact"),
             platforms={name: platforms.whole(name, 2999) for name in platforms.found}, show=part.true("show"),
             whole=part.true("whole"),
+            finishes=[one[:60] for one in part.words("finishes")[:10]],
             extends=[
                 {"title": one.text("title", 300), "source_id": one.code("source_id")} for one in part.parts("extends")
             ],

@@ -182,6 +182,10 @@ class Plugin:
         """What to look for on the thing itself to know that it is this edition, when that is hard to see."""
         return ""
 
+    def how_to_tell_finish(self, found: Candidate) -> str:
+        """How to know the finishes that this card came in from one another, for someone who holds it."""
+        return ""
+
     def enrich(self, found: Candidate) -> Candidate:
         """Adds what the service only gives for one thing at a time, once someone picked it."""
         return found

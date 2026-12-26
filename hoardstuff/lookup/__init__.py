@@ -27,8 +27,8 @@ from .words import Words
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "closer", "credit", "details_from", "editions", "enrich", "find",
-    "how_to_tell", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "printings", "ready",
-    "set_of", "source_name", "spine", "whole_series", "with_spines", "series_with_a_key",
+    "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured",
+    "printings", "ready", "set_of", "source_name", "spine", "whole_series", "with_spines", "series_with_a_key",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -159,6 +159,11 @@ def set_of(found: Candidate) -> str:
 def how_to_tell(found: Candidate) -> str:
     plugin = _plugins().get(found.source)
     return plugin.how_to_tell(found) if plugin else ""
+
+
+def how_to_tell_finish(found: Candidate) -> str:
+    plugin = _plugins().get(found.source)
+    return plugin.how_to_tell_finish(found) if plugin and found.finishes else ""
 
 
 def details_from(service: str) -> str:

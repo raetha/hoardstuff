@@ -24,6 +24,11 @@ from hoardstuff.plugins import (
 )
 
 FINISHES = {"normal": "Regular", "holo": "Foil", "reverse": "Reverse holo"}
+HOW_TO_TELL = {
+    "Regular": _("Regular doesn't shine anywhere."),
+    "Foil": _("Foil (holo) shines in the picture only."),
+    "Reverse holo": _("Reverse holo shines everywhere but in the picture."),
+}
 # What TCGplayer calls its prices, for a first edition and for any other.
 FIRST = {"Regular": ["1st-edition"], "Foil": ["1st-edition-holofoil"]}
 LATER = {
@@ -116,10 +121,7 @@ class TcgDex(Plugin):
         """A search only gives the name, the number and a picture."""
         card = cls._get(f"cards/{quote(found.source_id)}")
         its_set = cls._get(f"sets/{quote((card.get('set') or {}).get('id') or '-')}")
-        rarity, printed = (
-            card.get("rarity") or "",
-            [name for name, there in (card.get("variants") or {}).items() if there],
-        )
+        rarity = card.get("rarity") or ""
         attacks = [
             f"{attack.get('name') or ''}: {attack.get('effect') or attack.get('damage') or ''}".strip(": ")
             for attack in card.get("attacks") or []
@@ -132,17 +134,19 @@ class TcgDex(Plugin):
             "kind": joined(
                 [card.get("category"), *(card.get("types") or []), card.get("stage"), card.get("trainerType")]
             ),
-            "finish": FINISHES.get(printed[0], "") if len(printed) == 1 else "",
+            "finish": printed[0] if len(printed := cls._printed(card)) == 1 else "",
             "rules": card.get("effect") or "\n".join(attacks),
         }
         return found
+
+    def how_to_tell_finish(self, found: Candidate) -> str:
+        return " ".join(str(HOW_TO_TELL[finish]) for finish in found.finishes)
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or not as_priced(thing):
             return None
         card = self._get(f"cards/{quote(thing.source_id)}")
-        there = card.get("variants") or {}
-        printed = [name for key, name in FINISHES.items() if there.get(key)]
+        printed = self._printed(card)
         # Without a word on the finish, the plainest it was printed in.
         finish = thing.data.get("finish") or next(iter(printed), "")
         first = bool(re.search(r"\b(1st|first)\b", str(thing.data.get("edition") or ""), re.IGNORECASE))
@@ -176,6 +180,12 @@ class TcgDex(Plugin):
             return None  # with three finishes, nothing says which shiny one it means
         return prices.get("trend" if plainest else "trend-holo")
 
+    @staticmethod
+    def _printed(card: dict) -> list[str]:
+        """The finishes it came in, as the type calls them."""
+        there = card.get("variants") or {}
+        return [name for key, name in FINISHES.items() if there.get(key)]
+
     @classmethod
     def _card(cls, card: dict, sets: dict) -> Candidate:
         number, picture = str(card.get("localId") or ""), card.get("image") or ""
@@ -190,4 +200,5 @@ class TcgDex(Plugin):
             cover_full=f"{picture}/high.webp" if picture else "",
             source=cls.key,
             source_id=card["id"],
+            finishes=printed if len(printed := cls._printed(card)) > 1 else [],
         )

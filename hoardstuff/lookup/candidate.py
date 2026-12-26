@@ -32,6 +32,8 @@ class Candidate:
     exact: bool = False  # found by its own barcode or ISBN, not by title
     # A game that came out for several, before anyone said which they have: {platform: year or None}.
     platforms: dict = field(default_factory=dict)
+    # How a card came, before anyone said which way theirs is, such as foil: values of the type's Finish. Else empty.
+    finishes: list = field(default_factory=list)
     show: bool = False  # a series, before anyone said which seasons they have
     whole: bool = False  # a set with every season there is
     # What it is an expansion or add-on of, each as {"title", "source_id"}. One can go with several games.
@@ -74,6 +76,12 @@ class Candidate:
         from . import how_to_tell
 
         return how_to_tell(self)
+
+    @property
+    def how_to_tell_finish(self) -> str:
+        from . import how_to_tell_finish
+
+        return how_to_tell_finish(self)
 
     @property
     def has_editions(self) -> bool:

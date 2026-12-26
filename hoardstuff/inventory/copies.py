@@ -159,12 +159,28 @@ def find(user, shelf, shelves, candidates, whose) -> None:
         same.sort(key=lambda item: item.identifier != found.identifier)
         own = [item for item in same if item.collection_id == shelf.pk and item.belongs_to in (whose, None)]
         found.owned = own[0] if own else None
-        found.one_more = bool(
-            own and not found.platforms and not found.show and not own[0].box_id and own[0].can_change(user)
-            and seasons.read(own[0].data) == (found.data.get(seasons.FIELD) or [])
-            and (not found.identifier or own[0].identifier in ("", found.identifier))
-        )  # fmt: skip
-        found.others = [item for item in same if item not in own][:3]
+        found.one_more = bool(own) and _counts(user, own[0], found)
+        # A card in another finish is a copy of its own, so all of those are named.
+        found.others = [*(own[1:] if found.finishes else []), *(item for item in same if item not in own)][:3]
+
+
+def _counts(user, item, found) -> bool:
+    """Whether the lookup result can simply be one more of this thing."""
+    return bool(
+        not found.platforms and not found.show and not item.box_id and item.can_change(user)
+        and seasons.read(item.data) == (found.data.get(seasons.FIELD) or [])
+        and (not found.identifier or item.identifier in ("", found.identifier))
+    )  # fmt: skip
+
+
+def in_finish(user, shelf, found, finish: str, whose) -> Item | None:
+    """The copy of this card that this person has here in that finish, if one more can be counted on it."""
+    whose = whose or (None if shelf.joint else shelf.owner)
+    for item in _known({shelf.pk: shelf}, [found]):
+        if (item.data.get("finish") or "") == finish and item.belongs_to in (whose, None) and _is(item, found):
+            if _counts(user, item, found):
+                return item
+    return None
 
 
 def _series(source_id: str) -> str:
