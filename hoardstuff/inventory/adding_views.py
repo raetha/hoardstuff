@@ -17,6 +17,7 @@ from hoardstuff.importing import filling
 from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags, values
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
+from .item_views import item_one_more
 from .models import ADDS, Action, Item
 from .places import Places
 
@@ -121,8 +122,18 @@ def item_quick_add(request, pk):
     """Puts it on the shelf with what the search said, and fetches the rest when that is done."""
     shelf = open_collection(request.user, pk, *ADDS)
     box, found = _box(request, shelf), looking_up.picked(request)
+    finish = request.POST.get("finish", "")
+    if finish not in found.finishes:
+        finish = ""
+    if found.finishes and not box and "apart" not in request.POST:
+        if there := copies.in_finish(request.user, shelf, found, finish, adding_for(request, shelf)):
+            return item_one_more(request, there.pk)
     item = _begin(request, shelf, box, Places(request.user))
     details.take(item, found)
+    if finish:
+        # The person's own word, which no source takes back.
+        details.write(item, "data.finish", finish)
+        item.edited = [*item.edited, "data.finish"]
     if not box:
         item.copies = asked.how_many(request.POST.get("copies"), copies.MOST)
     with history.doing(request.user, Action.Kind.ADD) as done:

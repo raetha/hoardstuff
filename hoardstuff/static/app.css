@@ -715,6 +715,8 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 #camera ~ #results { margin-top: 28px; }
 #results > .btn:first-child { margin-bottom: 22px; }
 .found .tell { margin-top: 4px; }
+.found .row select { width: auto; margin: 0 8px 4px 0; }
+.tell > summary { cursor: pointer; padding: 6px 0; text-decoration: underline; }
 .how-many { display: inline-flex; vertical-align: middle; margin-right: 8px; }
 .how-many input { width: 3.4em; min-height: 44px; text-align: center; border-radius: 0; appearance: textfield; }
 .how-many input::-webkit-inner-spin-button { display: none; }

@@ -357,6 +357,38 @@ def test_a_count_that_is_no_number_is_one(client, listed, binder, people, source
     assert Item.objects.get().copies == 1
 
 
+BOTH = {"finishes": ["nonfoil", "foil"]}
+
+
+def test_foil_and_regular_copies_are_counted_apart(client, binder, people, monkeypatch):
+    monkeypatch.setattr(requests, "get", lambda url, **more: Answer({"data": [BOLT_2010 | BOTH]}))
+    client.force_login(people["robin"])
+    page, add = reverse("item_find", args=[binder.pk]), reverse("item_quick_add", args=[binder.pk])
+
+    def look():
+        shown = client.get(page, {"title": "Lightning Bolt", "number": "146"})
+        return shown, shown.context["result"].candidates[0]
+
+    shown, found = look()
+    assert found.finishes == ["Regular", "Foil"] and "Which finish?" in shown.text and "LTC ★ EN" in shown.text
+    for finish, copies in (("Foil", "1"), ("Regular", "2"), ("Foil", "3"), ("", "1"), ("Golden", "1")):
+        client.post(add, {"candidate": found.signed, "finish": finish, "copies": copies})
+    assert {item.data.get("finish"): item.copies for item in Item.objects.all()} == {"Foil": 4, "Regular": 2, None: 2}
+    client.post(add, {"candidate": found.signed, "finish": "Foil", "apart": "1"})
+    assert Item.objects.filter(data__finish="Foil").count() == 2
+    assert "data.finish" in Item.objects.first().edited
+    shown, found = look()
+    assert found.one_more and "Add it separately" in shown.text and "Add to the count" not in shown.text
+
+
+def test_a_card_that_came_in_one_finish_needs_no_answer(client, binder, people, monkeypatch):
+    monkeypatch.setattr(requests, "get", lambda url, **more: Answer({"data": [BOLT_2010 | {"finishes": ["foil"]}]}))
+    client.force_login(people["robin"])
+    shown = client.get(reverse("item_find", args=[binder.pk]), {"title": "Lightning Bolt", "number": "146"})
+    found = shown.context["result"].candidates[0]
+    assert (found.data["finish"], found.finishes) == ("Foil", []) and "Which finish?" not in shown.text
+
+
 # ---- making the list: scripts/card_pictures.py
 
 
