@@ -38,6 +38,16 @@ const CardPrint = (() => {
     return Math.max(0, ...years.filter((year) => year >= 1993 && year <= latest)) || null;
   };
 
+  // What is on the card itself. A promo and a copy in The List keep the set, number and year of the card that they are
+  // of: there is only a P, a date or a small mark more. Scryfall calls the first otj 230p in potj, and the second usg-245.
+  const asPrinted = (one, all) => {
+    const [, set, number] = /^(?=\d*[A-Z])([A-Z\d]{3,5})-(\w+)$/i.exec(one.number ?? "") ?? [];
+    const same = (other, code, its) => other.set?.toUpperCase() === code.toUpperCase() && plain(other.number ?? "")?.one === plain(its)?.one;
+    if (set) return { ...one, set, number, year: all.find((its) => same(its, set, number))?.year ?? null };
+    const promo = /^p(\w{3,})$/i.exec(one.set ?? "");
+    return promo && all.some((its) => its.set?.toUpperCase() === promo[1].toUpperCase()) ? { ...one, set: promo[1] } : one;
+  };
+
   // Which of the *printings* these words leave, and by what: each has an id, and what is printed on it as its set, number
   // and year. Null when they don't tell.
   const narrow = (texts, printings, latest = new Date().getFullYear() + 1) => {
@@ -46,7 +56,7 @@ const CardPrint = (() => {
     const count = (has) => texts.filter(has).length;
     const words = texts.map((text) => new Set(text.toUpperCase().match(/[A-Z0-9]{2,6}/g) ?? []));
     const numbers = texts.map(numbersIn);
-    const seen = printings.map((one) => ({
+    const seen = printings.map((one) => asPrinted(one, printings)).map((one) => ({
       ...one,
       sets: one.set ? words.filter((its) => its.has(one.set.toUpperCase())).length : 0,
       times: one.number ? numbers.filter((found) => hasNumber(found, one.number)).length : 0,
@@ -67,7 +77,7 @@ const CardPrint = (() => {
     const [year, times] = [...new Set(years)].filter(Boolean).map((one) => [one, count((_text, i) => years[i] === one)]).sort((a, b) => b[1] - a[1])[0] ?? [];
     if (!(times > 1)) return null;
     // A set that comes out early in a year can have the one before on it.
-    return only(seen.filter((one) => one.year === year || one.year === year + 1), "year");
+    return only(seen.filter((one) => !one.year || one.year === year || one.year === year + 1), "year");
   };
 
   // ---- the star of a foil

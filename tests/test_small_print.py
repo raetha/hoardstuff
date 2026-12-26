@@ -17,6 +17,9 @@ HALLS = [("a", "ltc", "361", 2023), ("b", "ltc", "391", 2023), ("c", "ltc", "391
 SNAKES = [("leg", "leg", "126", 1994), ("4ed", "4ed", "280", 1995), ("5ed", "5ed", "336", 1997)]
 CHARIZARDS = [("base", "base1", "4/102", 1999), ("evo", "xy12", "11/108", 2016), ("plus", "xx", "4/99", 1999)]
 
+OUTLAWS = [("own", "otj", "230", 2024), ("promo", "potj", "230p", 2024), ("other", "big", "12", 2024)]
+LISTED = [("own", "usg", "245", 1998), ("list", "plst", "USG-245", 2021), ("later", "uma", "253", 2018)]
+
 
 def run(script: str, *given, body: bytes = b"") -> object:
     ran = subprocess.run(["node", "-e", script, STATIC, *given], input=body, capture_output=True, check=True)
@@ -38,6 +41,11 @@ def run(script: str, *given, body: bytes = b"") -> object:
         (SNAKES, ["1887 1995/2", "1887"], None, None),
         (CHARIZARDS, ["4/102", "4 / 102"], ["base"], "number"),
         (CHARIZARDS, ["11/108", "11/108"], ["evo"], "number"),
+        # A promo and a copy in The List say what the card says that they are of.
+        (OUTLAWS, ["U 0230\nOTJ * EN", "U 0230"], ["own", "promo"], "number"),
+        (OUTLAWS, ["OTJ", "OTJ * EN"], ["own", "promo"], "code"),
+        (LISTED, ["(c) 1998 Wizards", "1998 245/350"], ["own", "list"], "year"),
+        (LISTED, ["245/350", "245/350"], ["own", "list"], "number"),
         (HALLS[:1], ["M 0361 LTC", "M 0361 LTC"], None, None),  # nothing to tell apart
     ],
 )
@@ -68,6 +76,20 @@ def test_a_star_in_the_small_print_means_foil(mark, foil):
       console.log(require(at + "/small-print.js").foil({ data, width: Number(width), height: Number(height) }));
     """
     assert run(script, *map(str, line.size), body=line.convert("RGBA").tobytes()) is foil
+
+
+def test_one_digit_can_say_which_printing_it_is():
+    script = """
+      const edition = require(process.argv[1] + "/edition.js");
+      const tiles = new Float32Array(edition.COLUMNS * edition.ROWS).fill(0.8);
+      const printings = (...all) => all.map((digits, i) => ({ id: "p" + i, set: "ltc", alike: tiles, digits }));
+      const numbers = new Float32Array(1);
+      const given = [printings(0.95, 0.98, 0.94), printings(0.892, 0.895)];
+      console.log(JSON.stringify(given.map((all) => edition.choose(all, numbers, null))));
+    """
+    clear, blurred = run(script)
+    assert (clear["order"][0], clear["likeliest"], clear["by"]) == ("p1", 1, "print")
+    assert blurred["order"][0] == "p1" and not blurred["likeliest"]  # first, but nothing is claimed
 
 
 def card(seed: int) -> Image.Image:

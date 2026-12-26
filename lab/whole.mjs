@@ -10,8 +10,8 @@ for(;;){const b=take(4);if(!b)break;const n=b.readUInt32LE(0);
  if(n){const about=JSON.parse(take(take(4).readUInt32LE(0)));refs=about.map(a=>{const p=pic(),c=[[0,0],[p.width,0],[p.width,p.height],[0,p.height]];return{...a,pic:p,scan:E.drawing(p,c),no:E.numberOf(p,c)}});continue}
  const truth=take(4).readUInt32LE(0),c=take(32),near=[0,1,2,3].map(i=>[c.readFloatLE(8*i),c.readFloatLE(8*i+4)]);const p=pic(),t=Date.now();
  const see=at=>{const d=E.drawing(p,at);return refs.map(({id,set,scan})=>({id,set,alike:E.alike(d,scan)}))};
- const old=E.sharpen(p,near).corners,before=E.choose(see(old),E.features(p,old).numbers,net);
- const l=E.lineUp(p,near,refs[truth].pic),at=E.steady(p,l.corners),got=see(at),x=E.features(p,at).numbers;
+ 
+ const l=E.lineUp(p,near,refs[truth].pic),at=E.steady(p,l.corners),no=E.numberOf(p,at,E.ROOM),plain=see(at),got=plain.map((g,i)=>({...g,digits:E.alikeNumber(no,refs[i].no)})),before=E.choose(plain,E.features(p,at).numbers,net),x=E.features(p,at).numbers;
  const texts=P.PARTS.map(([b,f])=>{e.loadImage(E.written(p,l.corners,b,f));return e.getText()}),left=P.narrow(texts,refs.map(({id,code,number,year})=>({id,set:code,number,year})));
- const no=E.numberOf(p,at,E.ROOM);
- fs.writeSync(1,JSON.stringify({before,lined:E.choose(got,x,net),"lined+read":E.choose(got,x,net,left),left,fits:l.fits,foil:P.foil(E.written(p,l.corners,P.LINE,P.FINE)),num:refs.map(r=>+E.alikeNumber(no,r.no).toFixed(4)),scores:got.map(g=>+E.scoreOf(g,got).toFixed(3)),ms:Date.now()-t})+"\n");}
+ 
+ fs.writeSync(1,JSON.stringify({before,texts,lined:E.choose(got,x,net),"lined+read":E.choose(got,x,net,left),left,fits:l.fits,foil:P.foil(E.written(p,l.corners,P.LINE,P.FINE)),num:refs.map(r=>+E.alikeNumber(no,r.no).toFixed(4)),scores:[],ms:Date.now()-t})+"\n");}

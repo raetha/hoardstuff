@@ -477,9 +477,10 @@ const CardEdition = (() => {
 
   const SURE = [0.96, 0.92]; // that it is one, and that it is one of two
   const BETWEEN = 0.15; // how much the scans count between two sets that the network tells apart
+  const NUMBERS = 12; // how much a number that looks more like it counts. Measured, as the others
   const LEAST = 1e-3; // what the network finds impossible still isn't
 
-  // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, or nothing without a picture.
+  // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, and alikeNumber as *digits*, or nothing without a picture.
   // Gives their ids, the likeliest first, how many of the first ones it is for sure, and which part of the card told.
   // *left* is what small-print.js read: which ones that leaves, and by what.
   const choose = (printings, numbers, net, left = null) => {
@@ -496,6 +497,12 @@ const CardEdition = (() => {
     const seen = printings.filter((one) => one.alike);
     const fits = misfits(seen.map((one) => one.alike));
     const told = net && seen.some(({ set }) => net.sets.includes(set) && set !== "none") ? setsBy(net, numbers) : null;
+    // The early sets have no number.
+    if (!told && seen.every(({ digits }) => digits >= -1)) {
+      const left = seen.map(({ digits }) => Math.log(1.0001 - Math.max(0, digits) ** 2));
+      const least = Math.min(...left);
+      left.forEach((one, i) => (fits[i][PARTS.indexOf("print")] += (NUMBERS / 2) * (one - least)));
+    }
     const place = ({ set }) => (!told ? 0 : net.sets.includes(set) ? net.sets.indexOf(set) : net.sets.indexOf("none"));
     const chances = (scores) => {
       const most = Math.max(...scores);
@@ -630,6 +637,7 @@ const CardEdition = (() => {
     const late = pause(7000);
     const corners = lined ? steady(picture, near) : sharpen(picture, near).corners;
     const own = drawing(picture, corners);
+    const ownNumber = numberOf(picture, corners, ROOM);
     const reading = Promise.race([print(picture, lined ? near : corners, printings), pause(9000)]).catch((error) => console.warn(error));
     const looking = printings.map((one) => Promise.race([one.picture ? scanOf(one.picture) : null, late]).catch(() => null));
     learned ??= fetch(address).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))).then(unpack);
@@ -640,15 +648,13 @@ const CardEdition = (() => {
     const looked = [];
     for (const [i, scan] of looking.entries()) {
       const its = await scan;
-      looked.push({ ...printings[i], alike: its && alike(own, drawing(its, cornersOf(its))) });
+      looked.push({ ...printings[i], alike: its && alike(own, drawing(its, cornersOf(its))), digits: its && alikeNumber(ownNumber, numberOf(its, cornersOf(its))) });
       await pause(); // so that the page can still be used
     }
     const read = await reading;
     return { ...choose(looked, features(picture, corners).numbers, net, read?.left), foil: read?.foil ?? null };
   };
 
-  // For the lab.
-  const scoreOf = (one, all) => misfits(all.map((it) => it.alike))[all.indexOf(one)].reduce((sum, part) => sum + part, 0);
-  return { scoreOf, alike, alikeNumber, choose, closer, COLUMNS, cut, drawing, features, isThere, lightOf, lineUp, numberOf, placing, recognize, ROOM, ROWS, sharpen, steady, take, unpack, written };
+  return { alike, alikeNumber, choose, closer, COLUMNS, cut, drawing, features, isThere, lightOf, lineUp, numberOf, placing, recognize, ROOM, ROWS, sharpen, steady, take, unpack, written };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;

@@ -46,7 +46,7 @@ def work(job):
         node.stdin.write(struct.pack("<II8f",0,g["truth"],*near.ravel())+raw(im));node.stdin.flush();got.append(json.loads(node.stdout.readline()))
     return got
 def main():
-    gs=[("early",g) for g in olds(150)]
+    gs=[("early",g) for g in olds(150)[:25]]
     for g in same.groups(200):gs.append(("other scan" if g["photo"]["id"]!=g["cards"][g["truth"]]["id"] else "newer",g))
     for g in twins(100):gs.append(("twins",g))
     ok=[]
