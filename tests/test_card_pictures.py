@@ -129,6 +129,20 @@ def test_a_list_that_is_broken_counts_as_none(settings, tmp_path, body):
     assert pictures.known() is None
 
 
+def test_what_is_printed_on_a_card_is_listed_too():
+    texts = [pictures.Printed("Venom", "4ed", "281", "1995").pack(), pictures.Printed("A\tB\n C").pack()]
+    known = pictures.Known.unpack(pictures.Known([1, 2], ["a", "b"], [("scryfall", 2)], texts).pack())
+    assert pictures.Printed.unpack(known.texts[0]) == pictures.Printed("Venom", "4ed", "281", "1995")
+    assert known.numbers == ["a", "b"] and pictures.Printed.unpack(known.texts[1]) == pictures.Printed("A B C")
+
+
+def test_a_list_in_the_form_before_counts_until_the_next_one_is_there(listed, settings):
+    assert not pictures.due()
+    old = listed.pack().replace(b'"form": 2', b'"form": 1').replace(b"\t", b"")
+    pictures.path().write_bytes(old)
+    assert pictures.due() and pictures.known().prints == listed.prints and pictures.known().numbers == listed.numbers
+
+
 def test_fetching_replaces_the_list_only_with_a_whole_one(listed, monkeypatch):
     new = pictures.Known([7], ["new"], [("tcgdex", 1)])
     answer = pictures.packed(new)
@@ -165,7 +179,7 @@ def test_only_a_server_with_cards_gets_the_list(settings, tmp_path, monkeypatch,
     )  # fmt: skip
     cards.fetch_card_pictures()
     assert asked == [1]
-    pictures.path().write_bytes(b"")  # it is new
+    pictures.path().write_bytes(pictures.Known().pack())  # it is new
     cards.fetch_card_pictures()
     assert asked == [1]
 
@@ -354,9 +368,10 @@ def maker(monkeypatch):
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     magic = [
-        {"id": "one", "games": ["paper"], "image_uris": {"small": "https://p.example/1"}},
-        {"id": "two", "games": ["paper"], "card_faces": [
-            {"image_uris": {"small": "https://p.example/2"}}, {"image_uris": {"small": "https://p.example/3"}}]},
+        {"id": "one", "name": "One", "flavor_name": "Uno", "set": "abc", "collector_number": "7a",
+         "released_at": "1994-04-11", "games": ["paper"], "image_uris": {"small": "https://p.example/1"}},
+        {"id": "two", "name": "Two // Back", "set": "abc", "games": ["paper"], "card_faces": [
+            {"name": "Two", "image_uris": {"small": "https://p.example/2"}}, {"name": "Back", "image_uris": {"small": "https://p.example/3"}}]},
         {"id": "screen", "games": ["arena"], "image_uris": {"small": "https://p.example/4"}},
         {"id": "none", "games": ["paper"], "image_status": "missing", "image_uris": {"small": "https://p.example/5"}},
     ]  # fmt: skip
@@ -365,10 +380,12 @@ def maker(monkeypatch):
         "https://p.example/all": gzip.compress(b"\n".join(json.dumps(card).encode() for card in magic)),
         "https://api.tcgdex.net/v2/en/series/tcgp": {"sets": [{"id": "A1"}]},
         "https://api.tcgdex.net/v2/en/cards": [
-            {"id": "base1-4", "localId": "4", "image": "https://p.example/6"},
-            {"id": "A1-1", "localId": "1", "image": "https://p.example/7"}, {"id": "base1-5", "localId": "5"}],
+            {"id": "base1-4", "name": "Charizard", "localId": "4", "image": "https://p.example/6"},
+            {"id": "A1-1", "name": "Bulbasaur", "localId": "1", "image": "https://p.example/7"},
+            {"id": "base1-5", "name": "Clefairy", "localId": "5"}],
+        "https://api.tcgdex.net/v2/en/sets/base1": {"releaseDate": "1999-01-09", "cardCount": {"official": 102}},
         "https://db.ygoprodeck.com/api/v7/cardinfo.php": {
-            "data": [{"id": 46986414, "card_images": [{"image_url_small": "https://p.example/8"}]}]},
+            "data": [{"id": 46986414, "name": "Dark Magician", "card_images": [{"image_url_small": "https://p.example/8"}]}]},
     }  # fmt: skip
     asked = []
 
@@ -404,10 +421,15 @@ def test_the_list_has_every_card_on_paper_and_only_new_pictures_are_fetched(make
     assert made.numbers == ["one", "two", "two", "base1-4", "46986414"]
     assert made.sources == [("scryfall", 3), ("tcgdex", 1), ("ygoprodeck", 1)]
     assert made.prints[2] == whole(drawn(3))
+    assert [pictures.Printed.unpack(text) for text in made.texts] == [
+        pictures.Printed("Uno|One", "abc", "7a", "1994"), *[pictures.Printed("Two|Back", "abc")] * 2,
+        pictures.Printed("Charizard", "base1", "4/102", "1999", "https://p.example/6"),
+        pictures.Printed("Dark Magician"),
+    ]  # fmt: skip
     asked.clear()
     script.main(str(tmp_path / "again.gz"), str(tmp_path / "new.gz"))
     assert (tmp_path / "again.gz").read_bytes() == (tmp_path / "new.gz").read_bytes()
-    assert not [url for url in asked if url[-1].isdigit() or url.endswith("low.webp")]
+    assert not [url for url in asked if url.startswith("https://p.example/") and url != "https://p.example/all"]
 
 
 def test_the_back_that_many_cards_share_is_left_out(maker, tmp_path, monkeypatch):

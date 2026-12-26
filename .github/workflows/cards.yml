@@ -26,13 +26,15 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      LIST: cards-1.gz
+      LIST: cards-2.gz
+      BEFORE: cards-1.gz # in the form before, whose pictures needn't be looked at again
     steps:
       - name: Get the last list, and see how old it is
         id: last
         run: |
           made=$(gh release view card-pictures --json assets --jq ".assets[] | select(.name == \"$LIST\") | .updatedAt" || true)
-          if [ -n "$made" ]; then gh release download card-pictures --pattern "$LIST" --output "$RUNNER_TEMP/last.gz"; fi
+          if [ -n "$made" ]; then gh release download card-pictures --pattern "$LIST" --output "$RUNNER_TEMP/last.gz"
+          else gh release download card-pictures --pattern "$BEFORE" --output "$RUNNER_TEMP/last.gz" || true; fi
           due=true
           if [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$made" ] && [ "$(date -d "$made" +%s)" -gt "$(date -d '7 days ago' +%s)" ]; then due=false; fi
           echo "due=$due" >> "$GITHUB_OUTPUT"
