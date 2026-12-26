@@ -271,8 +271,8 @@ const CardEdition = (() => {
     return y > 79.5 ? 2 : y < 10 ? 3 : y > 45 ? 4 : 5;
   });
   // How much it counts when a printing is less alike there than another is. Measured, see docs/architecture.md.
-  const COUNTS = [1, 1, 1, 1, 1, 1];
-  const SLIGHT = 0.2; // two scans of one printing differ this much too
+  const COUNTS = [0.5, 1.2, 0.55, 0.3, 0.12, 0.16];
+  const SLIGHT = 0.1; // two scans of one printing differ this much too
 
   // How little each of the printings fits, for each part of the card. *alikes* has their tiles.
   const misfits = (alikes) => {
@@ -292,7 +292,7 @@ const CardEdition = (() => {
     const bytes = new Uint8Array(buffer);
     const line = bytes.indexOf(10);
     const { sets, inputs, hidden, groups } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, line)));
-    const view = new DataView(buffer, line + 1);
+    const view = new DataView(bytes.slice(line + 1).buffer);
     let at = 0;
     const next = (count, size, how) => Float32Array.from({ length: count }, () => {
       const value = view[how](at, true);
@@ -317,7 +317,7 @@ const CardEdition = (() => {
 
   // How likely each set is, as logarithms: with everything on the card, and without each part of it.
   const setsBy = (net, numbers) => {
-    const values = numbers.map((one, i) => Math.min(6, Math.max(-6, (one - net.middles[i]) * net.narrow[i])));
+    const values = numbers.map((one, i) => Math.min(6, Math.max(-6, (Math.min(5, Math.max(-5, one || 0)) - net.middles[i]) * net.narrow[i])));
     const run = (given) => through(net.layers[1], through(net.layers[0], given).map((one) => Math.max(0, one)));
     let start = 0;
     const without = net.groups.map(([part, end]) => {
@@ -330,7 +330,7 @@ const CardEdition = (() => {
 
   // ---- all of it together
 
-  const SURE = 0.9;
+  const SURE = [0.95, 0.9]; // that it is one, and that it is one of two
   const LEAST = 1e-3; // what the network finds impossible still isn't
 
   // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, or nothing without a picture.
@@ -359,8 +359,8 @@ const CardEdition = (() => {
     const answer = { order: [...order.map((i) => seen[i].id), ...rest], likeliest: 0, by: "" };
     // One whose picture didn't come may be the one.
     if (rest.length || seen.length < 2) return answer;
-    if (chance[order[0]] >= SURE) answer.likeliest = 1;
-    else if (seen.length > 2 && chance[order[0]] + chance[order[1]] >= SURE) answer.likeliest = 2;
+    if (chance[order[0]] >= SURE[0]) answer.likeliest = 1;
+    else if (seen.length > 2 && chance[order[0]] + chance[order[1]] >= SURE[1]) answer.likeliest = 2;
     if (!answer.likeliest) return answer;
     // What speaks most for the first over the best of those that it isn't.
     const [first, other] = [order[0], order[answer.likeliest]];
