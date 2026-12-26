@@ -14,7 +14,7 @@ import re
 import tempfile
 import threading
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
 from datetime import timedelta
 from functools import cache
 from pathlib import Path
@@ -26,8 +26,8 @@ from .http import SourceError, body_of, getting, reaching, user_agent
 
 log = logging.getLogger(__name__)
 
-ADDRESS = "https://github.com/raetha/hoardstuff/releases/download/card-pictures/cards-1.gz"
-FORM = 1  # goes up, here and in ADDRESS, when a fingerprint or the file is made in another way
+ADDRESS = "https://github.com/raetha/hoardstuff/releases/download/card-pictures/cards-2.gz"
+FORM = 2  # goes up, here and in ADDRESS, when a fingerprint or the file is made in another way
 MOST, UNPACKED = 40 * 1024 * 1024, 100 * 1024 * 1024
 FRESH = timedelta(days=7)
 
@@ -81,33 +81,57 @@ def parse(text: str) -> list[bytes]:
 # ---- the list of all cards
 
 
+@dataclass(frozen=True)
+class Printed:
+    """What is printed on a card, as far as its source says. Empty for what it doesn't."""
+
+    name: str = ""  # with the other one it has on this printing, if any, after a |
+    set_code: str = ""
+    number: str = ""
+    year: str = ""
+    picture: str = ""  # the start of its address, where that can't be told from the card's number at the source
+
+    def pack(self) -> str:
+        return "\t".join(" ".join(one.split()) for one in astuple(self)).rstrip("\t")
+
+    @classmethod
+    def unpack(cls, text: str) -> Printed:
+        return cls(*text.split("\t")[:5])
+
+
 @dataclass
 class Known:
-    """Fingerprints, and what each is of: the plugin that knows the card, and its number there."""
+    """Fingerprints, and what each is of: the plugin that knows the card, its number there, and what is on it."""
 
     prints: list[int] = field(default_factory=list)
     numbers: list[str] = field(default_factory=list)
     sources: list[tuple[str, int]] = field(default_factory=list)  # in the order they are in, with how many each has
+    texts: list[str] = field(default_factory=list)  # each as Printed packs it, since few of them are ever read
 
     def pack(self) -> bytes:
         about = {"form": FORM, "sources": self.sources}
         prints = b"".join(one.to_bytes(LONG) for one in self.prints)
-        return b"".join((json.dumps(about).encode(), b"\n", prints, "\n".join(self.numbers).encode()))
+        rows = [
+            f"{number}\t{text}"
+            for number, text in zip(self.numbers, self.texts or [""] * len(self.numbers), strict=True)
+        ]
+        return b"".join((json.dumps(about).encode(), b"\n", prints, "\n".join(rows).encode()))
 
     @classmethod
     def unpack(cls, body: bytes) -> Known:
         """Raises ValueError for anything that isn't such a list."""
         first, _line, rest = body.partition(b"\n")
         about = json.loads(first)
-        if not isinstance(about, dict) or about.get("form") != FORM:
+        if not isinstance(about, dict) or about.get("form") not in (1, FORM):
             raise ValueError("made in another way")
         sources = [(str(key), int(count)) for key, count in about["sources"]]
         many = sum(count for _key, count in sources)
         if any(count < 0 for _key, count in sources) or rest.count(b"\n", many * LONG) != max(many - 1, 0):
             raise ValueError("not complete")
-        numbers = rest[many * LONG :].decode().split("\n")
+        # The first form had no texts. A server that has such a list still knows the pictures until it gets the next.
+        rows = [row.partition("\t") for row in rest[many * LONG :].decode().split("\n")]
         prints = [int.from_bytes(rest[start : start + LONG]) for start in range(0, many * LONG, LONG)]
-        return cls(prints, numbers, sources)
+        return cls(prints, [row[0] for row in rows], sources, [row[2] for row in rows])
 
     def source_of(self, row: int) -> str:
         for key, count in self.sources:
@@ -217,4 +241,8 @@ def due() -> bool:
         made = path().stat().st_mtime
     except FileNotFoundError:
         return True
-    return timezone.now().timestamp() - made > FRESH.total_seconds()
+    if timezone.now().timestamp() - made > FRESH.total_seconds():
+        return True
+    # One in an older form knows less.
+    with path().open("rb") as listed:
+        return f'"form": {FORM},'.encode() not in listed.readline(1000)
