@@ -33,6 +33,7 @@ __all__ = [
 
 log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
+COULD_BE = 20  # cards that the phone lays beside the one in hand
 WIDER = 75  # cards that look alike, among which the other printings of the first are
 MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called.
@@ -343,6 +344,9 @@ def pictured(guesses: list[bytes]) -> Result:
         if numbers and (plugin := _plugins()[key]).can("by_id") and plugin.ready():
             found |= {(key, one.source_id): one for one in result.ask(plugin, "by_ids", numbers, "cards")}
     result.candidates = [found[at] for match in matches if (at := (match.source, match.source_id)) in found]
+    if matches and matches[0].off == 0:
+        # The phone laid the card beside the picture of this one and it fits, so it isn't another card.
+        result.candidates = printings(result)
     if result.candidates:
         result.guess = matches[0].guess
         # The same art can be on many printings of a card, and those are what it is about. Other cards that look a
@@ -368,7 +372,24 @@ TOLD_BY = {
     "name": gettext_lazy("the line with the name"),
     "text": gettext_lazy("the text and its layout"),
     "art": gettext_lazy("the picture"),
+    "number": gettext_lazy("the number in the small print"),
+    "code": gettext_lazy("the letters of the set in the small print"),
+    "year": gettext_lazy("the year in the small print"),
 }
+
+
+def could_be(guesses: list[bytes]) -> list[dict]:
+    """The cards that one could be, for the phone to lay beside it: only a few look alike to a fingerprint and to the
+    eye. Each has the address of a small picture."""
+    known = pictures.known()
+    found = []
+    for match in known.apart(known.nearest(guesses, 3 * WIDER), COULD_BE) if known else ():
+        plugin = _plugins().get(match.source)
+        picture = pictures.Printed.unpack(known.texts[match.row]).picture
+        if plugin and (scan := plugin.scan_of(match.source_id, known.side(match.row), picture)):
+            its = f"{known.prints[match.row]:0{2 * pictures.LONG}x}"
+            found.append({"print": its, "guess": match.guess, "off": match.off, "picture": scan})
+    return found
 
 
 def printings(result: Result) -> list[Candidate]:
@@ -377,7 +398,7 @@ def printings(result: Result) -> list[Candidate]:
     return [one for one in result.candidates if (one.source, one.title) == (first.source, first.title)]
 
 
-def closer(result: Result, order: list[str], likeliest: int, told_by: str) -> None:
+def closer(result: Result, order: list[str], likeliest: int, told_by: str, foil: str = "") -> None:
     """Puts the printings of a card in the order that a closer look at the whole card found (static/edition.js). It
     comes from the page, so it can only sort what was found here."""
     known = {one.source_id: one for one in reversed(printings(result))}
@@ -388,6 +409,14 @@ def closer(result: Result, order: list[str], likeliest: int, told_by: str) -> No
     result.candidates = sorted_out + [one for one in result.candidates if id(one) not in taken]
     if told_by in TOLD_BY and 0 < likeliest < len(sorted_out):
         result.likeliest, result.told_by = likeliest, TOLD_BY[told_by]
+    if foil in ("0", "1"):
+        for one in sorted_out:
+            since = _plugins()[one.source].foil_marked_since
+            if not since or (one.year or 0) < since:
+                continue
+            # The mark says foil or not, and nothing about which kind of foil.
+            could = [finish for finish in one.finishes if (finish == "Regular") != (foil == "1")]
+            one.finish_seen = could[0] if len(could) == 1 else ""
 
 
 def _add_look_alikes(result: Result, known: pictures.Known, guesses: list[bytes]) -> None:

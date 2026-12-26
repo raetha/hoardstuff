@@ -43,8 +43,8 @@ def answer(request, kind: str):
         result = lookup.pictured(guesses)
         likeliest, _mark, told = request.GET.get("closer", "")[:4000].partition(":")
         if re.fullmatch(r"\d", likeliest, re.ASCII):
-            told_by, _mark, order = told.partition(":")
-            lookup.closer(result, order.split(","), int(likeliest), told_by)
+            told_by, order, foil, *_rest = [*told.split(":"), "", ""]
+            lookup.closer(result, order.split(","), int(likeliest), told_by, foil)
     elif words:
         result = lookup.find(kind, words, page, source=request.GET.get("from", ""))
     if result and result.seasons:

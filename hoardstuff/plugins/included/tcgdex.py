@@ -139,6 +139,9 @@ class TcgDex(Plugin):
         }
         return found
 
+    def scan_of(self, source_id: str, side: int, picture: str) -> str:
+        return f"{picture}/low.webp" if picture else ""
+
     def how_to_tell_finish(self, found: Candidate) -> str:
         return " ".join(str(HOW_TO_TELL[finish]) for finish in found.finishes)
 

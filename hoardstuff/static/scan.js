@@ -92,32 +92,58 @@
 
   const pictured = Object.assign(document.createElement("input"), { type: "hidden", name: "picture" });
   // The card whose matches are listed. Until it is out of the frame it isn't the next one.
-  let listed = [];
+  let listed = null;
   const SAME = 60; // bits in which two looks at one card differ at most, nearly always
-  const isListed = (prints) => prints.some((one) => listed.some((other) => CardPicture.off(one, other) <= SAME));
+  const isListed = (guesses) => {
+    if (guesses.some(({ print }) => listed.prints.some((other) => CardPicture.off(print, other) <= SAME))) return true;
+    if (!listed.scan) return false;
+    const { picture, within } = CardEdition.take(video, guesses[0].corners);
+    return CardEdition.isThere(picture, guesses.map(({ corners }) => within(corners)), listed.scan);
+  };
+  const files = panel.dataset;
+  const textFiles = { lib: files.textLib, worker: files.textWorker, core: files.textCore, words: files.textWords };
+  const print = (...what) => CardPrint.read(...what, textFiles);
   const compared = Object.assign(document.createElement("input"), { type: "hidden", name: "closer" });
-  // *guesses* are what cards.js makes of the card in *source*. Before its matches are listed, a closer look at the whole
-  // card sorts its printings (edition.js), so that the list stays as it is once it is there.
-  const lookUpCard = async (guesses, source) => {
+
+  // Which card it is, by laying what is seen beside pictures of those it could be. *all* are guesses at where its edges
+  // are, more than for a first look. Its corners are places in *picture*, as they were then: the camera moves on while
+  // the server answers. With *only*, just those that this lets through are tried.
+  const recognize = async (all, source, only = () => true) => {
+    const { picture, within } = CardEdition.take(source, around(all));
+    const { near } = await ask(all.map((one) => one.print), { near: 1 });
+    const found = await CardEdition.recognize(picture, all.map(({ corners }) => within(corners)), (near ?? []).filter(only));
+    return found && { ...found, picture };
+  };
+  // Of a camera's picture the frame is enough. In a photo the card can be anywhere.
+  const around = (all) => {
+    const [xs, ys] = [0, 1].map((i) => all.flatMap(({ corners }) => corners.map((one) => one[i])));
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return [[left, top], [right, top], [right, bottom], [left, bottom]];
+  };
+
+  // *guesses* are what cards.js makes of the card in *source*, and *found* is what recognize gave, if it did. Before its
+  // matches are listed, a closer look at the whole card sorts its printings (edition.js), so that the list stays as it
+  // is once it is there.
+  const lookUpCard = async (guesses, source, found = null) => {
     const mine = session;
-    const prints = guesses.map(({ print }) => print);
+    const seen = guesses.map(({ print }) => print);
+    const prints = found ? [found.print] : seen;
     compared.remove();
     try {
-      // The camera moves on while the server answers.
-      const now = source === video && CardEdition.take(source, guesses[0].corners);
+      const now = !found && source === video && CardEdition.take(source, guesses[0].corners);
       const { guess, printings } = await ask(prints, { printings: 1 });
-      if (printings?.length > 1) {
-        const { corners } = guesses[guess];
-        const { picture, within } = now || CardEdition.take(source, corners);
-        const { order, likeliest, by } = await CardEdition.closer(picture, within(corners), printings, panel.dataset.early);
-        compared.value = [likeliest, by, order.join(",")].join(":");
+      if (printings?.length) {
+        const { corners } = found ?? guesses[guess];
+        const { picture, within } = found ? { picture: found.picture, within: (places) => places } : now || CardEdition.take(source, corners);
+        const { order, likeliest, by, foil } = await CardEdition.closer(picture, within(corners), printings, files.early, Boolean(found), print);
+        compared.value = [likeliest, by, order.join(","), foil === null ? "" : Number(foil)].join(":");
         finder.append(compared);
       }
     } catch (error) {
       console.warn(error); // then they are listed without
     }
     if (mine !== session) return;
-    listed = prints;
+    listed = { prints: seen, scan: found?.scan };
     finder.dataset.scanned = "";
     byCamera.remove();
     pictured.value = prints.join(".");
@@ -141,7 +167,23 @@
     return sure;
   };
   let waitsForList = false;
-  const cardInFrame = (high) => CardPicture.look(video, video.videoWidth, video.videoHeight, high * HELD);
+  const cardInFrame = (high, ...more) => CardPicture.look(video, video.videoWidth, video.videoHeight, high * HELD, ...more);
+  const MANY = 40; // guesses that the server takes at once
+  // Those in one of the last looks. What it could be changes with every look when there is no card, and pictures of all
+  // that would be loaded for nothing.
+  let before = [];
+  const again = (near) => {
+    const seen = before.some((some) => some.includes(near.print));
+    looked.push(near.print);
+    return seen;
+  };
+  let looked = [];
+  const lookCloser = async (high) => {
+    looked = [];
+    const found = await recognize(cardInFrame(high, MANY, true), video, again);
+    before = [looked, ...before].slice(0, 2);
+    return found;
+  };
 
   const close = () => {
     session++;
@@ -190,21 +232,23 @@
       candidate = code ?? "";
       if (!cards || code || waiting) continue;
       const guesses = cardInFrame(height);
-      const prints = guesses.map(({ print }) => print);
-      if (listed.length) {
-        gone = isListed(prints) ? 0 : gone + 1;
+      if (listed) {
+        gone = isListed(guesses) ? 0 : gone + 1;
         if (gone < 2) continue;
-        listed = [];
+        listed = null;
+        before = [];
         gone = 0;
       }
-      const isSure = await known(prints).catch(() => false);
+      const isSure = await known(guesses.map(({ print }) => print)).catch(() => false);
       if (mine !== session) return;
-      // Twice in a row, so it isn't a slip.
-      if (isSure && sure && !waiting) {
+      // One that fits the picture of a card is that card. A fingerprint alone has to say so twice in a row.
+      const found = waitsForList || waiting ? null : await lookCloser(height).catch((error) => console.warn(error));
+      if (mine !== session) return;
+      if ((found || (isSure && sure)) && !waiting) {
         waiting = true;
         navigator.vibrate?.(60);
         tell(line, gettext("Got it. Looking which printing it is…"));
-        lookUpCard(guesses, video);
+        lookUpCard(guesses, video, found);
       }
       sure = isSure;
       // One that isn't recognized yet can wait a little. The server has more to do.
@@ -223,7 +267,7 @@
       const [camera] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
           // The small print on a card needs more of it than a barcode.
-          video: { facingMode: "environment", width: { ideal: cards ? 2560 : 1920 }, height: { ideal: cards ? 1440 : 1080 } },
+          video: { facingMode: "environment", width: { ideal: cards ? 3840 : 1920 }, height: { ideal: cards ? 2160 : 1080 } },
         }).then((given) => {
           // Closed again before the camera was allowed.
           if (mine !== session) for (const track of given.getTracks()) track.stop();
@@ -239,7 +283,9 @@
       light.hidden = !track.getCapabilities?.().torch;
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
-      listed = [];
+      listed = null;
+      before = [];
+      if (cards) CardPrint.reader(textFiles).catch(() => {}); // it takes a while to load, so it is ready when a card is
       tell(line, cards ? gettext("Hold the card upright in the frame.") : gettext("Hold a barcode in the frame."));
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
@@ -268,7 +314,10 @@
       if (!code && cards) {
         // Nobody knows how much of the photo the card fills.
         const most = Math.min(height, width * (88 / 63));
-        await lookUpCard([0.96, 0.8, 0.65, 0.5].flatMap((part) => CardPicture.look(picture, width, height, most * part, 2)), picture);
+        const parts = [0.96, 0.8, 0.65, 0.5];
+        let found = null;
+        for (const part of parts) found ??= await recognize(CardPicture.look(picture, width, height, most * part, MANY, true), picture).catch(() => null);
+        await lookUpCard(parts.flatMap((part) => CardPicture.look(picture, width, height, most * part, 2)), picture, found);
         tell(note, "");
         return;
       }
@@ -289,12 +338,14 @@
   });
 
   // For a card that isn't recognized by itself: what it looks most like.
-  closest?.addEventListener("click", () => {
+  closest?.addEventListener("click", async () => {
     if (waiting || !video.videoWidth) return;
     waiting = true;
     const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
     tell(line, gettext("Got it. Looking which printing it is…"));
-    lookUpCard(cardInFrame(clientHeight / Math.max(clientWidth / videoWidth, clientHeight / videoHeight)), video);
+    const high = clientHeight / Math.max(clientWidth / videoWidth, clientHeight / videoHeight);
+    const guesses = cardInFrame(high);
+    lookUpCard(guesses, video, await recognize(cardInFrame(high, MANY, true), video).catch(() => null));
   });
 
   // Typing, or a USB scanner, which types.

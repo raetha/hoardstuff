@@ -149,13 +149,39 @@ const CardPicture = (() => {
     return guesses.sort((one, other) => other.score - one.score);
   };
 
+  // A black card on a dark table shows its frame instead of its edge, and a sleeve or a holder shows its own. So these
+  // are the same guesses, and what the card's edges would be then: how much further in each side is, in millimetres,
+  // from the left clockwise.
+  const MEANT = [
+    [0, 0, 0, 0], [-2.8, -2.8, -2.8, -2.8], [2, 2, 2, 2], [2, 4, 2, 2], [0, 5, 0, -5],
+    [0, -5, 0, 5], [4, 0, -4, 0], [-4, 0, 4, 0], [0, 3, 0, 0], [0, 0, 0, 3],
+  ];
+  const APART = 2; // millimetres. Two guesses nearer than this give about the same fingerprint
+  const wider = (guesses, high, most) => {
+    const all = guesses.flatMap(({ corners, score }) => {
+      const place = placing(corners);
+      return MEANT.map(([left, top, right, bottom], i) => {
+        const [l, t, r, b] = [left / 63, top / 88, 1 - right / 63, 1 - bottom / 88];
+        return { corners: [place(l, t), place(r, t), place(r, b), place(l, b)], score: score - 0.02 * i };
+      });
+    }).sort((one, other) => other.score - one.score);
+    const kept = [];
+    for (const one of all) {
+      const near = ({ corners }) => corners.every(([x, y], i) => Math.hypot(x - one.corners[i][0], y - one.corners[i][1]) <= (APART * high) / 88);
+      if (!kept.some(near)) kept.push(one);
+      if (kept.length === most) break;
+    }
+    return kept;
+  };
+
   // Without a page there are the numbers only, for the tests.
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
   const context = canvas?.getContext("2d", { willReadFrequently: true });
 
   // The card that someone holds in a frame of this height, around the middle of the picture: its fingerprint and its
-  // corners, for the *most* likely places of its edges, the likeliest first.
-  const look = (source, width, height, high, most = 4) => {
+  // corners, for the *most* likely places of its edges, the likeliest first. With *all*, also for those of a card whose
+  // own edges can't be seen.
+  const look = (source, width, height, high, most = 4, all = false) => {
     const scale = ACROSS / (high * WIDE);
     const frame = { wide: ACROSS, high: ACROSS / WIDE };
     const room = Math.ceil(frame.high * (ROOM + 0.03));
@@ -166,7 +192,8 @@ const CardPicture = (() => {
     const [left, top] = [canvas.width / 2 - (width / 2) * scale, canvas.height / 2 - (height / 2) * scale];
     context.drawImage(source, left, top, width * scale, height * scale);
     const picture = context.getImageData(0, 0, canvas.width, canvas.height);
-    return cornersIn(picture, frame).slice(0, most).map(({ corners }) => ({
+    const guesses = cornersIn(picture, frame);
+    return (all ? wider(guesses, frame.high, most) : guesses.slice(0, most)).map(({ corners }) => ({
       print: fingerprint(gridsOf(picture, corners)),
       corners: corners.map(([x, y]) => [(x - left) / scale, (y - top) / scale]),
     }));
@@ -181,6 +208,6 @@ const CardPicture = (() => {
     return sum;
   };
 
-  return { cornersIn, fingerprint, gridsOf, look, off };
+  return { cornersIn, fingerprint, gridsOf, look, off, wider };
 })();
 if (typeof module !== "undefined") module.exports = CardPicture;

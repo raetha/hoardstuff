@@ -57,6 +57,7 @@ class Scryfall(Plugin):
     about = _("Magic cards, with every printing.")
     rank = 10
     PAGES_OF_A_SET = 10
+    foil_marked_since = 2014
     together = prices_together = 75
     price_days = 1
     prices_own = True
@@ -168,6 +169,10 @@ class Scryfall(Plugin):
         """The code of its set, from an address such as https://scryfall.com/card/lea/161/lightning-bolt."""
         its = re.match(r"https://scryfall\.com/card/(\w+)/", found.source_url)
         return its[1] if its and not found.source_id.startswith(WORK) else ""
+
+    def scan_of(self, source_id: str, side: int, picture: str) -> str:
+        its = f"{'back' if side else 'front'}/{source_id[0]}/{source_id[1]}/{source_id}"
+        return f"https://cards.scryfall.io/small/{its}.jpg"
 
     def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
         if self.set_of(found) not in BLACK | WHITE:
