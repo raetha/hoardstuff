@@ -88,6 +88,8 @@ Text that people see is marked where it is written:
 
 Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run `npm pack zxing-wasm@<version>`, copy `dist/iife/reader/index.js` to `reader.js` and `dist/reader/zxing_reader.wasm` to `reader.wasm`, and put the version in `LICENSE.txt`. The two files have to come from the same version. Then scan something with a phone.
 
+The same goes for `hoardstuff/static/vendor/tesseract-wasm/`, which reads the small print of cards. Take `lib.js`, `tesseract-core.wasm` and `tesseract-worker.js` from `npm pack tesseract-wasm@<version>`, and put the version in `LICENSE.md`. Then scan a Magic card with a phone.
+
 ## The words for pictures
 
 The words that HoardStuff recognizes in pictures are in `hoardstuff/seeing/words.py`, and kinds of animals and plants and everyday things in `more_words.py`. After adding or changing one, run `.venv/bin/pip install sentencepiece` and `.venv/bin/python scripts/make_words.py /tmp/words`. It works out the numbers for all three sizes of the model, or for those you name after the folder (`small medium`). The first time it downloads the whole models (1.5, 1.5 and 4.5 GB), some 2,600 public domain pictures of the Metropolitan Museum and 1,500 photos of Open Images. The large one takes about a quarter of an hour. It writes `numbers/`, and says how many of the pictures each word fits. Look at what a new word finds before you keep it: some only work with another prompt, or with `strict`. Servers judge their pictures again by themselves after the update.

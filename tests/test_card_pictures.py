@@ -108,8 +108,8 @@ def test_the_phone_finds_the_card_and_makes_the_same_fingerprint(tmp_path):
 def test_only_whole_fingerprints_are_read():
     one = "0f" * 32
     assert pictures.parse(one) == [bytes.fromhex(one)]
-    assert len(pictures.parse(".".join([one] * 8))) == 8
-    for wrong in ("", "0f", one + ".", one.upper(), ".".join([one] * 9), one[:-1] + "x"):
+    assert len(pictures.parse(".".join([one] * 40))) == 40
+    for wrong in ("", "0f", one + ".", one.upper(), ".".join([one] * 41), one[:-1] + "x"):
         assert pictures.parse(wrong) == []
 
 
@@ -501,11 +501,38 @@ def test_the_page_gets_the_printings_to_compare(client, printings, binder, peopl
     assert client.get(reverse("card_seen"), {"picture": "nonsense", "printings": "1"}).json()["sure"] is False
 
 
+def test_the_phone_gets_the_cards_that_it_could_be(client, listed, people):
+    client.force_login(people["robin"])
+    guesses = ".".join(pictures.fingerprint(drawn(seed)).hex() for seed in (30, 2))
+    near = client.get(reverse("card_seen"), {"picture": guesses, "near": "1"}).json()["near"]
+    best = min(near, key=lambda one: one["off"])
+    assert (best["off"], best["guess"]) == (0, 1) and int(best["print"], 16) == whole(drawn(2))
+    assert best["picture"] == "https://cards.scryfall.io/small/front/a/a/aaaa-2.jpg"
+    # YGOPRODeck lets no page read its pictures.
+    assert all("ygoprodeck" not in one["picture"] for one in near)
+
+
+def test_the_star_picks_the_finish_beforehand(client, printings, binder, people, monkeypatch, web):
+    for card in web.answers["/cards/search"]["data"]:
+        card.update(BOTH)
+    client.force_login(people["robin"])
+    page = reverse("item_find", args=[binder.pk])
+    asked = {"picture": pictures.fingerprint(printings[1]).hex()}
+
+    def picked(star):
+        shown = client.get(page, asked | {"closer": f"1:number:early-1,early-2,early-3,early-4:{star}"})
+        return shown.text.count("<option selected>Foil"), shown.text.count("<option selected>Regular")
+
+    assert picked("1") == (0, 0)  # no early card says so
+    monkeypatch.setattr(lookup._plugins()["scryfall"], "foil_marked_since", 1990)
+    assert (picked("1"), picked("0"), picked("")) == ((4, 0), (0, 4), (0, 0))
+
+
 @pytest.mark.parametrize(
     ("closer", "first", "says"),
     [
         ("1:corners:early-1,early-2,early-3,early-4", "Set lea", "this very printing"),
-        ("2:frame:early-4,early-3,early-2,early-1", "Set 3ed", "one of these two"),
+        ("2:frame:early-4,early-3,early-2,early-1", "Set 3ed", "one of these 2"),
         ("0::early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),
         ("1:<b>:early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),
         ("4:sign:early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),

@@ -6,7 +6,7 @@
   <button class="btn go">{% translate "Wish for these" %}</button></form>{% endif %}
 {% if result.product %}<p>{% blocktranslate trimmed with product=result.product %}That barcode is sold as “{{ product }}”. Which of these is it?{% endblocktranslate %}</p>{% endif %}
 {% if result.pictured and result.candidates %}<h2>{% translate "This looks like" %}</h2>
-{% if result.likeliest == 1 %}<p>{% blocktranslate trimmed with part=result.told_by %}Most likely this very printing. What told it from the others: {{ part }}.{% endblocktranslate %}</p>{% elif result.likeliest == 2 %}<p>{% blocktranslate trimmed with part=result.told_by %}Most likely one of these two printings. What told them from the others: {{ part }}.{% endblocktranslate %}</p>{% endif %}{% endif %}
+{% if result.likeliest == 1 %}<p>{% blocktranslate trimmed with part=result.told_by %}Most likely this very printing. What told it from the others: {{ part }}.{% endblocktranslate %}</p>{% elif result.likeliest %}<p>{% blocktranslate trimmed with part=result.told_by many=result.likeliest %}Most likely one of these {{ many }} printings. What told them from the others: {{ part }}.{% endblocktranslate %}</p>{% endif %}{% endif %}
 {% if result.candidates %}
 <ul class="found">
 {% for found in result.candidates %}

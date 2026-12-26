@@ -29,6 +29,16 @@ def fetch_card_pictures() -> None:
         _fetch()
 
 
+def _printed(on: pictures.Printed | None = None, its: str = "") -> dict:
+    on = on or pictures.Printed()
+    return {
+        "code": on.set_code,
+        "number": on.number,
+        "year": int(on.year) if on.year.isdecimal() else None,
+        "print": its,
+    }
+
+
 @never_cache
 def seen(request):
     """Whether it is clear which card the camera sees. The page then asks for its printings, which it compares with
@@ -41,10 +51,15 @@ def seen(request):
     guesses = pictures.parse(request.GET.get("picture", ""))
     if guesses and "printings" in request.GET:
         result = lookup.pictured(guesses)
+        listed = lookup.printings(result)
+        printed = known.printed(listed[0].source, {one.source_id for one in listed}) if listed else {}
         found = [
             {"id": one.source_id, "set": lookup.set_of(one), "picture": one.cover_url or one.cover_full}
-            for one in lookup.printings(result)
+            | _printed(*printed.get(one.source_id, ()))
+            for one in listed
         ]
         return JsonResponse({"ready": True, "guess": result.guess, "printings": found})
+    if guesses and "near" in request.GET:
+        return JsonResponse({"ready": True, "near": lookup.could_be(guesses)})
     near = known.nearest(guesses, 1)
     return JsonResponse({"ready": True, "sure": bool(near) and near[0].off <= pictures.SURE})

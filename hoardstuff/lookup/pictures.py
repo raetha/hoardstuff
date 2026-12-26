@@ -16,7 +16,7 @@ import threading
 import zlib
 from dataclasses import astuple, dataclass, field
 from datetime import timedelta
-from functools import cache
+from functools import cache, cached_property
 from pathlib import Path
 
 from django.conf import settings
@@ -36,6 +36,7 @@ BITS = (128, 64, 64)  # of the light and of the two colours
 LONG = sum(BITS) // 8
 # How many bits may differ for a card to be this one for sure, and to be worth showing.
 SURE, ALIKE = 44, 84
+SAME = 24  # and for two pictures to be of the same thing, in another printing
 
 
 # ---- making one
@@ -71,9 +72,14 @@ def fingerprint(picture) -> bytes:
     return bits.to_bytes(LONG)
 
 
+MOST_GUESSES = 40
+
+
 def parse(text: str) -> list[bytes]:
     """The fingerprints in an address: guesses at where the edges of one card are. Empty when they aren't any."""
-    if len(text) > 8 * (2 * LONG + 1) or not re.fullmatch(rf"[0-9a-f]{{{2 * LONG}}}(\.[0-9a-f]{{{2 * LONG}}})*", text):
+    if len(text) > MOST_GUESSES * (2 * LONG + 1) or not re.fullmatch(
+        rf"[0-9a-f]{{{2 * LONG}}}(\.[0-9a-f]{{{2 * LONG}}})*", text
+    ):
         return []
     return [bytes.fromhex(one) for one in text.split(".")]
 
@@ -133,6 +139,18 @@ class Known:
         prints = [int.from_bytes(rest[start : start + LONG]) for start in range(0, many * LONG, LONG)]
         return cls(prints, [row[0] for row in rows], sources, [row[2] for row in rows])
 
+    @cached_property
+    def _table(self):
+        import numpy as np
+
+        return np.frombuffer(b"".join(one.to_bytes(LONG) for one in self.prints), np.uint64).reshape(-1, LONG // 8)
+
+    def _off(self, guess: bytes, rows=slice(None)):
+        """In how many bits each row differs from it."""
+        import numpy as np
+
+        return np.bitwise_count(self._table[rows] ^ np.frombuffer(guess, np.uint64)).sum(axis=1, dtype=np.int64)
+
     def source_of(self, row: int) -> str:
         for key, count in self.sources:
             if row < count:
@@ -149,24 +167,55 @@ class Known:
             start += count
         else:
             return {}
-        found, asked = {}, [int.from_bytes(guess) for guess in guesses]
-        for row in range(start, start + count):
-            if (number := self.numbers[row]) in numbers:
-                near = min((self.prints[row] ^ guess).bit_count() for guess in asked)
-                found[number] = min(near, found.get(number, near))
+        rows = [row for row in range(start, start + count) if self.numbers[row] in numbers]
+        found: dict[str, int] = {}
+        if rows and guesses:
+            near = [self._off(guess, rows) for guess in guesses]
+            for at, row in enumerate(rows):
+                nearest = min(int(one[at]) for one in near)
+                found[self.numbers[row]] = min(nearest, found.get(self.numbers[row], nearest))
         return found
+
+    def apart(self, matches: list[Match], most: int) -> list[Match]:
+        """The first of them, without those that look the same as one before."""
+        kept: list[Match] = []
+        for match in matches:
+            if len(kept) == most:
+                break
+            if all((self.prints[match.row] ^ self.prints[other.row]).bit_count() > SAME for other in kept):
+                kept.append(match)
+        return kept
+
+    def side(self, row: int) -> int:
+        """Which side of its card a row is about: 0, or 1 when the row before is of the same one."""
+        return int(row > 0 and self.numbers[row - 1] == self.numbers[row])
+
+    def printed(self, source: str, numbers: set[str]) -> dict[str, tuple[Printed, str]]:
+        """What is on these cards of a source, and the fingerprint of each."""
+        start = 0
+        for key, count in self.sources:
+            if key == source:
+                return {
+                    self.numbers[row]: (Printed.unpack(self.texts[row]), f"{self.prints[row]:0{2 * LONG}x}")
+                    for row in reversed(range(start, start + count))
+                    if self.numbers[row] in numbers
+                }
+            start += count
+        return {}
 
     def nearest(self, guesses: list[bytes], most: int) -> list[Match]:
         """The cards that look most like one of the guesses, each once, the most alike first."""
+        import numpy as np
+
         near: dict[int, tuple[int, int]] = {}
-        for which, guess in enumerate(int.from_bytes(guess) for guess in guesses):
-            for row, known in enumerate(self.prints):
-                off = (known ^ guess).bit_count()
-                if off <= ALIKE and (off, which) < near.get(row, (LONG * 8, 0)):
-                    near[row] = off, which
+        for which, guess in enumerate(guesses if self.prints else ()):
+            off = self._off(guess)
+            for row in np.flatnonzero(off <= ALIKE).tolist():
+                if (its := (int(off[row]), which)) < near.get(row, (LONG * 8, 0)):
+                    near[row] = its
         found: dict[tuple[str, str], Match] = {}
         for row in sorted(near, key=near.get):
-            match = Match(self.source_of(row), self.numbers[row], *near[row])
+            match = Match(self.source_of(row), self.numbers[row], *near[row], row)
             found.setdefault((match.source, match.source_id), match)
             if len(found) == most:
                 break
@@ -179,6 +228,7 @@ class Match:
     source_id: str
     off: int  # how many bits differ
     guess: int = 0  # and from which of the guesses
+    row: int = 0  # where in the list it is
 
 
 _loaded: tuple[int, Known] | None = None
