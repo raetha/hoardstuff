@@ -24,6 +24,7 @@
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
 | `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, and serves http and https |
+| `hoardstuff/card_games/` | What differs between card games, [a file for each](card-games.md) |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
@@ -170,4 +171,4 @@ For the owner, once:
 
 `.github/workflows/site.yml` publishes the website on a push to `dev` until the first release, and to `main` after it. It has the plain Compose file too, at `/compose.yaml`, which the install steps download. The tests build it too, so a change that breaks it can't merge.
 
-`.github/workflows/cards.yml` makes the list that servers recognize cards by (`scripts/card_pictures.py`), and puts it in the release `card-pictures`, which isn't a version of HoardStuff: leave it there. It runs weekly from `main`, and until that has the code, on a push to `dev` when the list is over a week old. The first run looks at about 150,000 pictures and takes some three hours. Later ones only look at new cards. When the fingerprint changes, raise `FORM` and the number in `ADDRESS` in `lookup/pictures.py`, and in `LIST` in the workflow.
+`.github/workflows/cards.yml` makes the list that servers recognize cards by (`scripts/card_pictures.py`), and puts it in the release `card-pictures`, which isn't a version of HoardStuff: leave it there. It runs weekly from `main`, and until that has the code, on a push to `dev` when the list is over a week old. The first run looks at about 150,000 pictures and takes some three hours. Later ones only look at new cards. A new game counts from the next run, which can be started by hand. When the fingerprint changes, raise `FORM` and the number in `ADDRESS` in `lookup/pictures.py`, and in `LIST` in the workflow.
