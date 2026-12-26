@@ -334,6 +334,17 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 
 - **What it needs is told first.** `hoardstuff/needs.py` works out the download, the free space to set up, what stays and the memory. All of it follows from the size of the file, which for a model is fixed in `fetching.MODELS` and for the list of cards is asked from its server once a day. The two or three numbers that can only be measured are in that file alone, and `scripts/check_needs.py` measures them again, weekly in CI and before a release. A new download that people turn on goes the same way: `needs.Needs`, `_needs.html`, and `fits()` before it starts.
 
+### Searching for any phrase
+
+SigLIP 2 has a second half, which turns a phrase into the same kind of numbers. It is three times as large as the half that looks (`fetching.READERS`), so it has a switch and a download of its own, and is deleted when that is off.
+
+- **`reading.py`** splits a phrase into pieces as SentencePiece does, and reads them. The list of pieces comes from Google too, and is kept sorted in the model's file, so that finding one takes no memory. The 256,000 rows of numbers for them stay on the disk but for the few that are needed.
+- **How well a picture fits** (`phrases.fit`) can't be told from one comparison: some phrases are a little like every picture, and some pictures like every phrase. So it counts how much more than usual they fit. `scripts/make_words.py` keeps the average and the spread of the 4,100 pictures it measures with (`numbers/*-usual.npz`), which gives the same as comparing a phrase with all of them. What a picture has with all our words is taken off.
+- **Each phrase is asked in four ways** (`ASKED`), such as "a painting of …", and the average counts.
+- **`FITS`** was chosen by looking at 20 phrases among those pictures. For "coffee cup" the small model finds 8, nearly all cups; for "a woman reading a book" the right painting comes first; for "a dinosaur" and "a unicorn" it rightly finds nothing. A phrase for something common, such as "a boat", rarely gets that far, since many pictures are like it: so when few fit, up to six that come close (`PERHAPS`) are shown apart. The medium one finds more, and a few more that are wrong. All three are weak at colors, counting and feelings.
+- **The search page doesn't wait.** Its own results come first, and then it asks `/search/pictures/`, or shows a link where there is no JavaScript. The numbers of a phrase are kept for 30 days under a hash.
+- **It only looks at pictures of things that `things.seen_by` gives**, and never on a public page.
+
 Anything else that needs a picture's numbers uses `model.See(fetching.ready()).look(pictures)`, or the ones in `Look`.
 
 ## What is kept in memory

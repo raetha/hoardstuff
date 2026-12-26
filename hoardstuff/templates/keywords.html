@@ -7,15 +7,21 @@
   <form method="post">{% csrf_token %}
     {% for row in rows %}{% include "_setting.html" %}{% endfor %}
     <h2>{% translate "What it needs" %}</h2>
-    <p>{% translate "The model is downloaded from Google once." %}</p>
+    <h3>{% translate "Keywords from pictures" %}</h3>
     {% include "_needs.html" %}
+    <h3>{% translate "Searching for any phrase comes on top of that" %}</h3>
+    {% include "_needs.html" with needs=phrase_needs %}
+    <p class="soft">{% translate "Both are downloaded from Google once. Turning off the search for phrases gives its space back." %}</p>
     <button class="btn go">{% translate "Save" %}</button></form>
   {% if on %}<section class="ways"><h2>{% translate "How far it is" %}</h2>
     <div role="status">{% if problem %}<p><strong>{{ problem }}</strong> {% if not waits %}{% translate "It is tried again within an hour." %}{% endif %}</p>
     {% elif not ready %}<p>{% blocktranslate trimmed %}The model is being downloaded: {{ percent }}%.{% endblocktranslate %}</p>
     {% else %}<p>{% blocktranslate trimmed count total=total %}It has looked at {{ done }} of {{ total }} picture.{% plural %}It has looked at {{ done }} of {{ total }} pictures.{% endblocktranslate %}</p>{% endif %}
+    {% if phrases and ready %}{% if phrases.problem %}<p>{% translate "Searching for any phrase:" %} <strong>{{ phrases.problem }}</strong> {% if not phrases.waits %}{% translate "It is tried again within an hour." %}{% endif %}</p>
+    {% elif phrases.ready %}<p>{% translate "People can search the pictures for any phrase." %}</p>
+    {% else %}<p>{% blocktranslate trimmed with percent=phrases.percent %}What it needs to read phrases is being downloaded: {{ percent }}%.{% endblocktranslate %}</p>{% endif %}{% endif %}
     {% if under_way %}<p class="soft">{% translate "This goes on by itself, also when you close this page." %}</p>{% endif %}</div>
-    {% if problem %}<form method="post">{% csrf_token %}<button class="btn" name="action" value="again">{% translate "Try again now" %}</button></form>{% endif %}
+    {% if problem or phrases.problem %}<form method="post">{% csrf_token %}<button class="btn" name="action" value="again">{% translate "Try again now" %}</button></form>{% endif %}
   </section>{% endif %}
 </div>
 {% endblock %}

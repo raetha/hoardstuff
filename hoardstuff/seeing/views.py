@@ -1,6 +1,7 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.http import Http404, QueryDict
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -9,10 +10,12 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import needs, siteconfig
 from hoardstuff.accounts.access import admin_required
-from hoardstuff.inventory.access import open_to_change
+from hoardstuff.inventory.access import open_to_change, shelve
+from hoardstuff.inventory.finding import Found
+from hoardstuff.inventory.models import Item
 from hoardstuff.siteconfig.views import rows, save_rows
 
-from . import fetching, keeping, looking, on
+from . import fetching, keeping, looking, on, phrases
 from .words import shown
 
 
@@ -38,10 +41,37 @@ def item_keywords(request, pk):
     return redirect(reverse("item", args=[pk]) + "#keywords")
 
 
-def _asked_for(request) -> fetching.Model:
-    given = request.POST.get("keywords_model", "")
-    pinned = siteconfig.OPTIONS["keywords_model"].pinned
-    return fetching.chosen() if pinned or given not in fetching.MODELS else fetching.MODELS[given]
+def _asked_for(request) -> list[fetching.Model]:
+    """The models that someone is about to turn on."""
+
+    def given(key: str) -> str:
+        return siteconfig.get(key) if siteconfig.OPTIONS[key].pinned else request.POST.get(key, "")
+
+    size = given("keywords_model")
+    size = size if size in fetching.MODELS else siteconfig.get("keywords_model")
+    if not siteconfig.on(given("keywords")):
+        return []
+    return [fetching.MODELS[size], *([fetching.READERS[size]] if siteconfig.on(given("picture_search")) else [])]
+
+
+def _short_of(models: list[fetching.Model]) -> str:
+    """How much free space they need, when there isn't that much."""
+    models = [model for model in models if not model.file_here.exists()]
+    needed = sum(model.needs.during - model.have for model in models) - needs.SPARE * max(len(models) - 1, 0)
+    return needs.size(needed) if models and needs.room() < needed else ""
+
+
+def _rows(models: dict[str, fetching.Model]) -> list[dict]:
+    names = {"small": _("Small"), "medium": _("Medium"), "large": _("Large")}
+    return [{"name": names[key], "needs": one.needs.said, "fits": one.fits()} for key, one in models.items()]
+
+
+def _told(model: fetching.Model) -> dict:
+    """How far a download is."""
+    return {
+        "ready": fetching.ready(model), "percent": fetching.percent(model), "problem": fetching.problem(model),
+        "waits": fetching.waits(model),
+    }  # fmt: skip
 
 
 @never_cache
@@ -50,25 +80,42 @@ def settings(request):
     if request.method == "POST":
         if request.POST.get("action") == "again":
             fetching.retry()
-        elif "keywords" in request.POST and not (model := _asked_for(request)).fits():
+        elif short := _short_of(_asked_for(request)):
             messages.error(
                 request,
-                _("Nothing was saved: that model needs %(needed)s of free space to set up, and there is %(free)s.")
-                % {"needed": model.needs.said["during"], "free": needs.size(needs.room(), up=False)},
+                _("Nothing was saved: that needs %(needed)s of free space to set up, and there is %(free)s.")
+                % {"needed": short, "free": needs.size(needs.room(), up=False)},
             )
         else:
             save_rows(request, "keywords")
             messages.success(request, _("Saved."))
         return redirect("keywords")
     total = looking.pictures().count()
-    page = {"rows": rows("keywords"), "on": on(), "ready": fetching.ready(), "total": total}
-    names = {"small": _("Small"), "medium": _("Medium"), "large": _("Large")}
-    page["needs"] = [
-        {"name": names[key], "needs": one.needs.said, "fits": one.fits()} for key, one in fetching.MODELS.items()
-    ]
-    page["free"] = needs.size(needs.room(), up=False)
+    page = {
+        "rows": rows("keywords"), "on": on(), "total": total, "free": needs.size(needs.room(), up=False),
+        "needs": _rows(fetching.MODELS), "phrase_needs": _rows(fetching.READERS),
+    }  # fmt: skip
     if page["on"]:
-        page |= {"percent": fetching.percent(), "problem": fetching.problem(), "waits": fetching.waits()}
+        page |= _told(fetching.chosen())
         page["done"] = total - looking.waiting().count()
         page["under_way"] = not page["problem"] and (not page["ready"] or page["done"] < total)
+    if phrases.on():
+        page["phrases"] = _told(fetching.reader())
+        page["under_way"] |= not page["phrases"]["ready"] and not page["phrases"]["problem"]
     return render(request, "keywords.html", page)
+
+
+@never_cache
+def pictures(request):
+    """The things whose pictures look like a phrase. The search page asks for them once it is there itself, since a
+    small machine takes some seconds to read a phrase."""
+    phrase = request.GET.get("q", "").strip()
+    if not phrases.can_find(phrase):
+        raise Http404
+    listed = Found(request.user, QueryDict(urlencode({"q": phrase})))  # above it on the search page
+    shelves = listed.shelves
+    sure, perhaps = phrases.find(request.user, phrase, without={item.pk for item in listed.items})
+    items = Item.objects.filter(collection__in=shelves).select_related("box", "owner").in_bulk([*sure, *perhaps])
+    sure, perhaps = (list(shelve((items[one] for one in some if one in items), shelves)) for some in (sure, perhaps))
+    template = "_looks_like.html" if "X-Part" in request.headers else "looks_like.html"
+    return render(request, template, {"sure": sure, "perhaps": perhaps, "phrase": phrase, "others": bool(listed.items)})

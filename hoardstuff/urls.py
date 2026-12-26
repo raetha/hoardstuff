@@ -55,6 +55,7 @@ urlpatterns = [
     path("scan/card/", cards.seen, name="card_seen"),
     path("scan/put/", tagging.put, name="tag_put"),
     path("search/", finding.search, name="search"),
+    path("search/pictures/", seeing.pictures, name="search_pictures"),
     path("search/pick/", finding.pick, name="pick"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("several/", several.pick, name="several"),

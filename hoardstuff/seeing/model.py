@@ -1,8 +1,8 @@
 """The model that looks at pictures: SigLIP 2 (B/32, 256 pixels) by Google, under the Apache License 2.0.
 
 It turns a picture into 768 numbers, which lie close to those of words that describe it. Its other half does the
-same with words. That one is only needed when the list of words changes, so scripts/make_words.py runs it and the
-numbers of our words are in words.npz: a server never needs it.
+same with words. For the list of words, scripts/make_words.py runs that one beforehand. A server only needs it to
+search for any phrase, which is a choice of its own: see reading.py.
 
 It is a plain vision transformer, so numpy is all it takes. A larger library for models would be quicker, but there
 is none for the image that HoardStuff runs in.
@@ -21,6 +21,8 @@ import numpy as np  # noqa: E402
 
 AT_ONCE = 8
 FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
+ONE_A_LAYER = "encoderblock/LayerNorm_0/scale"
+ROWS = 8192  # of a large table at a time
 START = 64 * 1024  # where the numbers begin, after the list of what is where
 
 
@@ -58,8 +60,9 @@ def flat(name: str, kernel):
     return kernel.reshape(into, -1)
 
 
-def convert(source: Path, target: Path) -> None:
-    """Writes the half that looks at pictures the way See reads it. Goes layer by layer, to need little memory."""
+def convert(source: Path, target: Path, half: str = "img", more: dict | None = None) -> None:
+    """Writes one half of the model the way _Half reads it, with some *more* arrays. Goes layer by layer, to need
+    little memory."""
     contents, at = {}, START
     with target.open("wb") as out:
 
@@ -70,15 +73,27 @@ def convert(source: Path, target: Path) -> None:
             contents.setdefault(name, []).append([at, list(array.shape), array.dtype.str])
             at += array.nbytes
 
+        for name, array in (more or {}).items():
+            put(name, array)
         for name, shape, begins in _arrays(source):
-            if not name.startswith("params/img/"):
+            if not name.startswith(f"params/{half}/"):
                 continue
-            name = name.removeprefix("params/img/")
+            name = name.removeprefix(f"params/{half}/")
             whole = np.memmap(source, np.float32, "r", begins, shape)
             if name.endswith("Attention_0/query/kernel"):
                 contents["heads"] = shape[-2]
             elif name == "embedding/kernel":
                 contents["patch"] = shape[0]
+            if name.endswith("Embed_0/embedding"):  # one row for each piece of a word, and by far the largest
+                scales = []
+                for start in range(0, len(whole), ROWS):
+                    part = np.asarray(whole[start : start + ROWS])
+                    scales.append(np.abs(part).max(axis=1, keepdims=True) / 127)
+                    put(name, np.rint(part / scales[-1]).astype(np.int8))
+                rows = contents[name]  # they follow each other
+                contents[name] = [[rows[0][0], list(shape), rows[0][2]]]
+                put(f"{name}:scale", np.concatenate(scales))
+                continue
             for part in whole if "encoderblock" in name else [whole]:
                 if not name.endswith("kernel"):
                     put(name, np.asarray(part).reshape(-1))
@@ -114,8 +129,8 @@ def unit(numbers):
     return numbers / np.linalg.norm(numbers, axis=-1, keepdims=True)
 
 
-class See:
-    """The model, ready to look at pictures."""
+class Half:
+    """What both halves of the model do alike."""
 
     def __init__(self, file: Path):
         self.all = np.memmap(file, np.uint8, "r")
@@ -123,13 +138,8 @@ class See:
             self.contents = json.loads(bytes(self.all[:START]))
         except ValueError as error:
             raise BadModel("not the file it should be") from error
-        self.heads, self.patch = (
-            self.contents.get("heads", 12),
-            self.contents.get("patch", 32),
-        )  # the first files had no word on it
-        places = self._get("pos_embedding").size // self._get("MAPHead_0/probe").size
-        self.side = self.patch * math.isqrt(places)
-        self.layers = len(self.contents["Transformer/encoderblock/LayerNorm_0/scale"])
+        self.heads = self.contents.get("heads", 12)  # the first files had no word on it
+        self.layers = len(next(rows for name, rows in self.contents.items() if name.endswith(ONE_A_LAYER)))
 
     def _get(self, name: str, layer: int = 0):
         at, shape, kind = self.contents[name][layer]
@@ -172,6 +182,16 @@ class See:
             x += self._attend(near, near, name, layer)
             x += self._think(self._norm(x, f"{name}/LayerNorm_1", layer), name, layer)
         return x
+
+
+class See(Half):
+    """The half that looks at pictures."""
+
+    def __init__(self, file: Path):
+        super().__init__(file)
+        self.patch = self.contents.get("patch", 32)
+        places = self._get("pos_embedding").size // self._get("MAPHead_0/probe").size
+        self.side = self.patch * math.isqrt(places)
 
     def _look(self, pictures):
         """The numbers for each picture, from its pixels as whole numbers up to 255."""

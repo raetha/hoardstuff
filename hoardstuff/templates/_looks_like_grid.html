@@ -1,0 +1,1 @@
+<div class="grid">{% for item in items %}<a href="{% url 'item' item.pk %}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small></span></a>{% endfor %}</div>

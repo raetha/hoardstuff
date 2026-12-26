@@ -12,7 +12,7 @@ from hoardstuff import jobs
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import HERE, Picture
 
-from . import fetching, keeping, on, words
+from . import fetching, keeping, on, phrases, words
 from .models import Look
 
 log = logging.getLogger(__name__)
@@ -41,6 +41,10 @@ def recognize_pictures() -> None:
     if file and waiting().exists():
         _look(file, until)
     _judge(until)
+    if not phrases.on():
+        fetching.forget_reader()
+    elif file:
+        fetching.fetch(time.monotonic() + DOWNLOADING, fetching.reader())
 
 
 def _open(picture) -> Image.Image | None:

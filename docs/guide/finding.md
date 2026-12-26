@@ -32,6 +32,15 @@ On a server where [this is turned on](settings.md#keywords-from-pictures), art, 
 
 A thing's page lists them under **Seen in its pictures**. A computer guessed them, so some will be wrong or missing. It can't tell a diamond from glass, for example. Anyone who can change the thing can take one away with **×**, and it doesn't come back unless you bring it back there.
 
+### Any phrase
+
+Where whoever runs the server also turned on [searching for any phrase](settings.md#keywords-from-pictures), type what you remember of a picture in the search box: **a woman reading a book**, **boat in a storm** or **coffee cup**. **In your pictures**, under the other results, shows up to 24 more things whose pictures look like it, the best first. The first time you search for a phrase takes a second or more.
+
+- It works for the same things as the keywords: art, jewelry, stamps and things of your own types.
+- It is best at things, animals, people and scenes, in English. It is weak at colors, counting and feelings: **a red rose** also finds yellow ones.
+- When few or none clearly look like it, it adds some under **Perhaps one of these**. Something wrong still slips in now and then.
+- For something that many of your pictures show, such as flowers, the keywords find more.
+
 They are kept apart from everything you fill in, and never change your own fields, tags or lists. To have your own words on something, use [a list](lists.md) or [a field](types.md#your-own-fields).
 
 ### Unread, unwatched and unplayed

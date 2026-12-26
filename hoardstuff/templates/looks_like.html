@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Search" %} · {% endblock %}
+{% block main %}
+<div class="wrap">
+  <p><a href="{% url 'search' %}?q={{ phrase|urlencode }}">{% blocktranslate trimmed %}Everything for “{{ phrase }}”{% endblocktranslate %}</a></p>
+  <section class="looks-like">{% include "_looks_like.html" %}</section>
+</div>
+{% endblock %}
