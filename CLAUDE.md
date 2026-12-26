@@ -20,7 +20,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - `python scripts/test_upgrade.py origin/dev`: a database from `dev` still works after your migration.
 - `python scripts/test_release.py`: a release made now would work, for new databases and those of the last one. CI does both.
 - `docker build -f docker/Dockerfile -t hoardstuff:test .`, then `scripts/test_image.sh hoardstuff:test sqlite` (or `postgres`, `mariadb`).
-- Look at interface changes in a browser, narrow and wide, light and dark.
+- Look at interface changes in a browser, narrow and wide, light and dark. `scripts/check_pages.js` goes through every page of the demo and finds script errors, what doesn't fit and what axe-core sees, which the tests can't.
 
 ## Code
 
@@ -102,6 +102,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Text on screen is short, plain, and says what happens. Pages must work without JavaScript, apart from adding rows to a type.
 - A day with a time is shown with the filter `moment` (`clock.py`), which knows each person's time zone and 12 or 24 hour clock. In an email it gets the person: `clock.moment(when, person)`.
 - Which database is used comes from `env.database_address`, never from `HOARDSTUFF_DATABASE_URL` alone (`docs/architecture.md`, "Setting up").
+- Text sizes in `app.css` are in `rem` and the widths in `@media` in `em`, so that they follow the text size set in the browser. Only letters on a drawn cover or spine are in pixels.
 - Colours come from the theme's variables in `app.css`, never written out: a server can replace them all. A new variable goes in every theme and in `siteconfig/branding.py`. Words on a colour that isn't a theme's get theirs from `colors.text_on`.
 - A short task that starts from a list or a thing opens over it: put `data-popup` on its link (`static/popup.js`, `docs/architecture.md`, "Popups"). It must still work as a page. A redirect to a next step, not the end, goes through `popups.onward`, and a Cancel link has `data-cancel`.
 - Password managers are kept off every page (`data-1p-ignore` on the body), except where someone signs in or changes how they do. Such a page has an empty `{% block fills %}`, and a field on it that isn't about signing in has `data-1p-ignore`.

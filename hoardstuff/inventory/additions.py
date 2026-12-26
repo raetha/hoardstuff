@@ -19,7 +19,7 @@ from hoardstuff import connections, jobs, lookup
 from hoardstuff.lookup.series import plain_title
 
 from . import history
-from .models import ADDS, HERE, Addition, AdditionList, Item, _without_article
+from .models import ADDS, HERE, Addition, AdditionList, Collection, Item, _without_article
 
 log = logging.getLogger(__name__)
 KINDS = ("Expansion", "Accessory")  # of a board game, that belong with another one
@@ -95,8 +95,10 @@ def _note(item: Item, told) -> None:
 def _around(item: Item):
     """The other things that it could belong with: on the same shelf, or on another one of the same person."""
     shelf = item.collection
-    found = Item.objects.filter(collection__type=shelf.type_id, collection__owner=shelf.owner_id)
-    return found.filter(collection__binned_at=None).exclude(pk=item.pk).select_related("owner", "collection__owner")
+    # Asked by itself: with their numbers, a database finds a title on a shelf of thousands by its index.
+    shelves = list(Collection.objects.filter(type=shelf.type_id, owner=shelf.owner_id).values_list("pk", flat=True))
+    found = Item.objects.filter(collection__in=shelves).exclude(pk=item.pk)
+    return found.select_related("owner", "collection__owner")
 
 
 def _known_as(row: Addition, item: Item) -> list[Item]:

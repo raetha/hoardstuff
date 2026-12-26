@@ -12,7 +12,7 @@ from django.utils import timezone
 from hoardstuff import card_games
 from hoardstuff.decks import keeping, showing
 from hoardstuff.decks.models import Deck, DeckCard
-from hoardstuff.inventory import copies, parting, places, removing
+from hoardstuff.inventory import copies, parting, places, removing, whereabouts
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
 from hoardstuff.lookup import Candidate
 from hoardstuff.plugins.included.scryfall import Scryfall
@@ -415,3 +415,27 @@ def test_cards_from_before_are_asked_for_their_colors(shelf):
     old.refresh_from_db()
     other.refresh_from_db()
     assert old.checked_at.year == 2000 and other.checked_at is None
+
+
+# ---- while copies move
+
+RING = {"source": "scryfall", "source_id": "ring-1"}
+
+
+def test_copies_that_come_to_a_pile_do_not_go_to_a_deck_that_once_had_more(shelf, robin):
+    box = places.from_text("Box", robin)
+    these, pile = (card(shelf, many=4, place=place, **RING) for place in (None, box))
+    found = deck(shelf)
+    keeping.put(found, pile, 4)
+    Item.objects.filter(pk=pile.pk).update(copies=1)
+    assert inside(found) == {("Sol Ring", "main"): 1}
+    whereabouts.move(these, 2, box, by=robin)
+    assert Item.objects.get(pk=pile.pk).copies == 3
+    assert inside(found) == {("Sol Ring", "main"): 1}
+
+
+def test_any_copy_will_do_but_a_foil_or_a_signed_one_is_not_any(shelf):
+    plain, found = card(shelf, **RING), deck(shelf)
+    card(shelf, **RING, data={"finish": "Foil"}, edited=["data.finish"])
+    card(shelf, **RING, signed=True)
+    assert keeping.put_any(found, plain, 3) == 1

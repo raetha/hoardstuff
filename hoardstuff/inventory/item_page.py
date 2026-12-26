@@ -26,6 +26,7 @@ from .places import Places
 
 IN_A_BAY = 40  # of the thing's series
 NEAR = 100  # other copies and editions, or things that could be one
+SHOWN, COPIES = 24, 500  # how many of those are on the page, and of the copies of a card
 
 
 def item(request, pk):
@@ -176,8 +177,11 @@ def _box_of(thing) -> Item | None:
 def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Item]]:
     """The other copies of this very edition, and the other editions and formats, in any collection this person can
     see."""
-    near = Item.objects.filter(copies.near(thing), collection__in=list(shelves)).exclude(pk=thing.pk)
-    near = shelve(near.select_related("box", "owner").order_by("year", "pk")[:NEAR], shelves)
+    others = Item.objects.filter(collection__in=list(shelves)).exclude(pk=thing.pk).select_related("box", "owner")
+    # Of a card every copy counts. A land can come in hundreds of printings, which would leave no room for them.
+    of_card = others.filter(card_key=thing.card_key).order_by("pk")[:COPIES] if thing.card_key else []
+    near = others.filter(copies.near(thing)).exclude(pk__in=[other.pk for other in of_card])
+    near = shelve([*of_card, *near.order_by("year", "pk")[:NEAR]], shelves)
     private.withhold(user, *near)
     found = {"twins": [], "editions": []}
     for other in near:
@@ -186,13 +190,14 @@ def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Ite
         elif thing.work_key and other.work_key == thing.work_key:
             found["editions"].append(other)
     series = seasons.overview(thing, found["editions"] + found["twins"])
-    found = {name: items[:24] for name, items in found.items()}
+    found = {"twins": found["twins"][: max(SHOWN, len(of_card))], "editions": found["editions"][:SHOWN]}
     _tell_yours(user, found["twins"])
     places.tell(*found["twins"])
     loans.tell(user, *found["twins"])
     copies.tell_whose(user, *found["twins"], *found["editions"])
-    for other in found["twins"]:
-        other.can_join = copies.can_join(thing, other, user)
+    if found["twins"]:
+        prefetch_related_objects([thing, *found["twins"]], "pictures")
+        copies.tell_joinable(thing, found["twins"], user, places)
     return {**found, "series_sets": series}
 
 
@@ -202,7 +207,6 @@ def _card_copies(user, thing, twins: list[Item], pictures: list, places: Places)
     if not copies.are_cards(thing.collection.type):
         return {}
     values.tell(user, *twins)
-    prefetch_related_objects(twins, "pictures")
     thing.photos = copies.own_photos(thing, pictures)
     for other in twins:
         other.photos = copies.own_photos(other)

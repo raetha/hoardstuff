@@ -18,7 +18,7 @@ from hoardstuff.plugins import SignInNeeded, beyond
 from hoardstuff.plugins.included.metron import Metron
 
 from .conftest import Answer
-from .test_lego_and_cards import BOLT, BOLT_2010, MAGICIAN, cards, lego  # noqa: F401
+from .test_lego_and_cards import BOLT_2010, MAGICIAN, cards, lego  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 

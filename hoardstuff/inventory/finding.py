@@ -58,7 +58,7 @@ class Found(facets.Narrowed):
         self.words = progress.words(near or self.shelves.values())
         ways = facets.facets_of(
             self.shelves.values(), places, by_item(user), self.lent, asked=near,
-            decked=decks_by_card(user, self.shelves),
+            decked=decks_by_card(self.shelves),
         )  # fmt: skip
         super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 

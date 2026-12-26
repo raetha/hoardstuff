@@ -222,3 +222,12 @@ def test_a_logo_that_is_no_picture_is_refused(client, people, raw):
     client.force_login(people["alex"])
     page = client.post(reverse("look"), {"light_logo": SimpleUploadedFile("logo.svg", raw)})
     assert "a picture HoardStuff can use" in page.text and not siteconfig.get("light_logo")
+
+
+def test_text_grows_with_the_size_that_someone_set_in_their_browser():
+    """Sizes are in rem. Only letters that are part of a drawn cover, spine or place in a book keep theirs."""
+    drawn = re.compile(r"\.(cover|spine|front|slot)\b|var\(--t\)")
+    fixed = [
+        line for line in CSS.splitlines() if re.search(r"font(-size)?:[^;}]*\dpx", line) and not drawn.search(line)
+    ]
+    assert not fixed and not re.search(r"@media[^{]*\dpx", CSS)

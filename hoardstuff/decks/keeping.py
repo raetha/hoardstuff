@@ -74,7 +74,7 @@ def holding(user, items) -> dict[int, list[tuple[DeckCard | None, int]]]:
     }
 
 
-def decks_by_card(user, shelves) -> dict[int, tuple[Deck, ...]]:
+def decks_by_card(shelves) -> dict[int, tuple[Deck, ...]]:
     """The decks that each card is in, for a search. A card in none isn't there."""
     known = [pk for pk, shelf in shelves.items() if has_decks(shelf)]
     if not known:
@@ -89,7 +89,7 @@ def decks_by_card(user, shelves) -> dict[int, tuple[Deck, ...]]:
     return {card: tuple(some.values()) for card, some in found.items()}
 
 
-def called(user, shelves, words: str) -> list[Deck]:
+def called(shelves, words: str) -> list[Deck]:
     """The decks with all of these words in their name."""
     known, words = [pk for pk, shelf in shelves.items() if has_decks(shelf)], words.casefold().split()
     if not known or not words:
@@ -129,11 +129,16 @@ def colors_of(deck: Deck, rows) -> list[str]:
 
 
 def _hold(card: Item) -> list[DeckCard]:
-    """The rows of a card, for changing them. Nobody else can until it is done. They are first brought down to what is
-    really there, or an older row that says more would take what is put in another deck now."""
+    """The rows of a card, for changing them. Nobody else can until it is done."""
     held = Item.objects.select_for_update().get(pk=card.pk)
     card.copies = held.copies
-    rows = rows_of([held]).get(card.pk, [])
+    return settle(held)
+
+
+def settle(card: Item) -> list[DeckCard]:
+    """Brings the rows of a card down to what is really there, and gives them. Before there come to be more copies of
+    it, or before some are put in another deck: an older row that says more would take those."""
+    rows = rows_of([card]).get(card.pk, [])
     there = {row.pk: row.count for row in rows}
     for row in DeckCard.objects.here().filter(item=card):
         if row.count != there.get(row.pk, 0):

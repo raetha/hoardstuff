@@ -44,6 +44,31 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     dialog.showModal();
   });
 
+  // A row that was changed in a list stays where it was on the screen, and the button that did it keeps the focus, so
+  // that it can be pressed again. The server answers with the address of that row.
+  document.addEventListener("submit", ({ target, submitter }) => {
+    const row = target.closest("li[id]");
+    if (!row) return;
+    const kept = { hash: `#${row.id}`, top: row.getBoundingClientRect().top, button: submitter?.name };
+    try {
+      sessionStorage.setItem("row", JSON.stringify(kept));
+    } catch {} // Nothing can be kept, so the page starts at the row.
+  });
+  try {
+    const { hash, top, button } = JSON.parse(sessionStorage.getItem("row")) ?? {};
+    sessionStorage.removeItem("row");
+    const row = hash === location.hash && document.getElementById(hash.slice(1));
+    if (row) {
+      const pressed = button && row.querySelector(`button[name="${CSS.escape(button)}"]`);
+      const back = () => {
+        scrollBy({ top: row.getBoundingClientRect().top - top, behavior: "instant" });
+        if (pressed) pressed.focus({ preventScroll: true });
+      };
+      back();
+      addEventListener("load", () => requestAnimationFrame(back), { once: true }); // the browser goes to the row once more
+    }
+  } catch {} // Then the page starts at the row.
+
   // Password managers only belong where someone signs in or changes how they do (`fills` in base.html). 1Password
   // reads that from the body. LastPass, Bitwarden and Dashlane want it on each field, also on one that comes later.
   const quiet = () => {
@@ -58,7 +83,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
 
   // The ways to narrow a search are folded away only where there is no room beside the results.
   const sieve = $("[data-sieve]");
-  if (sieve && matchMedia("(min-width: 761px)").matches) sieve.open = true;
+  if (sieve && matchMedia("(min-width: 47.5625em)").matches) sieve.open = true;
 
   // What fields and buttons need, on the page and again in each popup (popup.js).
   const wire = (root) => {
@@ -96,7 +121,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     if (format) {
       const fit = () => {
         for (const field of root.querySelectorAll("[data-only]")) {
-          field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input", field).value;
+          field.hidden = !field.dataset.only.split(",").includes(format.value) && !$("input, select, textarea", field).value;
         }
       };
       format.addEventListener("change", fit);

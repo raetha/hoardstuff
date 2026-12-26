@@ -71,8 +71,9 @@ def cut_out(photo, corners, shape: float):
     """Only the card. Without *corners*, where it seems to be, or the whole photo when that can't be told."""
     if not corners:
         for guess in spines.guesses(photo):
-            card = cropping.flat(photo, guess, least=1)
-            if abs(min(card.size) / max(card.size) - shape) < NEARLY and min(card.size) >= 60:
+            places = cropping.in_pixels(photo, guess)
+            size = cropping.size_between(places) if places else (0, 1)
+            if abs(min(size) / max(size) - shape) < NEARLY and min(size) >= 60:
                 corners = guess
                 break
     return cropping.flat(photo, corners, shape=shape) if corners else photo

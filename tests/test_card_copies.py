@@ -375,7 +375,7 @@ def test_a_card_in_a_deck_counts_there_and_the_rest_in_its_box(robin, forest, ho
     assert in_deck(deck) == {None: 30, "Long box": 10}
     page = robin.get(reverse("item", args=[forest.pk]))
     assert with_decks(page) == [(40, "Elves"), (160, "Long box")]
-    assert "at Home › Tin" in page.text and "Take them out of Elves" in page.text
+    assert "at Home › Tin" in page.text and "Take out of Elves" in page.text
     # Only what is in no deck can be moved.
     boxed = Item.objects.get(place=house[0])
     assert with_decks(spread(robin, forest, 999, house[1], source=boxed)) == [(40, "Elves"), (160, "Tin")]
@@ -412,3 +412,52 @@ def test_scanning_with_a_photo_into_a_deck_puts_all_of_them_in(robin, binder, de
     signed = robin.get(find, {"title": "Lightning Bolt", "number": "146"}).context["result"].candidates[0].signed
     robin.post(add, {"candidate": signed, "copies": "3", "photo": photo(), "deck": deck.pk})
     assert sorted(row.count for row in deck.cards.all()) == [1, 2]
+
+
+# ---- nothing is lost when copies move
+
+
+@pytest.mark.parametrize(
+    "noted",
+    [
+        {"signed": True},
+        {"data": {"finish": "Foil"}, "edited": ["data.finish"]},
+        {"condition": "mint"},
+        {"store": "The card shop"},
+        {"notes": "From grandpa"},
+    ],
+)
+def test_moving_copies_never_mixes_them_with_others_that_are_not_just_like_them(robin, binder, house, noted):
+    these = Item.objects.create(collection=binder, copies=4, place=house[0], **FOREST | noted)
+    Item.objects.create(collection=binder, copies=3, place=house[1], **FOREST)
+    robin.post(reverse("item_spread", args=[these.pk]), {"from": these.pk, "to": house[1].pk, "many": 2})
+    there = Item.objects.filter(place=house[1]).order_by("pk")
+    assert [one.copies for one in there] == [3, 2]
+    assert all(getattr(there[1], name) == value for name, value in noted.items())
+
+
+def test_scanning_some_copies_into_a_box_counts_them_with_those_there(robin, binder, house):
+    these, there = (Item.objects.create(collection=binder, copies=4, place=place, **FOREST) for place in house)
+    robin.post(reverse("place_scan", args=[house[1].pk]), {"item": these.pk, "count": 2})
+    assert dict(Item.objects.values_list("pk", "copies")) == {these.pk: 2, there.pk: 6}
+
+
+def test_a_land_in_hundreds_of_printings_still_finds_all_its_copies(robin, binder):
+    mine = Item.objects.create(collection=binder, **FOREST)
+    for n in range(110):
+        other = {"source_id": f"x-{n}", "series_number": f"{n}", "year": 1995}
+        Item.objects.create(collection=binder, **FOREST | other)
+    for n in range(30):
+        Item.objects.create(collection=binder, data={"certificate_number": str(n)}, **FOREST)
+    shown = robin.get(reverse("item", args=[mine.pk])).context
+    assert shown["copies_in_all"] == len(shown["card_copies"]) == 31
+
+
+def test_a_page_does_not_ask_more_for_each_copy(robin, binder, house, asks):
+    made = [Item.objects.create(collection=binder, notes=str(n), place=house[n % 2], **FOREST) for n in range(3)]
+    page = reverse("item", args=[made[0].pk])
+    asks(robin, page)
+    few = asks(robin, page)
+    for n in range(12):
+        Item.objects.create(collection=binder, notes=f"more {n}", place=house[n % 2], **FOREST)
+    assert asks(robin, page) <= few

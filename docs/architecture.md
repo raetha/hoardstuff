@@ -109,7 +109,7 @@ Of a card people care about each copy: its corners, its finish, its grade. They 
 - `copies.piles` leaves one tile for each card and person, with the sum on it. Two people's copies stay two tiles. The list and the editions show each copy, for what sets it apart, and so does a public page, whose card pages don't list the others.
 - **A photo of someone's own copy** is a `Picture` without a `source_url` (`copies.own_photos`). It never takes the place of the published picture. Only the card itself is kept: `static/card-photo.js` finds it, by lining it up with the published picture where there is one, and otherwise by its edges. `inventory/cropping.py` cuts it out, as for spines. Without JavaScript the server looks for the edges, and keeps the whole photo when it finds none.
 - Nothing is counted with a copy that has a photo, since nobody could then tell which one it shows. While scanning, the photographed one becomes an item and the rest are counted with those that have none.
-- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. The rows add up to all copies on the page. A card in a deck is there and not also in its box, so each row of places only counts the copies that are in no deck, and only those can be moved.
+- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. Nobody is asked then, so what only one of them says sets them apart too: a foil isn't counted with those that don't say. Scanning into a box goes the same way. The rows add up to all copies on the page. A card in a deck is there and not also in its box, so each row of places only counts the copies that are in no deck, and only those can be moved.
 
 ## What is missing from a series
 
@@ -797,6 +797,9 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 - The focus ring is a light and a dark line, so one shows on every wall.
 - A spine's or cover's colour comes from its picture, so `colors.text_on` picks the words' colour, and falls back to black when neither ink nor white is strong enough.
 - A popup is the browser's own `<dialog>`, which keeps the focus in it and gives it back. It opens with the focus on its heading, and what is said over the page is a `status` that screen readers read out.
+- Text sizes and the widths where the layout changes follow the text size set in the browser (`rem` and `em`), so a page with large text gets the layout of a narrow screen. Only letters drawn on a cover or spine keep their size in pixels.
+- A row that is changed in a list stays where it was on the screen, and its button keeps the focus, when the page comes back with the row's address (`app.js`).
+- The name of a button for screen readers holds the words that are on it, first where that reads well, so that someone can say them to press it.
 - Columns in a chart with many years are narrower than a finger. The table under it has the same links.
 
 ## Towards hoardstuff.com

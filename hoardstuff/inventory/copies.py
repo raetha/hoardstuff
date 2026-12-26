@@ -212,13 +212,19 @@ def alike(item, many: int, place: Place | None, *, by, noted: bool = True) -> It
 
 
 def _just_like(item, other, *, noted: bool = True) -> bool:
-    """Whether nothing but its place sets another copy of this card apart."""
-    return (
-        (other.notes == item.notes or not noted and not other.notes)
-        and same(item, other)
-        and not has_own_photo(other)
-        and not differences(item, other, wherever=True)
-    )
+    """Whether nothing but its place sets another copy of this card apart. Nobody is asked, so what only one of them
+    says counts too: a foil isn't one of those that don't say."""
+    if not same(item, other) or has_own_photo(other) or (item.value is None) != (other.value is None):
+        return False
+    typed = {*item.edited, *other.edited}
+    for field in details.fields_of(item.collection):
+        path, about_it = field.path, field.part in ("thing", "details") and not field.private
+        if path in ADDED_UP and path != "notes" or about_it and path not in typed:
+            continue
+        one, two = details.read(item, path) or None, details.read(other, path) or None
+        if one != two and (noted or about_it or two is not None):
+            return False
+    return True
 
 
 def any_of(item) -> list[Item]:
@@ -228,7 +234,7 @@ def any_of(item) -> list[Item]:
         return [item]
     others = Item.objects.filter(collection=item.collection_id, card_key=item.card_key, owner=item.owner_id, box=None)
     found = [item]
-    for other in others.exclude(pk=item.pk).select_related("owner"):
+    for other in others.exclude(pk=item.pk).select_related("owner").prefetch_related("pictures"):
         other.collection = item.collection
         if _just_like(item, other):
             found.append(other)
@@ -349,7 +355,11 @@ def count_more(item, many: int = 1) -> None:
     """One more copy that is just like it, or several."""
     if item.box_id:
         return  # it goes with its box
+    from hoardstuff.decks import keeping as decks
+
     history.watch(item)
+    if item.card_key:
+        decks.settle(item)
     # Counted by the database, so that two people adding one at the same time make two.
     Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lte=MOST - many).update(copies=F("copies") + many)
     item.refresh_from_db(fields=["copies"])
@@ -415,7 +425,10 @@ def hand_over(item, other, count: int) -> None:
     both = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
     if len(both) < 2 or not 0 < count < both[item.pk].copies:
         return
+    from hoardstuff.decks import keeping as decks
+
     one, two = both[item.pk], both[other.pk]
+    decks.settle(two)
     for name in ("price", "value"):
         if (whole := getattr(one, name)) is not None:
             share = _share(whole, count, one.copies)
@@ -438,13 +451,34 @@ def can_join(item, other, user) -> bool:
     return not has_own_photo(item) and not has_own_photo(other)
 
 
-def may_join(item, other, user) -> bool:
-    """The same for two that are known to be copies of one edition."""
+def tell_joinable(item, others, user, seen) -> None:
+    """Says of each of these as `can_join` what can_join() would, but asks the database only once. *seen* are the
+    places.Places of this person. Fetch the pictures of cards before it."""
+    could = set()
+    if not has_own_photo(item) and not seen.hides(item):
+        for other in others:
+            if same(item, other) and _go_together(item, other, user) and not has_own_photo(other):
+                if not seen.hides(other):
+                    could.add(other.pk)
+    if could:
+        boxes = set(Item.everything.filter(box__in=[item.pk, *could]).values_list("box", flat=True))
+        could = set() if item.pk in boxes else could - boxes
+    for other in others:
+        other.can_join = other.pk in could
+
+
+def _go_together(item, other, user) -> bool:
+    """What the two themselves say about whether this person may count them as one."""
     if item.pk == other.pk or item.collection_id != other.collection_id or item.belongs_to != other.belongs_to:
         return False
     if item.box_id or other.box_id or item.copies + other.copies > MOST:
         return False
-    if not item.can_change(user) or not other.can_change(user):
+    return item.can_change(user) and other.can_change(user)
+
+
+def may_join(item, other, user) -> bool:
+    """The same for two that are known to be copies of one edition."""
+    if not _go_together(item, other, user):
         return False
     # Someone who may not know of a place isn't to hear that the two are in different ones.
     kept = {thing.place_id for thing in (item, other)} - {None}
@@ -457,14 +491,13 @@ def may_join(item, other, user) -> bool:
 ADDED_UP = ("owner", "copies", "price", "value", "valued_on", "notes")
 
 
-def differences(item, other, *, wherever: bool = False) -> list[str]:
+def differences(item, other) -> list[str]:
     """The names of what is noted differently about two copies, and would be lost if they became one. What one of
-    them doesn't say is no difference, and neither is what only a source said. With *wherever*, their place isn't
-    asked about."""
+    them doesn't say is no difference, and neither is what only a source said."""
     typed = {*item.edited, *other.edited}
     found = []
     for field in [*details.fields_of(item.collection), details.PLACE]:
-        if field.path in ADDED_UP or wherever and field is details.PLACE:
+        if field.path in ADDED_UP:
             continue
         one, two = details.read(item, field.path), details.read(other, field.path)
         if field.part in ("thing", "details") and field.path not in typed and not field.private:
@@ -502,6 +535,8 @@ def join(item, other, *, by) -> list[str]:
     item.valued_on = min(filter(None, (item.valued_on, other.valued_on)), default=None)
     if other.notes != item.notes:
         item.notes = "\n".join(filter(None, (item.notes, other.notes)))
+    for one in (item, other):
+        decks.settle(one)
     item.copies += other.copies
     item.added_at = min(item.added_at, other.added_at)
     _join_pictures(item, other)

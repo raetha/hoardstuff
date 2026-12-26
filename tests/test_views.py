@@ -129,6 +129,19 @@ def test_cards_open_with_a_choice_of_game(robin, make):
     assert len(_titles(together)) == 4 and not together.context["landing"]
 
 
+def test_the_choice_of_sets_stays_whatever_else_is_picked(robin, make):
+    more = {"Snorlax": ("Jungle", "Red"), "Mew": ("Base Set", "Blue")}
+    more = [{"title": one, "maker": "Pokémon", "series": of, "data": {"colors": [c]}} for one, (of, c) in more.items()]
+    shelf = make("card-games", *CARDS, *more)
+    every = [name for _key, name in robin.get(_at(shelf) + "?part=_all").context["sets_in"]]
+    assert "Jungle" in every and len(every) > 1
+    # What is left is of one set, and later the game has only one.
+    picked = robin.get(_at(shelf) + "?part=_all&data.colors=red")
+    assert _titles(picked) == ["Snorlax"] and [name for _key, name in picked.context["sets_in"]] == every
+    game = next(one.key for one in picked.context["sections"] if one.name == "Magic: The Gathering")
+    assert 'id="series"' in robin.get(f"{_at(shelf)}?part={game}").content.decode()
+
+
 def test_a_search_goes_through_everything(robin, make):
     shelf = make("card-games", *CARDS)
     page = robin.get(_at(shelf) + "?q=pikachu")

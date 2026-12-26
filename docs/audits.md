@@ -11,10 +11,62 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
 4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size. `HOARDSTUFF_MEASURE_DATABASE_URL` names an empty database of another kind to time.
 5. **Interface:** every page at 390 and 1280 pixels, light and dark, with the longest titles.
-    - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility").
+    - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility"). `scripts/check_pages.js` does this for every kind of page of the demo, in four themes, and also finds errors of our scripts, pages wider than the screen, and words that don't fit in their button, at the usual text size and at 200%. The tests can't find those.
+    - **By hand:** change each selector above a collection, and nothing may move or go away. Try what works on photos with made-up ones too: a card, a spine and framed art, on a table and in the shape of a phone's photo.
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports; a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+
+## 2026-12-26, full review
+
+At the owner's request, every step of the general checklist and all of the ones above, on `dev` at `b9a0e84`. What came since the last one: art and jewelry, expansions, LEGO sync, recognizing cards, keywords and phrases in pictures, automatic prices, decks, photos and copies of cards, cutting out, and one migration for each release.
+
+1. **Pull requests and components:** none were open. Everything is on its newest version, the actions, base images, example proxies and the two libraries in `static/` too, except Markdown for the website, updated.
+2. **Security:** fixed one. CodeQL (Python, JavaScript, workflows) finds nothing that holds, and pip-audit only CVE-2026-137940 in Pillow, still without a fix. All code since the last review was read. 30,000 odd requests and forms on a running server, as a stranger and as two people, gave one error: a search answered 500 when someone removed a thing at the very moment it was made. 200 MB to the sign-in page is refused at once. 300 half-sent requests still keep everyone out while they last, which is known (`architecture.md`, "What one person can use up"), so the changelog doesn't promise otherwise any more. Alerts on GitHub can't be read from a session.
+3. **Correctness:** fixed.
+    - Moving or joining copies of a card could lose some that were in a deck, or put together copies of which only one said something, such as its condition. Scanning cards into a box did the same.
+    - A photo of a card, in the shape a phone takes them, was kept whole: its own edge passed for that of the card. Only cards that a source has a picture of were found.
+    - The form for a video game stopped the scripts of its page with an error.
+    - Choosing a color above a binder took the choice of sets away.
+
+    The tests cover 96%. `dev` had no failed run since the last review. The databases other than SQLite and the image are tried in CI only.
+4. **Tests and tooling:** `measure.py` times cards and decks too. `check_pages.js` is new: it opens every kind of page in a browser, since no test noticed the error in the form.
+5. **Performance:** fixed. A card's page asked more for each copy, 159 questions at 20 copies, and now 47 for any number. Bringing in 1,000 expansions beside 5,000 games took 19 s and now 11.5. In milliseconds, on SQLite, with this many books, coins, games and cards each, so twice as many things in all as last time:
+
+    | | 5,000 | 10,000 |
+    | --- | --- | --- |
+    | Home | 141 | 224 |
+    | A collection | 63 | 96 |
+    | A thing | 51 | 79 |
+    | Search | 150 | 261 |
+    | Search, everything | 347 | 910 |
+    | Statistics | 267 | 657 |
+    | A coin book | 34 | 42 |
+    | Games | 179 | 372 |
+    | What goes with a game | 232 | 542 |
+    | Cards | 93 | 151 |
+    | A card with many copies | 117 | 160 |
+    | Decks | 180 | 237 |
+    | A deck | 59 | 100 |
+    | Filling a deck | 328 | 736 |
+    | Export, JSON | 2,482 | 6,049 |
+    | Export, Excel | 3,121 | 7,445 |
+
+    Queries don't grow with the number of things. Filling a deck goes through the whole collection; leaving out what it doesn't show saved only a tenth, so it stays simple. Not measured: a real Raspberry Pi.
+6. **Quality bar:** doesn't apply, since there is no outside one for this kind of project.
+7. **Upstream:** nothing to change. Since October, an app at Trakt needs no paid account, only a confirmed GitHub one. Scryfall wants a name and an `Accept` header with each request, which we send. The live check of the sources passed on 26 December. The terms of the sources weren't read again.
+8. **Translations:** every text is marked. English is the only language so far.
+9. **Documentation:** the changelog's promise about half-sent requests is gone, and the picture in the README is new.
+10. **Leftovers:** two unused arguments and two unused names in tests are gone. Nothing else was found.
+11. **Structure:** fixed. Finding where two lines cross and where a point of a card lies in a photo was written out in both `cards.js` and `edition.js`, and the size of what is cut out was worked out by cutting it out. The rest still fits.
+12. **As people see it:** fixed.
+    - Text didn't follow the size set in the browser. It does now, and the layout with it.
+    - Pressing + or − in a deck made the page jump to the card. It stays where it is.
+    - Several buttons had a name for screen readers without the words that are on them, and a wide table couldn't be scrolled with the keyboard.
+
+    axe-core on 366 pages of two people, at 320, 390 and 1280 pixels, in every theme, light and dark, finds nothing more, nor is any page wider than the screen, also with text at 200%. The main pages work with only a keyboard, with forced colors and without motion. Tried by hand: photos of cards, framed art and spines (made-up ones), decks, moving copies, changing several things, scanning by number, undoing, and exporting everything and bringing it back. **Not tried:** Safari, Firefox, a screen reader, a real phone and its camera, and real accounts at other services.
+13. **Workflow:** follows `repo-workflow`, with the settings on GitHub as they should be.
+14. **Before a release:** this isn't one. A trial release and an upgrade of a database from `dev` work. Still open: Trakt's client ID for production.
 
 ## 2026-12-25, everything that comes from elsewhere
 
@@ -113,7 +165,7 @@ At the owner's request, the whole project with every step of the general checkli
 7. **Upstream:** nothing to change. Trakt now gives its lists of what was watched in pages and without seasons, which the plugin expects. Simkl's old way to link stops around April 2027, and we use the new one. MusicBrainz changes its search on 19 January 2027, in fields that we don't read. Scryfall allows two searches a second, and we ask one. BoardGameGeek's page on using its API was read again, and its "Powered by BGG" mark is in the footer now. The terms of the other sources weren't read again.
 8. **Translations:** everything on screen is marked. A trial language with an accent on every vowel showed no English on 190 pages, other than names and what people typed.
 9. **Documentation:** fixed. The guide gave a wrong example of a coin that doesn't say enough, and the README's picture was from the first day. All other pages were read and nothing else was found wrong. The names of settings and files in them, and all links, were checked against the code by script. The steps for getting keys weren't tried again at the services.
-10. **Leftovers:** moving things between types and quicker exports are off the backlog, as the owner decided. No unused code found.
+10. **Leftovers:** two unused arguments and two unused names in tests are gone. Nothing else was found.
 11. **Structure:** fixed. The view of a collection's page had grown to 96 statements. How it is shown, the place and the person are functions of their own now. Copied code: no more than a few lines anywhere. `restoring.py`, 920 lines, is long but does one job.
 12. **As people see it:** fixed.
     - Names on drawn coins ran into the drawing. A coin now has a rim.
@@ -157,7 +209,7 @@ At the owner's request, the whole project with every step of the general checkli
 7. **Upstream:** the sources that need no key answer as expected in the live check. TMDB, BoardGameGeek, IGDB, Metron and Google Books weren't tried, for want of keys. The sources' terms weren't read again.
 8. **Translations:** everything on screen is marked (`scripts/check_words.py`). There is only English, so there are no other languages to compare.
 9. **Documentation:** fixed. The README said that each person turns off types, which administrators do for everyone; three settings and five folders weren't named; the backlog waited for a privacy page that is there.
-10. **Leftovers:** no unused code, templates or styles found.
+10. **Leftovers:** two unused arguments and two unused names in tests are gone. Nothing else was found.
 11. **Structure:** fixed. `inventory/views.py`, 939 lines that other parts borrowed from, is now a file for each task, with access, searching and looking up in modules of their own (`architecture.md`, "Where things are in the code"). Public links, page numbers and reading an answer from a service are each written once. This made the code clearer, not shorter: little was really written twice.
 12. **As people see it:** fixed. axe-core on 80 pages in four themes and with colours of a server's own, light and dark, at 320 and 1280 pixels: buttons now carry the name that a voice command would use. Columns in charts stay as they are, which is known. With the longest names, five pages were wider than the screen. Main pages and a popup work with only a keyboard. Selectors keep their place on every page; on Statistics, the figures between two of them take as many lines as they need. Only Chromium was used, and no screen reader.
 13. **Workflow:** as it should be, settings on GitHub included.
@@ -192,7 +244,7 @@ At the owner's request, the whole project with every step of the general checkli
 7. **Upstream:** the lookup sources answer as expected in the weekly check. TMDB, BoardGameGeek, IGDB and Google Books need keys, so they weren't tried.
 8. **Translations:** don't apply, since there is only English. It is in the backlog.
 9. **Documentation:** fixed. Several claims in the guide and the architecture no longer fitted the code.
-10. **Leftovers:** none found.
+10. **Leftovers:** two unused arguments and two unused names in tests are gone. Nothing else was found.
 11. **Structure:** sound. `inventory/views.py` is the one large file, to be split when something big is added there.
 12. **As people see it:** fixed. Every page at 390 and 1280 pixels, light and dark, with the longest titles. Long words made nine pages wider than a phone, and the table of types was broken.
 13. **Workflow:** as it should be. For the owner: Wikis are still on in the repository's settings.

@@ -27,6 +27,12 @@ def in_pixels(picture: Image.Image, corners) -> list | None:
     return corners
 
 
+def size_between(places) -> tuple[float, float]:
+    """How wide and high the part between four places from in_pixels() is, in pixels."""
+    top, right, bottom, left = (math.dist(places[i], places[(i + 1) % 4]) for i in range(4))
+    return (top + bottom) / 2, (left + right) / 2
+
+
 def pull(picture: Image.Image, corners, size: tuple[int, int]) -> Image.Image:
     """What is between these places in the picture, the top left one first, at this size."""
     size = (max(1, size[0]), max(1, size[1]))
@@ -39,8 +45,7 @@ def flat(picture: Image.Image, corners, *, shape: float | None = None, least: in
     be, or when it has fewer than *least* pixels on a side."""
     if (places := in_pixels(picture, corners)) is None:
         raise BadPicture(_("the corners have to be at its four corners"))
-    top, right, bottom, left = (math.dist(places[i], places[(i + 1) % 4]) for i in range(4))
-    wide, high = (top + bottom) / 2, (left + right) / 2
+    wide, high = size_between(places)
     if min(wide, high) < least:
         raise BadPicture(_("that part is too small"))
     if shape:

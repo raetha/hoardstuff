@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Times the pages people wait for, with collections of 5,000 books, as many coins and as many board games:
+"""Times the pages people wait for, with collections of 5,000 books, as many coins, board games and cards:
 .venv/bin/python scripts/measure.py [things]
 
 Uses a new SQLite database in a temporary folder, or the empty one that HOARDSTUFF_MEASURE_DATABASE_URL names.
@@ -91,6 +91,35 @@ def fill_games(alex: User, total: int) -> Collection:
     return shelf
 
 
+def fill_cards(alex: User, total: int) -> tuple[Collection, int, int]:
+    """As many cards in sets of 250, with decks. One of them is a land that comes in 200 printings, and of which there
+    are 30 copies that each have a grade of their own."""
+    from hoardstuff.decks import keeping
+
+    shelf = Collection.objects.create(owner=alex, name="Cards", type=CollectionType.objects.get(slug="card-games"))
+    made = {"collection": shelf, "maker": "Magic: The Gathering", "source": "scryfall"}
+    boxes = [places.from_text(f"Study > Box {n}", alex) for n in range(20)]
+    cards = [
+        Item.objects.create(
+            **made, title=f"Card {n}", source_id=f"card-{n}", series=f"Set {n // 250}", series_number=str(n % 250 + 1),
+            copies=1 + n % 4, place=boxes[n % 20], data={"kind": ("Creature", "Instant", "Land")[n % 3]},
+        )
+        for n in range(total - 230)
+    ]  # fmt: skip
+    for n in range(200):
+        Item.objects.create(**made, title="Forest", source_id=f"forest-{n}", series=f"Set {n}", series_number="280")
+    for n in range(30):
+        forest = Item.objects.create(
+            **made, title="Forest", source_id="forest-0", series="Set 0", series_number="280",
+            data={"certificate_number": str(n)}, place=boxes[n % 20],
+        )  # fmt: skip
+    for n in range(20):
+        deck = shelf.decks.create(owner=alex, name=f"Deck {n}", game=made["maker"])
+        for card in cards[n * 60 : n * 60 + 60]:
+            keeping.put(deck, card)
+    return shelf, forest.pk, deck.pk
+
+
 def timed(name: str, work, before=lambda: None) -> None:
     work()  # the first time also loads templates
     spent = []
@@ -112,6 +141,7 @@ def main() -> None:
         alex, shelf = fill(total)
         coins, book = fill_coins(alex, total)
         games = fill_games(alex, total)
+        cards, forest, deck = fill_cards(alex, total)
     client = Client()
     client.force_login(alex)
 
@@ -143,10 +173,14 @@ def main() -> None:
         "Starting a coin book": f"/collections/{coins.pk}/books/new/",
         "Games": f"/collections/{games.pk}/", "A game": f"/items/{game}/",
         "What goes with a game": f"/items/{game}/additions/",
+        "Cards": f"/collections/{cards.pk}/", "Cards, as a list": f"/collections/{cards.pk}/?view=list",
+        "Cards, as sets": f"/collections/{cards.pk}/?view=series", "A card with many copies": f"/items/{forest}/",
+        "Decks": f"/collections/{cards.pk}/?view=decks", "A deck": f"/collections/{cards.pk}/decks/{deck}/",
+        "Filling a deck": f"/collections/{cards.pk}/decks/{deck}/fill/",
         "Export, JSON": f"/export/file/?collection={shelf.pk}&format=json",
         "Export, Excel": f"/export/file/?collection={shelf.pk}&format=xlsx",
     }  # fmt: skip
-    print(f"With {total:,} books in one collection, as many coins in another, and as many games")
+    print(f"With {total:,} books in one collection, as many coins in another, as many games, and as many cards")
     for name, address in pages.items():
         timed(name, page(address))
     for name in ("Search, everything", "Statistics"):  # with nothing kept in memory: see hoardstuff/kept.py
