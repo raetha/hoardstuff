@@ -80,18 +80,22 @@ def movable(user, items, seen: places.Places) -> list[Item]:
     return found
 
 
-def move(item: Item, many: int, place: Place | None, *, by) -> None:
-    """Puts some copies of an item in another place. The caller asked movable(), and is in history.doing().
+def move(item: Item, many: int, place: Place | None, *, by) -> Item:
+    """Puts some copies of an item in another place, and gives the item that they are now. The caller asked whether
+    the person may, and is in history.doing().
 
-    They are counted with the ones that are there already if nothing sets those apart, so that moving cards about
-    doesn't leave a trail of items."""
+    Those that are in no deck are counted with the ones that are there already if nothing sets those apart, so that
+    moving cards about doesn't leave a trail of items."""
     history.watch(item)
     if many >= item.copies:
         places.put([item], place)
-    elif there := copies.alike(item, many, place, by=by):
+        return item
+    decks.tell(item)
+    if many <= item.free and (there := copies.alike(item, many, place, by=by)):
         history.watch(there)
         copies.hand_over(item, there, many)
-    else:
-        apart = copies.set_apart(item, by=by, count=many)
-        apart.place = place
-        apart.save()
+        return there
+    apart = copies.set_apart(item, by=by, count=many)
+    apart.place = place
+    apart.save()
+    return apart

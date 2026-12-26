@@ -21,7 +21,7 @@ from hoardstuff.lists.keeping import favorites_of, put
 from hoardstuff.plugins import Record
 from hoardstuff.tracking import syncing
 
-from .test_watching import DUNE, HEAT, films, heat, linked, on_trakt  # noqa: F401
+from .test_watching import DUNE, films, heat, linked, on_trakt  # noqa: F401
 
 
 @pytest.fixture(autouse=True)

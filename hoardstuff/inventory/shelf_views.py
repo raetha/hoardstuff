@@ -120,7 +120,11 @@ def _collection_page(request, shelf):
     people = [] if shelf.public else shelf.people
     items, whose = _of_person(items, shelf, people, request.GET.get("whose", ""))
     series = request.GET.get("series", "").strip().lower()
-    sets_in = _sets_in(items) if shelf.type.series_label == "Set" else []
+    # Whatever else was picked, the choice stays where it is. Only a game has sets of its own.
+    sets_in = _sets_in(shelf.items.all()) if shelf.type.series_label == "Set" else []
+    several_sets = len(sets_in) > 1
+    if several_sets and part:
+        sets_in = _sets_in(shelf.items.filter(parts.within(part)))
     if series:
         items = items.filter(series_key=series)
     if view == "series":
@@ -193,7 +197,7 @@ def _collection_page(request, shelf):
             "quiet": whole_series.is_quiet(shelf),
             "set_view": shelf.usual_view if shelf.usual_view in ("covers", "album", "shelf") else "covers",
             "has_missing": not shelf.public and whole_series.way_of(shelf) is not None,
-            "series": series, "sets": sets, "sets_in": sets_in if len(sets_in) > 1 else [],
+            "series": series, "sets": sets, "sets_in": sets_in if several_sets else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
             "books": slots.lay_out(request.user, shelf, list(shelf.slot_books.all())) if view == "books" else [],

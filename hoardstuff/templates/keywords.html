@@ -10,8 +10,8 @@
     <h2>{% translate "What it needs" %}</h2>
     <h3>{% translate "Keywords from pictures" %}</h3>
     {% include "_needs.html" %}
-    <h3>{% translate "Searching for any phrase comes on top of that" %}</h3>
-    {% include "_needs.html" with needs=phrase_needs %}
+    {% translate "Searching for any phrase comes on top of that" as on_top %}<h3>{{ on_top }}</h3>
+    {% include "_needs.html" with needs=phrase_needs label=on_top %}
     <p class="soft">{% translate "Both are downloaded from Google once. Turning off the search for phrases gives its space back." %}</p>
     <button class="btn go">{% translate "Save" %}</button></form>
   {% if on %}<section class="ways"><h2>{% translate "How far it is" %}</h2>

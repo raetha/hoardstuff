@@ -40,7 +40,8 @@ const CardPicture = (() => {
     return [(one * (x3 - x4) - (x1 - x2) * two) / under, (one * (y3 - y4) - (y1 - y2) * two) / under];
   };
 
-  // The places in the picture for places in a card, from its corners: the usual projection of a square.
+  // The places in the picture for places in a card, as parts of its width and height, from its corners: the usual
+  // projection of a square.
   const placing = ([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) => {
     const [dx1, dx2, dx3] = [x1 - x2, x3 - x2, x0 - x1 + x2 - x3];
     const [dy1, dy2, dy3] = [y1 - y2, y3 - y2, y0 - y1 + y2 - y3];
@@ -208,6 +209,6 @@ const CardPicture = (() => {
     return sum;
   };
 
-  return { cornersIn, fingerprint, gridsOf, look, off, wider };
+  return { cornersIn, crossing, fingerprint, gridsOf, look, off, placing, wider };
 })();
 if (typeof module !== "undefined") module.exports = CardPicture;

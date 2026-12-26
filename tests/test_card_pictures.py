@@ -624,3 +624,21 @@ def test_the_phone_tells_printings_by_what_is_printed_on_them(which):
     assert told["chosen"]["likeliest"] in (1, 2) and told["chosen"]["by"] in lookup.TOLD_BY
     # One whose picture didn't come could be the one, so nothing is claimed then.
     assert told["missing"]["likeliest"] == 0 and told["missing"]["order"][-1] == "p9"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_where_a_photo_ends_is_not_the_edge_of_a_card():
+    """A phone's photo has about the shape of a card, so its own edge would always seem to be the clearest one."""
+    script = """
+const E = require(process.argv[1]), data = require("fs").readFileSync(0);
+const at = (edge) => [[edge, edge], [630 - edge, edge], [630 - edge, 880 - edge], [edge, 880 - edge]];
+console.log(JSON.stringify([50, 125].map((edge) => E.sharpen({ data, width: 630, height: 880 }, at(edge)).strength)));
+"""
+    # As the phone's canvas has it: nothing at all around the photo, and a card in the photo.
+    seen = Image.new("RGBA", (630, 880), (0, 0, 0, 0))
+    seen.paste((150, 110, 80, 255), (50, 50, 580, 830))
+    seen.paste((20, 20, 24, 255), (125, 125, 505, 755))
+    given = {"input": seen.tobytes(), "capture_output": True, "check": True}
+    ran = subprocess.run(["node", "-e", script, str(CARDS_JS.parent / "edition.js")], **given)
+    photo, card = json.loads(ran.stdout)
+    assert photo == 0 and card > 30

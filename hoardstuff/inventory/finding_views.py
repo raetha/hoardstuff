@@ -32,8 +32,9 @@ def search(request):
     sort = request.GET.get("sort", "title")
     sort = sort if sort in SORTS else "title"
     page = page_of(request, in_order(found.items, sort))
+    # One can have been removed since it was found.
     whole = Item.objects.select_related("box", "owner").in_bulk([item.pk for item in page])
-    page.object_list = shelve((whole[item.pk] for item in page), mine)
+    page.object_list = shelve((whole[item.pk] for item in page if item.pk in whole), mine)
     copies.tell_whose(request.user, *page.object_list)
     boxes.tell(*page.object_list)
     loans.tell(request.user, *page.object_list)
@@ -55,7 +56,7 @@ def search(request):
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
         "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
-        "decks": decks.called(request.user, mine, query) if page.number == 1 else [],
+        "decks": decks.called(mine, query) if page.number == 1 else [],
         "in_pictures": page.number == 1 and len(chips) == 1 and phrases.can_find(query),
     }  # fmt: skip
     return render(request, "search.html", context)

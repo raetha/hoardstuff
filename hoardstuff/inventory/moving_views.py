@@ -12,13 +12,13 @@ from django.utils.translation import gettext as _
 
 from hoardstuff.asked import number
 
-from . import boxes, copies, history, identifiers, tags, undoing
+from . import boxes, copies, history, identifiers, tags, undoing, whereabouts
 from .access import open_item, shelve, shelves_of
 from .forms import PlaceForm
 from .looking_up import may_scan
 from .models import Action, Item, Place, Tag
 from .place_views import open_place
-from .places import Places, put
+from .places import Places
 
 KEPT = 30  # moves that can be undone
 
@@ -114,15 +114,13 @@ def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answ
     if thing.place_id == here.pk:
         return Answer(_("%(called)s is in %(place)s already.") % {"called": thing.called, "place": here}, "problem")
     with history.doing(request.user, Action.Kind.PLACE, thing) as done:
-        if 0 < count < thing.copies:
-            shelf = thing.collection
-            thing = copies.set_apart(thing, by=request.user, count=count)
-            thing.collection = shelf
         places.tell(thing)
-        was = thing.where
-        put([thing], here)
+        was, shelf = thing.where, thing.collection
+        came_from = thing.place_id
+        thing = whereabouts.move(thing, count if count > 0 else thing.copies, here, by=request.user)
+        thing.collection = shelf
     log = [entry for entry in _entries(request) if entry[0] != thing.pk]
-    request.session["moved"] = [[thing.pk, thing.place_id, here.pk, done.action and done.action.pk], *log][:KEPT]
+    request.session["moved"] = [[thing.pk, came_from, here.pk, done.action and done.action.pk], *log][:KEPT]
     values = {"called": thing.called, "place": here, "was": was and was.path}
     if was:
         return Answer(_("%(called)s is in %(place)s now. It was in %(was)s.") % values)

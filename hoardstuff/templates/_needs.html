@@ -1,4 +1,4 @@
-<div class="table needs"><table><thead><tr><th><span class="hide">{% translate "What" %}</span></th><th>{% translate "Download" %}</th><th>{% translate "Free space to set up" %}</th><th>{% translate "Stays on the disk" %}</th><th>{% translate "Memory while in use" %}</th></tr></thead><tbody>
+<div class="table needs" tabindex="0" role="region" aria-label="{% if label %}{{ label }}{% else %}{% translate "What each needs" %}{% endif %}"><table><thead><tr><th><span class="hide">{% translate "What" %}</span></th><th>{% translate "Download" %}</th><th>{% translate "Free space to set up" %}</th><th>{% translate "Stays on the disk" %}</th><th>{% translate "Memory while in use" %}</th></tr></thead><tbody>
   {% for row in needs %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.needs.download }}</td><td>{{ row.needs.during }}{% if not row.fits %}<br><strong class="err">{% translate "Not enough room" %}</strong>{% endif %}</td><td>{{ row.needs.kept }}</td><td>{{ row.needs.memory }}</td></tr>{% endfor %}
 </tbody></table></div>
 <p class="soft">{% blocktranslate trimmed %}Rounded up. {{ free }} of the disk with your data is free now.{% endblocktranslate %}</p>

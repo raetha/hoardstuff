@@ -3,26 +3,12 @@
 const CardEdition = (() => {
   const [WIDE, HIGH] = [63, 88]; // of a card, in millimetres. Everything below is in those
 
-  const crossing = ([p, q], [r, s]) => {
-    const [x1, y1, x2, y2, x3, y3, x4, y4] = [...p, ...q, ...r, ...s];
-    const under = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
-    const [one, two] = [x1 * y2 - y1 * x2, x3 * y4 - y3 * x4];
-    return [(one * (x3 - x4) - (x1 - x2) * two) / under, (one * (y3 - y4) - (y1 - y2) * two) / under];
-  };
+  const { crossing, placing: placingPart } = typeof module === "undefined" ? CardPicture : require("./cards.js");
 
   // Where a place on the card, in millimetres from its top left corner, is in the picture.
-  const placing = ([[x0, y0], [x1, y1], [x2, y2], [x3, y3]]) => {
-    const [dx1, dx2, dx3] = [x1 - x2, x3 - x2, x0 - x1 + x2 - x3];
-    const [dy1, dy2, dy3] = [y1 - y2, y3 - y2, y0 - y1 + y2 - y3];
-    const under = dx1 * dy2 - dx2 * dy1;
-    const g = (dx3 * dy2 - dx2 * dy3) / under;
-    const h = (dx1 * dy3 - dx3 * dy1) / under;
-    const [a, b, d, e] = [x1 - x0 + g * x1, x3 - x0 + h * x3, y1 - y0 + g * y1, y3 - y0 + h * y3];
-    return (across, down) => {
-      const [u, v] = [across / WIDE, down / HIGH];
-      const w = g * u + h * v + 1;
-      return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w];
-    };
+  const placing = (corners) => {
+    const place = placingPart(corners);
+    return (across, down) => place(across / WIDE, down / HIGH);
   };
 
   // A part of the card, straightened: *wide* by *high* cells of red, green and blue, each the middle of its pixels.
@@ -73,9 +59,10 @@ const CardEdition = (() => {
         for (let d = -1; d <= deep; d++) {
           const [x, y] = place(...where(i, -NEAR + (d + 0.5) / CELL));
           const at = 4 * (Math.min(picture.height - 1, Math.max(0, Math.round(y))) * picture.width + Math.min(picture.width - 1, Math.max(0, Math.round(x))));
-          line.push([picture.data[at], picture.data[at + 1], picture.data[at + 2]]);
+          line.push([picture.data[at], picture.data[at + 1], picture.data[at + 2], picture.data[at + 3] === 255]);
         }
-        change.push(line.slice(0, -1).map((one, d) => Math.min(60, Math.abs(one[0] - line[d + 1][0]) + Math.abs(one[1] - line[d + 1][1]) + Math.abs(one[2] - line[d + 1][2]))));
+        // Where the photo ends isn't the edge of a card.
+        change.push(line.slice(0, -1).map((one, d) => (one[3] && line[d + 1][3] ? Math.min(60, Math.abs(one[0] - line[d + 1][0]) + Math.abs(one[1] - line[d + 1][1]) + Math.abs(one[2] - line[d + 1][2])) : 0)));
       }
       let best = [-1, 0, 0];
       const lean = Math.round(1.2 * CELL);

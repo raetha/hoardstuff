@@ -34,6 +34,8 @@
       }
       await new Promise((done) => setTimeout(done));
     }
+    // One that is cut out already has no edges to find.
+    if (Math.abs(width / height - WIDE / HIGH) < 0.02) return { corners: [[0, 0], [width, 0], [width, height], [0, height]], sure: false };
     return { corners: best.corners, sure: false };
   };
 
