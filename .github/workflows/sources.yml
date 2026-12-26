@@ -17,6 +17,9 @@ on:
       - hoardstuff/plugins/included/**
       - hoardstuff/inventory/covers.py
       - scripts/check_sources.py
+      - hoardstuff/needs.py
+      - hoardstuff/seeing/fetching.py
+      - scripts/check_needs.py
       - .github/workflows/sources.yml
   workflow_dispatch:
 
@@ -50,3 +53,7 @@ jobs:
           HOARDSTUFF_DISCOGS_CLIENT_SECRET: ${{ secrets.HOARDSTUFF_DISCOGS_CLIENT_SECRET }}
           HOARDSTUFF_METRON_TOKEN: ${{ secrets.HOARDSTUFF_METRON_TOKEN }}
           HOARDSTUFF_NUMISTA_KEY: ${{ secrets.HOARDSTUFF_NUMISTA_KEY }}
+
+      - name: See whether downloads are still as large as people are told
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_needs.py small

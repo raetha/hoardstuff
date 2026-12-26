@@ -50,6 +50,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.
 - A file that `offline.html` loads goes in `FILES` there.
 - Keywords from pictures (`hoardstuff/seeing/`) stay in their own table: nothing there may write a detail, a tag or a list, or bring back what is in `Keywords.dropped`. After changing `words.py` or `more_words.py`, run `scripts/make_words.py` for all three models; another model needs another name in `fetching.MODELS` (`docs/architecture.md`, "Keywords from pictures").
+- What a download takes (size, free space, disk, memory) comes only from `hoardstuff/needs.py`, is shown before it is turned on, and is checked with `fits()` before it starts. Never write such a number in a page or template.
 - What a thing is worth is `item.worth`, after `values.tell(person, *items)`. Never read `item.market_price`: some services let only the key's holder see it (`docs/architecture.md`, "What things are worth"). Show the day beside it: `item.market.found_at`, or `item.worth_on`.
 - A thing without a spine (`looks.FLAT`: cards, coins, stamps) shows `_front.html` where others show `_spine.html`. What a view is called comes from `looks.views_of`.
 - What a collection is divided into comes only from `inventory/sections.py`, and everyone sees it: a private field never may be one.

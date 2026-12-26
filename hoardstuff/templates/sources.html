@@ -11,6 +11,9 @@
     {% for row in found %}<div class="source">{% include "_source.html" with source=row.source %}</div>{% endfor %}</fieldset>{% endfor %}
   {% if all %}<fieldset><legend>{% translate "For all of them" %}</legend>
     {% for row in all %}{% include "_setting.html" %}{% endfor %}</fieldset>{% endif %}
+  {% if cards %}<fieldset><legend>{% translate "Recognizing cards with the camera" %}</legend>
+    <p>{% if cards.here %}{% translate "The list of what all cards look like is here. A new one comes every week, and phones only send a short code to compare with it." %}{% else %}{% translate "Once someone here has a collection of cards, this server gets a list of what all cards look like, and a new one every week." %}{% endif %}</p>
+    {% include "_needs.html" with needs=cards.needs free=cards.free %}</fieldset>{% endif %}
   {% if can_save %}<button class="btn go">{% translate "Save" %}</button>{% endif %}</form>
 </div>
 {% endblock %}

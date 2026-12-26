@@ -332,6 +332,8 @@ A `Tag` is a code on one item or one place (`inventory/tags.py`). A barcode find
 - **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
 - **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
 
+- **What it needs is told first.** `hoardstuff/needs.py` works out the download, the free space to set up, what stays and the memory. All of it follows from the size of the file, which for a model is fixed in `fetching.MODELS` and for the list of cards is asked from its server once a day. The two or three numbers that can only be measured are in that file alone, and `scripts/check_needs.py` measures them again, weekly in CI and before a release. A new download that people turn on goes the same way: `needs.Needs`, `_needs.html`, and `fits()` before it starts.
+
 Anything else that needs a picture's numbers uses `model.See(fetching.ready()).look(pictures)`, or the ones in `Look`.
 
 ## What is kept in memory

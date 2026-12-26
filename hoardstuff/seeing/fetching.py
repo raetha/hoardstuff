@@ -3,7 +3,6 @@ data folder, so a slow line, a restart or a dropped connection costs one piece. 
 
 import hashlib
 import json
-import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +11,7 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop
 
-from hoardstuff import siteconfig
+from hoardstuff import needs, siteconfig
 from hoardstuff.lookup.http import SourceError, body_of, getting, reaching, user_agent
 
 ADDRESS = "https://storage.googleapis.com/big_vision/siglip2/{}.npz"
@@ -25,6 +24,19 @@ class Model:
     # The half we need is at the start of the file. This is how long that is, and what it has to be.
     size: int
     sha256: str
+
+    @property
+    def needs(self) -> needs.Needs:
+        return needs.model(self.size)
+
+    @property
+    def file_here(self) -> Path:
+        return folder() / f"{self.name}.bin"
+
+    def fits(self) -> bool:
+        """Whether there is room for it, or it is here already."""
+        part = folder() / f"{self.name}.part"
+        return self.file_here.exists() or self.needs.fits(part.stat().st_size if part.exists() else 0)
 
 
 # By what the setting "keywords_model" has. They are the same kind of model, and only differ in size.
@@ -43,7 +55,6 @@ MODELS = {
     ),
 }  # fmt: skip
 PIECE = 4 * 1024 * 1024
-SPARE = 200 * 1024 * 1024  # free on the disk after the download and what is made of it, a quarter as large
 AGAIN = 60 * 60  # seconds to wait after it failed. After another file than expected it waits for someone to ask
 WRONG = gettext_noop("What was downloaded isn't the model.")
 FULL = gettext_noop("There isn't enough room on the disk.")
@@ -60,7 +71,7 @@ def folder() -> Path:
 
 def ready() -> Path | None:
     """The model, if it is here."""
-    file = folder() / f"{chosen().name}.bin"
+    file = chosen().file_here
     return file if file.exists() else None
 
 
@@ -124,7 +135,7 @@ def fetch(until: float) -> Path | None:
     wanted = chosen()
     part, new = _part(), folder() / f"{wanted.name}.new"
     have = part.stat().st_size if part.exists() else 0
-    if shutil.disk_usage(folder()).free < wanted.size * 5 // 4 + SPARE - have:
+    if not wanted.fits():
         return _failed(FULL)
     try:
         with part.open("ab") as out:
@@ -146,7 +157,7 @@ def fetch(until: float) -> Path | None:
     except ValueError:  # BadModel, or numpy that can't make sense of it
         part.unlink()
         return _failed(WRONG)
-    done = new.rename(folder() / f"{wanted.name}.bin")
+    done = new.rename(wanted.file_here)
     for old in folder().iterdir():  # the download, and other models
         if old != done:
             old.unlink()

@@ -11,7 +11,7 @@ import requests
 from django.urls import reverse
 from PIL import Image
 
-from hoardstuff import siteconfig
+from hoardstuff import needs, siteconfig
 from hoardstuff.inventory import covers, history, undoing
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item
 from hoardstuff.lists.keeping import favorites_of, put
@@ -84,7 +84,7 @@ def google(settings, tmp_path, monkeypatch, db):
     tiny = replace(fetching.MODELS["small"], size=len(whole), sha256=hashlib.sha256(whole).hexdigest())
     monkeypatch.setitem(fetching.MODELS, "small", tiny)
     monkeypatch.setattr(fetching, "PIECE", 10_000)
-    monkeypatch.setattr(fetching, "SPARE", 0)
+    monkeypatch.setattr(needs, "SPARE", 0)
 
     def get(url, headers, **more):
         first, last = map(int, headers["Range"].removeprefix("bytes=").split("-"))
@@ -127,7 +127,7 @@ def test_another_file_is_refused(google, monkeypatch):
 
 
 def test_a_full_disk_is_told(google, monkeypatch):
-    monkeypatch.setattr(fetching, "SPARE", 1 << 60)
+    monkeypatch.setattr(needs, "SPARE", 1 << 60)
     assert fetching.fetch(time.monotonic() + 60) is None and not google.asked
     assert "room" in fetching.problem()
 
@@ -349,3 +349,24 @@ def test_the_page_for_administrators(client, people, wall, hang, settings, tmp_p
     assert "looked at 1 of 1 picture." in client.get(reverse("keywords")).content.decode()
     client.post(reverse("keywords"), {})
     assert not siteconfig.enabled("keywords")
+
+
+def test_a_model_there_is_no_room_for_is_not_turned_on(client, people, settings, tmp_path, monkeypatch):
+    settings.DATA_DIR = tmp_path
+    monkeypatch.setattr(needs, "room", lambda: 700_000_000)
+    siteconfig.save("keywords", "")
+    client.force_login(people["alex"])
+    page = client.get(reverse("keywords")).content.decode()
+    assert page.count("Not enough room") == 1 and "700 MB of the disk" in page
+    asked = {"keywords": "on", "keywords_model": "large"}
+    said = client.post(reverse("keywords"), asked, follow=True).content.decode()
+    assert "needs 2.4 GB of free space to set up, and there is 700 MB" in said
+    assert not siteconfig.enabled("keywords") and siteconfig.get("keywords_model") == "small"
+    client.post(reverse("keywords"), asked | {"keywords_model": "small"})
+    assert siteconfig.enabled("keywords")
+    # One that is here already needs nothing, and what was downloaded of it counts.
+    fetching.folder().mkdir()
+    monkeypatch.setattr(needs, "room", lambda: 0)
+    assert not fetching.MODELS["large"].fits()
+    fetching.MODELS["large"].file_here.touch()
+    assert fetching.MODELS["large"].fits()

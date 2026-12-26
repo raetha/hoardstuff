@@ -54,13 +54,13 @@ HoardStuff can look at the pictures of art, jewelry, stamps and things of your o
 - It needs no other container and no account, and doesn't use a graphics card.
 - There are three sizes of the model to choose from. On photos they do about equally well. On abstract art a larger one finds clearly more: in our test with turtles made of colored shapes, they got the keyword "turtle" from the small model in 4 of 10 pictures, from the medium one in 8 and from the large one in nearly all.
 
-  | Model | Downloaded once | Kept in `/data/models` | Free room it needs for that | Time for a picture | Extra memory while it looks |
+  | Model | Downloaded once | Kept in `/data/models` | Free space to set up | Time for a picture | Extra memory while it looks |
   | --- | --- | --- | --- | --- | --- |
-  | Small | 380 MB | 100 MB | 700 MB | 0.15 seconds | 200 MB |
-  | Medium | 370 MB | 100 MB | 700 MB | 0.45 seconds | 200 MB |
-  | Large | 1.7 GB | 430 MB | 2.4 GB | 2 seconds | 500 MB |
+  | Small | 380 MB | 97 MB | 680 MB | 0.15 seconds | 200 MB |
+  | Medium | 380 MB | 95 MB | 670 MB | 0.45 seconds | 200 MB |
+  | Large | 1.8 GB | 440 MB | 2.4 GB | 2 seconds | 540 MB |
 
-  The times are for one core of a server. We expect a Raspberry Pi to take about ten times as long.
+  The times are for one core of a server. We expect a Raspberry Pi to take about ten times as long. The page shows the same sizes, rounded up, beside the room there is on your disk. A model that there is no room for can't be turned on.
 - You can change the model later. It then goes through all pictures again, and the keywords that are there stay until then.
 - No picture leaves your server.
 - It works in the background, for up to half a minute at a time.
