@@ -1,0 +1,1 @@
+{% if deck.dots %}<span class="dots">{% for dot in deck.dots %}<i style="background:{{ dot.paint }}" aria-hidden="true"></i>{% endfor %} {% for dot in deck.dots %}{{ dot.name|said }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}

@@ -29,6 +29,7 @@ This describes what HoardStuff is made for. What you may do with it is in its [l
 - [Favorites and lists](lists.md): group things across your collections, and share just those
 - [Wish lists](wishes.md): what you would like, links to shops, and gifts without doubles
 - [Adding things](adding.md): scan, search or type
+- [Decks](decks.md): which of your cards you play with together, and moving them in and out
 - [On your phone](phone.md): scan in a shop, install it, and look things up without a connection
 - [Places](places.md): keep track of where things are
 - [Tags on your things](tags.md): QR labels, stickers and NFC tags, and scanning things into a box

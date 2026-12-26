@@ -18,8 +18,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
-from hoardstuff import clock, lookup
+from hoardstuff import card_games, clock, lookup
 from hoardstuff.accounts.models import PREFERENCES, User
+from hoardstuff.decks import keeping as decks
+from hoardstuff.decks.models import Deck, DeckCard
 from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
@@ -346,6 +348,7 @@ class Restorer:
             self._further()
         self._series(part)
         self._slot_books(part)
+        self._decks(part)
 
     @transaction.atomic
     def _new_shelf(self, part: Part) -> Collection:
@@ -443,6 +446,48 @@ class Restorer:
             )  # fmt: skip
             if made := one.moment("made_at"):
                 self.shelf.slot_books.filter(pk=book.pk).update(created_at=made)
+
+    def _decks(self, part: Part) -> None:
+        """Decks of cards that this person doesn't have here yet, by name. A card that is in a deck here stays there."""
+        if self.role not in ADDS or not decks.has_decks(self.shelf):
+            return
+        here = {(deck.owner_id, deck.name) for deck in self.shelf.decks.all()}
+        room = decks.MOST - len(here)
+        for one in part.parts("decks"):
+            name, named = one.text("name", Deck.LONGEST), one.text("owner")
+            if not name or room <= 0 or named and named not in self.names and self.role not in CHANGES_ALL:
+                continue
+            owner = self.names.get(named, self.person)
+            if (owner.pk, name) not in here:
+                self._deck(one, name, owner)
+                room -= 1
+
+    @transaction.atomic
+    def _deck(self, part: Part, name: str, owner) -> None:
+        game, its_type = part.text("game", 300), part.text("type", 20)
+        deck = self.shelf.decks.create(
+            name=name, owner=owner, game=game,
+            format=its_type if its_type in {card_games.CUSTOM, *card_games.of(game).deck_types} else "",
+            format_name=part.text("type_name", Deck.LONGEST_WORD) if its_type == card_games.CUSTOM else "",
+            style=part.text("style", Deck.LONGEST_WORD), note=part.text("note", Deck.LONGEST_NOTE),
+            colors=[color for color in card_games.of(game).colors if color in part.words("colors")],
+            place=self._where(part),
+        )  # fmt: skip
+        deck.collection = self.shelf
+        if made := part.moment("made_at"):
+            self.shelf.decks.filter(pk=deck.pk).update(created_at=made)
+        rows = part.parts("cards")
+        cards = self.shelf.items.select_related("owner").in_bulk(
+            {self.things[number] for row in rows if (number := row.whole("id")) in self.things}
+        )
+        for row in rows:
+            card, board = cards.get(self.things.get(row.whole("id"))), row.text("part", 9)
+            if not card or board not in DeckCard.Board.values:
+                continue
+            card.collection = self.shelf
+            if card.can_change(self.person) and decks.put(deck, card, row.whole("count", 9999) or 0, board):
+                if added := row.moment("added_at"):
+                    deck.cards.filter(item=card, board=board).update(added_at=added)
 
     # ---- one thing
 

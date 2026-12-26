@@ -286,6 +286,7 @@ BUILTIN_TYPES = [
             text("edition", _("Edition"), hint=_("Such as 1st Edition or Unlimited.")),
             text("language", _("Language")),
             text("kind", _("Kind of card"), work=True, column=_("Kind")),
+            several("colors", _("Colors"), work=True, pick=True),
             text("artist", _("Artist")),
             choice("graded_by", _("Graded by"), GRADERS),
             text("grade", _("Grade"), column=True),

@@ -12,6 +12,9 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number
+from hoardstuff.decks import adding as into_deck
+from hoardstuff.decks import keeping as decks
+from hoardstuff.decks import showing as shown_decks
 from hoardstuff.importing import filling
 
 from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags, values
@@ -67,6 +70,8 @@ def item_find(request, pk):
     if shelf.type.by_hand:
         return redirect("item_new", pk)
     box = _box(request, shelf)
+    can_fill = [] if box else decks.open_decks(shelf, request.user)
+    deck = into_deck.filling(request, shelf, can_fill)
     words, result = looking_up.answer(request, shelf.type.lookup)
     # A barcode nothing was found for stays with the thing when it is then found by name.
     code = identifiers.parse(request.GET.get("code", ""))
@@ -76,6 +81,8 @@ def item_find(request, pk):
         others = shelves_of(request.user, type=shelf.type_id)
         whose = box.belongs_to if box else adding_for(request, shelf)
         copies.find(request.user, shelf, others, looking_up.all_of(result), whose)
+        if deck:
+            shown_decks.tell_found(deck, shelf, request.user, looking_up.all_of(result))
         if result.pictured:
             looking_up.own_first(result)
         for found in result.candidates:
@@ -86,6 +93,8 @@ def item_find(request, pk):
         "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
         "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
         "how_many": not box and shelf.type.shape in looks.IN_PILES,
+        "decks": can_fill, "deck": deck and shown_decks.counted(deck),
+        "to_deck": f"?deck={deck.pk}" if deck else "",
     }  # fmt: skip
     if result:
         context["kept"], context["elsewhere"] = asked.kept(request, "page"), asked.kept(request, "page", "from")
@@ -94,7 +103,7 @@ def item_find(request, pk):
             by_hand.pop("title")
         elif result.of:
             by_hand |= {"title": result.of.title, "maker": result.of.maker}
-        by_hand["box"] = box and box.pk
+        by_hand["box"], by_hand["deck"] = box and box.pk, deck and deck.pk
         context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = owners_for(shelf, request.user) if not box else []
     context |= {"whose": adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
@@ -104,7 +113,7 @@ def item_find(request, pk):
         return render(request, "_results.html", context)
     # Choosing whose they are or where they go keeps the results.
     typed = {"q": words.text} | request.GET.dict()
-    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where", "tag")]
+    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where", "deck", "tag")]
     if popups.asked(request):
         return render(request, "item_find_popup.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -141,10 +150,11 @@ def item_quick_add(request, pk):
         history.made(item)
         additions.find_listed(item)
         tags.take_waiting(request, item)
+    deck = into_deck.put_new(request, item, item.copies)
     filling.complete_soon(item, found, by=request.user)
     said = _("%(copies)s copies of %(called)s added.") if item.copies > 1 and not box else _("%(called)s added.")
     history.tell(request, said % {"copies": item.copies, "called": item.called}, done)
-    return popups.says(_find_again(pk, box), "_added.html", {"item": item, "undo": history.button(done)})
+    return popups.says(_find_again(pk, box), "_added.html", {"item": item, "deck": deck, "undo": history.button(done)})
 
 
 def _begin(request, shelf, box: Item | None, places: Places) -> Item:
@@ -205,6 +215,7 @@ def item_new(request, pk):
             tags.take_waiting(request, item)
             if copied and not box:
                 boxes.copy_contents(item, copied, by=request.user)
+        deck = into_deck.put_new(request, item, item.copies)
         if found:
             filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
@@ -219,8 +230,8 @@ def item_new(request, pk):
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
-        return popups.says(after, "_added.html", {"item": item, "undo": history.button(done)})
+        return popups.says(after, "_added.html", {"item": item, "deck": deck, "undo": history.button(done)})
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["tag"] = tags.waiting(request)
-    context["copied"] = copied
+    context["copied"], context["deck"] = copied, None if box else into_deck.named(request, shelf)
     return render(request, "item_form.html", context)

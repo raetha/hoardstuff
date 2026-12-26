@@ -18,10 +18,10 @@
     {% if shelf.role and shelf.role != "viewer" %}<a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}</a>{% endif %}
   </div>
 </div>
-{% if total or view == "books" %}
+{% if total or view == "books" or view == "decks" %}
 <div class="wall tools" style="{{ wall_style }}">
   <form data-autosubmit role="search" aria-label="{% translate "This collection" %}">
-    {% if shelf.public %}<input type="hidden" name="view" value="{{ view }}">{% elif view == "books" %}<input type="hidden" name="view" value="album">{% endif %}
+    {% if shelf.public %}<input type="hidden" name="view" value="{{ view }}">{% elif view == "books" or view == "decks" %}<input type="hidden" name="view" value="album">{% endif %}
     <label class="hide" for="q">{% translate "Search this collection" %}</label>
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="{% blocktranslate with name=shelf.name %}Search {{ name }}{% endblocktranslate %}">
     {% if field %}<label class="hide" for="only">{{ field.label|said }}</label>
@@ -51,6 +51,8 @@
 <p><a class="btn" href="?part=_all">{% translate "Show everything together" %}</a></p></div>
 {% elif view == "books" %}
 {% include "_books.html" %}
+{% elif view == "decks" %}
+{% include "_decks.html" %}
 {% elif not page.object_list %}
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "An empty shelf. That won't last." %}</h2>{% if shelf.role and shelf.role != "viewer" %}<p>{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Scan a barcode, type a title, or fill one in by hand. Do you keep a list somewhere else? <a href="{{ import_url }}">Bring it in</a>.{% endblocktranslate %}</p>{% endif %}{% if has_books %}<p><a class="btn" href="?view=books">{% if shelf.type.shape == "coin" %}{% translate "Start with a coin book" %}{% else %}{% translate "Start with a stamp book" %}{% endif %}</a></p>{% endif %}{% endif %}</div>
 {% elif view == "series" %}

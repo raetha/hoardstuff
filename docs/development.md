@@ -15,6 +15,8 @@
 | `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
+| `hoardstuff/decks/` | Decks of cards |
+| `hoardstuff/card_games/` | What each card game has, a file for each |
 | `hoardstuff/lending/` | Loans, and asking to borrow |
 | `hoardstuff/notices/` | Emails about what others did, and who wants which |
 | `hoardstuff/phone/` | Installing it on a phone, and the offline copy |

@@ -1,0 +1,6 @@
+<div class="wrap">
+  {% if decks %}<ul class="sections">{% for deck in decks %}<li><a href="{% url 'deck' shelf.pk deck.pk %}"><span class="fan card" aria-hidden="true">{% for item in deck.fan %}<span class="front card" style="{{ item.look.front }}">{% include "_cover.html" with small=1 %}</span>{% endfor %}</span><strong>{{ deck }}</strong>
+    <small>{% if deck.type_name %}{{ deck.type_name }}. {% endif %}{{ deck.counted }}{% if deck.whose %}. {{ deck.whose }}{% endif %}</small>{% if deck.dots %}<small>{% include "_deck_dots.html" %}</small>{% endif %}</a></li>{% endfor %}</ul>
+  {% else %}<h2>{% translate "A deck is a list of cards you play with together" %}</h2><p>{% translate "Put cards in and take them out as you like. They stay in this collection, and keep the place they go back to." %}</p>{% endif %}
+  {% if shelf.role and shelf.role != "viewer" %}<p><a class="btn go" href="{% url 'deck_new' shelf.pk %}">{% translate "Start a deck" %}</a></p>{% endif %}
+</div>

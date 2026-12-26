@@ -47,6 +47,7 @@ WHITE = {
 FOIL = _("Foil shines in rainbow colours all over when you tilt the card.")
 MARK = _("On newer cards the small print says it too: LTC ★ EN with a star is foil, LTC • EN with a dot isn't.")
 ETCHED = _("Etched foil has a fine metallic grain, mostly on the frame, that feels slightly rough and hardly mirrors.")
+COLORS = {"W": "White", "U": "Blue", "B": "Black", "R": "Red", "G": "Green"}
 WORK = "oracle:"  # starts the source_id of a card whose printing nobody picked yet
 
 
@@ -235,6 +236,12 @@ class Scryfall(Plugin):
                     return Worth(Decimal(price), money.upper(), name, url)
         return None
 
+    @staticmethod
+    def _colors(card: dict) -> list[str]:
+        """All colors on it, also those in its text, since that is what decides which Commander decks it can be in."""
+        said = card.get("color_identity")
+        return [COLORS[one] for one in COLORS if one in said] or ["Colorless"] if isinstance(said, list) else []
+
     @classmethod
     def _card(cls, card: dict, *, printing: bool) -> Candidate:
         faces = card.get("card_faces") or [{}]
@@ -244,7 +251,11 @@ class Scryfall(Plugin):
         found = Candidate(
             title=card["name"],
             maker=cls.only,
-            data={"kind": card.get("type_line") or faces[0].get("type_line") or "", "rules": rules},
+            data={
+                "kind": card.get("type_line") or faces[0].get("type_line") or "",
+                "colors": cls._colors(card),
+                "rules": rules,
+            },
             cover_url=pictures.get("normal") or "",
             cover_full=pictures.get("large") or "",
             source=cls.key,

@@ -30,7 +30,7 @@
   </div>
 </div>
 <div class="wrap">
-  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>{% url 'item_new' shelf.pk as new_url %}{% if box %}{% blocktranslate trimmed with box=box.pk %}Or <a href="{{ new_url }}?box={{ box }}" data-popup="keep">fill one in by hand</a>.{% endblocktranslate %}{% else %}{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Or <a href="{{ new_url }}" data-popup="keep">fill one in by hand</a>, or <a href="{{ import_url }}">bring in a whole list</a> from another app.{% endblocktranslate %}{% endif %}</p>{% endif %}</div>
+  <div id="results" aria-live="polite">{% if result %}{% include "_results.html" %}{% else %}<p>{% url 'item_new' shelf.pk as new_url %}{% if box %}{% blocktranslate trimmed with box=box.pk %}Or <a href="{{ new_url }}?box={{ box }}" data-popup="keep">fill one in by hand</a>.{% endblocktranslate %}{% else %}{% url 'import' shelf.pk as import_url %}{% blocktranslate trimmed %}Or <a href="{{ new_url }}{{ to_deck }}" data-popup="keep">fill one in by hand</a>, or <a href="{{ import_url }}">bring in a whole list</a> from another app.{% endblocktranslate %}{% endif %}</p>{% endif %}</div>
 </div>
 <section id="recent-area" class="bay wall" style="{{ wall_style }}"{% if not recent %} hidden{% endif %}>
   <div class="plate"><h2>{% if box %}{% translate "In the box" %}{% else %}{% translate "Added today" %}{% endif %}</h2></div>
