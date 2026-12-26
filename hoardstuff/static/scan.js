@@ -113,7 +113,9 @@
         compared.value = [likeliest, by, order.join(",")].join(":");
         finder.append(compared);
       }
-    } catch {} // then they are listed without
+    } catch (error) {
+      console.warn(error); // then they are listed without
+    }
     if (mine !== session) return;
     listed = prints;
     finder.dataset.scanned = "";

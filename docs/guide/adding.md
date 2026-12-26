@@ -30,9 +30,11 @@ In a collection of card games, the camera also recognizes the card itself, if it
 
 The camera stays open while you choose. Once you add the card, hold up the next one, and so go through a deck card by card. When a card turns up again, the printing you already have comes first, and **Add to the count** makes it one more. HoardStuff only looks for a new card once the last one is out of the frame. **Skip it and scan the next one** goes on without adding.
 
-The same picture is often on several printings. The set's sign and the number at the bottom of the card tell which one is yours. For Yu-Gi-Oh!, choose **Printings** to pick the set.
+The same picture is often on several printings. For Magic and Pokémon, your phone then compares the whole card with a picture of each of them: the set's sign, the small print with the number and year, the border, the corners and the frame. When those agree, the one or two printings it most likely is come first, with what told them apart. **Other printings** opens the rest. When they don't agree, all are listed, the likeliest first. For Yu-Gi-Oh!, choose **Printings** to pick the set by the code under the picture.
 
-The first Magic sets have neither: Alpha, Beta, Unlimited, Revised, Fourth and Fifth Edition, and Collectors' Edition. A photo can't tell for sure which of them a card is from. So HoardStuff shows all of those printings together, each with what to look for, such as the corners, the frame or the year at the bottom. It puts the ones with your card's border colour first, which light and a sleeve can still get wrong. Look closely before you choose, since they are worth very different amounts.
+The first Magic sets have no sign: Alpha, Beta, Unlimited, Revised, Fourth and Fifth Edition, and Collectors' Edition. HoardStuff tells those by the border, the corners, the edge of the frame and the year, and says under each what to look for. Collectors' Edition and International Edition only differ on the back. Look closely before you choose, since these are worth very different amounts.
+
+Fill the frame with the card and hold still for a moment, since the small print has to be sharp. A black border on a dark table hides the corners, so use a light one.
 
 It works best on a plain surface in even light. Shine on a foil card or its sleeve makes it harder: tilt it a little. A card in another language is often found too, since the picture is the same, but its details are the English ones. When a card isn't recognized, search for its name and number.
 

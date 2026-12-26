@@ -271,7 +271,7 @@ const CardEdition = (() => {
     return y > 79.5 ? 2 : y < 10 ? 3 : y > 45 ? 4 : 5;
   });
   // How much it counts when a printing is less alike there than another is. Measured, see docs/architecture.md.
-  const COUNTS = [0.5, 1.2, 0.55, 0.3, 0.12, 0.16];
+  const COUNTS = [0.5, 1.2, 0.55, 0.15, 0.1, 0.1];
   const SLIGHT = 0.1; // two scans of one printing differ this much too
 
   // How little each of the printings fits, for each part of the card. *alikes* has their tiles.
@@ -330,7 +330,8 @@ const CardEdition = (() => {
 
   // ---- all of it together
 
-  const SURE = [0.95, 0.9]; // that it is one, and that it is one of two
+  const SURE = [0.96, 0.92]; // that it is one, and that it is one of two
+  const BETWEEN = 0.15; // how much the scans count between two sets that the network tells apart
   const LEAST = 1e-3; // what the network finds impossible still isn't
 
   // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, or nothing without a picture.
@@ -339,7 +340,7 @@ const CardEdition = (() => {
     const seen = printings.filter((one) => one.alike);
     const fits = misfits(seen.map((one) => one.alike));
     const told = net && seen.some(({ set }) => net.sets.includes(set) && set !== "none") ? setsBy(net, numbers) : null;
-    const place = ({ set }) => (net.sets.includes(set) ? net.sets.indexOf(set) : net.sets.indexOf("none"));
+    const place = ({ set }) => (!told ? 0 : net.sets.includes(set) ? net.sets.indexOf(set) : net.sets.indexOf("none"));
     const chances = (scores) => {
       const most = Math.max(...scores);
       const parts = scores.map((one) => Math.exp(one - most));
@@ -353,7 +354,13 @@ const CardEdition = (() => {
       return seen.map((one) => Math.log(Math.max(LEAST, chance[sets.indexOf(place(one))])));
     };
     const inAll = told ? bySet(told.all) : seen.map(() => 0);
-    const chance = chances(seen.map((_, i) => inAll[i] - fits[i].reduce((sum, one) => sum + one, 0)));
+    const whole = fits.map((one) => one.reduce((sum, part) => sum + part, 0));
+    // The network knows the early sets better than one scan of each does, so there the scans mostly say which it is
+    // of the printings that are the same to the network.
+    const least = new Map();
+    seen.forEach((one, i) => least.set(place(one), Math.min(whole[i], least.get(place(one)) ?? Infinity)));
+    const between = told ? BETWEEN : 1;
+    const chance = chances(seen.map((one, i) => inAll[i] - whole[i] + (1 - between) * least.get(place(one))));
     const order = seen.map((_, i) => i).sort((one, other) => chance[other] - chance[one]);
     const rest = printings.filter((one) => !one.alike).map(({ id }) => id);
     const answer = { order: [...order.map((i) => seen[i].id), ...rest], likeliest: 0, by: "" };
@@ -364,7 +371,8 @@ const CardEdition = (() => {
     if (!answer.likeliest) return answer;
     // What speaks most for the first over the best of those that it isn't.
     const [first, other] = [order[0], order[answer.likeliest]];
-    const speaks = Object.fromEntries(PARTS.map((part, p) => [part, fits[other][p] - fits[first][p]]));
+    const share = place(seen[first]) === place(seen[other]) ? 1 : between;
+    const speaks = Object.fromEntries(PARTS.map((part, p) => [part, share * (fits[other][p] - fits[first][p])]));
     for (const [part, scores] of told?.without ?? []) {
       const less = bySet(scores);
       speaks[part] = (speaks[part] ?? 0) + inAll[first] - inAll[other] - (less[first] - less[other]);
