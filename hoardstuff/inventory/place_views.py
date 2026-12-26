@@ -13,6 +13,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff.asked import number, page_of
+from hoardstuff.decks.models import Deck
 from hoardstuff.lending import loans
 
 from . import history, tags
@@ -66,6 +67,7 @@ def place(request, pk):
     loans.tell(request.user, *page)
     context = {"place": here, "around": here.trail[:-1], "inside": places.inside(here), "page": page}
     context["tags"] = list(here.tags.all())
+    context["decks"] = Deck.objects.filter(place__in=places.within(here), collection__in=shelves)
     return render(request, "place.html", context)
 
 

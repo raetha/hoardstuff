@@ -249,6 +249,7 @@ if (window.HTMLDialogElement) {
     if (around) Object.assign(states.get(around), { changed: true, typed: false });
     const spine = $("template", body)?.content.firstElementChild;
     const title = $("a", body)?.textContent;
+    const count = $("[data-deck-count]", body)?.textContent;
     say(body);
     const row = opener.closest(".found li");
     if (row) {
@@ -258,7 +259,7 @@ if (window.HTMLDialogElement) {
       button.removeAttribute("aria-label");
       button.setAttribute("aria-disabled", "true");
     } else opener.closest("form")?.reset(); // other seasons can be in another set
-    opener.dispatchEvent(new CustomEvent("kept", { bubbles: true, detail: { spine, title } }));
+    opener.dispatchEvent(new CustomEvent("kept", { bubbles: true, detail: { spine, title, count } }));
   };
 
   const quick = async (form, button) => {

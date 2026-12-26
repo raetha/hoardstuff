@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed %}Put cards in {{ deck }}{% endblocktranslate %} · {% endblock %}
+{% block main %}
+<div class="wrap" style="max-width:1040px">
+  <p><a href="{% url 'collection' shelf.pk %}?view=decks">{{ shelf.name }}</a> › <a href="{% url 'deck' shelf.pk deck.pk %}">{{ deck }}</a></p>
+  <div class="head"><h1>{% blocktranslate trimmed %}Put cards in {{ deck }}{% endblocktranslate %}</h1></div>
+  <p>{% blocktranslate trimmed with counted=deck.counted %}In it now: {{ counted }}{% endblocktranslate %}</p>
+  <form class="pick-things"><input type="hidden" name="find" value="1">
+    <label class="hide" for="fill-q">{% translate "Name, set or kind of card" %}</label><input id="fill-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Name, set or kind of card" %}">
+    <label class="tick"><input type="checkbox" name="loose" value="1"{% if loose %} checked{% endif %}> <span>{% translate "Only what is in no deck" %}</span></label>
+    <button class="btn">{% translate "Show" %}</button></form>
+  {% if found %}<form method="post" data-once>{% csrf_token %}
+    <ul class="deck-cards">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span class="thumb" aria-hidden="true">{% include "_cover.html" with small=1 %}</span> <span>{{ item.called }}<small>{{ item.series }}{% if item.series_number %} {{ item.series_number }}{% endif %}{% if item.data.finish %}, {{ item.data.finish|said }}{% endif %}{% if item.elsewhere_in %}. {% blocktranslate trimmed with decks=item.elsewhere_in|join:", " %}In {{ decks }}{% endblocktranslate %}{% endif %}{% if item.in_this %}. {% blocktranslate trimmed with many=item.in_this %}{{ many }} in this deck already{% endblocktranslate %}{% endif %}</small></span></label>
+      {% if item.can_go > 1 %}<label class="few-of">{% blocktranslate trimmed with most=item.can_go %}of {{ most }}{% endblocktranslate %} <input name="count-{{ item.pk }}" type="number" min="1" max="{{ item.can_go }}" value="1" inputmode="numeric" aria-label="{% blocktranslate trimmed with called=item.called %}How many of {{ called }}{% endblocktranslate %}"></label>{% endif %}</li>{% endfor %}</ul>
+    {% if more %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to narrow it down.{% endblocktranslate %}</p>{% endif %}
+    <div class="row stay"><button class="btn go">{% translate "Put the ticked ones in" %}</button></div></form>
+  {% else %}<p>{% if loose %}{% translate "No card fits that is in no deck." %}{% else %}{% translate "No card fits." %}{% endif %}</p>{% endif %}
+</div>
+{% endblock %}
