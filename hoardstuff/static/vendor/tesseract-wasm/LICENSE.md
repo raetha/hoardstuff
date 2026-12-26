@@ -25,4 +25,4 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---
 
-These files are from tesseract-wasm None. `tesseract-core.wasm` has the Tesseract text reader in it, and `eng.traineddata` is its English data. Both are under the Apache License 2.0, in `LICENSE-APACHE.txt`.
+These files are from tesseract-wasm 0.11.0. `tesseract-core.wasm` has the Tesseract text reader in it, and `eng.traineddata` is its English data. Both are under the Apache License 2.0, in `LICENSE-APACHE.txt`.
