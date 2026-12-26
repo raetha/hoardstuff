@@ -155,6 +155,19 @@ def numbers_of(say: Say, before: Path):
     return model.unit(np.stack([known[_asked(word)] for word in words.ALL.values()]).astype(np.float32))
 
 
+def keep_usual(name: str, museum, photos) -> None:
+    """The same for a phrase that nobody thought of yet: from the middle of all pictures and how they lie around it,
+    which gives exactly what comparing it with each of them would. Only half of the table, since it is symmetric."""
+    middle = (museum.mean(0) + photos.mean(0)) / 2
+    apart = sum((one - middle).T @ (one - middle) / len(one) for one in (museum, photos)) / 2
+    half = apart[np.triu_indices(len(middle))]
+    scale = np.abs(half).max()
+    np.savez_compressed(
+        judging.FOLDER / f"{name}-usual.npz", middle=middle.astype(np.float32),
+        apart=(half / scale).astype(np.float16), scale=np.float32(scale),
+    )  # fmt: skip
+
+
 def main(folder: Path, size: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     which = fetching.MODELS[size]
@@ -172,6 +185,7 @@ def main(folder: Path, size: str) -> None:
         numbers=np.rint(means * model.FINE).astype(np.int16),
         usual=usual.astype(np.float32), spread=spread.astype(np.float32),
     )  # fmt: skip
+    keep_usual(which.name, museum, photos)
     found = Counter(key for one in museum for key in judging.judge(which.name, one, words.for_type(None)))
     print(size, ", ".join(f"{key} {found[key]}" for key in words.ALL))
 

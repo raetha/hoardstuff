@@ -357,10 +357,13 @@ def test_a_model_there_is_no_room_for_is_not_turned_on(client, people, settings,
     siteconfig.save("keywords", "")
     client.force_login(people["alex"])
     page = client.get(reverse("keywords")).content.decode()
-    assert page.count("Not enough room") == 1 and "700 MB of the disk" in page
+    assert page.count("Not enough room") == 4 and "700 MB of the disk" in page
     asked = {"keywords": "on", "keywords_model": "large"}
     said = client.post(reverse("keywords"), asked, follow=True).content.decode()
     assert "needs 2.4 GB of free space to set up, and there is 700 MB" in said
+    both = asked | {"keywords_model": "small", "picture_search": "on"}  # which has room for one of them
+    assert "Nothing was saved" in client.post(reverse("keywords"), both, follow=True).content.decode()
+    assert not siteconfig.enabled("picture_search")
     assert not siteconfig.enabled("keywords") and siteconfig.get("keywords_model") == "small"
     client.post(reverse("keywords"), asked | {"keywords_model": "small"})
     assert siteconfig.enabled("keywords")

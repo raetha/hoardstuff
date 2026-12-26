@@ -156,7 +156,7 @@ Day to day:
 
 Releasing, only when the owner asks:
 
-1. Do a full review and record it in [audits.md](audits.md). Run `python3 scripts/check_coins.py` and `python3 scripts/check_needs.py all`, and do what they say. The second downloads the models (2.5 GB) and measures whether they still take what people are told.
+1. Do a full review and record it in [audits.md](audits.md). Run `python3 scripts/check_coins.py` and `python3 scripts/check_needs.py all`, and do what they say. The second downloads the models (7.6 GB) and measures whether they still take what people are told.
 2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README, and change `IMAGE_TAG:-dev` to `IMAGE_TAG:-latest` in the Compose files and `IMAGE_TAG=dev` to `IMAGE_TAG=latest` in the `.env.example` files (`grep -rl IMAGE_TAG examples`). A test fails until they agree. The install steps stay as they are. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
 3. On the same branch, settle the database ("In a release", above). Add no migration to `dev` from here until the release is out.
    1. Run `.venv/bin/python scripts/release_migrations.py unused`, and look for tables and columns that nobody uses. Drop them on `dev` first, with a step.

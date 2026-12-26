@@ -44,9 +44,10 @@ def test_sizes_are_rounded_to_the_safe_side(count, up, down):
 def test_the_guide_says_the_same():
     guide = Path("docs/guide/settings.md").read_text()
     for name, model in (("Small", "small"), ("Medium", "medium"), ("Large", "large")):
-        said = fetching.MODELS[model].needs.said
-        row = re.search(rf"^ *\| {name} \| (.*) \|$", guide, re.MULTILINE)[1].split(" | ")
-        assert row[:3] == [said["download"], said["kept"], said["during"]] and row[4] == said["memory"]
+        rows = re.findall(rf"^ *\| {name} \| (.*) \|$", guide, re.MULTILINE)
+        for row, half in zip(rows, (fetching.MODELS, fetching.READERS), strict=True):
+            row, said = row.split(" | "), half[model].needs.said
+            assert row[:3] == [said["download"], said["kept"], said["during"]] and row[4] == said["memory"]
 
 
 def test_the_list_of_cards_is_measured_where_it_is(client, people, settings, tmp_path, monkeypatch):

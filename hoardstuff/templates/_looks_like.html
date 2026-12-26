@@ -1,0 +1,7 @@
+<h2>{% translate "In your pictures" %}</h2>
+{% if sure %}<p class="soft">{% blocktranslate trimmed %}These look like “{{ phrase }}”, the best first. This server compared them itself, so some may be wrong.{% endblocktranslate %}</p>
+{% include "_looks_like_grid.html" with items=sure %}
+{% elif others %}<p>{% blocktranslate trimmed %}No other picture clearly looks like “{{ phrase }}”.{% endblocktranslate %}</p>
+{% else %}<p>{% blocktranslate trimmed %}No picture clearly looks like “{{ phrase }}”.{% endblocktranslate %}</p>{% endif %}
+{% if perhaps %}<h3>{% translate "Perhaps one of these" %}</h3>
+{% include "_looks_like_grid.html" with items=perhaps %}{% endif %}

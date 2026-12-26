@@ -3,7 +3,7 @@
 
     python3 scripts/check_needs.py          asks the servers how large each file is
     python3 scripts/check_needs.py small    also downloads that model, and measures what it leaves on the disk and the
-                                            memory it takes. Give several, or "all" (2.5 GB)
+                                            memory it takes. Give several, or "all" (7.6 GB)
 
 Ends with an error when anything takes more than is said, or far less."""
 
@@ -88,18 +88,25 @@ def measure_cards() -> None:
         compare("list of cards, memory", said.memory, in_a_child(lambda: pictures.known()._table))
 
 
-def measure_model(key: str) -> None:
-    from hoardstuff.seeing import model  # noqa: F401  what every use needs isn't part of a model
+def read(file: Path) -> None:
+    from hoardstuff.seeing import reading
 
-    wanted = fetching.MODELS[key]
-    fetching.chosen = lambda: wanted
-    file = fetching.fetch(time.monotonic() + 3600)
+    reading.Read(file).read("a blue vase with a dragon")
+
+
+def measure_model(key: str, reads: bool = False) -> None:
+    from hoardstuff.seeing import reading  # noqa: F401  what every use needs isn't part of a model
+
+    wanted = (fetching.READERS if reads else fetching.MODELS)[key]
+    fetching.chosen, fetching.reader = lambda: fetching.MODELS[key], lambda: fetching.READERS[key]
+    file = fetching.fetch(time.monotonic() + 3600, wanted)
+    key += " reading" if reads else ""
     if not file:
-        print(f"WRONG  {key} model: {fetching.problem()}")
+        print(f"WRONG  {key} model: {fetching.problem(wanted)}")
         wrong.append(key)
         return
     compare(f"{key} model, on the disk", wanted.needs.kept, file.stat().st_size)
-    compare(f"{key} model, memory", wanted.needs.memory, in_a_child(lambda: look(file)))
+    compare(f"{key} model, memory", wanted.needs.memory, in_a_child(lambda: read(file) if reads else look(file)))
 
 
 def main() -> int:
@@ -107,13 +114,14 @@ def main() -> int:
     measure_cards()
     for key, model in fetching.MODELS.items():
         found = whole(fetching.ADDRESS.format(model.file))
-        # Only the start of it is downloaded, and has to be what it was: see fetching.Model.
-        there = found is not None and found >= model.size
+        # Both halves have to be where they were: see fetching.Model.
+        there = found is not None and found >= model.size + fetching.READERS[key].size
         print(f"{'fine ' if there else 'WRONG'}  {key} model is still there")
         if not there:
             wrong.append(key)
     for key in fetching.MODELS if "all" in sys.argv else sys.argv[1:]:
         measure_model(key)
+        measure_model(key, reads=True)
     if wrong:
         print("\nPut the numbers in hoardstuff/needs.py right, and the table in docs/guide/settings.md.")
     return bool(wrong)

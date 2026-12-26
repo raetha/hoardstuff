@@ -229,6 +229,16 @@ OPTIONS = {
             group="keywords",
         ),
         Option(
+            "picture_search",
+            _("Search pictures for any phrase"),
+            _(
+                "Searching for “a woman reading a book” then also shows pictures that look like it. This needs "
+                "keywords from pictures too, and a second, larger download."
+            ),
+            kind="switch",
+            group="keywords",
+        ),
+        Option(
             "refresh_days",
             _("Look for newer details every so many days"),
             _(

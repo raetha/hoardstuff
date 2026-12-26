@@ -11,6 +11,7 @@ from hoardstuff.asked import number, numbers, page_of
 from hoardstuff.decks import keeping as decks
 from hoardstuff.lending import loans
 from hoardstuff.lists.keeping import open_lists
+from hoardstuff.seeing import phrases
 from hoardstuff.tracking import progress
 
 from . import boxes, columns, copies, facets, picking, private, statistics
@@ -38,8 +39,9 @@ def search(request):
     loans.tell(request.user, *page.object_list)
     # What the form keeps while its own boxes are changed.
     own = {"q", "sort", "page", *(f"{end}.{r.key}" for r in ranges for end in ("from", "to"))}
+    chips = found.chips(choices)
     context = {
-        "query": query, "page": page, "chips": found.chips(choices), "kept": found.address().removeprefix("?"),
+        "query": query, "page": page, "chips": chips, "kept": found.address().removeprefix("?"),
         "facets": [
             {"facet": facet, "first": options[:FEW], "rest": options[FEW:MOST], "open": any(o.on for o in options)}
             for facet, options in choices
@@ -54,6 +56,7 @@ def search(request):
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
         "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
         "decks": decks.called(request.user, mine, query) if page.number == 1 else [],
+        "in_pictures": page.number == 1 and len(chips) == 1 and phrases.can_find(query),
     }  # fmt: skip
     return render(request, "search.html", context)
 

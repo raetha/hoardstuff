@@ -261,6 +261,18 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   });
   addEventListener("pagehide", () => wait(""));
 
+  // A part of the page that takes the server a while. Until it is there, and when it can't be had, its link stays.
+  for (const part of document.querySelectorAll("[data-part]")) {
+    const status = $("[role=status]", part), link = status.innerHTML;
+    status.textContent = gettext("Looking…");
+    fetch(part.dataset.part, { headers: { "X-Part": "1" } })
+      .then(async (answer) => {
+        if (!answer.ok || answer.redirected) throw new Error(answer.status);
+        part.innerHTML = await answer.text();
+      })
+      .catch(() => (status.innerHTML = link));
+  }
+
   // The cover and last details of a thing that was just added. After a minute, a reload shows how it went.
   const waits = $("[data-waits]");
   if (waits) {
