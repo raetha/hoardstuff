@@ -2,8 +2,9 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
-from hoardstuff import siteconfig
+from hoardstuff import needs, siteconfig
 from hoardstuff.inventory import values
+from hoardstuff.lookup import pictures
 from hoardstuff.siteconfig.views import option_rows, save_options
 
 from . import SETTINGS, earlier, own, server_has, variables
@@ -126,6 +127,17 @@ def _save(request, rows: list[dict]) -> bool:
     return fine
 
 
+def _cards(kind) -> dict:
+    """What recognizing cards with the camera needs. It comes by itself, to a server where someone collects cards."""
+    if kind not in ("", "cards"):
+        return {}
+    needed = pictures.needed()
+    return {
+        "needs": [{"name": _("List of cards"), "needs": needed.said, "fits": needed.fits()}],
+        "free": needs.size(needs.room(), up=False), "here": pictures.path().exists(),
+    }  # fmt: skip
+
+
 def sources(request):
     """Where details and prices come from, and which of those are on. Whoever runs the server enters its keys here,
     and everyone their own for the few services that want that. Only what is on the page is saved, since it can be
@@ -140,6 +152,7 @@ def sources(request):
     page = {
         "parts": parts, "kind": kind, "kinds": kinds,
         "all": option_rows({key: siteconfig.OPTIONS[key] for key in ALL}) if request.user.is_staff else [],
+        "cards": _cards(kind) if request.user.is_staff else {},
         "can_save": request.user.is_staff or any("own" in row or row.get("older") for row in rows),
     }  # fmt: skip
     return render(request, "sources.html", page)

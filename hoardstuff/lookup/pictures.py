@@ -22,6 +22,8 @@ from pathlib import Path
 from django.conf import settings
 from django.utils import timezone
 
+from hoardstuff import needs
+
 from .http import SourceError, body_of, getting, reaching, user_agent
 
 log = logging.getLogger(__name__)
@@ -249,7 +251,7 @@ def path() -> Path:
 
 
 def known() -> Known | None:
-    """The list, or None when it isn't here yet. It takes some 20 MB, so only once someone scans a card."""
+    """The list, or None when it isn't here yet. It takes some 90 MB, so only once someone scans a card."""
     global _loaded
     with _loading:
         try:
@@ -264,6 +266,11 @@ def known() -> Known | None:
         return _loaded[1] if _loaded else None
 
 
+def needed() -> needs.Needs:
+    """What it takes to have the list, by how large it is now."""
+    return needs.cards(needs.size_of(ADDRESS) or needs.CARDS)
+
+
 def fetch() -> None:
     """Gets the list anew. Raises SourceError when that doesn't work, and leaves the old one."""
     name = "GitHub"
@@ -271,6 +278,8 @@ def fetch() -> None:
         if answer.status_code != 200:
             raise SourceError(f"{name} answered {answer.status_code}", answer.status_code)
         packed = body_of(answer, MOST, within=600)
+    if not needs.cards(len(packed)).fits():
+        raise SourceError("there isn't enough room on the disk for it")
     try:
         opener = zlib.decompressobj(wbits=31)
         body = opener.decompress(packed, UNPACKED)

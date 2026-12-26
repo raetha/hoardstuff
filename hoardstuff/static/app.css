@@ -269,6 +269,8 @@ table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 650; color: var(--soft); font-size: 15px; }
 th, td { padding: 11px 14px 11px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 td a { font-weight: 650; }
+.needs td { white-space: nowrap; }
+.needs + p { margin-top: 12px; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .things th { white-space: nowrap; }
 .things th a { display: inline-flex; align-items: center; min-height: 32px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }

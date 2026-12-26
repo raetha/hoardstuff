@@ -46,7 +46,7 @@ Fill the frame with the card and hold still for a moment, since the small print 
 
 It works best in even light. Shine on a foil card or its sleeve makes it harder: tilt it a little. A card in another language is often found too, since the picture is the same, but its details are the English ones. When a card isn't recognized, search for its name and number.
 
-The first time, your server needs a few minutes to get the list of what all cards look like. It then gets a new one every week. That list only comes to servers with a collection of cards. Without https, take a photo of the card instead.
+The first time, your server needs a few minutes to get the list of what all cards look like. It then gets a new one every week. That list only comes to servers with a collection of cards. It takes about 15 MB on the disk, and some 90 MB of memory once someone scans a card. **Data sources**, under Server settings, shows what it takes now. Without https, take a photo of the card instead.
 
 ### A comic's barcode
 
