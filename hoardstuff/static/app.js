@@ -489,7 +489,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     };
 
     // Something was added, here or in a popup. The results stay, for the next one out of them.
-    document.addEventListener("kept", ({ detail: { spine, title } }) => {
+    document.addEventListener("kept", ({ detail: { spine, title, count } }) => {
+      if (count && $("#deck-count")) $("#deck-count").textContent = count;
       if (spine) {
         recent.prepend(spine);
         $("#recent-area").hidden = false;

@@ -11,6 +11,8 @@ from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff.accounts.models import User
+from hoardstuff.card_games.magic import GAME as MAGIC
+from hoardstuff.decks.keeping import put as put_in_deck
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import additions, boxes, copies, covers, details, places, printed_books, removing, spines
@@ -253,8 +255,26 @@ Serra Angel|Magic: The Gathering|1994|Revised Edition|39|Uncommon|Regular|
 Llanowar Elves|Magic: The Gathering|1999|Urza's Legacy||Common|Regular|
 Pikachu|Pokémon|1999|Base Set|58|Common|Regular|
 Charizard|Pokémon|1999|Base Set|4|Rare|Foil|PSA 6
+Sol Ring|Magic: The Gathering|1994|Revised Edition||Uncommon|Regular|
+Breya, Etherium Shaper|Magic: The Gathering|2016|Commander 2016||Mythic|Foil|
+Etherium Sculptor|Magic: The Gathering|2016|Commander 2016||Common|Regular|
+Master of Etherium|Magic: The Gathering|2016|Commander 2016||Rare|Regular|
+Thopter Foundry|Magic: The Gathering|2016|Commander 2016||Uncommon|Regular|
+Island|Magic: The Gathering|2016|Commander 2016||Common|Regular|
 Snorlax|Pokémon|1999|Jungle|11|Rare|Foil|
 Dark Magician|Yu-Gi-Oh!|2002|Legend of Blue Eyes White Dragon|LOB-005|Ultra Rare||
+"""
+# card | what kind it is | its colors | how many there are | the deck it is in | how many of them
+PLAYED = """
+Breya, Etherium Shaper|Legendary Artifact Creature — Human|White, Blue, Black, Red|1|Artifact Deck|1
+Sol Ring|Artifact|Colorless|2|Artifact Deck|1
+Etherium Sculptor|Artifact Creature — Vedalken Artificer|Blue|1|Artifact Deck|1
+Master of Etherium|Artifact Creature — Vedalken Wizard|Blue|1|Artifact Deck|1
+Thopter Foundry|Artifact|White, Blue, Black|1|Artifact Deck|1
+Island|Basic Land — Island|Blue|12|Artifact Deck|8
+Llanowar Elves|Creature — Elf Druid|Green|4|Old friends|4
+Counterspell|Instant|Blue|1||
+Serra Angel|Creature — Angel|White|1|Old friends|1
 """
 # Lincoln cents, for a coin book that is well under way: a year and mint, and what is special about it
 CENTS = """
@@ -510,7 +530,7 @@ class Command(BaseCommand):
                 rarity=rarity, finish=finish, grade=grade,
             )  # fmt: skip
         cards.memberships.create(user=alex, role="viewer")
-        cards.items.filter(title="Llanowar Elves").update(copies=4)
+        self._decks(cards)
         tray = shelf(alex, "Grandad's coins", "coins", "petrol")
         for title, country, year, kind, face_value, number, grade in rows(COINS):
             self._add(
@@ -686,6 +706,22 @@ class Command(BaseCommand):
     def _going(self, person, title, **how_far):
         item = Item.objects.filter(title=title).order_by("pk").first()
         Personal.objects.create(user=person, item=item, status=Status.READING, **how_far)
+
+    def _decks(self, cards) -> None:
+        cards.decks.create(
+            owner=cards.owner, name="Artifact Deck", game=MAGIC.name, format="commander", style="Artifacts",
+            note="Needs more ways to draw cards.",
+        )  # fmt: skip
+        cards.decks.create(
+            owner=cards.owner, name="Old friends", game=MAGIC.name, format="custom", format_name="Kitchen table"
+        )
+        for title, kind, colors, many, name, inside in rows(PLAYED):
+            card = cards.items.get(title=title)
+            card.copies, card.data = int(many), card.data | {"kind": kind, "colors": colors.split(", ")}
+            card.save()
+            if name:
+                lead = "commander" if title.startswith("Breya") else ""
+                put_in_deck(cards.decks.get(name=name), card, int(inside), lead)
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()

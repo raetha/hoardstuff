@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render
 
 from hoardstuff import lookup, public_links, siteconfig
+from hoardstuff.decks import showing as decks
 from hoardstuff.files import views as files
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.lending import loans
@@ -79,7 +80,7 @@ def item(request, pk):
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
     # What was made once isn't for sale there under its name.
     context |= {"amazon_page": page, "amazon_search": "" if kind in ("art", "jewelry") else search}
-    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing)
+    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | decks.of_item(user, thing)
     return render(request, "item.html", context)
 
 

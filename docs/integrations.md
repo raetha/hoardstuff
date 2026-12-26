@@ -136,12 +136,27 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | **Scryfall** | Magic | [Free](https://scryfall.com/docs/api), but nobody may have to pay to see its data. Two searches a second. Has daily prices |
 | **TCGdex** | Pokémon | [Free](https://tcgdex.dev/faq), its database is open source. Nothing said about commercial use. Has prices |
 | **YGOPRODeck** | Yu-Gi-Oh! | [Free](https://ygoprodeck.com/api-guide/), 20 requests a second. Pictures have to be kept here. Nothing said about commercial use. Has prices |
-| OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
 | Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
 
 HoardStuff recognizes a card by a list of fingerprints, which `scripts/card_pictures.py` makes from the small pictures of every source that lists them, now all three. It asks for each picture once and keeps 32 bytes that no picture can be made from, with what tells one card from another: its number there, name, set, number in the set and year. No rules, stories or pictures are passed on: a server asks the source itself for the few cards that look alike. Scryfall sets no limit for its pictures, TCGdex asks to be considerate, and YGOPRODeck wants each picture asked for only once. To know the card and its printing, the phone loads small pictures of up to twenty cards that it could be, and then those of its printings, the same ones the results show. It keeps them while the page is open, so a deck with many of one card asks once. Both Scryfall and TCGdex let other pages read them. `static/early-sets.bin` was learned from Scryfall's scans of sets up to 1999, and is only weights: no card can be made from it.
 
 The small print is read by [tesseract-wasm](https://github.com/robertknight/tesseract-wasm) (BSD 2-Clause), which is the [Tesseract](https://github.com/tesseract-ocr/tesseract) text reader for browsers, with its English data (both Apache 2.0). They are in `static/vendor/tesseract-wasm`, so no other site is asked for them.
+
+### Card games to add
+
+Looked up on 26 December 2026, on the services' own pages where linked. Nothing was asked of them for real, so check the terms and the pictures again before building one. The order is that of [TCGplayer's sales](https://seller.tcgplayer.com/blog/best-selling-trading-card-games-q3-2026) from July to September 2026. The last three aren't in its first ten. How numbers look on the cards is from memory.
+
+| Game | Card database | Scanning |
+| --- | --- | --- |
+| **One Piece** | [OPTCG API](https://optcgapi.com/documentation): free, no key, asks for few requests a day. Prices come from TCGplayer. Pictures of promos are incomplete | Needs joined codes, `OP01-001` |
+| **Riftbound** | [Riftcodex](https://riftcodex.com/faq): no key, unofficial. Riot has [an API of its own](https://developer.riotgames.com/policies/riftbound), but every app has to be registered, only its pictures may be used, and apps for a small, personal audience aren't approved. Ask Riot first | `001/298` can be read already |
+| **Disney Lorcana** | [Lorcast](https://lorcast.com/docs/api): free, no key, 10 requests a second, pictures and daily prices. Nobody may have to pay to see its data, as with Scryfall | `1/204` can be read already. The set is a single digit, which can't |
+| **Gundam**, **Union Arena**, **Dragon Ball Super: Fusion World** | No open one found, only general services with several games | Needs joined codes |
+| **Star Wars: Unlimited** | [SW-Unlimited-DB](https://sw-unlimited-db.com/cards) has an address for programs and shows prices. No documentation or terms found | A number and the letters of the set, as on Magic cards |
+| **Flesh and Blood** | [the-fab-cube](https://github.com/the-fab-cube/flesh-and-blood-cards): all cards and printings as files that anyone may use. No prices mentioned, and it isn't clear where pictures would come from | Needs joined codes, `WTR001` |
+| **Digimon** | [Digimon TCG API](https://www.freepublicapis.com/digimon-tcg-api): free, no key, 15 requests in 10 seconds, meant for fan sites | Needs joined codes, `BT1-010` |
+
+[TCGCSV](https://tcgcsv.com/docs) has the numbers, pictures and prices of all games at TCGplayer as files, so one plugin could serve every game. But [TCGplayer's terms](https://help.tcgplayer.com/hc/en-us/articles/360061115874) don't let anyone get its prices through someone else, so ask TCGplayer before using it. That may also touch the prices of the OPTCG API.
 
 ## Sports cards, coins and stamps
 

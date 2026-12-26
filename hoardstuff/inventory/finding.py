@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.decks.keeping import decks_by_card
 from hoardstuff.lending.loans import out
 from hoardstuff.lists.keeping import by_item
 from hoardstuff.tracking import progress
@@ -55,7 +56,10 @@ class Found(facets.Narrowed):
             if (not any(named) or str(shelf.pk) in named) and (not any(kinds) or shelf.type.slug in kinds)
         ]
         self.words = progress.words(near or self.shelves.values())
-        ways = facets.facets_of(self.shelves.values(), places, by_item(user), self.lent, asked=near)
+        ways = facets.facets_of(
+            self.shelves.values(), places, by_item(user), self.lent, asked=near,
+            decked=decks_by_card(user, self.shelves),
+        )  # fmt: skip
         super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 
 
