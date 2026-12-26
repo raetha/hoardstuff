@@ -143,7 +143,8 @@ def test_every_word_has_its_numbers(name):
 
 
 def test_no_word_is_there_twice():
-    assert len(words.ALL) == sum(map(len, (words.SUBJECTS, words.MORE, words.MEDIA, words.KINDS, words.STONES)))
+    groups = (words.SUBJECTS, words.MORE, words.MEDIA, words.STYLES, words.KINDS, words.STONES)
+    assert len(words.ALL) == sum(map(len, groups))
     assert set(words.BROADER) | set(words.BROADER.values()) <= set(words.ALL)
     assert not any("|" in key for key in words.ALL)
 
@@ -181,6 +182,7 @@ def test_a_kind_comes_with_its_broader_word():
 def test_words_are_found_by_what_people_call_them():
     assert "Ships" in words.found_by("sail") and "Flowers" in words.found_by("flower")
     assert "Earrings" in words.found_by("EARRING") and "Coat of arms" in words.found_by("arms")
+    assert "Writing" in words.found_by("handwriting") and "Dunes" in words.found_by("dunes")
     assert "Cherries" in words.found_by("cherry") and "Coffee cup" in words.found_by("cup")
     assert not {"Cardinal", "Carrot"} & set(words.found_by("car")) and "Turtle" in words.found_by("turtles")
     assert words.found_by("se") == words.found_by("tolkien") == []

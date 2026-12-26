@@ -28,7 +28,7 @@ The address of a search holds all of it, so you can bookmark one. **Put all of t
 
 ### What is in the picture
 
-On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship, a turtle or a coffee cup, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too. HoardStuff knows some 750 words. Where it is sure of the kind, a robin is found by **robin** and by **birds**. Where it isn't, only by **birds**.
+On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship, a turtle or a coffee cup, whether it is abstract or impressionist, whether there is writing in it, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too. HoardStuff knows some 750 words. Where it is sure of the kind, a robin is found by **robin** and by **birds**. Where it isn't, only by **birds**.
 
 A thing's page lists them under **Seen in its pictures**. A computer guessed them, so some will be wrong or missing. It can't tell a diamond from glass, for example. Anyone who can change the thing can take one away with **×**, and it doesn't come back unless you bring it back there.
 

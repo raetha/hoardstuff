@@ -28,7 +28,7 @@ SUBJECTS = (
     Word(_("Lake"), "pond water"),
     Word(_("Waterfall"), "water"),
     Word(_("Beach"), "coast shore sand"),
-    Word(_("Desert"), "dunes sand"),
+    Word(_("Desert"), "sand"),
     Word(_("Snow"), "winter ice"),
     Word(_("Sunset"), "sunrise dusk dawn"),
     Word(_("Night"), "dark", ("a night scene", "a painting of the night sky", "a photo taken at night")),
@@ -133,7 +133,11 @@ SUBJECTS = (
     Word(_("Flag"), "banner", strict=0.4),
 )  # fmt: skip
 MEDIA = (
-    Word(_("Abstract"), "", ("an abstract painting", "abstract art", "a photo of an abstract artwork")),
+    Word(  # also when it still shows something, such as a turtle of colored shapes
+        _("Abstract"), "",
+        ("abstract art", "an abstract painting of an animal", "an abstract painting of people",
+         "a colorful abstract painting"),
+    ),
     Word(_("Geometric pattern"), "shapes", ("a geometric pattern", "a photo of a geometric pattern")),
     Word(_("Watercolor"), "watercolour painting", ("a watercolor painting", "this is a watercolor")),
     Word(_("Drawing"), "sketch pencil ink", ("a pencil drawing", "an ink drawing", "a sketch on paper"), -0.4),
@@ -152,6 +156,22 @@ MEDIA = (
     Word(_("Cartoon"), "comic caricature illustration", ("a cartoon", "a comic drawing", "a caricature")),
     Word(_("Street art"), "graffiti mural", ("street art", "graffiti on a wall", "a mural")),
     Word(_("Miniature portrait"), "small face", ("a miniature portrait", "a portrait miniature in a frame"), 0.6),
+)  # fmt: skip
+STYLES = (  # the ones that a picture can tell. Cubism, surrealism, art deco and art nouveau did badly
+    Word(
+        _("Impressionism"), "impressionist style",
+        ("impressionism", "an impressionist painting", "an impressionist landscape painting",
+         "a painting with loose impressionist brush strokes"),
+    ),
+    Word(_("Renaissance"), "style old master", ("renaissance art", "a renaissance painting")),
+    Word(_("Pop art"), "style", ("pop art", "a pop art painting"), 0.8),
+    Word(_("Psychedelic"), "style hippie", ("psychedelic art", "a psychedelic painting"), 0.5),
+    Word(_("Child's drawing"), "children kid kids", ("a child's drawing", "a drawing by a child"), 0.3),
+    Word(  # not a signature, which is too small to count
+        _("Writing"), "handwriting handwritten words text quote lettering",
+        ("a picture with words written on it", "art with handwritten words", "a drawing with a handwritten quote",
+         "a poster with text"),
+    ),
 )  # fmt: skip
 KINDS = (  # of a piece of jewelry, which mostly is only one of these
     Word(_("Earrings"), "earring studs hoops"),
@@ -188,7 +208,7 @@ STONES = (  # and other materials, as far as they show
     Word(_("Silver"), "metal", ("silver jewelry", "a photo of silver jewelry"), 0.3),
 )  # fmt: skip
 MORE = (*LOOSE, *(word for group in WITHIN.values() for word in group))
-ALL = {word.key: word for word in (*SUBJECTS, *MORE, *MEDIA, *KINDS, *STONES)}
+ALL = {word.key: word for word in (*SUBJECTS, *MORE, *MEDIA, *STYLES, *KINDS, *STONES)}
 # The broader word of each that has one. A few of the first words belong with those in more_words.py.
 BROADER = {word.key: broader for broader, group in WITHIN.items() for word in group} | {
     "Owl": "Birds", "Eagle": "Birds", "Peacock": "Birds", "Chickens": "Birds", "Ducks": "Birds",
@@ -199,11 +219,11 @@ BROADER = {word.key: broader for broader, group in WITHIN.items() for word in gr
 # What to look for, by the key of a built-in type. Those that have their details from a source are left out: a novel
 # with a horse on its cover isn't what someone looking for horses wants.
 BUILT_IN = {
-    "art": (SUBJECTS, MORE, MEDIA),
+    "art": (SUBJECTS, MORE, MEDIA, STYLES),
     "jewelry": (KINDS, STONES, SUBJECTS, MORE),
     "stamps": (SUBJECTS, MORE),
 }
-MADE_HERE = (SUBJECTS, MORE, MEDIA, KINDS, STONES)  # for the types that people made, whatever they collect
+MADE_HERE = (SUBJECTS, MORE, MEDIA, STYLES, KINDS, STONES)  # for the types that people made, whatever they collect
 MOST, MOST_STONES = 10, 3  # words for one picture, the surest first
 
 
