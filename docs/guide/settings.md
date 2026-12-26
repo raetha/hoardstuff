@@ -76,6 +76,20 @@ HoardStuff can look at the pictures of art, jewelry, stamps and things of your o
 - When an update brings a better model or better words, it goes through all pictures again by itself. The keywords that are there stay until then, and what someone took away stays away.
 - Backups leave the model out, since it can be downloaded again. Turning it off hides the keywords and keeps them for when you turn it on again.
 
+#### Which model to choose
+
+| Your server | Choose | Search for any phrase |
+| --- | --- | --- |
+| A Raspberry Pi, an older NAS or another small computer | Small | Leave it off at first. A new phrase may take 10 seconds or more |
+| A home server or a mini PC | Medium | Yes, if you have the space |
+| A server with memory and processor time to spare, and a lot of art | Large | Yes. A new phrase takes some seconds |
+
+- **What you collect counts too.** For photos, jewelry, stamps and paintings of things as they look, the small model does about as well as the others. The larger ones pay off for abstract art.
+- **For searching for phrases, medium is a good middle.** It needs no more than small and was as quick in our test. Large was surer about abstract art, but not better at every phrase, and it takes about six times as long.
+- **We haven't tried a Raspberry Pi.** Going by other work it takes about ten times as long as the server we measured on. With the large model that would be 20 seconds for each picture and a minute for each new phrase, so we advise against it there.
+- **Memory:** the tables above say what a model takes while it works. If your server has less than 2 GB, or runs much else, stay with small.
+- **You can start small.** Changing the model later costs a new download and some time in the background, and nothing you or others filled in.
+
 ### People
 
 Accounts are under **People → Accounts on this server**. There you add people, make a link for a new password, turn off someone's two-step sign-in when they lost their phone, let them help run the server, or block them.

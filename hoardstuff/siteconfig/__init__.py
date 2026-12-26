@@ -216,15 +216,15 @@ OPTIONS = {
             "keywords_model",
             _("Model"),
             _(
-                "All three do well on photos. A larger one is better at abstract art, and takes longer. After a "
-                "change, every picture is looked at again."
+                "All three do well on photos, so small is enough for most. A larger one is better at abstract art, "
+                "and takes longer. After a change, every picture is looked at again."
             ),
             "small",
             kind="choice",
             choices=(
-                ("small", _("Small: fine for a Raspberry Pi")),
-                ("medium", _("Medium: three times the work")),
-                ("large", _("Large: thirteen times the work")),
+                ("small", _("Small: for a Raspberry Pi and the like")),
+                ("medium", _("Medium: for most home servers")),
+                ("large", _("Large: for a lot of art on a fast server")),
             ),
             group="keywords",
         ),
