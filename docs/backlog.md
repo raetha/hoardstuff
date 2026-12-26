@@ -13,7 +13,11 @@ Known work for later, most useful first within each group.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Recognize cards without a connection to the server, and those that lie on their side or upside down.
-- Card games beyond Magic, Pokémon and Yu-Gi-Oh!, such as Lorcana and One Piece: each needs a file and a plugin (`docs/card-games.md`).
+- More card games, each with a file and a plugin (`docs/card-games.md`). Which databases there are, and what is known of their terms, is in `docs/integrations.md`, "Card games to add".
+  - First **Disney Lorcana** and **One Piece**: both have a free database without a key.
+  - Then the others that sell most: **Riftbound**, **Gundam**, **Union Arena** and **Dragon Ball Super: Fusion World**.
+  - Then **Star Wars: Unlimited**, **Flesh and Blood** and **Digimon**.
+  - Once, for all games whose cards have one joined code, such as `OP01-001`: have the scanner read that (`static/small-print.js`). One Piece, Gundam, Union Arena, Dragon Ball, Digimon and Flesh and Blood need it.
 - Keep a card collection in step with Moxfield or Archidekt.
 - Stronger decks, in steps, each useful by itself (`docs/architecture.md`, "Decks"). Whatever it says is a hint: a deck that breaks a rule is never refused, and a custom one isn't checked.
   - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in `hoardstuff/card_games/`. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.
