@@ -15,7 +15,7 @@ Open a collection of cards, choose **Decks**, then **Start a deck**. Pick the ga
 
 - **While you scan:** choose **Scan or look up cards** in the deck. Each card you add then goes in the collection and in the deck, so you can go through a deck [card by card](adding.md#a-card-without-a-barcode). The page says how many are in it as you go. A card that you have already can be put in without adding it again. To stop, set **in the deck** to **none**.
 - **From the collection:** choose **Pick from the collection**, tick cards, and say how many of each. It starts with those that are in no deck.
-- **From a card's own page:** pick the deck under **Decks**.
+- **From a card's own page:** pick the deck under **Decks**, or under **Where they are** when you have several copies. If they are in more than one place, those without a place go first.
 
 One copy is in one deck at a time. When all your copies are in other decks, putting one in takes it out of there.
 

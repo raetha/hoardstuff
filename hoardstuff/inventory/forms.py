@@ -170,6 +170,38 @@ class PictureForm(forms.Form):
         return _read_picture(self.cleaned_data["picture"])
 
 
+class CopyPhotoForm(forms.Form):
+    """A photo of someone's own copy of a card, and where the card is in it, as far as the page found that."""
+
+    SIDES = [("front", gettext_lazy("The front")), ("back", gettext_lazy("The back"))]
+    ONE, ALL = "one", "all"
+    CORNERS = ("one", "two", "three", "four")
+
+    picture = forms.FileField()
+    side = forms.ChoiceField(choices=SIDES, initial="front", widget=forms.RadioSelect)
+    which = forms.ChoiceField(
+        choices=[(ONE, gettext_lazy("One of them")), (ALL, gettext_lazy("All of them"))],
+        initial=ONE, required=False, widget=forms.RadioSelect,
+    )  # fmt: skip
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self.CORNERS:
+            for axis in "xy":
+                self.fields[f"{name}_{axis}"] = forms.FloatField(
+                    min_value=0, max_value=100, required=False, widget=forms.HiddenInput
+                )
+
+    def clean_picture(self):
+        return _read_picture(self.cleaned_data["picture"])
+
+    @property
+    def corners(self) -> list[tuple[float, float]]:
+        """In percent. Empty when the page didn't look for them."""
+        found = [(self.cleaned_data.get(f"{name}_x"), self.cleaned_data.get(f"{name}_y")) for name in self.CORNERS]
+        return [] if any(place is None for corner in found for place in corner) else found
+
+
 class CutForm(forms.Form):
     """The four corners of the spine in a picture, in percent from its left and its top."""
 

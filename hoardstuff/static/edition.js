@@ -563,7 +563,11 @@ const CardEdition = (() => {
     const room = 0.18 * height; // the edges may turn out to be elsewhere
     const scale = Math.min(1, 1900 / height); // the small print needs that much
     const picture = drawn(source, left - room, top - room, width + 2 * room, height + 2 * room, (width + 2 * room) * scale, (height + 2 * room) * scale);
-    return { picture, within: (places) => places.map(([x, y]) => [(x - left + room) * scale, (y - top + room) * scale]) };
+    return {
+      picture,
+      within: (places) => places.map(([x, y]) => [(x - left + room) * scale, (y - top + room) * scale]),
+      without: (places) => places.map(([x, y]) => [x / scale + left - room, y / scale + top - room]), // the way back
+    };
   };
 
   // The corners of a card that lines up with a picture of it. Where its edge is clear and about there, that is better
@@ -656,9 +660,22 @@ const CardEdition = (() => {
       await pause(); // so that the page can still be used
     }
     const read = await reading;
-    return { ...choose(looked, features(picture, corners).numbers, net, read?.left), foil: read?.foil ?? null };
+    return { ...choose(looked, features(picture, corners).numbers, net, read?.left), foil: read?.foil ?? null, corners };
   };
 
-  return { alike, alikeNumber, choose, closer, COLUMNS, cut, drawing, features, isThere, lightOf, lineUp, numberOf, placing, recognize, ROOM, ROWS, sharpen, steady, take, unpack, written };
+  // The card by itself, straightened, as a file: twelve pixels to a millimetre, or as many as the picture has.
+  const photoOf = async (picture, corners) => {
+    const long = (Math.hypot(corners[3][0] - corners[0][0], corners[3][1] - corners[0][1]) + Math.hypot(corners[2][0] - corners[1][0], corners[2][1] - corners[1][1])) / 2;
+    const fine = Math.min(12, Math.max(4, long / HIGH));
+    const [wide, high] = [Math.round(WIDE * fine), Math.round(HIGH * fine)];
+    const cells = cut(picture, placing(corners), 0, 0, WIDE, HIGH, wide, high);
+    const made = new ImageData(wide, high);
+    for (let i = 0; i < wide * high; i++) made.data.set([cells[3 * i], cells[3 * i + 1], cells[3 * i + 2], 255], 4 * i);
+    const sheet = Object.assign(document.createElement("canvas"), { width: wide, height: high });
+    sheet.getContext("2d").putImageData(made, 0, 0);
+    return new Promise((done) => sheet.toBlob(done, "image/jpeg", 0.9));
+  };
+
+  return { alike, alikeNumber, choose, closer, COLUMNS, cut, drawing, features, isThere, lightOf, lineUp, numberOf, photoOf, placing, recognize, ROOM, ROWS, sharpen, steady, take, unpack, written };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;

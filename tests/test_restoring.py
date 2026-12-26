@@ -41,6 +41,7 @@ WORKED_OUT = {
     "search_text",
     "private_text",
     "work_key",
+    "card_key",
     "key",
     "cover_color",
 }

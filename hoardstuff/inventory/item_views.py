@@ -17,10 +17,23 @@ from hoardstuff.decks import adding as into_deck
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
-from . import additions, boxes, copies, covers, details, history, looks, private, spines, values
+from . import (
+    additions,
+    boxes,
+    copies,
+    covers,
+    details,
+    history,
+    looks,
+    photo_views,
+    private,
+    spines,
+    values,
+    whereabouts,
+)
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
-from .models import Action
+from .models import Action, Item
 from .places import Places
 from .refresh import refresh
 from .searching import matching
@@ -232,6 +245,9 @@ def item_one_more(request, pk):
     thing = open_to_change(request.user, pk)
     if thing.box_id:
         raise Http404
+    photo = photo_views.scanned(request, thing.collection)
+    if photo or copies.has_own_photo(thing):
+        return _one_more_beside(request, thing, photo)
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
         before = thing.copies
         copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
@@ -249,6 +265,46 @@ def item_one_more(request, pk):
     )
 
 
+def _one_more_beside(request, thing, photo):
+    """One more copy, or several, where a photo says which is which: the one in the *photo* that was taken while
+    scanning is a copy of its own, and nothing is counted with a copy that has a photo."""
+    many = asked.how_many(request.POST.get("copies"), copies.MOST)
+
+    def new(count: int) -> Item:
+        item = Item(collection=thing.collection, added_by=request.user, owner=thing.owner, place=thing.place)
+        copies.start_like(item, thing, by=request.user)
+        item.copies = count
+        item.save()
+        history.made(item)
+        copies.copy_cover(item, thing)
+        values.soon(item)
+        return item
+
+    with history.doing(request.user, Action.Kind.ADD, thing) as done:
+        item, pile, rest = None, None, many
+        if photo:
+            item, rest = new(1), many - 1
+            photo_views.keep(item, photo, by=request.user, caption=_("The front"))
+        if rest:
+            pile = thing
+            if copies.has_own_photo(thing):
+                pile = copies.alike(thing, rest, thing.place, by=request.user, noted=False)
+            if pile:
+                copies.count_more(pile, rest)
+            else:
+                pile = new(rest)
+    deck = into_deck.put_new(request, item, 1) if item else None
+    if pile:
+        deck = into_deck.put_new(request, pile, rest) or deck
+    item = item or pile
+    said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
+    history.tell(request, said % {"copies": many, "called": item.called}, done)
+    context = {"item": item, "many": many, "deck": deck, "undo": history.button(done)}
+    adding = {"adding", "candidate"} & set(request.POST)
+    after = redirect("item_find", thing.collection_id) if adding else redirect("item", item.pk)
+    return popups.says(after, "_added.html", context)
+
+
 @require_POST
 def item_apart(request, pk):
     """Takes one out of several copies, to say how that one differs."""
@@ -260,6 +316,29 @@ def item_apart(request, pk):
         return redirect("item", pk)
     history.tell(request, _("This copy stands on its own now. Say how it differs from the rest."), done)
     return redirect("item_edit", apart.pk)
+
+
+@require_POST
+def item_spread(request, pk):
+    """Puts some copies of a card in another place, out of the ones that are together somewhere."""
+    thing = open_item(request.user, pk)
+    pile = open_to_change(request.user, number(request.POST.get("from", str(pk))))
+    seen, wanted = Places(request.user), request.POST.get("to", "")
+    place = seen.get(wanted)
+    seen.tell(pile)
+    whereabouts.tell(request.user, [pile])
+    known = whereabouts.movable(request.user, [pile], seen)
+    if not known or not (pile.pk == thing.pk or copies.one_card(thing, pile)) or (wanted and not place):
+        raise Http404
+    many = min(asked.how_many(request.POST.get("many"), copies.MOST), pile.free)
+    if pile.place_id == (place and place.pk):
+        messages.error(request, _("They are there already."))
+        return redirect("item", pk)
+    with history.doing(request.user, Action.Kind.PLACE, pile) as done:
+        whereabouts.move(pile, many, place, by=request.user)
+    said = ngettext("%(many)s copy moved.", "%(many)s copies moved.", many) % {"many": many}
+    history.tell(request, said, done)
+    return redirect("item", pk)
 
 
 @require_POST

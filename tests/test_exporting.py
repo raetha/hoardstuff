@@ -34,6 +34,7 @@ LEFT_OUT = {
     "binned_at": "what is in the bin is never exported",
     "binned_by": "the same",
     "retry_at": "only for asking the source again",
+    "card_key": "worked out from the source, or the set and number",
     "sort_title": "worked out from the title",
     "series_key": "worked out from the series",
     "series_place": "worked out from the number in the series",

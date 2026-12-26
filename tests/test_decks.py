@@ -142,7 +142,10 @@ def test_how_many_are_in_which_deck(shelf, robin, sam):
     loose = card(shelf, "Loose one")
     keeping.put(one, ring, 2)
     keeping.put(two, ring, 1)
-    assert keeping.holding(robin, [ring, loose]) == {ring.pk: [(one, 2), (two, 1)]}
+    held = keeping.holding(robin, [ring, loose])
+    assert {pk: [(row.deck, many) for row, many in rows] for pk, rows in held.items()} == {
+        ring.pk: [(one, 2), (two, 1)]
+    }
     assert keeping.holding(sam, [ring]) == {ring.pk: [(None, 2), (None, 1)]}
 
 

@@ -38,6 +38,8 @@ The same picture is often on several printings. For Magic and Pokémon, your pho
 
 The first Magic sets have no sign: Alpha, Beta, Unlimited, Revised, Fourth and Fifth Edition, and Collectors' Edition. HoardStuff tells those by the border, the corners, the edge of the frame and the year, and says under each what to look for. Collectors' Edition and International Edition only differ on the back. Look closely before you choose, since these are worth very different amounts.
 
+To keep a photo of your own card too, tick **Keep a photo of each card I scan** under the search box. See [each copy of a card](#each-copy-of-a-card).
+
 Tap the picture of a match to see it as large as your screen, and hold your card beside it. Tap again to close it.
 
 Fill the frame with the card and hold still for a moment, since the small print has to be sharp. A sleeve or a hard case is fine, as long as no lamp shines back from the small print. If the number can't be read through it, compare it with the ones listed.
@@ -124,6 +126,19 @@ Do they turn out to be the same after all? Under **Other copies**, choose **Coun
 **Other copies** on a thing's page lists every copy you can see: yours, and those of people who share a collection with you, with whose each one is. What someone else paid, their notes and where they keep it stay [hidden](sharing.md), and you never hear of a copy in a collection you can't open.
 
 HoardStuff takes two things for copies of each other by their ISBN, barcode or number at the source. Without those, title and maker have to be the same, and nothing else may differ, such as the format or the publisher.
+
+### Each copy of a card
+
+Of a card you have several of, you may want to know which one is the good one. A card's page lists all your copies of it, foil, graded and in other languages too, each with its condition, its notes and your own photo of it. The published picture stays the one you see first. Another printing, with another set or number, is another card with a page of its own.
+
+- **Add a photo:** choose **Add a photo of this copy** on the card's page. Lay the card flat, with a little of the table around it. HoardStuff finds the card, cuts it out and straightens it. Drag a corner if it guessed wrong. Only the card is kept.
+- **One of several:** when you have four that are counted together, the one in the photo gets a page of its own, for its condition and notes. The other three stay a number. Choose **All of them** if you'd rather not take one out.
+- **While you scan:** tick **Keep a photo of each card I scan**. The card you add is then listed by itself, with its photo. If you add three at once, the other two are counted. Your phone remembers the tick.
+- **Cards that aren't worth it**, such as lands, need none of this. They stay one entry with a number.
+
+Everyone who can open the collection sees the photos, like other pictures. A public page doesn't show them. A copy with a photo of its own isn't counted together with others, since nobody could tell which of them is in the photo.
+
+In the binder, all copies someone has of a card are one card with a number, such as **×4**. **List** shows each by itself. [Where they are](places.md#cards-in-several-boxes) is on the card's page too.
 
 ## Comics
 

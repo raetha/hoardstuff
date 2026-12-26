@@ -125,6 +125,19 @@ def of_item(user, card) -> dict:
     }  # fmt: skip
 
 
+def tell_takeable(user, shelf, rows, cards) -> None:
+    """Gives the deck of each of these inventory.whereabouts rows `takeable`: whether this person can take all of these
+    cards out of it."""
+    if not any(row.cards for row in rows):
+        return
+    can = {card.pk for card in cards if card.collection_id == shelf.pk and card.can_change(user)}
+    open_to = {deck.pk for deck in keeping.open_decks(shelf, user)}
+    for row in rows:
+        if row.cards:
+            deck = row.cards[0].deck
+            deck.takeable = deck.pk in open_to and all(one.item_id in can for one in row.cards)
+
+
 def tell_found(deck: Deck, shelf, user, candidates) -> None:
     """While cards are scanned into a deck: gives each result `for_deck`, the copies here that could go in it, each with
     `free` and where the rest are."""

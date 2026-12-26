@@ -92,6 +92,17 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares everything someone can see, whatever they search for. Statistics leave it out, since they may count fewer things than that.
 
+### The copies of a card
+
+Of a card people care about each copy: its corners, its finish, its grade. They also have 200 Forests, and care about none. So a copy that has something of its own is an item, and all others are one item with a count, as with everything else. What is new is only how they are shown: together.
+
+- **No table of copies.** Records below the card's own were the other option. Each would need its own owner, tags, place, loans, price, files, history and place in an export, which are all things an item has already. Nothing had to learn about a second kind of thing.
+- `Item.card_key` says which printing a card is: the source's number, or for one typed by hand its name, set, number, year and parallel. It is worked out on save and has an index, so that a binder of thousands can be put in piles by the database. Finish, language, grade and condition are about the copy and aren't in it. A printing is: its price, number and picture differ. A card that says neither its source nor its number has no key, and stands alone.
+- `copies.piles` leaves one tile for each card and person, with the sum on it. Two people's copies stay two tiles. The list and the editions show each copy, for what sets it apart, and so does a public page, whose card pages don't list the others.
+- **A photo of someone's own copy** is a `Picture` without a `source_url` (`copies.own_photos`). It never takes the place of the published picture. Only the card itself is kept: `static/card-photo.js` finds it, by lining it up with the published picture where there is one, and otherwise by its edges. `inventory/cropping.py` cuts it out, as for spines. Without JavaScript the server looks for the edges, and keeps the whole photo when it finds none.
+- Nothing is counted with a copy that has a photo, since nobody could then tell which one it shows. While scanning, the photographed one becomes an item and the rest are counted with those that have none.
+- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. The rows add up to all copies on the page. A card in a deck is there and not also in its box, so each row of places only counts the copies that are in no deck, and only those can be moved.
+
 ## What is missing from a series
 
 `inventory/series.py` lays what someone has beside what a source lists. The list is kept (`Series`), and which things are had is worked out when a page asks, among the things that person may see.
@@ -137,6 +148,7 @@ A `Deck` belongs to one collection of cards and to who made it, and a `DeckCard`
 
 - **The numbers in the rows can be too high, and that is on purpose.** Someone can sell a card or lower its count anywhere. `decks/keeping.py` takes each row for as many copies as there are, the oldest rows first, so nothing has to be put right then, and undoing it brings the deck back too. Everything asks there, and never reads `DeckCard` by itself. `keeping.put` first writes the real numbers down, or an old row would take back later what is put in another deck now.
 - A card that is binned, sold or moved to another collection is out of the deck, but its row stays (`DeckCard.objects.here()`), for the same reason.
+- `keeping.put` takes copies of the one item it gets. `put_any` also takes those that are just as good but kept elsewhere (`copies.any_of`), the ones without a place first. The deck can then have two rows of Forests, since they go back to two boxes.
 - When some copies are set apart, those in decks stay with the pile, as long as it has enough. Copies counted together add up. `inventory/copies.py` calls `split` and `take_over` for that.
 - Who sees the collection sees its decks, but not where a deck is: `Places.tell` works for a deck as for a thing. Changing one takes `keeping.can_change`, and changing which cards are in it also takes the right to change each card. Nothing about decks is on a public page.
 - The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.

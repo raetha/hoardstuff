@@ -960,6 +960,38 @@ legend h2 { font: inherit; }
 .cutting polygon { fill: none; stroke: #000; stroke-width: 5px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cutting polygon + polygon { stroke: #fff; stroke-width: 2px; }
 .cutting .corner { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; padding: 0; border: 3px solid #fff; border-radius: 50%; outline-offset: 3px; background: none; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; cursor: inherit; }
+.cutting .photo[hidden] { display: none; }
+.cutting .photo + .f { margin-top: 18px; }
+.card-preview { display: block; max-width: 100%; margin: 14px 0; border-radius: 9px; }
+.picks { margin: 0 0 18px; padding: 0; border: 0; }
+.picks legend { padding: 0; font: inherit; font-weight: 650; }
+
+/* Someone's own copies of a card, with their photos. */
+.own-photos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin: 14px 0 28px; }
+.own-photos figure { margin: 0; width: 158px; }
+.own-photos img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.own-photos figcaption { margin-top: 4px; color: var(--soft); font-size: 15px; }
+.own-photo { display: flex; align-items: center; gap: 16px; min-height: 126px; margin: 0 0 18px; }
+.own-photo img { width: 90px; height: 126px; object-fit: contain; border-radius: 6px; }
+.own-photos p { margin: 0; }
+.whereabouts { list-style: none; margin: 14px 0; padding: 0; }
+.whereabouts li { display: flex; gap: 16px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
+.whereabouts li:last-child { border-bottom: 1px solid var(--line); }
+.whereabouts strong { flex: none; min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.whereabouts form { margin-left: auto; }
+.whereabouts li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.move-some { margin-bottom: 28px; }
+.move-some select { width: auto; max-width: 100%; }
+.move-some input { width: 90px; }
+.card-copies { list-style: none; margin: 14px 0 28px; padding: 0; }
+.card-copies li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.card-copies li:last-child { border-bottom: 1px solid var(--line); }
+.card-copies .shot { display: block; width: 88px; height: 123px; }
+.card-copies .shot img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 5px; }
+.card-copies .shot.none { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 5px; color: var(--soft); font-size: 14px; text-align: center; }
+.card-copies p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.card-copies form { margin-top: 8px; }
+
 .by-number { margin: 24px 0 0; }
 .by-number summary { padding: 10px 0; cursor: pointer; }
 .by-number fieldset { margin: 0 0 14px; padding: 0; border: 0; }

@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageDraw
 
-from hoardstuff.inventory import copies, covers, details, looks, spines
+from hoardstuff.inventory import copies, covers, cropping, details, looks, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Candidate
 from hoardstuff.lookup.spine import Spine
@@ -168,7 +168,7 @@ def photo_of(place, size=(900, 1200)) -> Image.Image:
 def test_the_spine_in_a_photo_is_found_and_straightened(place):
     photo = photo_of(place)
     found = spines.guesses(photo)[0]
-    right = spines.around([(x / 9, y / 12) for x, y in place])
+    right = cropping.around([(x / 9, y / 12) for x, y in place])
     assert all(math.dist(one, other) < 1.5 for one, other in zip(found, right, strict=True)), found
     straight = spines.straighten(photo, found)
     wide, high = straight.size

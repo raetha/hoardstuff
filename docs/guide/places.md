@@ -15,6 +15,14 @@ You can also make places as you go. When you edit a thing, type something like `
 - **By scanning them:** open a place, choose **Scan things in**, and scan [one thing after another](tags.md#scan-things-into-a-box).
 - **What you are adding:** choose a place at **These go in** once, and everything you add next goes there.
 
+## Cards in several boxes
+
+You may have 200 Forests, some in one box, some in another and some in your [decks](decks.md). The card's page says how many are where, under **Where they are**, and how many have no place yet. A copy in a deck counts there, not in the box it goes back to. Together that is always all of them.
+
+Choose **Put some of them somewhere else**, say how many, and pick where from and where to. Those that are the same are counted together again in their new place, with their share of what you paid. **Undo** takes it back. Copies in a deck stay in it: choose **Take out** beside the deck first.
+
+Only you and your family see where they are, as with everything else. The decks are for everyone who can open the collection.
+
 ## Find things again
 
 A place's page shows everything in it and inside it. The search box at the top finds places too: “hobbit study” finds The Hobbit if it's in the study. In a collection, **Where** shows only one place, or what has none yet.

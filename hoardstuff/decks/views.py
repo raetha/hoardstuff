@@ -4,7 +4,7 @@ from collections import Counter
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -13,7 +13,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import card_games, popups
-from hoardstuff.asked import how_many, number
+from hoardstuff.asked import how_many, number, numbers
 from hoardstuff.inventory import copies, looks
 from hoardstuff.inventory.access import open_collection, open_to_change
 from hoardstuff.inventory.models import ADDS
@@ -160,7 +160,7 @@ def put(request, pk, deck):
     """Puts a card that is here already in the deck that someone is scanning cards into."""
     found = _open_to_change(request, pk, deck)
     card = open_to_change(request.user, number(request.POST.get("item")))
-    many = keeping.put(found, card, how_many(request.POST.get("copies"), copies.MOST), from_others=True)
+    many = keeping.put_any(found, card, how_many(request.POST.get("copies"), copies.MOST), from_others=True)
     if many:
         messages.success(request, _("%(card)s is in %(deck)s now.") % {"card": card.called, "deck": found})
     else:
@@ -183,7 +183,7 @@ def change(request, pk, deck):
     if not card.can_change(request.user):
         raise PermissionDenied
     if "more" in request.POST:
-        if not keeping.put(found, card, 1, row.board):
+        if not keeping.put_any(found, card, 1, row.board):
             keeping.tell(card)
             others = ", ".join(dict.fromkeys(str(one.deck) for one in card.in_decks if one.deck_id != found.pk))
             says = _("You have no more of %(card)s that is in no deck.") % {"card": card.called}
@@ -226,16 +226,22 @@ def item_decks(request, pk):
     """From a card's own page: puts it in a deck, or takes it out of one."""
     card = open_to_change(request.user, pk)
     shelf = _shelf(request, card.collection_id)
-    if out := request.POST.get("out"):
-        row = get_object_or_404(card.deck_cards.here().select_related("deck__owner"), pk=number(out))
-        row.deck.collection, row.item = shelf, card
-        if not keeping.can_change(row.deck, request.user):
-            raise PermissionDenied
-        keeping.take_out(row)
+    if out := numbers(request.POST.getlist("out")):
+        # Several, when copies from more than one place are in one deck.
+        its = Q(item=card) | (Q(item__card_key=card.card_key, item__collection=shelf) if card.card_key else Q())
+        rows = list(DeckCard.objects.here().filter(its, pk__in=out).select_related("deck__owner", "item__owner"))
+        if not rows:
+            raise Http404
+        for row in rows:
+            row.deck.collection = row.item.collection = shelf
+            if not keeping.can_change(row.deck, request.user) or not row.item.can_change(request.user):
+                raise PermissionDenied
+        for row in rows:
+            keeping.take_out(row)
         messages.success(request, _("%(card)s is out of %(deck)s.") % {"card": card.called, "deck": row.deck})
         return redirect("item", pk)
     deck = _open_to_change(request, shelf.pk, number(request.POST.get("deck")))
-    if keeping.put(deck, card, how_many(request.POST.get("count"), copies.MOST), from_others=True):
+    if keeping.put_any(deck, card, how_many(request.POST.get("count"), copies.MOST), from_others=True):
         messages.success(request, _("%(card)s is in %(deck)s now.") % {"card": card.called, "deck": deck})
     else:
         messages.error(request, _("Every copy of %(card)s is in this deck already.") % {"card": card.called})

@@ -63,13 +63,13 @@ def tell(*cards) -> dict[int, list[DeckCard]]:
     return rows
 
 
-def holding(user, items) -> dict[int, list[tuple[Deck | None, int]]]:
-    """How many copies of each of these are in which deck. One that this person can't see is None, so that the numbers
-    still add up."""
+def holding(user, items) -> dict[int, list[tuple[DeckCard | None, int]]]:
+    """How many copies of each of these are in which deck, as its row. One in a deck that this person can't see is
+    None, so that the numbers still add up."""
     known = {card.collection_id for card in items}
     seen = set(Collection.objects.visible_to(user).filter(pk__in=known).values_list("pk", flat=True))
     return {
-        pk: [(row.deck if row.deck.collection_id in seen else None, row.count) for row in rows]
+        pk: [(row if row.deck.collection_id in seen else None, row.count) for row in rows]
         for pk, rows in rows_of(items).items()
     }
 
@@ -173,6 +173,20 @@ def put(deck: Deck, card: Item, count: int = 1, board: str = "", *, from_others:
     DeckCard.objects.update_or_create(
         deck=deck, item=card, board=board, defaults={"count": many + (there.count if there else 0)}
     )
+    return many
+
+
+@transaction.atomic
+def put_any(deck: Deck, card: Item, count: int = 1, board: str = "", *, from_others: bool = False) -> int:
+    """Like put(), but when copies of this card that are just the same are kept in several places, any of them will do.
+    Those without a place go first."""
+    from hoardstuff.inventory import copies
+
+    piles, many = copies.any_of(card), 0
+    for others in (False, True) if from_others else (False,):
+        for pile in piles:
+            if many < count:
+                many += put(deck, pile, count - many, board, from_others=others)
     return many
 
 
