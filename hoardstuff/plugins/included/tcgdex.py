@@ -1,6 +1,6 @@
 import re
 from decimal import Decimal
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from django.utils.translation import gettext_lazy as _
 
@@ -14,6 +14,7 @@ from hoardstuff.plugins import (
     Words,
     Worth,
     as_priced,
+    at_tcgplayer,
     beyond,
     card_words,
     fetch,
@@ -42,6 +43,8 @@ class TcgDex(Plugin):
     key, name, kinds, only = "tcgdex", "TCGdex", ("cards",), "Pokémon"
     about = _("Pokémon cards, by name, set and number.")
     rank = 10
+    price_days = 3  # it has new ones every day, but takes a request for each card
+    prices_own = True
 
     @classmethod
     def _get(cls, path: str, kind: type = dict, **params):
@@ -153,6 +156,12 @@ class TcgDex(Plugin):
             found.reverse()
         about = f"{finish}, 1st edition" if first else finish
         return next((Worth(Decimal(str(price)), money, about) for price, money in found if price), None)
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        if currency == "EUR":
+            asked = urlencode({"searchString": f"{thing.title} {thing.series}".strip()})
+            return f"https://www.cardmarket.com/en/Pokemon/Products/Search?{asked}"
+        return at_tcgplayer("pokemon", thing.title, thing.series)
 
     @staticmethod
     def _in_dollars(prices: dict, finish: str, first: bool) -> float | None:

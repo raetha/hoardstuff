@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, popups, public_links, siteconfig
 from hoardstuff.asked import kept, number, page_of
 from hoardstuff.importing import filling
-from hoardstuff.inventory import collecting, copies, looking_up, looks
+from hoardstuff.inventory import collecting, copies, looking_up, looks, values
 from hoardstuff.inventory.access import collections_of, shelves_of
 from hoardstuff.inventory.models import ADDS, CollectionType
 from hoardstuff.inventory.picture_views import send
@@ -422,6 +422,8 @@ def got(request, pk, wish):
         item = keeping.into(shelf, thing, request.user) if shelf else None
     if item and thing.candidate and (thing.ask_at or thing.ask_tries):  # its picture hasn't come
         filling.complete_soon(item, thing.candidate, by=request.user)
+    elif item:
+        values.soon(item)
     messages.success(
         request,
         _("%(thing)s is in %(collection)s now.") % {"thing": thing, "collection": item.collection}

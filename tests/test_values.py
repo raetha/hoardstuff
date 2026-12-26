@@ -8,9 +8,12 @@ from decimal import Decimal
 from functools import partial
 
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 
+from hoardstuff import jobs, kept
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory import copies, private, rates, removing, values
 from hoardstuff.inventory.models import Collection, CollectionType, Item, MarketPrice
@@ -64,7 +67,12 @@ def _key(person, service="pricecharting"):
 
 def _market(item, amount, **more):
     return MarketPrice.objects.create(
-        item=item, amount=amount, currency="USD", source="prices", asked_at=timezone.now(), **more
+        item=item,
+        amount=amount,
+        currency="USD",
+        source="prices",
+        asked_at=timezone.now(),
+        **{"found_at": timezone.now()} | more,
     )
 
 
@@ -174,6 +182,123 @@ def test_the_job_asks_when_it_is_time(people, book, prices):
     assert prices.asked == 3
 
 
+def test_what_was_typed_in_gets_its_price_right_away(client, people, shelf, prices):
+    client.force_login(people["robin"])
+    client.post(reverse("item_new", args=[shelf.pk]), {"title": "Dune", "copies": 1, "save": "1"})
+    dune = shelf.items.get(title="Dune")
+    assert dune.market_price.amount == 20 and prices.asked == 1
+    client.post(reverse("item_edit", args=[dune.pk]), {"title": "Dune", "copies": 1, "condition": "worn"})
+    assert prices.asked == 2
+
+
+def test_the_page_waits_for_the_first_price(client, monkeypatch, people, shelf, prices):
+    asked = []
+    monkeypatch.setattr(jobs, "soon", lambda work, *given: asked.append((work, given)))
+    client.force_login(people["robin"])
+    client.post(reverse("item_new", args=[shelf.pk]), {"title": "Dune", "copies": 1, "save": "1"})
+    dune = shelf.items.get(title="Dune")
+    page, coming = (reverse(name, args=[dune.pk]) for name in ("item", "item_price_coming"))
+    assert "Looking it up." in client.get(page).text and client.get(coming).status_code == 204
+    [(work, given)] = asked
+    work(*given)
+    assert "$20" in client.get(coming).text and "data-coming" not in client.get(page).text
+    # Without an answer nobody waits for ever.
+    MarketPrice.objects.all().delete()
+    Item.objects.update(changed_at=timezone.now() - timedelta(minutes=2))
+    assert "No price found." in client.get(coming).text and "data-coming" not in client.get(page).text
+
+
+def test_each_service_has_its_own_pace(monkeypatch, book, prices):
+    values.refresh_prices()
+    asked_at = timezone.now() - timedelta(days=2)
+    Item.objects.update(changed_at=asked_at - timedelta(days=1))
+    MarketPrice.objects.update(asked_at=asked_at)
+    assert not values.due(timezone.now())
+    monkeypatch.setattr(Prices, "price_days", 1)
+    assert values.due(timezone.now())
+    monkeypatch.setenv("HOARDSTUFF_PRICE_DAYS", "3")  # which counts for all
+    kept.clear()
+    assert not values.due(timezone.now())
+
+
+def test_a_first_failure_is_tried_again_within_the_hour(monkeypatch, book, prices):
+    monkeypatch.setattr(Prices, "says", SourceError("Book Prices is down."))
+    values.refresh_prices()
+    assert MarketPrice.objects.get().retry_at < timezone.now() + timedelta(hours=1, minutes=1)
+    assert values.due(timezone.now() + timedelta(hours=2))
+
+
+def test_the_last_price_stays_until_there_is_a_newer_one(client, monkeypatch, people, book, prices):
+    client.force_login(people["robin"])
+    page = reverse("item", args=[book.pk])
+    values.refresh_prices()
+    found_at = timezone.now() - timedelta(days=30)
+    Item.objects.update(changed_at=found_at - timedelta(days=1))
+    MarketPrice.objects.update(asked_at=found_at, found_at=found_at)
+    for says in (None, SourceError("Down.", 503), SourceError("Too many.", 429)):
+        monkeypatch.setattr(Prices, "says", says)
+        MarketPrice.objects.update(retry_at=None, asked_at=found_at)
+        cache.clear()
+        values.refresh_prices()
+        price = MarketPrice.objects.get()
+        assert price.amount == 20 and price.found_at == found_at, says
+    cache.clear()
+    day = date_format(timezone.localdate(found_at), "j F Y")
+    assert f"found on {day}" in client.get(page).text
+    monkeypatch.setattr(Prices, "says", None)
+    said = client.post(reverse("item_price", args=[book.pk]), follow=True).text
+    assert "Nobody has a newer price for it." in said and "$20" in said
+    # A note changes nothing about it, but another condition does.
+    book.refresh_from_db()
+    book.notes = "From Ann"
+    book.save()
+    values.refresh_prices()
+    assert MarketPrice.objects.get().amount == 20
+    book.condition = "worn"
+    book.save()
+    monkeypatch.setattr(Prices, "says", SourceError("Down."))
+    values.refresh_prices()
+    assert MarketPrice.objects.get().amount is None
+
+
+def test_the_oldest_price_is_asked_about_first(monkeypatch, shelf, book, prices):
+    made = [book, *(Item.objects.create(collection=shelf, title=title) for title in ("Dune", "Kim", "Emma"))]
+    now = timezone.now()
+    Item.objects.update(changed_at=now - timedelta(days=90))
+    for item, days in zip(made, (20, 40, 30), strict=False):
+        _market(item, 5)
+        MarketPrice.objects.filter(item=item).update(asked_at=now - timedelta(days=days))
+    assert [item.title for item in values.due(now)] == ["Emma", "Dune", "Kim", "The Hobbit"]
+    # A service that had enough is asked about the same ones again after its rest.
+    monkeypatch.setattr(Prices, "says", SourceError("Too many.", 429))
+    values.refresh_prices()
+    assert not values.due(timezone.now())
+    cache.clear()
+    later = timezone.now() + timedelta(seconds=values.REST + 60)
+    assert [item.title for item in values.due(later)] == ["Emma", "Dune", "Kim", "The Hobbit"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "more", "address"),
+    [
+        ("lego", {"data": {"set_number": "75192"}}, "https://www.brickeconomy.com/set/75192-1/"),
+        ("coins", {"data": {"numista": "N# 420"}}, "https://en.numista.com/catalogue/pieces420.html"),
+        ("video-games", {"data": {"platform": "Super Nintendo"}},
+         "https://www.pricecharting.com/search-products?type=prices&q=It+Super+Nintendo"),
+        ("card-games", {"source": "tcgdex", "series": "Base Set"},
+         "https://www.tcgplayer.com/search/pokemon/product?q=It+Base+Set"),
+        ("card-games", {}, ""), ("video-games", {"data": {"format": "Digital"}}, ""),
+    ],
+)  # fmt: skip
+def test_people_can_look_for_themselves_without_a_key(client, people, kind, more, address):
+    shelf = Collection.objects.create(owner=people["robin"], name="Mine", type=CollectionType.objects.get(slug=kind))
+    item = Item.objects.create(collection=shelf, title="It", **more)
+    assert values.page_of(item).get("url", "") == address
+    client.force_login(people["robin"])
+    page = client.get(reverse("item", args=[item.pk])).text
+    assert ("Today's price at" in page) == bool(address)
+
+
 def test_the_setting_stops_the_job(monkeypatch, book, prices):
     monkeypatch.setenv("HOARDSTUFF_PRICE_DAYS", "0")
     values.refresh_prices()
@@ -209,7 +334,7 @@ def test_prices_are_converted(monkeypatch, book, prices, web):
     price = values.ask(book)
     assert (price.amount, price.currency) == (15, "GBP") and price.about == "Hardcover, converted from USD"
     monkeypatch.setenv("HOARDSTUFF_CURRENCY", "€")
-    assert values.due(timedelta(days=7), timezone.now()).count() == 1  # that price is no use any more
+    assert values.due(timezone.now()).count() == 1  # that price is no use any more
 
 
 @pytest.mark.parametrize(
@@ -331,6 +456,7 @@ def test_statistics_say_what_it_is_worth(client, people, shelf, book):
     page = client.get("/statistics/")
     assert page.context["worth"] == "$280" and (page.context["valued"], page.context["valued_of"]) == (2, 3)
     assert [one["item"].title for one in page.context["dearest"]] == ["Dune", "The Hobbit"]
+    assert page.context["oldest"] == timezone.localdate() and "The oldest is from" in page.text
     found = client.get(page.context["dearest_all"]).context["page"]
     assert [item.title for item in found] == ["Dune", "The Hobbit"]
 
@@ -451,7 +577,7 @@ def test_removed_things_are_not_insured(client, people, book, removed):
 
 
 def test_nobody_is_asked_about_removed_things(book, prices, removed):
-    assert list(values.due(timedelta(days=7), timezone.now())) == [book]
+    assert list(values.due(timezone.now())) == [book]
     values.refresh_prices()
     assert prices.asked == 1 and MarketPrice.objects.get().item == book
     # A thing that is put back is asked about again.

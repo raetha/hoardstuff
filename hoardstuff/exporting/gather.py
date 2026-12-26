@@ -287,7 +287,7 @@ class Export:
         if price := item.market:
             found["market_price"] = _filled(
                 each=price.amount, currency=price.currency, source=lookup.source_name(price.source),
-                about=price.about, url=price.url, asked_at=price.asked_at,
+                about=price.about, url=price.url, found_at=price.found_at,
             )  # fmt: skip
         yours = self._yours(item, item.yours[0]) if item.yours else {}
         yours |= _filled(lists=[found.name for found in self.lists.get(item.pk, ())])

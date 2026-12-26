@@ -41,12 +41,11 @@
       {% if item.store %}<dt>{% translate "Bought from" %}</dt><dd>{{ item.store }}</dd>{% endif %}
       {% if item.price is not None %}<dt>{% translate "Paid" %}</dt><dd>{{ currency }}{{ item.price }}</dd>{% endif %}
       {% if item.value is not None %}<dt>{% translate "Worth now" %}</dt><dd>{{ currency }}{{ item.value }}{% if item.valued_on %} <span class="soft">{% blocktranslate trimmed with valued_on=item.valued_on|date:_("j F Y") %}as of {{ valued_on }}{% endblocktranslate %}</span>{% endif %}</dd>{% endif %}
-      {% if item.market %}<dt>{% if item.value is None %}{% translate "Worth now" %}{% else %}{% translate "Market price" %}{% endif %}</dt><dd>{% if item.value is None %}{{ currency }}{{ item.worth }}{% if item.copies > 1 %}, {% blocktranslate trimmed with amount=item.market.amount %}{{ currency }}{{ amount }} each{% endblocktranslate %}{% endif %}{% else %}{% if item.copies > 1 %}{% blocktranslate trimmed with amount=item.market.amount %}{{ currency }}{{ amount }} each{% endblocktranslate %}{% else %}{{ currency }}{{ item.market.amount }}{% endif %}{% endif %}
-        <small class="soft">{% if item.market.about %}{% translate item.market.about %}. {% endif %}{% if item.market.url %}<a target="_blank" href="{{ item.market.url }}" rel="noreferrer">{{ market_source }}</a>{% else %}{{ market_source }}{% endif %}, {{ item.market.asked_at|date:_("j F Y") }}{% if item.market.holder_id %}. {% translate "Only you see this price" %}{% endif %}</small></dd>{% endif %}
+      {% if price_coming %}<div class="coming" data-coming="{% url 'item_price_coming' item.pk %}" aria-live="polite">{% include "_market.html" %}</div>{% elif item.market %}{% include "_market.html" %}{% endif %}
       <dt>{% translate "Added" %}</dt><dd>{% if item.added_by %}{% blocktranslate trimmed with day=item.added_at|date:_("j F Y") person=item.added_by %}{{ day }} by {{ person }}{% endblocktranslate %}{% else %}{{ item.added_at|date:_("j F Y") }}{% endif %}</dd>
       {% if item.notes %}<dt>{% translate "Notes" %}</dt><dd>{{ item.notes|linebreaksbr }}</dd>{% endif %}
     </dl>
-    {% if can_price %}<form method="post" action="{% url 'item_price' item.pk %}" style="margin:14px 0 28px" data-once>{% csrf_token %}<button class="btn">{% translate "Check the market price" %}</button></form>{% endif %}
+    {% if can_price or price_page %}<form class="row" method="post" action="{% url 'item_price' item.pk %}" style="margin:14px 0 28px" data-once>{% csrf_token %}{% if can_price %}<button class="btn">{% translate "Check the market price" %}</button>{% endif %}{% if price_page %}<a target="_blank" class="btn" href="{{ price_page.url }}" rel="noreferrer">{% blocktranslate trimmed with site=price_page.site %}Today's price at {{ site }}{% endblocktranslate %}</a>{% endif %}</form>{% endif %}
     {% include "_lending.html" %}
     {% endif %}
     {% include "_files.html" %}

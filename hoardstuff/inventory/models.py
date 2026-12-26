@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.db.models import Q
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
@@ -526,6 +527,13 @@ class Item(models.Model):
             return self.value
         return self.market.amount * self.copies if self.market else None
 
+    @property
+    def worth_on(self):
+        """The day that is from. None when nobody said."""
+        if self.value is not None:
+            return self.valued_on
+        return timezone.localdate(self.market.found_at) if self.market else None
+
     def can_change(self, user) -> bool:
         whose, role = self.belongs_to, self.collection.role_of(user)
         if role in CHANGES_ALL or (role and whose == user):
@@ -857,7 +865,9 @@ class MarketPrice(models.Model):
     url = models.URLField(max_length=500, blank=True)
     # Whose key it was asked with, when the service lets only that person see the answer.
     holder = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")
-    asked_at = models.DateTimeField()
+    found_at = models.DateTimeField(null=True)  # when it said so, which stays when it has nothing newer to say
+    found_for = models.CharField(max_length=64, blank=True)  # a digest of what the thing was like then
+    asked_at = models.DateTimeField()  # the last time a service answered, also without a price
     retry_at = models.DateTimeField(null=True)  # not before this, after a service failed
 
     class Meta:

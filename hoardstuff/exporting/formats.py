@@ -89,6 +89,7 @@ GONE = [
 MARKET = [
     Column("Market price each", "money", ("market_price", "each")),
     Column("Market price from", "text", ("market_price", "source")),
+    Column("Market price found", "time", ("market_price", "found_at")),
 ]
 REST = [
     Column("In the box set", "text", ("box", "title")),
