@@ -13,7 +13,7 @@ What changed is kept by path, as in details.py, with a few more: `collection`, `
     made       it was added. [None, {}], or {"of": …, "place": …} for a copy that was set apart from another
     apart      the number of the copy that was set apart from it
     removed    None while someone has it, or how it went and when it was put in the bin
-    picture    a picture that was added or taken away
+    picture    [taken away, added]: the name of a picture, or a list when it is more than one. Read it with names()
     goes_with  the numbers of what it belongs with, when someone said so by hand: see additions.py
 
 undoing.py does the opposite."""
@@ -131,6 +131,15 @@ class Beside:
         return {name: rows for name, rows in (("lists", lists), ("yours", yours)) if rows} or None
 
 
+def names(pictures: str | list | None) -> list[str]:
+    """The pictures on one side of a change."""
+    return [pictures] if isinstance(pictures, str) else pictures or []
+
+
+def _packed(pictures: list[str]) -> str | list | None:
+    return pictures if len(pictures) > 1 else pictures[0] if pictures else None
+
+
 class Doing:
     """What is being done just now."""
 
@@ -156,6 +165,10 @@ class Doing:
     def note(self, item: Item, values: dict, source: str = "") -> None:
         known = self._told.setdefault(item.pk, {})
         for path, (old, new) in values.items():
+            if path == "picture":  # each is a change of its own, not the next value of the last one
+                went, came = known.get(path, (None, None))
+                known[path] = [_packed([*names(went), *names(old)]), _packed([*names(came), *names(new)])]
+                continue
             known[path] = [known[path][0] if path in known else old, new]
         if source:
             self._sources[item.pk] = source

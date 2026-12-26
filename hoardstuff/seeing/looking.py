@@ -25,7 +25,7 @@ def pictures():
     """Those of things people have, in the types that get keywords."""
     fitting = Q(item__collection__type__builtin=False) | Q(item__collection__type__slug__in=words.BUILT_IN)
     here = {f"item__{name}": value for name, value in HERE.items()}
-    return Picture.objects.filter(fitting, item__collection__binned_at=None, **here)
+    return keeping.telling().filter(fitting, item__collection__binned_at=None, **here)
 
 
 def waiting():

@@ -15,6 +15,7 @@ from hoardstuff.importing import restoring_views as restoring
 from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import addition_views as adding_to
+from hoardstuff.inventory import art_views as art
 from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import cards, labels, report
 from hoardstuff.inventory import finding_views as finding
@@ -135,6 +136,7 @@ urlpatterns = [
     path("items/<int:pk>/price/coming/", things.item_price_coming, name="item_price_coming"),
     path("items/<int:pk>/spine/", things.item_spine, name="item_spine"),
     path("items/<int:pk>/spine/<int:picture>/", things.spine_cut, name="spine_cut"),
+    path("items/<int:pk>/pictures/<int:picture>/cut/", art.art_cut, name="art_cut"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),
     path("items/<int:pk>/pictures/<int:picture>/", things.picture_change, name="picture_change"),
     path("items/<int:pk>/tags/", tagging.item_tags, name="item_tags"),

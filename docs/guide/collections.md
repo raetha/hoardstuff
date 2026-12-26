@@ -191,6 +191,18 @@ HoardStuff never asks Amazon anything, so it can't check that the page exists. T
 
 Under a thing's cover, **Add a picture** adds your own, up to 12 for each thing: a better cover, the page with the signature, a scratch. Any of them can be the cover. Only the cover shows on a public link, and the place a phone writes into a photo is left out.
 
+### Cut out a painting
+
+When you add a photo to art, the next page shows where the image seems to be in it, and its frame.
+
+1. Check both outlines. Drag anywhere in the photo to move the nearest corner. What is inside is straightened, also when you took it from an angle.
+2. Leave **Also keep a picture with its frame** ticked if you want both. It is only ticked by itself when a frame was found.
+3. Choose **Keep these**. The image becomes the cover, and the photo goes, unless you tick **Keep the whole photo too**. **Undo** brings it back.
+
+When nothing but the image is in your photo, the outline is around all of it, and **Keep these** leaves the photo as it is. If your server [recognizes what is in pictures](settings.md#keywords-from-pictures), it looks at the image alone, so the frame and the wall have no say.
+
+For art you added before, choose **Cut out the image** under its photo. This happens on your own server: the photo goes nowhere else. Plain walls and even light help.
+
 ## Show the real spine
 
 **Its spine on the shelf**, under a thing's pictures, puts a photo of the spine in place of the drawn one. For a board game, take the side of the box that you see on the shelf.

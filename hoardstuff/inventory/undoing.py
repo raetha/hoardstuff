@@ -177,17 +177,19 @@ class _Undoing:
         return done, why
 
     def _picture(self, thing, old, new, why) -> bool:
-        if new:  # it was added
-            if picture := thing.pictures.filter(name=new).first():
-                covers.drop(thing, picture)
-            return bool(picture)
-        back = Picture.everything.filter(item=thing, name=old).exclude(dropped_at=None).update(dropped_at=None)
-        if back:
+        done = False
+        for picture in thing.pictures.filter(name__in=history.names(new)):
+            covers.drop(thing, picture)
+            done = True
+        for name in history.names(old):
+            if Picture.everything.filter(item=thing, name=name).exclude(dropped_at=None).update(dropped_at=None):
+                history.note(thing, "picture", None, name)
+                done = True
+            elif not thing.pictures.filter(name=name).exists():
+                why.add("picture")
+        if done:
             keeping.settle([thing.pk])
-            history.note(thing, "picture", None, old)
-        elif not thing.pictures.filter(name=old).exists():
-            why.add("picture")
-        return bool(back)
+        return done
 
     def _goes_with(self, thing, old, new, why) -> bool:
         now = additions.bases(thing)

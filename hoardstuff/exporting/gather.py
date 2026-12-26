@@ -400,6 +400,7 @@ class Export:
         found = _filled(
             id=picture.name.removesuffix(".jpg"), caption=picture.caption, source_url=picture.source_url,
             width=picture.width, height=picture.height, added_at=picture.added_at, added_by=_person(picture.added_by),
+            cut=picture.cut,
         )  # fmt: skip
         if picture.name == item.cover:
             found["cover"] = True

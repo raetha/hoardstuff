@@ -120,8 +120,9 @@ class _Rows:
             if path in hidden or not (label := self._label(thing, path)):
                 continue
             if path in ("cover", "picture"):
-                row = {"picture": True, "old": old if old in pictures else "", "new": new if new in pictures else ""}
-                is_now = thing.cover or None if path == "cover" else new if new in pictures else None
+                went, came = ([name for name in history.names(side) if name in pictures] for side in (old, new))
+                row = {"picture": True, "old": went, "new": came}
+                is_now = thing.cover or None if path == "cover" else new if came else None
             else:
                 row = {"old": self._said(thing, path, old), "new": self._said(thing, path, new)}
                 if path == "goes_with":

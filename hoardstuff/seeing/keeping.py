@@ -1,18 +1,26 @@
 """The keywords of things: what their pictures say, without what someone took away."""
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
-from hoardstuff.inventory.models import Item
+from hoardstuff.inventory.models import Item, Picture
 
 from . import on
 from .models import Keywords, Look
 from .words import ALL
 
 
+def telling():
+    """The pictures that keywords come from. A photo with the frame or the wall in it says less than the image alone,
+    so it has no say where that is there too."""
+    alone = Picture.objects.filter(item=OuterRef("item"), cut=Picture.Cut.IMAGE)
+    return Picture.objects.exclude(Exists(alone), cut=Picture.Cut.AROUND)
+
+
 def settle(items) -> None:
     """Brings the keywords of these things, by number, in line with their pictures. Only writes what changed."""
     found = {}
-    looks = Look.objects.filter(picture__item__in=items, picture__dropped_at=None).order_by("picture_id")
+    looks = Look.objects.filter(picture__in=telling().filter(item__in=items)).order_by("picture_id")
     for item, words in looks.values_list("picture__item_id", "words"):
         found.setdefault(item, []).extend(words)
     with transaction.atomic():

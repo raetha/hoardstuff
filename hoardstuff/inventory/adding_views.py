@@ -17,7 +17,20 @@ from hoardstuff.decks import keeping as decks
 from hoardstuff.decks import showing as shown_decks
 from hoardstuff.importing import filling
 
-from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags, values
+from . import (
+    additions,
+    art_views,
+    boxes,
+    copies,
+    covers,
+    details,
+    history,
+    identifiers,
+    looking_up,
+    looks,
+    tags,
+    values,
+)
 from . import photo_views as photos
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
@@ -246,7 +259,8 @@ def item_new(request, pk):
         elif copied and not form.cleaned_data["cover_file"]:
             copies.copy_cover(item, copied)
         if form.cleaned_data["cover_file"]:
-            covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
+            photo = covers.add(item, form.cleaned_data["cover_file"], by=request.user)
+            covers.choose(item, photo)
             item.save()
         if not found:
             values.soon(item)
@@ -254,6 +268,8 @@ def item_new(request, pk):
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
+        if form.cleaned_data["cover_file"] and "another" not in request.POST and art_views.is_next(item):
+            return redirect("art_cut", item.pk, photo.pk)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
         context = {"item": item, "many": 1 if box else item.copies, "deck": deck, "undo": history.button(done)}
         return popups.says(after, "_added.html", context)

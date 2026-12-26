@@ -106,16 +106,15 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   wire(document);
   document.addEventListener("filled", (event) => wire(event.target));
 
-  // Cutting a spine or a card out of a photo: its four corners can be moved. The server does the same cut
+  // Cutting a spine, a card or art out of a photo: its four corners can be moved. The server does the same cut
   // (spines.straighten and cropping.flat). The photo of a card comes later, from card-photo.js.
-  const cut = $("[data-cut]");
-  if (cut) {
+  for (const cut of document.querySelectorAll("[data-cut]")) {
     const photo = $(".photo", cut), img = $("img", photo), handles = [...photo.querySelectorAll(".corner")];
     const canvas = $("canvas", cut), pen = canvas.getContext("2d");
-    const fields = ["one", "two", "three", "four"].map((name) => ["x", "y"].map((axis) => cut.elements[`${name}_${axis}`]));
+    const fields = ["one", "two", "three", "four"].map((name) => ["x", "y"].map((axis) => cut.elements[`${cut.dataset.prefix ?? ""}${name}_${axis}`]));
     const read = () => fields.map((pair) => pair.map((field) => Number(field.value)));
     const put = (i, place) => place.forEach((value, axis) => (fields[i][axis].value = Math.min(100, Math.max(0, value)).toFixed(1)));
-    const isCard = cut.dataset.cut === "card"; // it stays the way up that it is held
+    const kind = cut.dataset.cut, isCard = kind === "card"; // these stay the way up that they are held
     let pixels = null; // of the photo, no larger than the preview needs
 
     // The corners clockwise, so that they never cross, and from the end of the spine that goes on top.
@@ -123,7 +122,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const [x, y] = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis], 0) / 4);
       const turn = (corner) => Math.atan2(corner[1] - y, corner[0] - x);
       let c = [...corners].sort((one, other) => turn(one) - turn(other));
-      if (isCard) {
+      if (kind) {
         const sums = c.map((corner) => corner[0] + corner[1]), first = sums.indexOf(Math.min(...sums));
         return [...c.slice(first), ...c.slice(0, first)];
       }
@@ -152,6 +151,10 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       if (isCard) {
         const [short, long] = [canvas.width, canvas.height];
         [across, tall] = ratio > 1 ? [short, Math.round(short * (short / long))] : [short, long];
+      }
+      if (kind === "art") {
+        const size = Math.min(canvas.width / ratio, canvas.height);
+        [across, tall] = [Math.max(1, Math.round(size * ratio)), Math.max(1, Math.round(size))];
       }
       const made = pen.createImageData(across, tall), fine = 3;
       for (let i = 0; i < across * tall; i++) {

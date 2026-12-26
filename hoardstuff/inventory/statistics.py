@@ -35,7 +35,7 @@ SIZES = (1, 100, 250, 500, 1000, 2000, 4000)  # pieces from which a set counts a
 # Shown for the whole page, so not again under each type.
 OVERALL = ("in", "type", "whose", "place", "store", "got", "again", "box", "seasons")
 # Only shown for a type when there is room, which is when it is the only one.
-ALONE = ("condition", "signed")
+ALONE = ("condition", "numbered", "signed")
 
 
 def money(amount, currency: str) -> str:

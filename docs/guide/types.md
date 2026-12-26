@@ -15,7 +15,7 @@ A type says what a collection holds and which details each thing has. Everything
 | Sports cards | Sport, team, brand, set and number, parallel or insert, rookie card, numbering such as 17/99, who graded it and the grade |
 | Coins & banknotes | Country, kind, face value, mint mark, variety or error, catalogue number, Numista number, grade, who graded it, material, weight, diameter, how many were made |
 | Stamps | Country, state (such as mint, never hinged), format, face value, variety or error, catalogue number, colour, perforation, watermark |
-| Art | Artist, kind (such as painting, print or sculpture), what it's made with, subject, size, framed, numbering such as 12/50, style or period, whether it was made for you, marks, certificate of authenticity, about it, where it came from |
+| Art | Artist, kind (such as painting, print or sculpture), original, limited edition or reproduction, numbering such as 12/50, what it's made with, subject, size, framed, style or period, whether it was made for you, marks, certificate of authenticity, about it, where it came from |
 | Jewelry | Maker, kind (such as ring, necklace or watch), metal, stones and their weight, size, weight, style or period, marks such as 925, report or certificate, serial number, about it, where it came from |
 
 Each type opens in the view that suits it, such as a binder for cards. You can [choose another](collections.md#choose-how-it-opens) for each collection.
@@ -39,6 +39,8 @@ Removing a field only hides what was entered in it.
 ## Art and jewelry
 
 No source knows the work of a local artist, or a ring that was made for someone. So you fill these in yourself, with your own photos: **Cover picture** on the form takes one, and **Add a picture** on its page more, such as the signature, the back or a hallmark.
+
+A photo of art on your wall is [cut out for you](collections.md#cut-out-a-painting), once as only the image and once with its frame.
 
 - **Subject**, **Metal** and **Stones** take several, with commas between them. Pick one above the collection to see everything with it, such as each painting with flowers or each piece with a diamond.
 - **Size** is text, so use centimetres or inches as you like.
