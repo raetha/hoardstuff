@@ -10,6 +10,14 @@ register = template.Library()
 
 
 @register.simple_tag
+def card_sources():
+    """Where the details of cards come from, a plugin for each game."""
+    from hoardstuff import lookup
+
+    return lookup.card_sources()
+
+
+@register.simple_tag
 def service_mark(plugin):
     """The mark of a plugin, or of the one with this key. Its name always stands beside it, so it is only a picture."""
     if isinstance(plugin, str):

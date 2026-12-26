@@ -26,6 +26,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
+- `card_games/` has a file for each card game, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
@@ -609,6 +610,8 @@ The same picture is on many printings, and a fingerprint is too coarse for the s
 2. It finds the edges again to about 0.2 mm, straightens the card, and lays it beside a picture of each printing, which it loads from the source itself. It compares them in tiles of 3 mm, each beside its own surroundings, so light and faded ink count little. Each tile may move half a millimetre, since a print is seldom quite in the middle. Where printings differ, such as in the set's sign or the small print, the tiles of the right one fit better.
 3. For the Magic sets up to 1999 a small network says how likely each is, from the border's colour, the corners, the edge of the frame, the lines at the top and bottom, and the sign (`early-sets.bin`, 140 KB). It learned from 17,500 photos made from Scryfall's scans. For these sets it is better than comparing, because it has seen many cards of each.
 4. It names one or two printings only when it is 96% or 92% sure, and says which part of the card spoke most for them. The others are in a fold below. When a picture didn't load, it names none. Only the order, that number and that part go to the server, which only sorts by it what it found itself.
+
+What only some games have, such as that network and the star on foils, is in the file of the game (`SmallPrint` in `card_games/base.py`). The page gets it with the printings, so the scripts know no game by name.
 
 - **All before the list shows**, so that nothing moves afterwards. If it takes over 7 seconds, or fails, the list shows without it.
 - **The small print is read too** (`static/small-print.js`), by Tesseract in a worker, from six overlapping parts, since it makes something else of the same words each time. The set and number, the set alone, or the year then leave some printings, and the comparison only chooses among those. A number counts when it was read twice or with the set, a year when it was read twice, and a printing of the year after is kept as well, since a set that comes out in January can have the year before on it. A year never overrules a sure comparison. When nothing can be read, nothing is lost. The reader is 7 MB, comes from the server itself, and only loads when the camera opens for cards.

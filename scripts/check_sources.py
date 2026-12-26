@@ -34,6 +34,7 @@ from hoardstuff.lookup import (  # noqa: E402
     additions,
     again,
     asked_again,
+    card_sources,
     editions,
     find,
     whole_series,
@@ -380,10 +381,10 @@ def main() -> None:
             print(f"::warning title=Spines::{words}: {error}")
     print(f"{spines} spines for {asked} albums")
     failed += asked > 20 and not spines
-    # A card in all three games, and its printings.
+    # A card in every game that has a source, and its printings.
     result = find("cards", "dragon")
     print("Cards:", [(c.title, c.maker) for c in result.candidates], result.problems)
-    failed += len({c.maker for c in result.candidates}) < 3
+    failed += len({c.maker for c in result.candidates}) < len(card_sources())
     for source, name in ((Scryfall, "Lightning Bolt"), (YgoProDeck, "Dark Magician")):
         first = source.search(Words(name))[0]
         failed += first.title != name  # and not a card with a longer name

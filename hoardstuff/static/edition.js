@@ -410,7 +410,7 @@ const CardEdition = (() => {
     return best;
   };
 
-  // ---- the early Magic sets, by a small network that learned them (early-sets.bin)
+  // ---- the early sets of a game, by a small network that learned them (early-sets.bin for Magic)
 
   const unpack = (buffer) => {
     const bytes = new Uint8Array(buffer);
@@ -634,19 +634,23 @@ const CardEdition = (() => {
   // Whether a card that was recognized is still about there.
   const isThere = (picture, near, scan) => near.some((corners) => lineUp(picture, corners, scan, true).fits);
 
-  let learned;
+  const learned = new Map(); // the network of each game, by address
+  const networkAt = (address) => {
+    if (!learned.has(address)) learned.set(address, fetch(address).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))).then(unpack));
+    return learned.get(address);
+  };
   // *picture* is what take gave, with the card's *near* corners in it, and *printings* have an id, a set, the address of a
-  // picture, and what is printed on them. *lined* when the corners come from recognize. *print* reads the small print.
-  const closer = async (picture, near, printings, address, lined, print) => {
+  // picture, and what is printed on them. *game* is what the server knows of reading cards of their game (SmallPrint in
+  // hoardstuff/card_games/base.py). *lined* when the corners come from recognize. *print* reads the small print.
+  const closer = async (picture, near, printings, game, lined, print) => {
     const late = pause(7000);
     const corners = lined ? steady(picture, near) : sharpen(picture, near).corners;
     const own = drawing(picture, corners);
     const ownNumber = numberOf(picture, corners, ROOM);
-    const reading = Promise.race([print(picture, lined ? near : corners, printings), pause(9000)]).catch((error) => console.warn(error));
+    const reading = Promise.race([print(picture, lined ? near : corners, printings, game), pause(9000)]).catch((error) => console.warn(error));
     const looking = printings.map((one) => Promise.race([one.picture ? scanOf(one.picture) : null, late]).catch(() => null));
-    learned ??= fetch(address).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))).then(unpack);
-    const net = await Promise.race([learned, late]).catch(() => {
-      learned = null;
+    const net = game.early && await Promise.race([networkAt(game.early), late]).catch(() => {
+      learned.delete(game.early);
       return null;
     });
     const looked = [];
