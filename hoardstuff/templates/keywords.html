@@ -6,6 +6,7 @@
   <div class="head"><h1>{% translate "Keywords from pictures" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
   <form method="post">{% csrf_token %}
     {% for row in rows %}{% include "_setting.html" %}{% endfor %}
+    <p><a target="_blank" href="https://raetha.github.io/hoardstuff/guide/settings.html#which-model-to-choose" rel="noreferrer">{% translate "Which model to choose" %}</a></p>
     <h2>{% translate "What it needs" %}</h2>
     <h3>{% translate "Keywords from pictures" %}</h3>
     {% include "_needs.html" %}
