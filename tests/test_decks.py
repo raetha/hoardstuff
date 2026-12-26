@@ -1,7 +1,13 @@
 """Decks of cards: what is in one, what stays right when cards change, and who may do what."""
 
+from importlib import import_module
+from types import SimpleNamespace
+
 import pytest
+from django.apps import apps
+from django.db import connection
 from django.urls import reverse
+from django.utils import timezone
 
 from hoardstuff import card_games
 from hoardstuff.decks import keeping, showing
@@ -9,6 +15,7 @@ from hoardstuff.decks.models import Deck, DeckCard
 from hoardstuff.inventory import copies, parting, places, removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
 from hoardstuff.lookup import Candidate
+from hoardstuff.plugins.included.scryfall import Scryfall
 
 MAGIC, POKEMON, YUGIOH = "Magic: The Gathering", "Pokémon", "Yu-Gi-Oh!"
 pytestmark = pytest.mark.django_db
@@ -384,3 +391,24 @@ def test_where_a_deck_is_only_shows_to_who_sees_the_place(client, shelf, robin, 
     places.take_away(box)
     one.refresh_from_db()
     assert one.place is None
+
+
+# ---- colors
+
+
+@pytest.mark.parametrize(
+    ("said", "colors"),
+    [(["U", "W"], ["White", "Blue"]), ([], ["Colorless"]), (None, [])],
+)
+def test_scryfall_says_the_colors(said, colors):
+    answer = {"id": "x1", "name": "A card", "oracle_id": "o1"} | ({"color_identity": said} if said is not None else {})
+    assert Scryfall._card(answer, printing=True).data["colors"] == colors
+
+
+def test_cards_from_before_are_asked_for_their_colors(shelf):
+    old, other = card(shelf, source="scryfall", checked_at=timezone.now()), card(shelf, "Mine")
+    move = import_module("hoardstuff.decks.migrations.0002_ask_colors")
+    move.ask_again(apps, SimpleNamespace(connection=connection))
+    old.refresh_from_db()
+    other.refresh_from_db()
+    assert old.checked_at.year == 2000 and other.checked_at is None
