@@ -209,7 +209,11 @@ class Shelfie(Plugin):
 - `about` says which price it is, such as "Used" or "Foil". `url` leads to it.
 - Return a `Decimal`, never a float.
 - Many services allow only a subscriber's own use of their prices. Set `personal=True` on the key then: only a person can enter one, it is only used for that person's things, nobody else sees the prices, and they are deleted with the key.
-- Each thing is asked about every seven days, or as Settings says, and again after it was changed. After a 429, the service is left alone for six hours.
+- `price_days` says how old a price may get before the service is asked again. It is 7 unless you say otherwise. Fit it to what the service allows and how often its prices change. A number under Data sources goes before it.
+- A service that takes many things in one request: set `prices_together` to how many, and write `worths(things, currency)`, which gives a `Worth` or `None` for each, in the same order. It also needs `prices_own = True`, which says that it only knows what was looked up with it. [`scryfall.py`](../hoardstuff/plugins/included/scryfall.py) does this. `worth` is still used for a single thing. Give `fetch` `keep=0` in `worths`, so that the next round gets new prices.
+- `price_page(thing, currency)` gives the address where people can see today's price themselves. Work it out without asking the service, since it is also shown to people without a key. The `url` of a `Worth` goes before it.
+- When there is no new price, the last one stays with its date, unless the thing changed.
+- A thing is asked about when it is added, when it was changed, and when its price is that old. Those with the oldest price come first. After a 429, the service is left alone for six hours.
 
 [`pricecharting.py`](../hoardstuff/plugins/included/pricecharting.py) is a full example.
 

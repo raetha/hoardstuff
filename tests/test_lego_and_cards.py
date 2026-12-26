@@ -1,18 +1,21 @@
 """The answers here follow each source's documentation, cut down to what is read from them."""
 
 import gzip
+import json
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.importing.filling import fill
 from hoardstuff.importing.spreadsheet import guess
 from hoardstuff.inventory import values
 from hoardstuff.inventory.copies import same
-from hoardstuff.inventory.models import Collection, CollectionType, Item
-from hoardstuff.lookup import Words, set_number
+from hoardstuff.inventory.models import Collection, CollectionType, Item, MarketPrice
+from hoardstuff.lookup import SourceError, Words, set_number
 from hoardstuff.plugins.included.scryfall import Scryfall
 from hoardstuff.plugins.included.tcgdex import TcgDex
 from hoardstuff.plugins.included.ygoprodeck import YgoProDeck
@@ -452,12 +455,89 @@ def test_a_card_that_is_unlike_most_gets_no_price(cards, more):
     assert Scryfall().worth(_card("scryfall", "aaaa-2", **more), "USD") is None
 
 
-def test_the_job_prices_cards_for_everyone_who_may_know(cards, people):
-    cards.answers["scryfall.com/cards/aaaa-2"] = BOLT_2010 | {"prices": {"usd": "1.50"}}
+def _posted(monkeypatch, answer):
+    """What a service answers to a question it is sent, and what it was sent."""
+    sent = []
+
+    def ask(name, url, headers, last, body=None):
+        sent.append(json.loads(body)["identifiers"])
+        if isinstance(answer, Exception):
+            raise answer
+        return json.dumps(answer).encode()
+
+    monkeypatch.setattr("hoardstuff.lookup.http._ask", ask)
+    return sent
+
+
+def test_the_job_prices_cards_for_everyone_who_may_know(cards, people, monkeypatch):
+    _posted(monkeypatch, {"data": [BOLT_2010 | {"id": "aaaa-2", "prices": {"usd": "1.50"}}]})
     shelf = _shelf(people["robin"], "card-games")
     bolt = Item.objects.create(collection=shelf, title="Lightning Bolt", source="scryfall", source_id="aaaa-2")
     by_hand = Item.objects.create(collection=shelf, title="Mickey Mouse", maker="Lorcana")
     values.refresh_prices()
     bolt.refresh_from_db()
     assert (bolt.market_price.amount, bolt.market_price.holder) == (Decimal("1.50"), None)
-    assert by_hand.market_price.amount is None
+    assert not MarketPrice.objects.filter(item=by_hand).exists()  # nobody could know
+
+
+def test_many_magic_cards_take_one_request(cards, people, monkeypatch):
+    shelf = _shelf(people["robin"], "card-games")
+    made = [
+        Item.objects.create(collection=shelf, title="Bolt", source="scryfall", source_id=source_id, **more)
+        for source_id, more in (
+            ("aaaa-1", {}), ("aaaa-2", {}), ("aaaa-2", {"data": {"finish": "Foil"}}), ("aaaa-2", {"condition": "worn"}),
+            ("gone", {}),
+        )
+    ]  # fmt: skip
+    sent = _posted(monkeypatch, {"data": [
+        BOLT_2010 | {"id": "aaaa-2", "prices": {"usd": "1.50", "usd_foil": "9.75"}},
+        BOLT_2010 | {"id": "aaaa-1", "prices": {"usd": "400"}},
+    ]})  # fmt: skip
+    values.refresh_prices()
+    assert sent == [[{"id": "aaaa-1"}, {"id": "aaaa-2"}, {"id": "gone"}]]
+    assert [MarketPrice.objects.get(item=one).amount for one in made] == [
+        400,
+        Decimal("1.50"),
+        Decimal("9.75"),
+        None,
+        None,
+    ]
+    values.refresh_prices()
+    assert len(sent) == 1
+    # They have new ones every day, and an answer isn't kept for the next.
+    long_ago = timezone.now() - timedelta(hours=25)
+    Item.objects.update(changed_at=long_ago - timedelta(days=1))
+    MarketPrice.objects.update(asked_at=long_ago)
+    values.refresh_prices()
+    assert len(sent) == 2
+
+
+def test_a_request_about_many_that_fails(cards, people, monkeypatch):
+    shelf = _shelf(people["robin"], "card-games")
+    monkeypatch.setattr(Scryfall, "prices_together", 2)
+    for n in range(5):
+        Item.objects.create(collection=shelf, title="Bolt", source="scryfall", source_id=f"aaaa-{n}")
+    sent = _posted(monkeypatch, SourceError("Too many.", 429))
+    values.refresh_prices()
+    values.refresh_prices()
+    assert len(sent) == 1 and MarketPrice.objects.filter(amount=None).count() == 2  # it is left alone
+
+
+def test_many_yugioh_cards_take_one_request(cards):
+    card = MAGICIAN["data"][0]
+    sets = [one | {"set_price": price} for one, price in zip(card["card_sets"], ("1,045.20", "3"), strict=True)]
+    cards.answers["ygoprodeck.com/api/v7/cardinfo"] = {"data": [card | {"card_sets": sets}]}
+    asked = ("46986414|LOB-005|Ultra Rare", "46986414|SDY-006|Ultra Rare", "46986414", "1|LOB-001|Common")
+    found = YgoProDeck().worths([_card("ygoprodeck", one) for one in asked], "USD")
+    assert [one and one.amount for one in found] == [Decimal("1045.20"), 3, None, None]
+    assert len(cards.asked) == 1 and "id=46986414%2C1" in cards.asked[0][0]
+
+
+def test_a_card_has_its_price_right_after_it_was_added(client, cards, people):
+    cards.answers["scryfall.com/cards/aaaa-2"] = BOLT_2010 | {"prices": {"usd": "1.50"}}
+    shelf = _shelf(people["robin"], "card-games")
+    client.force_login(people["robin"])
+    found = Scryfall._card(BOLT_2010 | {"id": "aaaa-2"}, printing=True)
+    client.post(reverse("item_quick_add", args=[shelf.pk]), {"candidate": found.signed})
+    bolt = shelf.items.get()
+    assert bolt.market_price.amount == Decimal("1.50") and "$1.50" in client.get(reverse("item", args=[bolt.pk])).text

@@ -245,6 +245,25 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     setTimeout(look, 1000, 40);
   }
 
+  // The first price of a thing that was just added.
+  const coming = $("[data-coming]");
+  if (coming) {
+    const look = async (left) => {
+      try {
+        const answer = await fetch(coming.dataset.coming);
+        if (answer.redirected) return;
+        if (answer.status === 200) {
+          coming.innerHTML = await answer.text();
+          return;
+        }
+      } catch {
+        // The next one may get through.
+      }
+      if (left) setTimeout(look, 1500, left - 1);
+    };
+    setTimeout(look, 700, 45);
+  }
+
   // A form that takes a while can't be sent twice.
   document.addEventListener("submit", (event) => {
     if (event.defaultPrevented || !event.target.matches("[data-once]")) return;

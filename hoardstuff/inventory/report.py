@@ -71,7 +71,7 @@ def _basis(item, day: Callable[[object], str]) -> str:
     if item.value is not None:
         return _("Own estimate, %(day)s") % {"day": day(item.valued_on)} if item.valued_on else _("Own estimate")
     if item.market:
-        return f"{lookup.source_name(item.market.source)}, {day(item.market.asked_at)}"
+        return f"{lookup.source_name(item.market.source)}, {day(timezone.localdate(item.market.found_at))}"
     return ""
 
 
@@ -151,6 +151,7 @@ def report(request):
     worth = [item.worth for item in items if item.worth is not None]
     paid = [item.price for item in items if item.worth is None and item.price is not None]
     context = {
+        "oldest": min((item.worth_on for item in items if item.worth_on), default=None),
         "rooms": found, "by": by, "least": asked.get("least", "") if least else "", "limit": least, "named": named,
         "photos": "plain" not in asked, "family": "family" in asked,
         "has_family": len(statistics.family_of(request.user)) > 1, "shelves": list(everything.values()),

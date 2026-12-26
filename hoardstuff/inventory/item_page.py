@@ -51,6 +51,7 @@ def item(request, pk):
     private.withhold(user, thing)
     values.tell(user, thing)
     links, pictures = linked(thing), list(thing.pictures.all())
+    can_price = can_edit and values.can_ask(thing, request.user)
 
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
@@ -63,7 +64,9 @@ def item(request, pk):
         "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
         "could_be_same": _could_be_same(thing, shelves) if can_edit else [],
-        "can_add": thing.collection.role in ADDS, "can_price": can_edit and values.can_ask(thing, request.user),
+        "can_add": thing.collection.role in ADDS, "can_price": can_price,
+        "price_page": values.page_of(thing),
+        "price_coming": can_price and not thing.market and values.is_coming(thing),
         "market_source": lookup.source_name(thing.market.source) if thing.market else "",
         "contents": _contents(user, thing), "box": _box_of(thing), "tags": tagged,
         **_goes_with(user, thing, shelves, can_edit=can_edit),

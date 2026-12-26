@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.utils.translation import gettext as _
 
@@ -37,6 +38,8 @@ class Thing:
     year: int | None = None
     condition: str = ""  # new, fine, good, worn or damaged
     data: dict = field(default_factory=dict)  # by the keys of the built-in type
+    series: str = ""  # for a card, the set it is from
+    series_number: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,11 @@ class Worth:
     currency: str  # three letters, such as USD
     about: str = ""  # which price it is, such as "Complete in its box"
     url: str = ""  # where that is shown
+
+
+def at_tcgplayer(game: str, *words: str) -> str:
+    """The address that searches TCGplayer for a card."""
+    return f"https://www.tcgplayer.com/search/{game}/product?" + urlencode({"q": joined(words).replace(",", "")})
 
 
 def as_priced(card: Thing) -> bool:

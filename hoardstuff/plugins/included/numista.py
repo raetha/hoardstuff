@@ -18,18 +18,29 @@ class Numista(Plugin):
     key, name, kinds = "numista", "Numista", ("coins",)
     about = _("What coins are worth in the grade they are in.")
     rank = 20
+    price_days = 30  # a coin can take two of the 2,000 requests a month, and a catalogue's values change slowly
     lookup_key = LookupKey(
         _("What your coins are worth, for those with their Numista number, year and grade filled in. "
         "Free for a private collection. Only you see the prices."),
         "https://raetha.github.io/hoardstuff/guide/keys.html#numista", personal=True,
     )  # fmt: skip
 
+    @staticmethod
+    def _number(thing: Thing) -> str:
+        said = str(thing.data.get("numista") or "")
+        found = re.fullmatch(r"\s*(?:N\s*#\s*)?(\d+)\s*", said, re.IGNORECASE | re.ASCII)
+        return found[1] if found else ""
+
+    def price_page(self, thing: Thing, currency: str) -> str:
+        number = self._number(thing)
+        return f"https://en.numista.com/catalogue/pieces{number}.html" if number else ""
+
     def worth(self, thing: Thing, currency: str) -> Worth | None:
-        number = re.fullmatch(r"\s*(?:N\s*#\s*)?(\d+)\s*", str(thing.data.get("numista") or ""), re.IGNORECASE)
+        number = self._number(thing)
         grade = thing.data.get("grade")
         if not number or grade not in GRADES:
             return None
-        coin = f"types/{number[1]}/issues"
+        coin = f"types/{number}/issues"
         issue = self._issue(self._ask(coin, list), thing)
         if not issue:
             return None
@@ -37,8 +48,9 @@ class Numista(Plugin):
         price = next((p.get("price") for p in found.get("prices") or [] if p.get("grade") == GRADES[grade]), None)
         if not price:
             return None
-        url = f"https://en.numista.com/catalogue/pieces{number[1]}.html"
-        return Worth(Decimal(str(price)), found.get("currency") or currency, grade, url)
+        return Worth(
+            Decimal(str(price)), found.get("currency") or currency, grade, self.price_page(thing, currency)
+        )  # fmt: skip
 
     @staticmethod
     def _issue(issues: list[dict], thing: Thing) -> int | None:

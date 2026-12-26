@@ -14,7 +14,7 @@ from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number
 from hoardstuff.importing import filling
 
-from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags
+from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags, values
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
 from .models import ADDS, Action, Item
@@ -201,6 +201,8 @@ def item_new(request, pk):
         if form.cleaned_data["cover_file"]:
             covers.choose(item, covers.add(item, form.cleaned_data["cover_file"], by=request.user))
             item.save()
+        if not found:
+            values.soon(item)
         if "another" in request.POST and not box:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")

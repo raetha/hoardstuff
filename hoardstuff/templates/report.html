@@ -18,7 +18,7 @@
   {% if not total %}<h2>{% translate "Nothing to report yet" %}</h2><p>{% translate "Only things that are yours or everyone's are in here." %}</p>{% else %}
   <dl class="tiles">
     <div><dt>{% translate "In all" %}</dt><dd>{{ currency }}{{ sum|floatformat:"2g" }}</dd><dd class="note">{% blocktranslate trimmed count total=total %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}</dd></div>
-    {% if worth_of %}<div><dt>{% translate "Worth now" %}</dt><dd>{{ currency }}{{ worth|floatformat:"2g" }}</dd><dd class="note">{% blocktranslate trimmed %}for {{ worth_of }}{% endblocktranslate %}</dd></div>{% endif %}
+    {% if worth_of %}<div><dt>{% translate "Worth now" %}</dt><dd>{{ currency }}{{ worth|floatformat:"2g" }}</dd><dd class="note">{% blocktranslate trimmed %}for {{ worth_of }}{% endblocktranslate %}{% if oldest %}. {% blocktranslate trimmed with oldest=oldest|date:_("j F Y") %}The oldest is from {{ oldest }}{% endblocktranslate %}{% endif %}</dd></div>{% endif %}
     {% if paid_of %}<div><dt>{% translate "Paid, where the worth isn't known" %}</dt><dd>{{ currency }}{{ paid|floatformat:"2g" }}</dd><dd class="note">{% blocktranslate trimmed %}for {{ paid_of }}{% endblocktranslate %}</dd></div>{% endif %}
     {% if unknown %}<div><dt>{% translate "Without any price" %}</dt><dd>{{ unknown }}</dd><dd class="note">{% translate "not in the sum" %}</dd></div>{% endif %}
   </dl>

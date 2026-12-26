@@ -12,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from hoardstuff import connections, jobs, lookup
-from hoardstuff.inventory import covers, details, identifiers, seasons
+from hoardstuff.inventory import covers, details, identifiers, seasons, values
 from hoardstuff.inventory.access import for_a_job
 from hoardstuff.inventory.models import HERE, Item
 from hoardstuff.inventory.refresh import complete, refresh
@@ -126,11 +126,14 @@ def fill(item: Item, picked: dict | None = None) -> None:
                 covers.take(fresh, found.pictures, cover)
 
 
-def look_up(waiting: Unfilled, item: Item) -> Exception | None:
-    """Fetches what a thing still lacks. What went wrong comes back, and then it is tried again later."""
+def look_up(waiting: Unfilled, item: Item, *, price: bool = False) -> Exception | None:
+    """Fetches what a thing still lacks, and its *price* once its details are known. What went wrong comes back, and
+    then it is tried again later."""
     try:
         with connections.asking_as(waiting.user):
             fill(item, waiting.found)
+        if price:
+            values.ask_if_due(item.pk)  # before it is said that all is here
     except lookup.SourceError as exc:
         log.info("%s not looked up: %s", item.pk, exc)
         problem = exc
@@ -150,8 +153,8 @@ def _item_of(waiting: Unfilled) -> Item | None:
 
 
 def complete_soon(item: Item, found: lookup.Candidate, *, by) -> None:
-    """Fetches the last details and the cover of a thing that was just added, after the page has answered. It is
-    noted too, so that the job does it when that is cut off."""
+    """Fetches the last details, the cover and the price of a thing that was just added, after the page has answered.
+    It is noted too, so that the job does it when that is cut off."""
     begin = timezone.now() + HEAD_START
     waiting = Unfilled.objects.create(item=item, user=by, found=asdict(found), not_before=begin)
     jobs.soon(_complete, waiting.pk)
@@ -160,7 +163,7 @@ def complete_soon(item: Item, found: lookup.Candidate, *, by) -> None:
 def _complete(pk: int) -> None:
     waiting = Unfilled.objects.select_related("user").filter(pk=pk).first()
     if waiting and (item := _item_of(waiting)):
-        look_up(waiting, item)
+        look_up(waiting, item, price=True)
 
 
 @jobs.every(minutes=1)

@@ -18,7 +18,7 @@ from .models import Collection, Item
 COLUMNS = (
     "pk", "collection_id", "title", "maker", "year", "series", "series_number", "series_key", "series_place", "data",
     "owner_id", "place_id", "condition", "copies", "signed", "work_key", "identifier", "source", "source_id",
-    "acquired_on", "store", "price", "value", "sort_title", "added_at", "box_id",
+    "acquired_on", "store", "price", "value", "valued_on", "sort_title", "added_at", "box_id",
 )  # fmt: skip
 TOLD = (  # by _tell below
     "collection", "belongs_to", "inside", "goes_along", "again", "elsewhere", "seasons_missing", "rated", "far",
@@ -33,6 +33,7 @@ class Thing:
 
     door = None
     worth = Item.worth
+    worth_on = Item.worth_on
     href = Item.href
 
     def __init__(self, *found):

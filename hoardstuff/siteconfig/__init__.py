@@ -225,8 +225,10 @@ OPTIONS = {
         Option(
             "price_days",
             _("Look for newer market prices every so many days"),
-            _("For types that have a source of prices. A value someone filled in themselves stays. 0 turns it off."),
-            "7",
+            _(
+                "Empty is as often as suits each source: every day for Magic cards, every month for coins. A number "
+                "counts for all of them. A value someone filled in themselves stays. 0 turns it off."
+            ),
             group="lookup",
         ),
         Option(

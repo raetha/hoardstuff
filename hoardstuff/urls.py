@@ -120,6 +120,7 @@ urlpatterns = [
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/waiting/", things.item_waiting, name="item_waiting"),
     path("items/<int:pk>/price/", things.item_price, name="item_price"),
+    path("items/<int:pk>/price/coming/", things.item_price_coming, name="item_price_coming"),
     path("items/<int:pk>/spine/", things.item_spine, name="item_spine"),
     path("items/<int:pk>/spine/<int:picture>/", things.spine_cut, name="spine_cut"),
     path("items/<int:pk>/pictures/", things.picture_add, name="picture_add"),

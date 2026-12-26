@@ -539,6 +539,7 @@ main:has(.floor) { display: flex; flex-direction: column; }
 .by a, dd a { text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 .by a:hover, dd a:hover { text-decoration-color: currentColor; }
 dl { display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); margin: 0 0 28px; }
+dl .coming { display: contents; }
 dt { color: var(--soft); }
 dt, dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .thing h2 { margin: 30px 0 12px; }
