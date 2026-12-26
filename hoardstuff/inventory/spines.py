@@ -17,7 +17,7 @@ from PIL import Image
 
 from hoardstuff import connections, jobs, lookup
 
-from . import covers, refresh
+from . import covers, cropping, refresh
 from .access import for_a_job
 from .models import Item
 
@@ -47,31 +47,22 @@ def _check(wide: float, high: float) -> None:
         raise covers.BadPicture(_("a spine is longer than it is wide"))
 
 
-def around(corners):
-    """Four corners in their order around, clockwise, from the one nearest the top left."""
-    x, y = (sum(some) / 4 for some in zip(*corners, strict=True))
-    turned = sorted(corners, key=lambda corner: math.atan2(corner[1] - y, corner[0] - x))
-    first = min(range(4), key=lambda i: sum(turned[i]))
-    return turned[first:] + turned[:first]
-
-
 def guesses(picture: Image.Image) -> list:
-    """Where the spine may be in a photo, the likeliest first: four corners each, in percent, as around() has them."""
+    """Where the spine may be in a photo, the likeliest first: four corners each, in percent, in the order
+    of cropping.around()."""
     if min(picture.size) < 0.35 * max(picture.size):  # no camera makes such a picture: someone cut it out before
         return [[(0, 0), (100, 0), (100, 100), (0, 100)]]
     from . import edges  # here, because it takes some memory and most people never ask
 
-    return [around(corners) for corners in edges.find(picture)]
+    return [cropping.around(corners) for corners in edges.find(picture)]
 
 
 def straighten(picture: Image.Image, corners, *, over=False) -> Image.Image:
     """What is between these four corners, in percent, as if seen straight from the front and standing up. Which way
     is up is as in cut(). The page shows the same: see app.js."""
-    corners = around([(x * picture.width / 100, y * picture.height / 100) for x, y in corners])
-    for i in range(4):
-        (x1, y1), (x2, y2), (x3, y3) = corners[i - 2], corners[i - 1], corners[i]
-        if (x2 - x1) * (y3 - y2) - (y2 - y1) * (x3 - x2) <= 0:
-            raise covers.BadPicture(_("the corners have to be at the four corners of the spine"))
+    corners = cropping.in_pixels(picture, corners)
+    if corners is None:
+        raise covers.BadPicture(_("the corners have to be at the four corners of the spine"))
     one, two, three, four = (math.dist(corners[i], corners[(i + 1) % 4]) for i in range(4))
     if one + three > two + four:  # the first side has to be an end
         corners = corners[1:] + corners[:1]
@@ -80,23 +71,7 @@ def straighten(picture: Image.Image, corners, *, over=False) -> Image.Image:
     down, right = (sum(corners[i][axis] for i in (2, 3)) - sum(corners[i][axis] for i in (0, 1)) for axis in (1, 0))
     if ((down if abs(down) >= abs(right) else right) < 0) != over:
         corners = corners[2:] + corners[:2]
-    size = (round(wide), round(high))
-    return picture.transform(size, Image.Transform.PERSPECTIVE, _projection(size, corners), Image.Resampling.BICUBIC)
-
-
-def _projection(size, corners) -> tuple:
-    """What Pillow needs to find the place in a photo for each place in the straight picture."""
-    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = corners
-    dx1, dx2, dx3 = x1 - x2, x3 - x2, x0 - x1 + x2 - x3
-    dy1, dy2, dy3 = y1 - y2, y3 - y2, y0 - y1 + y2 - y3
-    under = dx1 * dy2 - dx2 * dy1
-    g, h = (dx3 * dy2 - dx2 * dy3) / under, (dx1 * dy3 - dx3 * dy1) / under
-    wide, high = size
-    return (
-        (x1 - x0 + g * x1) / wide, (x3 - x0 + h * x3) / high, x0,
-        (y1 - y0 + g * y1) / wide, (y3 - y0 + h * y3) / high, y0,
-        g / wide, h / high,
-    )  # fmt: skip
+    return cropping.pull(picture, corners, (round(wide), round(high)))
 
 
 def read(raw: bytes) -> Image.Image:

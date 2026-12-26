@@ -130,6 +130,10 @@ def _collection_page(request, shelf):
     if not (query or series or picked or view in ("series", "editions")):
         items = items.filter(box=None)  # what is in a box isn't on the shelf by itself, but can be found
         items = additions.standing(items, shelf)
+    # In a table and among editions, each copy has a line of its own, for what sets it apart.
+    every, piled = items, view not in ("list", "editions")
+    if piled:
+        items = copies.piles(items, shelf, newest=sort == "new")
     order = (
         whole_series.IN_ORDER if series or view == "series" else IN_EDITIONS if view == "editions" else SORTS[sort][1]
     )
@@ -144,6 +148,8 @@ def _collection_page(request, shelf):
     shelve(page, elsewhere | {shelf.pk: shelf})
     boxes.tell(*page)
     additions.tell(*page)
+    if piled:
+        copies.tell_piled(page, every, shelf)
     if places:
         places.tell(*page)
     if view == "editions" and not shelf.public:
@@ -174,7 +180,7 @@ def _collection_page(request, shelf):
     sorts = [(key, label or own[key]) for key, (label, _by) in SORTS.items() if not missing.get(key) or key == sort]
     outside = shelf.items.filter(box=None)
     total, standing = outside.count(), additions.standing(outside, shelf).count() if shelf.type.additions else None
-    standing = total if standing is None else standing
+    standing = copies.piles(outside, shelf).count() if standing is None else standing
     return render(
         request,
         "collection.html",
@@ -190,7 +196,8 @@ def _collection_page(request, shelf):
             "has_books": "books" in views, "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),
-            "total": standing, "along": total - standing, "inside": shelf.items.exclude(box=None).count(),
+            "total": standing, "along": total - standing if shelf.type.additions else 0,
+            "inside": shelf.items.exclude(box=None).count(),
             "whose": whose, "where": where, "used": used,
             "several": urlencode({name: value for name, value in asked.items() if value}),
             "people": people if len(people) > 1 else [], **table,

@@ -3,14 +3,19 @@ someone else shares.
 
 Copies that don't differ are one item with a count. Any other copy is an item of its own, and same() tells whether
 two items are copies of one edition or only editions of one work. That is worked out when it is asked, so nothing
-needs to be kept in step. Callers only ever compare things that the person asking may see."""
+needs to be kept in step. Callers only ever compare things that the person asking may see.
 
+Of a card people care about each copy: its corners, its finish, its grade. So the copies of one printing are shown
+together, on the card's page and as one tile in its collection, although each is still an item (one_card, piles)."""
+
+import hashlib
 from collections import Counter, defaultdict
 from decimal import Decimal
 
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Max, Min, Q, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils.translation import gettext as _
 
 from . import additions, covers, details, history, identifiers, seasons
@@ -120,7 +125,97 @@ def near(item) -> Q:
         found |= Q(work_key=item.work_key)
     if item.identifier:
         found |= Q(identifier=item.identifier)
+    if item.card_key:
+        found |= Q(card_key=item.card_key)
     return found
+
+
+# ---- the copies of one card
+
+
+def are_cards(kind) -> bool:
+    """Whether the copies of these are shown together."""
+    return kind.lookup in (kind.Lookup.CARDS, kind.Lookup.SPORTSCARDS)
+
+
+def card_key(item) -> str:
+    """Item.card_key: which printing a card is. Empty when that can't be told, since two that only share a name can be
+    different cards."""
+    if not are_cards(item.collection.type) or item.work_key.startswith("apart|"):
+        return ""
+    if item.source and item.source_id:
+        return f"{item.source}|{item.source_id}"
+    # No source knows this one. Its finish, language and grade are about the copy, but a parallel is another card.
+    number, parallel = (
+        str(said or "").strip().casefold() for said in (item.series_number, item.data.get("parallel"))
+    )  # fmt: skip
+    if not item.work_key or not number or not (item.series_key or item.year):
+        return ""
+    parts = "\n".join([item.work_key, item.series_key, number, str(item.year or ""), parallel])
+    return f"|{hashlib.sha256(parts.encode()).hexdigest()}"
+
+
+def one_card(one, other) -> bool:
+    """Whether two things are copies of one printing of a card, also when one is a foil or graded."""
+    return bool(one.card_key) and one.card_key == other.card_key
+
+
+def _by_whose(items, shelf):
+    """These things with whose each is, as a number: 0 for what is everyone's."""
+    return items.annotate(whose_it_is=Coalesce("owner_id", Value(0 if shelf.joint else shelf.owner_id)))
+
+
+def piles(items, shelf, *, newest: bool = False):
+    """The things of a collection, with only one for all copies that someone has of a card: the first one, or the
+    *newest*. A public page can't show the others on the card's page, so there each stays."""
+    if not are_cards(shelf.type) or shelf.public:
+        return items
+    kept = Max if newest else Min
+    alike = _by_whose(items.order_by().exclude(card_key=""), shelf).values("card_key", "whose_it_is")
+    return items.filter(Q(card_key="") | Q(pk__in=alike.annotate(kept=kept("pk")).values("kept")))
+
+
+def tell_piled(items, among, shelf) -> None:
+    """Notes on each thing of piles(among) how many copies it stands for."""
+    if not are_cards(shelf.type) or shelf.public:
+        return
+    keys = {item.card_key for item in items} - {""}
+    found = _by_whose(among.order_by().filter(card_key__in=keys), shelf).values("card_key", "whose_it_is")
+    many = {(row["card_key"], row["whose_it_is"]): row["many"] for row in found.annotate(many=Sum("copies"))}
+    for item in items:
+        whose = item.owner_id or (0 if shelf.joint else shelf.owner_id)
+        item.piled = many.get((item.card_key, whose), 0)
+
+
+def own_photos(item, pictures=None) -> list:
+    """The photos that someone took of this very copy of a card. A card that no source has a picture of is shown by
+    one of them, and that one is still of this copy."""
+    pictures = item.pictures.all() if pictures is None else pictures
+    return [picture for picture in pictures if not picture.source_url]
+
+
+def has_own_photo(item) -> bool:
+    """Whether this card is one that someone photographed. No other can be counted with it: nobody could tell which of
+    them is in the photo."""
+    return are_cards(item.collection.type) and bool(own_photos(item))
+
+
+def alike(item, many: int, place: Place | None, *, by, noted: bool = True) -> Item | None:
+    """The copies of this card in that place which *many* more of it can be counted with. With *noted* only when they
+    have the same notes, and otherwise also without any."""
+    there = Item.objects.filter(collection=item.collection_id, card_key=item.card_key, place=place, box=None)
+    for other in there.exclude(card_key="").exclude(pk=item.pk).select_related("owner").order_by("pk"):
+        other.collection = item.collection
+        if (
+            other.copies + many <= MOST
+            and (other.notes == item.notes or not noted and not other.notes)
+            and same(item, other)
+            and may_join(item, other, by)
+            and not has_own_photo(other)
+            and not differences(item, other, wherever=True)
+        ):
+            return other
+    return None
 
 
 def _whose(user, whose) -> str:
@@ -170,6 +265,7 @@ def _counts(user, item, found) -> bool:
         not found.platforms and not found.show and not item.box_id and item.can_change(user)
         and seasons.read(item.data) == (found.data.get(seasons.FIELD) or [])
         and (not found.identifier or item.identifier in ("", found.identifier))
+        and not has_own_photo(item)
     )  # fmt: skip
 
 
@@ -272,7 +368,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     apart.copies = count
     for name in ("price", "value"):
         if (whole := getattr(item, name)) is not None:
-            share = (whole * count / item.copies).quantize(Decimal("0.01"))
+            share = _share(whole, count, item.copies)
             setattr(apart, name, share)
             setattr(item, name, whole - share)
     history.watch(item)
@@ -293,9 +389,34 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     return apart
 
 
+@transaction.atomic
+def hand_over(item, other, count: int) -> None:
+    """Counts some copies with another item from now on, that differs in nothing but its place. They take along their
+    share of the price and of what they are worth."""
+    both = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
+    if len(both) < 2 or not 0 < count < both[item.pk].copies:
+        return
+    one, two = both[item.pk], both[other.pk]
+    for name in ("price", "value"):
+        if (whole := getattr(one, name)) is not None:
+            share = _share(whole, count, one.copies)
+            setattr(one, name, whole - share)
+            setattr(two, name, (getattr(two, name) or 0) + share)
+    two.valued_on = min(filter(None, (one.valued_on, two.valued_on)), default=None)
+    one.copies, two.copies = one.copies - count, two.copies + count
+    one.save()
+    two.save()
+
+
+def _share(whole: Decimal, count: int, copies: int) -> Decimal:
+    return (whole * count / copies).quantize(Decimal("0.01"))
+
+
 def can_join(item, other, user) -> bool:
     """Whether someone may count two copies as one thing. What sets them apart is for differences() to say."""
-    return same(item, other) and may_join(item, other, user)
+    if not same(item, other) or not may_join(item, other, user):
+        return False
+    return not has_own_photo(item) and not has_own_photo(other)
 
 
 def may_join(item, other, user) -> bool:
@@ -317,13 +438,14 @@ def may_join(item, other, user) -> bool:
 ADDED_UP = ("owner", "copies", "price", "value", "valued_on", "notes")
 
 
-def differences(item, other) -> list[str]:
+def differences(item, other, *, wherever: bool = False) -> list[str]:
     """The names of what is noted differently about two copies, and would be lost if they became one. What one of
-    them doesn't say is no difference, and neither is what only a source said."""
+    them doesn't say is no difference, and neither is what only a source said. With *wherever*, their place isn't
+    asked about."""
     typed = {*item.edited, *other.edited}
     found = []
     for field in [*details.fields_of(item.collection), details.PLACE]:
-        if field.path in ADDED_UP:
+        if field.path in ADDED_UP or wherever and field is details.PLACE:
             continue
         one, two = details.read(item, field.path), details.read(other, field.path)
         if field.part in ("thing", "details") and field.path not in typed and not field.private:

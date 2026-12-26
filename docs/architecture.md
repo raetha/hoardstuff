@@ -91,6 +91,17 @@ Two people who share collections can both have Dune, and one person can have it 
 - When a list says someone has a thing, only their own copy or everyone's answers for it (`Known` in `importing/saving.py`). A list that only says what they read can be about a friend's copy.
 - The search filter "Had more than once" compares everything someone can see, whatever they search for. Statistics leave it out, since they may count fewer things than that.
 
+### The copies of a card
+
+Of a card people care about each copy: its corners, its finish, its grade. They also have 200 Forests, and care about none. So a copy that has something of its own is an item, and all others are one item with a count, as with everything else. What is new is only how they are shown: together.
+
+- **No table of copies.** Records below the card's own were the other option. Each would need its own owner, tags, place, loans, price, files, history and place in an export, which are all things an item has already. Nothing had to learn about a second kind of thing.
+- `Item.card_key` says which printing a card is: the source's number, or for one typed by hand its name, set, number, year and parallel. It is worked out on save and has an index, so that a binder of thousands can be put in piles by the database. Finish, language, grade and condition are about the copy and aren't in it. A printing is: its price, number and picture differ. A card that says neither its source nor its number has no key, and stands alone.
+- `copies.piles` leaves one tile for each card and person, with the sum on it. Two people's copies stay two tiles. The list and the editions show each copy, for what sets it apart, and so does a public page, whose card pages don't list the others.
+- **A photo of someone's own copy** is a `Picture` without a `source_url` (`copies.own_photos`). It never takes the place of the published picture. Only the card itself is kept: `static/card-photo.js` finds it, by lining it up with the published picture where there is one, and otherwise by its edges. `inventory/cropping.py` cuts it out, as for spines. Without JavaScript the server looks for the edges, and keeps the whole photo when it finds none.
+- Nothing is counted with a copy that has a photo, since nobody could then tell which one it shows. While scanning, the photographed one becomes an item and the rest are counted with those that have none.
+- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. The rows add up to all copies on the page. `in_decks` is where decks say what they hold.
+
 ## What is missing from a series
 
 `inventory/series.py` lays what someone has beside what a source lists. The list is kept (`Series`), and which things are had is worked out when a page asks, among the things that person may see.

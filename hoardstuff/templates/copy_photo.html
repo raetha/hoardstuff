@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed with title=item.called %}A photo of your {{ title }}{% endblocktranslate %} · {% endblock %}
+{% block head %}<script src="{% static 'cards.js' %}" defer></script>
+<script src="{% static 'edition.js' %}" defer></script>
+<script src="{% static 'card-photo.js' %}" defer></script>
+{% endblock %}
+{% block main %}
+<div class="wrap">
+  <p><a href="{% url 'item' item.pk %}">{{ item.called }}</a></p>
+  <div class="head"><h1>{% translate "A photo of your copy" %}</h1></div>
+  {% if full %}<p>{% blocktranslate trimmed %}A thing can have up to {{ most }} pictures, and this one does. Remove one on its page first.{% endblocktranslate %}</p>
+  {% else %}<form method="post" enctype="multipart/form-data" class="cutting" data-cut="card" data-once{% if published %} data-published="{% url 'item_cover' item.pk published.medium %}"{% endif %}>{% csrf_token %}
+    {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+    <div class="from"><div class="photo" hidden><img alt="{% translate "The whole photo" %}" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points=""/><polygon points=""/></svg>
+      <button type="button" class="corner" aria-label="{% translate "Top left corner" %}" aria-describedby="corner-help" hidden></button><button type="button" class="corner" aria-label="{% translate "Top right corner" %}" aria-describedby="corner-help" hidden></button><button type="button" class="corner" aria-label="{% translate "Bottom right corner" %}" aria-describedby="corner-help" hidden></button><button type="button" class="corner" aria-label="{% translate "Bottom left corner" %}" aria-describedby="corner-help" hidden></button></div>
+      <div class="f" data-choose><label for="copy-picture">{% translate "Take a photo or pick a file" %}</label>
+        <input id="copy-picture" type="file" name="picture" accept="image/*" required{% if form.picture.errors %} aria-invalid="true" aria-describedby="copy-wrong"{% endif %}>
+        {% if form.picture.errors %}<p class="err" id="copy-wrong">{{ form.picture.errors.0 }}</p>{% endif %}
+        <small>{% translate "Lay the card flat in even light, with a little of the table around it. Only the card itself is kept, without what is around it." %}</small></div></div>
+    <div class="f">
+      <p role="status" data-found></p>
+      <fieldset class="picks"><legend>{% translate "What it shows" %}</legend>{% for one in form.side %}<label class="tick">{{ one.tag }} <span>{{ one.choice_label }}</span></label>{% endfor %}</fieldset>
+      {% if several %}<fieldset class="picks"><legend>{% blocktranslate trimmed with copies=item.copies %}Which of your {{ copies }}{% endblocktranslate %}</legend>{% for one in form.which %}<label class="tick">{{ one.tag }} <span>{{ one.choice_label }}{% if one.data.value == "one" %}<small>{% translate "It gets a page of its own, for its condition and notes. The others stay counted." %}</small>{% endif %}</span></label>{% endfor %}</fieldset>{% endif %}
+      <p id="corner-help" data-drag hidden>{% translate "Drag anywhere in the photo to move the nearest corner, or use the arrow keys on a corner." %}</p>
+      <div data-stand hidden><canvas class="card-preview" width="189" height="264" role="img" aria-label="{% translate "How it will be kept" %}"></canvas></div>
+      <div class="row" style="margin-top:18px"><button class="btn go">{% translate "Keep this photo" %}</button></div>
+    </div>
+  </form>{% endif %}
+</div>
+{% endblock %}

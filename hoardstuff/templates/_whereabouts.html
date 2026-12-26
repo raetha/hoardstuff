@@ -1,0 +1,7 @@
+{% if whereabouts %}<h2>{% translate "Where they are" %}</h2>
+<ul class="whereabouts">{% for row in whereabouts %}<li><strong>{{ row.many }}</strong> <span>{% if row.place %}{% include "_where.html" with trail=row.place.trail %}{% else %}{{ row.says }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
+{% if movable %}<details class="move-some"><summary>{% translate "Put some of them somewhere else" %}</summary><form class="row" method="post" action="{% url 'item_spread' item.pk %}" style="margin-top:12px" data-once>{% csrf_token %}
+  <label for="move-many">{% translate "Move" %}</label><input id="move-many" type="number" name="many" min="1" max="{{ most_at_once }}" value="1" inputmode="numeric" required>
+  <label for="move-from">{% translate "from" %}</label><select id="move-from" name="from">{% for one in movable %}<option value="{{ one.pk }}">{{ one.named }}</option>{% endfor %}</select>
+  <label for="move-to">{% translate "to" %}</label><select id="move-to" name="to">{% for place in all_places %}<option value="{{ place.pk }}">{{ place.path }}</option>{% endfor %}<option value="">{% translate "no place yet" %}</option></select>
+  <button class="btn">{% translate "Move" %}</button></form></details>{% endif %}

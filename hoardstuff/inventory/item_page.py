@@ -1,6 +1,7 @@
 """The page of one thing, for who can open its collection and for a public link."""
 
 from django.contrib.auth.decorators import login_not_required
+from django.db.models import prefetch_related_objects
 from django.shortcuts import render
 
 from hoardstuff import lookup, public_links, siteconfig
@@ -14,7 +15,7 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import additions, boxes, columns, copies, looks, missing, private, seasons, values
+from . import additions, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
@@ -37,10 +38,11 @@ def item(request, pk):
         others = others.order_by("year", "sort_title")
     series = Item.objects.none()
     if thing.series_key:
-        series = thing.collection.items.filter(series_key=thing.series_key).order_by(*whole_series.IN_ORDER)
+        series = thing.collection.items.filter(series_key=thing.series_key)
+        series = copies.piles(series, thing.collection).order_by(*whole_series.IN_ORDER)
         others = others.exclude(series_key=thing.series_key)
         series = list(series[:IN_A_BAY])
-    others = list(others[:12])
+    others = list(copies.piles(others, thing.collection)[:12])
     for other in [*others, *series]:
         other.collection = thing.collection
     boxes.tell(thing, *others, *series)
@@ -53,13 +55,15 @@ def item(request, pk):
     links, pictures = linked(thing), list(thing.pictures.all())
     can_price = can_edit and values.can_ask(thing, request.user)
 
+    same_work = _same_work(user, thing, shelves, places)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
         "makers": links["maker"],
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source),
         "credit": lookup.credit(thing.source), "can_edit": can_edit,
-        **_series_of(user, thing, series, shelves), **_same_work(user, thing, shelves, places),
+        **_series_of(user, thing, series, shelves), **same_work,
+        **_card_copies(user, thing, same_work["twins"], pictures, places),
         "pictures": pictures, "other_side": _other_side(thing, pictures), "glance": columns.glance(thing),
         "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
@@ -103,6 +107,9 @@ def public_item(request, token, pk):
 def _other_side(thing, pictures: list):
     """The back of a card or coin: the first picture beside the one that is its cover."""
     if thing.look.shape not in ("card", "coin", "note") or not thing.cover:
+        return None
+    # Beside the picture that a source has of a card, a photo is of someone's own copy, which stands further down.
+    if copies.are_cards(thing.collection.type) and any(p.source_url and p.name == thing.cover for p in pictures):
         return None
     return next((picture for picture in pictures if picture.name != thing.cover), None)
 
@@ -172,7 +179,7 @@ def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Ite
     private.withhold(user, *near)
     found = {"twins": [], "editions": []}
     for other in near:
-        if copies.same(thing, other):
+        if copies.same(thing, other) or copies.one_card(thing, other):
             found["twins"].append(other)
         elif thing.work_key and other.work_key == thing.work_key:
             found["editions"].append(other)
@@ -185,6 +192,29 @@ def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Ite
     for other in found["twins"]:
         other.can_join = copies.can_join(thing, other, user)
     return {**found, "series_sets": series}
+
+
+def _card_copies(user, thing, twins: list[Item], pictures: list, places: Places) -> dict:
+    """The copies of a card that this person sees, this one among them, each with its own photos and what sets it
+    apart. They are always in the same order, so that nothing moves from one to the next."""
+    if not copies.are_cards(thing.collection.type):
+        return {}
+    values.tell(user, *twins)
+    prefetch_related_objects(twins, "pictures")
+    thing.photos = copies.own_photos(thing, pictures)
+    for other in twins:
+        other.photos = copies.own_photos(other)
+        other.can_photograph = other.can_change(user)
+    found = sorted([thing, *twins], key=lambda item: item.pk)
+    together = [one for one in found if one.collection_id == thing.collection_id or one.belongs_to in (user, None)]
+    rows = whereabouts.of(user, together, places) if sum(one.copies for one in together) > 1 else []
+    return {
+        "whereabouts": rows if places or len(rows) > 1 else [],
+        "movable": whereabouts.movable(user, together, places) if rows and places else [], "all_places": places,
+        "is_card": True, "photos": thing.photos, "card_copies": found if twins else [],
+        "copies_in_all": sum(one.copies for one in found),
+        "most_at_once": max((one.copies for one in found), default=1),
+    }  # fmt: skip
 
 
 def _could_be_same(thing, shelves: dict) -> list[Item]:

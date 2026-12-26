@@ -15,6 +15,7 @@ from hoardstuff.asked import number
 from hoardstuff.importing import filling
 
 from . import additions, boxes, copies, covers, details, history, identifiers, looking_up, looks, tags, values
+from . import photo_views as photos
 from .access import open_collection, open_item, owners_for, shelves_of
 from .forms import ItemForm
 from .item_views import item_one_more
@@ -125,26 +126,45 @@ def item_quick_add(request, pk):
     finish = request.POST.get("finish", "")
     if finish not in found.finishes:
         finish = ""
+    there, photo = None, photos.scanned(request, shelf)
     if found.finishes and not box and "apart" not in request.POST:
-        if there := copies.in_finish(request.user, shelf, found, finish, adding_for(request, shelf)):
+        there = copies.in_finish(request.user, shelf, found, finish, adding_for(request, shelf))
+        if there and not photo:
             return item_one_more(request, there.pk)
-    item = _begin(request, shelf, box, Places(request.user))
-    details.take(item, found)
-    if finish:
-        # The person's own word, which no source takes back.
-        details.write(item, "data.finish", finish)
-        item.edited = [*item.edited, "data.finish"]
-    if not box:
-        item.copies = asked.how_many(request.POST.get("copies"), copies.MOST)
-    with history.doing(request.user, Action.Kind.ADD) as done:
+
+    def new(many: int) -> Item:
+        item = _begin(request, shelf, box, Places(request.user))
+        details.take(item, found)
+        if finish:
+            # The person's own word, which no source takes back.
+            details.write(item, "data.finish", finish)
+            item.edited = [*item.edited, "data.finish"]
+        if not box:
+            item.copies = many
         item.save()
         history.made(item)
         additions.find_listed(item)
-        tags.take_waiting(request, item)
-    filling.complete_soon(item, found, by=request.user)
-    said = _("%(copies)s copies of %(called)s added.") if item.copies > 1 and not box else _("%(called)s added.")
-    history.tell(request, said % {"copies": item.copies, "called": item.called}, done)
-    return popups.says(_find_again(pk, box), "_added.html", {"item": item, "undo": history.button(done)})
+        return item
+
+    many = 1 if box else asked.how_many(request.POST.get("copies"), copies.MOST)
+    with history.doing(request.user, Action.Kind.ADD) as done:
+        # The one in the photo is a copy of its own. The rest are only counted, with those that are there already.
+        made = [new(1 if photo else many)]
+        if photo:
+            photos.keep(made[0], photo, by=request.user, caption=_("The front"))
+            if many > 1 and there:
+                copies.count_more(there, many - 1)
+            elif many > 1:
+                made.append(new(many - 1))
+        tags.take_waiting(request, made[0])
+    for item in made:
+        filling.complete_soon(item, found, by=request.user)
+    item = made[0]
+    said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
+    history.tell(request, said % {"copies": many, "called": item.called}, done)
+    return popups.says(
+        _find_again(pk, box), "_added.html", {"item": item, "many": many, "undo": history.button(done)}
+    )  # fmt: skip
 
 
 def _begin(request, shelf, box: Item | None, places: Places) -> Item:
@@ -205,6 +225,8 @@ def item_new(request, pk):
             tags.take_waiting(request, item)
             if copied and not box:
                 boxes.copy_contents(item, copied, by=request.user)
+            if photo := photos.scanned(request, shelf):
+                photos.keep(item, photo, by=request.user, caption=_("The front"))
         if found:
             filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
@@ -219,7 +241,7 @@ def item_new(request, pk):
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
-        return popups.says(after, "_added.html", {"item": item, "undo": history.button(done)})
+        return popups.says(after, "_added.html", {"item": item, "many": item.copies, "undo": history.button(done)})
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["tag"] = tags.waiting(request)
     context["copied"] = copied

@@ -23,6 +23,7 @@ from hoardstuff.inventory import item_page as thing
 from hoardstuff.inventory import item_views as things
 from hoardstuff.inventory import moving_views as moving
 from hoardstuff.inventory import parting_views as parting
+from hoardstuff.inventory import photo_views as photos
 from hoardstuff.inventory import picture_views as pictures
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
@@ -116,6 +117,8 @@ urlpatterns = [
     path("items/<int:pk>/out/", things.item_out, name="item_out"),
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
+    path("items/<int:pk>/spread/", things.item_spread, name="item_spread"),
+    path("items/<int:pk>/photo/", photos.copy_photo, name="copy_photo"),
     path("items/<int:pk>/together/", things.item_join, name="item_join"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),
     path("items/<int:pk>/waiting/", things.item_waiting, name="item_waiting"),

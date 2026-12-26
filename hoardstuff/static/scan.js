@@ -82,6 +82,7 @@
   if (!("plain" in finder.dataset)) byCamera.disabled = true;
 
   const lookUp = (code) => {
+    forgetPhoto();
     finder.dataset.scanned = "";
     pictured.remove();
     compared.remove();
@@ -126,6 +127,8 @@
   // is once it is there.
   const lookUpCard = async (guesses, source, found = null) => {
     const mine = session;
+    let photo = null;
+    forgetPhoto();
     const seen = guesses.map(({ print }) => print);
     const prints = found ? [found.print] : seen;
     compared.remove();
@@ -135,14 +138,16 @@
       if (printings?.length) {
         const { corners } = found ?? guesses[guess];
         const { picture, within } = found ? { picture: found.picture, within: (places) => places } : now || CardEdition.take(source, corners);
-        const { order, likeliest, by, foil } = await CardEdition.closer(picture, within(corners), printings, files.early, Boolean(found), print);
+        const { order, likeliest, by, foil, corners: edges } = await CardEdition.closer(picture, within(corners), printings, files.early, Boolean(found), print);
         compared.value = [likeliest, by, order.join(","), foil === null ? "" : Number(foil)].join(":");
         finder.append(compared);
+        if (keeps?.checked) photo = await CardEdition.photoOf(picture, edges);
       }
     } catch (error) {
       console.warn(error); // then they are listed without
     }
     if (mine !== session) return;
+    ownPhoto = photo;
     listed = { prints: seen, scan: found?.scan };
     finder.dataset.scanned = "";
     byCamera.remove();
@@ -150,6 +155,42 @@
     finder.append(pictured);
     input.value = "";
     finder.requestSubmit();
+  };
+
+  // A photo of the very card that was scanned, for whoever wants to keep one. It goes along when one of the matches is
+  // added, here or in the popup where it is checked first.
+  const keeping = $("#keep-photos");
+  const keeps = keeping && $("input", keeping);
+  let ownPhoto = null;
+  const forgetPhoto = () => {
+    ownPhoto = null;
+    $("#own-photo")?.remove();
+  };
+  if (keeps) {
+    keeps.checked = localStorage.getItem("keep-photos") === "yes";
+    keeps.addEventListener("change", () => {
+      localStorage.setItem("keep-photos", keeps.checked ? "yes" : "no");
+      if (!keeps.checked) forgetPhoto();
+    });
+    document.addEventListener("formdata", ({ target, formData }) => {
+      if (ownPhoto && target.method === "post" && (formData.has("candidate") || formData.has("adding"))) formData.append("photo", ownPhoto, "card.jpg");
+    });
+    document.addEventListener("kept", forgetPhoto);
+  }
+  // Shows it above the matches, once they are there.
+  const showPhoto = () => {
+    if (!ownPhoto) return;
+    const line = Object.assign(document.createElement("div"), { id: "own-photo", className: "own-photo" });
+    const picture = Object.assign(document.createElement("img"), { alt: "" });
+    const reading = new FileReader();
+    reading.addEventListener("load", () => (picture.src = reading.result));
+    reading.readAsDataURL(ownPhoto);
+    const said = Object.assign(document.createElement("p"), { textContent: gettext("This photo is kept with the card you add.") });
+    const without = Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: gettext("Don't keep it") });
+    without.addEventListener("click", forgetPhoto);
+    said.append(document.createElement("br"), without);
+    line.append(picture, said);
+    $("#results").prepend(line);
   };
 
   const ask = async (prints, more) => {
@@ -350,6 +391,7 @@
 
   // Typing, or a USB scanner, which types.
   input.addEventListener("input", () => {
+    forgetPhoto();
     pictured.remove();
     compared.remove();
     delete finder.dataset.scanned;
@@ -375,6 +417,7 @@
   // There is something to choose or to read, so the camera makes way for it.
   finder.addEventListener("choose", () => {
     if (!("scanned" in finder.dataset)) return;
+    showPhoto();
     if (cards && stream) {
       // Cards come in stacks, so the camera stays open for the next one, and only waits until one is chosen.
       tell(line, gettext("Choose below, then go on."));
@@ -504,6 +547,7 @@
 
   const show = () => {
     opener.hidden = false;
+    if (keeping) keeping.hidden = false;
     if (!live) opener.textContent = gettext("Scan with a photo");
   };
   if (touch) {

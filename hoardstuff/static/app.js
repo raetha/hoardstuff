@@ -106,7 +106,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   wire(document);
   document.addEventListener("filled", (event) => wire(event.target));
 
-  // Cutting a spine out of a photo: its four corners can be moved. The server does the same cut (spines.straighten).
+  // Cutting a spine or a card out of a photo: its four corners can be moved. The server does the same cut
+  // (spines.straighten and cropping.flat). The photo of a card comes later, from card-photo.js.
   const cut = $("[data-cut]");
   if (cut) {
     const photo = $(".photo", cut), img = $("img", photo), handles = [...photo.querySelectorAll(".corner")];
@@ -114,6 +115,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     const fields = ["one", "two", "three", "four"].map((name) => ["x", "y"].map((axis) => cut.elements[`${name}_${axis}`]));
     const read = () => fields.map((pair) => pair.map((field) => Number(field.value)));
     const put = (i, place) => place.forEach((value, axis) => (fields[i][axis].value = Math.min(100, Math.max(0, value)).toFixed(1)));
+    const isCard = cut.dataset.cut === "card"; // it stays the way up that it is held
     let pixels = null; // of the photo, no larger than the preview needs
 
     // The corners clockwise, so that they never cross, and from the end of the spine that goes on top.
@@ -121,6 +123,10 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const [x, y] = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis], 0) / 4);
       const turn = (corner) => Math.atan2(corner[1] - y, corner[0] - x);
       let c = [...corners].sort((one, other) => turn(one) - turn(other));
+      if (isCard) {
+        const sums = c.map((corner) => corner[0] + corner[1]), first = sums.indexOf(Math.min(...sums));
+        return [...c.slice(first), ...c.slice(0, first)];
+      }
       const long = (i, j) => Math.hypot(c[i][0] - c[j][0], c[i][1] - c[j][1]);
       if (long(0, 1) + long(2, 3) > long(1, 2) + long(3, 0)) c = [...c.slice(1), c[0]];
       const [right, down] = [0, 1].map((axis) => c[2][axis] + c[3][axis] - c[0][axis] - c[1][axis]);
@@ -128,6 +134,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       return c;
     };
     const show = () => {
+      if (!pixels) return; // no photo was chosen yet
       const corners = read();
       handles.forEach((handle, i) => Object.assign(handle.style, { left: `${corners[i][0]}%`, top: `${corners[i][1]}%` }));
       const c = standing(corners.map(([x, y]) => [(x * pixels.width) / 100, (y * pixels.height) / 100]));
@@ -141,7 +148,11 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       if (!under || !ratio) return;
       const g = (dx3 * dy2 - dx2 * dy3) / under, h = (dx1 * dy3 - dx3 * dy1) / under;
       // As in looks.py: at least 22 wide, at most 92.
-      const tall = Math.round(Math.min(canvas.height, 92 / ratio)), across = Math.round(Math.max(22, tall * ratio));
+      let tall = Math.round(Math.min(canvas.height, 92 / ratio)), across = Math.round(Math.max(22, tall * ratio));
+      if (isCard) {
+        const [short, long] = [canvas.width, canvas.height];
+        [across, tall] = ratio > 1 ? [short, Math.round(short * (short / long))] : [short, long];
+      }
       const made = pen.createImageData(across, tall), fine = 3;
       for (let i = 0; i < across * tall; i++) {
         const sum = [0, 0, 0];
@@ -217,8 +228,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       for (const hidden of [...handles, $("[data-drag]", cut), $("[data-stand]", cut)]) hidden.hidden = false;
       show();
     };
-    if (img.complete) start();
-    else img.addEventListener("load", start);
+    if (img.complete && img.naturalWidth) start();
+    img.addEventListener("load", start);
   }
 
   for (const button of document.querySelectorAll("[data-print]")) {

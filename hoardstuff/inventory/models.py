@@ -422,6 +422,8 @@ class Item(models.Model):
     series_place = models.FloatField(null=True, editable=False)
     # The same for every edition and format of one work. Compared within a type only. Empty when it can't be told.
     work_key = models.CharField(max_length=200, editable=False, blank=True)
+    # The same for every copy of one printing of a card, in any finish. Empty for what isn't a card: see copies.py.
+    card_key = models.CharField(max_length=200, editable=False, blank=True, default="")
     search_text = models.TextField(editable=False)  # only what everyone who sees it may find it by, so not its place
     private_text = models.TextField(editable=False, default="")  # what only some may find it by: see private.py
 
@@ -439,6 +441,8 @@ class Item(models.Model):
     along = 0
     # What a source just said it is an expansion of, until save() has kept that. See details.take().
     extends = None
+    # How many copies its tile stands for, where it stands for others too. Set by copies.tell_piled().
+    piled = 0
     # What the market pays, for the person looking. Stays empty until values.tell() says they may know.
     market = None
     # Whose it is, for the person looking. Stays empty where that is obvious: see copies.tell_whose().
@@ -452,6 +456,7 @@ class Item(models.Model):
             models.Index(fields=["collection", "series_key", "series_place"]),
             models.Index(fields=["source", "checked_at"]),
             models.Index(fields=["collection", "work_key"]),
+            models.Index(fields=["collection", "card_key"]),
         ]
 
     def __str__(self):
@@ -474,6 +479,7 @@ class Item(models.Model):
         named = makers and copies.title_tells(self.collection.type, self.title)
         guess = f"{_plain(plain_title)[:120]}|{_plain(makers[0])[:70]}" if named else ""
         self.work_key = self.same_as or guess
+        self.card_key = copies.card_key(self)
         place = re.search(r"\d+(\.\d+)?", self.series_number)
         self.series_place = float(place[0]) if place else None
         self.file()
@@ -519,6 +525,11 @@ class Item(models.Model):
     def belongs_to(self):
         """Whose it is, or None when it belongs to everyone who shares the collection."""
         return self.owner or (None if self.collection.joint else self.collection.owner)
+
+    @property
+    def times(self) -> int:
+        """How many copies there are where it is shown: of itself, or of all that its tile stands for."""
+        return self.piled or self.copies
 
     @property
     def worth(self):
@@ -618,6 +629,17 @@ class Item(models.Model):
             printing, held, self.open_value("edition"), self.open_value("variety"), self.open_value("file"), self.dated,
         )  # fmt: skip
         return ", ".join(str(part) for part in parts if part)
+
+    @property
+    def told_apart(self) -> str:
+        """What sets a copy of a card apart from another one of the same printing, for who sees the thing."""
+        said = [wording.said(self.open_value("finish") or ""), self.open_value("edition"), self.open_value("language")]
+        if grade := self.open_value("grade"):
+            said.append(" ".join(filter(None, (self.open_value("graded_by"), str(grade)))))
+        said.append(self.get_condition_display())
+        if self.signed:
+            said.append(_("Signed"))
+        return ", ".join(str(one) for one in said if one)
 
     @property
     def details(self) -> list[dict]:

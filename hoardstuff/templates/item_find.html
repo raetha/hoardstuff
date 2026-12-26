@@ -27,6 +27,7 @@
     </details>{% endif %}
     {% include "_adding_to.html" %}
     <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>{% translate "Add it straight away when the barcode is a sure match. Good for scanning a whole stack." %}</span></label></p>
+    {% if shelf.type.lookup == "cards" %}<p style="margin-top:14px" id="keep-photos" hidden><label class="tick"><input type="checkbox"> <span>{% translate "Keep a photo of each card I scan" %}<small>{% translate "To see your own copy and its condition. Each is then listed by itself, and only the card is kept, not what is around it." %}</small></span></label></p>{% endif %}
   </div>
 </div>
 <div class="wrap">
