@@ -33,8 +33,8 @@ BLACK = {
     "leb": _("Black border and corners like on later cards. No year at the bottom."),
     "ced": _("Black border and square corners. The back says Collectors' Edition in gold."),
     "cei": _("Black border and square corners. The back says International Edition in gold."),
-    "fbb": _("Black border, and in French, German or Italian. No year at the bottom."),
-    "4bb": _("Black border, and in a language such as Spanish, Portuguese or Japanese."),
+    "fbb": _("Black border, 1994 at the bottom, and in French, German or Italian."),
+    "4bb": _("Black border, 1995 at the bottom, and in a language such as Spanish, Portuguese or Japanese."),
 }
 WHITE = {
     "2ed": _("White border, and the frame inside it has a slanted edge, as if it stood out. No year at the bottom."),
@@ -53,6 +53,7 @@ class Scryfall(Plugin):
     about = _("Magic cards, with every printing.")
     rank = 10
     PAGES_OF_A_SET = 10
+    together = 75
 
     @classmethod
     def _get(cls, path: str, **params) -> dict:
@@ -146,20 +147,20 @@ class Scryfall(Plugin):
 
     @classmethod
     def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
-        body = json.dumps({"identifiers": [{"id": source_id} for source_id in source_ids[:75]]}).encode()
+        body = json.dumps({"identifiers": [{"id": source_id} for source_id in source_ids[: cls.together]]}).encode()
         headers = {"Accept": "application/json;q=0.9,*/*;q=0.8", "Content-Type": "application/json"}
         address = "https://api.scryfall.com/cards/collection"
         answer = read_json(cls.name, fetch(cls.name, address, headers=headers, pace=1, body=body))
         return [cls._card(card, printing=True) for card in answer.get("data", [])]
 
     @staticmethod
-    def _set_of(found: Candidate) -> str:
+    def set_of(found: Candidate) -> str:
         """The code of its set, from an address such as https://scryfall.com/card/lea/161/lightning-bolt."""
         its = re.match(r"https://scryfall\.com/card/(\w+)/", found.source_url)
         return its[1] if its and not found.source_id.startswith(WORK) else ""
 
     def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
-        if self._set_of(found) not in BLACK | WHITE:
+        if self.set_of(found) not in BLACK | WHITE:
             return []
         sets = " or ".join(f"set:{code}" for code in BLACK | WHITE)
         name = found.title.replace('"', "")
@@ -174,7 +175,7 @@ class Scryfall(Plugin):
         return [[one for code in sets for one in printed.get(code, ())] for sets in (BLACK, WHITE)]
 
     def how_to_tell(self, found: Candidate) -> str:
-        return (BLACK | WHITE).get(self._set_of(found), "")
+        return (BLACK | WHITE).get(self.set_of(found), "")
 
     def worth(self, thing: Thing, currency: str) -> Worth | None:
         if thing.source != self.key or thing.source_id.startswith(WORK) or not as_priced(thing):

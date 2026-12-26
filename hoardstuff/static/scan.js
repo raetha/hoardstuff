@@ -84,6 +84,7 @@
   const lookUp = (code) => {
     finder.dataset.scanned = "";
     pictured.remove();
+    compared.remove();
     if (!byCamera.isConnected) finder.append(byCamera);
     input.value = code;
     finder.requestSubmit();
@@ -94,7 +95,26 @@
   let listed = [];
   const SAME = 60; // bits in which two looks at one card differ at most, nearly always
   const isListed = (prints) => prints.some((one) => listed.some((other) => CardPicture.off(one, other) <= SAME));
-  const lookUpCard = (prints) => {
+  const compared = Object.assign(document.createElement("input"), { type: "hidden", name: "closer" });
+  // *guesses* are what cards.js makes of the card in *source*. Before its matches are listed, a closer look at the whole
+  // card sorts its printings (edition.js), so that the list stays as it is once it is there.
+  const lookUpCard = async (guesses, source) => {
+    const mine = session;
+    const prints = guesses.map(({ print }) => print);
+    compared.remove();
+    try {
+      // The camera moves on while the server answers.
+      const now = source === video && CardEdition.take(source, guesses[0].corners);
+      const { guess, printings } = await ask(prints, { printings: 1 });
+      if (printings?.length > 1) {
+        const { corners } = guesses[guess];
+        const { picture, within } = now || CardEdition.take(source, corners);
+        const { order, likeliest, by } = await CardEdition.closer(picture, within(corners), printings, panel.dataset.early);
+        compared.value = [likeliest, by, order.join(",")].join(":");
+        finder.append(compared);
+      }
+    } catch {} // then they are listed without
+    if (mine !== session) return;
     listed = prints;
     finder.dataset.scanned = "";
     byCamera.remove();
@@ -104,11 +124,14 @@
     finder.requestSubmit();
   };
 
+  const ask = async (prints, more) => {
+    const answer = await fetch(`${cards}?${new URLSearchParams({ picture: prints.join("."), ...more })}`, { cache: "no-store" });
+    if (!answer.ok || answer.redirected) throw new Error(answer.status);
+    return answer.json();
+  };
   // Whether the server is sure which card this is.
   const known = async (prints) => {
-    const answer = await fetch(`${cards}?picture=${prints.join(".")}`, { cache: "no-store" });
-    if (!answer.ok || answer.redirected) throw new Error(answer.status);
-    const { ready, sure } = await answer.json();
+    const { ready, sure } = await ask(prints);
     if (!ready) tell(line, gettext("Cards can't be recognized yet: the list of what they look like is still on its way. A barcode works."));
     else if (waitsForList) tell(line, gettext("Hold the card upright in the frame."));
     waitsForList = !ready;
@@ -164,7 +187,8 @@
       }
       candidate = code ?? "";
       if (!cards || code || waiting) continue;
-      const prints = cardInFrame(height);
+      const guesses = cardInFrame(height);
+      const prints = guesses.map(({ print }) => print);
       if (listed.length) {
         gone = isListed(prints) ? 0 : gone + 1;
         if (gone < 2) continue;
@@ -177,7 +201,8 @@
       if (isSure && sure && !waiting) {
         waiting = true;
         navigator.vibrate?.(60);
-        lookUpCard(prints);
+        tell(line, gettext("Got it. Looking which printing it is…"));
+        lookUpCard(guesses, video);
       }
       sure = isSure;
       // One that isn't recognized yet can wait a little. The server has more to do.
@@ -195,7 +220,8 @@
     try {
       const [camera] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          // The small print on a card needs more of it than a barcode.
+          video: { facingMode: "environment", width: { ideal: cards ? 2560 : 1920 }, height: { ideal: cards ? 1440 : 1080 } },
         }).then((given) => {
           // Closed again before the camera was allowed.
           if (mine !== session) for (const track of given.getTracks()) track.stop();
@@ -238,10 +264,10 @@
       // Small first, which is quick and evens out grain, then in more detail.
       for (const most of [1280, 2600]) code ||= (await read(picture, 0, 0, width, height, most)).code;
       if (!code && cards) {
-        tell(note, "");
         // Nobody knows how much of the photo the card fills.
         const most = Math.min(height, width * (88 / 63));
-        lookUpCard([0.96, 0.8, 0.65, 0.5].flatMap((part) => CardPicture.look(picture, width, height, most * part, 2)));
+        await lookUpCard([0.96, 0.8, 0.65, 0.5].flatMap((part) => CardPicture.look(picture, width, height, most * part, 2)), picture);
+        tell(note, "");
         return;
       }
       tell(note, code ? "" : gettext("No barcode found in that photo. Fill the picture with the barcode and try again."));
@@ -265,12 +291,14 @@
     if (waiting || !video.videoWidth) return;
     waiting = true;
     const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
-    lookUpCard(cardInFrame(clientHeight / Math.max(clientWidth / videoWidth, clientHeight / videoHeight)));
+    tell(line, gettext("Got it. Looking which printing it is…"));
+    lookUpCard(cardInFrame(clientHeight / Math.max(clientWidth / videoWidth, clientHeight / videoHeight)), video);
   });
 
   // Typing, or a USB scanner, which types.
   input.addEventListener("input", () => {
     pictured.remove();
+    compared.remove();
     delete finder.dataset.scanned;
     byCamera.remove();
   });

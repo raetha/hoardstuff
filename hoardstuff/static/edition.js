@@ -262,6 +262,170 @@ const CardEdition = (() => {
     return out;
   };
 
-  return { alike, COLUMNS, cut, drawing, features, lightOf, placing, ROWS, sharpen };
+  // What part of the card each tile is on, as lookup.TOLD_BY calls them.
+  const PARTS = ["border", "sign", "print", "name", "text", "art"];
+  const partOf = Array.from({ length: COLUMNS * ROWS }, (_, tile) => {
+    const [x, y] = [tile % COLUMNS, Math.floor(tile / COLUMNS)].map((at) => (SHIFT + at * STEP + TILE / 2) / (ACROSS / WIDE));
+    if (x < 3 || x > 60 || y < 3 || y > 85.5) return 0;
+    if (x > 49 && y > 45 && y < 55) return 1;
+    return y > 79.5 ? 2 : y < 10 ? 3 : y > 45 ? 4 : 5;
+  });
+  // How much it counts when a printing is less alike there than another is. Measured, see docs/architecture.md.
+  const COUNTS = [1, 1, 1, 1, 1, 1];
+  const SLIGHT = 0.2; // two scans of one printing differ this much too
+
+  // How little each of the printings fits, for each part of the card. *alikes* has their tiles.
+  const misfits = (alikes) => {
+    const out = alikes.map(() => PARTS.map(() => 0));
+    for (let tile = 0; tile < partOf.length; tile++) {
+      const best = Math.max(...alikes.map((one) => one[tile]));
+      alikes.forEach((one, i) => {
+        out[i][partOf[tile]] += Math.max(0, best - one[tile] - SLIGHT) * COUNTS[partOf[tile]];
+      });
+    }
+    return out;
+  };
+
+  // ---- the early Magic sets, by a small network that learned them (early-sets.bin)
+
+  const unpack = (buffer) => {
+    const bytes = new Uint8Array(buffer);
+    const line = bytes.indexOf(10);
+    const { sets, inputs, hidden, groups } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, line)));
+    const view = new DataView(buffer, line + 1);
+    let at = 0;
+    const next = (count, size, how) => Float32Array.from({ length: count }, () => {
+      const value = view[how](at, true);
+      at += size;
+      return value;
+    });
+    const layer = (from, to) => {
+      const weights = next(from * to, 1, "getInt8");
+      const scales = next(to, 4, "getFloat32");
+      return { from, to, weights: weights.map((one, i) => one * scales[Math.floor(i / from)]), more: next(to, 4, "getFloat32") };
+    };
+    const [middles, narrow] = [next(inputs, 4, "getFloat32"), next(inputs, 4, "getFloat32")];
+    return { sets, groups, middles, narrow, layers: [layer(inputs, hidden), layer(hidden, sets.length)] };
+  };
+
+  const through = ({ from, to, weights, more }, values) =>
+    Array.from({ length: to }, (_, i) => {
+      let sum = more[i];
+      for (let j = 0; j < from; j++) sum += weights[i * from + j] * values[j];
+      return sum;
+    });
+
+  // How likely each set is, as logarithms: with everything on the card, and without each part of it.
+  const setsBy = (net, numbers) => {
+    const values = numbers.map((one, i) => Math.min(6, Math.max(-6, (one - net.middles[i]) * net.narrow[i])));
+    const run = (given) => through(net.layers[1], through(net.layers[0], given).map((one) => Math.max(0, one)));
+    let start = 0;
+    const without = net.groups.map(([part, end]) => {
+      const fewer = values.slice().fill(0, start, end);
+      start = end;
+      return [part, run(fewer)];
+    });
+    return { all: run(values), without };
+  };
+
+  // ---- all of it together
+
+  const SURE = 0.9;
+  const LEAST = 1e-3; // what the network finds impossible still isn't
+
+  // Which printing it is. Each has an *id*, the code of its *set*, and what *alike* gave, or nothing without a picture.
+  // Gives their ids, the likeliest first, how many of the first ones it is for sure, and which part of the card told.
+  const choose = (printings, numbers, net) => {
+    const seen = printings.filter((one) => one.alike);
+    const fits = misfits(seen.map((one) => one.alike));
+    const told = net && seen.some(({ set }) => net.sets.includes(set) && set !== "none") ? setsBy(net, numbers) : null;
+    const place = ({ set }) => (net.sets.includes(set) ? net.sets.indexOf(set) : net.sets.indexOf("none"));
+    const chances = (scores) => {
+      const most = Math.max(...scores);
+      const parts = scores.map((one) => Math.exp(one - most));
+      const all = parts.reduce((sum, one) => sum + one, 0);
+      return parts.map((one) => one / all);
+    };
+    // Only the sets that it can be count.
+    const bySet = (scores) => {
+      const sets = [...new Set(seen.map(place))];
+      const chance = chances(sets.map((one) => scores[one]));
+      return seen.map((one) => Math.log(Math.max(LEAST, chance[sets.indexOf(place(one))])));
+    };
+    const inAll = told ? bySet(told.all) : seen.map(() => 0);
+    const chance = chances(seen.map((_, i) => inAll[i] - fits[i].reduce((sum, one) => sum + one, 0)));
+    const order = seen.map((_, i) => i).sort((one, other) => chance[other] - chance[one]);
+    const rest = printings.filter((one) => !one.alike).map(({ id }) => id);
+    const answer = { order: [...order.map((i) => seen[i].id), ...rest], likeliest: 0, by: "" };
+    // One whose picture didn't come may be the one.
+    if (rest.length || seen.length < 2) return answer;
+    if (chance[order[0]] >= SURE) answer.likeliest = 1;
+    else if (seen.length > 2 && chance[order[0]] + chance[order[1]] >= SURE) answer.likeliest = 2;
+    if (!answer.likeliest) return answer;
+    // What speaks most for the first over the best of those that it isn't.
+    const [first, other] = [order[0], order[answer.likeliest]];
+    const speaks = Object.fromEntries(PARTS.map((part, p) => [part, fits[other][p] - fits[first][p]]));
+    for (const [part, scores] of told?.without ?? []) {
+      const less = bySet(scores);
+      speaks[part] = (speaks[part] ?? 0) + inAll[first] - inAll[other] - (less[first] - less[other]);
+    }
+    [answer.by] = Object.entries(speaks).sort((one, two) => two[1] - one[1])[0];
+    return answer;
+  };
+
+  // ---- in the page
+
+  const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
+  const context = canvas?.getContext("2d", { willReadFrequently: true });
+  const drawn = (source, left, top, width, height, wide, high) => {
+    [canvas.width, canvas.height] = [Math.round(wide), Math.round(high)];
+    context.drawImage(source, left, top, width, height, 0, 0, canvas.width, canvas.height);
+    return context.getImageData(0, 0, canvas.width, canvas.height);
+  };
+
+  // What the camera or a photo shows of a card and around it, as large as it helps. *corners* are places in *source*,
+  // and *within* gives where such places are in the picture.
+  const take = (source, corners) => {
+    const [xs, ys] = [0, 1].map((i) => corners.map((one) => one[i]));
+    const [left, top] = [Math.min(...xs), Math.min(...ys)];
+    const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
+    const room = 0.18 * height; // the edges may turn out to be elsewhere
+    const scale = Math.min(1, 1400 / height);
+    const picture = drawn(source, left - room, top - room, width + 2 * room, height + 2 * room, (width + 2 * room) * scale, (height + 2 * room) * scale);
+    return { picture, within: (places) => places.map(([x, y]) => [(x - left + room) * scale, (y - top + room) * scale]) };
+  };
+
+  const pause = (time = 0) => new Promise((done) => setTimeout(done, time));
+  const scanOf = async (address) => {
+    const image = new Image();
+    // The page needs to read it, and whose card it is concerns nobody.
+    Object.assign(image, { crossOrigin: "anonymous", referrerPolicy: "no-referrer", src: address });
+    await image.decode();
+    const picture = drawn(image, 0, 0, image.naturalWidth, image.naturalHeight, ACROSS, DOWN);
+    return drawing(picture, [[0, 0], [ACROSS, 0], [ACROSS, DOWN], [0, DOWN]]);
+  };
+
+  let learned;
+  // *picture* is what take gave, with the card's *near* corners in it, and *printings* have an id, a set and the address of a picture.
+  const closer = async (picture, near, printings, address) => {
+    const late = pause(7000);
+    const { corners } = sharpen(picture, near);
+    const own = drawing(picture, corners);
+    const scans = printings.map((one) => Promise.race([one.picture ? scanOf(one.picture) : null, late]).catch(() => null));
+    learned ??= fetch(address).then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject(answer.status))).then(unpack);
+    const net = await Promise.race([learned, late]).catch(() => {
+      learned = null;
+      return null;
+    });
+    const looked = [];
+    for (const [i, scan] of scans.entries()) {
+      const its = await scan;
+      looked.push({ ...printings[i], alike: its && alike(own, its) });
+      await pause(); // so that the page can still be used
+    }
+    return choose(looked, features(picture, corners).numbers, net);
+  };
+
+  return { alike, choose, closer, COLUMNS, cut, drawing, features, lightOf, placing, ROWS, sharpen, take, unpack };
 })();
 if (typeof module !== "undefined") module.exports = CardEdition;

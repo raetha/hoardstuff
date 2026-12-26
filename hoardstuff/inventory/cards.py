@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 
-from hoardstuff import jobs
+from hoardstuff import jobs, lookup
 from hoardstuff.lookup import SourceError, pictures
 
 from .models import Collection, CollectionType
@@ -31,11 +31,20 @@ def fetch_card_pictures() -> None:
 
 @never_cache
 def seen(request):
-    """Whether it is clear which card the camera sees. The page then asks which that is."""
+    """Whether it is clear which card the camera sees. The page then asks for its printings, which it compares with
+    what it sees (static/edition.js), and then what that found."""
     known = pictures.known()
     if not known:
         if cache.add("card-pictures", 1, WAIT):
             jobs.soon(_fetch)
         return JsonResponse({"ready": False, "sure": False})
-    near = known.nearest(pictures.parse(request.GET.get("picture", "")), 1)
+    guesses = pictures.parse(request.GET.get("picture", ""))
+    if guesses and "printings" in request.GET:
+        result = lookup.pictured(guesses)
+        found = [
+            {"id": one.source_id, "set": lookup.set_of(one), "picture": one.cover_url or one.cover_full}
+            for one in lookup.printings(result)
+        ]
+        return JsonResponse({"ready": True, "guess": result.guess, "printings": found})
+    near = known.nearest(guesses, 1)
     return JsonResponse({"ready": True, "sure": bool(near) and near[0].off <= pictures.SURE})

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% blocktranslate trimmed with name=shelf.name %}Add to {{ name }}{% endblocktranslate %} · {% endblock %}
 {% block head %}{% if shelf.type.lookup == "cards" %}<script src="{% static 'cards.js' %}" defer></script>
+<script src="{% static 'edition.js' %}" defer></script>
 {% endif %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}

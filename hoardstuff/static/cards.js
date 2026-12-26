@@ -153,8 +153,8 @@ const CardPicture = (() => {
   const canvas = typeof document === "undefined" ? null : document.createElement("canvas");
   const context = canvas?.getContext("2d", { willReadFrequently: true });
 
-  // The fingerprints of the card that someone holds in a frame of this height, around the middle of the picture:
-  // of the *most* likely places for its edges, the likeliest first.
+  // The card that someone holds in a frame of this height, around the middle of the picture: its fingerprint and its
+  // corners, for the *most* likely places of its edges, the likeliest first.
   const look = (source, width, height, high, most = 4) => {
     const scale = ACROSS / (high * WIDE);
     const frame = { wide: ACROSS, high: ACROSS / WIDE };
@@ -163,9 +163,13 @@ const CardPicture = (() => {
     canvas.height = Math.round(frame.high) + 2 * room;
     frame.left = (canvas.width - frame.wide) / 2;
     frame.top = (canvas.height - frame.high) / 2;
-    context.drawImage(source, canvas.width / 2 - (width / 2) * scale, canvas.height / 2 - (height / 2) * scale, width * scale, height * scale);
+    const [left, top] = [canvas.width / 2 - (width / 2) * scale, canvas.height / 2 - (height / 2) * scale];
+    context.drawImage(source, left, top, width * scale, height * scale);
     const picture = context.getImageData(0, 0, canvas.width, canvas.height);
-    return cornersIn(picture, frame).slice(0, most).map(({ corners }) => fingerprint(gridsOf(picture, corners)));
+    return cornersIn(picture, frame).slice(0, most).map(({ corners }) => ({
+      print: fingerprint(gridsOf(picture, corners)),
+      corners: corners.map(([x, y]) => [(x - left) / scale, (y - top) / scale]),
+    }));
   };
 
   // In how many bits two fingerprints differ.
