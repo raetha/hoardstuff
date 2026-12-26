@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ name|default:_("Start a deck") }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% if deck %}{% blocktranslate trimmed %}Edit {{ name }}{% endblocktranslate %}{% else %}{% translate "Start a deck" %}{% endif %}</h1></div>
+  {% if games|length > 1 %}<form class="f" data-autosubmit><label for="game">{% translate "Game" %}</label><div class="row"><select id="game" name="game" class="short">{% for one in games %}<option{% if one == game %} selected{% endif %}>{{ one }}</option>{% endfor %}</select><button class="btn" data-go>{% translate "Set" %}</button></div></form>{% endif %}
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}<input type="hidden" name="game" value="{{ game }}">
+    {% for field in form %}{% if field.name == "colors" %}<fieldset class="f colors"><legend>{{ field.label }}</legend>{{ field }}<small>{{ field.help_text }}</small>{{ field.errors }}</fieldset>{% else %}{% include "_field.html" %}{% endif %}{% endfor %}
+    {% for key, words in form.suggestions.items %}{% if words %}<datalist id="known-{{ key }}">{% for word in words %}<option value="{{ word }}"></option>{% endfor %}</datalist>{% endif %}{% endfor %}
+    <div class="row"><button class="btn go">{% translate "Save" %}</button><a class="btn" href="{% if deck %}{% url 'deck' shelf.pk deck.pk %}{% else %}{% url 'collection' shelf.pk %}?view=decks{% endif %}" data-cancel>{% translate "Cancel" %}</a></div>
+  </form>
+</div>
+{% endblock %}

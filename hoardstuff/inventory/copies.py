@@ -266,6 +266,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
     if not 0 < count < item.copies or item.box_id:
         return None
+    from hoardstuff.decks import keeping as decks
     from hoardstuff.files import keeping as files
 
     apart = _twin(item, by=by)
@@ -284,6 +285,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     copy_cover(apart, item)
     files.copy_all(apart, item)  # the receipt was for all of them
     additions.copy(apart, item)
+    decks.split(item, apart)
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
@@ -339,6 +341,7 @@ def differences(item, other) -> list[str]:
 def join(item, other, *, by) -> list[str]:
     """Counts another copy with this one, which takes over all that it had. The opposite of set_apart(). When
     something differs nothing is done, and it says what."""
+    from hoardstuff.decks import keeping as decks
     from hoardstuff.tracking import joining
 
     kept = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
@@ -374,6 +377,7 @@ def join(item, other, *, by) -> list[str]:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
         theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
     additions.take_over(item, other)
+    decks.take_over(item, other)
     Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
     return []
 

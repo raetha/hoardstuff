@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number, numbers
+from hoardstuff.decks import adding as into_deck
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
@@ -232,7 +233,9 @@ def item_one_more(request, pk):
     if thing.box_id:
         raise Http404
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
+        before = thing.copies
         copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
+    deck = into_deck.put_new(request, thing, thing.copies - before)
     history.tell(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )
@@ -241,7 +244,9 @@ def item_one_more(request, pk):
         if {"adding", "candidate"} & set(request.POST)
         else redirect("item", pk)
     )
-    return popups.says(after, "_added.html", {"item": thing, "counted": True, "undo": history.button(done)})
+    return popups.says(
+        after, "_added.html", {"item": thing, "counted": True, "deck": deck, "undo": history.button(done)}
+    )
 
 
 @require_POST

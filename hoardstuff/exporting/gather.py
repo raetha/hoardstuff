@@ -18,6 +18,7 @@ from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.accounts.models import PREFERENCES, User
+from hoardstuff.decks import keeping as decks
 from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, undoing, values
 from hoardstuff.inventory.access import shelves_of
@@ -212,6 +213,36 @@ class Export:
             for book in shelf.slot_books.all()
         ]  # fmt: skip
 
+    def _decks(self, shelf) -> list[dict]:
+        """Decks of cards, each with how many of which cards are in it."""
+        if not decks.has_decks(shelf):
+            return []
+        found = list(shelf.decks.select_related("owner", "place").order_by("pk"))
+        if self.mine:
+            found = [deck for deck in found if deck.owner_id == self.user.pk]
+        self.places.tell(*found)
+        told = []
+        for deck in found:
+            deck.collection = shelf
+            cards = sorted(decks.cards_of(deck), key=lambda row: (row.added_at, row.pk))
+            place = {}
+            if deck.where:
+                place = {"place": [step.name for step in deck.where.trail], "place_id": deck.where.pk}
+                self.places_used.add(deck.where.pk)
+            told.append(
+                _filled(
+                    name=deck.name, owner=str(deck.owner), game=deck.game, type=deck.format,
+                    type_name=deck.format_name, style=deck.style, colors=deck.colors, note=deck.note,
+                    made_at=deck.created_at,
+                ) | place | {
+                    "cards": [
+                        {"id": row.item_id, "count": row.count, "part": row.board, "added_at": _plain(row.added_at)}
+                        for row in cards if row.item_id in self.told
+                    ]
+                }
+            )  # fmt: skip
+        return told
+
     def _collection(self, shelf) -> dict:
         self.fields = details.fields_of(shelf)
         items = shelf.items.all()
@@ -254,7 +285,7 @@ class Export:
             "made_at": _plain(shelf.created_at),
             **(_shared(shelf) if mine else {}),
             **_filled(left_out=left_out, series=self._series(shelf, items)),
-            **_filled(slot_books=self._slot_books(shelf)),
+            **_filled(slot_books=self._slot_books(shelf), decks=self._decks(shelf)),
             "fields": [
                 {
                     "name": _name(field.path), "label": field.label, "kind": field.kind,

@@ -1,8 +1,11 @@
 {% if tag %}<p class="soft">{% blocktranslate trimmed %}What you add next gets the code {{ tag }}.{% endblocktranslate %} <a href="?tag=">{% translate "Don't use it" %}</a></p>{% endif %}
-{% if owners or places %}<form class="row" style="margin-top:14px" data-autosubmit>{% for key, value in searched %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% if owners or places or decks %}<form class="row" style="margin-top:14px" data-autosubmit>{% for key, value in searched %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
   {% if owners %}<label for="whose">{% translate "These belong to" %}</label>
   <select id="whose" name="whose" style="width:auto">{% for person in owners %}<option value="{{ person.pk }}"{% if person == whose %} selected{% endif %}>{{ person|default:_("everyone") }}</option>{% endfor %}</select>{% endif %}
   {% if places %}<label for="where">{% if owners %}{% translate "and go in" %}{% else %}{% translate "These go in" %}{% endif %}</label>
   <select id="where" name="where" style="width:auto"><option value="">{% translate "no place yet" %}</option>{% for place in places %}<option value="{{ place.pk }}"{% if place == where %} selected{% endif %}>{{ place.path }}</option>{% endfor %}</select>{% endif %}
+  {% if decks %}<label for="deck">{% if owners or places %}{% translate "and in the deck" %}{% else %}{% translate "These go in the deck" %}{% endif %}</label>
+  <select id="deck" name="deck" style="width:auto"><option value="">{% translate "none" %}</option>{% for one in decks %}<option value="{{ one.pk }}"{% if one == deck %} selected{% endif %}>{{ one }}</option>{% endfor %}</select>{% endif %}
   <button class="btn" data-go>{% translate "Set" %}</button>
 </form>{% endif %}
+{% if deck %}<p style="margin-top:14px">{% url 'deck' shelf.pk deck.pk as deck_url %}{% blocktranslate trimmed %}In <a href="{{ deck_url }}">{{ deck }}</a> now:{% endblocktranslate %} <strong id="deck-count">{{ deck.counted }}</strong></p>{% endif %}
