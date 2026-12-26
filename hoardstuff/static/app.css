@@ -700,6 +700,7 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .found .cover .txt { font-size: 15px; inset: 6px; }
 .found .cover .txt em { display: none; }
 .found h3 { margin-bottom: 4px; }
+.others > summary { padding: 16px 0; cursor: pointer; font-weight: 600; }
 .found p { margin: 0; }
 .owned { display: inline-block; padding: 1px 8px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-weight: 650; font-size: 15px; }
 .found .also { font-size: 15px; margin-top: 4px; }

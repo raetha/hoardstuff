@@ -139,7 +139,7 @@ For the shelf. Checked on 2026-12-24. Everyone can also use a photo of their own
 | OPTCG API, Lorcast | | One Piece and Lorcana. Not used yet. [OPTCG](https://optcgapi.com/) is free |
 | Moxfield, Archidekt, ManaBox | | Collections of cards. Not checked |
 
-HoardStuff recognizes a card by a list of fingerprints, which `scripts/card_pictures.py` makes from the small pictures of all three. It asks for each picture once and keeps 32 bytes that no picture can be made from, with the card's number there. No names, texts or pictures are passed on: a server asks the source itself for the few cards that look alike. Scryfall sets no limit for its pictures, TCGdex asks to be considerate, and YGOPRODeck wants each picture asked for only once.
+HoardStuff recognizes a card by a list of fingerprints, which `scripts/card_pictures.py` makes from the small pictures of all three. It asks for each picture once and keeps 32 bytes that no picture can be made from, with the card's number there. No names, texts or pictures are passed on: a server asks the source itself for the few cards that look alike. Scryfall sets no limit for its pictures, TCGdex asks to be considerate, and YGOPRODeck wants each picture asked for only once. To tell printings apart, the phone loads the pictures of those few cards, the same ones the results show. Both Scryfall and TCGdex let other pages read them. `static/early-sets.bin` was learned from Scryfall's scans of sets up to 1999, and is only weights: no card can be made from it.
 
 ## Sports cards, coins and stamps
 

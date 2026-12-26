@@ -134,15 +134,15 @@ class Known:
 
     def nearest(self, guesses: list[bytes], most: int) -> list[Match]:
         """The cards that look most like one of the guesses, each once, the most alike first."""
-        near: dict[int, int] = {}
-        for guess in (int.from_bytes(guess) for guess in guesses):
+        near: dict[int, tuple[int, int]] = {}
+        for which, guess in enumerate(int.from_bytes(guess) for guess in guesses):
             for row, known in enumerate(self.prints):
                 off = (known ^ guess).bit_count()
-                if off <= ALIKE and off < near.get(row, LONG * 8):
-                    near[row] = off
+                if off <= ALIKE and (off, which) < near.get(row, (LONG * 8, 0)):
+                    near[row] = off, which
         found: dict[tuple[str, str], Match] = {}
         for row in sorted(near, key=near.get):
-            match = Match(self.source_of(row), self.numbers[row], near[row])
+            match = Match(self.source_of(row), self.numbers[row], *near[row])
             found.setdefault((match.source, match.source_id), match)
             if len(found) == most:
                 break
@@ -154,6 +154,7 @@ class Match:
     source: str
     source_id: str
     off: int  # how many bits differ
+    guess: int = 0  # and from which of the guesses
 
 
 _loaded: tuple[int, Known] | None = None

@@ -432,3 +432,107 @@ def test_the_workflow_publishes_the_file_that_servers_fetch():
     work = (Path(conf.BASE_DIR) / ".github/workflows/cards.yml").read_text()
     release, name = pictures.ADDRESS.split("/")[-2:]
     assert f"LIST: {name}\n" in work and f"gh release upload {release} " in work
+
+
+# ---- which printing it is, by a closer look at the whole card
+
+
+def test_the_page_gets_the_printings_to_compare(client, printings, binder, people):
+    client.force_login(people["robin"])
+    shown = client.get(reverse("card_seen"), {"picture": pictures.fingerprint(printings[1]).hex(), "printings": "1"})
+    answer = shown.json()
+    assert answer["guess"] == 0 and {one["set"] for one in answer["printings"]} == {"lea", "leb", "2ed", "3ed"}
+    assert all(one["picture"].startswith("https://") for one in answer["printings"])
+    assert client.get(reverse("card_seen"), {"picture": "nonsense", "printings": "1"}).json()["sure"] is False
+
+
+@pytest.mark.parametrize(
+    ("closer", "first", "says"),
+    [
+        ("1:corners:early-1,early-2,early-3,early-4", "Set lea", "this very printing"),
+        ("2:frame:early-4,early-3,early-2,early-1", "Set 3ed", "one of these two"),
+        ("0::early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),
+        ("1:<b>:early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),
+        ("4:sign:early-2,early-1,early-3,early-4", "Set leb", "look the same in a photo"),
+        ("1:sign:aaaa-2,early-1", "Set 2ed", "look the same in a photo"),
+        ("nonsense", "Set 2ed", "look the same in a photo"),
+    ],
+)
+def test_a_closer_look_sorts_the_printings(client, printings, binder, people, closer, first, says):
+    client.force_login(people["robin"])
+    asked = {"picture": pictures.fingerprint(printings[1]).hex(), "closer": closer}
+    shown = client.get(reverse("item_find", args=[binder.pk]), asked)
+    result = shown.context["result"]
+    assert result.candidates[0].series == first and len(result.candidates) == 4 and says in shown.text
+    assert ("Other printings" in shown.text) == bool(result.likeliest)
+
+
+def test_what_the_card_says_counts_for_more_than_what_someone_has(client, printings, binder, people):
+    client.force_login(people["robin"])
+    Item.objects.create(collection=binder, title="Lightning Bolt", source="scryfall", source_id="early-2")
+    page, picture = reverse("item_find", args=[binder.pk]), pictures.fingerprint(printings[1]).hex()
+    for closer, first in (("1:corners:early-1,early-2,early-3", "Set lea"), ("2:frame:early-1,early-2", "Set leb")):
+        shown = client.get(page, {"picture": picture, "closer": closer})
+        assert shown.context["result"].candidates[0].series == first
+
+
+def test_every_printing_with_the_same_picture_is_found(listed, monkeypatch):
+    many = [BOLT | {"id": f"same-{number}", "oracle_id": "same"} for number in range(30)]
+    known = pictures.Known([whole(drawn(1))] * 30, [card["id"] for card in many], [("scryfall", 30)])
+    pictures.path().write_bytes(known.pack())
+    monkeypatch.setattr(requests, "post", lambda url, data=None, **more: Answer({"data": many}))
+    assert len(lookup.printings(lookup.pictured([pictures.fingerprint(drawn(1))]))) == 30
+
+
+EDITION = """
+const E = require(process.argv[1]), fs = require("fs");
+const { sizes, sets } = JSON.parse(process.argv[3]);
+const body = fs.readFileSync(0), pictures = [];
+let at = 0;
+for (const [width, height] of sizes) {
+  pictures.push({ data: body.subarray(at, at + 4 * width * height), width, height });
+  at += 4 * width * height;
+}
+const file = fs.readFileSync(process.argv[2]);
+const net = E.unpack(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+const all = ({ width, height }) => [[0, 0], [width, 0], [width, height], [0, height]];
+const [seen, ...scans] = pictures;
+const { corners } = E.sharpen(seen, [[52, 47], [556, 51], [553, 757], [47, 752]]);
+const own = E.drawing(seen, corners);
+const looked = scans.map((one, i) => ({ id: "p" + i, set: sets[i], alike: E.alike(own, E.drawing(one, all(one))) }));
+const numbers = E.features(seen, corners).numbers;
+const missing = [...looked, { id: "p9", set: "", alike: null }];
+const [chosen, less] = [looked, missing].map((printings) => E.choose(printings, numbers, net));
+console.log(JSON.stringify({ corners, chosen, missing: less }));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+@pytest.mark.parametrize("which", [0, 1, 2])
+def test_the_phone_tells_printings_by_what_is_printed_on_them(which):
+    def version(number: int) -> Image.Image:
+        card = drawn(7).resize((504, 704), Image.Resampling.BICUBIC)
+        draw = ImageDraw.Draw(card)
+        for place in range(24):  # small print and a sign, other ones on each
+            left = 40 + 16 * place
+            draw.rectangle((left, 662 + number * place % 3 * 4, left + 3 + (number * 5 + place) % 9, 682), fill="white")
+        draw.regular_polygon((440, 396, 16), 3 + number, fill=("black", "red", "gold")[number])
+        return card
+
+    table = Image.new("RGB", (604, 804), (150, 110, 80))
+    table.paste(ImageEnhance.Brightness(version(which)).enhance(0.8).filter(ImageFilter.GaussianBlur(0.8)), (50, 50))
+    given = [table, *(version(number) for number in range(3))]
+    about = json.dumps({"sizes": [one.size for one in given], "sets": ["aaa", "bbb", "ccc"]})
+    static = CARDS_JS.parent
+    ran = subprocess.run(
+        ["node", "-e", EDITION, str(static / "edition.js"), str(static / "early-sets.bin"), about],
+        input=b"".join(one.convert("RGBA").tobytes() for one in given), capture_output=True, check=True,
+    )  # fmt: skip
+    told = json.loads(ran.stdout)
+    # The corners were guessed a few pixels off.
+    for (x, y), (right, down) in zip(told["corners"], [(50, 50), (554, 50), (554, 754), (50, 754)], strict=True):
+        assert abs(x - right) < 2 and abs(y - down) < 2
+    assert told["chosen"]["order"][0] == f"p{which}"
+    assert told["chosen"]["likeliest"] in (1, 2) and told["chosen"]["by"] in lookup.TOLD_BY
+    # One whose picture didn't come could be the one, so nothing is claimed then.
+    assert told["missing"]["likeliest"] == 0 and told["missing"]["order"][-1] == "p9"

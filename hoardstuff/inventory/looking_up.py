@@ -41,6 +41,10 @@ def answer(request, kind: str):
         result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
     elif guesses:
         result = lookup.pictured(guesses)
+        likeliest, _mark, told = request.GET.get("closer", "")[:4000].partition(":")
+        if re.fullmatch(r"\d", likeliest, re.ASCII):
+            told_by, _mark, order = told.partition(":")
+            lookup.closer(result, order.split(","), int(likeliest), told_by)
     elif words:
         result = lookup.find(kind, words, page, source=request.GET.get("from", ""))
     if result and result.seasons:
@@ -61,7 +65,10 @@ def own_first(result) -> None:
     """Of the printings that look like a card, the one someone has already is the likeliest to turn up again."""
     if result.candidates:
         title = result.candidates[0].title
-        result.candidates.sort(key=lambda found: not (found.title == title and found.owned))
+        # What the card itself says counts for more.
+        among = result.likeliest or len(result.candidates)
+        first = sorted(result.candidates[:among], key=lambda found: not (found.title == title and found.owned))
+        result.candidates[:among] = first
 
 
 def picked(request) -> lookup.Candidate:

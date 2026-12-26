@@ -16,10 +16,13 @@
 {% if result.product %}<p>{% blocktranslate trimmed with product=result.product %}That barcode is sold as “{{ product }}”. Which of these is it?{% endblocktranslate %}</p>{% endif %}
 {% if shelf.type.lookup == "comics" and result.identifier|length == 12 and not result.certain %}<p>{% translate "These 12 digits are the same for every issue of a series. Add the small ones printed beside the barcode to get the very issue." %}</p>{% endif %}
 {% if result.pictured and result.candidates %}<h2>{% translate "This looks like" %}</h2>
-{% if result.look_alikes %}<p>{% translate "Some of these look the same in a photo, and don't say which set they are from. Under each is what to look for on the card itself." %}</p>{% else %}<p>{% translate "The most alike first. The same picture can be on several printings: the set's sign and the number on the card tell which is yours." %}</p>{% endif %}{% endif %}
+{% if result.likeliest == 1 %}<p>{% blocktranslate trimmed with part=result.told_by %}Most likely this very printing. What told it from the others: {{ part }}.{% endblocktranslate %}</p>{% elif result.likeliest == 2 %}<p>{% blocktranslate trimmed with part=result.told_by %}Most likely one of these two printings. What told them from the others: {{ part }}.{% endblocktranslate %}</p>{% elif result.look_alikes %}<p>{% translate "Some of these look the same in a photo, and don't say which set they are from. Under each is what to look for on the card itself." %}</p>{% else %}<p>{% translate "The most alike first. The same picture can be on several printings: the set's sign and the number on the card tell which is yours." %}</p>{% endif %}{% endif %}
 {% if result.candidates %}
 <ul class="found"{% if result.identifier %} data-barcode{% endif %}{% if result.certain and not result.candidates.0.owned %} data-certain{% endif %}>
 {% for found in result.candidates %}
+{% if result.likeliest and forloop.counter0 == result.likeliest %}</ul>
+<details class="others"><summary>{% translate "Other printings, and cards that look like it" %}</summary>
+<ul class="found">{% endif %}
 <li>
   {% if found.cover_url %}<span class="cover" style="{{ found.look.style }}"><img src="{{ found.cover_url }}" alt="" referrerpolicy="no-referrer"></span>
   {% else %}<span class="cover drawn {{ shelf.type.shape }} art-{{ found.look.art }}" style="{{ found.look.style }}" aria-hidden="true"><span class="txt">{{ found.title }}</span></span>{% endif %}
@@ -39,7 +42,7 @@
   </div>
 </li>
 {% endfor %}
-</ul>
+</ul>{% if result.likeliest %}</details>{% endif %}
 {% if result.more or result.page > 1 %}<p class="row" style="margin-top:22px">{% if result.page > 1 %}<a class="btn" href="{% url 'item_find' shelf.pk %}?{{ kept }}&amp;page={{ result.page|add:-1 }}#results">{% translate "Back a page" %}</a>{% endif %}{% if result.more %}<a class="btn" href="{% url 'item_find' shelf.pk %}?{{ kept }}&amp;page={{ result.page|add:1 }}#results">{% translate "More results" %}</a>{% endif %}</p>{% endif %}
 {% for key, name in result.others %}<p style="margin-top:22px"><a class="btn" href="{% url 'item_find' shelf.pk %}?{{ elsewhere }}&amp;from={{ key }}#results">{% blocktranslate %}Search {{ name }} too{% endblocktranslate %}</a></p>{% endfor %}
 <p style="margin-top:22px">{% url 'item_new' shelf.pk as item_new_url %}{% blocktranslate trimmed %}Not here? <a href="{{ item_new_url }}?{{ by_hand }}" data-popup="keep">Fill it in by hand</a>.{% endblocktranslate %}</p>

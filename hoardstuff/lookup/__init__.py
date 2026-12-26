@@ -8,8 +8,10 @@ import re
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from hashlib import sha256
 from itertools import zip_longest
 
+from django.core.cache import cache
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
@@ -24,13 +26,14 @@ from .words import Words
 
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
-    "Words", "additions", "again", "asked_again", "credit", "details_from", "editions", "enrich", "find",
-    "how_to_tell", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "ready", "source_name",
-    "spine", "whole_series", "with_spines", "series_with_a_key",
+    "Words", "additions", "again", "asked_again", "closer", "credit", "details_from", "editions", "enrich", "find",
+    "how_to_tell", "kinds_with_additions", "kinds_with_series", "numbers_between", "pictured", "printings", "ready",
+    "set_of", "source_name", "spine", "whole_series", "with_spines", "series_with_a_key",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
+WIDER = 75  # cards that look alike, among which the other printings of the first are
 MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called.
 ASKS = {
@@ -98,6 +101,9 @@ class Result:
     others: list = field(default_factory=list)  # sources worth asking too, as (key, name)
     pictured: bool = False  # found by what a card looks like
     look_alikes: bool = False  # and some of them can't be told apart by that
+    likeliest: int = 0  # how many of the first ones it most likely is, after a closer look at the whole card
+    told_by: str = ""  # and what on the card told that, see TOLD_BY
+    guess: int = 0  # which of the guesses at where the card is was right
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
     def ask(self, plugin, how: str, *args) -> list[Candidate]:
@@ -143,6 +149,11 @@ def source_name(key: str) -> str:
 def credit(key: str) -> str:
     """The words a source wants beside what it gave, if it asks for any."""
     return _plugins()[key].credit if key in _plugins() else ""
+
+
+def set_of(found: Candidate) -> str:
+    plugin = _plugins().get(found.source)
+    return plugin.set_of(found) if plugin else ""
 
 
 def how_to_tell(found: Candidate) -> str:
@@ -310,21 +321,68 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True, so
 def pictured(guesses: list[bytes]) -> Result:
     """The cards that look most like one, by its fingerprint. *guesses* are for one card, see pictures.py."""
     result = Result("", pictured=True)
+    asked_before = "pictured:" + sha256(b"".join(guesses)).hexdigest()
+    if found := cache.get(asked_before):
+        return found
     if (known := pictures.known()) is None:
         result.problems.append(_("Cards can't be recognized yet. Try again in a few minutes, or type the name."))
         return result
-    matches = known.nearest(guesses, PAGE)
+    matches = known.nearest(guesses, WIDER)
     asked: dict[str, list[str]] = {}
-    for match in matches:
-        asked.setdefault(match.source, []).append(match.source_id)
+    for place, match in enumerate(matches):
+        plugin, numbers = _plugins().get(match.source), asked.setdefault(match.source, [])
+        if plugin and (place < PAGE or len(numbers) < plugin.together):
+            numbers.append(match.source_id)
     found = {}
     for key, numbers in asked.items():
-        if (plugin := _plugins().get(key)) and plugin.can("by_id") and plugin.ready():
+        if numbers and (plugin := _plugins()[key]).can("by_id") and plugin.ready():
             found |= {(key, one.source_id): one for one in result.ask(plugin, "by_ids", numbers, "cards")}
     result.candidates = [found[at] for match in matches if (at := (match.source, match.source_id)) in found]
     if result.candidates:
+        result.guess = matches[0].guess
+        # The same art can be on many printings of a card, and those are what it is about. Other cards that look a
+        # little like it are only there in case the first isn't the one.
+        same = printings(result)
+        near = {(match.source, match.source_id) for match in matches[:PAGE]}
+        others = [one for one in result.candidates if one not in same and (one.source, one.source_id) in near]
+        result.candidates = same + others
         _add_look_alikes(result, known, guesses)
+    if not result.problems:
+        # The page asks for the printings to compare them, and then for the results.
+        cache.set(asked_before, result, 10 * 60)
     return result
+
+
+# What a closer look can find on a card, as static/edition.js calls it, and what the page then says.
+TOLD_BY = {
+    "border": gettext_lazy("the border"),
+    "corners": gettext_lazy("the shape of the corners"),
+    "frame": gettext_lazy("the edge of the frame"),
+    "sign": gettext_lazy("the set's sign"),
+    "print": gettext_lazy("the small print at the bottom"),
+    "name": gettext_lazy("the line with the name"),
+    "text": gettext_lazy("the text and its layout"),
+    "art": gettext_lazy("the picture"),
+}
+
+
+def printings(result: Result) -> list[Candidate]:
+    """Those among the found cards that are the first one in another printing, and that one."""
+    first = result.candidates[0] if result.candidates else None
+    return [one for one in result.candidates if (one.source, one.title) == (first.source, first.title)]
+
+
+def closer(result: Result, order: list[str], likeliest: int, told_by: str) -> None:
+    """Puts the printings of a card in the order that a closer look at the whole card found (static/edition.js). It
+    comes from the page, so it can only sort what was found here."""
+    known = {one.source_id: one for one in reversed(printings(result))}
+    if not order or not set(order) <= set(known):
+        return
+    sorted_out = [known[number] for number in dict.fromkeys(order)]
+    taken = {id(one) for one in sorted_out}
+    result.candidates = sorted_out + [one for one in result.candidates if id(one) not in taken]
+    if told_by in TOLD_BY and 0 < likeliest < len(sorted_out):
+        result.likeliest, result.told_by = likeliest, TOLD_BY[told_by]
 
 
 def _add_look_alikes(result: Result, known: pictures.Known, guesses: list[bytes]) -> None:

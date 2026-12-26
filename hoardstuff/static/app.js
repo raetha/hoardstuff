@@ -474,11 +474,12 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const picture = finder.elements.picture?.value; // of a card, from scan.js
       const name = picture ? "picture" : "q";
       const query = picture || input.value.trim();
+      const closer = picture && finder.elements.closer?.value; // and what a closer look at it found
       if (!query) return;
       const mine = ++turn;
       say(gettext("Looking…"));
       try {
-        const address = `${finder.action}?${name}=${encodeURIComponent(query)}`;
+        const address = `${finder.action}?${name}=${encodeURIComponent(query)}${closer ? `&closer=${encodeURIComponent(closer)}` : ""}`;
         const markup = await ask(address);
         if (mine !== turn) return;
         results.innerHTML = markup;
@@ -488,6 +489,11 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         for (const asked of finder.parentElement.querySelectorAll("form[data-autosubmit] input[type=hidden]")) {
           if (asked.name === "q" || asked.name === "picture") Object.assign(asked, { name, value: query });
           else if (asked.name !== "box") asked.remove();
+        }
+        if (closer) {
+          for (const form of finder.parentElement.querySelectorAll("form[data-autosubmit]")) {
+            form.append(Object.assign(document.createElement("input"), { type: "hidden", name: "closer", value: closer }));
+          }
         }
         if (!scanned()) input.select();
         const certain = $("[data-certain] form[data-quick]", results);
