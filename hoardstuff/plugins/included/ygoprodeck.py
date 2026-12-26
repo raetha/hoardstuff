@@ -1,4 +1,5 @@
 import re
+from collections.abc import Callable, Iterator
 from decimal import Decimal, InvalidOperation
 
 from django.utils.translation import gettext_lazy as _
@@ -7,8 +8,10 @@ from hoardstuff.lookup.http import KEEP
 from hoardstuff.plugins import (
     PAGE,
     Candidate,
+    Listed,
     Member,
     Plugin,
+    Printed,
     SourceError,
     Thing,
     WholeSeries,
@@ -29,8 +32,9 @@ class YgoProDeck(Plugin):
     Its pictures may be kept but not shown straight from there, so results have none until one is added."""
 
     key, name, kinds, only = "ygoprodeck", "YGOPRODeck", ("cards",), "Yu-Gi-Oh!"
-    about = _("Yu-Gi-Oh! cards, with every set they are in.")
+    about, site = _("Yu-Gi-Oh! cards, with every set they are in."), "https://ygoprodeck.com"
     rank = 10
+    pictures_a_second = 8  # it blocks who asks for over 20
     prices_together = 50
     price_days = 2  # it keeps its answers for that long
     prices_own = True
@@ -115,6 +119,11 @@ class YgoProDeck(Plugin):
     def by_ids(cls, source_ids: list[str], kind: str) -> list[Candidate]:
         return [cls._card(card) for card in cls._cards(id=",".join(source_ids))]
 
+    def every_card(self, ask: Callable) -> Iterator[Listed]:
+        for card in ask("https://db.ygoprodeck.com/api/v7/cardinfo.php").json()["data"]:
+            for picture in card.get("card_images") or []:
+                yield Listed(str(card["id"]), picture["image_url_small"], Printed(card.get("name") or ""))
+
     @staticmethod
     def _printing_id(card: dict, its_set: dict) -> str:
         return f"{card['id']}|{its_set.get('set_code') or ''}|{its_set.get('set_rarity') or ''}"[:80]
@@ -138,7 +147,7 @@ class YgoProDeck(Plugin):
         ]
 
     def price_page(self, thing: Thing, currency: str) -> str:
-        return at_tcgplayer("yugioh", thing.title, thing.series_number)
+        return at_tcgplayer(self.game.tcgplayer, thing.title, thing.series_number)
 
     def _price(self, cards: list[dict], thing: Thing) -> Worth | None:
         for card in cards:

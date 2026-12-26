@@ -3,14 +3,15 @@ from dataclasses import dataclass, field
 
 from django.utils.translation import gettext as _
 
-from hoardstuff import connections
+from hoardstuff import card_games, connections
 from hoardstuff.lookup.candidate import Candidate
+from hoardstuff.lookup.pictures import Listed
 from hoardstuff.lookup.series import WholeSeries
 from hoardstuff.lookup.spine import Spine
 from hoardstuff.lookup.words import Words
 
 from .files import File
-from .looking import LookupKey, Thing, Worth
+from .looking import LookupKey, Thing, Worth, at_tcgplayer
 from .record import Record, Result, Season
 from .signin import DeviceSignIn, SecretSignIn
 from .web import SignInNeeded
@@ -139,8 +140,10 @@ class Plugin:
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
-    # The one game it knows, for a source of cards. All of those are asked, and not only the first that answers.
+    # The one game it knows, for a source of cards, by the name in its file in hoardstuff/card_games. All of those are
+    # asked, and not only the first that answers.
     only = ""
+    site = ""  # its front page. The pages of HoardStuff thank a source of cards with a link to that
     lookup_key: LookupKey | None = None  # when the service wants one
     # Whether people are offered to search here too, when another source answered. For one that knows other things.
     offered = False
@@ -166,8 +169,12 @@ class Plugin:
         """Several of those at once, without what it no longer has. For a service that takes them together."""
         return [found for source_id in source_ids if (found := self.by_id(source_id, kind))]
 
-    foil_marked_since: int | None = None  # the first year whose cards say in the small print whether they are foil
     together = 0  # how many of those one request can be about, when that is more than one
+
+    @property
+    def game(self) -> card_games.CardGame:
+        """What HoardStuff knows of the one game in only."""
+        return card_games.of(self.only)
 
     def look_alikes(self, found: Candidate) -> list[list[Candidate]]:
         """For a card that was found by its picture: every printing that nobody can tell from it for sure by a photo,
@@ -176,7 +183,7 @@ class Plugin:
         raise NotImplementedError
 
     def set_of(self, found: Candidate) -> str:
-        """The short code of the set that a card is from. static/edition.js knows the early Magic sets by those."""
+        """The short code of the set that a card is from, as the game's look_alikes and early sets name it."""
         return ""
 
     def scan_of(self, source_id: str, side: int, picture: str) -> str:
@@ -184,13 +191,13 @@ class Plugin:
         with two, and *picture* is what scripts/card_pictures.py noted for it. Empty when no page may read it."""
         return ""
 
-    def how_to_tell(self, found: Candidate) -> str:
-        """What to look for on the thing itself to know that it is this edition, when that is hard to see."""
-        return ""
+    pictures_a_second = 5  # how many it lets one ask for
 
-    def how_to_tell_finish(self, found: Candidate) -> str:
-        """How to know the finishes that this card came in from one another, for someone who holds it."""
-        return ""
+    def every_card(self, ask: Callable) -> Iterable[Listed]:
+        """Each picture of each card there is, for the list that HoardStuff recognizes cards by. Only
+        scripts/card_pictures.py asks for it. *ask* gets an address and gives the answer of requests, tried again when
+        the service is busy. With stream=True its raw can be read bit by bit."""
+        raise NotImplementedError
 
     def enrich(self, found: Candidate) -> Candidate:
         """Adds what the service only gives for one thing at a time, once someone picked it."""
@@ -244,8 +251,9 @@ class Plugin:
 
     def price_page(self, thing: Thing, currency: str) -> str:
         """The address of a page with today's price, for people to open themselves. It is worked out without asking
-        the service, so it needs no key. The url of a Worth goes before it."""
-        return ""
+        the service, so it needs no key. The url of a Worth goes before it. For cards it is a search at TCGplayer, when
+        the game's file has what that calls the game."""
+        return at_tcgplayer(self.game.tcgplayer, thing.title, thing.series) if self.game.tcgplayer else ""
 
     prices_together = 0  # how many things one request for prices can be about, when that is more than one
     price_days = 7  # how old a price may get. Not less than it takes the service to have new ones

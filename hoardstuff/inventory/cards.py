@@ -53,12 +53,13 @@ def seen(request):
         result = lookup.pictured(guesses)
         listed = lookup.printings(result)
         printed = known.printed(listed[0].source, {one.source_id for one in listed}) if listed else {}
+        about = lookup.small_print(listed[0].source) if listed else {}
         found = [
             {"id": one.source_id, "set": lookup.set_of(one), "picture": one.cover_url or one.cover_full}
             | _printed(*printed.get(one.source_id, ()))
             for one in listed
         ]
-        return JsonResponse({"ready": True, "guess": result.guess, "printings": found})
+        return JsonResponse({"ready": True, "guess": result.guess, "printings": found, "smallPrint": about})
     if guesses and "near" in request.GET:
         return JsonResponse({"ready": True, "near": lookup.could_be(guesses)})
     near = known.nearest(guesses, 1)

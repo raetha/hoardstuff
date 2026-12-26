@@ -10,6 +10,7 @@ from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.comics import read as comics_in
 from hoardstuff.lookup.comics import series as series_name
 from hoardstuff.lookup.http import SourceError, ask_once, fetch
+from hoardstuff.lookup.pictures import Listed, Printed
 from hoardstuff.lookup.platforms import ours as platform_name
 from hoardstuff.lookup.series import Member, WholeSeries, plain_name
 from hoardstuff.lookup.spine import Spine
@@ -40,12 +41,11 @@ from .signin import DeviceSignIn, SecretSignIn, signed
 from .web import Busy, Full, ServiceError, SignInNeeded, ask
 
 __all__ = [
-    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "Full", "LookupKey",
-    "Member", "PAGE", "Plugin", "Read", "Record", "Result", "Season", "SecretSignIn", "ServiceError", "SignInNeeded",
-    "SourceError", "Spine", "Status", "Thing", "WholeSeries", "Words", "Worth", "amount", "as_priced", "ask",
-    "at_tcgplayer",
-    "ask_once", "beyond", "book_format", "card_words", "comic_format", "comic_title", "comics_in", "day", "day_form",
-    "fetch", "filled", "identifier", "is_isbn", "joined", "language", "listed", "number_comic", "on_platform",
-    "on_platforms", "plain", "plain_name", "platform_name", "rating", "read_json", "read_rows", "seasons_in",
-    "series_name", "several", "signed", "terms", "whole", "year",
+    "API", "Account", "BOOK_STATUSES", "BadFile", "Busy", "Candidate", "DeviceSignIn", "File", "Full", "Listed",
+    "LookupKey", "Member", "PAGE", "Plugin", "Printed", "Read", "Record", "Result", "Season", "SecretSignIn",
+    "ServiceError", "SignInNeeded", "SourceError", "Spine", "Status", "Thing", "WholeSeries", "Words", "Worth",
+    "amount", "as_priced", "ask", "ask_once", "at_tcgplayer", "beyond", "book_format", "card_words", "comic_format",
+    "comic_title", "comics_in", "day", "day_form", "fetch", "filled", "identifier", "is_isbn", "joined", "language",
+    "listed", "number_comic", "on_platform", "on_platforms", "plain", "plain_name", "platform_name", "rating",
+    "read_json", "read_rows", "seasons_in", "series_name", "several", "signed", "terms", "whole", "year",
 ]  # fmt: skip

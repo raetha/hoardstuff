@@ -3,9 +3,11 @@
 import re
 from dataclasses import dataclass, field
 
+from django.templatetags.static import static
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
+from django.utils.translation import gettext_noop, ngettext
 
+REGULAR = gettext_noop("Regular")  # the finish of a card that doesn't shine
 CUSTOM = "custom"  # a type of deck that someone made up, with a name of its own
 COMMANDER, MAIN, EXTRA, SIDE = "commander", "main", "extra", "side"  # the parts of a deck, as decks store them
 
@@ -21,8 +23,51 @@ class DeckType:
 
 
 @dataclass(frozen=True)
+class SmallPrint:
+    """How to read what is printed at the bottom of a card. static/small-print.js reads it, on the phone."""
+
+    since: int = 1990  # no card is older, so an earlier year was read wrong
+    # Where a star says that this copy is a foil, and a dot that it isn't: left, top, right and bottom, in millimetres
+    # from the card's top left corner. And the first year whose cards have it.
+    foil_mark: tuple[float, float, float, float] | None = None
+    foil_since: int = 0
+    # Some printings have the set and number of another one on them. What their source calls the set of such a promo,
+    # as a pattern with the printed set in it, and how it numbers one, as a pattern with the printed set and number.
+    promo_set: str = ""
+    copied_number: str = ""
+    # The file in static/ of the small network that tells sets apart whose cards don't say which one they are from.
+    early_sets: str = ""
+
+    @property
+    def for_the_phone(self) -> dict:
+        about = {
+            "since": self.since, "foilMark": self.foil_mark, "promoSet": self.promo_set,
+            "copiedNumber": self.copied_number, "early": static(self.early_sets) if self.early_sets else "",
+        }  # fmt: skip
+        return {key: value for key, value in about.items() if value}
+
+
+@dataclass(frozen=True)
 class CardGame:
     name: str  # as the maker of its cards says it, which is how a card tells its game
+    also: tuple[str, ...] = ()  # what else people call it. Capitals, accents and spaces never matter
+
+    # ---- its cards
+
+    # How they can shine, as cards store it, so never rename one. Each with how to see that a card has it, if it is
+    # hard to tell. All games together make the choices of a card's Finish.
+    finishes: dict[str, str] = field(default_factory=dict)
+    finish_hint: str = ""  # said after those
+    # Sets whose cards don't say which one they are from, by the code its source has for them, each with how to know
+    # it. Cards in one group look the same in a photo, and those in another a little different.
+    look_alikes: tuple[dict[str, str], ...] = ()
+    small_print: SmallPrint = SmallPrint()
+    # The fingerprints (lookup/pictures.py) of backs that many cards share, so that one tells nothing about its card.
+    backs: tuple[int, ...] = ()
+    tcgplayer: str = ""  # what addresses at tcgplayer.com call it, for a link to today's price
+
+    # ---- its decks
+
     # By the key that decks store: never rename one.
     deck_types: dict[str, DeckType] = field(default_factory=dict)
     parts: tuple[str, ...] = (MAIN, SIDE)
@@ -34,6 +79,13 @@ class CardGame:
     styles: tuple[str, ...] = ()  # to suggest
     colors: dict[str, str] = field(default_factory=dict)  # in the order players say them, each with the paint of a dot
     colorless: str = ""  # which of them stands for none
+
+    def how_to_tell_set(self, code: str) -> str:
+        return next((str(group[code]) for group in self.look_alikes if code in group), "")
+
+    def how_to_tell_finish(self, finishes: list[str]) -> str:
+        hints = [self.finishes.get(finish, "") for finish in finishes]
+        return " ".join(str(hint) for hint in [*hints, self.finish_hint] if hint)
 
     def type_name(self, key: str, own: str = "") -> str:
         """What a type of deck is called. *own* is what someone calls a custom one."""
