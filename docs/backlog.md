@@ -48,7 +48,7 @@ Known work for later, most useful first within each group.
 
 ## For a public site
 
-- A limit on unfinished requests from each address, for servers without a proxy in front (`docs/architecture.md`, "What one person can use up").
+- A turn for each address when many whole requests wait at once. They are now answered in the order they came (`hoardstuff/worker.py`).
 - Single sign-on: end sessions here when the service says someone signed out or was blocked (back-channel logout), let a group there decide who runs the server, hide the password form, and more than one service of your own.
 - Authenticator keys encrypted with a key kept apart from the database.
 - Email: connecting a Microsoft account, as with Google's, since Microsoft is moving away from passwords, and trying again when the mail server is away. Emails when someone shares a collection or a list with you, and a link in each email that turns its kind off without signing in (`hoardstuff/notices`).

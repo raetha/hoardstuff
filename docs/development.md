@@ -25,7 +25,7 @@
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
-| `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, and serves http and https |
+| `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, serves http and https, and copes with slow visitors |
 | `hoardstuff/card_games/` | What differs between card games, [a file for each](card-games.md) |
 | `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
@@ -33,7 +33,7 @@
 | `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |
 | `hoardstuff/templates/`, `hoardstuff/static/` | Pages, the stylesheet, the script and fonts |
 | `docker/` | The image and its entry point |
-| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test, timing the pages, looking through every page in a browser, translations |
+| `scripts/` | Tests, release notes, test-build numbering, the monthly rebuild, the image smoke test, attacking a server with requests that never end, timing the pages, looking through every page in a browser, translations |
 | `docs/guide/` | The guide for people who use or run HoardStuff, on the website and on GitHub |
 | `site/` | The website's own parts: its front page, page frame, styles and what makes the demo work |
 | `examples/` | Compose files for people who install a published image; `databases/` has SQLite, PostgreSQL and MariaDB, each with Valkey; `internet/` has one for each proxy, for a server that is open to the internet |
