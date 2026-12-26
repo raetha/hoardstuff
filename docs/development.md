@@ -90,9 +90,9 @@ Dependabot doesn't see `hoardstuff/static/vendor/zxing-wasm/`. To update it, run
 
 ## The words for pictures
 
-The words that HoardStuff recognizes in pictures are in `hoardstuff/seeing/words.py`. After adding or changing one, run `.venv/bin/pip install sentencepiece` and `.venv/bin/python scripts/make_words.py /tmp/words`. It downloads the whole model (1.5 GB) and some 2,600 public domain pictures of the Metropolitan Museum the first time, writes `words.npz`, and says how many of the pictures each word fits. Look at what a new word finds before you keep it: some only work with another prompt, or with `strict`. Servers judge their pictures again by themselves after the update.
+The words that HoardStuff recognizes in pictures are in `hoardstuff/seeing/words.py`, and kinds of animals and plants and everyday things in `more_words.py`. After adding or changing one, run `.venv/bin/pip install sentencepiece` and `.venv/bin/python scripts/make_words.py /tmp/words`. It works out the numbers for all three sizes of the model, or for those you name after the folder (`small medium`). The first time it downloads the whole models (1.5, 1.5 and 4.5 GB), some 2,600 public domain pictures of the Metropolitan Museum and 1,500 photos of Open Images. The large one takes about a quarter of an hour. It writes `numbers/`, and says how many of the pictures each word fits. Look at what a new word finds before you keep it: some only work with another prompt, or with `strict`. Servers judge their pictures again by themselves after the update.
 
-Another model needs another `NAME`, address, length and hash in `fetching.py`, the sizes in `model.py`, and new words from the script.
+Another model needs a line with another name, its file, length and hash in `MODELS` in `fetching.py`, and new numbers from the script.
 
 ## The image
 

@@ -1,16 +1,19 @@
-"""Works out how the model that looks at pictures would see each word in hoardstuff/seeing/words.py, and writes
-words.npz beside it. Run it after a change to the words or the model, never on a server.
+"""Works out how each model that looks at pictures would see each word in hoardstuff/seeing/words.py, and writes that
+to hoardstuff/seeing/numbers. Run it after a change to the words or the models, never on a server.
 
     .venv/bin/pip install sentencepiece
-    .venv/bin/python scripts/make_words.py /tmp/words
+    .venv/bin/python scripts/make_words.py /tmp/words [small medium large]
 
-It downloads 1.5 GB of model and about 2,600 pictures of public domain works from the Metropolitan Museum of Art to
-that folder, and takes a few minutes. The pictures say how alike a word and a picture are when they have nothing to
-do with each other, which differs from word to word."""
+It downloads the models (1.5, 1.5 and 4.5 GB) to that folder, with about 2,600 pictures of public domain works from
+the Metropolitan Museum of Art and 1,500 photos of Open Images. They say how alike a word and a picture are when they
+have nothing to do with each other, which differs from word to word. Looking at them takes a few minutes with the
+small model and hours with the large one. That is only done once: after that, new words take a minute or two."""
 
+import csv
 import io
 import os
 import random
+import shutil
 import sys
 import zipfile
 from collections import Counter
@@ -35,7 +38,8 @@ SAMPLE = (
     (435700, 438200, 700), (10100, 13400, 500), (188000, 210000, 700), (440000, 460000, 600), (543000, 560000, 600),
     (240000, 260000, 400), (80000, 110000, 500), (1, 9000, 400), (36000, 60000, 300),
 )  # fmt: skip
-USUAL = ("{}", "a painting of {}", "a photo of {}")
+PHOTOS = "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv"
+PHOTO = "https://open-images-dataset.s3.amazonaws.com/validation/{}.jpg"
 
 
 def download(url: str, target: Path) -> Path:
@@ -57,6 +61,9 @@ class Say(model.See):
 
         self.file, self.known = zipfile.ZipFile(weights), {}
         self.pieces = sentencepiece.SentencePieceProcessor(model_file=str(tokens))
+        blocks = "Encoder_0/encoderblock"
+        self.heads = self._array(f"{blocks}/MultiHeadDotProductAttention_0/query/kernel").shape[-2]
+        self.layers = len(self._array(f"{blocks}/LayerNorm_0/scale"))
 
     def _array(self, name: str):
         if name not in self.known:
@@ -86,10 +93,21 @@ def sample(folder: Path) -> list[Path]:
     chance = random.Random(1)
     numbers = [number for first, last, count in SAMPLE for number in chance.sample(range(first, last), count)]
 
-    def one(number: int) -> Path | None:
-        target = folder / f"{number}.jpg"
+    return _fetched(folder, MUSEUM, numbers)
+
+
+def photos(folder: Path) -> list[Path]:
+    folder.mkdir(exist_ok=True)
+    listed = download(PHOTOS, folder.with_suffix(".csv"))
+    names = sorted(row["ImageID"] for row in csv.DictReader(listed.read_text().splitlines()))
+    return _fetched(folder, PHOTO, random.Random(1).sample(names, 1500))
+
+
+def _fetched(folder: Path, address: str, names) -> list[Path]:
+    def one(name) -> Path | None:
+        target = folder / f"{name}.jpg"
         if not target.exists():
-            answer = requests.get(MUSEUM.format(number), timeout=60, stream=True)
+            answer = requests.get(address.format(name), timeout=60, stream=True)
             if answer.status_code != 200 or int(answer.headers.get("Content-Length", 0)) > 3_000_000:
                 return None
             picture = Image.open(io.BytesIO(answer.content))
@@ -100,38 +118,47 @@ def sample(folder: Path) -> list[Path]:
         return target
 
     with ThreadPoolExecutor(16) as pool:
-        return sorted(filter(None, pool.map(one, numbers)))
+        return sorted(filter(None, pool.map(one, names)))
 
 
-def looked(folder: Path, weights: Path):
-    """The numbers of the museum's pictures, which don't change with the words."""
-    done = folder / f"{fetching.NAME}.npy"
-    if not done.exists():
-        small = folder / "model.bin"
-        with weights.open("rb") as whole, (folder / "half").open("wb") as half:
-            half.write(whole.read(fetching.SIZE))
-        model.convert(folder / "half", small)
-        see, pictures = model.See(small), sample(folder / "pictures")
-        np.save(done, np.concatenate([see.look([Image.open(one)]) for one in pictures]))
-    return np.load(done)
+def looked(folder: Path, which: fetching.Model, weights: Path):
+    """The numbers of the museum's pictures and of the photos, which don't change with the words."""
+    found = []
+    for name, pictures in (("museum", sample), ("photos", photos)):
+        done = folder / f"{which.name}-{name}.npy"
+        if not done.exists():
+            small = folder / f"{which.name}.bin"
+            if not small.exists():
+                with weights.open("rb") as whole, (folder / "half").open("wb") as half:
+                    shutil.copyfileobj(io.BytesIO(whole.read(which.size)), half)
+                model.convert(folder / "half", small)
+            see = model.See(small)
+            np.save(done, np.concatenate([see.look([Image.open(one)]) for one in pictures(folder / name)]))
+        found.append(np.load(done))
+    return found
 
 
-def main(folder: Path) -> None:
+def main(folder: Path, size: str) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    weights = download(fetching.ADDRESS, folder / "whole.npz")
-    say, pictures = Say(weights, download(TOKENS, folder / "tokens.model")), looked(folder, weights)
-    asks = {key: word.asks or tuple(one.format(key) for one in USUAL) for key, word in words.ALL.items()}
-    said = iter(say.say([text for texts in asks.values() for text in texts]))
-    means = model.unit(np.stack([np.mean([next(said) for _text in texts], axis=0) for texts in asks.values()]))
-    alike = pictures @ means.T
+    which = fetching.MODELS[size]
+    weights = download(fetching.ADDRESS.format(which.file), folder / f"{which.name}.npz")
+    say = Say(weights, download(TOKENS, folder / "tokens.model"))
+    museum, photos = looked(folder, which, weights)
+    said = iter(say.say([text for word in words.ALL.values() for text in word.asked]))
+    means = model.unit(np.stack([np.mean([next(said) for _text in word.asked], axis=0) for word in words.ALL.values()]))
+    # Art and photos count as much, however many there are of each.
+    alike = [pictures @ means.T for pictures in (museum, photos)]
+    usual = np.mean([one.mean(0) for one in alike], axis=0)
+    spread = np.sqrt(np.mean([np.square(one - usual).mean(0) for one in alike], axis=0))
     np.savez(
-        judging.FILE, keys=np.array(list(words.ALL)), numbers=np.rint(means * model.FINE).astype(np.int16),
-        usual=alike.mean(0).astype(np.float32), spread=alike.std(0).astype(np.float32),
+        judging.FOLDER / f"{which.name}.npz", keys=np.array(list(words.ALL)),
+        numbers=np.rint(means * model.FINE).astype(np.int16),
+        usual=usual.astype(np.float32), spread=spread.astype(np.float32),
     )  # fmt: skip
-    found = Counter(key for one in pictures for key in judging.judge(one, words.for_type(None)))
-    for key in words.ALL:
-        print(f"{key}: {found[key]} of {len(pictures)}")
+    found = Counter(key for one in museum for key in judging.judge(which.name, one, words.for_type(None)))
+    print(size, ", ".join(f"{key} {found[key]}" for key in words.ALL))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    for chosen in sys.argv[2:] or fetching.MODELS:
+        main(Path(sys.argv[1]), chosen)

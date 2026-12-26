@@ -51,9 +51,19 @@ You can use the client that you made for [signing in with Google](single-sign-on
 
 HoardStuff can look at the pictures of art, jewelry, stamps and things of your own types, and note what it recognizes, such as flowers, a ship or earrings. People then [find things by it](finding.md#what-is-in-the-picture). It is off until you turn it on under **Keywords from pictures**.
 
-- It needs no other container, no account and no graphics card. The server downloads a model once, about 380 MB, and keeps 100 MB of it in `/data/models`. It needs 700 MB of free room while it does that.
+- It needs no other container and no account, and doesn't use a graphics card.
+- There are three sizes of the model to choose from. On photos they do about equally well. On abstract art a larger one finds clearly more: in our test with turtles made of colored shapes, they got the keyword "turtle" from the small model in 4 of 10 pictures, from the medium one in 8 and from the large one in nearly all.
+
+  | Model | Downloaded once | Kept in `/data/models` | Free room it needs for that | Time for a picture | Extra memory while it looks |
+  | --- | --- | --- | --- | --- | --- |
+  | Small | 380 MB | 100 MB | 700 MB | 0.15 seconds | 200 MB |
+  | Medium | 370 MB | 100 MB | 700 MB | 0.45 seconds | 200 MB |
+  | Large | 1.7 GB | 430 MB | 2.4 GB | 2 seconds | 500 MB |
+
+  The times are for one core of a server. We expect a Raspberry Pi to take about ten times as long.
+- You can change the model later. It then goes through all pictures again, and the keywords that are there stay until then.
 - No picture leaves your server.
-- It works in the background, for up to half a minute at a time. A picture takes about 0.2 seconds on a desktop computer. We expect a second or two on a Raspberry Pi. It uses about 200 MB more memory while it looks.
+- It works in the background, for up to half a minute at a time.
 - When an update brings a better model or better words, it goes through all pictures again by itself. The keywords that are there stay until then, and what someone took away stays away.
 - Backups leave the model out, since it can be downloaded again. Turning it off hides the keywords and keeps them for when you turn it on again.
 
@@ -86,7 +96,7 @@ The Compose files pass on only some of these. Add the others under `environment:
 
 ## Fix a browser setting in the container
 
-Everything on the Server settings pages has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_LANGUAGE` (`en`), `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_HISTORY_DAYS`, `HOARDSTUFF_FILES_MB`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_IGDB_CLIENT_ID`, `HOARDSTUFF_IGDB_CLIENT_SECRET`, `HOARDSTUFF_DISCOGS_CLIENT_ID`, `HOARDSTUFF_DISCOGS_CLIENT_SECRET`, `HOARDSTUFF_BRICKSET_KEY`, `HOARDSTUFF_REBRICKABLE_KEY`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_KEYWORDS`, `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`, `HOARDSTUFF_REQUIRE_TWO_STEP` (`nobody`, `admins` or `everyone`), `HOARDSTUFF_BACKUP_EVERY` (`day`, `week` or `never`), `HOARDSTUFF_BACKUP_HOUR` (`0` to `23`), `HOARDSTUFF_BACKUP_KEEP`.
+Everything on the Server settings pages has a variable too. The logo is the exception. One that is set there can't be changed in the browser, and colours look like `#1f1428`: `HOARDSTUFF_SITE_NAME`, `HOARDSTUFF_LANGUAGE` (`en`), `HOARDSTUFF_TIME_ZONE` (such as `Europe/Amsterdam`), `HOARDSTUFF_HOURS` (`12` or `24`), `HOARDSTUFF_CURRENCY`, `HOARDSTUFF_CURRENCY_CODE`, `HOARDSTUFF_SITE_COLORS`, `HOARDSTUFF_LIGHT_BAR`, `HOARDSTUFF_LIGHT_BUTTONS`, `HOARDSTUFF_LIGHT_BACKGROUND`, `HOARDSTUFF_DARK_BAR`, `HOARDSTUFF_DARK_BUTTONS`, `HOARDSTUFF_DARK_BACKGROUND`, `HOARDSTUFF_OPEN_SIGNUP`, `HOARDSTUFF_PUBLIC_LINKS`, `HOARDSTUFF_HISTORY_DAYS`, `HOARDSTUFF_FILES_MB`, `HOARDSTUFF_TMDB_KEY`, `HOARDSTUFF_BGG_TOKEN`, `HOARDSTUFF_IGDB_CLIENT_ID`, `HOARDSTUFF_IGDB_CLIENT_SECRET`, `HOARDSTUFF_DISCOGS_CLIENT_ID`, `HOARDSTUFF_DISCOGS_CLIENT_SECRET`, `HOARDSTUFF_BRICKSET_KEY`, `HOARDSTUFF_REBRICKABLE_KEY`, `HOARDSTUFF_GOOGLE_BOOKS_KEY`, `HOARDSTUFF_REFRESH_DAYS`, `HOARDSTUFF_PRICE_DAYS`, `HOARDSTUFF_AMAZON_SITE`, `HOARDSTUFF_KEYWORDS`, `HOARDSTUFF_KEYWORDS_MODEL` (`small`, `medium` or `large`), `HOARDSTUFF_LOOKUP_CONTACT`, `HOARDSTUFF_URL`, `HOARDSTUFF_LETS_ENCRYPT`, `HOARDSTUFF_HTTPS_ONLY`, `HOARDSTUFF_TRUSTED_PROXIES`, `HOARDSTUFF_LOG_REQUESTS`, `HOARDSTUFF_REQUIRE_TWO_STEP` (`nobody`, `admins` or `everyone`), `HOARDSTUFF_BACKUP_EVERY` (`day`, `week` or `never`), `HOARDSTUFF_BACKUP_HOUR` (`0` to `23`), `HOARDSTUFF_BACKUP_KEEP`.
 
 The ones for email are `HOARDSTUFF_MAIL_THROUGH` (`server` or `google`), `HOARDSTUFF_MAIL_GOOGLE_ID`, `HOARDSTUFF_MAIL_GOOGLE_SECRET`, `HOARDSTUFF_MAIL_HOST`, `HOARDSTUFF_MAIL_SECURITY` (`starttls`, `tls` or `none`), `HOARDSTUFF_MAIL_PORT`, `HOARDSTUFF_MAIL_USER`, `HOARDSTUFF_MAIL_PASSWORD` and `HOARDSTUFF_MAIL_FROM`. A Google account is always connected in the browser.
 

@@ -29,6 +29,8 @@ Known work for later, most useful first within each group.
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Straighten photos of covers and box fronts too, as is done for spines (`inventory/edges.py`), and find a spine in a full row more often.
 - More with pictures, in the next three points: all optional, and none of it urgent. The owner's rule: the analysis stays on the server or the phone, and nobody has to upload a photo to another service. So finding what a thing is from a photo waits for fingerprints or a library that someone already made, instead of making them here for everything there is.
+- Free search in pictures, such as "a blue vase with a dragon", by comparing what someone types with the numbers of each picture. It needs the half of the model that reads: 1.1 GB more to download (2.8 GB for the large one), 280 MB kept (710 MB), 0.15 to 0.2 seconds a search on one core (0.6), and about 300 MB of memory (650 MB). It always finds something, also when nothing fits, so it needs a limit.
+- Using a graphics card for keywords from pictures, in a separate, larger image.
 - More with the numbers that each picture has already (`docs/architecture.md`, "Keywords from pictures"): "looks like this one" on a thing's page, finding a thing by taking a photo of it, and telling that the same picture was added twice.
 - Read the text on a cover, spine or label with a small model for just that, to fill in a title or number.
 - Cut the background away around a photo of jewelry or a figure.
