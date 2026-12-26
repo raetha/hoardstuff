@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number, numbers
+from hoardstuff.decks import adding as into_deck
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
@@ -248,7 +249,9 @@ def item_one_more(request, pk):
     if photo or copies.has_own_photo(thing):
         return _one_more_beside(request, thing, photo)
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
+        before = thing.copies
         copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
+    deck = into_deck.put_new(request, thing, thing.copies - before)
     history.tell(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )
@@ -257,7 +260,9 @@ def item_one_more(request, pk):
         if {"adding", "candidate"} & set(request.POST)
         else redirect("item", pk)
     )
-    return popups.says(after, "_added.html", {"item": thing, "counted": True, "undo": history.button(done)})
+    return popups.says(
+        after, "_added.html", {"item": thing, "counted": True, "deck": deck, "undo": history.button(done)}
+    )
 
 
 def _one_more_beside(request, thing, photo):
@@ -276,7 +281,7 @@ def _one_more_beside(request, thing, photo):
         return item
 
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
-        item, rest = None, many
+        item, pile, rest = None, None, many
         if photo:
             item, rest = new(1), many - 1
             photo_views.keep(item, photo, by=request.user, caption=_("The front"))
@@ -288,10 +293,13 @@ def _one_more_beside(request, thing, photo):
                 copies.count_more(pile, rest)
             else:
                 pile = new(rest)
-            item = item or pile
+    deck = into_deck.put_new(request, item, 1) if item else None
+    if pile:
+        deck = into_deck.put_new(request, pile, rest) or deck
+    item = item or pile
     said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
     history.tell(request, said % {"copies": many, "called": item.called}, done)
-    context = {"item": item, "many": many, "undo": history.button(done)}
+    context = {"item": item, "many": many, "deck": deck, "undo": history.button(done)}
     adding = {"adding", "candidate"} & set(request.POST)
     after = redirect("item_find", thing.collection_id) if adding else redirect("item", item.pk)
     return popups.says(after, "_added.html", context)
@@ -318,6 +326,7 @@ def item_spread(request, pk):
     seen, wanted = Places(request.user), request.POST.get("to", "")
     place = seen.get(wanted)
     seen.tell(pile)
+    whereabouts.tell(request.user, [pile])
     known = whereabouts.movable(request.user, [pile], seen)
     if not known or not (pile.pk == thing.pk or copies.one_card(thing, pile)) or (wanted and not place):
         raise Http404

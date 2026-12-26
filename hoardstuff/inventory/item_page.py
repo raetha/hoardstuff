@@ -5,6 +5,7 @@ from django.db.models import prefetch_related_objects
 from django.shortcuts import render
 
 from hoardstuff import lookup, public_links, siteconfig
+from hoardstuff.decks import showing as decks
 from hoardstuff.files import views as files
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.lending import loans
@@ -83,7 +84,7 @@ def item(request, pk):
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
     # What was made once isn't for sale there under its name.
     context |= {"amazon_page": page, "amazon_search": "" if kind in ("art", "jewelry") else search}
-    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing)
+    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | decks.of_item(user, thing)
     return render(request, "item.html", context)
 
 
@@ -206,10 +207,15 @@ def _card_copies(user, thing, twins: list[Item], pictures: list, places: Places)
         other.photos = copies.own_photos(other)
         other.can_photograph = other.can_change(user)
     found = sorted([thing, *twins], key=lambda item: item.pk)
+    whereabouts.tell(user, found)
     together = [one for one in found if one.collection_id == thing.collection_id or one.belongs_to in (user, None)]
     rows = whereabouts.of(user, together, places) if sum(one.copies for one in together) > 1 else []
+    decks.tell_takeable(user, thing.collection, rows, found)
+    as_good = copies.any_of(thing)
     return {
-        "whereabouts": rows if places or len(rows) > 1 else [],
+        "whereabouts": rows if places or len(rows) > 1 or any(row.cards for row in rows) else [],
+        "most_in_deck": sum(one.copies for one in as_good),
+        "any_free": any(one.free for one in found if one in as_good),
         "movable": whereabouts.movable(user, together, places) if rows and places else [], "all_places": places,
         "is_card": True, "photos": thing.photos, "card_copies": found if twins else [],
         "copies_in_all": sum(one.copies for one in found),

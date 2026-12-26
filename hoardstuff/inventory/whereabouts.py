@@ -9,6 +9,8 @@ from typing import NamedTuple
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
+from hoardstuff.decks import keeping as decks
+
 from . import copies, history, places
 from .models import Item, Place
 
@@ -19,27 +21,32 @@ class Row(NamedTuple):
     many: int
     place: Place | None = None
     says: str = ""  # where there is no place to name
+    cards: tuple = ()  # what a deck has of them, one from each item
 
 
-def in_decks(user, items) -> dict[int, list[tuple]]:
-    """What decks hold of each of these: {number of the item: [(deck, how many)]}, with None for a deck that this
-    person may not see. A card in a deck is there, and not also in its box. Decks fill this in."""
-    return {}
+def tell(user, items) -> None:
+    """Gives each of these `held`, what is in decks, as decks.holding() says it, `decked`, the names of those decks, and
+    `free`, how many are in none. A card in a deck is there, and not also in its box."""
+    rows = decks.holding(user, items)
+    for item in items:
+        item.held = rows.get(item.pk, [])
+        item.free = item.copies - sum(many for _row, many in item.held)
+        item.decked = list(dict.fromkeys(str(row.deck) for row, _many in item.held if row))
 
 
 def of(user, items, seen: places.Places) -> list[Row]:
-    """Where these copies are, for this person. Call it after seen.tell()."""
-    held, at, without = in_decks(user, items), {}, {}
-    rows = []
+    """Where these copies are, for this person. Call it after tell() and seen.tell()."""
+    in_decks, at, without = {}, {}, {}
     for item in items:
-        left = item.copies
-        for deck, many in held.get(item.pk, []):
-            rows.append(Row(many, says=str(deck) if deck else _("In a deck")))
-            left -= many
-        if not left:
+        for row, many in item.held:
+            if row:
+                in_decks.setdefault(row.deck, []).append(row)
+            else:
+                without[_("In a deck")] = without.get(_("In a deck"), 0) + many
+        if not item.free:
             continue
         if item.where:
-            at[item.where.pk] = at.get(item.where.pk, 0) + left
+            at[item.where.pk] = at.get(item.where.pk, 0) + item.free
             continue
         whose = item.belongs_to
         if whose not in (None, user):
@@ -48,16 +55,23 @@ def of(user, items, seen: places.Places) -> list[Row]:
             says = _("In a place that you can't see")
         else:
             says = _("No place yet")
-        without[says] = without.get(says, 0) + left
-    found = [Row(at[place.pk], place) for place in seen if place.pk in at]
-    return [*found, *rows, *(Row(many, says=says) for says, many in without.items())]
+        without[says] = without.get(says, 0) + item.free
+    seen.tell(*in_decks)
+    return [
+        *(
+            Row(sum(row.count for row in in_decks[deck]), cards=tuple(in_decks[deck]))
+            for deck in sorted(in_decks, key=lambda deck: (deck.name.casefold(), deck.pk))
+        ),
+        *(Row(at[place.pk], place) for place in seen if place.pk in at),
+        *(Row(many, says=says) for says, many in without.items()),
+    ]
 
 
 def movable(user, items, seen: places.Places) -> list[Item]:
-    """Those of which this person may put some elsewhere, each with `free`, how many, and `named`, to pick it by."""
-    held, found = in_decks(user, items), []
+    """Those of which this person may put some elsewhere, each with `free`, how many, and `named`, to pick it by. What
+    is in a deck stays there. Call it after tell()."""
+    found = []
     for item in items:
-        item.free = item.copies - sum(many for _deck, many in held.get(item.pk, []))
         if item.free > 0 and not item.box_id and seen.can_put(item):
             where = item.where.path if item.where else _("No place yet")
             said = ", ".join(filter(None, (where, item.told_apart)))

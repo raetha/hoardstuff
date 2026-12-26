@@ -15,7 +15,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 
 ## Where things are in the code
 
-Each part of HoardStuff is a Django app with its own tables, such as `lending` or `lists`. `inventory` holds collections and things, and the others build on it. `plugins` has the services: a file there is all that a new source or tracker needs.
+Each part of HoardStuff is a Django app with its own tables, such as `lending`, `lists` or `decks`. `inventory` holds collections and things, and the others build on it. `plugins` has the services: a file there is all that a new source or tracker needs.
 
 A page is a view in a file named after its task: `inventory/shelf_views.py` is the page of a collection, `adding_views.py` everything between "Add" and a new thing. A view reads what was asked, calls other modules for the work, and picks a template. What more than one page needs isn't in a view:
 
@@ -101,7 +101,7 @@ Of a card people care about each copy: its corners, its finish, its grade. They 
 - `copies.piles` leaves one tile for each card and person, with the sum on it. Two people's copies stay two tiles. The list and the editions show each copy, for what sets it apart, and so does a public page, whose card pages don't list the others.
 - **A photo of someone's own copy** is a `Picture` without a `source_url` (`copies.own_photos`). It never takes the place of the published picture. Only the card itself is kept: `static/card-photo.js` finds it, by lining it up with the published picture where there is one, and otherwise by its edges. `inventory/cropping.py` cuts it out, as for spines. Without JavaScript the server looks for the edges, and keeps the whole photo when it finds none.
 - Nothing is counted with a copy that has a photo, since nobody could then tell which one it shows. While scanning, the photographed one becomes an item and the rest are counted with those that have none.
-- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. The rows add up to all copies on the page. `in_decks` is where decks say what they hold.
+- **Where they are** (`inventory/whereabouts.py`): an item is in one place, with all its copies. So Forests in two boxes are two items with a count each, not 200. `move` makes and fills those: it counts copies with the ones that are there already (`copies.alike`), so that moving cards about doesn't leave a trail of items. The rows add up to all copies on the page. A card in a deck is there and not also in its box, so each row of places only counts the copies that are in no deck, and only those can be moved.
 
 ## What is missing from a series
 
@@ -141,6 +141,20 @@ What is in a box is an item of its own that points to the box (`Item.box`), one 
 - Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
 
 A series on disc is one item for each set someone bought, with the numbers of its seasons in `data`. An item for each season would have made "The Complete Series" a box with nothing worth saying in it. `inventory/seasons.py` works out what is missing over all sets of the same work with the same owner, when a page asks. The seasons in a set are what its owner has, so a refresh never changes them. It does change how many there are.
+
+## Decks
+
+A `Deck` belongs to one collection of cards and to who made it, and a `DeckCard` says how many copies of a card are in which part of it. It isn't a place: a card in a deck still has the place it goes back to, and a deck has a commander, colors and a type, which a box doesn't. It isn't a list either, since a copy can be in one deck only.
+
+- **The numbers in the rows can be too high, and that is on purpose.** Someone can sell a card or lower its count anywhere. `decks/keeping.py` takes each row for as many copies as there are, the oldest rows first, so nothing has to be put right then, and undoing it brings the deck back too. Everything asks there, and never reads `DeckCard` by itself. `keeping.put` first writes the real numbers down, or an old row would take back later what is put in another deck now.
+- A card that is binned, sold or moved to another collection is out of the deck, but its row stays (`DeckCard.objects.here()`), for the same reason.
+- `keeping.put` takes copies of the one item it gets. `put_any` also takes those that are just as good but kept elsewhere (`copies.any_of`), the ones without a place first. The deck can then have two rows of Forests, since they go back to two boxes.
+- When some copies are set apart, those in decks stay with the pile, as long as it has enough. Copies counted together add up. `inventory/copies.py` calls `split` and `take_over` for that.
+- Who sees the collection sees its decks, but not where a deck is: `Places.tell` works for a deck as for a thing. Changing one takes `keeping.can_change`, and changing which cards are in it also takes the right to change each card. Nothing about decks is on a public page.
+- The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.
+- Colors are Scryfall's `color_identity`: also those in the text of a card, since that decides which decks it can be in with a commander. They are shown as dots of our own beside the words, not with the game's signs.
+
+**What a game has** is in `hoardstuff/card_games/`, one file for each: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors. A new file there is found by itself (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
 
 ## What goes with something else
 

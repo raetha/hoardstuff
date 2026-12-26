@@ -17,11 +17,11 @@ You can also make places as you go. When you edit a thing, type something like `
 
 ## Cards in several boxes
 
-You may have 200 Forests, some in one box and some in another. The card's page says how many are where, under **Where they are**, and how many have no place yet. Together that is always all of them.
+You may have 200 Forests, some in one box, some in another and some in your [decks](decks.md). The card's page says how many are where, under **Where they are**, and how many have no place yet. A copy in a deck counts there, not in the box it goes back to. Together that is always all of them.
 
-Choose **Put some of them somewhere else**, say how many, and pick where from and where to. Those that are the same are counted together again in their new place, with their share of what you paid. **Undo** takes it back.
+Choose **Put some of them somewhere else**, say how many, and pick where from and where to. Those that are the same are counted together again in their new place, with their share of what you paid. **Undo** takes it back. Copies in a deck stay in it: choose **Take out** beside the deck first.
 
-Only you and your family see where they are, as with everything else.
+Only you and your family see where they are, as with everything else. The decks are for everyone who can open the collection.
 
 ## Find things again
 

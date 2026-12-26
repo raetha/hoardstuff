@@ -13,6 +13,8 @@ from django.db import connection
 from django.urls import reverse
 from PIL import Image, ImageDraw
 
+from hoardstuff.decks import keeping
+from hoardstuff.decks.models import Deck
 from hoardstuff.exporting.gather import Export
 from hoardstuff.inventory import copies, covers, details, places, whereabouts
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, Picture
@@ -341,3 +343,72 @@ def test_a_copy_apart_has_its_own_loan_condition_and_line_in_an_export(robin, pe
     assert not forest.loans.exists() and forest.condition == "" and forest.place is None
     items = Export(people["robin"], [binder]).document["collections"][0]["items"]
     assert sorted((item.get("copies", 1), item.get("notes", "")) for item in items) == [(1, "A bent corner"), (3, "")]
+
+
+# ---- together with decks
+
+
+@pytest.fixture
+def deck(binder, people):
+    return Deck.objects.create(collection=binder, owner=people["robin"], name="Elves", game="Magic: The Gathering")
+
+
+def in_deck(deck) -> dict:
+    return {row.item.place and row.item.place.name: row.count for row in deck.cards.select_related("item__place")}
+
+
+def with_decks(answer) -> list[tuple]:
+    rows = answer.context["whereabouts"]
+    return [
+        (row.many, str(row.cards[0].deck if row.cards else row.place.name if row.place else row.says)) for row in rows
+    ]
+
+
+def test_a_card_in_a_deck_counts_there_and_the_rest_in_its_box(robin, forest, house, deck):
+    Item.objects.update(copies=200)
+    spread(robin, forest, 170, house[0])
+    deck.place = house[1]
+    deck.save()
+    put = reverse("item_decks", args=[forest.pk])
+    robin.post(put, {"deck": deck.pk, "count": 40})
+    # Those without a place go first, and then the ones that are just as good from the box.
+    assert in_deck(deck) == {None: 30, "Long box": 10}
+    page = robin.get(reverse("item", args=[forest.pk]))
+    assert with_decks(page) == [(40, "Elves"), (160, "Long box")]
+    assert "at Home › Tin" in page.text and "Take them out of Elves" in page.text
+    # Only what is in no deck can be moved.
+    boxed = Item.objects.get(place=house[0])
+    assert with_decks(spread(robin, forest, 999, house[1], source=boxed)) == [(40, "Elves"), (160, "Tin")]
+    assert in_deck(deck) == {None: 30, "Long box": 10}
+    assert spread(robin, forest, 1, house[1], source=forest).status_code == 404
+    rows = [row.pk for row in deck.cards.all()]
+    assert with_decks(robin.post(put, {"out": rows}, follow=True))[-1] == (30, "No place yet")
+    assert not deck.cards.exists() and sum(item.copies for item in Item.objects.all()) == 200
+
+
+def test_a_copy_with_a_photo_goes_in_a_deck_by_itself(robin, forest, deck):
+    robin.post(reverse("copy_photo", args=[forest.pk]), cut())
+    apart = Item.objects.exclude(pk=forest.pk).get()
+    robin.post(reverse("item_decks", args=[forest.pk]), {"deck": deck.pk, "count": 9})
+    assert [(row.item, row.count) for row in deck.cards.all()] == [(forest, 3)]
+    robin.post(reverse("item_decks", args=[apart.pk]), {"deck": deck.pk, "count": 9})
+    assert {row.item: row.count for row in deck.cards.all()} == {forest: 3, apart: 1}
+
+
+def test_a_friend_cannot_take_cards_out_or_see_where_the_deck_is(client, people, binder, forest, house, deck):
+    deck.place = house[0]
+    deck.save()
+    keeping.put(deck, forest, 3)
+    binder.memberships.create(user=people["sam"], role="viewer")
+    client.force_login(people["sam"])
+    page = client.get(reverse("item", args=[forest.pk]))
+    assert with_decks(page) == [(3, "Elves"), (1, "With Robin")]
+    assert "Long box" not in page.text and "Take them out" not in page.text
+
+
+def test_scanning_with_a_photo_into_a_deck_puts_all_of_them_in(robin, binder, deck, monkeypatch):
+    monkeypatch.setattr(requests, "get", lambda url, **more: Answer({"data": [BOLT_2010]}))
+    find, add = reverse("item_find", args=[binder.pk]), reverse("item_quick_add", args=[binder.pk])
+    signed = robin.get(find, {"title": "Lightning Bolt", "number": "146"}).context["result"].candidates[0].signed
+    robin.post(add, {"candidate": signed, "copies": "3", "photo": photo(), "deck": deck.pk})
+    assert sorted(row.count for row in deck.cards.all()) == [1, 2]

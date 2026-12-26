@@ -16,6 +16,7 @@ from PIL import Image
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.middleware import BodyLimitMiddleware
+from hoardstuff.decks import keeping as decks
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
 from hoardstuff.importing.models import Restoring, Unfilled, Upload, clear_uploads, folder
@@ -75,7 +76,7 @@ NOT_BACK = {
     "lists.ThingList": {"public_token": "as with a collection"},
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
-    "inventory.SlotBook": {},
+    "inventory.SlotBook": {}, "decks.Deck": {}, "decks.DeckCard": {},
     "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
     "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
     "inventory.ItemChange": {"action": "undoing all of it together is for where it was done"},
@@ -96,7 +97,7 @@ ELSEWHERE = {
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
     "importing.Unfilled": "only waits", "notices.Muted": "one of their settings, tested by itself",
 }  # fmt: skip
-APPS = ("inventory", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
+APPS = ("inventory", "decks", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
 
 
 def everything(person) -> dict:
@@ -252,6 +253,19 @@ def hoard(people, picture, shelf):
     coins.slot_books.create(name="Wheat cents", printed="us-cent-wheat", left_out=["1922||nod||||"])
     coins.slot_books.create(name="Pennies", maker="Ireland", face_value="1 penny", lines="1928-1968\n? 1933")
 
+    cards = Collection.objects.create(owner=robin, name="Cards", type=CollectionType.objects.get(slug="card-games"))
+    magic = "Magic: The Gathering"
+    ring = cards.items.create(title="Sol Ring", maker=magic, added_by=robin, copies=3, data={"colors": ["Colorless"]})
+    lead = cards.items.create(title="Breya", maker=magic, added_by=robin)
+    deck = cards.decks.create(
+        owner=robin, name="Artifacts", game=magic, format="commander", style="Combo", colors=["Blue"],
+        note="More lands", place=Place.objects.filter(items__isnull=False).first(),
+    )  # fmt: skip
+    house = cards.decks.create(owner=robin, name="House", game=magic, format="custom", format_name="At home")
+    decks.put(deck, ring, 2)
+    decks.put(deck, lead, 1, "commander")
+    decks.put(house, ring, 1, "side")
+
     ink = desk.items.create(title="Some ink", added_by=robin)
     additions.join(ink, pen)
     games = Collection.objects.create(owner=robin, name="Games", type=CollectionType.objects.get(slug="board-games"))
@@ -296,8 +310,8 @@ def hoard(people, picture, shelf):
     # Each from a moment of its own, long ago.
     for number, model in enumerate(
         (Item, ThingList, WishList, Wish, *map(apps.get_model, (
-            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "inventory.SlotBook",
-            "files.Attachment", "lists.ListEntry",
+            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "inventory.SlotBook", "decks.Deck",
+            "files.Attachment", "lists.ListEntry", "decks.DeckCard",
         )))
     ):  # fmt: skip
         for row in model._base_manager.order_by("pk"):
@@ -548,7 +562,7 @@ def test_from_a_collections_own_page(hoard, robin, people):
     answer = robin.post(reverse("import", args=[target.pk]), files)
     assert not Upload.objects.exists()
     chosen = {row["name"]: row["chosen"] for row in robin.get(answer.url).context["rows"]}
-    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": "", "Coins": "", "Games": ""}
+    assert chosen == {"Robin's books": str(target.pk), "Films": "", "Pens": "", "Coins": "", "Cards": "", "Games": ""}
     # In one for something else it is read as any other list.
     films = Collection.objects.create(
         owner=people["robin"], name="Stamps", type=CollectionType.objects.get(slug="stamps")
@@ -639,9 +653,13 @@ def test_files_only_as_far_as_there_is_room(hoard, robin):
 
 def test_a_new_type_isnt_made_twice(hoard, robin):
     content = download(robin)
-    bring_back(robin, content, **{"into-1": "new", "into-0": "new", "into-2": "new", "into-3": "new", "into-4": "new"})
+    bring_back(
+        robin,
+        content,
+        **{"into-1": "new", "into-0": "new", "into-2": "new", "into-3": "new", "into-4": "new", "into-5": "new"},
+    )
     assert CollectionType.objects.filter(builtin=False).count() == 1
-    assert Collection.objects.count() == 10 and PersonalType.objects.count() == 1
+    assert Collection.objects.count() == 12 and PersonalType.objects.count() == 1
 
 
 # ---- receiving and clearing up

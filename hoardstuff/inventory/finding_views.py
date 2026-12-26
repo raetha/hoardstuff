@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from hoardstuff import siteconfig
 from hoardstuff.asked import number, numbers, page_of
+from hoardstuff.decks import keeping as decks
 from hoardstuff.lending import loans
 from hoardstuff.lists.keeping import open_lists
 from hoardstuff.tracking import progress
@@ -52,6 +53,7 @@ def search(request):
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
         "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
+        "decks": decks.called(request.user, mine, query) if page.number == 1 else [],
     }  # fmt: skip
     return render(request, "search.html", context)
 

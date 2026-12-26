@@ -442,6 +442,31 @@ td a { font-weight: 650; }
 .by-part form { flex: 0 1 380px; }
 .page { margin: 0 var(--gutter) 26px; padding: 16px 14px 18px; border-radius: 8px; background: var(--board); color: var(--on-board); }
 .page h2 { margin: 0 0 12px; font-size: 24px; }
+/* Decks of cards. */
+.dots { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.dots i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--soft); }
+.wall .dots i { border-color: currentColor; }
+.sections small:has(.dots) { display: block; margin-top: 4px; }
+fieldset.colors { padding: 0; border: 0; }
+.colors legend { margin-bottom: 4px; padding: 0; font: inherit; font-weight: 650; }
+.colors legend + div { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.colors legend + div label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; cursor: pointer; }
+.deck-part { margin-bottom: 34px; }
+.deck-part h2 { font-size: 26px; margin-bottom: 8px; }
+.deck-cards { list-style: none; margin: 0 0 20px; padding: 0; }
+.deck-cards li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; border-top: 1px solid var(--line); scroll-margin-top: 12px; }
+.deck-cards li:target { background: var(--panel); }
+.deck-cards .thumb { flex: none; }
+.deck-cards li > div, .deck-cards li > .tick { flex: 1 1 0; min-width: 160px; overflow-wrap: anywhere; line-height: 1.3; }
+.deck-cards .tick { align-items: center; min-height: 44px; }
+.deck-cards small { display: block; color: var(--soft); font-size: 15px; }
+.deck-cards form { display: flex; align-items: center; gap: 8px; }
+.deck-cards .how-many { margin: 0; }
+.deck-cards .how-many b, .deck-cards .count { display: grid; place-items: center; min-width: 44px; font-variant-numeric: tabular-nums; }
+.deck-cards .how-many b { border-block: 2px solid var(--field); }
+.menu-of summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.menu-of[open] { flex-basis: 100%; }
+.few-of input { width: 74px; }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 8px; list-style: none; margin: 0; padding: 0; }
 .slots li { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
 .slots small { margin-top: 6px; font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
@@ -723,7 +748,7 @@ b.mark { border: 2px solid currentColor; font: 800 18px/1 var(--tall); }
 .how-many button { width: 44px; min-height: 44px; border: 2px solid var(--field); background: var(--panel); color: var(--ink); font: 22px/1 var(--sans); cursor: pointer; }
 .how-many button:first-child { border-radius: 6px 0 0 6px; border-right: 0; }
 .how-many button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
-@media (scripting: none) { .how-many button { display: none; } }
+@media (scripting: none) { .how-many button[type="button"] { display: none; } }
 .found h3 a { text-decoration-thickness: 1px; }
 .narrow-text { max-width: 640px; }
 .kept { list-style: none; margin: 18px 0; padding: 0; }
@@ -950,10 +975,11 @@ legend h2 { font: inherit; }
 .own-photo img { width: 90px; height: 126px; object-fit: contain; border-radius: 6px; }
 .own-photos p { margin: 0; }
 .whereabouts { list-style: none; margin: 14px 0; padding: 0; }
-.whereabouts li { display: flex; gap: 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.whereabouts li { display: flex; gap: 16px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .whereabouts li:last-child { border-bottom: 1px solid var(--line); }
 .whereabouts strong { flex: none; min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
-.whereabouts span { min-width: 0; overflow-wrap: anywhere; }
+.whereabouts form { margin-left: auto; }
+.whereabouts li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .move-some { margin-bottom: 28px; }
 .move-some select { width: auto; max-width: 100%; }
 .move-some input { width: 90px; }
@@ -1052,6 +1078,7 @@ legend h2 { font: inherit; }
   .found .row { grid-column: 1 / -1; }
   .wants > li { grid-template-columns: 76px minmax(0, 1fr); gap: 8px 16px; }
   .wants .cover .txt { font-size: 14px; }
+  .tools .pick { flex-wrap: wrap; }
   .scan { flex-wrap: wrap; }
   .scan .btn { flex: 1; min-height: 48px; white-space: normal; }
   .frow { grid-template-columns: 1fr 1fr; }
