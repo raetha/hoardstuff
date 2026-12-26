@@ -69,6 +69,24 @@ When `latest.txt` conflicts, delete your migration, take `dev`'s version of the 
 
 `scripts/check_migrations.py` finds a migration that was changed and a `latest.txt` that is behind. CI runs both scripts, the second on all three databases.
 
+Remove a column or table that isn't used any more, also one that never was. A migration that does so deletes what is in it on every server that follows `dev`, but on nobody else's until the release.
+
+### In a release
+
+What `dev` does between two releases are steps, and only servers that follow `dev` go through them. A release has one migration for each app that changed, made by comparing the last release with now. So a table that came and went never exists, and a column that was dropped and wanted back after all is never dropped. The steps are then removed.
+
+`.venv/bin/python scripts/release_migrations.py make X.Y.Z` writes them, on the release branch only. It keeps renames, and takes data steps (`RunPython`) along, after what is new and before what is dropped. It prints what a person has to settle:
+
+- **What it deletes or cuts off** is listed in the migration's `deletes`. Ask the owner about each, write down why, and say it in the changelog, so that people know before they update.
+- **Data steps** were written for the step before them. Read each as if it ran on the last release's data. Take out what only put right something that `dev` did.
+- **A column that can't be empty** and has no default needs a value for the rows that are there.
+
+A release's migration never changes once it is out. Someone who skips releases runs them one after the other.
+
+`replaces` in it names the steps. A database that has run all of them is left as it is. One that has run only some is refused when HoardStuff starts, before anything is changed, and needs the last test build once first (`structure.refuse_halfway`).
+
+`scripts/test_release.py` rehearses this in CI on every change and all three databases, with the migrations as they would be made now, or the release's own when they are here. A new database, one of the last release, one of the first and one of the newest test build have to end up with the same tables, columns, keys and indexes. No row or value may be gone that `deletes` doesn't list, and nothing may log a warning or an error. Values are only compared where the sample collections have some. Until there is a release, an old build stands in for one: remove `STAND_IN` and what uses it after the first.
+
 ## Translations
 
 A folder in `hoardstuff/locale/` is a language: it shows up in the lists by itself (`hoardstuff/languages.py`). To add one, or to bring it up to date after the text changed, run `bash scripts/translate.sh de` with its code. That needs GNU gettext. Translate the `.po` files it writes and run it again to try them. Only those are committed: the image compiles them, and doesn't build when a translation lost a placeholder. What isn't translated shows in English.
@@ -137,9 +155,14 @@ Day to day:
 Releasing, only when the owner asks:
 
 1. Do a full review and record it in [audits.md](audits.md). Run `python3 scripts/check_coins.py`, and do what it says.
-2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README, and change `IMAGE_TAG:-dev` to `IMAGE_TAG:-latest` in the Compose files and `IMAGE_TAG=dev` to `IMAGE_TAG=latest` in the `.env.example` files (`grep -rl IMAGE_TAG examples`). A test fails until they agree. The install steps stay as they are. Also for the first release, replace each app's migrations with a new `0001_initial`: databases of test builds have run a step of that name, so they are left as they are. Try that with `scripts/test_upgrade.py origin/dev`, and see what `backups/restoring.py` makes of a backup from a test build, which has steps that are then unknown. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
-3. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
-4. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
+2. On `release/X.Y.Z` off `dev`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` with a fresh empty `## [Unreleased]` above it. For the first release, delete `DRAFT`, drop the prototype note from the README, and change `IMAGE_TAG:-dev` to `IMAGE_TAG:-latest` in the Compose files and `IMAGE_TAG=dev` to `IMAGE_TAG=latest` in the `.env.example` files (`grep -rl IMAGE_TAG examples`). A test fails until they agree. The install steps stay as they are. Check the notes: `python3 scripts/release_notes.py notes X.Y.Z`.
+3. On the same branch, settle the database ("In a release", above). Add no migration to `dev` from here until the release is out.
+   1. Run `.venv/bin/python scripts/release_migrations.py unused`, and look for tables and columns that nobody uses. Drop them on `dev` first, with a step.
+   2. Check that the newest test build has all of `dev`'s migrations. Whoever has an older one needs it.
+   3. Run `.venv/bin/python scripts/release_migrations.py make X.Y.Z`, do what it prints, and read each file. What deletes people's data needs the owner's yes, and a warning in the changelog.
+   4. Run `.venv/bin/python scripts/test_release.py`.
+4. Open a pull request into `main` titled "HoardStuff X.Y.Z" with that section as its description.
+5. The owner tries the test build and squash-merges. CI publishes the image, tag and GitHub release, and resets `dev`.
 
 ### Coins of a new year
 

@@ -133,7 +133,11 @@ A repair only adds what is missing. It never deletes anything or changes what yo
 - **A column that this version doesn't know** usually comes from a newer or an unfinished build. It does no harm, unless the page says that nothing can be added without it.
 - **Anything else:** [put back a backup](#put-a-backup-back) from before it went wrong, or [report it](https://github.com/raetha/hoardstuff/issues) with what the page says.
 
-If HoardStuff can't start because the database can't be updated, the log says why. A database from a test build before 23 December 2026, 03:00 UTC, can't be updated: move the `data` folder aside and start with a new one.
+If HoardStuff can't start because the database can't be updated, the log says why.
+
+If it says that an older test build used the database last, nothing was changed. Set `IMAGE_TAG` to the last test build of the version it names, such as `0.1.0-dev.120`, and start HoardStuff once. The [list of images](https://github.com/raetha/hoardstuff/pkgs/container/hoardstuff) has them. Then go back to the tag you had. This never happens between releases.
+
+A database from a test build before 23 December 2026, 03:00 UTC, can't be updated: move the `data` folder aside and start with a new one.
 
 ## Security updates
 

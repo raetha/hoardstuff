@@ -50,11 +50,31 @@ def _pending(there) -> bool:
 
 
 def unknown_steps(there=connection) -> list[str]:
-    """Migrations of ours that ran on this database and that this version doesn't have."""
+    """Migrations of ours that ran on this database and that this version doesn't have, nor one in their place."""
     loader = MigrationExecutor(there).loader
     ours = {app for app, name in loader.disk_migrations}
-    unknown = [step for step in loader.applied_migrations if step[0] in ours and step not in loader.graph.nodes]
+    known = {*loader.disk_migrations, *(step for one in loader.replacements.values() for step in one.replaces)}
+    unknown = [step for step in loader.applied_migrations if step[0] in ours and step not in known]
     return sorted(".".join(step) for step in unknown)
+
+
+class Halfway(Exception):
+    """A test build made only some of the changes that a release has in one migration. Neither that one nor what comes
+    after it fits this database."""
+
+
+def refuse_halfway(there=connection) -> None:
+    """To be called before anything else looks at the migrations of a database that may be of a test build: Django
+    leaves out a migration that stands for others when only some of those ran, and goes on without it."""
+    loader = MigrationLoader(there)
+    for (_app, name), one in loader.replacements.items():
+        ran = [step in loader.applied_migrations for step in one.replaces]
+        if any(ran) and not all(ran) and not all(step in loader.disk_migrations for step in one.replaces):
+            version = ".".join(name.split("_")[-3:])  # 0022_release_0_1_0
+            raise Halfway(
+                _("A test build from before %(version)s used this database last, and not the newest one. Start the "
+                  "last test build of %(version)s with it once, and then this version.") % {"version": version}
+            )  # fmt: skip
 
 
 def _expected(there) -> list:
@@ -316,6 +336,7 @@ def bring_up_to_date() -> list[Finding]:
     Repairs come first, as the migrations expect to find what earlier ones made."""
     from hoardstuff.backups import making
 
+    refuse_halfway()
     MigrationLoader(connection).check_consistent_history(connection)
     making.before_an_update(repairs=any(one.fixable for one in check()))
     repair()
