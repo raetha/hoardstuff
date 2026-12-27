@@ -33,7 +33,6 @@ from django import template
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from hoardstuff import jobs, siteconfig, together
@@ -76,9 +75,21 @@ def _now_there(numbers) -> dict[int, Item]:
     """The things with these numbers and all that is in their boxes, as the database has them now. Nobody else can
     change them until the transaction is over."""
     found = {}
-    for some in batched(sorted(numbers), AT_A_TIME, strict=False):
-        rows = together.held(Item.everything.filter(Q(pk__in=some) | Q(box__in=some)).order_by("pk"))
-        found |= {row.pk: row for row in rows}
+    wanted = {*numbers} | _inside(numbers)
+    while wanted:
+        # Always by number, and from the lowest: two who want the same things would otherwise hold some each, and wait
+        # for each other. MariaDB does that to itself when it finds rows in two ways in one question.
+        for some in batched(sorted(wanted), AT_A_TIME, strict=False):
+            found |= {row.pk: row for row in together.held(Item.everything.filter(pk__in=some).order_by("pk"))}
+        wanted = _inside(numbers) - found.keys()  # what was put in a box just before that was held
+    return found
+
+
+def _inside(numbers) -> set[int]:
+    """What is in the boxes among the things with these numbers."""
+    found = set()
+    for some in batched(numbers, AT_A_TIME, strict=False):
+        found.update(Item.everything.filter(box__in=some).order_by().values_list("pk", flat=True))
     return found
 
 
