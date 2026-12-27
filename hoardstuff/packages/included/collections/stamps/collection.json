@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "stamps",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Stamps",
   "about": "Stamps by country, with their state and varieties.",
   "one": "a stamp",
@@ -15,8 +15,10 @@
   "view": "album",
   "sections": "maker",
   "lookup": "stamps",
-  "features": {
-    "places": "stamps"
+  "plugins": {
+    "coin-books": {
+      "of": "stamps"
+    }
   },
   "fields": [
     {

@@ -52,13 +52,11 @@ def _pages(shelf, book):
         (reverse("series", args=c), "missing", "viewer"),
         (reverse("missing", args=c), "missing", "viewer"),  # not for books: test_missing.py tries it
         (reverse("series_change", args=c), "post", "member"),
-        (reverse("book_start", args=c), "missing", "manager"),  # books have none: test_coin_books.py tries these
-        (reverse("book_new", args=c), "missing", "manager"),
-        (reverse("book", args=[shelf.pk, 1]), "missing", "viewer"),
-        (reverse("book_edit", args=[shelf.pk, 1]), "missing", "manager"),
-        (reverse("book_count", args=[shelf.pk, 1]), "post", "member"),
-        (reverse("book_delete", args=[shelf.pk, 1]), "post", "manager"),
-        (reverse("plugin_page", args=[*c, "decks", "new/"]), "missing", "viewer"),  # test_decks.py tries these
+        (
+            reverse("plugin_page", args=[*c, "decks", "new/"]),
+            "missing",
+            "viewer",
+        ),  # test_decks.py tries these
         (reverse("bundle_put", args=[shelf.pk, 1]), "post", "member"),
         (reverse("item_into", args=i), "post", "manager"),
         (reverse("file_add", args=i), "post", "manager"),

@@ -55,13 +55,17 @@ def _keeps(given) -> list[str]:
         if not isinstance(kind, dict):
             found.append(f"{what} has to be between braces.")
             continue
-        found += odd_names(kind, ("says", "parts", "owned", "holds", "most"), what)
+        found += odd_names(kind, ("says", "parts", "owned", "open", "holds", "most"), what)
         says = kind.get("says", {})
         if not isinstance(says, dict) or not all(NAME.fullmatch(name) and _rule(rule) for name, rule in says.items()):
             found.append(f"{what}: each of what it “says” has a length, or how many words of which length.")
+            continue
         parts = kind.get("parts", [])
         if not isinstance(parts, list) or not all(isinstance(one, str) and KEY.fullmatch(one) for one in parts):
             found.append(f"{what}: “parts” is a list of names in small letters, of 2 or more.")
+        shared = kind.get("open", [])
+        if not isinstance(shared, list) or not all(isinstance(one, str) and one in {*says} for one in shared):
+            found.append(f"{what}: “open” is a list of names from what it “says”.")
         if any(kind.get(name, True) is not True for name in ("owned", "holds")):
             found.append(f"{what}: “owned” and “holds” are true, or left out.")
         if not is_number(kind.get("most", 1), 1, 1000):

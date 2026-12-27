@@ -108,7 +108,13 @@ def _scanning(given: dict) -> list[str]:
     return found
 
 
-KNOWN = {"decks": _decks, "card-scanning": _scanning}
+def _books(given: dict) -> list[str]:
+    if given.keys() == {"of"} and given["of"] in ("coins", "stamps"):
+        return []
+    return ["“coin-books” says what its books are “of”: coins or stamps."]
+
+
+KNOWN = {"decks": _decks, "card-scanning": _scanning, "coin-books": _books}
 
 
 def problems(given) -> list[str]:

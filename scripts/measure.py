@@ -70,7 +70,7 @@ def fill(total: int) -> tuple[User, Collection]:
 def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
     """As many coins, and one of our books for them."""
     from hoardstuff.bundles import keeping as bundles
-    from hoardstuff.bundles.kinds import BOOK
+    from hoardstuff.bundles.kinds import named
 
     shelf = Collection.objects.create(owner=alex, name="Coins", type=CollectionType.objects.get(slug="coins"))
     for n in range(total):
@@ -79,7 +79,7 @@ def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
             maker="Canada" if n % 3 == 2 else "United States",
             data={"face_value": ("1 cent", "5 cents", "1 dollar")[n % 3], "mint_mark": ("", "D", "S")[n // 3 % 3]},
         )  # fmt: skip
-    return shelf, bundles.start(BOOK, shelf, "Cents", {"printed": "us-cent-wheat"}).pk
+    return shelf, bundles.start(named("coin-books", "book"), shelf, "Cents", {"printed": "us-cent-wheat"}).pk
 
 
 def fill_games(alex: User, total: int) -> Collection:
@@ -173,8 +173,8 @@ def main() -> None:
         "Places": "/places/", "Lists": "/lists/", "A list": f"/lists/{best.pk}/",
         "A list, by its link": "/shared/list/open/", "A list, by its link, searched": "/shared/list/open/?q=book+42",
         "Coins, as a tray": f"/collections/{coins.pk}/?part=unitedstates",
-        "A coin book": f"/collections/{coins.pk}/books/{book}/",
-        "Starting a coin book": f"/collections/{coins.pk}/books/new/",
+        "A coin book": f"/collections/{coins.pk}/coin-books/{book}/",
+        "Starting a coin book": f"/collections/{coins.pk}/coin-books/new/",
         "Games": f"/collections/{games.pk}/", "A game": f"/items/{game}/",
         "What goes with a game": f"/items/{game}/additions/",
         "Cards": f"/collections/{cards.pk}/", "Cards, as a list": f"/collections/{cards.pk}/?view=list",

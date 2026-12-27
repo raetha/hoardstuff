@@ -6,19 +6,21 @@ collection. Everything the plugin sees or changes goes through that, so it can't
 when it does something it didn't ask for. The guide is in the marketplace's repository."""
 
 from django import forms
+from django.utils.timezone import localdate as today
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, gettext_noop, ngettext, pgettext
 
 from hoardstuff.colors import text_on
+from hoardstuff.inventory.facets import plain
 from hoardstuff.inventory.wording import said
 
 from .asking import NotAsked
-from .here import Bundle, Here, Row, Shelf, Thing
+from .here import Bundle, Found, Here, Row, Shelf, Thing, Told
 from .shown import Away, Shown
 
 __all__ = [
-    "API", "Away", "Bundle", "Feature", "Here", "NotAsked", "Row", "Shelf", "Shown", "Thing", "_", "forms",
-    "gettext_lazy", "gettext_noop", "ngettext", "page", "pgettext", "said", "text_on",
+    "API", "Away", "Bundle", "Feature", "Found", "Here", "NotAsked", "Row", "Shelf", "Shown", "Thing", "Told", "_",
+    "forms", "gettext_lazy", "gettext_noop", "ngettext", "page", "pgettext", "plain", "said", "text_on", "today",
 ]  # fmt: skip
 
 API = 1  # raised when a plugin written for the one before would stop working
@@ -38,6 +40,10 @@ class Feature:
     def view(self, here: Here, key: str) -> Shown:
         """What one of those shows."""
         raise NotImplementedError
+
+    def begin(self, here: Here) -> dict[str, str]:
+        """What someone can begin with in a collection that is still empty: {address: "Start with a coin book"}."""
+        return {}
 
     def takes(self, kind: str, data: dict, about) -> dict | None:
         """Goes over what is about to be kept, which can come from a file that someone altered. Gives it as it should

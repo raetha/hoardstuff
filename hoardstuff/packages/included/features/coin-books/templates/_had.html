@@ -1,0 +1,1 @@
+{% if laid.missing %}{% blocktranslate trimmed with had=laid.had total=laid.total missing=laid.missing %}{{ had }} of {{ total }}, {{ missing }} missing{% endblocktranslate %}{% else %}{% blocktranslate trimmed with had=laid.had total=laid.total %}{{ had }} of {{ total }}, complete{% endblocktranslate %}{% endif %}

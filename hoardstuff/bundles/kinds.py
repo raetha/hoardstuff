@@ -29,9 +29,9 @@ class Kind:
     key: str
     # What its data can have: {"text": 300}, or {"words": 50, "each": 300} for a list of texts.
     keeps: dict[str, dict] = field(hash=False)
-    feature: str = ""  # the feature of a type that it is for, instead of those whose package names the plugin
     parts: tuple[str, ...] = ("",)  # that a thing can be in. The first is where it goes without one
     owned: bool = False  # whether it is of one person, who can change it. Or else of whoever manages the collection
+    open: tuple[str, ...] = ()  # what of its data everyone who can add things may change
     holds: bool = False  # whether the things in it are really there, and not in their place
     most: int = 200  # in one collection
     # Goes over the data once more. None when it makes no sense at all.
@@ -40,8 +40,7 @@ class Kind:
     words: Words | None = field(default=None, hash=False)  # for one that holds things
 
     def fits(self, shelf) -> bool:
-        there = getattr(shelf.type.has, self.feature) if self.feature else self.plugin in shelf.type.plugins
-        return bool(there) and not (self.holds and shelf.public)
+        return self.plugin in shelf.type.plugins and not (self.holds and shelf.public)
 
     def clean(self, data) -> dict | None:
         """What of this may be kept. It can come from a form, or from a file that someone altered."""
@@ -63,40 +62,14 @@ class Kind:
         return found
 
 
-def _book(data: dict) -> dict | None:
-    from hoardstuff.inventory.printed_books import by_key
-
-    if "printed" in data:
-        data.pop("lines", None)
-        return data if data["printed"] in by_key() else None
-    return data if data.get("lines") else None
-
-
-def _book_name(book) -> str:
-    from hoardstuff.inventory.slots import name_of
-
-    return name_of(book)
-
-
-BOOK = Kind(
-    "coin-books", "book",
-    {
-        "printed": {"text": 40},  # the key of one from printed_books.py. The rest says it here
-        "maker": {"text": 300},  # the country
-        "face_value": {"text": 60},
-        "lines": {"text": 20_000},  # what has a place in it, as someone wrote it
-        "left_out": {"words": 1500, "each": 300},  # the keys of places that nobody here wants to fill
-    },
-    feature="places", check=_book, called=_book_name,
-)  # fmt: skip
 NONE = Kind("", "", {})
 
 
-def every() -> tuple[Kind, ...]:
-    """All that this server knows: what its plugins keep, and coin books."""
+def every() -> list[Kind]:
+    """All that this server knows: what its plugins keep."""
     from hoardstuff.plugins import running  # it needs the tables to be there
 
-    return (*running.kinds(), BOOK)
+    return running.kinds()
 
 
 def holding() -> list[Kind]:

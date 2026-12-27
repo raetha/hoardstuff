@@ -228,7 +228,7 @@ def _one(user, shelf, key: str, row, whole, by_key: dict, by_title: dict, by: st
 
 
 def spot_of(user, shelf, adds: bool, member, things: list, left_out: bool) -> Spot:
-    """Who has *member*, of the *things* that fit it. Coin books ask this too: see slots.py."""
+    """Who has *member*, of the *things* that fit it."""
     items = [item for item in things if item.collection_id == shelf.pk]
     others = [item for item in things if item.collection_id != shelf.pk]
     # Someone who only looks at a friend's collection wants to know what the friend lacks.
