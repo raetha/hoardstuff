@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import get_packages  # noqa: E402
 
+NAME = checking.SECTIONS["collections"]
 BOOKS = packages.INCLUDED / "collections" / "books"
 
 
@@ -27,7 +28,7 @@ PAGES = {"sum": "pages", "label": "Pages in all", "largest": "The longest", "say
 
 
 def _books(**changes) -> dict:
-    return json.loads((BOOKS / checking.NAME).read_text()) | changes
+    return json.loads((BOOKS / NAME).read_text()) | changes
 
 
 def test_ours_are_as_the_marketplace_has_them():
@@ -121,14 +122,14 @@ def test_only_descriptions_are_let_in(books, name):
     (books / name).parent.mkdir(parents=True, exist_ok=True)
     (books / name).write_text("{}")
     with pytest.raises(checking.Problems, match="can't be in a package"):
-        checking.look(books)
+        checking.look(books, "collections")
 
 
 def test_a_link_to_another_file_is_not_followed(books, tmp_path):
     (tmp_path / "secret").write_text("{}")
     (books / "README.md").symlink_to(tmp_path / "secret")
     with pytest.raises(checking.Problems, match=r"README\.md can't be"):
-        checking.look(books)
+        checking.look(books, "collections")
 
 
 @pytest.mark.parametrize(
@@ -142,14 +143,14 @@ def test_a_link_to_another_file_is_not_followed(books, tmp_path):
     ],
 )
 def test_a_file_that_can_not_be_read(books, text, says):
-    (books / checking.NAME).write_text(text, errors="surrogateescape")
+    (books / NAME).write_text(text, errors="surrogateescape")
     with pytest.raises(checking.Problems, match=says):
-        checking.look(books)
+        checking.look(books, "collections")
 
 
 def test_the_folder_has_the_name_of_the_package(books):
     with pytest.raises(checking.Problems, match="is called novels"):
-        checking.look(books.rename(books.parent / "novels"))
+        checking.look(books.rename(books.parent / "novels"), "collections")
 
 
 GERMAN = {
@@ -176,13 +177,13 @@ def test_a_translation_that_is_wrong(books, changes, says):
     (books / "locale").mkdir()
     (books / "locale" / "de.json").write_text(json.dumps(GERMAN | changes))
     with pytest.raises(checking.Problems, match=re.escape(says)):
-        checking.look(books)
+        checking.look(books, "collections")
 
 
 def test_a_package_brings_its_own_translations(books, db, monkeypatch):
     (books / "locale").mkdir()
     (books / "locale" / "de.json").write_text(json.dumps(GERMAN))
-    monkeypatch.setattr(wording, "COLLECTIONS", [packages.Package(*checking.look(books))])
+    monkeypatch.setattr(wording, "COLLECTIONS", [packages.Package(*checking.look(books, "collections"))])
     for kept in (wording._translated, wording._of_noun, wording._words):
         kept.cache_clear()
     kind = CollectionType.objects.get(slug="books")
@@ -199,6 +200,43 @@ def test_a_package_brings_its_own_translations(books, db, monkeypatch):
 
 def test_the_command_says_which_are_fine(books, capsys):
     assert main([str(books)]) == 0 and "books 1.0.0 is fine." in capsys.readouterr().out
-    (books / checking.NAME).write_text(json.dumps(_books(version="new")))
+    (books / NAME).write_text(json.dumps(_books(version="new")))
     assert main([str(books)]) == 1 and "three numbers" in capsys.readouterr().out
     assert main([str(packages.INCLUDED)]) == 0
+
+
+# ---- themes
+
+
+def _harbour(**changes) -> dict:
+    spec = json.loads(json.dumps(packages.THEMES["harbour"].spec))
+    for mode in ("light", "dark"):
+        spec[mode] |= changes.pop(mode, {})
+    return spec | changes
+
+
+@pytest.mark.parametrize(
+    ("changes", "says"),
+    [
+        ({"dark": {"glow": "#ffffff"}}, "each of these colours, and no others"),
+        ({"light": {"bg": "red"}}, "looks like #1f1428"),
+        ({"light": {"bg": "#ffffff;x:url(//evil.example)"}}, "looks like #1f1428"),
+        ({"light": {"bg": None}}, "looks like #1f1428"),
+        ({"light": {"soft": "#cccccc"}}, "soft on bg is hard to read"),
+        ({"css": "body {}"}, "“css” isn't known"),
+        ({"version": 1}, "three numbers"),
+    ],
+)
+def test_what_is_wrong_with_a_theme(changes, says):
+    assert checking.theme_problems(_harbour()) == []
+    assert says in "\n".join(checking.theme_problems(_harbour(**changes)))
+
+
+def test_a_theme_is_translated_but_counts_nothing(tmp_path):
+    folder = shutil.copytree(packages.INCLUDED / "themes" / "harbour", tmp_path / "harbour")
+    (folder / "locale").mkdir()
+    (folder / "locale" / "de.json").write_text(json.dumps({"words": {"Harbour": "Hafen"}}))
+    assert checking.look(folder, "themes")[1] == {"de": {"words": {"Harbour": "Hafen"}}}
+    (folder / "locale" / "de.json").write_text(json.dumps(GERMAN | {"words": {}}))
+    with pytest.raises(checking.Problems, match="as many texts"):
+        checking.look(folder, "themes")

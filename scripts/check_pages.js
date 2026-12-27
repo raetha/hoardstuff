@@ -11,7 +11,12 @@ const axe = fs.readFileSync(process.argv[2], "utf8");
 const site = new URL(process.argv[3] ?? "http://localhost:8000");
 const PEOPLE = ["alex", "robin"];
 const PASSWORD = "look-around";
-const THEMES = ["hoardstuff", "library", "harbour", "contrast"];
+const PACKAGES = `${__dirname}/../hoardstuff/packages/included/themes`;
+const THEMES = { hoardstuff: "", contrast: "" }; // the style attribute of each
+for (const name of fs.readdirSync(PACKAGES)) {
+  const { light, dark } = JSON.parse(fs.readFileSync(`${PACKAGES}/${name}/theme.json`));
+  THEMES[name] = Object.keys(light).map((color) => `--${color}:light-dark(${light[color]},${dark[color]})`).join(";");
+}
 const SCREENS = [
   { width: 1280 }, { width: 390 }, { width: 320 },
   { width: 1280, text: 32 }, { width: 390, text: 32 }, // someone who set text at 200% in their browser
@@ -101,11 +106,12 @@ async function look(name, screen, paths) {
       await page.evaluate(axe);
       (await page.evaluate(judge, true)).forEach(tell);
       if (screen !== SCREENS[0]) continue; // colours are the same on every screen
-      for (const theme of THEMES) for (const mode of ["light", "dark"]) {
-        await page.evaluate(([theme, mode]) => {
+      for (const [theme, style] of Object.entries(THEMES)) for (const mode of ["light", "dark"]) {
+        await page.evaluate(([theme, mode, style]) => {
           Object.assign(document.documentElement.dataset, { theme, mode });
+          document.documentElement.style.cssText = style;
           document.getAnimations().forEach((one) => one.cancel());
-        }, [theme, mode]);
+        }, [theme, mode, style]);
         (await page.evaluate(judge, false)).forEach((what) => tell(`${what} [${theme}, ${mode}]`));
       }
     }

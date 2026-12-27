@@ -11,9 +11,10 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
-from hoardstuff import siteconfig
+from hoardstuff import packages, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.colors import BLACK, INK, PAPER, READABLE, contrast, mix, stand_out, text_on
+from hoardstuff.inventory.wording import said
 
 MODES = ("light", "dark")
 PARTS = ("bar", "buttons", "background")
@@ -180,7 +181,13 @@ def theme_choices(values: dict[str, str]) -> list[tuple[str, str]]:
     read those colours; to take that away too, leave it out here and in *look*."""
     if siteconfig.on(values["site_colors"]):
         return [(SITE, _("This server's colours")), (User.Theme.CONTRAST.value, User.Theme.CONTRAST.label)]
-    return list(User.Theme.choices)
+    first, last = User.Theme.choices
+    return [first, *((key, said(theme.spec["name"])) for key, theme in packages.THEMES.items()), last]
+
+
+def samples(values: dict[str, str]) -> list[tuple[str, str, str]]:
+    """The same with the colours of each, for a style attribute."""
+    return [(key, name, style(values) if key == SITE else packages.colors(key)) for key, name in theme_choices(values)]
 
 
 def look(user, values: dict[str, str]) -> dict:
@@ -188,8 +195,10 @@ def look(user, values: dict[str, str]) -> dict:
     own = siteconfig.on(values["site_colors"])
     if own and theme != User.Theme.CONTRAST:
         theme = SITE
+    elif theme not in packages.THEMES and theme not in User.Theme:
+        theme = User.Theme.HOARDSTUFF  # theirs isn't here any more
     logos = _logos(values)
-    styles = [style(values)] if theme == SITE else []
+    styles = [colors] if (colors := style(values) if theme == SITE else packages.colors(theme)) else []
     if own and logos:
         styles.append(_behind_logo(_colors(values)))
     return {

@@ -1,9 +1,10 @@
-"""Types of collections as packages: a folder with a description, and no code.
+"""Types of collections and themes as packages: a folder with a description, and no code.
 
 Ours come from https://github.com/raetha/hoardstuff-marketplace, and `included` holds a copy of them, so that a server
 without internet lacks nothing. Never change that copy: change the marketplace and run scripts/get_packages.py.
 
-Nothing here imports from the rest of HoardStuff beside the names of features, since most of that needs this."""
+Nothing here imports from the rest of HoardStuff beside the names of features and what can be read on what, since most
+of that needs this."""
 
 from dataclasses import dataclass, field
 from functools import cache, cached_property
@@ -43,12 +44,22 @@ class Package:
         }  # fmt: skip
 
 
-def found(folder: Path) -> list[Package]:
-    """The packages in a folder, by name. One that is wrong stops everything: ours are checked before they get here."""
-    return [Package(*checking.look(path)) for path in sorted((folder / "collections").iterdir()) if path.is_dir()]
+def found(folder: Path, section: str) -> list[Package]:
+    """The packages of a section, by name. One that is wrong stops everything: ours are checked before they get here."""
+    return [Package(*checking.look(path, section)) for path in sorted((folder / section).iterdir()) if path.is_dir()]
 
 
-COLLECTIONS = found(INCLUDED)
+COLLECTIONS = found(INCLUDED, "collections")
+THEMES = {package.key: package for package in found(INCLUDED, "themes")}
+
+
+@cache
+def colors(theme: str) -> str:
+    """The colours of a theme for a style attribute, or nothing for one that is in app.css."""
+    if theme not in THEMES:
+        return ""
+    light, dark = (THEMES[theme].spec[mode] for mode in ("light", "dark"))
+    return ";".join(f"--{name}:light-dark({light[name]},{dark[name]})" for name in checking.COLORS)
 
 
 @cache
