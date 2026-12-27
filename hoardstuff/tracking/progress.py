@@ -15,11 +15,10 @@ from .models import WORDS, Personal
 NEW = "new"  # not started, whether or not they said they want to
 # What nobody says about a thing by itself, so it isn't in WORDS.
 NEW_WORDS = {
-    "books": gettext_lazy("Unread"),
-    "comics": gettext_lazy("Unread"),
-    "screen": gettext_lazy("Unwatched"),
-    "boardgames": gettext_lazy("Unplayed"),
-    "videogames": gettext_lazy("Unplayed"),
+    "read": gettext_lazy("Unread"),
+    "watched": gettext_lazy("Unwatched"),
+    "played": gettext_lazy("Unplayed"),
+    "played through": gettext_lazy("Unplayed"),
 }
 
 
@@ -27,8 +26,8 @@ def words(shelves) -> dict[str, str]:
     """What to call each step for the things in these collections, such as "Unread". Words that fit all of them when
     they hold both books and films."""
     said = defaultdict(set)
-    for lookup in {shelf.type.lookup for shelf in shelves} & WORDS.keys():
-        for step, word in (WORDS[lookup] | {NEW: NEW_WORDS[lookup]}).items():
+    for way in {shelf.type.has.progress for shelf in shelves} & WORDS.keys():
+        for step, word in (WORDS[way] | {NEW: NEW_WORDS[way]}).items():
             said[step].add(str(word))
     fits_all = {
         NEW: _("Not started"),
@@ -70,7 +69,7 @@ def tell(user, items) -> None:
                 works[kind, work].add(_part(data, number))
     for item in items:
         item.rated, item.far = rated.get(item.pk), ()
-        if item.collection.type.lookup not in WORDS:
+        if not item.collection.type.has.progress:
             continue
         step = status.get(item.pk, "")
         if step in (Status.READING, Status.STOPPED, Status.READ):

@@ -17,7 +17,7 @@ from hoardstuff.asked import kept, page_of
 
 from . import looks, missing, series
 from .access import open_collection
-from .models import ADDS, Collection, CollectionType, Item
+from .models import ADDS, Collection, Item
 from .wording import said
 
 A_PAGE = 60  # of what is missing
@@ -35,7 +35,7 @@ def _by(asked) -> str:
 
 def _label(shelf, by: str) -> str:
     """What the page calls it: a series, a set, a theme or an artist."""
-    return str(series.BY_MAKER.get(shelf.type.lookup, _("Made by"))) if by else said(shelf.type.series_label)
+    return str(shelf.type.has.by_maker or _("Made by")) if by else said(shelf.type.series_label)
 
 
 def _to_add(shelf, spot, layout) -> str:
@@ -56,14 +56,14 @@ def _to_wish(shelf, spot, layout) -> str:
     )
 
 
-def _uncounted(kind: str) -> str:
+def _uncounted(why: str) -> str:
     """Why some of what a source lists doesn't count."""
-    match kind:
-        case "cards":
+    match why:
+        case "past the set":
             return _("Their numbers are past the size printed on the set, so they aren't counted.")
-        case "lego":
+        case "no pieces":
             return _("These have no pieces, such as books and key rings, so they aren't counted.")
-        case "music":
+        case "not albums":
             return _("Live albums, compilations, EPs and the like aren't counted.")
     return _("These have no whole number in the series, so they aren't counted.")
 
@@ -105,7 +105,7 @@ def series_page(request, pk):
     layout = series.lay_out(request.user, shelf, [key], by=by).get(key) if key else None
     if layout is None or not any(spot.items for spot in layout.spots):
         raise Http404
-    parts = layout.parts if shelf.type.lookup == CollectionType.Lookup.LEGO else []
+    parts = layout.parts if shelf.type.has.in_parts else []
     part = request.GET.get("part", "")
     if part := part if part in dict(parts) else "":
         layout = layout.only(part)
@@ -132,7 +132,7 @@ def series_page(request, pk):
         "row": layout.on_shelf(shelf, together=20 if layout.total <= 100 else 1), "elsewhere": layout.of("elsewhere"),
         "can_ask": series.can_ask(shelf, by), "wants_key": series.wants_key(shelf, by) if can_add else None,
         "page": page, "kept": kept(request, "page"), "parts": parts, "part": part,
-        "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.lookup),
+        "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.has.uncounted),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,
         "source_name": layout.row and lookup.source_name(layout.row.source) or _("the source"),
     }  # fmt: skip

@@ -14,7 +14,6 @@ from .facets import plain
 from .models import Item
 from .wording import said
 
-BY_YEAR = ("coin", "stamp")  # shapes
 ANY = "_any"  # in an address: whatever it says, as long as it says something
 
 
@@ -65,7 +64,7 @@ def _among(field: dict, has: dict, chosen: str) -> Pick:
 def picks_of(shelf, given) -> list[Pick]:
     """What can be picked in this collection, and what is. *given* is the query of its page."""
     found = []
-    if shelf.type.shape in BY_YEAR and (years := _written(shelf.pk, "year")):
+    if shelf.type.has.by_year and (years := _written(shelf.pk, "year")):
         chosen = given.get("year", "")
         chosen = chosen if chosen in map(str, years) else ""
         options = [(str(year), str(year)) for year in sorted(years)]

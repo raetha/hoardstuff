@@ -9,7 +9,7 @@ from hoardstuff.inventory.access import open_item
 from hoardstuff.inventory.models import Action
 
 from .forms import PersonalForm
-from .models import WORDS, Personal
+from .models import Personal
 
 
 def of(user, item) -> Personal:
@@ -24,7 +24,7 @@ def shown(user, item) -> dict:
     mine = of(user, item)
     reads = [{name: parse_date(day) for name, day in read.items()} for read in reversed(mine.reads)]
     ask = _("Say what you think of it")
-    if mine.item.collection.type.lookup in WORDS:
+    if mine.item.collection.type.has.progress:
         ask = _("Say how far you are, or what you think of it")
     return {"mine": mine, "reads": reads, "yours": PersonalForm(instance=mine), "yours_ask": ask}
 

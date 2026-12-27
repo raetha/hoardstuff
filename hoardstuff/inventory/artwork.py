@@ -13,10 +13,6 @@ SURE, SURE_FRAMED = 0.33, 0.26  # how clear and large it has to be. A frame that
 WHOLE = [(0, 0), (100, 0), (100, 100), (0, 100)]
 
 
-def is_art(kind) -> bool:
-    return kind.lookup == kind.Lookup.ART
-
-
 def is_whole(corners) -> bool:
     """Whether these are the corners of the photo itself."""
     return all(abs(x - at_x) <= 1 and abs(y - at_y) <= 1 for (x, y), (at_x, at_y) in zip(corners, WHOLE, strict=True))

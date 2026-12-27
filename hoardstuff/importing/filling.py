@@ -36,23 +36,25 @@ def _same_work(item: Item, found) -> bool:
     return bool(item.year and found.year and abs(item.year - found.year) <= 1)
 
 
-def _words(item: Item, kind: str) -> lookup.Words:
-    if kind == "cards":
+def _words(item: Item) -> lookup.Words:
+    has = item.collection.type.has
+    if has.editions == "printings":
         return lookup.Words(title=item.title, maker=item.maker, publisher=item.series, number=item.series_number)
-    if kind == "lego" and (number := item.data.get("set_number")):
+    if has.set_number and (number := item.data.get("set_number")):
         return lookup.Words(number=number)
-    if kind == "comics" and item.series and "#" in item.title:
+    if has.issues and item.series and "#" in item.title:
         return lookup.Words(title=item.series, number=item.series_number)
-    maker = re.split(r"[,;]", item.maker)[0] if kind in ("books", "music") else ""
+    maker = re.split(r"[,;]", item.maker)[0] if has.one_maker else ""
     return lookup.Words(title=item.title, maker=maker)
 
 
-def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, bool]:
+def _match(item: Item, candidates) -> tuple[lookup.Candidate | None, bool]:
     """The result that is this thing, and whether it is about this edition."""
-    if kind == "lego" and (number := item.data.get("set_number")):
+    has = item.collection.type.has
+    if has.set_number and (number := item.data.get("set_number")):
         # Its number says it all, and a list may call it something else. Without a dash it is the usual version.
         return next((one for one in candidates if one.source_id in (number, f"{number}-1")), None), True
-    if kind == "comics":
+    if has.issues:
         # The series says it when it has its year in it. Without one, only a single run may have this issue.
         named = [one for one in candidates if simple(one.title) == simple(item.title)]
         sure = [one for one in named if one.series == item.series or _same_work(item, one)]
@@ -60,13 +62,13 @@ def _match(item: Item, kind: str, candidates) -> tuple[lookup.Candidate | None, 
     same = [one for one in candidates if _same_work(item, one)]
     if seasons.read(item.data):
         same.sort(key=lambda one: one.year != item.year)  # there can be two series of that name
-    if kind == "cards":
+    if has.editions == "printings":
         # A card is one of many printings, so what was said about its set has to leave only one.
         told = [one for one in same if one.series_number]
         if (item.series or item.series_number) and len(told) == 1:
             return told[0], True
         return next(iter(same), None), False
-    return next(iter(same), None), kind not in ("books", "music")
+    return next(iter(same), None), not has.one_maker
 
 
 def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
@@ -77,14 +79,14 @@ def _look_up(item: Item) -> tuple[lookup.Candidate | None, bool]:
         if source and lookup.ready(source):
             return lookup.again(source, known.remote_id, kind), True
     # Barcodes of films and games only lead to shop names, and the source for those allows few questions a day.
-    if kind in ("music", "comics") and item.identifier or identifiers.is_isbn(item.identifier):
+    if item.collection.type.has.barcodes and item.identifier or identifiers.is_isbn(item.identifier):
         found = lookup.find(kind, item.identifier, shops=False)
         if found.certain:
             return lookup.enrich(found.candidates[0]), True
-    found = lookup.find(kind, _words(item, kind))
+    found = lookup.find(kind, _words(item))
     if found.problems and not found.candidates:
         raise lookup.SourceError(found.problems[0])
-    match, this_edition = _match(item, kind, found.candidates)
+    match, this_edition = _match(item, found.candidates)
     if match and (platform := item.data.get("platform")) in match.platforms:
         match = match.on(platform)
     if match and match.show and (held := seasons.read(item.data)):
@@ -103,7 +105,7 @@ def fill(item: Item, picked: dict | None = None) -> None:
     found, this_edition = _look_up(item)
     if not found:
         return
-    if item.collection.type.lookup == "comics" and item.data.get("format") == "Digital":
+    if item.collection.type.has.issues and item.data.get("format") == "Digital":
         found = replace(found, identifier="")  # the barcode is on the paper one
     fetched = covers.fetch(found.pictures)
     # The source can take seconds, so only now is the thing read again and changed.
@@ -122,7 +124,7 @@ def fill(item: Item, picked: dict | None = None) -> None:
                 for path in same:
                     if details.read(fresh, path) is None:
                         details.write(fresh, path, details.tidy(known[path], found.data.get(known[path].key)))
-            if this_edition or item.collection.type.lookup != "cards":  # another printing looks different
+            if this_edition or item.collection.type.has.editions != "printings":  # another printing looks different
                 covers.take(fresh, found.pictures, cover)
 
 

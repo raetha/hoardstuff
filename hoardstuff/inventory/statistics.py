@@ -242,7 +242,7 @@ class Page:
             for facet in facets.facets_of(shelves)
             if facet.key not in OVERALL and (alone or facet.key not in ALONE)
         }
-        charts = [one for one in self.lego(items, ways, scope, paid) if one] if kind.lookup == "lego" else []
+        charts = [one for one in self.lego(items, ways, scope, paid) if one] if kind.has.charts == "lego" else []
         for facet in ways.values():
             if chart := self.bars(items, facet, scope=scope):
                 charts.append(chart)

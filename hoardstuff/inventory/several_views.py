@@ -85,7 +85,7 @@ class ChangeForm(forms.Form):
             self.fields["list_out"] = forms.ChoiceField(
                 label=_("Take them out of a list"), required=False, choices=[("", LEAVE), *offered]
             )
-        said_of = {thing.collection.type.lookup for thing in things}
+        said_of = {thing.collection.type.has.progress for thing in things}
         if len(said_of) == 1 and (words := WORDS.get(said_of.pop())):
             self.fields["status"] = forms.ChoiceField(
                 label=_("How far you are"), required=False, help_text=_("Only you see this."),

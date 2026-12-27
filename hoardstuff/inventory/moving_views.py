@@ -47,7 +47,7 @@ def place_scan(request, pk):
         return redirect("place_scan", pk)
     context = {
         "place": here, "around": here.trail[:-1], "answer": answer, "log": _log(request, places, here, shelves),
-        "small": any(shelf.type.lookup == "comics" for shelf in shelves.values()), "labels": True,
+        "small": any(shelf.type.has.issues for shelf in shelves.values()), "labels": True,
         "longest": Tag.LONGEST,
     }  # fmt: skip
     return render(request, "_moved.html" if "X-Fragment" in request.headers else "place_scan.html", context)

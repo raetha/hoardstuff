@@ -16,12 +16,12 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import additions, artwork, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
+from . import additions, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
 from .item_views import own_values
-from .models import ADDS, CollectionType, Item
+from .models import ADDS, Item
 from .places import Places
 
 IN_A_BAY = 40  # of the thing's series
@@ -66,7 +66,7 @@ def item(request, pk):
         "credit": lookup.credit(thing.source), "can_edit": can_edit,
         **_series_of(user, thing, series, shelves), **same_work,
         **_card_copies(user, thing, same_work["twins"], pictures, places),
-        "can_cut": artwork.is_art(thing.collection.type),
+        "can_cut": thing.collection.type.has.framed,
         "pictures": pictures, "other_side": _other_side(thing, pictures), "glance": columns.glance(thing),
         "asked_again": can_edit and thing.source in lookup.asked_again(),
         "own_values": own_values(thing) if can_edit else [],
@@ -85,7 +85,7 @@ def item(request, pk):
     kind = thing.collection.type.lookup
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
     # What was made once isn't for sale there under its name.
-    context |= {"amazon_page": page, "amazon_search": "" if kind in ("art", "jewelry") else search}
+    context |= {"amazon_page": page, "amazon_search": search if thing.collection.type.has.in_shops else ""}
     context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | decks.of_item(user, thing)
     return render(request, "item.html", context)
 
@@ -112,7 +112,7 @@ def _other_side(thing, pictures: list):
     if thing.look.shape not in ("card", "coin", "note") or not thing.cover:
         return None
     # Beside the picture that a source has of a card, a photo is of someone's own copy, which stands further down.
-    if copies.are_cards(thing.collection.type) and any(p.source_url and p.name == thing.cover for p in pictures):
+    if thing.collection.type.has.one_card and any(p.source_url and p.name == thing.cover for p in pictures):
         return None
     return next((picture for picture in pictures if picture.name != thing.cover), None)
 
@@ -145,7 +145,7 @@ def _goes_with(user, thing, shelves: dict, *, can_edit: bool) -> dict:
         "goes_with": bases, "additions": shown, "can_ask_additions": can_edit and additions.can_ask(thing),
         "additions_source": lookup.source_name(shown.row.source) if shown.row and shown.row.source else "",
         # A board game's expansions are few, and why someone looks. Add-ons can be dozens of costumes.
-        "open_missing": thing.collection.type.lookup == CollectionType.Lookup.BOARDGAMES,
+        "open_missing": thing.collection.type.has.few_additions,
     }  # fmt: skip
 
 
@@ -204,7 +204,7 @@ def _same_work(user, thing, shelves: dict, places: Places) -> dict[str, list[Ite
 def _card_copies(user, thing, twins: list[Item], pictures: list, places: Places) -> dict:
     """The copies of a card that this person sees, this one among them, each with its own photos and what sets it
     apart. They are always in the same order, so that nothing moves from one to the next."""
-    if not copies.are_cards(thing.collection.type):
+    if not thing.collection.type.has.one_card:
         return {}
     values.tell(user, *twins)
     thing.photos = copies.own_photos(thing, pictures)

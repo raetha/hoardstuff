@@ -9,7 +9,8 @@ from django.views.decorators.cache import never_cache
 from hoardstuff import jobs, lookup
 from hoardstuff.lookup import SourceError, pictures
 
-from .models import Collection, CollectionType
+from . import features
+from .models import Collection
 
 log = logging.getLogger(__name__)
 WAIT = 10 * 60  # seconds before a page asks for the list again
@@ -25,7 +26,7 @@ def _fetch() -> None:
 @jobs.every(minutes=60)
 def fetch_card_pictures() -> None:
     """New cards come out all the time. A server where nobody collects cards never asks for the list."""
-    if pictures.due() and Collection.objects.filter(type__lookup=CollectionType.Lookup.CARDS).exists():
+    if pictures.due() and Collection.objects.filter(type__lookup__in=features.looked_up_as("recognized")).exists():
         _fetch()
 
 

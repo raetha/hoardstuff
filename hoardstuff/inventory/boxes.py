@@ -62,18 +62,18 @@ def start(box: Item, *, by) -> Item:
 def add_titles(box: Item, text: str, *, by) -> list[Item]:
     """Adds a thing for each line, such as "Alien (1979)". Ones that are in there already are left out."""
     there = {item.called.casefold() for item in box.contents.all()}
-    kind, made = box.collection.type.lookup, []
+    has, made = box.collection.type.has, []
     for line in text.splitlines()[:MOST_LINES]:
         item, title = start(box, by=by), " ".join(line[:LONGEST_LINE].split())
         if dated := re.fullmatch(r"(.+?)\s*\((\d{4})\)", title, re.ASCII):
             title, item.year = dated[1], int(dated[2])
-        if kind == "screen":
+        if has.seasons:
             title, held, _ = seasons.from_shop(title)
             item.data |= {seasons.FIELD: held} if held else {}
         item.title = title[:300]
         if item.title and item.called.casefold() not in there:
             there.add(item.called.casefold())
-            if kind in ("books", "music"):  # the films in a box are often by several people
+            if has.one_maker:  # the films in a box are often by several people
                 item.maker = box.maker
             details.save(item, before={}, by=by)
             made.append(item)

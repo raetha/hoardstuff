@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff import kept
 from hoardstuff.groups.models import Group, GroupMember
 
-from . import identifiers, looks, seasons, wording
+from . import features, identifiers, looks, seasons, wording
 
 
 def _plain(text: str) -> str:
@@ -93,6 +93,11 @@ class CollectionType(models.Model):
         return self.name
 
     @property
+    def has(self) -> features.Features:
+        """What HoardStuff can do for these: see features.py."""
+        return features.of(self.lookup, self.shape)
+
+    @property
     def one(self) -> str:
         """The noun with its article, as in "Add an album"."""
         return wording.one(self)
@@ -100,12 +105,12 @@ class CollectionType(models.Model):
     @property
     def series_label(self) -> str:
         """What a series of these is called, in English: `wording.said` translates it. Cards come in sets."""
-        return wording.SET if self.builtin and self.slug in ("card-games", "sports-cards") else wording.SERIES
+        return wording.SET if self.builtin and self.has.has_sets else wording.SERIES
 
     @property
     def usual_view(self) -> str:
         """How a collection of these opens. What has no spine is known by its front."""
-        return self.view or (self.View.ALBUM if self.shape in looks.FLAT else self.View.SHELF)
+        return self.view or (self.View.ALBUM if self.has.flat else self.View.SHELF)
 
     @property
     def by_hand(self) -> bool:

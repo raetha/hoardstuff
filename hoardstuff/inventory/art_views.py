@@ -16,13 +16,13 @@ from .models import Action, Picture
 def is_next(thing) -> bool:
     """Whether someone who just added this photo goes on to cut it. One of the back or the signature is fine as it is,
     once the image is there."""
-    return artwork.is_art(thing.collection.type) and not thing.pictures.filter(cut=Picture.Cut.IMAGE).exists()
+    return thing.collection.type.has.framed and not thing.pictures.filter(cut=Picture.Cut.IMAGE).exists()
 
 
 def art_cut(request, pk, picture):
     thing = open_to_change(request.user, pk)
     chosen = get_object_or_404(thing.pictures.filter(source_url=""), pk=picture)
-    if not artwork.is_art(thing.collection.type) or (photo := covers.opened(chosen)) is None:
+    if not thing.collection.type.has.framed or (photo := covers.opened(chosen)) is None:
         raise Http404
     asked = request.method == "POST"
     found = (None, None) if asked else artwork.look(photo)

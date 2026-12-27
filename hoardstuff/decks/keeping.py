@@ -14,7 +14,7 @@ MOST = 200  # decks in one collection
 
 
 def has_decks(shelf) -> bool:
-    return shelf.type.lookup == shelf.type.Lookup.CARDS and not shelf.public
+    return shelf.type.has.decks and not shelf.public
 
 
 def can_change(deck: Deck, user) -> bool:

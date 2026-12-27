@@ -31,7 +31,6 @@ SORTS = {
     # What isn't in a series comes after all that are.
     "series": ("", [Case(When(series_key="", then=1), default=0), *whole_series.IN_ORDER]),
 }
-USUAL_SORT = {"card": "series", "coin": "year", "stamp": "year"}  # as they are kept
 REMEMBERED = 60  # collections to know the last view of
 SETS_A_PAGE, OF_A_SET = 8, 24  # a set of cards can have hundreds, and only its first ones fit beside its name
 NARROWS = ("part", "view", "sort", "q", "only", "whose", "where", "series", "page", "year")
@@ -54,7 +53,7 @@ def public(request, token):
 def _view_asked(request, shelf, twice) -> tuple[str, dict, dict]:
     """How to show this collection, the ways there are, and which have nothing to show. *twice* are its things that
     someone has more of."""
-    flat, asked_for = shelf.type.shape in looks.FLAT, request.GET.get("view")
+    flat, asked_for = shelf.type.has.flat, request.GET.get("view")
     view = asked_for or _last_view(request, shelf) or shelf.usual_view
     missing = {"series": not shelf.items.exclude(series_key="").exists(), "editions": not twice.exists()}
     views = looks.views_of(shelf.type)
@@ -91,9 +90,9 @@ def _of_person(items, shelf, people, whose: str) -> tuple:
 
 
 def _collection_page(request, shelf):
-    flat, twice = shelf.type.shape in looks.FLAT, _in_editions(request.user, shelf)
+    flat, twice = shelf.type.has.flat, _in_editions(request.user, shelf)
     view, views, missing = _view_asked(request, shelf, twice)
-    usual_sort = USUAL_SORT.get(shelf.type.shape, "title")
+    usual_sort = shelf.type.has.sorted_by
     sort = request.GET.get("sort", usual_sort)
     sort = sort if sort in SORTS else usual_sort
     query = request.GET.get("q", "").strip()

@@ -61,7 +61,7 @@ def scan(request):
 
 def _has_comics(shelves) -> bool:
     """Whether the camera should look for the small barcode of a comic too. That takes a moment longer."""
-    return any(shelf.type.lookup == CollectionType.Lookup.COMICS for shelf in shelves)
+    return any(shelf.type.has.issues for shelf in shelves)
 
 
 def _could_hold(shelves: dict, code: str, tag: str) -> list:
@@ -74,13 +74,12 @@ def _could_hold(shelves: dict, code: str, tag: str) -> list:
         address, name = ("item_new", "identifier") if by_hand else ("item_find", "q")
         asked = {name: code} if code else {"tag": tag}
         shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode(asked)}"
-    Lookup = CollectionType.Lookup
     if not code:
         return fitting
     if len(code) > 13:
-        return sorted(fitting, key=lambda shelf: shelf.type.lookup != Lookup.COMICS)
+        return sorted(fitting, key=lambda shelf: not shelf.type.has.issues)
     isbn = identifiers.is_isbn(code)
-    return sorted(fitting, key=lambda shelf: (shelf.type.lookup == Lookup.BOOKS) != isbn)
+    return sorted(fitting, key=lambda shelf: shelf.type.has.isbn != isbn)
 
 
 # ---- installing it

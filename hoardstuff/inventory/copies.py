@@ -35,9 +35,8 @@ UNTITLED = {"untitled", "no title", "unknown", "sans titre", "ohne titel", "sin 
 def title_tells(kind, title: str) -> bool:
     """Whether two things of this type with one title and maker are the same work. Jewelry is only called what it is,
     such as pearl earrings, and many artworks have no title at all."""
-    if kind.lookup == kind.Lookup.JEWELRY:
-        return False
-    return kind.lookup != kind.Lookup.ART or title.strip(" .()[]").casefold() not in UNTITLED
+    tells = kind.has.named_by_title
+    return tells == "always" or tells == "titled" and title.strip(" .()[]").casefold() not in UNTITLED
 
 
 def _traits(item) -> tuple:
@@ -133,15 +132,10 @@ def near(item) -> Q:
 # ---- the copies of one card
 
 
-def are_cards(kind) -> bool:
-    """Whether the copies of these are shown together."""
-    return kind.lookup in (kind.Lookup.CARDS, kind.Lookup.SPORTSCARDS)
-
-
 def card_key(item) -> str:
     """Item.card_key: which printing a card is. Empty when that can't be told, since two that only share a name can be
     different cards."""
-    if not are_cards(item.collection.type) or item.work_key.startswith("apart|"):
+    if not item.collection.type.has.one_card or item.work_key.startswith("apart|"):
         return ""
     if item.source and item.source_id:
         return f"{item.source}|{item.source_id}"
@@ -168,7 +162,7 @@ def _by_whose(items, shelf):
 def piles(items, shelf, *, newest: bool = False):
     """The things of a collection, with only one for all copies that someone has of a card: the first one, or the
     *newest*. A public page can't show the others on the card's page, so there each stays."""
-    if not are_cards(shelf.type) or shelf.public:
+    if not shelf.type.has.one_card or shelf.public:
         return items
     kept = Max if newest else Min
     alike = _by_whose(items.order_by().exclude(card_key=""), shelf).values("card_key", "whose_it_is")
@@ -177,7 +171,7 @@ def piles(items, shelf, *, newest: bool = False):
 
 def tell_piled(items, among, shelf) -> None:
     """Notes on each thing of piles(among) how many copies it stands for."""
-    if not are_cards(shelf.type) or shelf.public:
+    if not shelf.type.has.one_card or shelf.public:
         return
     keys = {item.card_key for item in items} - {""}
     found = _by_whose(among.order_by().filter(card_key__in=keys), shelf).values("card_key", "whose_it_is")
@@ -197,7 +191,7 @@ def own_photos(item, pictures=None) -> list:
 def has_own_photo(item) -> bool:
     """Whether this card is one that someone photographed. No other can be counted with it: nobody could tell which of
     them is in the photo."""
-    return are_cards(item.collection.type) and bool(own_photos(item))
+    return item.collection.type.has.one_card and bool(own_photos(item))
 
 
 def alike(item, many: int, place: Place | None, *, by, noted: bool = True) -> Item | None:

@@ -24,7 +24,7 @@ NEARLY = 0.12  # how far a guess may be off that
 def copy_photo(request, pk):
     """Adds a photo of one copy. Out of several that are counted, that one becomes a copy of its own."""
     thing = open_to_change(request.user, pk)
-    if not copies.are_cards(thing.collection.type):
+    if not thing.collection.type.has.one_card:
         raise Http404
     several = thing.copies > 1 and not thing.box_id
     full = not several and thing.pictures.count() >= covers.MOST
@@ -83,7 +83,7 @@ def scanned(request, shelf):
     """The photo that came along with a card someone scanned, which their phone has cut out already. A card without its
     photo is still worth adding, so one that can't be read is left out."""
     given = request.FILES.get("photo")
-    if not given or given.size > covers.MAX_BYTES or not copies.are_cards(shelf.type):
+    if not given or given.size > covers.MAX_BYTES or not shelf.type.has.one_card:
         return None
     try:
         return covers.read(given.read(), least=60)

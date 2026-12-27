@@ -20,11 +20,10 @@ from hoardstuff import kept, lookup
 from . import printed_books
 from .access import shelve, shelves_of
 from .facets import plain
-from .models import ADDS, Collection, CollectionType, Item
+from .models import ADDS, Collection, Item
 from .series import Layout, spot_of
 from .wording import said
 
-KINDS = (CollectionType.Lookup.COINS, CollectionType.Lookup.STAMPS)
 MOST = 1500  # places in one book
 LONGEST = 200  # letters of a line, and of a title, that are looked at
 
@@ -360,7 +359,7 @@ def design(book) -> Design:
     """What is in a SlotBook."""
     if printed := printed_books.by_key().get(book.printed):
         return design_of(printed)
-    stamps = book.collection.type.lookup == CollectionType.Lookup.STAMPS
+    stamps = book.collection.type.has.places == "stamps"
     slots = read(book.lines, stamps=stamps, us=country(book.maker) == "us")
     return Design(slots, book.maker, book.face_value, book.name)
 
