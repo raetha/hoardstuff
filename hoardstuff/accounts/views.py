@@ -252,7 +252,7 @@ def account(request):
             "profile": profile,
             "password": password,
             "emails": notices.choices(request.user),
-            "site_style": branding.style(siteconfig.values()),
+            "themes": branding.samples(siteconfig.values()),
             **_ways_in(request),
         },
     )

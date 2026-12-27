@@ -25,7 +25,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
-- `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types as packages".
+- `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types and themes as packages".
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `card_games/` has a file for each card game, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
@@ -227,11 +227,12 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
 - **The built-in types** are compared with their packages, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
 
-## Types as packages
+## Types and themes as packages
 
-A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/`.
+A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`.
 
 - **No code.** A package only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
+- **Statistics** are in it too: what to add up, such as pages (`facts`), and which charts come first (`charts`). There are four kinds of chart: things counted by a detail, a number added up by a detail, how things spread over sizes, and the years they came out in. After those come the other details, by themselves. `inventory/statistics.py` draws them.
 - **One check for everyone** (`packages/checking.py`): for ours, and later for what someone uploads or offers to the marketplace. What it doesn't know is refused, never skipped, so a mistake in a name shows at once. It needs nothing but Python: `python -m hoardstuff.packages <folder>`. What it says is in English, for whoever makes a package.
 - **JSON, not YAML.** Python reads it without another library, and it means one thing only: in YAML, `no` can be a word or a false.
 - **A copy comes with every version** (`packages/included/`), so a server without internet lacks nothing, and a page never waits for a package. It is made by `scripts/get_packages.py` and never changed by hand: `from.json` says which commit it is from and has the fingerprint of each file, and a test compares them.
@@ -785,7 +786,7 @@ Controls are plain and the same everywhere: ink, paper, and one strong colour fo
 
 The List view shows a few fields of each type, not all of them: a table that needs scrolling sideways is no quicker than opening things. The type names them with `column` on the field, and `inventory/columns.py` reads them, for collections and for lists of one type. A list with several types shows only what every thing has. Sorting stays with title, maker, year and newest, since values inside JSON have no index.
 
-Each theme is one block of colours in `app.css`, every one written as `light-dark(light, dark)`. `data-mode` on the page says which of the two, and without it the device does. Nothing else in the stylesheet names a colour that words stand on, so a new theme is a block there and a line in `User.Theme`, and `tests/test_themes.py` measures whether it can be read. High contrast also takes the paint from walls and spines and leaves a stripe of it.
+A theme is 18 colours, each for light and for dark. HoardStuff's own and high contrast are blocks in `app.css`, so they are always there. The others are packages (`themes/` in the marketplace), and come as a `style` attribute, as a server's own colours do: only for who uses them, so any number can be installed. `data-mode` on the page says which of the two, and without it the device does. Nothing else in the stylesheet names a colour that words stand on, so a theme needs nothing else, and the check of packages measures whether it can be read. Someone whose theme was removed sees HoardStuff's, and has theirs again when it is back. High contrast also takes the paint from walls and spines and leaves a stripe of it.
 
 A server's own colours are three per mode, chosen by whoever runs it. `siteconfig/branding.py` works out the others and moves each until it has the contrast that WCAG asks for, since nobody checks a colour picker for that. They go in a `style` attribute, because the page policy forbids `<style>`. They replace the themes except high contrast, for people who can't read them: `theme_choices` and `look` are where that is decided. Logos are drawn again as PNG like any uploaded picture. SVG is refused, because it can hold scripts.
 

@@ -18,7 +18,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
-from hoardstuff import card_games, clock, lookup
+from hoardstuff import card_games, clock, lookup, packages
 from hoardstuff.accounts.models import PREFERENCES, User
 from hoardstuff.decks import keeping as decks
 from hoardstuff.decks.models import Deck, DeckCard
@@ -80,7 +80,10 @@ MOST_WITH = 100  # things that one goes with
 MOST_NAMED = 20  # things that went wrong and are told by name
 SERVICE = r"[a-z0-9_-]{1,30}"
 PERSONAL = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
-CHOICES = {"language": django_settings.LANGUAGES, "time_zone": clock.ZONES, "hours": clock.HOURS}
+CHOICES = {
+    "language": django_settings.LANGUAGES, "time_zone": clock.ZONES, "hours": clock.HOURS,
+    "theme": [*User.Theme.choices, *((key, key) for key in packages.THEMES)],
+}  # fmt: skip
 KINDS = {kind for kind, _label in FieldRows.KINDS}
 
 

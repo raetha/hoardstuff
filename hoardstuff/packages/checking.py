@@ -14,12 +14,16 @@ from dataclasses import fields
 from gettext import c2py
 from pathlib import Path
 
+from hoardstuff.colors import READABLE, contrast
 from hoardstuff.inventory.features import SHAPES, Features
 
 FORMAT = 1  # raised when a package written for the one before would no longer be understood
 LARGEST = 256 * 1024  # bytes of one file
 MOST_FIELDS, MOST_OPTIONS = 60, 300
-NAME = "collection.json"
+SECTIONS = {
+    "collections": "collection.json",
+    "themes": "theme.json",
+}  # the folder of each kind of package, and its file
 
 VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
 PACKAGE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
@@ -35,7 +39,7 @@ KIND = ("text", "long", "number", "choice", "date", "list")
 # What there can be at the top of a collection.json: the longest text, or another kind of value.
 WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
 NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
-KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features"}
+KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features", "statistics"}
 # What a field can say beside its key, label and kind.
 TICKS = ("work", "filter", "pick", "private", "report", "spans")
 OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "upto": ("number",), "spans": ("list",)}
@@ -47,11 +51,23 @@ CHOICES = {  # of a feature that is one of some words
     "uncounted": ("past the set", "no pieces", "not albums"),
     "named_by_title": ("always", "titled", "never"),
     "numbered": ("number", "set and number"),
-    "charts": ("lego",),
 }
 SEARCHED = ("title", "maker", "publisher", "number", "year")
 FOUND = ("title", "maker", "year", "number", "within")
 BY_SHAPE = {name for shape in SHAPES.values() for name in shape}  # a package doesn't say these itself
+
+
+# The colours of a theme, for light and for dark, as app.css uses them. Then what stands on what: words, and lines and
+# shapes that mean something.
+COLORS = (
+    "bg", "panel", "ink", "soft", "line", "field", "accent", "on-accent", "bad", "on-bad", "bar", "on-bar", "bar-mark",
+    "chart", "chart-hot", "show", "show-board", "on-show",
+)  # fmt: skip
+READ = (
+    ("ink", "bg"), ("ink", "panel"), ("soft", "bg"), ("soft", "panel"), ("bad", "bg"), ("bad", "panel"),
+    ("on-bad", "bad"), ("on-accent", "accent"), ("on-bar", "bar"), ("on-show", "show"),
+)  # fmt: skip
+SEEN = (("field", "bg"), ("bar-mark", "bar"), ("chart", "bg"), ("chart-hot", "bg"))
 
 
 class Problems(ValueError):
@@ -183,14 +199,84 @@ def _features(given) -> list[str]:
     return found
 
 
-def problems(spec) -> list[str]:
-    """What is wrong with what a collection.json says."""
+def _names(entry, words: tuple[str, ...], known: set[str], what: str) -> list[str]:
+    """What is wrong with the names and the texts of a part of the statistics."""
+    found = [f"{what} has “{name}”, which isn't known." for name in sorted(entry.keys() - known - set(words))]
+    return found + [f"{what}: “{name}” {wrong}." for name in words if (wrong := _text(entry.get(name), 60))]
+
+
+def _is_number(value, least: int, most: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and least <= value <= most
+
+
+def _fact(fact, numbers: set[str]) -> list[str]:
+    if not isinstance(fact, dict) or fact.get("sum") not in tuple(numbers):
+        return ["Each of the “facts” needs a “sum”: the key of a number that isn't private."]
+    what = f"The sum of “{fact['sum']}”"
+    words = ("label", "largest", "says", *(["paid"] if "paid" in fact else []))
+    found = _names(fact, words, {"sum", "per", "copies"}, what)
+    if not found and "{n}" not in fact["says"]:
+        found.append(f"{what}: “says” has to have {{n}} in it.")
+    if "per" in fact and not _is_number(fact["per"], 2, 1_000_000):
+        found.append(f"{what}: “per” has to be a whole number from 2 up.")
+    if "copies" in fact and fact["copies"] is not True:
+        found.append(f"{what}: “copies” can only be true. Leave it out otherwise.")
+    return found
+
+
+def _chart(chart, numbers: set[str], ways: set[str]) -> list[str]:
+    kinds = {"count", "add", "spread", "years"} & chart.keys() if isinstance(chart, dict) else ()
+    if len(kinds) != 1:
+        return ["Each of the “charts” is one of: count, add, spread, years."]
+    kind = min(kinds)
+    what, numbers, ways = f"The chart with “{kind}”", tuple(numbers), tuple(ways)
+    if kind == "years":
+        return _names(chart, ("years",), set(), what)
+    if kind == "count":
+        found = _names(chart, ("label",) if "label" in chart else (), {"count", "most", "singles"}, what)
+        if chart["count"] not in ways:
+            found.append(f"{what} is about one of: {', '.join(sorted(ways))}.")
+        if "most" in chart and not _is_number(chart["most"], 1, 30):
+            found.append(f"{what}: “most” has to be a whole number up to 30.")
+        if "singles" in chart and chart["singles"] is not True:
+            found.append(f"{what}: “singles” can only be true. Leave it out otherwise.")
+        return found
+    found = _names(chart, ("label",), {kind, "by" if kind == "add" else "from"}, what)
+    if chart[kind] not in numbers:
+        found.append(f"{what} needs the key of a number that isn't private.")
+    if kind == "add" and chart.get("by") not in ways:
+        found.append(f"{what}: “by” is one of: {', '.join(sorted(ways))}.")
+    if kind == "spread":
+        starts = chart.get("from")
+        right = isinstance(starts, list) and 2 <= len(starts) <= 15 and all(_is_number(n, 1, 10**9) for n in starts)
+        if not right or sorted(set(starts)) != starts:
+            found.append(f"{what}: “from” has to be 2 to 15 whole numbers, each higher than the one before.")
+    return found
+
+
+def _statistics(given, specs) -> list[str]:
+    if not isinstance(given, dict) or not given.keys() <= {"facts", "charts"}:
+        return ["“statistics” can have “facts” and “charts”."]
+    facts, charts = given.get("facts", []), given.get("charts", [])
+    if not all(isinstance(those, list) and len(those) <= 12 for those in (facts, charts)):
+        return ["“facts” and “charts” have to be lists of at most 12."]
+    told = [spec for spec in specs if "private" not in spec]
+    numbers = {spec["key"] for spec in told if spec["kind"] == "number"}
+    ways = {
+        f"data.{spec['key']}" for spec in told if spec["kind"] in ("text", "choice", "list") and "spans" not in spec
+    }
+    found = [wrong for fact in facts for wrong in _fact(fact, numbers)]
+    return found + [wrong for chart in charts for wrong in _chart(chart, numbers, ways | {"maker", "series", "decade"})]
+
+
+def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
+    """What is wrong with the names in a package, and with what every kind of package says."""
     if not isinstance(spec, dict):
-        return [f"{NAME} has to be between braces."]
+        return ["The file has to be between braces."]
     if spec.get("format") != FORMAT or isinstance(spec.get("format"), bool):
         return [f"“format” has to be {FORMAT}, the only one that this version of HoardStuff knows."]
-    found = [f"“{name}” is missing." for name in NEEDED if name not in spec]
-    found += [f"“{name}” isn't known." for name in sorted(spec.keys() - KNOWN)]
+    found = [f"“{name}” is missing." for name in needed if name not in spec]
+    found += [f"“{name}” isn't known." for name in sorted(spec.keys() - known)]
     for name, longest in WORDS.items():
         if name in spec and (wrong := _text(spec[name], longest)):
             found.append(f"“{name}” {wrong}.")
@@ -200,6 +286,41 @@ def problems(spec) -> list[str]:
         found.append("“package” has to be of small letters, digits and dashes, and start with a letter.")
     if not isinstance(spec["version"], str) or not VERSION.fullmatch(spec["version"]):
         found.append("“version” has to be three numbers, such as 1.0.0.")
+    return found
+
+
+def unreadable(
+    colors: dict[str, str], words: float = READABLE, shapes: float = 3
+) -> list[tuple[str, str, float, float]]:
+    """Which colours can't be told from what they stand on: both, how strong the contrast is, and what it takes."""
+    pairs = [(pair, words) for pair in READ] + [(pair, shapes) for pair in SEEN]
+    found = [(front, back, contrast(colors[front], colors[back]), least) for (front, back), least in pairs]
+    return [one for one in found if one[2] < one[3]]
+
+
+def theme_problems(spec) -> list[str]:
+    """What is wrong with what a theme.json says."""
+    needed = ("format", "package", "version", "name", "about", "light", "dark")
+    if found := _of_every(spec, needed, set(needed)):
+        return found
+    for mode in ("light", "dark"):
+        colors = spec[mode]
+        if not isinstance(colors, dict) or set(colors) != set(COLORS):
+            found.append(f"“{mode}” has to have each of these colours, and no others: {', '.join(COLORS)}.")
+        elif any(not isinstance(one, str) or not re.fullmatch(r"#[0-9a-f]{6}", one) for one in colors.values()):
+            found.append(f"“{mode}”: a colour looks like #1f1428, in small letters.")
+        else:
+            found += [
+                f"“{mode}”: {front} on {back} is hard to read. Its contrast is {has:.1f}, and it takes {least:g}."
+                for front, back, has, least in unreadable(colors)
+            ]
+    return found
+
+
+def problems(spec) -> list[str]:
+    """What is wrong with what a collection.json says."""
+    if found := _of_every(spec, NEEDED, KNOWN):
+        return found
     if not _counted(spec["counted"]) or len(spec["counted"]) != 2:
         found.append("“counted” has to be two texts with {n} in them, for one and for more.")
     if spec["shape"] not in SHAPE:
@@ -211,6 +332,8 @@ def problems(spec) -> list[str]:
     if "signable" in spec and spec["signable"] is not True:
         found.append("“signable” can only be true. Leave it out otherwise.")
     found += _features(spec.get("features", {})) + (wrong := _fields(spec["fields"]))
+    if "statistics" in spec and not wrong:
+        found += _statistics(spec["statistics"], spec["fields"])
     if "sections" in spec and not wrong:
         open_to_all = [
             f"data.{f['key']}" for f in spec["fields"] if f["kind"] in ("text", "choice") and "private" not in f
@@ -224,7 +347,10 @@ def words_of(spec: dict) -> set[str]:
     """Everything in a package that a translation can say in another language."""
     found = {spec[name] for name in WORDS if name in spec}
     found |= {value for name, value in spec.get("features", {}).items() if name == "by_maker"}
-    for field in spec["fields"]:
+    for part in ("facts", "charts"):
+        for entry in spec.get("statistics", {}).get(part, ()):
+            found |= {entry[name] for name in ("label", "largest", "says", "paid", "years") if name in entry}
+    for field in spec.get("fields", ()):
         found |= {field[name] for name in ("label", "hint", "unit", "column") if isinstance(field.get(name), str)}
         found |= set(field.get("options", ()))
     return found
@@ -253,24 +379,29 @@ def in_language(spec: dict, given) -> list[str]:
     if ("counted" in given) != ("plural" in given):
         found.append("“counted” and “plural” belong together")
     elif "counted" in given:
-        if not _counted(given["counted"]) or not _plural(given["plural"], len(given["counted"])):
+        if (
+            "counted" not in spec
+            or not _counted(given["counted"])
+            or not _plural(given["plural"], len(given["counted"]))
+        ):
             found.append("“counted” needs as many texts with {n} as “plural” says there are")
     return found
 
 
-def look(folder: Path) -> tuple[dict, dict[str, dict]]:
+def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     """What a package says, and its translations by language. Raises Problems."""
-    found, allowed = [], re.compile(rf"{re.escape(NAME)}|README\.md|locale(/[a-z-]+\.json)?")
+    main = SECTIONS[section]
+    found, allowed = [], re.compile(rf"{re.escape(main)}|README\.md|locale(/[a-z-]+\.json)?")
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
         if path.is_symlink() or not allowed.fullmatch(name):
             found.append(f"{name} can't be in a package.")
-    if not (folder / NAME).is_file():
-        found.append(f"There is no {NAME}.")
+    if not (folder / main).is_file():
+        found.append(f"There is no {main}.")
     if found:
         raise Problems(found)
-    spec = read(folder / NAME)
-    if found := problems(spec):
+    spec = read(folder / main)
+    if found := (theme_problems if section == "themes" else problems)(spec):
         raise Problems(found)
     if spec["package"] != folder.name:
         raise Problems([f"The folder is called {folder.name}, but the package {spec['package']}."])

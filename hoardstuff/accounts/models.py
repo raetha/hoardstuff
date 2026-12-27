@@ -18,11 +18,9 @@ class CaseInsensitiveUserManager(UserManager):
 
 class User(AbstractUser):
     class Theme(models.TextChoices):
-        """Their colours are in app.css."""
+        """The two that are always there, with their colours in app.css. The others are packages."""
 
         HOARDSTUFF = "hoardstuff", "HoardStuff"
-        LIBRARY = "library", "Library"
-        HARBOUR = "harbour", "Harbour"
         CONTRAST = "contrast", _("High contrast")
 
     class Mode(models.TextChoices):
@@ -33,7 +31,8 @@ class User(AbstractUser):
     first_name = None
     last_name = None
     name = models.CharField(_("name"), max_length=80, help_text=_("What other people on this server see."))
-    theme = models.CharField(max_length=12, choices=Theme, default=Theme.HOARDSTUFF)
+    # Or the key of a package. branding.look says what someone sees.
+    theme = models.CharField(max_length=60, default=Theme.HOARDSTUFF)
     mode = models.CharField(max_length=5, choices=Mode, default=Mode.AUTO)
     # Empty is the server's. languages.of says what someone sees.
     language = models.CharField(max_length=20, blank=True, default="")

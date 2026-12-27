@@ -66,5 +66,10 @@
     {"key": "age_rating", "label": "Age rating", "kind": "text"},
     {"key": "language", "label": "Language", "kind": "text"},
     {"key": "summary", "label": "Summary", "kind": "long", "work": true}
-  ]
+  ],
+  "statistics": {
+    "facts": [
+      {"sum": "pages", "label": "Pages in all", "largest": "The longest", "says": "{n} pages"}
+    ]
+  }
 }

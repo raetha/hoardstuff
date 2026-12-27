@@ -17,9 +17,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from hoardstuff.packages.__main__ import main as check  # noqa: E402
+from hoardstuff.packages.checking import SECTIONS  # noqa: E402
 
 INCLUDED = ROOT / "hoardstuff" / "packages" / "included"
-SECTIONS = ("collections",)
 
 
 def fingerprints(folder: Path) -> dict[str, str]:

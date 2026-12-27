@@ -12,7 +12,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
-| `hoardstuff/packages/` | Types as packages: reading and checking them, and our own in `included/` |
+| `hoardstuff/packages/` | Types and themes as packages: reading and checking them, and our own in `included/` |
 | `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
@@ -106,7 +106,7 @@ Text that people see is marked where it is written:
 
 `scripts/check_words.py` finds text that isn't marked, and the tests run it. What it takes for text and isn't gets `# not shown` at the end of its line.
 
-## The built-in types
+## The built-in types and themes
 
 They are in [hoardstuff-marketplace](https://github.com/raetha/hoardstuff-marketplace), and `hoardstuff/packages/included/` is a copy. To change one:
 

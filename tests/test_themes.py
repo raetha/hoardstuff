@@ -7,36 +7,25 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from PIL import Image
 
-from hoardstuff import siteconfig
+from hoardstuff import packages, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.colors import contrast, text_on
 from hoardstuff.inventory.looks import SPINES, WALLS
+from hoardstuff.packages import checking
 from hoardstuff.siteconfig import branding
 
 CSS = (Path(__file__).resolve().parent.parent / "hoardstuff/static/app.css").read_text()
 COLOR = re.compile(r"--([a-z-]+):\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)")
 
-# What stands on what: words, and then lines and shapes that mean something.
-WORDS = [
-    ("ink", "bg"), ("ink", "panel"), ("soft", "bg"), ("soft", "panel"), ("bad", "bg"), ("bad", "panel"),
-    ("on-bad", "bad"), ("on-accent", "accent"), ("on-bar", "bar"), ("on-show", "show"),
-]  # fmt: skip
-SHAPES = [("field", "bg"), ("bar-mark", "bar"), ("chart", "bg"), ("chart-hot", "bg")]
 
-
-def _theme(name: str) -> str:
-    return CSS.split(f'[data-theme="{name}"] {{', 1)[1].split("}", 1)[0]
-
-
-def _unreadable(declared: str, words: float = 4.5, shapes: float = 3) -> list[str]:
-    found = {name: pair for name, *pair in COLOR.findall(declared)}
-    wrong = []
-    for pairs, least in ((WORDS, words), (SHAPES, shapes)):
-        for front, back in pairs:
-            for i, mode in enumerate(branding.MODES):
-                if (ratio := contrast(found[front][i], found[back][i])) < least:
-                    wrong.append(f"{front} on {back}, {mode}: {ratio:.2f}")
-    return wrong
+def _unreadable(declared: str, **least) -> list[tuple]:
+    found = COLOR.findall(declared)
+    assert {name for name, *_ in found} == set(checking.COLORS)
+    return [
+        wrong
+        for i in range(len(branding.MODES))
+        for wrong in checking.unreadable({name: pair[i] for name, *pair in found}, **least)
+    ]
 
 
 def test_a_class_is_laid_out_once():
@@ -45,20 +34,17 @@ def test_a_class_is_laid_out_once():
     assert len(names) > 50 and not {name for name in names if names.count(name) > 1}
 
 
-@pytest.mark.parametrize("name", User.Theme.values)
+def _theme(name: str) -> str:
+    return CSS.split(f'[data-theme="{name}"] {{', 1)[1].split("}", 1)[0]
+
+
+@pytest.mark.parametrize("name", [*User.Theme.values, *packages.THEMES])
 def test_every_theme_can_be_read(name):
-    assert _unreadable(_theme(name)) == []
+    assert _unreadable(packages.colors(name) or _theme(name)) == []
 
 
 def test_high_contrast_is_stronger():
     assert _unreadable(_theme("contrast"), words=7, shapes=4.5) == []
-
-
-def test_themes_set_the_same_colours():
-    names = [[found[0] for found in COLOR.findall(_theme(theme))] for theme in User.Theme.values]
-    assert all(one == names[0] for one in names)
-    declared = branding.style({key: option.default for key, option in siteconfig.OPTIONS.items()})
-    assert {found[0] for found in COLOR.findall(declared)} == set(names[0])
 
 
 @pytest.mark.parametrize("bar", ["#ffffff", "#000000", "#777777", "#d02020", "#ffe000"])
@@ -91,7 +77,22 @@ def test_a_theme_is_kept_apart_from_light_and_dark(client, people):
     client.force_login(people["robin"])
     assert 'data-theme="hoardstuff" data-mode="auto"' in _root(client)
     client.post(reverse("account"), {"name": "Robin", "theme": "library", "mode": "dark"})
-    assert 'data-theme="library" data-mode="dark"' in _root(client)
+    assert 'data-theme="library" data-mode="dark" style="--bg:light-dark(#fdf8ec,#1b1510);' in _root(client)
+
+
+def test_a_theme_that_is_gone_gives_way(client, people):
+    people["robin"].theme = "autumn"
+    people["robin"].save()
+    client.force_login(people["robin"])
+    assert 'data-theme="hoardstuff" data-mode="auto">' in _root(client)
+    assert client.get(reverse("account")).status_code == 200
+
+
+def test_the_themes_to_pick_from_show_their_colours(client, people):
+    client.force_login(people["robin"])
+    page = client.get(reverse("account")).text
+    assert re.findall(r'name="theme" value="(\w+)"', page) == ["hoardstuff", "harbour", "library", "contrast"]
+    assert 'data-theme="harbour" style="--bg:light-dark(#f8fbfd,#0e1822)' in page
 
 
 def _brand(client, **more):

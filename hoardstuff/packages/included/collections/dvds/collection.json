@@ -57,5 +57,10 @@
     {"key": "region", "label": "Region", "kind": "text"},
     {"key": "discs", "label": "Discs", "kind": "number"},
     {"key": "summary", "label": "Summary", "kind": "long", "work": true}
-  ]
+  ],
+  "statistics": {
+    "facts": [
+      {"sum": "runtime", "per": 60, "label": "Hours in all", "largest": "The longest", "says": "{n} minutes"}
+    ]
+  }
 }

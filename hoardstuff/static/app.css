@@ -28,8 +28,8 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/* Every theme sets the same colours, each for light and for dark. tests/test_themes.py checks that all of them
-   can be read. A server's own colours come as a style attribute on <html> (siteconfig/branding.py). */
+/* Every theme sets the same colours, each for light and for dark. These two are always there. The others are packages
+   (packages/), and come as a style attribute on <html>, as a server's own colours do (siteconfig/branding.py). */
 :root, [data-theme="hoardstuff"] {
   --bg: light-dark(#ffffff, #17101e);
   --panel: light-dark(#f3f0f5, #241a2e);
@@ -48,46 +48,6 @@
   --chart-hot: light-dark(#4a1a3a, #f3bfe0);
   --show: light-dark(#5a2348, #5a2348);
   --show-board: light-dark(#3f1732, #3f1732);
-  --on-show: light-dark(#ffffff, #ffffff);
-}
-[data-theme="library"] {
-  --bg: light-dark(#fdf8ec, #1b1510);
-  --panel: light-dark(#f4ebd6, #2a2119);
-  --ink: light-dark(#2b1f14, #f5ecdc);
-  --soft: light-dark(#6b5a45, #bfae97);
-  --line: light-dark(#ddcfb3, #4b3d2f);
-  --field: light-dark(#8f7c61, #85735d);
-  --accent: light-dark(#f2b53a, #f2b53a);
-  --on-accent: light-dark(#2b1f14, #2b1f14);
-  --bad: light-dark(#a8261c, #ff9c8c);
-  --on-bad: light-dark(#ffffff, #2b1f14);
-  --bar: light-dark(#ecdfc3, #2e2015);
-  --on-bar: light-dark(#2b1f14, #fff7e8);
-  --bar-mark: light-dark(#8a3b1e, #f2b53a);
-  --chart: light-dark(#8a3b1e, #e0996c);
-  --chart-hot: light-dark(#55200d, #f7cbab);
-  --show: light-dark(#6b2f1a, #6b2f1a);
-  --show-board: light-dark(#4a1f10, #4a1f10);
-  --on-show: light-dark(#ffffff, #ffffff);
-}
-[data-theme="harbour"] {
-  --bg: light-dark(#f8fbfd, #0e1822);
-  --panel: light-dark(#e7f0f5, #182634);
-  --ink: light-dark(#10222f, #eaf3f8);
-  --soft: light-dark(#4d6473, #a3b8c6);
-  --line: light-dark(#c6d6df, #2f4353);
-  --field: light-dark(#728a99, #647d8e);
-  --accent: light-dark(#6fd6e6, #6fd6e6);
-  --on-accent: light-dark(#10222f, #10222f);
-  --bad: light-dark(#b02a1f, #ff9d90);
-  --on-bad: light-dark(#ffffff, #10222f);
-  --bar: light-dark(#d7e6ee, #13293a);
-  --on-bar: light-dark(#10222f, #ffffff);
-  --bar-mark: light-dark(#0f5f80, #6fd6e6);
-  --chart: light-dark(#0f5f80, #6bb5d8);
-  --chart-hot: light-dark(#083a50, #b5e0f3);
-  --show: light-dark(#0f4c68, #0f4c68);
-  --show-board: light-dark(#083246, #083246);
   --on-show: light-dark(#ffffff, #ffffff);
 }
 [data-theme="contrast"] {

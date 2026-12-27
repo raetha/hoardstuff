@@ -324,6 +324,18 @@ def test_what_lego_statistics_count(ask, people):
             assert len(_titles(ask(urlsplit(column["href"]).query))) == column["total"]
 
 
+def test_a_type_of_ones_own_gets_the_sums_it_has_details_for(ask, people):
+    pens = CollectionType.objects.create(
+        slug="notes", name="Notebooks", noun="notebook", shape="book", created_by=people["robin"],
+        fields=[{"key": "pages", "label": "Pages", "kind": "number"}],
+    )  # fmt: skip
+    shelf = Collection.objects.create(owner=people["robin"], name="Notes", type=pens)
+    for title, pages in (("Blue", 100), ("Red", 80)):
+        Item.objects.create(collection=shelf, title=title, data={"pages": pages}, copies=2)
+    facts = {fact["label"]: fact["says"] for fact in ask("", page="statistics").context["sections"][0]["facts"]}
+    assert facts["Pages in all"] == "180" and facts["The longest"] == "100 pages"  # a copy isn't read twice
+
+
 # ---- how far someone is, and picking one
 
 

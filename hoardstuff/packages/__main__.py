@@ -11,10 +11,13 @@ def main(folders: list[str]) -> int:
     failed = False
     for name in folders:
         folder = Path(name).resolve()
-        each = [folder] if (folder / checking.NAME).exists() or folder.parent.name == "collections" else []
-        for package in each or sorted(path for path in (folder / "collections").glob("*") if path.is_dir()):
+        inside = [
+            path for section in checking.SECTIONS for path in sorted((folder / section).glob("*")) if path.is_dir()
+        ]
+        for package in inside or [folder]:
+            section = next((one for one, file in checking.SECTIONS.items() if (package / file).exists()), None)
             try:
-                spec, _ = checking.look(package)
+                spec, _ = checking.look(package, section or "collections")
             except checking.Problems as exc:
                 failed = True
                 print(f"{package.name}:", *(f"  - {problem}" for problem in exc.found), sep="\n")
@@ -25,5 +28,5 @@ def main(folders: list[str]) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        sys.exit("Say which folder: that of a package, or one with a folder “collections” in it.")
+        sys.exit("Say which folder: that of a package, or one with a folder “collections” or “themes” in it.")
     sys.exit(main(sys.argv[1:]))
