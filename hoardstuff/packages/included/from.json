@@ -1,5 +1,5 @@
 {
-  "commit": "a8d5074329e8f82eea69d2a611d267a216a3efdf28ba80172bd0b64f25a6635f",
+  "commit": "7bd7d4aa83002b57fc8c9a069db9a9d21dcdd3edd62b7712b2cc93b3cb9657a5",
   "files": {
     "collections/art/collection.json": "3fee5ef6f2323aa2118dae0c2bcf7c3272b43d729f108892182fb9258c64af10",
     "collections/board-games/collection.json": "4dddde640f1ee767ccd1f192640f37ca31307053cb40af16f4dbdeae19907445",
@@ -121,7 +121,7 @@
     "services/upcitemdb/__init__.py": "579c5ab4322fe3cfc76b0e03be8c4a2a4f97942687a7f2441d98f8db38508511",
     "services/upcitemdb/service.json": "2e8e448350e75faefb375cc75ae4c5e6207b3381a7feda9912a35494fe74cdb3",
     "services/wikidata/__init__.py": "e8aa717510faa0474d2f8988f91395780fbabd7479bf6701954b5152d0d3344b",
-    "services/wikidata/service.json": "04f289498f71e95b5509e5c97308fba375c9a041cb232d545e42c60a43a6b761",
+    "services/wikidata/service.json": "529b5af9389f9f6b5106f0cd6f7f81fed4eb3c2955e3ab83e357ffb6cbb6faca",
     "services/ygoprodeck/__init__.py": "79b44ce4707cebb4daa972300a30ac04372642309b5029c485f085b758391732",
     "services/ygoprodeck/service.json": "ebfe640607c947e4c1fc594f3b99f619049a6ed75027530d1267c35ce51dbcde"
   }

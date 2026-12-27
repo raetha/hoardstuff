@@ -15,13 +15,15 @@ from django.db import connection
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.urls import reverse
 
-from hoardstuff import env, siteconfig
+from hoardstuff import env, packages, siteconfig
 from hoardstuff.accounts import access
 from hoardstuff.accounts.models import User
+from hoardstuff.inventory.models import CollectionType
+from hoardstuff.packages import installed
 from hoardstuff.setup import databases
 
 ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret", "address": "Alex@Example.org"}
-STEPS = ("setup_database", "setup_server", "setup_account")
+STEPS = ("setup_database", "setup_server", "setup_packages", "setup_account")
 
 
 @pytest.fixture(autouse=True)
@@ -74,7 +76,7 @@ def test_nothing_is_left_open_once_there_is_an_account(inside, people):
 
 
 def test_from_the_code_to_the_first_account(inside):
-    assert "Step 1 of 3" in inside.get(reverse("setup_database")).text
+    assert "Step 1 of 4" in inside.get(reverse("setup_database")).text
     assert inside.post(reverse("setup_database"), {"kind": ""}).url == reverse("setup_server")
     page = inside.get(reverse("setup_server")).text
     assert 'data-guess="language time_zone hours"' in page and '<optgroup label="Europe">' in page
@@ -86,7 +88,7 @@ def test_from_the_code_to_the_first_account(inside):
         "currency": "¥",
         "currency_code": "",
     }
-    assert inside.post(reverse("setup_server"), given).url == reverse("setup_account")
+    assert inside.post(reverse("setup_server"), given).url == reverse("setup_packages")
     assert siteconfig.values().items() >= given.items()
     assert "data-guess" not in inside.get(reverse("setup_server")).text
     assert inside.post(reverse("setup_account"), ACCOUNT).url == reverse("setup_ready")
@@ -114,7 +116,7 @@ def test_a_database_set_in_the_container_is_not_asked_about(inside, monkeypatch)
     monkeypatch.setattr(settings, "DATABASE_ADDRESS", "postgres://a:b@db/hoard")
     assert inside.get(reverse("setup_database")).url == reverse("setup_server")
     assert inside.get(reverse("setup_other_database", args=["postgres"])).status_code == 404
-    assert "Step 1 of 2" in inside.get(reverse("setup_server")).text
+    assert "Step 1 of 3" in inside.get(reverse("setup_server")).text
 
 
 # ---- the choice
@@ -326,3 +328,28 @@ class TestAnother:
         (tmp_path / "database_url").write_text("postgres://a:b@db/hoard")
         with pytest.raises(databases.Failed, match="newer version"):
             databases.choose("")
+
+
+def test_what_people_here_collect(inside, tmp_path, monkeypatch):
+    monkeypatch.setattr(installed, "data", lambda: tmp_path)
+    monkeypatch.setattr(packages, "USED", "")
+    page = inside.get(reverse("setup_packages")).text
+    every = [key for key, one in packages.EVERY.items() if f'value="{key}"' in page]
+    assert set(every) == set(packages.EVERY)
+    games = [key for key in every if key not in ("card-games", "video-games", "harbour", "decks")]
+    inside.post(reverse("setup_packages"), {"shown": every, "ticked": games})
+    assert (
+        not CollectionType.objects.get(slug="card-games").offered and CollectionType.objects.get(slug="books").offered
+    )
+    off = installed.choices()["off"]
+    assert {"harbour", "decks", "scryfall", "igdb"} <= {*off}  # the last two are only for types that were left out
+    assert not {"tmdb", "wikidata", "library"} & {*off}
+
+
+def test_going_on_without_choosing_leaves_everything_on(inside, tmp_path, monkeypatch):
+    monkeypatch.setattr(installed, "data", lambda: tmp_path)
+    monkeypatch.setattr(packages, "USED", "")
+    every = list(packages.EVERY)
+    assert inside.post(reverse("setup_packages"), {"shown": every, "ticked": every}).url == reverse("setup_account")
+    assert installed.choices()["off"] == [] and not packages.changing()
+    assert not CollectionType.objects.filter(builtin=True, offered=False).exists()

@@ -21,6 +21,10 @@ def main(folders: list[str]) -> int:
                 type_ = package.parent / str(spec.get("of")) / checking.SECTIONS["collections"]
                 if "of" in spec and (wrong := checking.beside_its_type(spec, type_.exists() and checking.read(type_))):
                     raise checking.Problems(wrong)
+                # Among packages of which some are plugins, a name that none of them has is most likely a mistake.
+                there = {path.name for path in (package.parent.parent / "features").glob("*")}
+                if inside and there and (odd := sorted(spec.get("plugins", {}).keys() - there)):
+                    raise checking.Problems([f"There is no plugin “{name}” beside it." for name in odd])
             except checking.Problems as exc:
                 failed = True
                 print(f"{package.name}:", *(f"  - {problem}" for problem in exc.found), sep="\n")

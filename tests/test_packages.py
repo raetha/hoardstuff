@@ -37,7 +37,7 @@ def _books(**changes) -> dict:
 
 def test_ours_are_as_the_marketplace_has_them():
     about = json.loads((packages.INCLUDED / "from.json").read_text())
-    assert about["files"] == get_packages.fingerprints(packages.INCLUDED), "run scripts/get_packages.py instead"
+    assert about["files"] == get_packages._files(), "run scripts/get_packages.py instead"
 
 
 def test_the_check_knows_what_the_app_does():
@@ -225,6 +225,36 @@ def test_the_command_says_which_are_fine(books, capsys):
     (books / NAME).write_text(json.dumps(_books(version="new")))
     assert main([str(books)]) == 1 and "three numbers" in capsys.readouterr().out
     assert main([str(packages.INCLUDED)]) == 0
+
+
+def test_a_type_can_name_a_plugin_that_we_do_not_have(books, tmp_path, capsys):
+    (books / NAME).write_text(json.dumps(_books(plugins={"reading-club": {"weeks": 4}})))
+    assert main([str(books)]) == 0
+    whole = tmp_path / "market"
+    shutil.copytree(books, whole / "collections" / "books")
+    assert main([str(whole)]) == 0
+    (whole / "features" / "decks").mkdir(parents=True)  # among plugins, it is most likely a mistake
+    assert main([str(whole)]) == 1 and "no plugin “reading-club” beside it" in capsys.readouterr().out
+
+
+def test_another_type_never_speaks_for_ours():
+    manga = packages.Package(_books(package="manga", features={"progress": "watched"}), origin="signed")
+    books = packages.Package(_books(version="9.0.0"), origin="signed")  # ours, updated
+    for types in ([books, manga], [manga, books]):
+        assert packages._by_lookup(types)["books"]["package"] == "books"
+
+
+@pytest.mark.parametrize("lookup", [{}, {"lookup": "none"}, {"lookup": "barcode"}])
+def test_what_many_types_share_says_nothing_about_them_all(lookup):
+    spec = _books(**lookup)
+    if not lookup:
+        del spec["lookup"]
+    assert "a name of its own" in "\n".join(checking.problems(spec))
+    assert not packages._by_lookup([packages.Package(spec)])
+
+
+def test_a_type_with_a_lookup_of_its_own_is_filled_in_by_hand(db):
+    assert CollectionType(lookup="teapots").by_hand and not CollectionType(lookup="books").by_hand
 
 
 def test_other_names_of_columns_stay_out_of_the_database():

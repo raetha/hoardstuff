@@ -15,7 +15,7 @@ from hoardstuff.accounts import two_step
 from hoardstuff.inventory import boxes, copies, identifiers, looks, tags
 from hoardstuff.inventory.access import collections_of, shelve, shelves_of
 from hoardstuff.inventory.looking_up import may_scan
-from hoardstuff.inventory.models import ADDS, CollectionType, Item, Tag
+from hoardstuff.inventory.models import ADDS, Item, Tag
 from hoardstuff.inventory.places import Places
 from hoardstuff.lending import loans
 from hoardstuff.siteconfig import branding
@@ -70,8 +70,7 @@ def _could_hold(shelves: dict, code: str, tag: str) -> list:
     only waits for what is added next."""
     fitting = [shelf for shelf in shelves.values() if shelf.role in ADDS]
     for shelf in fitting:
-        by_hand = shelf.type.lookup == CollectionType.Lookup.NONE
-        address, name = ("item_new", "identifier") if by_hand else ("item_find", "q")
+        address, name = ("item_new", "identifier") if shelf.type.by_hand else ("item_find", "q")
         asked = {name: code} if code else {"tag": tag}
         shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode(asked)}"
     if not code:

@@ -1,0 +1,167 @@
+"""Every package there is, on this server or only in the marketplace, as the pages show them."""
+
+from dataclasses import dataclass
+from functools import cached_property
+
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+
+from hoardstuff import packages
+from hoardstuff.inventory.models import CollectionType
+from hoardstuff.inventory.wording import said
+from hoardstuff.packages import installed
+from hoardstuff.plugins import asking
+
+from . import listing
+
+SECTIONS = {
+    "collections": gettext_lazy("Collections"),
+    "features": gettext_lazy("Features"),
+    "services": gettext_lazy("Services"),
+    "themes": gettext_lazy("Themes"),
+}
+STATES = {"on": gettext_lazy("In use"), "off": gettext_lazy("Not in use"), "new": gettext_lazy("With an update")}
+
+
+@dataclass(frozen=True)
+class Entry:
+    key: str
+    section: str
+    here: packages.Package | None  # on this server, turned off or not
+    listed: listing.Listed | None  # in the marketplace
+    on: bool
+    held: str = ""  # the version that someone went back to
+
+    @cached_property
+    def spec(self) -> dict:
+        return self.here.spec if self.here else self.listed.spec
+
+    @property
+    def name(self) -> str:
+        return said(self.spec["name"])
+
+    @property
+    def about(self) -> str:
+        return said(self.spec["about"])
+
+    @property
+    def holds_code(self) -> bool:
+        return self.section in installed.HOLDS_CODE
+
+    @property
+    def is_type(self) -> bool:
+        return self.section == "collections" and "of" not in self.spec
+
+    @property
+    def update(self) -> listing.Version | None:
+        """A newer version than the one that is here."""
+        newest = self.listed.newest if self.here and self.listed else None
+        if newest and installed.number(newest.number) > installed.number(self.here.spec["version"]):
+            return newest
+        return None
+
+    @property
+    def asks(self) -> list[str]:
+        """What it can do, in words."""
+        return asking.in_words(self.spec) if self.holds_code else []
+
+    @property
+    def new_asks(self) -> list[str]:
+        """What it could do once updated that it can't do now."""
+        return [one for one in asking.in_words(self.listed.spec) if one not in self.asks] if self.holds_code else []
+
+    @property
+    def does(self) -> str:
+        """What a service does, in words."""
+        words = {
+            "details": _("Fills in details"), "prices": _("Says what things are worth"),
+            "files": _("Reads a file from there"), "account": _("Syncs with your account"),
+        }  # fmt: skip
+        return " · ".join(words[one] for one in self.spec.get("does", ()) if one in words)
+
+    @cached_property
+    def kinds(self) -> list[str]:
+        """The types that it is for, or that it belongs to, by name."""
+        types = {one.key: one for one in packages.EVERY.values() if one.section == "collections"}
+        if of := types.get(self.spec.get("of")):
+            return [said(of.spec["name"])]
+        if self.section == "services":
+            return [said(one.spec["name"]) for one in types.values() if one.spec.get("lookup") in self.spec["kinds"]]
+        if self.section == "features":
+            named = {one.spec.get("of", one.key) for one in types.values() if self.key in one.spec.get("plugins", {})}
+            return [said(types[key].spec["name"]) for key in sorted(named) if key in types]
+        return []
+
+    def matches(self, words: list[str]) -> bool:
+        text = packages.plain(" ".join([self.key, self.name, self.about, self.does, *self.kinds]))
+        return all(packages.plain(word) in text for word in words)
+
+    def is_now(self, state: str) -> bool:
+        return {"on": self.on, "off": not self.on, "new": bool(self.update)}.get(state, True)
+
+
+def every() -> list[Entry]:
+    """In the order of the sections, by name."""
+    offered = dict(CollectionType.objects.filter(builtin=True).values_list("slug", "offered"))
+    choices, listed = installed.choices(), listing.latest().packages
+    found = []
+    for key in packages.EVERY.keys() | listed.keys():
+        here = packages.EVERY.get(key)
+        section = here.section if here else listed[key].section
+        there = listed.get(key) if not here or here.origin != "own" else None
+        on = bool(here) and key not in choices["off"]
+        if here and section == "collections" and "of" not in here.spec:
+            on = offered.get(key, True)
+        found.append(Entry(key, section, here, there, on, choices["held"].get(key, "")))
+    order = list(SECTIONS)
+    return sorted(found, key=lambda one: (order.index(one.section), one.name.casefold()))
+
+
+def entry(key: str) -> Entry | None:
+    return next((one for one in every() if one.key == key), None)
+
+
+def going_along(one: Entry) -> list[Entry]:
+    """What goes with a type or a subtype and isn't in use yet: the features it names and the services for it. And the
+    type that a subtype adds to."""
+    if one.section != "collections":
+        return []
+    entries = every()
+    type_ = next((other for other in entries if other.key == one.spec.get("of")), one)
+    named = {*one.spec.get("plugins", {}), *type_.spec.get("plugins", {}), type_.key}
+    lookup = type_.spec.get("lookup")
+    return [
+        other
+        for other in entries
+        if not other.on
+        and other.key != one.key
+        and (other.key in named or other.section == "services" and lookup in other.spec["kinds"])
+    ]
+
+
+def turned_off_for_offered() -> list[str]:
+    """The services that are turned off and could help with a type that this server offers, by name."""
+    entries = every()
+    lookups = {one.spec.get("lookup", "none") for one in entries if one.is_type and one.on} - {"none"}
+    return [one.name for one in entries if one.here and not one.on and lookups & {*one.spec.get("kinds", ())}]
+
+
+def choose(ticked: set[str], shown: set[str]) -> None:
+    """Saves what a new server starts with, by the ticks of the setup steps. A service that is only for types that
+    nobody ticked is turned off too, so that a server for books holds no more than it needs."""
+    entries = [one for one in every() if one.here and one.key in shown]
+    types = [one for one in entries if one.is_type]
+    lookups = {one.spec.get("lookup") for one in types if one.key in ticked}
+    for one in types:
+        CollectionType.objects.filter(slug=one.key, builtin=True).update(offered=one.key in ticked)
+    elsewhere = {one.spec.get("lookup") for one in types} - lookups
+
+    def is_wanted(one: Entry) -> bool:
+        kinds = {*one.spec.get("kinds", ())}
+        return one.key in ticked and not (kinds and kinds <= elsewhere)
+
+    installed.choose(off={one.key: not is_wanted(one) for one in entries if not one.is_type})
+
+
+def updates() -> list[Entry]:
+    return [one for one in every() if one.update and one.on and not one.held]

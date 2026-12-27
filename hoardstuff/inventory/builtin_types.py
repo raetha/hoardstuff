@@ -1,7 +1,13 @@
 """The collection types every server starts with, from the packages that come with HoardStuff. Copied into the database
 after each migration."""
 
+import logging
+
+from django.db import DatabaseError
+
 from hoardstuff.packages import COLLECTIONS
+
+log = logging.getLogger(__name__)
 
 BUILTIN_TYPES = [package.row for package in COLLECTIONS]
 
@@ -40,3 +46,12 @@ def save(alias: str) -> None:
             kind = None
         if _differs(spec, kind):
             kinds.update_or_create(slug=spec["slug"], defaults={**spec, "builtin": True, "created_by": None})
+
+
+def catch_up() -> None:
+    """The same when a worker starts. Another may be doing it at the same moment."""
+    try:
+        if outdated("default"):
+            save("default")
+    except DatabaseError as exc:
+        log.warning("the types were not compared with their packages: %s", exc)

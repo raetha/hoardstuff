@@ -5,6 +5,7 @@ import re
 
 from .parts import is_number, odd_names, text, texts
 
+NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)  # of a plugin
 KEY = re.compile(r"[a-z][a-z0-9-]{0,19}", re.ASCII)  # Deck.format has 20 letters
 COLOR = re.compile(r"#[0-9a-f]{6}")
 PARTS = ("commander", "main", "extra", "side")  # of a deck, as decks store them
@@ -124,13 +125,14 @@ def _seen(given: dict) -> list[str]:
     return [f"“picture-keywords” says which “words” to look for: a list of some of {', '.join(WORDS)}."]
 
 
+# What someone else's plugin is told is for that one to look over: we can't know what it wants.
 KNOWN = {"decks": _decks, "card-scanning": _scanning, "coin-books": _books, "picture-keywords": _seen}
 
 
 def problems(given) -> list[str]:
     if not isinstance(given, dict) or not all(isinstance(part, dict) for part in given.values()):
         return ["“plugins” has a part between braces for each plugin."]
-    found = [f"There is no plugin “{name}”." for name in sorted(given.keys() - KNOWN.keys())]
+    found = [f"“{name[:40]}” can't be the name of a plugin." for name in sorted(given) if not NAME.fullmatch(name)]
     return found + [wrong for name, check in KNOWN.items() if name in given for wrong in check(given[name])]
 
 

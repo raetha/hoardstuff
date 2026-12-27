@@ -101,7 +101,7 @@ class CollectionType(models.Model):
     @property
     def plugins(self) -> dict[str, dict]:
         """The plugins that its package names, by the name of each."""
-        return packages.plugins_of(self.lookup)
+        return packages.about_type(self).get("plugins", {})
 
     @property
     def camera(self):
@@ -126,7 +126,11 @@ class CollectionType(models.Model):
     @property
     def by_hand(self) -> bool:
         """Whether there is nowhere to look one up."""
-        return self.lookup in (self.Lookup.NONE, *self.BY_HAND)
+        if self.lookup in self.Lookup.values:
+            return self.lookup in (self.Lookup.NONE, *self.BY_HAND)
+        from hoardstuff import lookup
+
+        return not lookup.knows(self.lookup)  # a name that a package made up: a service may have come with it
 
     def can_edit(self, user) -> bool:
         return not self.builtin and (user.is_staff or self.created_by_id == user.pk)

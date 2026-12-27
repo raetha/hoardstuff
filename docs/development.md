@@ -12,7 +12,8 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
-| `hoardstuff/packages/` | Types, themes and plugins as packages: reading and checking them, and our own in `included/` |
+| `hoardstuff/packages/` | Types, themes and plugins as packages: reading, checking and signing them, and our own in `included/` |
+| `hoardstuff/market/` | The marketplace: getting its list and packages, updates, and its pages |
 | `hoardstuff/seeing/` | Keywords from pictures: getting the model, the job that looks, and what is kept. The model itself is a plugin |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |

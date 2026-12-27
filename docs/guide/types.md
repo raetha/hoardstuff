@@ -24,7 +24,7 @@ Every type is offered when you start a collection. Nothing has to be turned on f
 
 ## Pick the types of your server
 
-If you run the server, **Server settings → Types** has every type. Untick what new collections shouldn't be, or use **Select all** and **Clear all**, and choose **Save**. This counts for everyone.
+If you run the server, **Server settings → Types** has every type, and the [marketplace](marketplace.md) has what goes with each. Untick what new collections shouldn't be, or use **Select all** and **Clear all**, and choose **Save**. This counts for everyone.
 
 Unticking a type changes nothing about the collections that are there: people still see them, and add to them. Whoever made a type can always use it. A type that comes with an update starts ticked.
 

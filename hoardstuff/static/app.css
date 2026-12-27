@@ -894,6 +894,13 @@ b.mark { border: 2px solid currentColor; font: 800 1.125rem/1 var(--tall); }
 legend h2 { font: inherit; }
 .source { padding-bottom: 14px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .source:last-child { border-bottom: 0; }
+.packages li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; }
+.packages li p { grid-column: 1 / -1; margin: 0; }
+.setup-more { margin-bottom: 16px; }
+.setup-more summary { padding: 8px 0; cursor: pointer; font-weight: 650; }
+.packages-find { align-items: end; margin-bottom: 28px; }
+.packages-find .grow { flex: 1 1 220px; }
+.packages-find label { margin: 0; }
 .source h3 { margin: 0 0 8px; scroll-margin-top: 12px; }
 .state { display: inline-block; margin-right: 4px; padding: 0 8px; border: 2px solid var(--field); border-radius: 4px; color: var(--ink); font-size: 0.9375rem; }
 .state.is-on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }

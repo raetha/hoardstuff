@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff.accounts.access import admin_required
+from hoardstuff.market import catalog
 
 from . import collecting
 from .forms import OwnFieldsForm, TypeForm
@@ -25,8 +26,12 @@ def types(request):
 def server_types(request):
     """Which types new collections on this server can have."""
     if request.method == "POST":
+        was = set(catalog.turned_off_for_offered())
         collecting.offer(set(request.POST.getlist("offered")), set(request.POST.getlist("shown")))
         messages.success(request, _("Saved."))
+        if off := [name for name in catalog.turned_off_for_offered() if name not in was]:
+            said = _("These go with what you ticked and are turned off: %s. You can turn them on in the marketplace.")
+            messages.info(request, said % ", ".join(off))
         return redirect("server_types")
     return render(request, "server_types.html", {"types": collecting.everything()})
 

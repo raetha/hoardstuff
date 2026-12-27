@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ one.name }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{{ one.name }}</h1><a class="btn" href="{% url 'packages' %}">{% translate "Marketplace" %}</a></div>
+  <p>{{ one.about }}</p>
+  {% if one.here.origin == "own" %}<div class="callout" role="note"><p>{% if one.holds_code %}<strong>{% translate "Nobody checked this one. Its code can do anything HoardStuff can." %}</strong>{% else %}{% translate "This one was added from a file, and isn't from the marketplace. It holds no code." %}{% endif %}</p></div>{% endif %}
+  <dl class="facts">
+    <dt>{% translate "Now" %}</dt><dd>{% include "_package_mark.html" %}</dd>
+    <dt>{% translate "Version" %}</dt><dd>{% if number %}{{ number }}{% else %}{% translate "It needs a newer HoardStuff." %}{% endif %}{% if one.held %} · {% translate "It stays at this one until you update it." %}{% endif %}</dd>
+    {% if one.kinds %}<dt>{% if one.section == "collections" %}{% translate "Part of" %}{% else %}{% translate "For" %}{% endif %}</dt><dd>{{ one.kinds|join:", " }}</dd>{% endif %}
+    {% if one.does %}<dt>{% translate "What it does" %}</dt><dd>{{ one.does }}</dd>{% endif %}
+    {% if one.is_type %}<dt>{% translate "Collections" %}</dt><dd>{{ collections }}</dd>{% endif %}
+  </dl>
+  {% if one.asks %}<h2>{% translate "What it can do" %}</h2><ul>{% for ask in one.asks %}<li>{{ ask }}</li>{% endfor %}</ul>{% endif %}
+  {% if one.update %}<form method="post" action="{% url 'package_change' one.key %}" class="callout">{% csrf_token %}<h2>{% blocktranslate trimmed with number=one.update.number %}Version {{ number }} is out{% endblocktranslate %}</h2>
+    {% if changes %}<p>{{ changes }}</p>{% endif %}
+    {% if one.new_asks %}<p>{% translate "New in what it can do:" %}</p><ul>{% for ask in one.new_asks %}<li><strong>{{ ask }}</strong></li>{% endfor %}</ul>{% endif %}
+    <button class="btn go" name="do" value="update">{% translate "Update" %}</button></form>{% endif %}
+  <form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}
+  {% if one.on %}
+    <p class="soft">{% if one.is_type %}{% translate "When it is off, nobody can start a collection of this type. Those that are there stay as they are." %}{% elif one.section == "themes" %}{% translate "When it is off, whoever uses it gets the theme of this server." %}{% else %}{% translate "When it is off, what people kept with it stays, and is there again when you turn it on." %}{% endif %}</p>
+    <button class="btn" name="do" value="off">{% translate "Turn off" %}</button>
+  {% else %}
+    {% if along %}<fieldset><legend>{% translate "Goes well with it" %}</legend>{% for other in along %}<label class="tick"><input type="checkbox" name="along" value="{{ other.key }}" checked><span>{{ other.name }}<br><small class="soft">{{ other.about }}{% for ask in other.asks %} {{ ask }}{% endfor %}</small></span></label>{% endfor %}</fieldset>{% endif %}
+    <button class="btn go" name="do" value="{% if one.here %}on{% else %}get{% endif %}">{% if one.here %}{% translate "Turn on" %}{% else %}{% translate "Add to this server" %}{% endif %}</button>
+  {% endif %}
+  {% if one.here and not is_ours %}<button class="btn" name="do" value="remove">{% translate "Remove from this server" %}</button>{% endif %}
+  </form>
+  {% if one.here and versions %}<h2>{% translate "Other versions" %}</h2>
+  <ul class="plain">{% for other in versions %}<li><form method="post" action="{% url 'package_change' one.key %}" class="row">{% csrf_token %}<input type="hidden" name="number" value="{{ other.number }}"><span class="grow">{{ other.number }}{% if other.changes %}<br><small class="soft">{{ other.changes }}</small>{% endif %}</span><button class="btn" name="do" value="version">{% blocktranslate trimmed with number=other.number %}Use {{ number }}{% endblocktranslate %}</button></form></li>{% endfor %}</ul>{% endif %}
+</div>
+{% endblock %}

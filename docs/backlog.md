@@ -31,6 +31,10 @@ Known work for later, most useful first within each group.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
 - Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
+- The marketplace for other people's packages (`docs/architecture.md`, "The marketplace"), once there are some:
+  - Offer a type or theme that someone made in the app to everyone, as an issue or pull request at GitHub that the app fills in.
+  - Point to packages in other people's own repositories, with a clear word that nobody here looked at them. Each version would need the same check first.
+  - Services that are only a description, for sites that answer plain questions in JSON, so that a simple one needs no code.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").

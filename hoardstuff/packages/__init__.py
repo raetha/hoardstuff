@@ -1,18 +1,21 @@
 """Types of collections, themes and plugins as packages: a folder with a description. Only plugins hold code.
 
 Ours come from https://github.com/raetha/hoardstuff-marketplace, and `included` holds a copy of them, so that a server
-without internet lacks nothing. Never change that copy: change the marketplace and run scripts/get_packages.py.
+without internet lacks nothing. Never change that copy: change the marketplace and run scripts/get_packages.py. Newer
+ones and others are in the data folder (installed.py). All are read once, when HoardStuff starts.
 
 Nothing here imports from the rest of HoardStuff beside the names of features and what can be read on what, since most
 of that needs this."""
 
+import logging
 import unicodedata
 from dataclasses import dataclass, field
 from functools import cache, cached_property
 from pathlib import Path
 
-from . import checking
+from . import checking, installed, signing
 
+log = logging.getLogger(__name__)
 INCLUDED = Path(__file__).parent / "included"
 
 
@@ -21,6 +24,8 @@ class Package:
     spec: dict
     locale: dict[str, dict] = field(default_factory=dict)  # by language
     folder: Path | None = None
+    section: str = "collections"
+    origin: str = "included"  # or "signed", from the marketplace, or "own", which nobody checked
 
     def __hash__(self):
         return hash(self.key)
@@ -70,24 +75,88 @@ def _fields(spec: dict) -> list[dict]:
 def found(folder: Path, section: str) -> list[Package]:
     """The packages of a section, by name. One that is wrong stops everything: ours are checked before they get here."""
     return [
-        Package(*checking.look(path, section), path) for path in sorted((folder / section).iterdir()) if path.is_dir()
+        Package(*checking.look(path, section), path, section)
+        for path in sorted((folder / section).iterdir())
+        if path.is_dir()
     ]
+
+
+def _from_data_folder(section: str, version: str, place: Path, key: str) -> Package | None:
+    """One that was installed, or None when it can't be used."""
+    folder = place / section / key
+    try:
+        origin = installed.origin(place, section, key, version)
+        spec, locale = checking.look(folder, section)
+        if spec["version"] != version:
+            raise checking.Problems([f"it says it is version {spec['version']}"])
+        return Package(spec, locale, folder, section, origin)
+    except (signing.NotSigned, checking.Problems, OSError, ValueError, LookupError, TypeError) as exc:
+        log.error("version %s of the package %s was left out: %s", version, key, exc)
+        return None
+
+
+def _every() -> dict[str, Package]:
+    """Each package that is here, turned off or not: the version that someone chose, or else the newest that works."""
+    every = {package.key: package for section in checking.SECTIONS for package in found(INCLUDED, section)}
+    INCLUDED_VERSIONS.update({key: package.spec["version"] for key, package in every.items()})
+    held = installed.choices()["held"]
+    for key, versions in installed.there().items():
+        ours = every.get(key)
+        for section, version, place in sorted(versions, key=lambda one: one[1] != held.get(key)):
+            if ours and held.get(key) == ours.spec["version"]:
+                break
+            if ours and section != ours.section:
+                continue
+            newer = not ours or installed.number(version) > installed.number(ours.spec["version"])
+            if not newer and held.get(key) != version:
+                continue
+            package = _from_data_folder(section, version, place, key)
+            if package and not (ours and package.origin == "own"):  # nobody takes the place of one of ours
+                every[key] = package
+                break
+    return every
 
 
 def _with_types(every: list[Package]) -> tuple[list[Package], list[Package]]:
     """The types, and what adds to one of them."""
-    types = {package.key: package.spec for package in every if "of" not in package.spec}
-    subtypes = [package for package in every if "of" in package.spec]
-    for package in subtypes:
-        if wrong := checking.beside_its_type(package.spec, types.get(package.spec["of"])):
-            raise checking.Problems(wrong)
-    return [package for package in every if package.key in types], subtypes
+    types = {package.key: package for package in every if "of" not in package.spec}
+    subtypes = []
+    for package in (one for one in every if "of" in one.spec):
+        type_ = types.get(package.spec["of"])
+        if wrong := checking.beside_its_type(package.spec, type_ and type_.spec):
+            if package.origin == "included" and (not type_ or type_.origin == "included"):
+                raise checking.Problems(wrong)
+            log.error("the package %s was left out: %s", package.key, " ".join(wrong))
+        else:
+            subtypes.append(package)
+    return list(types.values()), subtypes
 
 
-COLLECTIONS, SUBTYPES = _with_types(found(INCLUDED, "collections"))
-THEMES = {package.key: package for package in found(INCLUDED, "themes")}
-PLUGINS = {package.key: package for package in found(INCLUDED, "features")}  # plugins/running.py runs them
-SERVICES = {package.key: package for package in found(INCLUDED, "services")}  # and plugins/loading.py these
+INCLUDED_VERSIONS: dict[str, str] = {}  # of those that come with HoardStuff
+USED = installed.word()  # what was chosen when this process started
+EVERY = dict(sorted(_every().items()))
+_OFF = {*installed.choices()["off"]}
+
+
+def _on(section: str) -> list[Package]:
+    """Those of a section, by name. A type is never off here: the database says which are offered."""
+    return [
+        package
+        for package in EVERY.values()
+        if package.section == section
+        and (package.key not in _OFF or section == "collections" and "of" not in package.spec)
+    ]
+
+
+COLLECTIONS, SUBTYPES = _with_types(_on("collections"))
+THEMES = {package.key: package for package in _on("themes")}
+PLUGINS = {package.key: package for package in _on("features")}  # plugins/running.py runs them
+SERVICES = {package.key: package for package in _on("services")}  # and plugins/loading.py these
+
+
+def changing() -> bool:
+    """Whether something was installed or turned off that this process doesn't know yet."""
+    return installed.word() != USED
 
 
 @cache
@@ -120,12 +189,31 @@ def subtype(of: str, says) -> Package | None:
     return None
 
 
-_BY_LOOKUP = {package.lookup: package.spec for package in COLLECTIONS}
+def _by_lookup(types: list[Package]) -> dict[str, dict]:
+    """What is said about things that are looked up alike. Several types can be, such as manga and comics: then ours
+    says it, also after an update from the marketplace."""
+    ours_last = sorted(types, key=lambda one: one.key in INCLUDED_VERSIONS)
+    return {package.lookup: package.spec for package in ours_last if package.lookup not in checking.GENERAL}
+
+
+_BY_LOOKUP = _by_lookup(COLLECTIONS)
+_BY_SLUG = {package.key: package.spec for package in COLLECTIONS}
+
+
+def of_each(part: str) -> dict[str, dict]:
+    """One part of what the packages say, such as their features, by what things are looked up as."""
+    return {lookup: spec[part] for lookup, spec in _BY_LOOKUP.items() if part in spec}
 
 
 def about(lookup: str) -> dict:
     """What the package says about things that are looked up like this. Nothing for what no package is about."""
     return _BY_LOOKUP.get(lookup, {})
+
+
+def about_type(kind) -> dict:
+    """What its package says about a CollectionType. For one that someone made, or whose package is gone, that is what
+    is said about things that are looked up alike."""
+    return kind.builtin and _BY_SLUG.get(kind.slug) or about(kind.lookup)
 
 
 def plugins_of(lookup: str) -> dict[str, dict]:
@@ -135,7 +223,7 @@ def plugins_of(lookup: str) -> dict[str, dict]:
 
 def with_plugin(plugin: str) -> set[str]:
     """How the types that name a plugin are looked up."""
-    return {lookup for lookup, spec in _BY_LOOKUP.items() if plugin in spec.get("plugins", {})}
+    return {package.lookup for package in COLLECTIONS if plugin in package.spec.get("plugins", {})}
 
 
 def told(plugin: str, maker: str) -> dict:

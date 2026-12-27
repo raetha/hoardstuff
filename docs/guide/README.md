@@ -52,6 +52,7 @@ This describes what HoardStuff is made for. What you may do with it is in its [l
 
 - [Install](install.md): start the container, and open it to the rest of the house
 - [Settings](settings.md): what to set in the browser, and what in the container
+- [The marketplace](marketplace.md): choose the types, features, services and themes on your server, and keep them current
 - [Sign in with Authentik and others](single-sign-on.md): use the accounts people have at your own sign-in service, or at Google
 - [HTTPS and proxies](https.md): certificates, and running behind a reverse proxy
 - [Safely on the internet](internet.md): let others in without opening up your home

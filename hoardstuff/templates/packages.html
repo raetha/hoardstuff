@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Marketplace" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Marketplace" %}</h1><div class="row"><a class="btn" href="{% url 'package_add' %}">{% translate "Add from a file" %}</a><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div></div>
+  <p>{% translate "Types of collections, features, services and themes. Turn off what nobody here needs, and get what is new." %}</p>
+  {% if changing %}<div class="callout" role="alert"><p>{% translate "Something was changed that counts once HoardStuff has started again." %}</p></div>{% endif %}
+  {% if updates %}<form method="post" action="{% url 'packages_update' %}" class="callout">{% csrf_token %}
+    <h2>{% translate "Updates" %}</h2>
+    <ul class="plain">{% for one in updates %}<li><input type="hidden" name="shown" value="{{ one.key }} {{ one.update.number }}"><a href="{% url 'package' one.key %}">{{ one.name }}</a> {{ one.update.number }}{% if one.update.changes %}<br><span class="soft">{{ one.update.changes }}</span>{% endif %}{% for ask in one.new_asks %}<br><strong>{% translate "New:" %}</strong> {{ ask }}{% endfor %}</li>{% endfor %}</ul>
+    <button class="btn go">{% translate "Update all" %}</button></form>{% endif %}
+  <form class="row packages-find" role="search">
+    <label class="grow">{% translate "Search" %}<input type="search" name="q" value="{{ asked }}"></label>
+    <label>{% translate "Show" %}<select name="section"><option value="">{% translate "Everything" %}</option>{% for key, name in sections %}<option value="{{ key }}"{% if key == section %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label>{% translate "That is" %}<select name="state"><option value="">{% translate "In use or not" %}</option>{% for key, name in states %}<option value="{{ key }}"{% if key == state %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <button class="btn">{% translate "Search" %}</button></form>
+  {% for name, found in parts %}<section class="packages"><h2>{{ name }}</h2>
+    <ul class="plain">{% for one in found %}<li><a href="{% url 'package' one.key %}">{{ one.name }}</a>{% include "_package_mark.html" %}<p class="soft">{{ one.about }}{% if one.section != "collections" and one.kinds %}<br>{{ one.kinds|join:", " }}{% elif one.kinds %}<br>{% blocktranslate trimmed with type=one.kinds.0 %}Part of {{ type }}{% endblocktranslate %}{% endif %}</p></li>{% endfor %}</ul></section>
+  {% empty %}<p>{% translate "Nothing here is like that." %}</p>{% endfor %}
+  <form method="post" action="{% url 'packages_look' %}" class="row">{% csrf_token %}<button class="btn">{% translate "Look for new versions now" %}</button><span class="soft">{% if list.made_at %}{% blocktranslate trimmed with day=list.made_at|moment %}The marketplace's list is from {{ day }}.{% endblocktranslate %}{% else %}{% translate "What is here came with HoardStuff." %}{% endif %}{% if not looks %} {% translate "HoardStuff doesn't look by itself: that is off under Server settings." %}{% endif %}</span></form>
+</div>
+{% endblock %}

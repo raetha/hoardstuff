@@ -184,6 +184,7 @@ def item_contents(request, pk):
     """What is in a box set: look it up, type it, or put in what is here already."""
     box = _open_box(request.user, pk)
     shelf = box.collection
+    can_find = not shelf.type.by_hand and shelf.type.lookup != "barcode"
     if request.method == "POST":
         if out := request.POST.get("out"):
             thing = get_object_or_404(box.contents, pk=number(out))
@@ -193,7 +194,7 @@ def item_contents(request, pk):
         elif "titles" in request.POST:
             with history.doing(request.user, Action.Kind.ADD) as doing:
                 made = boxes.add_titles(box, request.POST["titles"], by=request.user)
-            if shelf.type.lookup not in ("none", "barcode"):
+            if can_find:
                 Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
             done = ngettext("%(total)s thing added.", "%(total)s things added.", len(made)) % {"total": len(made)}
             _said(request, done if made else "", _("Type a title that isn't in there yet."), doing)
@@ -216,8 +217,8 @@ def item_contents(request, pk):
             found.append(thing)
     context = {
         "item": box, "shelf": shelf, "contents": contents, "found": found[:TO_PICK], "query": query,
-        "more": len(found) - TO_PICK, "can_look": shelf.type.lookup != shelf.type.Lookup.NONE,
-        "can_find": shelf.type.lookup not in ("none", "barcode"),
+        "more": len(found) - TO_PICK, "can_look": not shelf.type.by_hand,
+        "can_find": can_find,
     }  # fmt: skip
     return render(request, "item_contents.html", context)
 
