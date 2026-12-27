@@ -122,20 +122,21 @@ main:focus { outline: 0; }
 
 /* ---- page frame */
 .bar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
+  /* A place for each, so that nothing can lie on top of another, however long the name or large the text. */
+  display: grid; grid-template: "logo find nav menu" / auto minmax(200px, 1fr) auto auto; align-items: center; gap: 10px 22px;
   padding: 10px var(--gutter); background: var(--bar); color: var(--on-bar); border-bottom: 1px solid var(--line);
 }
 .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font: 800 1.875rem/1 var(--tall); overflow-wrap: anywhere; }
 .logo svg { width: 48px; height: 43px; flex: none; }
 .logo img { width: auto; height: 43px; max-width: 160px; object-fit: contain; flex: none; }
-.bar .logo { --around: var(--bar); }
+.bar .logo { grid-area: logo; --around: var(--bar); }
 :is([data-theme="contrast"], .door) .logo img { box-sizing: content-box; padding: var(--logo-edge, 0); border-radius: 8px; background: var(--logo-ground, transparent); }
-.bar form.find { display: flex; gap: 6px; flex: 1 1 200px; max-width: 420px; }
+.bar form.find { grid-area: find; display: flex; gap: 6px; max-width: 420px; }
 .to-scan { display: grid; place-items: center; flex: none; width: 48px; min-height: 44px; border: 2px solid var(--field); border-radius: 6px; background: var(--bg); color: var(--ink); }
 .to-scan:hover { border-color: var(--ink); }
 .to-scan svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
 ::placeholder { color: var(--soft); opacity: 1; }
-.bar nav { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.bar nav { grid-area: nav; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0 4px; }
 .bar nav > a, .bar summary {
   display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 6px;
   text-decoration: none; cursor: pointer; list-style: none;
@@ -144,7 +145,7 @@ main:focus { outline: 0; }
 .bar summary:hover .face { box-shadow: 0 0 0 3px var(--bar-mark); }
 .bar nav > a[aria-current] { box-shadow: inset 0 -3px 0 var(--bar-mark); border-radius: 6px 6px 0 0; }
 summary::-webkit-details-marker { display: none; }
-.menu { position: relative; }
+.menu { position: relative; grid-area: menu; margin-inline-start: -18px; }
 .menu summary { gap: 7px; padding-right: 4px; }
 .menu summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-top: -4px; border: solid; border-width: 0 2px 2px 0; rotate: 45deg; }
 .menu[open] summary::after { margin-top: 4px; rotate: 225deg; }
@@ -1033,6 +1034,18 @@ form > .cutting { margin: 0; padding: 0; border: 0; }
 @media screen and (max-width: 47.5em) { .report .nowrap, .report th { white-space: normal; } }
 .on-paper { display: none; }
 
+/* The pages get a line of their own, and on a phone so does the search. */
+@media (max-width: 72em) {
+  .bar { grid-template: "logo find menu" "nav nav nav" / auto minmax(0, 1fr) auto; }
+  .bar form.find { width: 100%; justify-self: end; }
+  .bar nav { justify-content: start; margin-inline: -12px; }
+  .bar .menu { margin: 0; }
+}
+@media (max-width: 32em) {
+  .bar { grid-template: "logo menu" "find find" "nav nav" / minmax(0, 1fr) auto; }
+  .bar form.find { max-width: none; }
+  .bar .logo { font-size: min(1.875rem, 10vw); }
+}
 @media (max-width: 47.5em) {
   .bay { grid-template-columns: minmax(0, 1fr); padding-top: 18px; }
   .bay .plate { padding-bottom: 14px; }
@@ -1042,12 +1055,8 @@ form > .cutting { margin: 0; padding: 0; border: 0; }
   .thing .stage > .cover, .thing .stage > a { width: min(230px, 70%); }
   .thing .facts { padding: 28px var(--gutter) 48px; }
   .door .show { display: none; }
-  /* The account sits beside the name, so that the whole menu fits on the line below. */
-  .bar { position: relative; }
-  .bar:has(nav) .logo { max-width: calc(100% - 64px); }
-  .bar nav { margin-left: 0; order: 3; width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0; }
+  .bar nav { justify-content: space-between; margin: 0; gap: 0; }
   .bar nav > a { padding: 0 6px; }
-  .bar .menu { position: absolute; top: 10px; right: var(--gutter); }
   .menu summary { gap: 5px; padding: 0 3px 0 4px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 24px 16px; }
   .album { --pocket: 88px; gap: 6px; padding: 8px; margin-inline: 10px; }
@@ -1101,10 +1110,9 @@ form > .cutting { margin: 0; padding: 0; border: 0; }
   .cutting { grid-template-columns: minmax(0, 1fr); }
   .cutting .photo img { max-height: 58vh; }
 }
-@media (min-width: 31.25em) and (max-width: 47.5em) { .bar form.find { margin-right: 64px; } }
 /* Small phones: the top menu still fits on one line, or two on the smallest. */
 @media (max-width: 20em) { .btn { white-space: normal; overflow-wrap: anywhere; } }
-@media (max-width: 25em) { .bar nav > a { padding: 0 2px; font-size: 0.875rem; } }
+@media (max-width: 30.5em) { .bar nav > a { padding: 0 2px; font-size: 0.875rem; } }
 @media (max-width: 21.875em) {
   .bar nav { justify-content: flex-start; }
   .bar nav > a { padding: 0 7px; }
