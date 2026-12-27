@@ -16,7 +16,9 @@ from PIL import Image
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.middleware import BodyLimitMiddleware
-from hoardstuff.decks import keeping as decks
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import BOOK, DECK
+from hoardstuff.bundles.models import Bundle
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
 from hoardstuff.importing.models import Restoring, Unfilled, Upload, clear_uploads, folder
@@ -76,7 +78,7 @@ NOT_BACK = {
     "lists.ThingList": {"public_token": "as with a collection"},
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
-    "inventory.SlotBook": {}, "decks.Deck": {}, "decks.DeckCard": {},
+    "bundles.Bundle": {}, "bundles.Inside": {},
     "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
     "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
     "inventory.ItemChange": {"action": "undoing all of it together is for where it was done"},
@@ -97,7 +99,7 @@ ELSEWHERE = {
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
     "importing.Unfilled": "only waits", "notices.Muted": "one of their settings, tested by itself",
 }  # fmt: skip
-APPS = ("inventory", "decks", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
+APPS = ("inventory", "bundles", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
 
 
 def everything(person) -> dict:
@@ -250,21 +252,21 @@ def hoard(people, picture, shelf):
 
     coins = Collection.objects.create(owner=robin, name="Coins", type=CollectionType.objects.get(slug="coins"))
     coins.items.create(title="Lincoln cent", added_by=robin, data={"mint_mark": "S", "variety": "VDB"})
-    coins.slot_books.create(name="Wheat cents", printed="us-cent-wheat", left_out=["1922||nod||||"])
-    coins.slot_books.create(name="Pennies", maker="Ireland", face_value="1 penny", lines="1928-1968\n? 1933")
+    bundles.start(BOOK, coins, "Wheat cents", {"printed": "us-cent-wheat", "left_out": ["1922||nod||||"]})
+    bundles.start(BOOK, coins, "Pennies", {"maker": "Ireland", "face_value": "1 penny", "lines": "1928-1968\n? 1933"})
 
     cards = Collection.objects.create(owner=robin, name="Cards", type=CollectionType.objects.get(slug="card-games"))
     magic = "Magic: The Gathering"
     ring = cards.items.create(title="Sol Ring", maker=magic, added_by=robin, copies=3, data={"colors": ["Colorless"]})
     lead = cards.items.create(title="Breya", maker=magic, added_by=robin)
-    deck = cards.decks.create(
-        owner=robin, name="Artifacts", game=magic, format="commander", style="Combo", colors=["Blue"],
-        note="More lands", place=Place.objects.filter(items__isnull=False).first(),
-    )  # fmt: skip
-    house = cards.decks.create(owner=robin, name="House", game=magic, format="custom", format_name="At home")
-    decks.put(deck, ring, 2)
-    decks.put(deck, lead, 1, "commander")
-    decks.put(house, ring, 1, "side")
+    combo = {"game": magic, "format": "commander", "style": "Combo", "colors": ["Blue"], "note": "More lands"}
+    desk_place = Place.objects.filter(items__isnull=False).first()
+    deck = bundles.start(DECK, cards, "Artifacts", combo, owner=robin, place=desk_place)
+    at_home = {"game": magic, "format": "custom", "format_name": "At home"}
+    house = bundles.start(DECK, cards, "House", at_home, owner=robin)
+    bundles.put(deck, ring, 2)
+    bundles.put(deck, lead, 1, "commander")
+    bundles.put(house, ring, 1, "side")
 
     ink = desk.items.create(title="Some ink", added_by=robin)
     additions.join(ink, pen)
@@ -310,8 +312,8 @@ def hoard(people, picture, shelf):
     # Each from a moment of its own, long ago.
     for number, model in enumerate(
         (Item, ThingList, WishList, Wish, *map(apps.get_model, (
-            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "inventory.SlotBook", "decks.Deck",
-            "files.Attachment", "lists.ListEntry", "decks.DeckCard",
+            "inventory.Picture", "inventory.ItemChange", "inventory.Tag", "bundles.Bundle",
+            "files.Attachment", "lists.ListEntry", "bundles.Inside",
         )))
     ):  # fmt: skip
         for row in model._base_manager.order_by("pk"):
@@ -552,6 +554,56 @@ def test_an_export_from_before_all_this(book, shelf, robin, people):
     assert item.data == {"pages": 9, "my-mood": "Glad"} and item.place.name == "Study"
     assert set(item.edited) == {"title", "data.pages", "data.my-mood"}
     assert ThingList.objects.count() == 2 and favorites_of(people["robin"]).entries.get().item == item
+
+
+def test_decks_and_coin_books_as_exports_had_them_before(robin):
+    magic = "Magic: The Gathering"
+    cards = {
+        "name": "Old cards", "type": {"key": "card-games", "name": "Cards"}, "owner": "Robin",
+        "items": [{"id": 7, "title": "Sol Ring", "maker": magic, "copies": 3, "owner": "Robin"}],
+        "decks": [{
+            "name": "Artifacts", "owner": "Robin", "game": magic, "type": "commander", "style": "Combo",
+            "colors": ["Blue", "Mauve"], "made_at": "2026-01-02T03:04:05+00:00",
+            "cards": [{"id": 7, "count": 2, "part": "side"}, {"id": 7, "count": 1, "part": "shoe"}, {"id": 8}],
+        }],
+    }  # fmt: skip
+    coins = {
+        "name": "Old coins", "type": {"key": "coins", "name": "Coins"}, "owner": "Robin", "items": [],
+        "slot_books": [
+            {"name": "Cents", "printed": "us-cent-wheat", "left_out": ["1922||nod||||", 5]},
+            {"name": "Pennies", "maker": "Ireland", "lines": "1928-1968"},
+            {"name": "Nothing in it"}, {"name": "Unknown", "printed": "us-cent-made-of-gold"},
+        ],
+    }  # fmt: skip
+    document = {"format": "hoardstuff-export", "format_version": 1, "collections": [cards, coins]}
+    bring_back(robin, json.dumps(document).encode())
+    deck, *books = Bundle.objects.order_by("pk")
+    assert deck.data == {"game": magic, "format": "commander", "style": "Combo", "colors": ["Blue"]}
+    assert deck.created_at.year == 2026 and [(row.part, row.count) for row in deck.inside.all()] == [("side", 2)]
+    assert [(book.name, book.data) for book in books] == [
+        ("Cents", {"printed": "us-cent-wheat", "left_out": ["1922||nod||||"]}),
+        ("Pennies", {"maker": "Ireland", "lines": "1928-1968"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    "bundle",
+    [
+        {"plugin": "decks", "kind": "book", "name": "A"}, {"plugin": "other", "kind": "deck", "name": "A"},
+        {"plugin": "decks", "kind": "deck"}, {"plugin": ["decks"], "kind": "deck", "name": "A"}, "text",
+        {"plugin": "coin-books", "kind": "book", "name": "A", "says": {"lines": "1950"}},
+    ],
+)  # fmt: skip
+def test_what_no_plugin_can_keep_there_is_left(robin, bundle):
+    long = {"plugin": "decks", "kind": "deck", "name": "B" * 999, "says": {"note": 5, "game": "x" * 999}}
+    cards = {
+        "name": "Cards", "type": {"key": "card-games", "name": "Cards"}, "owner": "Robin", "items": [],
+        "bundles": [bundle, long],
+    }  # fmt: skip
+    document = {"format": "hoardstuff-export", "format_version": 1, "collections": [cards]}
+    bring_back(robin, json.dumps(document).encode())
+    [deck] = Bundle.objects.all()
+    assert (deck.name, deck.data) == ("B" * 120, {"game": "x" * 300})
 
 
 def test_from_a_collections_own_page(hoard, robin, people):

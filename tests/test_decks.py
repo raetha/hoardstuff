@@ -10,8 +10,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff import card_games
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import DECK
+from hoardstuff.bundles.models import Bundle, Inside
 from hoardstuff.decks import keeping, showing
-from hoardstuff.decks.models import Deck, DeckCard
 from hoardstuff.inventory import copies, parting, places, removing, whereabouts
 from hoardstuff.inventory.models import Collection, CollectionType, Item, Place
 from hoardstuff.lookup import Candidate
@@ -52,13 +54,12 @@ def card(shelf, title="Sol Ring", many=1, **more):
 
 
 def deck(shelf, name="Artifacts", **more):
-    found = shelf.decks.create(owner=more.pop("owner", shelf.owner), name=name, game=MAGIC, **more)
-    found.collection = shelf
-    return found
+    owner, place = more.pop("owner", shelf.owner), more.pop("place", None)
+    return bundles.start(DECK, shelf, name, {"game": MAGIC} | more, owner=owner, place=place)
 
 
 def inside(found) -> dict:
-    return {(row.item.title, row.board): row.count for row in keeping.cards_of(Deck.objects.get(pk=found.pk))}
+    return {(row.item.title, row.part): row.count for row in bundles.inside_of(Bundle.objects.get(pk=found.pk))}
 
 
 def page(name, found, *more):
@@ -74,7 +75,7 @@ def test_a_copy_is_in_one_deck_at_a_time(shelf):
     assert keeping.put(two, ring, 2) == 1  # there is no more that is free
     assert keeping.put(two, ring, 2, from_others=True) == 2
     assert (inside(one), inside(two)) == ({}, {("Sol Ring", "main"): 3})
-    keeping.tell(ring)
+    bundles.tell(ring)
     assert ring.free == 0
 
 
@@ -92,7 +93,7 @@ def test_what_a_row_says_beyond_what_is_there_takes_nothing_later(shelf):
     ring, one, two = card(shelf, many=3), deck(shelf), deck(shelf, "Goblins")
     keeping.put(one, ring, 3)
     Item.objects.filter(pk=ring.pk).update(copies=1)
-    keeping.take_out(one.cards.get())
+    bundles.take_out(one.inside.get())
     Item.objects.filter(pk=ring.pk).update(copies=3)
     assert keeping.put(two, ring, 3) == 3
     assert inside(one) == {}
@@ -111,7 +112,7 @@ def test_a_copy_set_apart_and_counted_again(shelf, robin):
     ring, one = card(shelf, many=3), deck(shelf)
     keeping.put(one, ring, 3)
     apart = copies.set_apart(ring, by=robin)
-    assert sorted(row.count for row in keeping.cards_of(one)) == [1, 2]
+    assert sorted(row.count for row in bundles.inside_of(one)) == [1, 2]
     assert copies.join(Item.objects.get(pk=ring.pk), apart, by=robin) == []
     assert inside(one) == {("Sol Ring", "main"): 3}
 
@@ -120,7 +121,7 @@ def test_setting_apart_leaves_the_deck_alone_while_enough_stay(shelf, robin):
     ring, one = card(shelf, many=3), deck(shelf)
     keeping.put(one, ring, 2)
     apart = copies.set_apart(ring, by=robin)
-    assert not apart.deck_cards.exists()
+    assert not apart.inside_of.exists()
     assert inside(one) == {("Sol Ring", "main"): 2}
 
 
@@ -142,11 +143,11 @@ def test_how_many_are_in_which_deck(shelf, robin, sam):
     loose = card(shelf, "Loose one")
     keeping.put(one, ring, 2)
     keeping.put(two, ring, 1)
-    held = keeping.holding(robin, [ring, loose])
-    assert {pk: [(row.deck, many) for row, many in rows] for pk, rows in held.items()} == {
+    held = bundles.holding(robin, [ring, loose])
+    assert {pk: [(row.bundle, many) for row, many in rows] for pk, rows in held.items()} == {
         ring.pk: [(one, 2), (two, 1)]
     }
-    assert keeping.holding(sam, [ring]) == {ring.pk: [(None, 2), (None, 1)]}
+    assert bundles.holding(sam, [ring]) == {ring.pk: [(None, 2), (None, 1)]}
 
 
 # ---- what a deck is
@@ -171,7 +172,7 @@ def test_how_many_cards_it_says(game, kind, total, says):
 def test_what_every_game_says_fits_together():
     assert set(card_games.GAMES) == {MAGIC, POKEMON, YUGIOH}
     for game in card_games.GAMES.values():
-        assert "main" in game.parts and set(game.parts) <= set(DeckCard.Board.values)
+        assert "main" in game.parts and set(game.parts) <= set(DECK.parts)
         assert all(len(key) <= 20 for key in [*game.deck_types, card_games.CUSTOM])
         assert card_games.CUSTOM not in game.deck_types
         assert game.last in ["", *(word for word, _name in game.kinds)]
@@ -191,11 +192,11 @@ def test_every_copy_counts_and_the_sideboard_is_told_apart(shelf):
 def test_the_commander_says_the_colors(shelf):
     one = deck(shelf, format="commander")
     keeping.put(one, card(shelf, "Forest", data={"colors": ["Green"]}))
-    assert keeping.colors_of(one, keeping.cards_of(one)) == ["Green"]
+    assert keeping.colors_of(one, bundles.inside_of(one)) == ["Green"]
     keeping.put(one, card(shelf, "Breya", data={"colors": ["Red", "Blue"]}), 1, "commander")
-    assert keeping.colors_of(one, keeping.cards_of(one)) == ["Blue", "Red"]
-    one.colors = ["White"]
-    assert keeping.colors_of(one, keeping.cards_of(one)) == ["White"]
+    assert keeping.colors_of(one, bundles.inside_of(one)) == ["Blue", "Red"]
+    one.data["colors"] = ["White"]
+    assert keeping.colors_of(one, bundles.inside_of(one)) == ["White"]
 
 
 def test_cards_go_in_their_part_and_group(shelf):
@@ -215,7 +216,7 @@ def test_cards_go_in_their_part_and_group(shelf):
         ("Bolt", "Instant", 4, "side"),
     ):  # fmt: skip
         keeping.put(one, card(shelf, title, many, data={"kind": kind}), many, part)
-    rows = keeping.cards_of(one)
+    rows = bundles.inside_of(one)
     told = [(str(kind["name"]), kind["total"]) for kind in showing.kinds_of(one, rows)]
     assert told == [("Creatures", 4), ("Artifacts", 2), ("Lands", 20), ("Other cards", 1)]
     told = [(str(group["name"]), group["total"]) for group in showing.groups_of(one, rows)]
@@ -230,8 +231,8 @@ def test_starting_and_changing_a_deck(as_robin, shelf):
     assert b"Commander" in form.content and b"Custom" in form.content
     given = {"game": MAGIC, "name": " Artifact  Deck ", "format": "commander", "format_name": "ignored"}
     answer = as_robin.post(reverse("deck_new", args=[shelf.pk]), given, follow=True)
-    one = Deck.objects.get()
-    assert (one.name, one.format, one.format_name, one.game) == ("Artifact Deck", "commander", "", MAGIC)
+    one = Bundle.objects.get()
+    assert (one.name, one.data) == ("Artifact Deck", {"game": MAGIC, "format": "commander"})
     assert b"0 of 100 cards" in answer.content
     given |= {"format": "custom", "format_name": "At home"}
     answer = as_robin.post(page("deck_edit", one), given, follow=True)
@@ -243,7 +244,7 @@ def test_a_game_without_known_types_asks_for_words(as_robin, shelf):
     card(shelf, "Elsa", maker="Lorcana")
     given = {"game": "Lorcana", "name": "Ice", "format_name": "Core"}
     answer = as_robin.post(reverse("deck_new", args=[shelf.pk]), given, follow=True)
-    assert (Deck.objects.get().format, b"Core" in answer.content) == ("custom", True)
+    assert (Bundle.objects.get().says("format"), b"Core" in answer.content) == ("custom", True)
 
 
 def test_moving_cards_in_and_out(as_robin, shelf):
@@ -251,19 +252,19 @@ def test_moving_cards_in_and_out(as_robin, shelf):
     found = as_robin.get(page("deck_fill", one))
     assert b"Sol Ring" in found.content
     as_robin.post(page("deck_fill", one), {"item": ring.pk, f"count-{ring.pk}": 2})
-    row = one.cards.get()
+    row = one.inside.get()
     assert inside(one) == {("Sol Ring", "main"): 2}
     as_robin.post(page("deck_change", one), {"row": row.pk, "more": 1})
     assert inside(one) == {("Sol Ring", "main"): 3}
     said = as_robin.post(page("deck_change", one), {"row": row.pk, "more": 1}, follow=True)
     assert b"no more of Sol Ring" in said.content
     as_robin.post(page("deck_change", one), {"row": row.pk, "fewer": 1})
-    as_robin.post(page("deck_change", one), {"row": row.pk, "board": "commander"})
+    as_robin.post(page("deck_change", one), {"row": row.pk, "part": "commander"})
     assert inside(one) == {("Sol Ring", "main"): 1, ("Sol Ring", "commander"): 1}
-    lead = one.cards.get(board="commander")
+    lead = one.inside.get(part="commander")
     as_robin.post(page("deck_change", one), {"row": lead.pk, "to": two.pk})
     assert inside(two) == {("Sol Ring", "main"): 1}
-    as_robin.post(page("deck_change", one), {"row": one.cards.get().pk, "out": 1})
+    as_robin.post(page("deck_change", one), {"row": one.inside.get().pk, "out": 1})
     assert inside(one) == {}
     for view in ("", "?view=pictures"):
         assert b"Sol Ring" in as_robin.get(page("deck", two) + view).content
@@ -274,7 +275,7 @@ def test_from_the_cards_own_page(as_robin, shelf):
     assert b"Put it in" in as_robin.get(reverse("item", args=[ring.pk])).content
     as_robin.post(reverse("item_decks", args=[ring.pk]), {"deck": one.pk, "count": 1})
     assert b"Artifacts" in as_robin.get(reverse("item", args=[ring.pk])).content
-    as_robin.post(reverse("item_decks", args=[ring.pk]), {"out": one.cards.get().pk})
+    as_robin.post(reverse("item_decks", args=[ring.pk]), {"out": one.inside.get().pk})
     assert inside(one) == {}
 
 
@@ -284,7 +285,7 @@ def test_deleting_a_deck_keeps_its_cards(as_robin, shelf):
     as_robin.post(page("deck_delete", one), {"keep": 1})
     assert inside(one) == {}
     as_robin.post(page("deck_delete", one))
-    assert not Deck.objects.exists() and Item.objects.filter(pk=ring.pk).exists()
+    assert not Bundle.objects.exists() and Item.objects.filter(pk=ring.pk).exists()
 
 
 def test_the_search_finds_decks_and_what_is_in_none(as_robin, shelf):
@@ -358,9 +359,9 @@ def test_only_who_may_changes_a_deck(client, shelf, sam):
         shelf.memberships.filter(pk=share.pk).update(role=role)
         assert {client.post(page(name, one), given).status_code for name, given in ways} <= {403, 404}
     assert client.post(reverse("deck_new", args=[shelf.pk]), {"name": "Hers", "game": MAGIC}).status_code == 302
-    hers = Deck.objects.get(owner=sam)
+    hers = Bundle.objects.get(owner=sam)
     client.post(page("deck_fill", hers), {"item": ring.pk})  # it isn't theirs to move
-    assert not DeckCard.objects.exists()
+    assert not Inside.objects.exists()
 
 
 def test_not_on_a_public_page_or_for_other_things(client, as_robin, shelf, robin):

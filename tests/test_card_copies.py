@@ -13,8 +13,9 @@ from django.db import connection
 from django.urls import reverse
 from PIL import Image, ImageDraw
 
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import DECK
 from hoardstuff.decks import keeping
-from hoardstuff.decks.models import Deck
 from hoardstuff.exporting.gather import Export
 from hoardstuff.inventory import copies, covers, details, places, whereabouts
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, Picture
@@ -350,17 +351,17 @@ def test_a_copy_apart_has_its_own_loan_condition_and_line_in_an_export(robin, pe
 
 @pytest.fixture
 def deck(binder, people):
-    return Deck.objects.create(collection=binder, owner=people["robin"], name="Elves", game="Magic: The Gathering")
+    return bundles.start(DECK, binder, "Elves", {"game": "Magic: The Gathering"}, owner=people["robin"])
 
 
 def in_deck(deck) -> dict:
-    return {row.item.place and row.item.place.name: row.count for row in deck.cards.select_related("item__place")}
+    return {row.item.place and row.item.place.name: row.count for row in deck.inside.select_related("item__place")}
 
 
 def with_decks(answer) -> list[tuple]:
     rows = answer.context["whereabouts"]
     return [
-        (row.many, str(row.cards[0].deck if row.cards else row.place.name if row.place else row.says)) for row in rows
+        (row.many, str(row.cards[0].bundle if row.cards else row.place.name if row.place else row.says)) for row in rows
     ]
 
 
@@ -381,18 +382,18 @@ def test_a_card_in_a_deck_counts_there_and_the_rest_in_its_box(robin, forest, ho
     assert with_decks(spread(robin, forest, 999, house[1], source=boxed)) == [(40, "Elves"), (160, "Tin")]
     assert in_deck(deck) == {None: 30, "Long box": 10}
     assert spread(robin, forest, 1, house[1], source=forest).status_code == 404
-    rows = [row.pk for row in deck.cards.all()]
+    rows = [row.pk for row in deck.inside.all()]
     assert with_decks(robin.post(put, {"out": rows}, follow=True))[-1] == (30, "No place yet")
-    assert not deck.cards.exists() and sum(item.copies for item in Item.objects.all()) == 200
+    assert not deck.inside.exists() and sum(item.copies for item in Item.objects.all()) == 200
 
 
 def test_a_copy_with_a_photo_goes_in_a_deck_by_itself(robin, forest, deck):
     robin.post(reverse("copy_photo", args=[forest.pk]), cut())
     apart = Item.objects.exclude(pk=forest.pk).get()
     robin.post(reverse("item_decks", args=[forest.pk]), {"deck": deck.pk, "count": 9})
-    assert [(row.item, row.count) for row in deck.cards.all()] == [(forest, 3)]
+    assert [(row.item, row.count) for row in deck.inside.all()] == [(forest, 3)]
     robin.post(reverse("item_decks", args=[apart.pk]), {"deck": deck.pk, "count": 9})
-    assert {row.item: row.count for row in deck.cards.all()} == {forest: 3, apart: 1}
+    assert {row.item: row.count for row in deck.inside.all()} == {forest: 3, apart: 1}
 
 
 def test_a_friend_cannot_take_cards_out_or_see_where_the_deck_is(client, people, binder, forest, house, deck):
@@ -411,7 +412,7 @@ def test_scanning_with_a_photo_into_a_deck_puts_all_of_them_in(robin, binder, de
     find, add = reverse("item_find", args=[binder.pk]), reverse("item_quick_add", args=[binder.pk])
     signed = robin.get(find, {"title": "Lightning Bolt", "number": "146"}).context["result"].candidates[0].signed
     robin.post(add, {"candidate": signed, "copies": "3", "photo": photo(), "deck": deck.pk})
-    assert sorted(row.count for row in deck.cards.all()) == [1, 2]
+    assert sorted(row.count for row in deck.inside.all()) == [1, 2]
 
 
 # ---- nothing is lost when copies move

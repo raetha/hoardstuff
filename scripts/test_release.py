@@ -28,8 +28,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
-# Plays the last release until there is one (pull request 77). Before it, two apps had keys to each other.
-STAND_IN = "7fa01087fa951797814121d62f5e2742bbfc96dc"
+# Plays the last release until there is one (pull request 146). It has the tables that decks and coin books had, so that
+# moving those out is rehearsed too.
+STAND_IN = "1cc79660f1da470e796bb18a92765c0a6018172f"
 # What the rehearsal does on top between the two releases. None of it may reach a database of the first.
 AND_BACK = """
 from django.db import migrations, models

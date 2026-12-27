@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from hoardstuff.decks import keeping as decks
+from hoardstuff.bundles import keeping as bundles
 
 from . import collecting, private
 from .models import HERE, Collection, Item, PersonalType, Place
@@ -129,7 +129,7 @@ def _move(person, shelf: Collection, to: Collection) -> int:
     seen = list(Place.objects.visible_to(person).values_list("pk", flat=True))
     things.filter(place__isnull=False).exclude(place__in=seen).update(place=None)
     count = things.update(collection=to, changed_at=timezone.now())
-    decks.move_along(person, shelf, to)
+    bundles.move_along(person, shelf, to)
     private.file_again(Collection.everything.filter(owner=person, type=to.type_id).select_related("type"))
     return count
 

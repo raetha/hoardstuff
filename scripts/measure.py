@@ -69,6 +69,9 @@ def fill(total: int) -> tuple[User, Collection]:
 
 def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
     """As many coins, and one of our books for them."""
+    from hoardstuff.bundles import keeping as bundles
+    from hoardstuff.bundles.kinds import BOOK
+
     shelf = Collection.objects.create(owner=alex, name="Coins", type=CollectionType.objects.get(slug="coins"))
     for n in range(total):
         Item.objects.create(
@@ -76,7 +79,7 @@ def fill_coins(alex: User, total: int) -> tuple[Collection, int]:
             maker="Canada" if n % 3 == 2 else "United States",
             data={"face_value": ("1 cent", "5 cents", "1 dollar")[n % 3], "mint_mark": ("", "D", "S")[n // 3 % 3]},
         )  # fmt: skip
-    return shelf, shelf.slot_books.create(name="Cents", printed="us-cent-wheat").pk
+    return shelf, bundles.start(BOOK, shelf, "Cents", {"printed": "us-cent-wheat"}).pk
 
 
 def fill_games(alex: User, total: int) -> Collection:
@@ -94,6 +97,8 @@ def fill_games(alex: User, total: int) -> Collection:
 def fill_cards(alex: User, total: int) -> tuple[Collection, int, int]:
     """As many cards in sets of 250, with decks. One of them is a land that comes in 200 printings, and of which there
     are 30 copies that each have a grade of their own."""
+    from hoardstuff.bundles import keeping as bundles
+    from hoardstuff.bundles.kinds import DECK
     from hoardstuff.decks import keeping
 
     shelf = Collection.objects.create(owner=alex, name="Cards", type=CollectionType.objects.get(slug="card-games"))
@@ -114,7 +119,7 @@ def fill_cards(alex: User, total: int) -> tuple[Collection, int, int]:
             data={"certificate_number": str(n)}, place=boxes[n % 20],
         )  # fmt: skip
     for n in range(20):
-        deck = shelf.decks.create(owner=alex, name=f"Deck {n}", game=made["maker"])
+        deck = bundles.start(DECK, shelf, f"Deck {n}", {"game": made["maker"]}, owner=alex)
         for card in cards[n * 60 : n * 60 + 60]:
             keeping.put(deck, card)
     return shelf, forest.pk, deck.pk

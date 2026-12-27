@@ -18,10 +18,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
-from hoardstuff import card_games, clock, lookup, packages
+from hoardstuff import clock, lookup, packages
 from hoardstuff.accounts.models import PREFERENCES, User
-from hoardstuff.decks import keeping as decks
-from hoardstuff.decks.models import Deck, DeckCard
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles import kinds
+from hoardstuff.bundles.models import Bundle
 from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment
 from hoardstuff.files.reading import MOST_BYTES
@@ -53,11 +54,9 @@ from hoardstuff.inventory.models import (
     Membership,
     PersonalType,
     Picture,
-    SlotBook,
     Tag,
     _without_article,
 )
-from hoardstuff.inventory.printed_books import by_key
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, favorites_of, put, tidy
 from hoardstuff.lists.models import ListEntry, ThingList
@@ -75,7 +74,6 @@ from .saving import LET_GO, Known, ids_of
 
 log = logging.getLogger(__name__)
 NEW = "new"
-MOST_BOOKS, MOST_LEFT_OUT = 200, 1500  # coin books in one collection, and places in one
 MOST_WITH = 100  # things that one goes with
 MOST_NAMED = 20  # things that went wrong and are told by name
 SERVICE = r"[a-z0-9_-]{1,30}"
@@ -92,6 +90,22 @@ class Stopped(Exception):
 
 
 # ---- what in the file is what here
+
+
+def _before_bundles(shelf: Part) -> list[Part]:
+    """The decks and coin books in an export that was made before everything of plugins was written alike."""
+    decks = [
+        {
+            **{name: one.raw(name) for name in ("name", "owner", "made_at", "place", "place_id")},
+            "plugin": "decks", "kind": "deck", "things": one.raw("cards"),
+            "says": one.found | {"format": one.raw("type"), "format_name": one.raw("type_name")},
+        }
+        for one in shelf.parts("decks")
+    ]  # fmt: skip
+    books = [
+        one.found | {"plugin": "coin-books", "kind": "book", "says": one.found} for one in shelf.parts("slot_books")
+    ]
+    return [Part(one) for one in (*decks, *books)]
 
 
 def specs_of(shelf: Part, *, own: bool) -> list[dict]:
@@ -350,8 +364,7 @@ class Restorer:
                 self._failed(thing.text("title", 300))
             self._further()
         self._series(part)
-        self._slot_books(part)
-        self._decks(part)
+        self._bundles(part)
 
     @transaction.atomic
     def _new_shelf(self, part: Part) -> Collection:
@@ -430,67 +443,42 @@ class Restorer:
                 row.off = one.true("off")
                 row.save(update_fields=["left_out", "off"])
 
-    def _slot_books(self, part: Part) -> None:
-        """Coin books and stamp books that aren't here yet, which only who manages the collection can start."""
-        if self.role not in CHANGES_ALL:
-            return
-        here = {(book.printed, "" if book.printed else book.name) for book in self.shelf.slot_books.all()}
-        for one in part.parts("slot_books")[:MOST_BOOKS]:
-            name, printed = one.text("name", 120), one.code("printed", 40)
-            lines = "" if printed else one.text("lines", SlotBook.LONGEST_LINES)
-            known = printed in by_key() if printed else name and lines
-            if not known or (printed, "" if printed else name) in here:
+    def _bundles(self, part: Part) -> None:
+        """Decks and coin books that aren't here yet, by name. A card that is in a deck here stays there."""
+        room = {}
+        for one in [*part.parts("bundles"), *_before_bundles(part)]:
+            kind = kinds.named(one.code("plugin", 30), one.code("kind", 30))
+            if not kind or not kind.fits(self.shelf) or self.role not in (ADDS if kind.owned else CHANGES_ALL):
                 continue
-            here.add((printed, "" if printed else name))
-            book = self.shelf.slot_books.create(
-                name=name or printed, printed=printed, maker=one.text("maker", 300),
-                face_value=one.text("face_value", 60), lines=lines,
-                left_out=[key[:300] for key in one.words("left_out")[:MOST_LEFT_OUT]],
-            )  # fmt: skip
-            if made := one.moment("made_at"):
-                self.shelf.slot_books.filter(pk=book.pk).update(created_at=made)
-
-    def _decks(self, part: Part) -> None:
-        """Decks of cards that this person doesn't have here yet, by name. A card that is in a deck here stays there."""
-        if self.role not in ADDS or not decks.has_decks(self.shelf):
-            return
-        here = {(deck.owner_id, deck.name) for deck in self.shelf.decks.all()}
-        room = decks.MOST - len(here)
-        for one in part.parts("decks"):
-            name, named = one.text("name", Deck.LONGEST), one.text("owner")
-            if not name or room <= 0 or named and named not in self.names and self.role not in CHANGES_ALL:
+            name, named = one.text("name", Bundle.LONGEST), one.text("owner")
+            if not name or kind.owned and named and named not in self.names and self.role not in CHANGES_ALL:
                 continue
-            owner = self.names.get(named, self.person)
-            if (owner.pk, name) not in here:
-                self._deck(one, name, owner)
-                room -= 1
+            owner = self.names.get(named, self.person) if kind.owned else None
+            if kind not in room:
+                room[kind] = {(row.owner_id, row.name) for row in bundles.of_kind(kind, self.shelf)}
+            its = (owner and owner.pk, name)
+            data = kind.clean(one.raw("says"))
+            if data is not None and its not in room[kind] and len(room[kind]) < kind.most:
+                room[kind].add(its)
+                self._bundle(one, kind, name, owner, data)
 
     @transaction.atomic
-    def _deck(self, part: Part, name: str, owner) -> None:
-        game, its_type = part.text("game", 300), part.text("type", 20)
-        deck = self.shelf.decks.create(
-            name=name, owner=owner, game=game,
-            format=its_type if its_type in {card_games.CUSTOM, *card_games.of(game).deck_types} else "",
-            format_name=part.text("type_name", Deck.LONGEST_WORD) if its_type == card_games.CUSTOM else "",
-            style=part.text("style", Deck.LONGEST_WORD), note=part.text("note", Deck.LONGEST_NOTE),
-            colors=[color for color in card_games.of(game).colors if color in part.words("colors")],
-            place=self._where(part),
-        )  # fmt: skip
-        deck.collection = self.shelf
+    def _bundle(self, part: Part, kind: kinds.Kind, name: str, owner, data: dict) -> None:
+        bundle = bundles.start(kind, self.shelf, name, data, owner=owner, place=self._where(part))
         if made := part.moment("made_at"):
-            self.shelf.decks.filter(pk=deck.pk).update(created_at=made)
-        rows = part.parts("cards")
-        cards = self.shelf.items.select_related("owner").in_bulk(
+            Bundle.objects.filter(pk=bundle.pk).update(created_at=made)
+        rows = part.parts("things")
+        items = self.shelf.items.select_related("owner").in_bulk(
             {self.things[number] for row in rows if (number := row.whole("id")) in self.things}
         )
         for row in rows:
-            card, board = cards.get(self.things.get(row.whole("id"))), row.text("part", 9)
-            if not card or board not in DeckCard.Board.values:
+            item, its_part = items.get(self.things.get(row.whole("id"))), row.text("part", 20) or kind.parts[0]
+            if not item or its_part not in kind.parts:
                 continue
-            card.collection = self.shelf
-            if card.can_change(self.person) and decks.put(deck, card, row.whole("count", 9999) or 0, board):
+            item.collection = self.shelf
+            if item.can_change(self.person) and bundles.put(bundle, item, row.whole("count", 9999) or 0, its_part):
                 if added := row.moment("added_at"):
-                    deck.cards.filter(item=card, board=board).update(added_at=added)
+                    bundle.inside.filter(item=item, part=its_part).update(added_at=added)
 
     # ---- one thing
 

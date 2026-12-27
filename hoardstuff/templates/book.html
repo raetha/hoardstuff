@@ -35,7 +35,7 @@
     <ul class="plain">{% for item in laid.unsure %}<li><a href="{{ item.href }}">{{ item.called }}</a>{% if item.dated %} {{ item.dated }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
   {% if elsewhere %}<section class="part"><h2>{% translate "In your other collections" %}</h2>
     <ul class="plain">{% for spot in elsewhere %}{% for other in spot.others %}<li>{% blocktranslate trimmed with href=other.href title=spot.member.title collection=other.collection %}<a href="{{ href }}">{{ title }}</a> in {{ collection }}{% endblocktranslate %}</li>{% endfor %}{% endfor %}</ul></section>{% endif %}
-  {% if can_change %}<div class="row">{% if not book.printed %}<a class="btn" href="{% url 'book_edit' shelf.pk book.pk %}">{% translate "Change this book" %}</a>{% endif %}
+  {% if can_change %}<div class="row">{% if not book.data.printed %}<a class="btn" href="{% url 'book_edit' shelf.pk book.pk %}">{% translate "Change this book" %}</a>{% endif %}
     <form method="post" action="{% url 'book_delete' shelf.pk book.pk %}"><details>{% csrf_token %}<summary><span class="btn bad">{% translate "Remove this book" %}</span></summary><p style="margin-top:14px">{% translate "Your things stay in the collection. Only the book goes." %}</p><button class="btn bad">{% translate "Yes, remove it" %}</button></details></form></div>{% endif %}
 </div>
 {% endblock %}

@@ -16,7 +16,8 @@
 | `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
-| `hoardstuff/decks/` | Decks of cards |
+| `hoardstuff/bundles/` | What plugins keep, such as decks and coin books: which things are in one, and how many |
+| `hoardstuff/decks/` | The pages of decks |
 | `hoardstuff/lending/` | Loans, and asking to borrow |
 | `hoardstuff/notices/` | Emails about what others did, and who wants which |
 | `hoardstuff/phone/` | Installing it on a phone, and the offline copy |

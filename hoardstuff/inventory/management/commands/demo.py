@@ -12,6 +12,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from hoardstuff import card_games
 from hoardstuff.accounts.models import User
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import BOOK, DECK
 from hoardstuff.decks.keeping import put as put_in_deck
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
@@ -546,11 +548,10 @@ class Command(BaseCommand):
                 mint_mark=mint, variety=variety,
             )  # fmt: skip
         for key in ("us-cent-wheat", "us-dollar-morgan"):
-            tray.slot_books.create(printed=key, name=printed_books.by_key()[key].name)
-        tray.slot_books.create(
-            name="British pennies, 1937 to 1967", maker="United Kingdom", face_value="1 penny",
-            lines="1937-1940\n1944-1949\n? 1950\n? 1951\n1953\n1961-1967",
-        )  # fmt: skip
+            bundles.start(BOOK, tray, printed_books.by_key()[key].name, {"printed": key})
+        pennies = "1937-1940\n1944-1949\n? 1950\n? 1951\n1953\n1961-1967"
+        said = {"maker": "United Kingdom", "face_value": "1 penny", "lines": pennies}
+        bundles.start(BOOK, tray, "British pennies, 1937 to 1967", said)
         stamps = shelf(alex, "Stamp album", "stamps", "brick")
         for title, country, year, face_value, number, state in rows(STAMPS):
             self._add(
@@ -709,24 +710,23 @@ class Command(BaseCommand):
         Personal.objects.create(user=person, item=item, status=Status.READING, **how_far)
 
     def _decks(self, cards) -> None:
-        cards.decks.create(
-            owner=cards.owner, name="Artifact Deck", game=MAGIC, format="commander", style="Artifacts",
-            note="Needs more ways to draw cards.",
-        )  # fmt: skip
-        cards.decks.create(
-            owner=cards.owner,
-            name="Old friends",
-            game=MAGIC,
-            format="custom",
-            format_name="Kitchen table",
-        )
+        decks = {
+            "Artifact Deck": {
+                "format": "commander", "style": "Artifacts", "note": "Needs more ways to draw cards.",
+            },
+            "Old friends": {"format": "custom", "format_name": "Kitchen table"},
+        }  # fmt: skip
+        decks = {
+            name: bundles.start(DECK, cards, name, said | {"game": MAGIC}, owner=cards.owner)
+            for name, said in decks.items()
+        }
         for title, kind, colors, many, name, inside in rows(PLAYED):
             card = cards.items.get(title=title)
             card.copies, card.data = int(many), card.data | {"kind": kind, "colors": colors.split(", ")}
             card.save()
             if name:
                 lead = "commander" if title.startswith("Breya") else ""
-                put_in_deck(cards.decks.get(name=name), card, int(inside), lead)
+                put_in_deck(decks[name], card, int(inside), lead)
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()

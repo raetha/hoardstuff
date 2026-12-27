@@ -349,11 +349,11 @@ def count_more(item, many: int = 1) -> None:
     """One more copy that is just like it, or several."""
     if item.box_id:
         return  # it goes with its box
-    from hoardstuff.decks import keeping as decks
+    from hoardstuff.bundles import keeping as bundles
 
     history.watch(item)
     if item.card_key:
-        decks.settle(item)
+        bundles.settle(item)
     # Counted by the database, so that two people adding one at the same time make two.
     Item.objects.filter(Q(pk=item.pk) | Q(box=item.pk), copies__lte=MOST - many).update(copies=F("copies") + many)
     item.refresh_from_db(fields=["copies"])
@@ -383,7 +383,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     item = Item.objects.select_for_update().select_related("collection__type").get(pk=item.pk)
     if not 0 < count < item.copies or item.box_id:
         return None
-    from hoardstuff.decks import keeping as decks
+    from hoardstuff.bundles import keeping as bundles
     from hoardstuff.files import keeping as files
 
     apart = _twin(item, by=by)
@@ -402,7 +402,7 @@ def set_apart(item, *, by, count: int = 1) -> Item | None:
     copy_cover(apart, item)
     files.copy_all(apart, item)  # the receipt was for all of them
     additions.copy(apart, item)
-    decks.split(item, apart)
+    bundles.split(item, apart)
     for thing in item.contents.all():
         inside = _twin(thing, by=by)
         inside.box = apart
@@ -419,10 +419,10 @@ def hand_over(item, other, count: int) -> None:
     both = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
     if len(both) < 2 or not 0 < count < both[item.pk].copies:
         return
-    from hoardstuff.decks import keeping as decks
+    from hoardstuff.bundles import keeping as bundles
 
     one, two = both[item.pk], both[other.pk]
-    decks.settle(two)
+    bundles.settle(two)
     for name in ("price", "value"):
         if (whole := getattr(one, name)) is not None:
             share = _share(whole, count, one.copies)
@@ -507,7 +507,7 @@ def differences(item, other) -> list[str]:
 def join(item, other, *, by) -> list[str]:
     """Counts another copy with this one, which takes over all that it had. The opposite of set_apart(). When
     something differs nothing is done, and it says what."""
-    from hoardstuff.decks import keeping as decks
+    from hoardstuff.bundles import keeping as bundles
     from hoardstuff.tracking import joining
 
     kept = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
@@ -530,7 +530,7 @@ def join(item, other, *, by) -> list[str]:
     if other.notes != item.notes:
         item.notes = "\n".join(filter(None, (item.notes, other.notes)))
     for one in (item, other):
-        decks.settle(one)
+        bundles.settle(one)
     item.copies += other.copies
     item.added_at = min(item.added_at, other.added_at)
     _join_pictures(item, other)
@@ -545,7 +545,7 @@ def join(item, other, *, by) -> list[str]:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
         theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
     additions.take_over(item, other)
-    decks.take_over(item, other)
+    bundles.take_over(item, other)
     Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
     return []
 
