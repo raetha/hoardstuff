@@ -7,6 +7,8 @@ What schema.org has no word for keeps our own."""
 
 from dataclasses import dataclass
 
+from hoardstuff import packages
+
 CONTEXT = {
     "@version": 1.1,
     "@vocab": "https://raetha.github.io/hoardstuff/guide/export.html#",
@@ -42,61 +44,10 @@ class Kind:
     context: dict  # what this kind of thing says differently
 
 
-# By the lookup of a collection's type.
-KINDS = {
-    "books": Kind(
-        ["schema:Book", "schema:Product"],
-        {
-            "maker": "schema:author", "identifier": "schema:isbn", "format": "schema:bookFormat",
-            "edition": "schema:bookEdition", "published": "schema:datePublished", "pages": "schema:numberOfPages",
-            "language": "schema:inLanguage", "subjects": "schema:about",
-        },
-    ),
-    "screen": Kind(
-        ["schema:Movie", "schema:Product"],
-        {
-            "maker": "schema:director", "cast": "schema:actor", "studio": "schema:productionCompany",
-            "certificate": "schema:contentRating",
-        },
-    ),
-    "music": Kind(
-        ["schema:MusicAlbum", "schema:MusicRelease", "schema:Product"],
-        {
-            "maker": "schema:byArtist", "format": "schema:musicReleaseFormat", "label": "schema:recordLabel",
-            "catalogue_number": "schema:catalogNumber",
-        },
-    ),
-    "comics": Kind(
-        ["schema:ComicIssue", "schema:Product"],
-        {
-            "maker": "schema:author", "artists": "schema:artist", "series_number": "schema:issueNumber",
-            "published": "schema:datePublished", "pages": "schema:numberOfPages", "language": "schema:inLanguage",
-            "edition": "schema:variantCover", "characters": "schema:character",
-        },
-    ),
-    "boardgames": Kind(["schema:Game", "schema:Product"], {}),
-    "lego": Kind(["schema:Product"], {"maker": "schema:category", "set_number": "schema:mpn"}),
-    "cards": Kind(["schema:Product"], {"maker": "schema:category", "artist": "schema:creator"}),
-    "art": Kind(
-        ["schema:VisualArtwork", "schema:Product"],
-        {
-            "maker": "schema:artist", "format": "schema:artform", "medium": "schema:artMedium",
-            "shows": "schema:about", "size": "schema:size",
-        },
-    ),
-    "jewelry": Kind(
-        ["schema:Product"],
-        {
-            "format": "schema:category", "metals": "schema:material", "size": "schema:size",
-            "weight": "schema:weight", "serial_number": "schema:serialNumber",
-        },
-    ),
-    "videogames": Kind(
-        ["schema:VideoGame", "schema:Product"],
-        {"platform": "schema:gamePlatform", "modes": "schema:playMode", "age_rating": "schema:contentRating"},
-    ),
-}  # fmt: skip
-
-
 def kind_of(lookup: str) -> Kind:
-    return KINDS.get(lookup, Kind(["schema:Product"], {}))
+    """As its type's package says. Anything is at least a product."""
+    said = packages.about(lookup).get("schema", {})
+    return Kind(
+        [f"schema:{name}" for name in said.get("types", ["Product"])],
+        {ours: f"schema:{theirs}" for ours, theirs in said.get("names", {}).items()},
+    )

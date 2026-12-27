@@ -26,8 +26,30 @@
     },
     "numbered": "number"
   },
+  "asks": {
+    "title": "Name",
+    "number": "Set number",
+    "maker": "Theme",
+    "year": "Year"
+  },
+  "called": {
+    "title": ["set name"],
+    "copies": ["qty owned"]
+  },
+  "schema": {
+    "types": ["Product"],
+    "names": {
+      "maker": "category",
+      "set_number": "mpn"
+    }
+  },
+  "shop_words": ["maker", "title"],
+  "shops": [
+    {"name": "LEGO", "url": "https://www.lego.com/en-us/search?q={q}"},
+    {"name": "BrickLink", "url": "https://www.bricklink.com/v2/search.page?q={q}"}
+  ],
   "fields": [
-    {"key": "set_number", "label": "Set number", "kind": "text", "column": true},
+    {"key": "set_number", "label": "Set number", "kind": "text", "column": true, "called": ["set num", "number"]},
     {
       "key": "state",
       "label": "What you have",
@@ -38,7 +60,13 @@
     },
     {"key": "built", "label": "Built", "kind": "choice", "options": ["Built", "In pieces"], "column": true},
     {"key": "pieces", "label": "Pieces", "kind": "number", "column": true},
-    {"key": "minifigs", "label": "Minifigures", "kind": "number", "column": true},
+    {
+      "key": "minifigs",
+      "label": "Minifigures",
+      "kind": "number",
+      "column": true,
+      "called": ["minifigures", "minifigs"]
+    },
     {"key": "subtheme", "label": "Subtheme", "kind": "text"},
     {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years"}
   ],

@@ -40,7 +40,7 @@ class Package:
             "slug": self.key, "name": spec["name"], "noun": spec["noun"], "maker_label": spec.get("maker", ""),
             "shape": spec["shape"], "view": spec.get("view", ""), "sections": spec.get("sections", ""),
             "additions": spec.get("additions", ""), "lookup": self.lookup, "signable": spec.get("signable", False),
-            "fields": spec["fields"],
+            "fields": [{name: value for name, value in one.items() if name != "called"} for one in spec["fields"]],
         }  # fmt: skip
 
 
@@ -62,13 +62,20 @@ def colors(theme: str) -> str:
     return ";".join(f"--{name}:light-dark({light[name]},{dark[name]})" for name in checking.COLORS)
 
 
+_BY_LOOKUP = {package.lookup: package.spec for package in COLLECTIONS}
+
+
+def about(lookup: str) -> dict:
+    """What the package says about things that are looked up like this. Nothing for what no package is about."""
+    return _BY_LOOKUP.get(lookup, {})
+
+
 @cache
 def statistics(lookup: str) -> dict:
     """What the statistics of a type show, by what its things are looked up as. A type that someone made with a detail
     called as in a package, such as its pages, gets the sums of that one."""
-    for package in COLLECTIONS:
-        if package.lookup == lookup:
-            return package.spec.get("statistics", {})
+    if spec := about(lookup):
+        return spec.get("statistics", {})
     facts = {}
     for package in COLLECTIONS:
         for fact in package.spec.get("statistics", {}).get("facts", ()):

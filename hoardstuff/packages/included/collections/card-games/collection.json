@@ -31,6 +31,27 @@
     },
     "numbered": "set and number"
   },
+  "asks": {
+    "title": "Name",
+    "maker": "Game",
+    "publisher": "Set",
+    "number": "Number"
+  },
+  "called": {
+    "title": ["card name", "card"],
+    "series": ["set", "set name", "edition name", "expansion"],
+    "series_number": ["card number", "collector number", "number"]
+  },
+  "schema": {
+    "types": ["Product"],
+    "names": {
+      "maker": "category",
+      "artist": "creator"
+    }
+  },
+  "shops": [
+    {"name": "TCGplayer", "url": "https://www.tcgplayer.com/search/all/product?q={q}"}
+  ],
   "fields": [
     {
       "key": "finish",
@@ -50,10 +71,16 @@
       "key": "graded_by",
       "label": "Graded by",
       "kind": "choice",
-      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
+      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"],
+      "called": ["grading company"]
     },
     {"key": "grade", "label": "Grade", "kind": "text", "column": true},
-    {"key": "certificate_number", "label": "Certificate number", "kind": "text"},
+    {
+      "key": "certificate_number",
+      "label": "Certificate number",
+      "kind": "text",
+      "called": ["slab certification number"]
+    },
     {"key": "rules", "label": "What it does", "kind": "long", "work": true}
   ]
 }

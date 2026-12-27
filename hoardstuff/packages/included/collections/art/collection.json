@@ -20,6 +20,16 @@
     "named_by_title": "titled",
     "in_shops": false
   },
+  "schema": {
+    "types": ["VisualArtwork", "Product"],
+    "names": {
+      "maker": "artist",
+      "format": "artform",
+      "medium": "artMedium",
+      "shows": "about",
+      "size": "size"
+    }
+  },
   "fields": [
     {
       "key": "format",
@@ -27,7 +37,8 @@
       "kind": "choice",
       "options": ["Painting", "Drawing", "Print", "Photograph", "Sculpture", "Ceramics", "Glass", "Textile", "Mixed media", "Digital", "Other"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {
       "key": "original",
@@ -49,21 +60,24 @@
       "label": "Made with",
       "kind": "text",
       "hint": "Such as oil on canvas, or bronze.",
-      "column": true
+      "column": true,
+      "called": ["medium", "materials", "material", "technique"]
     },
     {
       "key": "shows",
       "label": "Subject",
       "kind": "list",
       "hint": "Such as flowers, a harbour or a portrait.",
-      "pick": true
+      "pick": true,
+      "called": ["subject", "subjects"]
     },
     {
       "key": "size",
       "label": "Size",
       "kind": "text",
       "hint": "Such as 40 × 60 cm, or 16 × 24 in. Height first.",
-      "column": true
+      "column": true,
+      "called": ["dimensions", "measurements"]
     },
     {"key": "framed", "label": "Framed", "kind": "choice", "options": ["Yes", "No"]},
     {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
@@ -79,10 +93,17 @@
       "label": "Marks",
       "kind": "text",
       "hint": "What is written or stamped on it, and where.",
-      "report": true
+      "report": true,
+      "called": ["markings", "hallmark", "hallmarks", "inscription"]
     },
     {"key": "authenticity", "label": "Certificate of authenticity", "kind": "choice", "options": ["Yes", "No"]},
-    {"key": "summary", "label": "About it", "kind": "long", "hint": "What it looks like, or the story behind it."},
+    {
+      "key": "summary",
+      "label": "About it",
+      "kind": "long",
+      "hint": "What it looks like, or the story behind it.",
+      "called": ["description", "plot", "synopsis"]
+    },
     {
       "key": "provenance",
       "label": "Where it came from",

@@ -24,6 +24,21 @@
       "year": "year"
     }
   },
+  "asks": {
+    "title": "Title",
+    "maker": "Director or actor",
+    "year": "Year"
+  },
+  "schema": {
+    "types": ["Movie", "Product"],
+    "names": {
+      "maker": "director",
+      "cast": "actor",
+      "studio": "productionCompany",
+      "certificate": "contentRating"
+    }
+  },
+  "shop_words": ["title", "data.format"],
   "fields": [
     {
       "key": "format",
@@ -31,7 +46,8 @@
       "kind": "choice",
       "options": ["DVD", "Blu-ray", "4K Ultra HD", "Digital"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {"key": "edition", "label": "Edition", "kind": "text"},
     {
@@ -49,14 +65,27 @@
       "work": true,
       "hint": "How many the series has so far."
     },
-    {"key": "runtime", "label": "Running time", "kind": "number", "unit": "min", "column": true},
-    {"key": "cast", "label": "Cast", "kind": "list", "work": true},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true},
-    {"key": "studio", "label": "Studio", "kind": "text"},
-    {"key": "certificate", "label": "Certificate", "kind": "text"},
+    {
+      "key": "runtime",
+      "label": "Running time",
+      "kind": "number",
+      "unit": "min",
+      "column": true,
+      "called": ["runtime", "length", "running time"]
+    },
+    {"key": "cast", "label": "Cast", "kind": "list", "work": true, "called": ["actors", "actor"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
+    {"key": "studio", "label": "Studio", "kind": "text", "called": ["studios"]},
+    {"key": "certificate", "label": "Certificate", "kind": "text", "called": ["audience rating", "age rating"]},
     {"key": "region", "label": "Region", "kind": "text"},
     {"key": "discs", "label": "Discs", "kind": "number"},
-    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+    {
+      "key": "summary",
+      "label": "Summary",
+      "kind": "long",
+      "work": true,
+      "called": ["description", "plot", "synopsis"]
+    }
   ],
   "statistics": {
     "facts": [

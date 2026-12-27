@@ -21,6 +21,30 @@
     "isbn": true,
     "one_maker": true
   },
+  "asks": {
+    "title": "Title",
+    "maker": "Author",
+    "publisher": "Publisher",
+    "year": "Year"
+  },
+  "schema": {
+    "types": ["Book", "Product"],
+    "names": {
+      "maker": "author",
+      "identifier": "isbn",
+      "format": "bookFormat",
+      "edition": "bookEdition",
+      "published": "datePublished",
+      "pages": "numberOfPages",
+      "language": "inLanguage",
+      "subjects": "about"
+    }
+  },
+  "shop_words": ["maker", "title"],
+  "shops": [
+    {"name": "Bookshop.org", "by_country": {"com": "https://bookshop.org/search?keywords={q}", "co.uk": "https://uk.bookshop.org/search?keywords={q}"}},
+    {"name": "AbeBooks", "url": "https://www.abebooks.com/servlet/SearchResults?kn={q}"}
+  ],
   "fields": [
     {
       "key": "format",
@@ -28,7 +52,8 @@
       "kind": "choice",
       "options": ["Hardcover", "Paperback", "Ebook", "Audiobook"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {"key": "edition", "label": "Edition", "kind": "text"},
     {
@@ -40,12 +65,24 @@
     },
     {"key": "narrator", "label": "Read by", "kind": "text", "only": ["Audiobook"]},
     {"key": "length", "label": "Length", "kind": "number", "unit": "min", "only": ["Audiobook"]},
-    {"key": "publisher", "label": "Publisher", "kind": "text", "column": true},
-    {"key": "published", "label": "Published", "kind": "text"},
-    {"key": "pages", "label": "Pages", "kind": "number", "column": true},
+    {"key": "publisher", "label": "Publisher", "kind": "text", "column": true, "called": ["publisher name"]},
+    {"key": "published", "label": "Published", "kind": "text", "called": ["publication date", "cover date"]},
+    {
+      "key": "pages",
+      "label": "Pages",
+      "kind": "number",
+      "column": true,
+      "called": ["number of pages", "page count"]
+    },
     {"key": "language", "label": "Language", "kind": "text"},
     {"key": "subjects", "label": "Subjects", "kind": "list", "work": true},
-    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+    {
+      "key": "summary",
+      "label": "Summary",
+      "kind": "long",
+      "work": true,
+      "called": ["description", "plot", "synopsis"]
+    }
   ],
   "statistics": {
     "facts": [

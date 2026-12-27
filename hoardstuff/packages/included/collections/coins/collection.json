@@ -41,7 +41,8 @@
       "label": "Catalogue number",
       "kind": "text",
       "hint": "Such as KM# 110 or Pick 35.",
-      "column": true
+      "column": true,
+      "called": ["catalog number", "cat number", "catalog", "cat no"]
     },
     {"key": "numista", "label": "Numista number", "kind": "text", "hint": "Such as N# 1234, from numista.com."},
     {
@@ -55,9 +56,15 @@
       "key": "graded_by",
       "label": "Graded by",
       "kind": "choice",
-      "options": ["PCGS", "NGC", "ANACS", "ICG", "PMG", "Other"]
+      "options": ["PCGS", "NGC", "ANACS", "ICG", "PMG", "Other"],
+      "called": ["grading company"]
     },
-    {"key": "certificate_number", "label": "Certificate number", "kind": "text"},
+    {
+      "key": "certificate_number",
+      "label": "Certificate number",
+      "kind": "text",
+      "called": ["slab certification number"]
+    },
     {"key": "material", "label": "Material", "kind": "text"},
     {"key": "weight", "label": "Weight", "kind": "number", "unit": "g"},
     {"key": "diameter", "label": "Diameter", "kind": "number", "unit": "mm"},

@@ -37,6 +37,7 @@ from .forms import ItemForm
 from .item_views import item_one_more
 from .models import ADDS, Action, Item
 from .places import Places
+from .wording import said
 
 
 def adding_for(request, shelf):
@@ -104,7 +105,7 @@ def item_find(request, pk):
     asks = lookup.ASKS.get(shelf.type.lookup, {})
     context = {
         "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
-        "asks": [(name, label, getattr(words, name) or "") for name, label in asks.items()],
+        "asks": [(name, said(label), getattr(words, name) or "") for name, label in asks.items()],
         "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
         "how_many": not box and shelf.type.has.in_piles,
         "decks": can_fill, "deck": deck and shown_decks.counted(deck),

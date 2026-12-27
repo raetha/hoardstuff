@@ -39,11 +39,25 @@ KIND = ("text", "long", "number", "choice", "date", "list")
 # What there can be at the top of a collection.json: the longest text, or another kind of value.
 WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
 NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
-KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features", "statistics"}
+KNOWN = {
+    *NEEDED,
+    *WORDS,
+    "view",
+    "sections",
+    "lookup",
+    "signable",
+    "features",
+    "statistics",
+    "asks",
+    "called",
+    "schema",
+    "shop_words",
+    "shops",
+}
 # What a field can say beside its key, label and kind.
 TICKS = ("work", "filter", "pick", "private", "report", "spans")
 OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "upto": ("number",), "spans": ("list",)}
-IN_FIELD = {"key", "label", "kind", "hint", "unit", "options", "only", "column", "upto", *TICKS}
+IN_FIELD = {"called", "key", "label", "kind", "hint", "unit", "options", "only", "column", "upto", *TICKS}
 CHOICES = {  # of a feature that is one of some words
     "progress": ("read", "watched", "played", "played through"),
     "places": ("coins", "stamps"),
@@ -53,6 +67,14 @@ CHOICES = {  # of a feature that is one of some words
     "numbered": ("number", "set and number"),
 }
 SEARCHED = ("title", "maker", "publisher", "number", "year")
+# What everything has beside its details, as it can be a column in a list that someone brings in.
+COMMON = (
+    "title", "maker", "year", "identifier", "series", "series_number", "amazon", "group", "copies", "location",
+    "acquired_on", "store", "price", "value", "valued_on", "notes", "tags", "rating", "review",
+)  # fmt: skip
+IN_SHOP = {"name", "url", "by_country", "only"}
+COUNTRIES = ("com", "co.uk", "ca", "com.au", "de", "fr", "it", "es", "nl", "pl", "ie", "at", "ch", "se", "co.jp")
+SEARCH = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9/._?=&%+~#-]*\{q\}[A-Za-z0-9/._?=&%+~#-]*")
 FOUND = ("title", "maker", "year", "number", "within")
 BY_SHAPE = {name for shape in SHAPES.values() for name in shape}  # a package doesn't say these itself
 
@@ -111,6 +133,10 @@ def _text(value, longest: int, *, empty=False) -> str:
     return "" if PLAIN.fullmatch(value) else "has a line break or a sign that can't be seen"
 
 
+def _texts(value) -> bool:
+    return isinstance(value, list) and 1 <= len(value) <= MOST_OPTIONS and not any(_text(one, 100) for one in value)
+
+
 def _counted(value) -> bool:
     return (
         isinstance(value, list) and 1 <= len(value) <= 6 and all(not _text(one, 80) and "{n}" in one for one in value)
@@ -139,9 +165,9 @@ def _field(spec, number: int) -> list[str]:
             found.append(f"{called}: “{name}” is only for a field of the kind {kinds[0]}.")
     if "column" in spec and spec["column"] is not True and _text(spec["column"], 40):
         found.append(f"{called}: “column” is true, or a shorter name for above the column.")
-    for name in ("options", "only"):
+    for name in ("options", "only", "called"):
         values = spec.get(name, ["-"])
-        if not isinstance(values, list) or not 1 <= len(values) <= MOST_OPTIONS or any(_text(v, 100) for v in values):
+        if not _texts(values):
             found.append(f"{called}: “{name}” has to be a list of short texts.")
         elif len(set(values)) < len(values):
             found.append(f"{called}: “{name}” has something in it twice.")
@@ -269,6 +295,71 @@ def _statistics(given, specs) -> list[str]:
     return found + [wrong for chart in charts for wrong in _chart(chart, numbers, ways | {"maker", "series", "decade"})]
 
 
+def _named(given, known: tuple[str, ...], pattern: str, what: str) -> list[str]:
+    """What is wrong with a table that gives something a name."""
+    if not isinstance(given, dict) or not given.keys() <= set(known):
+        return [f"{what} can have: {', '.join(known)}."]
+    right = all(isinstance(value, str) and re.fullmatch(pattern, value) for value in given.values())
+    return [] if right else [f"{what} has a name that can't be one."]
+
+
+def _shop(shop, ways: tuple[str, ...]) -> list[str]:
+    if not isinstance(shop, dict) or _text(shop.get("name"), 40):
+        return ["Each of the “shops” needs a name."]
+    what = f"The shop {shop['name']}"
+    found = [f"{what} has “{name}”, which isn't known." for name in sorted(shop.keys() - IN_SHOP)]
+    if ("url" in shop) == ("by_country" in shop):
+        return [*found, f"{what} needs either “url” or “by_country”."]
+    addresses = shop.get("by_country", {"com": shop.get("url")})
+    if not isinstance(addresses, dict) or not addresses or not set(addresses) <= set(COUNTRIES):
+        return [*found, f"{what}: “by_country” has addresses for some of: {', '.join(COUNTRIES)}."]
+    if not all(isinstance(one, str) and SEARCH.fullmatch(one) for one in addresses.values()):
+        found.append(f"{what}: an address starts with https:// and has {{q}} once, after the name of the site.")
+    only = shop.get("only", {})
+    if not isinstance(only, dict) or not set(only) <= set(ways):
+        found.append(f"{what}: “only” is about one of: {', '.join(ways)}.")
+    elif any(
+        not isinstance(those, list) or not those or any(_text(one, 100) for one in those) for those in only.values()
+    ):
+        found.append(f"{what}: “only” has to give a list of short texts.")
+    return found
+
+
+def _elsewhere(spec) -> list[str]:
+    """What is wrong with what a package says about searches, imports, exports and shops."""
+    known = [field["key"] for field in spec["fields"]]
+    open_to_all = tuple(f"data.{field['key']}" for field in spec["fields"] if "private" not in field)
+    found = []
+    if "asks" in spec:
+        found += _named(spec["asks"], SEARCHED, r"[^\x00-\x1f]{1,40}", "“asks”")
+    if "called" in spec:
+        called = spec["called"]
+        if not isinstance(called, dict) or not called.keys() <= set(COMMON):
+            found.append(f"“called” can have: {', '.join(COMMON)}.")
+        elif any(
+            not isinstance(names, list) or not names or any(_text(one, 60) for one in names)
+            for names in called.values()
+        ):
+            found.append("“called” has to give a list of short texts for each.")
+    if "schema" in spec:
+        schema = spec["schema"]
+        if not isinstance(schema, dict) or schema.keys() != {"types", "names"} or not isinstance(schema["types"], list):
+            found.append("“schema” has to have “types”, which is a list, and “names”.")
+        else:
+            words = {str(at): one for at, one in enumerate(schema["types"])}
+            found += _named(words, tuple(words), r"[A-Z][A-Za-z]{1,40}", "“types” in “schema”")
+            found += _named(schema["names"], (*COMMON, *known), r"[a-z][A-Za-z]{1,40}", "“names” in “schema”")
+    ways = ("maker", "title", *open_to_all)
+    if "shop_words" in spec:
+        words = spec["shop_words"]
+        if not isinstance(words, list) or not words or any(one not in ways for one in words):
+            found.append(f"“shop_words” is a list of some of: {', '.join(ways)}.")
+    shops = spec.get("shops", [])
+    if not isinstance(shops, list) or len(shops) > 8:
+        return [*found, "“shops” has to be a list of at most 8."]
+    return found + [wrong for shop in shops for wrong in _shop(shop, open_to_all)]
+
+
 def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
     """What is wrong with the names in a package, and with what every kind of package says."""
     if not isinstance(spec, dict):
@@ -332,6 +423,8 @@ def problems(spec) -> list[str]:
     if "signable" in spec and spec["signable"] is not True:
         found.append("“signable” can only be true. Leave it out otherwise.")
     found += _features(spec.get("features", {})) + (wrong := _fields(spec["fields"]))
+    if not wrong:
+        found += _elsewhere(spec)
     if "statistics" in spec and not wrong:
         found += _statistics(spec["statistics"], spec["fields"])
     if "sections" in spec and not wrong:
@@ -347,6 +440,7 @@ def words_of(spec: dict) -> set[str]:
     """Everything in a package that a translation can say in another language."""
     found = {spec[name] for name in WORDS if name in spec}
     found |= {value for name, value in spec.get("features", {}).items() if name == "by_maker"}
+    found |= set(spec.get("asks", {}).values())
     for part in ("facts", "charts"):
         for entry in spec.get("statistics", {}).get(part, ()):
             found |= {entry[name] for name in ("label", "largest", "says", "paid", "years") if name in entry}
