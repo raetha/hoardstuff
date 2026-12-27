@@ -7,11 +7,14 @@ ones and others are in the data folder (installed.py). All are read once, when H
 Nothing here imports from the rest of HoardStuff beside the names of features and what can be read on what, since most
 of that needs this."""
 
+import json
 import logging
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache, cached_property
 from pathlib import Path
+
+from hoardstuff import TESTS
 
 from . import checking, installed, signing
 
@@ -81,6 +84,17 @@ def found(folder: Path, section: str) -> list[Package]:
     ]
 
 
+def _as_a_test(package: Package) -> Package:
+    """Ours as a test build has it. Its version may not be released yet, and change until it is, so it says from when
+    the copy is, as test versions of the marketplace do."""
+    return replace(package, spec=package.spec | {"version": f"{package.spec['version']}-dev.{_copied_at()}"})
+
+
+@cache
+def _copied_at() -> str:
+    return json.loads((INCLUDED / "from.json").read_text())["at"]
+
+
 def _from_data_folder(section: str, version: str, place: Path, key: str) -> Package | None:
     """One that was installed, or None when it can't be used."""
     folder = place / section / key
@@ -98,6 +112,8 @@ def _from_data_folder(section: str, version: str, place: Path, key: str) -> Pack
 def _every() -> dict[str, Package]:
     """Each package that is here, turned off or not: the version that someone chose, or else the newest that works."""
     every = {package.key: package for section in checking.SECTIONS for package in found(INCLUDED, section)}
+    if TESTS:
+        every = {key: _as_a_test(package) for key, package in every.items()}
     INCLUDED_VERSIONS.update({key: package.spec["version"] for key, package in every.items()})
     held = installed.choices()["held"]
     for key, versions in installed.there().items():

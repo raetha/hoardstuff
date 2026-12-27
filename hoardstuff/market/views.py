@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import packages, siteconfig
+from hoardstuff import TESTS, packages, siteconfig
 from hoardstuff.accounts.access import admin_required, confirm_first
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup.http import SourceError
@@ -58,6 +58,7 @@ def every(request):
         "states": catalog.STATES.items(), "state": state, "asked": asked, "list": listing.latest(),
         "updates": [one for one in entries if one.update and one.on and not one.held],
         "looks": siteconfig.on(siteconfig.get("marketplace")), "changing": packages.changing(),
+        "tests": TESTS,
     }  # fmt: skip
     return render(request, "packages.html", about)
 

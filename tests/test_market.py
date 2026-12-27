@@ -1,5 +1,6 @@
 """The marketplace: what is signed, what may be added, which version is used, and its pages."""
 
+import base64
 import io
 import json
 import shutil
@@ -9,7 +10,13 @@ from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+    PublicFormat,
+    load_pem_private_key,
+)
 from django.urls import reverse
 
 from hoardstuff import VERSION, packages, siteconfig
@@ -19,15 +26,21 @@ from hoardstuff.lookup.http import SourceError
 from hoardstuff.market import arriving, catalog, listing, updates
 from hoardstuff.packages import checking, installed, releasing, signing
 
-SECRET = Ed25519PrivateKey.generate()
-KEY = SECRET.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
-OTHER = Ed25519PrivateKey.generate().private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
+KEY, OTHER, TESTER = (
+    Ed25519PrivateKey.generate().private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
+    for _ in range(3)
+)
+
+
+def public(key: str) -> str:
+    """The other half of a key, as signing.py has it."""
+    raw = load_pem_private_key(key.encode(), None).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    return base64.b64encode(raw).decode()
 
 
 @pytest.fixture(autouse=True)
 def data(tmp_path, monkeypatch):
-    public = SECRET.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    monkeypatch.setattr(signing, "KEYS", (signing.base64.b64encode(public).decode(),))
+    monkeypatch.setattr(signing, "KEYS", (public(KEY),))
     monkeypatch.setattr(installed, "data", lambda: tmp_path / "data")
     monkeypatch.setattr(packages, "USED", "")
     (tmp_path / "data").mkdir()
@@ -101,6 +114,67 @@ def test_what_cannot_be_released(market):
         market()
     said = "\n".join(wrong.value.found)
     assert "harbour: it changed" in said and "decks: version 0.9.0 is lower" in said and "books: smell can't" in said
+
+
+@pytest.fixture
+def as_a_test_build(monkeypatch):
+    """This server runs a test build, which knows both keys. Here they are one."""
+    monkeypatch.setattr(packages, "TESTS", True)
+    monkeypatch.setattr(signing, "TESTS", True)
+    monkeypatch.setattr(listing, "TESTS", True)
+    monkeypatch.setattr(signing, "TEST_KEYS", (public(TESTER),))
+
+
+def test_versions_for_testing(tmp_path, market, data, db, monkeypatch, as_a_test_build):
+    def make(number, when, before=None):
+        out = tmp_path / f"test-{number}"
+        new = releasing.test(market.source, out, number, TESTER, before, when=lambda _folder: when)
+        for one in out.iterdir():
+            address = listing.ADDRESS if one.name == "list.txt" else f"{releasing.HOME}/testing/{one.name}"
+            market.there[address] = one.read_bytes()
+        return new, json.loads((out / "list.txt").read_bytes().partition(b"\n")[2])
+
+    monkeypatch.setattr(packages, "_copied_at", lambda: "2612270900")
+    new, first = make(1, "2612270800")
+    assert len(new) == 4 and packages._every()["harbour"].spec["version"] == "1.0.0-dev.2612270900"
+    say(market.source / "themes/harbour", "theme.json", about="Other words.")  # and no new version
+    new, second = make(2, "2612271000", first)
+    assert new == ["Harbour 1.0.0-dev.2612271000"] and len(second["packages"]["harbour"]["versions"]) == 2
+    monkeypatch.setattr(packages, "EVERY", packages._every())
+    listing.get()
+    assert [one.key for one in catalog.every() if one.update] == ["harbour"]
+    arriving.from_marketplace("harbour")
+    assert packages._every()["harbour"].spec["about"] == "Other words."
+    monkeypatch.setattr(packages, "_copied_at", lambda: "2612271100")  # the next build has a newer copy
+    assert packages._every()["harbour"].origin == "included"
+    # A release of HoardStuff has none of it, whatever is still in its data folder.
+    for module in (packages, signing, listing):
+        monkeypatch.setattr(module, "TESTS", False)
+    listing._kept.cache_clear()
+    assert packages._every()["harbour"].spec["version"] == "1.0.0" and listing.latest().number == 0
+    with pytest.raises(signing.NotSigned):
+        signing.check_package(
+            data / "packages/harbour-1.0.0-dev.2612271000", "themes", "harbour", "1.0.0-dev.2612271000"
+        )
+
+
+def test_two_test_versions_in_a_minute(tmp_path, market):
+    releasing.test(market.source, tmp_path / "a", 1, TESTER, when=lambda _folder: "2612271000")
+    before = json.loads((tmp_path / "a" / "list.txt").read_bytes().partition(b"\n")[2])
+    say(market.source / "features/decks", "plugin.json", about="More.")
+    new = releasing.test(market.source, tmp_path / "b", 2, TESTER, before, when=lambda _folder: "2612271000")
+    assert new == ["Decks 1.0.0-dev.2612271001"]
+
+
+def test_a_test_version_is_never_released(market):
+    say(market.source / "features/decks", "plugin.json", version="1.0.1-dev.2612271000")
+    with pytest.raises(checking.Problems, match="three numbers"):
+        market()
+
+
+def test_which_version_is_newer():
+    order = ["1.0.0", "1.0.1-dev.9", "1.0.1-dev.2612271000", "1.0.1", "1.0.10"]
+    assert sorted(reversed(order), key=installed.number) == order
 
 
 # ---- the list

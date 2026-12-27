@@ -12,13 +12,13 @@ import requests
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 
-from hoardstuff import VERSION
+from hoardstuff import TESTS, VERSION
 from hoardstuff.lookup.http import SourceError, getting, reaching, read
 from hoardstuff.packages import checking, installed, signing
 
 log = logging.getLogger(__name__)
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/"
-ADDRESS = f"{HOME}latest/download/list.txt"
+ADDRESS = f"{HOME}download/testing/list.txt" if TESTS else f"{HOME}latest/download/list.txt"
 FILE = "list.txt"
 FORMAT = 1
 MOST = 5 * 1024 * 1024
@@ -109,7 +109,7 @@ def download(address: str, most: int) -> bytes:
 
 def get() -> Listing:
     """Asks for the list, and keeps it when it is newer. Raises SourceError with what to tell."""
-    if not signing.KEYS:
+    if not (signing.TEST_KEYS if TESTS else signing.KEYS):
         raise SourceError(_("The marketplace isn't open yet."))
     content = download(ADDRESS, MOST)
     try:

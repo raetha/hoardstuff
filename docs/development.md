@@ -114,6 +114,8 @@ They are in [hoardstuff-marketplace](https://github.com/raetha/hoardstuff-market
 1. Change it there and give it a higher version. `python -m hoardstuff.packages ../hoardstuff-marketplace`, from this folder, says whether it is right.
 2. Once that is committed, run `.venv/bin/python scripts/get_packages.py ../hoardstuff-marketplace` here and commit what it changed.
 
+Test builds need no new copy: a push to the marketplace's `dev` makes a test version of what changed, and they find it under **Server settings → Marketplace** ("The marketplace" in [architecture.md](architecture.md)). To try that from this folder, start HoardStuff with `HOARDSTUFF_BUILD=0.1.0-dev.0`. A type or theme comes by itself within a day, or at once with **Look for new versions now**.
+
 Servers take the change over when they start. No migration is needed. Never rename a field's key: things keep their details under it.
 
 ## The barcode reader

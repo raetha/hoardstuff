@@ -49,7 +49,9 @@ def allows_unsigned() -> bool:
 
 
 def number(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
+    """To compare them with. A test version comes before the version that it is a test of."""
+    plain, _dev, test = version.partition("-dev.")
+    return (*(int(part) for part in plain.split(".")), int(test) if test else 10**12)
 
 
 # ---- what someone chose

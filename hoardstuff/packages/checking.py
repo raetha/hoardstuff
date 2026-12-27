@@ -30,7 +30,8 @@ SECTIONS = {
     "services": "service.json",
 }  # the folder of each kind of package, and its file
 
-VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
+RELEASE = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
+VERSION = re.compile(rf"{RELEASE.pattern}(?:-dev\.\d{{1,12}})?", re.ASCII)  # or one made for testing: releasing.py
 PACKAGE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
 KEY = re.compile(r"[a-z][a-z0-9_]*", re.ASCII)
 LANGUAGE = re.compile(r"[a-z]{2,3}(-[a-z]{2,8})?", re.ASCII)
@@ -366,7 +367,7 @@ def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
         found.append("“package” has to be of small letters, digits and dashes, and start with a letter.")
     if not isinstance(spec["version"], str) or not VERSION.fullmatch(spec["version"]):
         found.append("“version” has to be three numbers, such as 1.0.0.")
-    if "hoardstuff" in spec and (not isinstance(spec["hoardstuff"], str) or not VERSION.fullmatch(spec["hoardstuff"])):
+    if "hoardstuff" in spec and (not isinstance(spec["hoardstuff"], str) or not RELEASE.fullmatch(spec["hoardstuff"])):
         found.append("“hoardstuff” has to be the first version of HoardStuff that it works with, such as 1.2.0.")
     return found
 

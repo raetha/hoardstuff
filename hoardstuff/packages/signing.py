@@ -10,9 +10,14 @@ import hashlib
 import json
 from pathlib import Path
 
+from hoardstuff import TESTS
+
 # The other halves of the keys that the marketplace signs with. The first is in use; another can be here before it is,
 # so that servers know it by then.
 KEYS: tuple[str, ...] = ("kWoOiRUAl/p16DIpTx0Eo6i2IQAb7A4/B5ZzdDZzUYM=",)
+# Those of its test versions, which only a test build of HoardStuff believes. So what is on the marketplace's `dev`, and
+# that nobody has released yet, can't run anywhere else.
+TEST_KEYS: tuple[str, ...] = ()
 
 SIGNED, SIGNATURE = "signed.json", "signed.sig"
 PACKAGE, LIST = b"hoardstuff package\n", b"hoardstuff list\n"  # so that one is never taken for the other
@@ -42,12 +47,16 @@ def sign(what: bytes, content: bytes, key: str) -> bytes:
     return base64.b64encode(load_pem_private_key(key.encode(), None).sign(what + content))
 
 
-def check(what: bytes, content: bytes, signature: bytes) -> None:
-    """Raises NotSigned, unless one of KEYS signed it."""
+def trusted() -> tuple[str, ...]:
+    return KEYS + TEST_KEYS if TESTS else KEYS
+
+
+def check(what: bytes, content: bytes, signature: bytes, keys: tuple[str, ...] | None = None) -> None:
+    """Raises NotSigned, unless the marketplace signed it, with one of *keys* if those are given."""
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-    for key in KEYS:
+    for key in trusted() if keys is None else keys:
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(key)).verify(
                 base64.b64decode(signature.strip(), validate=True), what + content

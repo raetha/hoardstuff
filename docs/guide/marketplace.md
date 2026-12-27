@@ -36,6 +36,8 @@ If a new version doesn't suit you, open the package and choose one from **Other 
 
 To never ask, turn off **Look for new versions in the marketplace once a day** in Server settings. Every update of HoardStuff itself also brings the newest packages of that day.
 
+A [test build](upkeep.md#test-builds) of HoardStuff gets the test versions of the marketplace, such as `1.0.1-dev.2612271430`, instead of its releases. Back on a release, HoardStuff no longer uses those.
+
 ## Add a package from a file
 
 **Add from a file** takes a zip file with one package in it. That is for a type or theme that someone made, or for a server without internet: get the file from the [marketplace's releases](https://github.com/raetha/hoardstuff-marketplace/releases) on another computer.
