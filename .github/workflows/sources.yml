@@ -19,6 +19,7 @@ on:
       - scripts/check_sources.py
       - hoardstuff/needs.py
       - hoardstuff/seeing/fetching.py
+      - hoardstuff/packages/included/features/picture-keywords/**
       - scripts/check_needs.py
       - .github/workflows/sources.yml
   workflow_dispatch:

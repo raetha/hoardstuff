@@ -12,15 +12,10 @@ whole. A picture takes one core of a small machine a second or so."""
 
 import json
 import math
-import os
-from pathlib import Path
+import re
 
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # the other cores are for whoever opens a page meanwhile
+from hoardstuff.plugins.features import np
 
-import numpy as np  # noqa: E402
-
-AT_ONCE = 8
-FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
 ONE_A_LAYER = "encoderblock/LayerNorm_0/scale"
 ROWS = 8192  # of a large table at a time
 START = 64 * 1024  # where the numbers begin, after the list of what is where
@@ -33,24 +28,27 @@ class BadModel(ValueError):
 # ---- from Google's file to ours
 
 
-def _arrays(source: Path):
-    """The arrays in the first part of a .npz file, each as its name, its shape and where its numbers begin. The
-    list of contents is at the end of such a file, which we don't have, so this goes from one to the next."""
-    size = source.stat().st_size
-    with source.open("rb") as file:
-        at = 0
-        while at < size:
-            file.seek(at)
-            head = file.read(30)
-            if head[:4] != b"PK\3\4" or head[6] & 8:
-                raise BadModel("not the file it should be")
-            name = file.read(int.from_bytes(head[26:28], "little")).decode()
-            file.seek(int.from_bytes(head[28:30], "little"), 1)
-            np.lib.format.read_magic(file)
-            shape, _fortran, kind = np.lib.format.read_array_header_1_0(file)
-            at = file.tell()
-            yield name.removesuffix(".npy"), shape, at
-            at += math.prod(shape) * kind.itemsize
+def _arrays(source):
+    """The arrays in the first part of a .npz file, each as its name, its shape, its kind of numbers and where those
+    begin. The list of contents is at the end of such a file, which we don't have, so this goes from one to the next."""
+    at = 0
+    while at < len(source):
+        head = bytes(source[at : at + 30])
+        if head[:4] != b"PK\3\4" or head[6] & 8:
+            raise BadModel("not the file it should be")
+        long = int.from_bytes(head[26:28], "little")
+        name = bytes(source[at + 30 : at + 30 + long]).decode()
+        at += 30 + long + int.from_bytes(head[28:30], "little")
+        start = bytes(source[at : at + 10])
+        at += 10 + int.from_bytes(start[8:10], "little")
+        told = bytes(source[at - int.from_bytes(start[8:10], "little") : at]).decode("latin-1")
+        kind = re.search(r"'descr': '(<[fi][248])'", told)
+        shape = re.search(r"'shape': \(([\d, ]*)\)", told)
+        if start[:8] != b"\x93NUMPY\1\0" or not kind or not shape:
+            raise BadModel("not the file it should be")
+        shape = tuple(int(one) for one in shape[1].split(",") if one.strip())
+        yield name.removesuffix(".npy"), shape, kind[1], at
+        at += math.prod(shape) * int(kind[1][2])
 
 
 def flat(name: str, kernel):
@@ -60,53 +58,52 @@ def flat(name: str, kernel):
     return kernel.reshape(into, -1)
 
 
-def convert(source: Path, target: Path, half: str = "img", more: dict | None = None) -> None:
+def convert(source, out, half: str = "img", more: dict | None = None) -> None:
     """Writes one half of the model the way _Half reads it, with some *more* arrays. Goes layer by layer, to need
     little memory."""
     contents, at = {}, START
-    with target.open("wb") as out:
 
-        def put(name: str, array) -> None:
-            nonlocal at
-            out.seek(at)
-            out.write(array.tobytes())
-            contents.setdefault(name, []).append([at, list(array.shape), array.dtype.str])
-            at += array.nbytes
+    def put(name: str, array) -> None:
+        nonlocal at
+        out.seek(at)
+        out.write(array.tobytes())
+        contents.setdefault(name, []).append([at, list(array.shape), array.dtype.str])
+        at += array.nbytes
 
-        for name, array in (more or {}).items():
-            put(name, array)
-        for name, shape, begins in _arrays(source):
-            if not name.startswith(f"params/{half}/"):
+    for name, array in (more or {}).items():
+        put(name, array)
+    for name, shape, kind, begins in _arrays(source):
+        if not name.startswith(f"params/{half}/"):
+            continue
+        name = name.removeprefix(f"params/{half}/")
+        whole = np.frombuffer(source, kind, math.prod(shape), begins).reshape(shape)
+        if name.endswith("Attention_0/query/kernel"):
+            contents["heads"] = shape[-2]
+        elif name == "embedding/kernel":
+            contents["patch"] = shape[0]
+        if name.endswith("Embed_0/embedding"):  # one row for each piece of a word, and by far the largest
+            scales = []
+            for start in range(0, len(whole), ROWS):
+                part = np.asarray(whole[start : start + ROWS])
+                scales.append(np.abs(part).max(axis=1, keepdims=True) / 127)
+                put(name, np.rint(part / scales[-1]).astype(np.int8))
+            rows = contents[name]  # they follow each other
+            contents[name] = [[rows[0][0], list(shape), rows[0][2]]]
+            put(f"{name}:scale", np.concatenate(scales))
+            continue
+        for part in whole if "encoderblock" in name else [whole]:
+            if not name.endswith("kernel"):
+                put(name, np.asarray(part).reshape(-1))
                 continue
-            name = name.removeprefix(f"params/{half}/")
-            whole = np.memmap(source, np.float32, "r", begins, shape)
-            if name.endswith("Attention_0/query/kernel"):
-                contents["heads"] = shape[-2]
-            elif name == "embedding/kernel":
-                contents["patch"] = shape[0]
-            if name.endswith("Embed_0/embedding"):  # one row for each piece of a word, and by far the largest
-                scales = []
-                for start in range(0, len(whole), ROWS):
-                    part = np.asarray(whole[start : start + ROWS])
-                    scales.append(np.abs(part).max(axis=1, keepdims=True) / 127)
-                    put(name, np.rint(part / scales[-1]).astype(np.int8))
-                rows = contents[name]  # they follow each other
-                contents[name] = [[rows[0][0], list(shape), rows[0][2]]]
-                put(f"{name}:scale", np.concatenate(scales))
-                continue
-            for part in whole if "encoderblock" in name else [whole]:
-                if not name.endswith("kernel"):
-                    put(name, np.asarray(part).reshape(-1))
-                    continue
-                part = np.asarray(flat(name, part))
-                scale = np.abs(part).max(axis=0) / 127
-                put(name, np.rint(part / scale).astype(np.int8))
-                put(f"{name}:scale", scale)
-        told = json.dumps(contents).encode()
-        if len(told) > START:
-            raise BadModel("too much in it")
-        out.seek(0)
-        out.write(told.ljust(START))
+            part = np.asarray(flat(name, part))
+            scale = np.abs(part).max(axis=0) / 127
+            put(name, np.rint(part / scale).astype(np.int8))
+            put(f"{name}:scale", scale)
+    told = json.dumps(contents).encode()
+    if len(told) > START:
+        raise BadModel("too much in it")
+    out.seek(0)
+    out.write(told.ljust(START))
 
 
 # ---- looking
@@ -129,11 +126,16 @@ def unit(numbers):
     return numbers / np.linalg.norm(numbers, axis=-1, keepdims=True)
 
 
+def mean(rows):
+    """What several say together."""
+    return unit(np.mean(rows, axis=0))
+
+
 class Half:
     """What both halves of the model do alike."""
 
-    def __init__(self, file: Path):
-        self.all = np.memmap(file, np.uint8, "r")
+    def __init__(self, file):
+        self.all = file
         try:
             self.contents = json.loads(bytes(self.all[:START]))
         except ValueError as error:
@@ -187,13 +189,13 @@ class Half:
 class See(Half):
     """The half that looks at pictures."""
 
-    def __init__(self, file: Path):
+    def __init__(self, file):
         super().__init__(file)
         self.patch = self.contents.get("patch", 32)
         places = self._get("pos_embedding").size // self._get("MAPHead_0/probe").size
         self.side = self.patch * math.isqrt(places)
 
-    def _look(self, pictures):
+    def look(self, pictures):
         """The numbers for each picture, from its pixels as whole numbers up to 255."""
         count, across, patch = len(pictures), self.side // self.patch, self.patch
         x = pictures.astype(np.float32)
@@ -207,12 +209,3 @@ class See(Half):
         x = self._attend(probe, x, "MAPHead_0")
         x += self._think(self._norm(x, "MAPHead_0/LayerNorm_0"), "MAPHead_0")
         return unit(x[:, 0])
-
-    def look(self, pictures: list):
-        """The numbers of PIL pictures. It sees each as a square, as it was taught to."""
-        found = []
-        for start in range(0, len(pictures), AT_ONCE):
-            size = (self.side, self.side)
-            some = [np.asarray(one.convert("RGB").resize(size, 2)) for one in pictures[start : start + AT_ONCE]]
-            found.append(self._look(np.stack(some)))
-        return np.concatenate(found)

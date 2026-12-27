@@ -5,6 +5,9 @@ A plugin is one class, a Feature. HoardStuff calls it with a Here, which stands 
 collection. Everything the plugin sees or changes goes through that, so it can't see what the person can't, and is told
 when it does something it didn't ask for. The guide is in the marketplace's repository."""
 
+import io
+from pathlib import Path
+
 from django import forms
 from django.utils.timezone import localdate as today
 from django.utils.translation import gettext as _
@@ -21,17 +24,35 @@ from .shown import Away, Shown
 
 __all__ = [
     "API", "Away", "Bundle", "Feature", "Found", "Here", "Match", "NotAsked", "Printed", "Prints", "Recognizer", "Row",
-    "Shelf", "Shown", "Thing", "Told", "_", "forms", "gettext_lazy", "gettext_noop", "ngettext", "page", "pgettext",
-    "plain", "said", "text_on", "today",
+    "Shelf", "Shown", "Sight", "Thing", "Told", "_", "arrays", "forms", "gettext_lazy", "gettext_noop", "ngettext",
+    "np",  # noqa: F822  from __getattr__
+    "page", "pgettext", "plain", "said", "text_on", "today",
 ]  # fmt: skip
 
 API = 1  # raised when a plugin written for the one before would stop working
+
+
+def __getattr__(name: str):
+    if name != "np":
+        raise AttributeError(name)
+    from hoardstuff.numbers import np  # only for a plugin that asks for it, since it takes memory
+
+    return np
+
+
+def arrays(body: bytes) -> dict:
+    """The numbers in a .npz file, by name."""
+    from hoardstuff.numbers import np
+
+    with np.load(io.BytesIO(body), allow_pickle=False) as found:
+        return dict(found)
 
 
 class Feature:
     """One plugin. Fill in what it adds: HoardStuff shows only that. It keeps nothing in itself."""
 
     api = API
+    _folder = Path()  # where it is, which HoardStuff fills in
 
     # What people read about each kind of thing it keeps that holds things, by the name of the kind. HoardStuff's own
     # pages show those, such as that of a thing: `Words` in bundles/kinds.py says what each has to have.
@@ -45,6 +66,10 @@ class Feature:
     # What the page of data sources says about each file that it "fetches": what it is for ("about"), and what goes on
     # once it is "here" and as long as it is "not_here".
     fetched: dict[str, dict[str, str]] = {}
+
+    def data(self, name: str) -> bytes:
+        """What is in a file of the plugin's folder `data`."""
+        return (self._folder / "data" / Path(name).name).read_bytes()
 
     def view(self, here: Here, key: str) -> Shown:
         """What one of those shows."""
@@ -77,6 +102,56 @@ class Feature:
     def part_for(self, here: Here, bundle: Bundle, thing: Thing) -> str:
         """The part of it that a thing goes in, unless someone says otherwise."""
         return ""
+
+
+class Sight(Feature):
+    """A plugin that recognizes what is in the pictures of things. It has the model and the words. HoardStuff gets the
+    model, goes through the pictures and keeps what comes out: see hoardstuff/seeing/.
+
+    Fill in all of it. What is said here about a file is its content as an array of whole numbers up to 255, which is
+    only read from the disk as far as it is used. *name* is that of a model in the plugin.json."""
+
+    def convert(self, source, out, reads: bool, pieces: bytes | None) -> None:
+        """Writes to *out* what this needs of a downloaded *source*, the half that *reads* or the one that looks. Raises
+        ValueError when it isn't what it should be."""
+        raise NotImplementedError
+
+    def side(self, file) -> int:
+        """How many pixels high and wide the model wants a picture."""
+        raise NotImplementedError
+
+    def look(self, file, pictures):
+        """A row of numbers for each picture, with 1 as its length. *pictures* has their colours: which one, down,
+        across, and red, green and blue."""
+        raise NotImplementedError
+
+    def read(self, file, phrase: str):
+        """The numbers of a phrase, which lie close to those of a picture that fits it."""
+        raise NotImplementedError
+
+    def fit(self, name: str, phrase, pictures):
+        """How much better than usual each picture fits a phrase, in standard deviations, from the numbers of both."""
+        raise NotImplementedError
+
+    def judge(self, name: str, numbers, words: frozenset[str]) -> list[str]:
+        """Which of these words fit a picture, the surest first, from its numbers."""
+        raise NotImplementedError
+
+    def version(self, name: str) -> str:
+        """Up to 8 letters that change with the words, so that every picture is judged again."""
+        raise NotImplementedError
+
+    def words(self, groups: tuple[str, ...] | None = None) -> frozenset[str]:
+        """The words in these groups, as the package of a type names them, or every word there is."""
+        raise NotImplementedError
+
+    def shown(self, word: str) -> str:
+        """A word in the language of whoever is looking."""
+        return word
+
+    def found_by(self, query: str) -> list[str]:
+        """The words that someone may mean by a word they search for."""
+        return [word for word in self.words() if word.casefold() == query.casefold()]
 
 
 def page(address: str, *, post: bool = False):

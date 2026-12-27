@@ -20,9 +20,6 @@ SPARE = 200 * MB  # of the disk that has to stay free. A full one is trouble for
 KNOWN_FOR = 24 * 60 * 60  # seconds that a size is remembered
 ASKED_FOR = 60 * 60  # and that it couldn't be had
 
-# Measured: of what is downloaded, how much stays on the disk, and the memory on top of that while it is used.
-MODEL_KEPT, MODEL_WORKS = 0.26, 100 * MB
-
 
 @dataclass(frozen=True)
 class Needs:
@@ -57,10 +54,11 @@ def size(count: float, *, up: bool = True) -> str:
     return _("%(size)s GB") % {"size": number_format(count / 1000, 1 if count < 10_000 and count % 1000 else 0)}
 
 
-def model(download: int, resting: int = 0) -> Needs:
-    """Of a model that looks at pictures or reads words. What is *resting* stays on the disk while it works."""
-    kept = round(download * MODEL_KEPT)
-    return Needs(download, download + kept + SPARE, kept, kept - resting + MODEL_WORKS)
+def model(download: int, share: float, works: int, resting: int = 0) -> Needs:
+    """Of a model that looks at pictures or reads words. Its plugin says what share of the download stays, and how much
+    memory it works in. What is *resting* stays on the disk meanwhile."""
+    kept = round(download * share)
+    return Needs(download, download + kept + SPARE, kept, kept - resting + works)
 
 
 def fetched(download: int, kept: float, memory: float) -> Needs:

@@ -2,6 +2,7 @@
 
 import io
 import struct
+from importlib import import_module
 
 import numpy as np
 import pytest
@@ -11,11 +12,15 @@ from django.urls import reverse
 from hoardstuff import siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item
-from hoardstuff.seeing import fetching, looking, model, phrases, reading
+from hoardstuff.plugins import running
+from hoardstuff.seeing import fetching, looking, phrases
 from hoardstuff.seeing.models import Look
 
+SIGHT = running.sight().feature
+model, reading = (import_module(f"hoardstuff_plugin_picture_keywords.{name}") for name in ("model", "reading"))
+
 WIDE, DEEP, HEADS = 24, 2, 2
-SMALL = fetching.MODELS["small"].name
+SMALL = fetching.models()["small"].name
 SPELLED = [f"<0x{byte:02X}>" for byte in range(256)]
 KNOWN = ["<pad>", "<eos>", *SPELLED, *"▁abcdefgh", "ca", "ab", "cab", "▁cab", "▁c", "bad"]
 
@@ -52,11 +57,15 @@ def weights() -> bytes:
     return out.getvalue()[: out.getvalue().index(b"PK\1\2")]  # without the list of contents
 
 
+def converted(file):
+    with file.open("wb") as out:
+        SIGHT.convert(np.frombuffer(weights(), np.uint8), out, True, pieces())
+    return fetching.opened(file)
+
+
 @pytest.fixture
 def reads(tmp_path):
-    (tmp_path / "in").write_bytes(weights())
-    model.convert(tmp_path / "in", tmp_path / "out", "txt", reading.pieces_of(pieces()))
-    return reading.Read(tmp_path / "out")
+    return reading.Read(converted(tmp_path / "out"))
 
 
 def test_a_phrase_is_split_into_pieces_it_knows(reads):
@@ -77,8 +86,7 @@ def test_a_phrase_gets_numbers(reads):
 
 def test_all_rows_of_the_pieces_keep_their_numbers(tmp_path, monkeypatch, reads):
     monkeypatch.setattr(model, "ROWS", 7)
-    model.convert(tmp_path / "in", tmp_path / "again", "txt", reading.pieces_of(pieces()))
-    assert np.allclose(reading.Read(tmp_path / "again").read("a cab"), reads.read("a cab"), atol=1e-6)
+    assert np.allclose(reading.Read(converted(tmp_path / "again")).read("a cab"), reads.read("a cab"), atol=1e-6)
 
 
 @pytest.mark.parametrize("asked", ["", "ab", "9780261103573", "a" * 201])
@@ -86,13 +94,13 @@ def test_not_everything_is_a_phrase(asked):
     assert not phrases.tidy(asked)
 
 
-@pytest.mark.parametrize("size", fetching.MODELS)
+@pytest.mark.parametrize("size", fetching.models())
 def test_what_is_usual_is_there_for_each_size(size):
-    name = fetching.MODELS[size].name
-    middle, apart, all_words, _usually = phrases._usual(name)
+    name = fetching.models()[size].name
+    middle, apart, all_words, _usually = SIGHT.judge_of(name)._phrases
     assert np.allclose(apart, apart.T) and np.linalg.eigvalsh(apart.astype("f8")).min() > -1e-4
     rows = np.random.default_rng(2).normal(size=(3, len(middle))).astype("f4")
-    assert all_words.shape == middle.shape and np.isfinite(phrases.fit(name, rows[0], rows)).all()
+    assert all_words.shape == middle.shape and np.isfinite(SIGHT.fit(name, rows[0], rows)).all()
 
 
 # ---- the search
@@ -107,7 +115,7 @@ def wall(people, settings, tmp_path, monkeypatch, picture):
     for key in ("keywords", "picture_search"):
         siteconfig.save(key, "true")
     fetching.folder().mkdir()
-    fetching.reader().file_here.touch()
+    fetching.reader().file_here.write_bytes(b"model")
     kind = CollectionType.objects.create(slug="art-here", name="Paintings", noun="painting", created_by=people["robin"])
     walls = [Collection.objects.create(owner=people[who], name=f"{who}'s", type=kind) for who in ("robin", "sam")]
     made = []
@@ -125,13 +133,13 @@ def wall(people, settings, tmp_path, monkeypatch, picture):
 
     class Read:
         def __init__(self, file):
-            assert file == fetching.reader().file_here
+            assert bytes(file) == b"model"
 
         def read(self, phrase):
             walls[0].read.append(phrase)
             return np.ones(768, "f4")
 
-    monkeypatch.setattr(phrases, "fit", fit)
+    monkeypatch.setattr(SIGHT, "fit", fit)
     monkeypatch.setattr(reading, "Read", Read)
     return walls[0]
 

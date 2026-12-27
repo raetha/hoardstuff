@@ -114,7 +114,17 @@ def _books(given: dict) -> list[str]:
     return ["“coin-books” says what its books are “of”: coins or stamps."]
 
 
-KNOWN = {"decks": _decks, "card-scanning": _scanning, "coin-books": _books}
+WORDS = ("subjects", "media", "styles", "jewelry", "stones")
+
+
+def _seen(given: dict) -> list[str]:
+    words = _list(given.get("words"))
+    if given.keys() == {"words"} and words and all(one in WORDS for one in words):
+        return []
+    return [f"“picture-keywords” says which “words” to look for: a list of some of {', '.join(WORDS)}."]
+
+
+KNOWN = {"decks": _decks, "card-scanning": _scanning, "coin-books": _books, "picture-keywords": _seen}
 
 
 def problems(given) -> list[str]:

@@ -22,6 +22,7 @@ SPEC = {
     "format": 1, "package": "shelfie", "version": "1.0.0", "name": "Shelfie", "about": "Notes about books.",
     "permissions": {"things": "read"}, "keeps": {"note": {"says": {"text": {"text": 20}}}},
 }  # fmt: skip
+SEES = packages.PLUGINS["picture-keywords"].spec["sees"]
 FILE = {
     "name": "List", "address": "https://example.com/list.gz", "days": 7, "usual": 1, "most": 2, "unpacked": 5,
     "kept": 1.5, "memory": 2,
@@ -114,6 +115,10 @@ def robin(client, people):
         ("import json\nx = json", "something behind it"),
         ("from enum import sys", "“sys” of enum"),
         ("from hoardstuff.plugins.features import forms\nforms.fields.os", "“forms.fields”"),
+        ("from hoardstuff.plugins.features import np\nnp.load('x')", "“np.load”"),
+        ("from hoardstuff.plugins.features import np\nx = np.linalg", "“np.linalg”"),
+        ("from hoardstuff.plugins.features import np\nnp.linalg.linalg.warnings", "“np.linalg”"),
+        ("from hoardstuff.plugins.features import np\nnp.zeros(3).tofile('x')", "“tofile”"),
         ("open('/data/key')", "“open”"),
         ("x = eval", "“eval”"),
         ("getattr(x, 'y')", "“getattr”"),
@@ -136,6 +141,7 @@ def test_what_code_can_hold():
         "import re\nfrom datetime import date\nfrom . import games\nfrom .games import x\n"
         "from hoardstuff.plugins.features import _, forms\n\n\nclass A(forms.Form):\n    def __init__(self):\n"
         "        super().__init__()\n        self._own = re.sub('a', 'b', 'c') + _('Yes')\n"
+        "\n\ndef far(x):\n    from hoardstuff.plugins.features import np\n\n    return np.linalg.norm(np.ones(3) + x)\n"
     )
     assert code.in_code(fine, {"__init__", "games"}) == []
 
@@ -186,6 +192,13 @@ def test_what_a_page_can_hold():
         ({"fetches": {"list": FILE | {"address": "https://me@example.com/list"}}}, "starts with https://"),
         ({"fetches": {"list": FILE | {"most": 10**6}}}, "“most” is a number up to"),
         ({"fetches": {"list": FILE | {"kept": 0}}}, "“kept” says how many times"),
+        ({"sees": SEES}, "belong together"),
+        ({"permissions": {"pictures": True}}, "belong together"),
+        ({"sees": SEES | {"kept": True}}, "“kept” is how much"),
+        ({"sees": SEES | {"models": {"small": SEES["models"]["small"]}}}, "has each of small"),
+        ({"sees": SEES | {"pieces": SEES["pieces"] | {"address": "http://example.com/x"}}}, "“pieces” says where"),
+        ({"sees": SEES | {"models": SEES["models"] | {"large": {"looks": {}, "reads": {}}}}}, "“large”: “looks”"),
+        ({"sees": []}, "“sees” needs"),
     ],
 )
 def test_what_a_plugin_cannot_say(change, wrong):
@@ -236,6 +249,8 @@ def test_a_plugin_holds_only_its_own_kinds_of_files(tmp_path):
 def test_the_interface_has_what_it_says():
     assert code.interface() == set(features.__all__) and all(hasattr(features, name) for name in features.__all__)
     assert all(hasattr(features.forms, name) for name in code.FORMS)
+    assert all(hasattr(features.np, name) for name in code.NUMPY)
+    assert all(hasattr(features.np.linalg, name) for name in code.OF_LINALG)
 
 
 def test_a_search_goes_by_other_names_than_those_of_kinds():
@@ -246,7 +261,8 @@ def test_a_search_goes_by_other_names_than_those_of_kinds():
 def test_ours_ask_for_what_is_said_in_words():
     for package in packages.PLUGINS.values():
         asks = package.spec.get("permissions", {})
-        assert len(asking.in_words(package.spec)) == max(1, len(asks) + len(package.spec.get("fetches", {})))
+        downloads = len(package.spec.get("fetches", {})) + ("sees" in package.spec)
+        assert len(asking.in_words(package.spec)) == max(1, len(asks) + downloads)
 
 
 # ---- what it gets to do

@@ -4,10 +4,10 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 
 from hoardstuff.inventory.models import Item, Picture
+from hoardstuff.plugins import running
 
 from . import on
 from .models import Keywords, Look
-from .words import ALL
 
 
 def telling():
@@ -36,7 +36,9 @@ def settle(items) -> None:
 
 def drop(item, word: str) -> None:
     """Takes a keyword away, for good. Only someone can bring it back."""
-    if word in ALL:
+    plugin = running.sight()
+    # Without the plugin, an export that comes back still says what was taken away.
+    if word in plugin.feature.words() if plugin else len(word) <= 60 and word.isprintable() and "|" not in word:
         _change(item, lambda dropped: [*dropped, word] if word not in dropped else dropped)
 
 

@@ -4,9 +4,9 @@ It first splits the phrase into pieces that it knows, 256,000 of them, as Google
 single letters and keeps joining the two neighbours that make the best known piece. They stand in the model's file in
 the order of the alphabet, so that one is found without reading them all into memory."""
 
-import struct
+from hoardstuff.plugins.features import np
 
-from .model import Half, np, unit
+from .model import Half, unit
 
 LONGEST = 64  # pieces. The last one is always the end, and it wants the rest filled up
 END = 1
@@ -49,7 +49,7 @@ def pieces_of(raw: bytes) -> dict:
     for field, found in _fields(raw):
         if field == 1:
             piece = dict(_fields(found))
-            listed.append((piece[1], len(listed), struct.unpack("<f", piece.get(2, bytes(4)))[0]))
+            listed.append((piece[1], len(listed), float(np.frombuffer(piece.get(2, bytes(4)), "<f4")[0])))
     listed.sort()
     ends = np.cumsum([len(piece) for piece, _number, _score in listed])
     return {

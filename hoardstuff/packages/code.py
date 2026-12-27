@@ -15,7 +15,7 @@ from pathlib import Path
 # What a plugin can use of Python. Nothing here reaches a file, another machine or another program.
 PYTHON = (
     "collections", "dataclasses", "datetime", "decimal", "enum", "fractions", "functools", "itertools", "json", "math",
-    "random", "re", "statistics", "string", "textwrap", "typing", "unicodedata",
+    "random", "re", "statistics", "string", "textwrap", "typing", "unicodedata", "zlib",
 )  # fmt: skip
 INTERFACE = "hoardstuff.plugins.features"
 # Ways to run a text as code, or to reach what has another name than it seems.
@@ -30,6 +30,17 @@ FORMS = {
     "DecimalField", "Form", "HiddenInput", "IntegerField", "MultipleChoiceField", "NumberInput", "RadioSelect",
     "Select", "TextInput", "Textarea", "ValidationError",
 }  # fmt: skip
+# And of numpy: what calculates, and nothing that reads or writes a file. What an array itself can do of that is refused
+# by name.
+NUMPY = {
+    "abs", "arange", "argmax", "argmin", "argsort", "array", "asarray", "bool_", "broadcast_to", "ceil", "clip",
+    "concatenate", "cos", "cumsum", "diff", "dot", "dtype", "einsum", "exp", "eye", "float16", "float32", "float64",
+    "floor", "frombuffer", "full", "int16", "int32", "int64", "int8", "isfinite", "log", "maximum", "mean", "median",
+    "minimum", "ones", "outer", "pi", "rint", "sin", "sort", "sqrt", "square", "stack", "std", "sum", "tanh", "triu",
+    "triu_indices", "uint16", "uint32", "uint64", "uint8", "unique", "where", "zeros",
+}  # fmt: skip
+OF_LINALG = {"det", "eigh", "eigvalsh", "inv", "norm", "solve", "svd"}  # with np.linalg before it, and never without
+OF_ARRAY = {"ctypes", "data_as", "dump", "dumps", "tofile"}
 OF_CLASS = re.compile(r"__(init|post_init|str|repr|eq|hash|lt|le|gt|ge|len|iter|next|contains|getitem|bool|call)__")
 # What a page of a plugin can't have, each with what it is called: first in its HTML, then in what fills it in.
 IN_HTML = {
@@ -46,8 +57,8 @@ IN_TAGS = {
 @cache
 def names_of(module: str) -> frozenset[str]:
     """What a module offers."""
-    if module == "forms":
-        return frozenset(FORMS)
+    if own := {"forms": FORMS, "np": NUMPY}.get(module):
+        return frozenset(own)
     found = importlib.import_module(module)
     return frozenset(getattr(found, "__all__", None) or [name for name in dir(found) if name[0] != "_"])
 
@@ -104,8 +115,11 @@ class _Reader(ast.NodeVisitor):
 
     def visit_Attribute(self, node):
         whose = node.value.id if isinstance(node.value, ast.Name) else ""
+        if node.attr in OF_LINALG and isinstance(node.value, ast.Attribute) and node.value.attr == "linalg":
+            if isinstance(node.value.value, ast.Name) and self.modules.get(node.value.value.id) == "np":
+                return
         if whose in self.modules:
-            if self.modules[whose] in (*PYTHON, "forms") and node.attr not in names_of(self.modules[whose]):
+            if self.modules[whose] in (*PYTHON, "forms", "np") and node.attr not in names_of(self.modules[whose]):
                 self.say(node, f"“{whose}.{node.attr}” isn't for plugins")
             return
         of_parent = isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
@@ -113,6 +127,8 @@ class _Reader(ast.NodeVisitor):
         own = whose in ("self", "cls") and not node.attr.startswith("__")
         if node.attr.startswith("_") and not own and not of_parent:
             self.say(node, f"“{node.attr}” is the business of who made it")
+        if node.attr in OF_ARRAY:
+            self.say(node, f"“{node.attr}” isn't for plugins")
         if node.attr in ("format", "format_map"):
             self.say(node, 'a text is filled in with f"…" or %, not with .format()')
         self.generic_visit(node)
@@ -138,7 +154,8 @@ def in_code(text: str, own: set[str]) -> list[str]:
             if isinstance(node, ast.Import):
                 reader.modules |= {one.asname or one.name: one.name for one in node.names}
             elif isinstance(node, ast.ImportFrom) and node.module == INTERFACE:
-                reader.modules |= {one.asname or one.name: one.name for one in node.names if one.name == "forms"}
+                given = [one for one in node.names if one.name in ("forms", "np")]
+                reader.modules |= {one.asname or one.name: one.name for one in given}
         reader.visit(tree)
     except RecursionError:
         return ["it goes too deep to be read"]

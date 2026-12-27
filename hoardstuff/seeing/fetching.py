@@ -1,12 +1,15 @@
-"""Gets the model from Google, once: the half that looks at pictures, and the one that reads where that is wanted. It
-comes a piece at a time, and what came is kept in the data folder, so a slow line, a restart or a dropped connection
-costs one piece. A new model needs a new name."""
+"""Gets the model that a plugin names, once: the half that looks at pictures, and the one that reads where that is
+wanted. It comes a piece at a time, and what came is kept in the data folder, so a slow line, a restart or a dropped
+connection costs one piece. A new model needs a new name."""
 
 import hashlib
 import json
+import logging
 import time
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -14,26 +17,29 @@ from django.utils.translation import gettext_noop
 
 from hoardstuff import needs, siteconfig
 from hoardstuff.lookup.http import SourceError, body_of, getting, reaching, user_agent
+from hoardstuff.plugins import running
 
-ADDRESS = "https://storage.googleapis.com/big_vision/siglip2/{}.npz"
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class Model:
-    """One half of a model, as a part of Google's file."""
+    """One half of a model, as a part of a file on another server. The plugin says it in its plugin.json."""
 
     name: str
-    file: str  # at Google
+    address: str
     # Where our half is in the file, and what that has to be: first the half that looks, then the one that reads.
+    start: int
     size: int
     sha256: str
-    start: int = 0
+    share: float  # of what is downloaded, that stays on the disk
+    works: int  # megabytes of memory on top of that while it is used
     reads: bool = False
     resting: int = 0  # bytes of ours that hardly come into memory: the numbers of the pieces that a phrase hasn't
 
     @property
     def needs(self) -> needs.Needs:
-        return needs.model(self.size, self.resting)
+        return needs.model(self.size, self.share, self.works * needs.MB, self.resting)
 
     @property
     def file_here(self) -> Path:
@@ -53,39 +59,25 @@ class Model:
         return self.file_here.exists() or self.needs.fits(self.have)
 
 
-# By what the setting "keywords_model" has. They are the same kind of model, and only differ in size.
-MODELS = {
-    "small": Model(
-        "siglip2-b32-256", "siglip2_b32_256", 378_218_220,
-        "5618c8f6c957424ca431a9ce7478aad63ea9569a148d4c54f0a91588b2f76874",
-    ),
-    "medium": Model(
-        "siglip2-b16-256", "siglip2_b16_256", 371_729_962,
-        "ef608bce500e252a34ff2fb8b6b3e2ec102245c693c53b1ef84ab665c0dac6c7",
-    ),
-    "large": Model(
-        "siglip2-so400m16-256", "siglip2_so400m16_256", 1_711_561_002,
-        "9944a94e9276d5ec6c8975449ef6c73db50cca825ee38ec53e941d3e2df08f15",
-    ),
-}  # fmt: skip
-# The other half of each, which reads a phrase. Only wanted where people may search for any.
-READERS = {
-    "small": Model(
-        "siglip2-b32-256-reads", "siglip2_b32_256", 1_129_220_185,
-        "90487cfb04d64a934e35ed1a448e7ad3c0dd6d2d933863eff7433c36a0ed9527", 378_218_220, True, 256_000 * 768,
-    ),
-    "medium": Model(
-        "siglip2-b16-256-reads", "siglip2_b16_256", 1_129_220_379,
-        "28ab467ac98f3a54a93f1af98439dece7a880e4f28d31c39ef77a726ed488366", 371_729_962, True, 256_000 * 768,
-    ),
-    "large": Model(
-        "siglip2-so400m16-256-reads", "siglip2_so400m16_256", 2_831_136_987,
-        "678b8ab84c71040272f4b796e7f37d1f54e4596671c033e379e476d7dee5f2dc", 1_711_561_002, True, 256_000 * 1152,
-    ),
-}  # fmt: skip
-# The pieces of words that it knows, which are the same for all of them.
-PIECES = "https://storage.googleapis.com/big_vision/gemma_tokenizer.model"
-PIECES_SIZE, PIECES_SHA256 = 4_241_111, "6969e64047744a44bb3abfb5c50f8de0f7ed8b571d5444426ef931f651d1a0ef"
+@cache
+def _halves(reads: bool) -> dict[str, Model]:
+    sees = running.sight().spec["sees"]
+    return {
+        size: Model(**halves["reads" if reads else "looks"], reads=reads, share=sees["kept"], works=sees["works"])
+        for size, halves in sees["models"].items()
+    }
+
+
+def models() -> dict[str, Model]:
+    """By what the setting "keywords_model" has. They are the same kind of model, and only differ in size."""
+    return _halves(False)
+
+
+def readers() -> dict[str, Model]:
+    """The other half of each, which reads a phrase. Only wanted where people may search for any."""
+    return _halves(True)
+
+
 PIECE = 4 * 1024 * 1024
 AGAIN = 60 * 60  # seconds to wait after it failed. After another file than expected it waits for someone to ask
 WRONG = gettext_noop("What was downloaded isn't the model.")
@@ -94,11 +86,11 @@ AWAY = gettext_noop("The download was interrupted.")
 
 
 def chosen() -> Model:
-    return MODELS[siteconfig.get("keywords_model")]
+    return models()[siteconfig.get("keywords_model")]
 
 
 def reader() -> Model:
-    return READERS[siteconfig.get("keywords_model")]
+    return readers()[siteconfig.get("keywords_model")]
 
 
 def folder() -> Path:
@@ -109,6 +101,13 @@ def ready(model: Model | None = None) -> Path | None:
     """The model that looks, or this one, if it is here."""
     file = (model or chosen()).file_here
     return file if file.exists() else None
+
+
+def opened(file: Path):
+    """What is in it, as numbers up to 255. Only what is used of it is read."""
+    from hoardstuff.numbers import np
+
+    return np.memmap(file, np.uint8, "r")
 
 
 def percent(model: Model | None = None) -> int:
@@ -144,7 +143,7 @@ def _failed(why: str, model: Model | None = None) -> None:
 
 def _piece(address: str, start: int, end: int) -> bytes:
     headers = {"User-Agent": user_agent(), "Range": f"bytes={start}-{end - 1}"}
-    with reaching("Google"), getting(address, headers, (5, 30)) as answer:
+    with reaching(urlsplit(address).hostname), getting(address, headers, (5, 30)) as answer:
         if answer.status_code != 206:
             raise SourceError(f"answered {answer.status_code}", answer.status_code)
         found = body_of(answer, end - start, within=120)
@@ -165,31 +164,26 @@ def fetch(until: float, wanted: Model | None = None) -> Path | None:
     part, new, have = wanted.part, folder() / f"{wanted.name}.new", wanted.have
     if not wanted.fits():
         return _failed(FULL, wanted)
-    address = ADDRESS.format(wanted.file)
     try:
         with part.open("ab") as out:
             while have < wanted.size:
                 if time.monotonic() > until:
                     return None
                 end = min(have + PIECE, wanted.size)
-                have += out.write(_piece(address, wanted.start + have, wanted.start + end))
+                have += out.write(_piece(wanted.address, wanted.start + have, wanted.start + end))
                 out.flush()
-        from . import model  # only now, since it needs numpy, which takes memory that most workers never use
-
         with part.open("rb") as file:
             if hashlib.file_digest(file, "sha256").hexdigest() != wanted.sha256:
-                raise model.BadModel("another file than expected")
-        if wanted.reads:
-            from . import reading
-
-            model.convert(part, new, "txt", reading.pieces_of(_pieces()))
-        else:
-            model.convert(part, new)
+                raise ValueError("another file than expected")
+        pieces = _pieces() if wanted.reads else None
+        with new.open("wb") as out:
+            running.sight().feature.convert(opened(part), out, wanted.reads, pieces)
     except SourceError:
         return _failed(AWAY, wanted)
     except OSError:
         return _failed(FULL, wanted)
-    except ValueError:  # BadModel, or numpy that can't make sense of it
+    except Exception:  # whatever the plugin makes of it
+        log.exception("what was downloaded for %s can't be used", wanted.name)
         part.unlink()
         return _failed(WRONG, wanted)
     done = new.rename(wanted.file_here)
@@ -200,8 +194,10 @@ def fetch(until: float, wanted: Model | None = None) -> Path | None:
 
 
 def _pieces() -> bytes:
-    found = _piece(PIECES, 0, PIECES_SIZE)
-    if hashlib.sha256(found).hexdigest() != PIECES_SHA256:
+    """The pieces of words that a model knows, which are the same for all of them."""
+    file = running.sight().spec["sees"]["pieces"]
+    found = _piece(file["address"], 0, file["size"])
+    if hashlib.sha256(found).hexdigest() != file["sha256"]:
         raise ValueError("other pieces than expected")
     return found
 

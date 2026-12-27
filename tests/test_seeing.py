@@ -4,22 +4,28 @@ import hashlib
 import io
 import time
 from dataclasses import replace
+from importlib import import_module
 
 import numpy as np
 import pytest
 import requests
 from django.urls import reverse
-from PIL import Image
 
 from hoardstuff import needs, siteconfig
 from hoardstuff.inventory import covers, history, undoing
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item
 from hoardstuff.lists.keeping import favorites_of, put
-from hoardstuff.seeing import fetching, judging, keeping, looking, model, words
+from hoardstuff.plugins import running
+from hoardstuff.seeing import fetching, found_by, keeping, looking, words_for
 from hoardstuff.seeing.models import Keywords, Look
 
+SIGHT = running.sight().feature
+judging, model, words = (
+    import_module(f"hoardstuff_plugin_picture_keywords.{name}") for name in ("judging", "model", "words")
+)
+
 WIDE, DEEP, HEADS = 24, 2, 2
-SMALL = fetching.MODELS["small"].name
+SMALL = fetching.models()["small"].name
 
 
 def weights() -> bytes:
@@ -45,20 +51,20 @@ def weights() -> bytes:
 
 
 def test_the_model_sees_pictures_apart(tmp_path):
-    (tmp_path / "in").write_bytes(weights())
-    model.convert(tmp_path / "in", tmp_path / "out")
-    see = model.See(tmp_path / "out")
-    red, blue = Image.new("RGB", (40, 20), "red"), Image.new("L", (9, 30), 7)
-    both = see.look([red, blue])
+    with (tmp_path / "out").open("wb") as out:
+        SIGHT.convert(np.frombuffer(weights(), np.uint8), out, False, None)
+    see = model.See(fetching.opened(tmp_path / "out"))
+    red, blue = np.full((see.side, see.side, 3), (255, 0, 0), np.uint8), np.full((see.side, see.side, 3), 7, np.uint8)
+    both = see.look(np.stack([red, blue]))
     assert both.shape == (2, WIDE) and np.allclose(np.linalg.norm(both, axis=1), 1, atol=1e-5)
     assert not np.allclose(both[0], both[1], atol=1e-3)
-    assert np.allclose(see.look([blue] * 9 + [red])[[9, 0]], both, atol=1e-4)  # whatever is beside it
+    assert np.allclose(see.look(np.stack([blue] * 9 + [red]))[[9, 0]], both, atol=1e-4)  # whatever is beside it
 
 
-def test_something_else_is_not_the_model(tmp_path):
-    (tmp_path / "in").write_bytes(b"<html>" * 100)
-    with pytest.raises(model.BadModel):
-        model.convert(tmp_path / "in", tmp_path / "out")
+@pytest.mark.parametrize("body", [b"<html>" * 100, weights()[:3000], b"PK\3\4" + bytes(26)])
+def test_something_else_is_not_the_model(body):
+    with pytest.raises(ValueError):  # noqa: PT011  BadModel, or numpy that has too little
+        SIGHT.convert(np.frombuffer(body, np.uint8), io.BytesIO(), False, None)
 
 
 # ---- the download
@@ -81,8 +87,8 @@ def google(settings, tmp_path, monkeypatch, db):
     """Google's file, in pieces. Whatever is put in `answers` comes first."""
     settings.DATA_DIR = tmp_path
     whole, asked, answers = weights(), [], []
-    tiny = replace(fetching.MODELS["small"], size=len(whole), sha256=hashlib.sha256(whole).hexdigest())
-    monkeypatch.setitem(fetching.MODELS, "small", tiny)
+    tiny = replace(fetching.models()["small"], size=len(whole), sha256=hashlib.sha256(whole).hexdigest())
+    monkeypatch.setitem(fetching.models(), "small", tiny)
     monkeypatch.setattr(fetching, "PIECE", 10_000)
     monkeypatch.setattr(needs, "SPARE", 0)
 
@@ -118,7 +124,7 @@ def test_a_download_that_fails_waits(google, answer):
 
 
 def test_another_file_is_refused(google, monkeypatch):
-    monkeypatch.setitem(fetching.MODELS, "small", replace(fetching.MODELS["small"], sha256="0" * 64))
+    monkeypatch.setitem(fetching.models(), "small", replace(fetching.models()["small"], sha256="0" * 64))
     assert fetching.fetch(time.monotonic() + 60) is None
     assert "isn't the model" in fetching.problem() and not fetching.percent()
     asked = len(google.asked)
@@ -135,9 +141,9 @@ def test_a_full_disk_is_told(google, monkeypatch):
 # ---- the words
 
 
-@pytest.mark.parametrize("name", [one.name for one in fetching.MODELS.values()])
+@pytest.mark.parametrize("name", [one.name for one in fetching.models().values()])
 def test_every_word_has_its_numbers(name):
-    known = judging.known(name)
+    known = SIGHT.judge_of(name)
     assert known.keys == list(words.ALL), "run scripts/make_words.py"
     assert np.allclose(np.linalg.norm(known.said, axis=0), 1, atol=1e-3)
 
@@ -151,41 +157,45 @@ def test_no_word_is_there_twice():
 
 def like(*keys, name=SMALL):
     """The numbers of a picture with these things on it, and nothing else."""
-    known = judging.known(name)
+    known = SIGHT.judge_of(name)
     wanted = known.usual + known.spread * np.isin(known.keys, keys) * 10
     said = known.said.astype("f8")
     # The nearest there is: with this many words, no picture fits all of them exactly.
     return (said @ np.linalg.solve(said.T @ said + 0.003 * np.eye(len(wanted)), wanted)).astype("f4")
 
 
+def words_of(lookup: str):
+    return words_for(CollectionType(builtin=True, lookup=lookup))
+
+
 def judge(numbers, allowed):
-    return judging.judge(SMALL, numbers, allowed)
+    return SIGHT.judge(SMALL, numbers, allowed)
 
 
 def test_only_words_that_fit_the_type():
-    art, jewelry = words.for_type("art"), words.for_type("jewelry")
+    art, jewelry = words_of("art"), words_of("jewelry")
     assert "Flowers" in judge(like("Flowers"), art) and "Flowers" in judge(like("Flowers"), jewelry)
     assert "Earrings" in judge(like("Earrings"), jewelry)
     assert "Earrings" not in judge(like("Earrings"), art)
-    assert not words.for_type("books") and judge(like("Horses"), words.for_type("books")) == []
+    assert not words_of("books") and judge(like("Horses"), words_of("books")) == []
     both = judge(like("Earrings", "Bracelet"), jewelry)
     assert len({"Earrings", "Bracelet"} & set(both)) == 1  # it is one or the other
 
 
 def test_a_kind_comes_with_its_broader_word():
-    art = words.for_type("art")
+    art = words_of("art")
     assert {"Robin", "Birds"} <= set(judge(like("Robin"), art))
     torn = judge(like("Robin", "Sparrow"), art)  # it can be only one of them
     assert "Birds" in torn and not {"Robin", "Sparrow"} <= set(torn)
 
 
 def test_words_are_found_by_what_people_call_them():
-    assert "Ships" in words.found_by("sail") and "Flowers" in words.found_by("flower")
-    assert "Earrings" in words.found_by("EARRING") and "Coat of arms" in words.found_by("arms")
-    assert "Writing" in words.found_by("handwriting") and "Dunes" in words.found_by("dunes")
-    assert "Cherries" in words.found_by("cherry") and "Coffee cup" in words.found_by("cup")
-    assert not {"Cardinal", "Carrot"} & set(words.found_by("car")) and "Turtle" in words.found_by("turtles")
-    assert words.found_by("se") == words.found_by("tolkien") == []
+    assert "Ships" in SIGHT.found_by("sail") and "Flowers" in SIGHT.found_by("flower")
+    assert "Earrings" in SIGHT.found_by("EARRING") and "Coat of arms" in SIGHT.found_by("arms")
+    assert "Writing" in SIGHT.found_by("handwriting") and "Dunes" in SIGHT.found_by("dunes")
+    assert "Cherries" in SIGHT.found_by("cherry") and "Coffee cup" in SIGHT.found_by("cup")
+    assert not {"Cardinal", "Carrot"} & set(SIGHT.found_by("car")) and "Turtle" in SIGHT.found_by("turtles")
+    assert SIGHT.found_by("se") == SIGHT.found_by("tolkien") == []
 
 
 # ---- the things
@@ -202,16 +212,15 @@ def wall(people, monkeypatch, settings, tmp_path):
     shelf = Collection.objects.create(owner=people["robin"], name="Our walls", type=kind)
     sees, looked = [], []
 
-    class See:
-        def __init__(self, file):
-            pass
+    def look(file, pictures):
+        assert pictures.shape[1:] == (32, 32, 3)
+        looked.extend(pictures)
+        return np.stack([like(sees.pop(0), name=fetching.chosen().name) for _one in pictures])
 
-        def look(self, pictures):
-            looked.extend(pictures)
-            return np.stack([like(sees.pop(0), name=fetching.chosen().name) for _one in pictures])
-
-    monkeypatch.setattr(model, "See", See)
-    monkeypatch.setattr(fetching, "fetch", lambda until: tmp_path)
+    monkeypatch.setattr(SIGHT, "side", lambda file: 32)
+    monkeypatch.setattr(SIGHT, "look", look)
+    (tmp_path / "model.bin").write_bytes(b"model")
+    monkeypatch.setattr(fetching, "fetch", lambda until: tmp_path / "model.bin")
     shelf.sees, shelf.looked = sees, looked
     return shelf
 
@@ -256,7 +265,7 @@ def test_what_someone_took_away_stays_away(client, people, wall, hang, monkeypat
     siteconfig.save("keywords_model", "medium")
     wall.sees += ["Flowers", "Flowers"]
     looking.recognize_pictures()
-    assert set(Look.objects.values_list("model", flat=True)) == {fetching.MODELS["medium"].name}
+    assert set(Look.objects.values_list("model", flat=True)) == {fetching.models()["medium"].name}
     assert "Flowers" not in listed(pond) and "Lake" not in listed(pond)
     assert "Bring back Flowers" in client.get(reverse("item", args=[pond.pk])).content.decode()
     client.post(where, {"back": "Flowers"})
@@ -265,8 +274,8 @@ def test_what_someone_took_away_stays_away(client, people, wall, hang, monkeypat
 
 def test_other_words_need_no_new_look(wall, hang, monkeypatch):
     pond = hang("By the pond", "Flowers")
-    monkeypatch.setattr(judging, "version", lambda name: "newer")
-    monkeypatch.setattr(judging, "judge", lambda name, numbers, allowed: ["Lake"])
+    monkeypatch.setattr(SIGHT, "version", lambda name: "newer")
+    monkeypatch.setattr(SIGHT, "judge", lambda name, numbers, allowed: ["Lake"])
     looking.recognize_pictures()
     assert listed(pond) == ("Lake",) and len(wall.looked) == 1
 
@@ -370,6 +379,36 @@ def test_a_model_there_is_no_room_for_is_not_turned_on(client, people, settings,
     # One that is here already needs nothing, and what was downloaded of it counts.
     fetching.folder().mkdir()
     monkeypatch.setattr(needs, "room", lambda: 0)
-    assert not fetching.MODELS["large"].fits()
-    fetching.MODELS["large"].file_here.touch()
-    assert fetching.MODELS["large"].fits()
+    assert not fetching.models()["large"].fits()
+    fetching.models()["large"].file_here.touch()
+    assert fetching.models()["large"].fits()
+
+
+def test_without_the_plugin_there_is_nothing_of_it(client, people, wall, hang, monkeypatch):
+    pond = hang("By the pond", "Flowers")
+    client.force_login(people["alex"])
+    assert reverse("keywords") in client.get(reverse("settings")).text
+    monkeypatch.setattr(running, "sight", lambda: None)
+    assert reverse("keywords") not in client.get(reverse("settings")).text
+    assert client.get(reverse("keywords")).status_code == 404 and found_by("flower") == []
+    client.force_login(people["robin"])
+    assert "Seen in its pictures" not in client.get(reverse("item", args=[pond.pk])).text
+    assert client.get(reverse("search"), {"seen": "flowers"}).status_code == 200
+    looking.recognize_pictures()
+    assert "Flowers" in listed(pond)  # for when it comes back
+    keeping.drop(pond, "Flowers")  # as an export says that comes back meanwhile
+    keeping.drop(pond, "a\nb")
+    assert Keywords.objects.get(item=pond).dropped == ["Flowers"]
+
+
+def test_a_fault_of_the_plugin_stops_no_page(client, people, wall, hang, monkeypatch, caplog):
+    pond = hang("By the pond", "Flowers")
+
+    def broken(*given):
+        raise ValueError("broken")
+
+    for name in ("shown", "found_by"):
+        monkeypatch.setattr(SIGHT, name, broken)
+    client.force_login(people["robin"])
+    assert "Flowers" in client.get(reverse("item", args=[pond.pk])).text
+    assert client.get(reverse("search"), {"q": "flower"}).status_code == 200 and "broken" in caplog.text
