@@ -5,6 +5,7 @@ import json
 import socket
 from datetime import date, datetime
 from decimal import Decimal
+from importlib import import_module
 
 import pytest
 import requests
@@ -15,7 +16,7 @@ from hoardstuff import lookup
 from hoardstuff.connections.models import Connection
 from hoardstuff.importing import read
 from hoardstuff.inventory import details
-from hoardstuff.lookup import Candidate, Member, WholeSeries, doubt, http, pictures
+from hoardstuff.lookup import Candidate, Member, WholeSeries, doubt, http
 from hoardstuff.lookup.comics import read as read_comic
 from hoardstuff.plugins import Record, ServiceError, Status, web
 from hoardstuff.plugins.files import whole
@@ -244,8 +245,9 @@ def test_what_an_account_holds_is_cut_off_somewhere(people, shelf, monkeypatch):
 
 
 def test_a_list_of_cards_that_says_it_is_longer_than_it_is():
-    packed = pictures.Known([1, 2], ["a", "b"], [("scryfall", 2)]).pack()
-    assert pictures.Known.unpack(packed).numbers == ["a", "b"]
+    Known = import_module("hoardstuff_plugin_card_scanning.known").Known
+    packed = Known([1, 2], ["a", "b"], [("scryfall", 2)]).pack()
+    assert Known.unpack(packed).numbers == ["a", "b"]
     for bad in (packed.replace(b"2]]", b"999999999999]]"), packed + b"\n" * 1000, packed.replace(b"2]]", b"-2]]")):
         with pytest.raises(ValueError):
-            pictures.Known.unpack(bad)
+            Known.unpack(bad)

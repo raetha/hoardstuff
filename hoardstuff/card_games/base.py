@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 
-from django.templatetags.static import static
 from django.utils.translation import gettext_noop
 
 REGULAR = gettext_noop("Regular")  # the finish of a card that doesn't shine
@@ -10,7 +9,7 @@ REGULAR = gettext_noop("Regular")  # the finish of a card that doesn't shine
 
 @dataclass(frozen=True)
 class SmallPrint:
-    """How to read what is printed at the bottom of a card. static/small-print.js reads it, on the phone."""
+    """How to read what is printed at the bottom of a card. The plugin Card scanning reads it, on the phone."""
 
     since: int = 1990  # no card is older, so an earlier year was read wrong
     # Where a star says that this copy is a foil, and a dot that it isn't: left, top, right and bottom, in millimetres
@@ -21,14 +20,14 @@ class SmallPrint:
     # as a pattern with the printed set in it, and how it numbers one, as a pattern with the printed set and number.
     promo_set: str = ""
     copied_number: str = ""
-    # The file in static/ of the small network that tells sets apart whose cards don't say which one they are from.
+    # The file of the plugin with the small network that tells sets apart whose cards don't say which one they are from.
     early_sets: str = ""
 
     @property
     def for_the_phone(self) -> dict:
         about = {
             "since": self.since, "foilMark": self.foil_mark, "promoSet": self.promo_set,
-            "copiedNumber": self.copied_number, "early": static(self.early_sets) if self.early_sets else "",
+            "copiedNumber": self.copied_number, "early": self.early_sets,
         }  # fmt: skip
         return {key: value for key, value in about.items() if value}
 
@@ -46,7 +45,7 @@ class CardGame:
     # it. Cards in one group look the same in a photo, and those in another a little different.
     look_alikes: tuple[dict[str, str], ...] = ()
     small_print: SmallPrint = SmallPrint()
-    # The fingerprints (lookup/pictures.py) of backs that many cards share, so that one tells nothing about its card.
+    # The fingerprints of backs that many cards share, so that one tells nothing about its card.
     backs: tuple[int, ...] = ()
     tcgplayer: str = ""  # what addresses at tcgplayer.com call it, for a link to today's price
 

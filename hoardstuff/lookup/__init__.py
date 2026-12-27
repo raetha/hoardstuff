@@ -8,18 +8,15 @@ import re
 import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from hashlib import sha256
 from itertools import zip_longest
 
-from django.core.cache import cache
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 
 from hoardstuff import card_games
 from hoardstuff.inventory import identifiers, seasons
 from hoardstuff.packages import COLLECTIONS
 
-from . import doubt, pictures, platforms
+from . import doubt, platforms
 from .candidate import BadCandidate, Candidate
 from .http import SourceError
 from .series import NUMBERED, Member, WholeSeries, numbers_between, plain_title
@@ -28,16 +25,14 @@ from .words import Words
 
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
-    "Words", "additions", "again", "asked_again", "card_sources", "closer", "credit", "details_from", "editions",
+    "Words", "additions", "again", "asked_again", "card_sources", "credit", "details_from", "editions",
     "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series",
-    "numbers_between", "pictured", "printings", "ready", "set_of", "source_name", "spine", "whole_series",
+    "numbers_between", "ready", "set_of", "source_name", "spine", "whole_series",
     "with_spines", "series_with_a_key", "small_print",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
-COULD_BE = 20  # cards that the phone lays beside the one in hand
-WIDER = 75  # cards that look alike, among which the other printings of the first are
 MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called, in English.
 ASKS = {package.lookup: package.spec["asks"] for package in COLLECTIONS if "asks" in package.spec}
@@ -58,7 +53,7 @@ class Result:
     pictured: bool = False  # found by what a card looks like
     look_alikes: bool = False  # and some of them can't be told apart by that
     likeliest: int = 0  # how many of the first ones it most likely is, after a closer look at the whole card
-    told_by: str = ""  # and what on the card told that, see TOLD_BY
+    told_by: str = ""  # and what on the card told that, see by_picture.TOLD_BY
     guess: int = 0  # which of the guesses at where the card is was right
     total: int = 0  # how many editions the source has, when not all of them were looked through
 
@@ -81,7 +76,7 @@ class Result:
         return len(self.candidates) == 1 and self.candidates[0].exact and not self.product
 
 
-def _plugins() -> dict:
+def every_source() -> dict:
     from hoardstuff.plugins.loading import loaded  # they import from this package
 
     return loaded().plugins
@@ -89,31 +84,31 @@ def _plugins() -> dict:
 
 def _sources(how: str, kind: str = "") -> list:
     """The plugins that can be asked in this way, the one that knows most first."""
-    found = [p for p in _plugins().values() if p.can(how) and (not kind or kind in p.kinds) and p.ready()]
+    found = [p for p in every_source().values() if p.can(how) and (not kind or kind in p.kinds) and p.ready()]
     return sorted(found, key=lambda p: p.rank)
 
 
 def asked_again() -> list[str]:
     """The sources whose own record of a thing can be asked for again."""
-    return [key for key, plugin in _plugins().items() if plugin.can("by_id")]
+    return [key for key, plugin in every_source().items() if plugin.can("by_id")]
 
 
 def source_name(key: str) -> str:
-    return _plugins()[key].name if key in _plugins() else ""
+    return every_source()[key].name if key in every_source() else ""
 
 
 def credit(key: str) -> str:
     """The words a source wants beside what it gave, if it asks for any."""
-    return _plugins()[key].credit if key in _plugins() else ""
+    return every_source()[key].credit if key in every_source() else ""
 
 
 def _game_of(found: Candidate) -> card_games.CardGame | None:
-    plugin = _plugins().get(found.source)
+    plugin = every_source().get(found.source)
     return plugin.game if plugin and plugin.only else None
 
 
 def set_of(found: Candidate) -> str:
-    plugin = _plugins().get(found.source)
+    plugin = every_source().get(found.source)
     return plugin.set_of(found) if plugin else ""
 
 
@@ -131,24 +126,24 @@ def how_to_tell_finish(found: Candidate) -> str:
 
 def small_print(source: str) -> dict:
     """What the phone needs to know to read the cards of this source."""
-    plugin = _plugins().get(source)
+    plugin = every_source().get(source)
     return plugin.game.small_print.for_the_phone if plugin else {}
 
 
 def card_sources() -> list:
     """The plugins that each know one card game."""
-    return sorted((p for p in _plugins().values() if p.only and p.site), key=lambda p: p.name.casefold())
+    return sorted((p for p in every_source().values() if p.only and p.site), key=lambda p: p.name.casefold())
 
 
 def details_from(service: str) -> str:
     """The source that knows things by the numbers a service gave them: itself, or a plugin beside it."""
-    plugin = _plugins().get(service)
+    plugin = every_source().get(service)
     source = plugin and (plugin.details_from or service)
     return source if source in asked_again() else ""
 
 
 def has_editions(found: Candidate) -> bool:
-    plugin = _plugins().get(found.source)
+    plugin = every_source().get(found.source)
     if found.show:
         return bool(plugin and plugin.can("seasons"))
     return bool(plugin and plugin.can("editions") and plugin.has_editions(found))
@@ -272,7 +267,7 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
 
 def ready(source: str) -> bool:
     """Whether it can be asked: some need a key first."""
-    plugin = _plugins().get(source)
+    plugin = every_source().get(source)
     return bool(plugin and plugin.ready())
 
 
@@ -297,131 +292,6 @@ def find(kind: str, query: str | Words, page: int = 1, *, shops: bool = True, so
     return result
 
 
-def pictured(guesses: list[bytes]) -> Result:
-    """The cards that look most like one, by its fingerprint. *guesses* are for one card, see pictures.py."""
-    result = Result("", pictured=True)
-    asked_before = "pictured:" + sha256(b"".join(guesses)).hexdigest()
-    if found := cache.get(asked_before):
-        return found
-    if (known := pictures.known()) is None:
-        result.problems.append(_("Cards can't be recognized yet. Try again in a few minutes, or type the name."))
-        return result
-    matches = known.nearest(guesses, WIDER)
-    asked: dict[str, list[str]] = {}
-    for place, match in enumerate(matches):
-        plugin, numbers = _plugins().get(match.source), asked.setdefault(match.source, [])
-        if plugin and (place < PAGE or len(numbers) < plugin.together):
-            numbers.append(match.source_id)
-    found = {}
-    for key, numbers in asked.items():
-        if numbers and (plugin := _plugins()[key]).can("by_id") and plugin.ready():
-            found |= {(key, one.source_id): one for one in result.ask(plugin, "by_ids", numbers, "cards")}
-    result.candidates = [found[at] for match in matches if (at := (match.source, match.source_id)) in found]
-    if matches and matches[0].off == 0:
-        # The phone laid the card beside the picture of this one and it fits, so it isn't another card.
-        result.candidates = printings(result)
-    if result.candidates:
-        result.guess = matches[0].guess
-        # The same art can be on many printings of a card, and those are what it is about. Other cards that look a
-        # little like it are only there in case the first isn't the one.
-        same = printings(result)
-        near = {(match.source, match.source_id) for match in matches[:PAGE]}
-        others = [one for one in result.candidates if one not in same and (one.source, one.source_id) in near]
-        result.candidates = same + others
-        _add_look_alikes(result, known, guesses)
-    if not result.problems:
-        # The page asks for the printings to compare them, and then for the results.
-        cache.set(asked_before, result, 10 * 60)
-    return result
-
-
-# What a closer look can find on a card, as static/edition.js calls it, and what the page then says.
-TOLD_BY = {
-    "border": gettext_lazy("the border"),
-    "corners": gettext_lazy("the shape of the corners"),
-    "frame": gettext_lazy("the edge of the frame"),
-    "sign": gettext_lazy("the set's sign"),
-    "print": gettext_lazy("the small print at the bottom"),
-    "name": gettext_lazy("the line with the name"),
-    "text": gettext_lazy("the text and its layout"),
-    "art": gettext_lazy("the picture"),
-    "number": gettext_lazy("the number in the small print"),
-    "code": gettext_lazy("the letters of the set in the small print"),
-    "year": gettext_lazy("the year in the small print"),
-}
-
-
-def could_be(guesses: list[bytes]) -> list[dict]:
-    """The cards that one could be, for the phone to lay beside it: only a few look alike to a fingerprint and to the
-    eye. Each has the address of a small picture."""
-    known = pictures.known()
-    found = []
-    for match in known.apart(known.nearest(guesses, 3 * WIDER), COULD_BE) if known else ():
-        plugin = _plugins().get(match.source)
-        picture = pictures.Printed.unpack(known.texts[match.row]).picture
-        if plugin and (scan := plugin.scan_of(match.source_id, known.side(match.row), picture)):
-            its = f"{known.prints[match.row]:0{2 * pictures.LONG}x}"
-            found.append({"print": its, "guess": match.guess, "off": match.off, "picture": scan})
-    return found
-
-
-def printings(result: Result) -> list[Candidate]:
-    """Those among the found cards that are the first one in another printing, and that one."""
-    first = result.candidates[0] if result.candidates else None
-    return [one for one in result.candidates if (one.source, one.title) == (first.source, first.title)]
-
-
-def closer(result: Result, order: list[str], likeliest: int, told_by: str, foil: str = "") -> None:
-    """Puts the printings of a card in the order that a closer look at the whole card found (static/edition.js). It
-    comes from the page, so it can only sort what was found here."""
-    known = {one.source_id: one for one in reversed(printings(result))}
-    if not order or not set(order) <= set(known):
-        return
-    sorted_out = [known[number] for number in dict.fromkeys(order)]
-    taken = {id(one) for one in sorted_out}
-    result.candidates = sorted_out + [one for one in result.candidates if id(one) not in taken]
-    if told_by in TOLD_BY and 0 < likeliest < len(sorted_out):
-        result.likeliest, result.told_by = likeliest, TOLD_BY[told_by]
-    if foil in ("0", "1"):
-        for one in sorted_out:
-            since = _plugins()[one.source].game.small_print.foil_since
-            if not since or (one.year or 0) < since:
-                continue
-            # The mark says foil or not, and nothing about which kind of foil.
-            could = [finish for finish in one.finishes if (finish == card_games.REGULAR) != (foil == "1")]
-            one.finish_seen = could[0] if len(could) == 1 else ""
-
-
-def _add_look_alikes(result: Result, known: pictures.Known, guesses: list[bytes]) -> None:
-    """Puts the printings that a photo can't tell apart together, also those that weren't among the nearest. Which of
-    them is nearest says nothing, only which group is: that is about the colour of the border."""
-    title = result.candidates[0].title
-    for place, first in enumerate(result.candidates):
-        plugin = _plugins()[first.source]
-        if first.title != title or not plugin.can("look_alikes"):
-            continue
-        try:
-            with _answering(plugin):
-                groups = [doubt.candidates(group) for group in plugin.look_alikes(first)]
-        except SourceError as exc:
-            result.problems.append(str(exc))
-            return
-        if not any(groups):
-            continue
-        numbers = {one.source_id for group in groups for one in group}
-        off = known.off(guesses, first.source, numbers)
-        far = pictures.LONG * 8
-        groups.sort(key=lambda group: min((off.get(one.source_id, far) for one in group), default=far))
-        alike = [one for group in groups for one in group]
-        for one in alike:
-            one.source = first.source
-        before = result.candidates[:place]
-        after = [one for one in result.candidates[place:] if (one.source, one.source_id) not in
-                 {(first.source, number) for number in numbers}]  # fmt: skip
-        result.candidates, result.look_alikes = before + alike + after, True
-        return
-
-
 def editions(work: Candidate, words: Words, page: int = 1) -> Result:
     """What someone may have of a work: the editions of a book, narrowed by publisher and year with the easiest
     to recognise first, a game on each of its platforms, or the seasons of a series."""
@@ -431,9 +301,9 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
         return result
     try:
         if work.show:
-            result.seasons = doubt.seasons(_plugins()[work.source].seasons(work))
+            result.seasons = doubt.seasons(every_source()[work.source].seasons(work))
             return result
-        found, total = _plugins()[work.source].editions(work)
+        found, total = every_source()[work.source].editions(work)
         found, total = doubt.candidates(found, MOST_EDITIONS), doubt.whole(total) or 0
     except SourceError as exc:
         result.problems.append(str(exc))
@@ -458,7 +328,7 @@ def editions(work: Candidate, words: Words, page: int = 1) -> Result:
 
 
 @contextmanager
-def _answering(plugin):
+def answering(plugin):
     """Whatever goes wrong inside the block is told as a source that can't answer: SourceError."""
     try:
         yield
@@ -472,9 +342,9 @@ def _answering(plugin):
 def enrich(found: Candidate, *, sure: bool = False) -> Candidate:
     """Adds what the source only gives for one thing at a time. Without it, what was found still counts, unless the
     caller wants to be *sure*: then this raises SourceError."""
-    if plugin := _plugins().get(found.source):
+    if plugin := every_source().get(found.source):
         try:
-            with _answering(plugin):
+            with answering(plugin):
                 found = doubt.candidate(plugin.enrich(found))
         except SourceError:
             if sure:
@@ -489,10 +359,10 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
     """What a source says now about something it found before. None when it no longer has it.
 
     Unlike find() this raises SourceError, so the caller knows to try later."""
-    plugin = _plugins().get(source)
+    plugin = every_source().get(source)
     if not plugin or not plugin.can("by_id"):
         raise SourceError(_("The plugin this came from is no longer here."))
-    with _answering(plugin):
+    with answering(plugin):
         found = plugin.by_id(source_id, kind) if source_id else None
         found = found and doubt.candidate(plugin.enrich(found))
         return found if found and found.title else None
@@ -500,20 +370,22 @@ def again(source: str, source_id: str, kind: str) -> Candidate | None:
 
 def with_spines() -> list[str]:
     """The sources that have pictures of spines."""
-    return [key for key, plugin in _plugins().items() if plugin.can("spine") and plugin.ready()]
+    return [key for key, plugin in every_source().items() if plugin.can("spine") and plugin.ready()]
 
 
 def spine(source: str, source_id: str) -> Spine | None:
     """Where a source has a picture of a thing's spine. Raises SourceError when it can't answer."""
-    plugin = _plugins()[source]
-    with _answering(plugin):
+    plugin = every_source()[source]
+    with answering(plugin):
         return plugin.spine(source_id) if source_id else None
 
 
 def _listing_series(kind: str = "", by: str = "", ready: bool = True) -> list:
     """The plugins that can say what is in a series, or what one maker made, the one that knows most first. The ones
     that aren't *ready* only need a key."""
-    can = [p for p in _plugins().values() if p.can("everything_of" if by else "whole_series") and p.ready() == ready]
+    can = [
+        p for p in every_source().values() if p.can("everything_of" if by else "whole_series") and p.ready() == ready
+    ]
     return sorted((p for p in can if not kind or kind in (p.series_kinds or p.kinds)), key=lambda p: p.rank)
 
 
@@ -574,7 +446,7 @@ def additions(thing: Candidate, kind: str) -> WholeSeries | None:
     trouble = None
     for plugin in _sources("additions", kind):
         try:
-            with _answering(plugin):
+            with answering(plugin):
                 if (whole := plugin.additions(thing, kind)) and whole.members:
                     whole.source = plugin.key
                     return doubt.series(whole).tidy()

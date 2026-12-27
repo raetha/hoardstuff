@@ -6,6 +6,7 @@ card's number there, and its name, set, number and year. With the last list, it 
 aren't on it. What each source allows is in docs/integrations.md, "Card games"."""
 
 import gzip
+import importlib
 import io
 import os
 import sys
@@ -27,9 +28,15 @@ from PIL import Image  # noqa: E402
 django.setup()
 
 from hoardstuff.card_games import CardGame  # noqa: E402
-from hoardstuff.lookup import SourceError, pictures  # noqa: E402
-from hoardstuff.plugins import Listed, Plugin  # noqa: E402
+from hoardstuff.lookup import SourceError  # noqa: E402
+from hoardstuff.plugins import Listed, Plugin, running  # noqa: E402
 from hoardstuff.plugins.loading import loaded  # noqa: E402
+from hoardstuff.plugins.recognizing import Printed  # noqa: E402
+
+assert running.loaded()["card-scanning"], "its code is what makes a list"
+known_cards = importlib.import_module("hoardstuff_plugin_card_scanning.known")
+prints = importlib.import_module("hoardstuff_plugin_card_scanning.prints")
+Known = known_cards.Known
 
 AGENT = {"User-Agent": "HoardStuff card pictures (+https://github.com/raetha/hoardstuff)", "Accept": "*/*"}
 TRIES = 3
@@ -55,6 +62,12 @@ def sources() -> list[Plugin]:
     return [plugin for _key, plugin in sorted(loaded().plugins.items()) if plugin.can("every_card")]
 
 
+def fingerprint(picture: Image.Image) -> bytes:
+    """Of a picture that shows a whole card and nothing else."""
+    small = picture.convert("RGB").resize((prints.SIDE, prints.SIDE), Image.Resampling.BOX)
+    return prints.fingerprint(list(small.get_flattened_data()))
+
+
 def look(cards: list[Listed], a_second: int) -> list[tuple[str, int]]:
     """The fingerprints of these, without those whose picture isn't there or can't be read."""
     turn, following = threading.Lock(), time.monotonic()
@@ -70,7 +83,7 @@ def look(cards: list[Listed], a_second: int) -> list[tuple[str, int]]:
             with Image.open(io.BytesIO(ask(address).content)) as picture:
                 if picture.width > picture.height:  # a card that lies on its side is held upright
                     picture = picture.rotate(90, expand=True)
-                return number, int.from_bytes(pictures.fingerprint(picture))
+                return number, int.from_bytes(fingerprint(picture))
         except (SourceError, requests.RequestException, OSError) as exc:
             print(f"  {number}: {type(exc).__name__}", flush=True)
             return None
@@ -80,11 +93,11 @@ def look(cards: list[Listed], a_second: int) -> list[tuple[str, int]]:
 
 
 def is_back(one: int, game: CardGame) -> bool:
-    return any((one ^ back).bit_count() <= pictures.SURE for back in game.backs)
+    return any((one ^ back).bit_count() <= known_cards.SURE for back in game.backs)
 
 
-def make(last: pictures.Known) -> pictures.Known:
-    made, start, before = pictures.Known(), 0, {}
+def make(last: Known) -> Known:
+    made, start, before = Known(), 0, {}
     for key, count in last.sources:
         rows = before.setdefault(key, {})
         for row in range(start, start + count):
@@ -102,7 +115,7 @@ def make(last: pictures.Known) -> pictures.Known:
             sys.exit(f"{key} only gave {len(fresh)} of {len(new)} new pictures. Nothing is written.")
         found = [(number, one) for number, one in kept + fresh if not is_back(one, plugin.game)]
         # A card with two sides has a row for each, and both of its names on both.
-        names: dict[str, list[pictures.Printed]] = {}
+        names: dict[str, list[Printed]] = {}
         for card in cards:
             names.setdefault(card.source_id, []).append(card.printed)
         both = {
@@ -117,14 +130,14 @@ def make(last: pictures.Known) -> pictures.Known:
 
 
 def main(target: str, last: str = "") -> None:
-    known = pictures.Known()
+    known = Known()
     if last and Path(last).exists():
         try:
-            known = pictures.Known.unpack(gzip.decompress(Path(last).read_bytes()))
+            known = Known.unpack(gzip.decompress(Path(last).read_bytes()))
         except (OSError, ValueError) as exc:
             print(f"The last list can't be used, so everything is looked at again: {exc}")
     made = make(known)
-    Path(target).write_bytes(pictures.packed(made))
+    Path(target).write_bytes(gzip.compress(made.pack(), mtime=0))
     print(f"{len(made.prints)} fingerprints, {Path(target).stat().st_size / 1e6:.1f} MB")
 
 

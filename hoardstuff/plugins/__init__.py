@@ -10,8 +10,8 @@ from hoardstuff.lookup.candidate import Candidate
 from hoardstuff.lookup.comics import read as comics_in
 from hoardstuff.lookup.comics import series as series_name
 from hoardstuff.lookup.http import SourceError, ask_once, fetch
-from hoardstuff.lookup.pictures import Listed, Printed
 from hoardstuff.lookup.platforms import ours as platform_name
+from hoardstuff.lookup.printed import Listed, Printed
 from hoardstuff.lookup.series import Member, WholeSeries, plain_name
 from hoardstuff.lookup.spine import Spine
 from hoardstuff.lookup.words import Words

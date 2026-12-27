@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "package": "card-scanning",
+  "version": "1.0.0",
+  "name": "Card scanning",
+  "about": "Recognizes a card in front of the camera by its picture, and works out which printing it is. The picture stays on the phone.",
+  "permissions": {
+    "camera": true
+  },
+  "scripts": {
+    "camera": ["cards.js", "edition.js", "small-print.js", "camera.js"],
+    "photo": ["cards.js", "edition.js", "card-photo.js"]
+  },
+  "fetches": {
+    "cards": {
+      "name": "List of cards",
+      "address": "https://github.com/raetha/hoardstuff/releases/download/card-pictures/cards-2.gz",
+      "days": 7,
+      "usual": 15,
+      "most": 40,
+      "unpacked": 100,
+      "kept": 1.75,
+      "memory": 13
+    }
+  }
+}

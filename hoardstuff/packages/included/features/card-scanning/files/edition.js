@@ -353,7 +353,7 @@ const CardEdition = (() => {
     if (x > 49 && y > 45 && y < 55) return 1;
     return y > 79.5 ? 2 : y < 10 ? 3 : y > 45 ? 4 : 5;
   });
-  // How much it counts when a printing is less alike there than another is. Measured, see docs/architecture.md.
+  // How much it counts when a printing is less alike there than another is. Measured, see docs/card-scanning.md.
   const COUNTS = [0.5, 1.2, 0.55, 0.15, 0.1, 0.1];
   const SLIGHT = 0.1; // two scans of one printing differ this much too
 

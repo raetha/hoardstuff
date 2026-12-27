@@ -16,11 +16,13 @@ from hoardstuff.inventory.wording import said
 
 from .asking import NotAsked
 from .here import Bundle, Found, Here, Row, Shelf, Thing, Told
+from .recognizing import Match, Printed, Prints, Recognizer
 from .shown import Away, Shown
 
 __all__ = [
-    "API", "Away", "Bundle", "Feature", "Found", "Here", "NotAsked", "Row", "Shelf", "Shown", "Thing", "Told", "_",
-    "forms", "gettext_lazy", "gettext_noop", "ngettext", "page", "pgettext", "plain", "said", "text_on", "today",
+    "API", "Away", "Bundle", "Feature", "Found", "Here", "Match", "NotAsked", "Printed", "Prints", "Recognizer", "Row",
+    "Shelf", "Shown", "Thing", "Told", "_", "forms", "gettext_lazy", "gettext_noop", "ngettext", "page", "pgettext",
+    "plain", "said", "text_on", "today",
 ]  # fmt: skip
 
 API = 1  # raised when a plugin written for the one before would stop working
@@ -37,6 +39,13 @@ class Feature:
     # More ways to look at a collection, beside covers and lists: {"decks": gettext_lazy("Decks")}
     views: dict[str, str] = {}
 
+    # What the pages with the camera say when this knows things by their picture: "photo" for the button that takes a
+    # photo, and "closest" for the one that shows what something looks most like.
+    camera: dict[str, str] = {}
+    # What the page of data sources says about each file that it "fetches": what it is for ("about"), and what goes on
+    # once it is "here" and as long as it is "not_here".
+    fetched: dict[str, dict[str, str]] = {}
+
     def view(self, here: Here, key: str) -> Shown:
         """What one of those shows."""
         raise NotImplementedError
@@ -44,6 +53,11 @@ class Feature:
     def begin(self, here: Here) -> dict[str, str]:
         """What someone can begin with in a collection that is still empty: {address: "Start with a coin book"}."""
         return {}
+
+    def read(self, name: str, body: bytes):
+        """What it makes of a file that it "fetches", which HoardStuff keeps in memory. For the camera that is a
+        Recognizer. Raises ValueError for a file that isn't right, and the last one then stays."""
+        raise NotImplementedError
 
     def takes(self, kind: str, data: dict, about) -> dict | None:
         """Goes over what is about to be kept, which can come from a file that someone altered. Gives it as it should

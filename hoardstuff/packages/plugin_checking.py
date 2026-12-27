@@ -2,7 +2,7 @@
 
 import re
 
-from .parts import is_number, odd_names
+from .parts import is_number, odd_names, text
 
 KEY = re.compile(r"[a-z][a-z0-9-]{1,29}", re.ASCII)  # as Bundle.plugin and Bundle.kind have it
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}", re.ASCII)
@@ -19,6 +19,15 @@ CAN_ASK = {
     "places": (True,),  # where things are, as far as whoever looks may know
     "loans": (True,),  # who has what was lent
     "people": (True,),  # the names of who shares a collection
+    "camera": (True,),  # to run scripts on the pages with a camera, which see what it sees
+}
+FILE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}\.(js|bin)", re.ASCII)  # in its folder `files`, for browsers
+ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9/._~-]+", re.ASCII)
+FETCHES = {  # how large each number can be
+    "days": 365,  # after which it is fetched anew
+    "usual": 1000,  # megabytes, said when the other server doesn't
+    "most": 1000,  # megabytes that it may be
+    "unpacked": 4000,  # and once it is unpacked
 }
 
 
@@ -73,9 +82,46 @@ def _keeps(given) -> list[str]:
     return found
 
 
+def _scripts(given) -> list[str]:
+    if not isinstance(given, dict) or not given.keys() <= {"camera", "photo"}:
+        return ["“scripts” can have those for “camera” and for “photo”."]
+    lists = [names if isinstance(names, list) and 1 <= len(names) <= 10 else [None] for names in given.values()]
+    right = all(isinstance(name, str) and FILE.fullmatch(name) for names in lists for name in names)
+    return [] if right else ["“scripts”: each is a list of files in the folder “files”, such as camera.js."]
+
+
+def _fetches(given) -> list[str]:
+    if not isinstance(given, dict) or len(given) > 3:
+        return ["“fetches” has to be between braces, with at most 3 files."]
+    found = []
+    for key, file in given.items():
+        what = f"“fetches”, “{key}”"
+        if not KEY.fullmatch(key):
+            found.append(f"{what}: a name has 2 to 30 small letters, digits and dashes.")
+        if not isinstance(file, dict) or file.keys() != {"name", "address", "kept", "memory", *FETCHES}:
+            found.append(f"{what} needs: name, address, kept, memory, {', '.join(FETCHES)}, and nothing else.")
+            continue
+        if wrong := text(file["name"], 60):
+            found.append(f"{what}: “name” {wrong}.")
+        if not isinstance(file["address"], str) or not ADDRESS.fullmatch(file["address"]):
+            found.append(f"{what}: “address” starts with https:// and has only plain letters after that.")
+        found += [
+            f"{what}: “{name}” is a number up to {most}."
+            for name, most in FETCHES.items()
+            if not is_number(file[name], 1, most)
+        ]
+        for name in ("kept", "memory"):
+            if type(file[name]) not in (int, float) or not 0 < file[name] <= 100:
+                found.append(f"{what}: “{name}” says how many times the download it takes, up to 100.")
+    return found
+
+
 def problems(spec: dict) -> list[str]:
     """What is wrong with what a plugin asks for and keeps. The rest is checked with every package."""
     found = _permissions(spec.get("permissions", {})) + _keeps(spec.get("keeps", {}))
+    found += _scripts(spec.get("scripts", {})) + _fetches(spec.get("fetches", {}))
+    if not found and "scripts" in spec and "camera" not in spec.get("permissions", {}):
+        found.append("It has “scripts”, so it has to ask for “camera”.")
     if not KEY.fullmatch(str(spec["package"])):
         found.append("“package”, the name of a plugin, has 2 to 30 small letters, digits and dashes.")
     if any(kind.get("holds") for kind in spec.get("keeps", {}).values() if isinstance(kind, dict)):

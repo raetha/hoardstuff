@@ -394,7 +394,9 @@ def theme_problems(spec) -> list[str]:
 def plugin_problems(spec) -> list[str]:
     """What is wrong with what a plugin.json says. Its code is for code.py."""
     needed = ("format", "package", "version", "name", "about")
-    return _of_every(spec, needed, {*needed, "permissions", "keeps"}) or plugin_checking.problems(spec)
+    return _of_every(spec, needed, {*needed, "permissions", "keeps", "scripts", "fetches"}) or plugin_checking.problems(
+        spec
+    )
 
 
 def problems(spec) -> list[str]:
@@ -538,7 +540,8 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     """What a package says, and its translations by language. Raises Problems."""
     main = SECTIONS[section]
     allowed = rf"{re.escape(main)}|README\.md|"
-    allowed += r"templates(/[a-z_]+\.html)?|[a-z_]+\.py" if section == "features" else r"locale(/[a-z-]+\.json)?"
+    in_plugin = rf"templates(/[a-z_]+\.html)?|files(/{plugin_checking.FILE.pattern})?|[a-z_]+\.py"
+    allowed += in_plugin if section == "features" else r"locale(/[a-z-]+\.json)?"
     found, allowed = [], re.compile(allowed)
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
@@ -560,6 +563,9 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
         check = subtype_problems
     if found := check(spec) or (code.problems(folder) if section == "features" else []):
         raise Problems(found)
+    for name in {name for names in spec.get("scripts", {}).values() for name in names} if section == "features" else ():
+        if not (folder / "files" / name).is_file():
+            found.append(f"“scripts” names files/{name}, which isn't there.")
     if spec["package"] != folder.name:
         raise Problems([f"The folder is called {folder.name}, but the package {spec['package']}."])
     locale = {}

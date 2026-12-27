@@ -1,5 +1,6 @@
 """Plugins that add features: what their code can hold, what they get to do, and that a fault breaks nothing else."""
 
+import gzip
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -20,6 +21,10 @@ from hoardstuff.plugins.here import Here
 SPEC = {
     "format": 1, "package": "shelfie", "version": "1.0.0", "name": "Shelfie", "about": "Notes about books.",
     "permissions": {"things": "read"}, "keeps": {"note": {"says": {"text": {"text": 20}}}},
+}  # fmt: skip
+FILE = {
+    "name": "List", "address": "https://example.com/list.gz", "days": 7, "usual": 1, "most": 2, "unpacked": 5,
+    "kept": 1.5, "memory": 2,
 }  # fmt: skip
 CODE = """
 from hoardstuff.plugins.features import Away, Feature, Shown, page
@@ -172,10 +177,52 @@ def test_what_a_page_can_hold():
         ({"keeps": {"note": {"says": 5, "open": ["text"]}}}, "has a length"),
         ({"package": "p" * 31}, "2 to 30"),
         ({"code": "x"}, "“code” isn't known"),
+        ({"scripts": {"page": ["a.js"]}}, "“scripts” can have"),
+        ({"scripts": {"camera": ["../a.js"]}}, "a list of files"),
+        ({"scripts": {"camera": "a.js"}}, "a list of files"),
+        ({"scripts": {"camera": ["a.js"]}}, "has to ask for “camera”"),
+        ({"fetches": {"list": {"address": "https://example.com/list"}}}, "needs: name, address"),
+        ({"fetches": {"list": FILE | {"address": "http://example.com/list"}}}, "starts with https://"),
+        ({"fetches": {"list": FILE | {"address": "https://me@example.com/list"}}}, "starts with https://"),
+        ({"fetches": {"list": FILE | {"most": 10**6}}}, "“most” is a number up to"),
+        ({"fetches": {"list": FILE | {"kept": 0}}}, "“kept” says how many times"),
     ],
 )
 def test_what_a_plugin_cannot_say(change, wrong):
     assert wrong in " ".join(checking.plugin_problems(SPEC | change))
+
+
+def test_a_script_that_is_named_is_there(tmp_path):
+    folder = write(tmp_path)
+    (folder / "plugin.json").write_text(
+        json.dumps(SPEC | {"permissions": {"camera": True}, "scripts": {"camera": ["a.js"]}, "fetches": {"list": FILE}})
+    )
+    with pytest.raises(checking.Problems, match=r"names files/a\.js"):
+        checking.look(folder, "features")
+    (folder / "files").mkdir()
+    (folder / "files" / "a.js").write_text("1")
+    checking.look(folder, "features")
+    (folder / "files" / "a.html").write_text("<p>")
+    with pytest.raises(checking.Problems, match=r"a\.html"):
+        checking.look(folder, "features")
+
+
+@pytest.mark.django_db
+def test_a_browser_gets_the_files_of_a_plugin_and_nothing_else(client, people):
+    camera = running.loaded()["card-scanning"]
+    address = camera.file("camera.js")
+    assert client.get(address).status_code == 302
+    client.force_login(people["robin"])
+    plain = client.get(address)
+    packed = client.get(address, headers={"Accept-Encoding": "gzip"})
+    assert plain["Content-Type"] == "text/javascript; charset=utf-8" and "immutable" in plain["Cache-Control"]
+    assert gzip.decompress(packed.content) == plain.content == (camera.folder / "files/camera.js").read_bytes()
+    mark = address.split("/")[-2]
+    for wrong in (
+        address.replace(mark, "0" * 12), address.replace("camera.js", "known.py"), address.replace("camera", "no"),
+        address.replace("camera.js", "..%2Fplugin.json"), address.replace("card-scanning", "decks"),
+    ):  # fmt: skip
+        assert client.get(wrong).status_code == 404
 
 
 def test_a_plugin_holds_only_its_own_kinds_of_files(tmp_path):
@@ -199,7 +246,7 @@ def test_a_search_goes_by_other_names_than_those_of_kinds():
 def test_ours_ask_for_what_is_said_in_words():
     for package in packages.PLUGINS.values():
         asks = package.spec.get("permissions", {})
-        assert len(asking.in_words(package.spec)) == max(1, len(asks))
+        assert len(asking.in_words(package.spec)) == max(1, len(asks) + len(package.spec.get("fetches", {})))
 
 
 # ---- what it gets to do

@@ -1,5 +1,5 @@
 // Finds a card in a picture, and works out a fingerprint of what it looks like. The server compares that with
-// those of the cards it knows, so the picture itself never leaves the phone. hoardstuff/lookup/pictures.py makes
+// those of the cards it knows, so the picture itself never leaves the phone. prints.py of this plugin makes
 // the same fingerprint: change both together.
 const CardPicture = (() => {
   const SIDE = 32; // cells across and down a grid

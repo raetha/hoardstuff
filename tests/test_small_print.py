@@ -4,16 +4,15 @@ Node.js here, without a page or the text reader."""
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
-from django.conf import settings as conf
 from PIL import Image, ImageDraw, ImageFilter
 
 from hoardstuff import card_games
+from hoardstuff.packages import INCLUDED
 
 MAGIC = json.dumps(card_games.of("Magic: The Gathering").small_print.for_the_phone)
-STATIC = Path(conf.BASE_DIR) / "hoardstuff/static"
+FILES = INCLUDED / "features/card-scanning/files"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
 HALLS = [("a", "ltc", "361", 2023), ("b", "ltc", "391", 2023), ("c", "ltc", "391z", 2023), ("d", "ltr", "12", 2023)]
@@ -25,7 +24,7 @@ LISTED = [("own", "usg", "245", 1998), ("list", "plst", "USG-245", 2021), ("late
 
 
 def run(script: str, *given, body: bytes = b"") -> object:
-    ran = subprocess.run(["node", "-e", script, STATIC, *given], input=body, capture_output=True, check=True)
+    ran = subprocess.run(["node", "-e", script, FILES, *given], input=body, capture_output=True, check=True)
     return json.loads(ran.stdout)
 
 

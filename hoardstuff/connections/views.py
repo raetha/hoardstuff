@@ -2,9 +2,9 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
-from hoardstuff import needs, siteconfig
+from hoardstuff import needs, packages, siteconfig
 from hoardstuff.inventory import values
-from hoardstuff.lookup import pictures
+from hoardstuff.plugins import fetched, running
 from hoardstuff.siteconfig.views import option_rows, save_options
 
 from . import SETTINGS, earlier, own, server_has, variables
@@ -127,15 +127,19 @@ def _save(request, rows: list[dict]) -> bool:
     return fine
 
 
-def _cards(kind) -> dict:
-    """What recognizing cards with the camera needs. It comes by itself, to a server where someone collects cards."""
-    if kind not in ("", "cards"):
-        return {}
-    needed = pictures.needed()
-    return {
-        "needs": [{"name": _("List of cards"), "needs": needed.said, "fits": needed.fits()}],
-        "free": needs.size(needs.room(), up=False), "here": pictures.path().exists(),
-    }  # fmt: skip
+def _fetched(kind) -> list[dict]:
+    """The files that plugins need. They come by themselves, to a server where someone has what they are for."""
+    found = []
+    for key, installed in running.loaded().items():
+        if kind and kind not in packages.with_plugin(key):
+            continue
+        for file in fetched.files_of(installed):
+            says, needed = installed.feature.fetched[file.name], file.needed
+            found.append({
+                "about": says["about"], "says": says["here" if file.is_here else "not_here"],
+                "needs": [{"name": file.spec["name"], "needs": needed.said, "fits": needed.fits()}],
+            })  # fmt: skip
+    return found
 
 
 def sources(request):
@@ -152,7 +156,8 @@ def sources(request):
     page = {
         "parts": parts, "kind": kind, "kinds": kinds,
         "all": option_rows({key: siteconfig.OPTIONS[key] for key in ALL}) if request.user.is_staff else [],
-        "cards": _cards(kind) if request.user.is_staff else {},
+        "fetched": _fetched(kind) if request.user.is_staff else [],
+        "free": needs.size(needs.room(), up=False),
         "can_save": request.user.is_staff or any("own" in row or row.get("older") for row in rows),
     }  # fmt: skip
     return render(request, "sources.html", page)

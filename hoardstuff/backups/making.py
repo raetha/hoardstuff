@@ -60,7 +60,8 @@ LEFT_OUT = {
     RESTORE_STATE,
     RUNNING,
     kept.FILE,
-    "card-pictures",  # anyone can download it
+    "fetched",  # what plugins need: anyone can download it
+    "card-pictures",  # the same, from before the camera for cards was a plugin
     "lost+found",
     env.CHOSEN_DATABASE,
     "models",  # downloaded again when it is needed: see seeing/fetching.py

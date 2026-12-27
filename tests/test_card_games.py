@@ -3,7 +3,6 @@
 import re
 
 import pytest
-from django.contrib.staticfiles import finders
 from django.urls import reverse
 
 from hoardstuff import card_games, lookup, packages
@@ -129,7 +128,10 @@ def test_every_source_of_a_game_is_for_one_with_a_package():
 
 def test_what_the_packages_name_is_there():
     for game in card_games.GAMES.values():
-        assert not game.small_print.early_sets or finders.find(game.small_print.early_sets)
+        assert (
+            not game.small_print.early_sets
+            or (packages.INCLUDED / "features/card-scanning/files" / game.small_print.early_sets).is_file()
+        )
 
 
 def test_the_finishes_that_cards_have_stay():
