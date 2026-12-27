@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "package": "yu-gi-oh",
+  "version": "1.0.0",
+  "name": "Yu-Gi-Oh!",
+  "about": "Cards with their sets and types of deck.",
+  "of": "card-games",
+  "is": {"maker": ["Yu-Gi-Oh!", "Yu-Gi-Oh! TCG"]},
+  "plugins": {
+    "decks": {
+      "types": {
+        "advanced": {"name": "Advanced", "size": 40},
+        "traditional": {"name": "Traditional", "size": 40},
+        "speed-duel": {"name": "Speed Duel", "size": 20},
+        "goat": {"name": "Goat", "size": 40},
+        "edison": {"name": "Edison", "size": 40}
+      },
+      "parts": ["main", "extra", "side"],
+      "kinds": [
+        {"word": "monster", "name": "Monsters"},
+        {"word": "spell", "name": "Spells"},
+        {"word": "trap", "name": "Traps"}
+      ],
+      "extra": ["fusion", "synchro", "xyz", "link"]
+    }
+  },
+  "services": {"tcgplayer": "yugioh"},
+  "statistics": {"charts": [{"count": "data.kind", "most": 10}, {"count": "series", "most": 10}]}
+}

@@ -1,31 +1,73 @@
-"""The card games that HoardStuff knows more of than their name. Each is a file here with a GAME, and a new file is
-found by itself. What a file can say is in base.py, and how to add one in docs/card-games.md.
+"""The card games that HoardStuff knows more of than their name. Each is a package that adds to card games, and what it
+says is made into a CardGame here. docs/card-games.md says how to add one."""
 
-Nothing here imports from the rest of HoardStuff, since most of that needs this."""
+from django.utils.functional import lazystr
 
-import unicodedata
-from importlib import import_module
-from pkgutil import iter_modules
+from hoardstuff import packages
 
-from .base import CUSTOM, REGULAR, CardGame, DeckType, SmallPrint
+from .base import CUSTOM, MAIN, REGULAR, SIDE, CardGame, DeckType, SmallPrint
 
-__all__ = ["CUSTOM", "GAMES", "REGULAR", "CardGame", "DeckType", "SmallPrint", "finishes", "of"]
+__all__ = ["CUSTOM", "GAMES", "REGULAR", "CardGame", "DeckType", "SmallPrint", "made_from", "of"]
 
 
-def _plain(name: str) -> str:
-    return "".join(letter for letter in unicodedata.normalize("NFKD", name.casefold()) if letter.isalnum())
+class _Said:
+    """A word of a package, in the language of whoever is looking by the time it shows."""
+
+    def __init__(self, word: str):
+        self.word = word
+
+    def __str__(self) -> str:
+        from hoardstuff.inventory.wording import said  # it needs the apps to be there
+
+        return str(said(self.word))
 
 
-_found = [import_module(f"{__name__}.{module.name}") for module in iter_modules(__path__) if module.name != "base"]
-GAMES: dict[str, CardGame] = {module.GAME.name: module.GAME for module in _found}
-_called = {_plain(name): game for game in GAMES.values() for name in (*game.also, game.name)}
+def _said(word: str):
+    return lazystr(_Said(word)) if word else ""
+
+
+def made_from(spec: dict) -> CardGame:
+    """The game that a package describes."""
+    name, *also = spec["is"]["maker"]
+    finish = spec.get("choices", {}).get("finish", {})
+    decks, scanning = (spec.get("plugins", {}).get(plugin, {}) for plugin in ("decks", "card-scanning"))
+    printed = dict(scanning.get("small_print", {}))
+    if "foil_mark" in printed:
+        printed["foil_mark"] = tuple(printed["foil_mark"])
+    return CardGame(
+        name=name,
+        also=tuple(also),
+        finishes={one: _said(how) for one, how in finish.get("options", {}).items()},
+        finish_hint=_said(finish.get("hint", "")),
+        look_alikes=tuple(
+            {code: _said(how) for code, how in group.items()} for group in scanning.get("look_alikes", ())
+        ),
+        small_print=SmallPrint(**printed),
+        backs=tuple(int(one, 16) for one in scanning.get("backs", ())),
+        tcgplayer=spec.get("services", {}).get("tcgplayer", ""),
+        deck_types={
+            key: DeckType(_said(one["name"]), one.get("size", 0), "exactly" in one)
+            for key, one in decks.get("types", {}).items()
+        },
+        parts=tuple(decks.get("parts", (MAIN, SIDE))),
+        kinds=tuple((kind["word"], _said(kind["name"])) for kind in decks.get("kinds", ())),
+        last=decks.get("last", ""),
+        extra=tuple(decks.get("extra", ())),
+        styles=tuple(decks.get("styles", ())),
+        colors=dict(decks.get("colors", {})),
+        colorless=decks.get("colorless", ""),
+    )
+
+
+TYPE = "card-games"
+GAMES: dict[str, CardGame] = {
+    game.name: game for game in (made_from(package.spec) for package in packages.SUBTYPES if package.spec["of"] == TYPE)
+}
 
 
 def of(name: str) -> CardGame:
     """The game that is called this, or one that nothing is known of."""
-    return GAMES.get(name) or _called.get(_plain(name)) or CardGame(name)
-
-
-def finishes() -> list[str]:
-    """Those of all games, each once."""
-    return list(dict.fromkeys(finish for game in GAMES.values() for finish in game.finishes))
+    if name in GAMES:
+        return GAMES[name]
+    package = packages.subtype(TYPE, lambda way: name if way == "maker" else "")
+    return GAMES[package.spec["is"]["maker"][0]] if package else CardGame(name)

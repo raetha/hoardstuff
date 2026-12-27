@@ -1,5 +1,5 @@
 {
-  "commit": "856cc310f2738317bc10de120ce556b0e02ee5842b3aabc5d8554e2d67117425",
+  "commit": "90de359d7809ae4332119952bf4dc952653ccc21aca5dddeabdca563576404bd",
   "files": {
     "collections/art/collection.json": "d8d192233de8bc758f54dd5a2cf4bbdf8a4c57d9b8167f8322ad0b36a71b07e7",
     "collections/board-games/collection.json": "4dddde640f1ee767ccd1f192640f37ca31307053cb40af16f4dbdeae19907445",
@@ -10,10 +10,13 @@
     "collections/dvds/collection.json": "5569c63532784a4461c53f15b30e19d38c4eba0dbda165e9600ab9dacf075d17",
     "collections/jewelry/collection.json": "0b107c4bacd907afc82aa48d7f2f3832741c511616086bb85caccece15d2de9f",
     "collections/lego/collection.json": "3f2871bf0322cc3e815c5f9bf09a7ecc69755c33b6a332e435d0635452165867",
+    "collections/magic/collection.json": "1c2977785858a9fdaa4cc682ff588d3284792e70bb885c43f51c28d00c4347c0",
     "collections/music/collection.json": "64ddad497d32721ed3bd55ee6d2cf16ea63861ae2579e6e3c33cfbeb63105c67",
+    "collections/pokemon/collection.json": "ff0f6557bc18c919b2580f08cdfbe63ed3df715309336be4e40c7d0d696515f5",
     "collections/sports-cards/collection.json": "196fa586062f0eb7f753639c63f50cdaa7b790b8749b4d78b2658991e63e1b4b",
     "collections/stamps/collection.json": "7cad6029cf4e9752aff7061ce09dc7a600a202746d86ae358ec8448086d8752b",
     "collections/video-games/collection.json": "e450622b5402b0bc01c4f70ea89e0157fafce45a06a8db45386747fd711431b1",
+    "collections/yu-gi-oh/collection.json": "bb2ff5ce91bfb41aa10f2e46fd1999a6798358d7c8614962ce52957ba58e8ed4",
     "themes/harbour/theme.json": "43e5613b6c9d2646ab9003db60f361c6453dfdda20f5b86bb31334999a93755f",
     "themes/library/theme.json": "645373afe59ab435f021650809ff1f054d30bca5c328012166dc8dbcaac916a3"
   }

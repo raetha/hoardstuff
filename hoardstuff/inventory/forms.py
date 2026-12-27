@@ -7,7 +7,7 @@ from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import lookup, siteconfig
+from hoardstuff import lookup, packages, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 
@@ -317,16 +317,40 @@ class ItemForm(forms.ModelForm):
             del self.fields["copies"]
         elif seen.can_put(self.instance):
             self._ask_where()
+        its_kind = self._its_kind(shelf)
         for spec in self.specs:
-            field = self._make(spec)
+            field = self._make(its_kind(spec))
             field.initial = (self.instance.data or {}).get(spec["key"])
             if spec.get("hint"):
                 field.help_text = said(spec["hint"])
             if spec.get("only") and not field.initial:
                 field.only = ",".join(spec["only"])  # app.js hides it for the other formats
+            if spec.get("of") and not field.initial:
+                way, names = next(iter(spec["of"].items()))  # and this one for the other kinds, such as other games
+                field.of_way, field.of = way.replace("data.", "data_"), ",".join(map(packages.plain, names))
             self.fields[f"data_{spec['key']}"] = field
         self._say_what_the_source_says()
         self.suggestions = self._suggest(shelf)
+
+    def _its_kind(self, shelf):
+        """Leaves a thing whose kind is known only the choices of that, such as the finishes of its game."""
+
+        def says(way: str):
+            if way == "maker":
+                return self.data.get("maker") or self.initial.get("maker")
+            return (self.instance.data or {}).get(way.removeprefix("data."))
+
+        found = packages.subtype(shelf.type.slug, says) if shelf.type.builtin else None
+        choices = found.spec.get("choices", {}) if found else {}
+
+        def fitting(spec: dict) -> dict:
+            if spec["key"] not in choices:
+                return spec
+            has = (self.instance.data or {}).get(spec["key"])
+            options = [*choices[spec["key"]]["options"]]
+            return {**spec, "options": [*options, *([has] if has and has not in options else [])]}
+
+        return fitting
 
     def _ask_where(self):
         self.fields["place"] = PlaceField(self.seen, label=said(details.PLACE.label), empty=_("Not said"))

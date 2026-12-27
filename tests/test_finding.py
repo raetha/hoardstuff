@@ -336,6 +336,25 @@ def test_a_type_of_ones_own_gets_the_sums_it_has_details_for(ask, people):
     assert facts["Pages in all"] == "180" and facts["The longest"] == "100 pages"  # a copy isn't read twice
 
 
+def test_each_game_adds_its_own_charts(ask, people):
+    cards, magic = CollectionType.objects.get(slug="card-games"), "Magic: The Gathering"
+    shelf = Collection.objects.create(owner=people["robin"], name="Binder", type=cards)
+    for game, colors, count in ((magic, ["Red"], 3), (magic, ["Blue"], 2), ("Pokémon", [], 2)):
+        for n in range(count):
+            Item.objects.create(
+                collection=shelf, title=f"{colors}{n}", maker=game, series=f"{game} 1", data={"colors": colors}
+            )
+    parts = ask("", page="statistics").context["sections"]
+    assert [part.get("name") for part in parts] == [None, magic]  # Pokémon has nothing to compare
+    colors = parts[1]["charts"][0]
+    assert parts[1]["total"] == 5
+    assert [(row["name"], row["total"]) for row in colors["rows"]] == [("Red", 3), ("Blue", 2)]
+    assert len(_titles(ask(urlsplit(parts[1]["href"]).query))) == 5
+    assert len(_titles(ask(urlsplit(colors["rows"][0]["href"]).query))) == 3
+    Item.objects.filter(collection=shelf, maker="Pokémon").delete()
+    assert len(ask("", page="statistics").context["sections"]) == 1
+
+
 # ---- how far someone is, and picking one
 
 

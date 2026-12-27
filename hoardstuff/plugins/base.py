@@ -140,7 +140,7 @@ class Plugin:
     # ---- looking things up. What someone gets to see is a Candidate. Raise SourceError when it can't answer.
 
     rank = 50  # those for the same kind are asked from low to high, until one answers. Ours are at 10, 20 and 90
-    # The one game it knows, for a source of cards, by the name in its file in hoardstuff/card_games. All of those are
+    # The one game it knows, for a source of cards, by the first name in its package. All of those are
     # asked, and not only the first that answers.
     only = ""
     site = ""  # its front page. The pages of HoardStuff thank a source of cards with a link to that

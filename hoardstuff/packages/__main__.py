@@ -18,6 +18,9 @@ def main(folders: list[str]) -> int:
             section = next((one for one, file in checking.SECTIONS.items() if (package / file).exists()), None)
             try:
                 spec, _ = checking.look(package, section or "collections")
+                type_ = package.parent / str(spec.get("of")) / checking.SECTIONS["collections"]
+                if "of" in spec and (wrong := checking.beside_its_type(spec, type_.exists() and checking.read(type_))):
+                    raise checking.Problems(wrong)
             except checking.Problems as exc:
                 failed = True
                 print(f"{package.name}:", *(f"  - {problem}" for problem in exc.found), sep="\n")

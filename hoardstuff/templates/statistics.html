@@ -24,7 +24,7 @@
   {% if overall or got or dearest %}<div class="cards">{% if got %}<section class="card"><h3>{% translate "Got each year" %}</h3>{% include "_columns.html" with chart=got label=_("Got each year") counted=0 %}{% if undated %}<p class="soft">{% blocktranslate trimmed count undated=undated %}{{ undated }} thing has no date.{% plural %}{{ undated }} things have no date.{% endblocktranslate %}</p>{% endif %}</section>{% endif %}{% for chart in overall %}{% include "_bars.html" %}{% endfor %}{% if dearest %}<section class="card"><h3>{% translate "Worth the most" %}</h3><ol class="sums">{% for one in dearest %}<li><a href="{{ one.item.href }}">{{ one.item.title }}</a> <span>{{ one.says }}{% if one.day %} <small class="soft nowrap">{{ one.day|date:_("j F Y") }}</small>{% endif %}</span></li>{% endfor %}</ol><p><a href="{{ dearest_all }}">{% translate "All that have a value" %}</a></p></section>{% endif %}</div>{% endif %}
   <p style="margin-top:38px"><a class="btn" href="{% url 'report' %}">{% translate "Insurance report" %}</a></p>
   {% for part in sections %}<section class="part">
-    <h2><a href="{{ part.href }}">{{ part.kind|counted:part.total }}</a></h2>
+    <h2><a href="{{ part.href }}">{% if part.name %}{{ part.name }}: {% endif %}{{ part.kind|counted:part.total }}</a></h2>
     {% if part.facts %}<ul class="facts-row">{% for fact in part.facts %}<li><small>{{ fact.label }}</small>{% if fact.item %} <a href="{{ fact.item.href }}">{{ fact.item.title }}</a>, {% endif %}{{ fact.says }}</li>{% endfor %}</ul>{% endif %}
     {% if part.charts %}<div class="cards">{% for chart in part.charts %}{% include "_bars.html" %}{% endfor %}</div>{% endif %}
   </section>{% endfor %}
