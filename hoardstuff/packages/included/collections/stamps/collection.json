@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "package": "stamps",
+  "version": "1.0.0",
+  "name": "Stamps",
+  "about": "Stamps by country, with their state and varieties.",
+  "one": "a stamp",
+  "counted": [
+    "{n} stamp",
+    "{n} stamps"
+  ],
+  "noun": "stamp",
+  "maker": "Country",
+  "shape": "stamp",
+  "view": "album",
+  "sections": "maker",
+  "lookup": "stamps",
+  "features": {
+    "places": "stamps"
+  },
+  "fields": [
+    {
+      "key": "state",
+      "label": "State",
+      "kind": "choice",
+      "options": ["Mint, never hinged", "Mint, hinged", "No gum", "Used", "On cover"],
+      "filter": true,
+      "column": true
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "kind": "choice",
+      "options": ["Single", "Pair or strip", "Block", "Sheet", "Booklet", "First day cover"]
+    },
+    {"key": "face_value", "label": "Face value", "kind": "text", "column": true},
+    {
+      "key": "catalogue_number",
+      "label": "Catalogue number",
+      "kind": "text",
+      "hint": "Such as Scott 120 or Michel 45.",
+      "column": true
+    },
+    {
+      "key": "variety",
+      "label": "Variety or error",
+      "kind": "text",
+      "hint": "Such as inverted centre or missing colour.",
+      "pick": true,
+      "column": true
+    },
+    {"key": "colour", "label": "Colour", "kind": "text"},
+    {"key": "perforation", "label": "Perforation", "kind": "text"},
+    {"key": "watermark", "label": "Watermark", "kind": "text"}
+  ]
+}

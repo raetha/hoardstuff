@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "package": "video-games",
+  "version": "1.0.0",
+  "name": "Video games",
+  "about": "Games for any console or computer, with their add-ons.",
+  "one": "a game",
+  "counted": [
+    "{n} game",
+    "{n} games"
+  ],
+  "noun": "game",
+  "maker": "Developer",
+  "additions": "Add-ons",
+  "shape": "case",
+  "view": "covers",
+  "lookup": "videogames",
+  "signable": true,
+  "features": {
+    "progress": "played through",
+    "machine": true
+  },
+  "fields": [
+    {
+      "key": "platform",
+      "label": "Platform",
+      "kind": "choice",
+      "options": ["Nintendo Switch 2", "Nintendo Switch", "PlayStation 5", "PlayStation 4", "PlayStation 3", "PlayStation 2", "PlayStation Vita", "PlayStation Portable", "PlayStation", "Xbox Series X|S", "Xbox One", "Xbox 360", "Xbox", "Windows", "Mac", "Linux", "DOS", "Wii U", "Wii", "GameCube", "Nintendo 64", "Super Nintendo", "NES", "Nintendo 3DS", "Nintendo DS", "Game Boy Advance", "Game Boy Color", "Game Boy", "Virtual Boy", "Dreamcast", "Sega Saturn", "Sega CD", "Sega Genesis / Mega Drive", "Sega Master System", "Sega Game Gear", "Neo Geo", "TurboGrafx-16 / PC Engine", "3DO", "Atari 2600", "Atari Jaguar", "Atari Lynx", "Commodore 64", "Amiga", "ZX Spectrum", "Other"],
+      "filter": true,
+      "column": true
+    },
+    {
+      "key": "format",
+      "label": "Format",
+      "kind": "choice",
+      "options": ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"],
+      "column": true
+    },
+    {
+      "key": "shop",
+      "label": "Shop or launcher",
+      "kind": "choice",
+      "options": ["Steam", "GOG", "Epic Games", "itch.io", "PlayStation Store", "Nintendo eShop", "Xbox", "Other"],
+      "only": ["Digital"],
+      "hint": "Where a digital copy is.",
+      "column": "Shop"
+    },
+    {
+      "key": "complete",
+      "label": "What you have",
+      "kind": "choice",
+      "options": ["Sealed", "Complete", "Box, no manual", "Game only"],
+      "column": true
+    },
+    {"key": "edition", "label": "Edition", "kind": "text"},
+    {"key": "publisher", "label": "Publisher", "kind": "text"},
+    {"key": "region", "label": "Region", "kind": "text"},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true},
+    {"key": "modes", "label": "Ways to play", "kind": "list", "work": true},
+    {"key": "max_players", "label": "Most players", "kind": "number"},
+    {"key": "age_rating", "label": "Age rating", "kind": "text"},
+    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+  ]
+}

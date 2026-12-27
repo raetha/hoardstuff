@@ -1,0 +1,286 @@
+"""Whether a package can be used, and if not, why in plain words.
+
+The same check is done for the packages that come with HoardStuff, for one that someone uploads, and for what is offered
+to the marketplace. So it needs nothing but Python, and people who make a package can run it themselves:
+
+    python -m hoardstuff.packages path/to/collections/books
+
+A package describes a type and holds no code. What isn't known here is refused, so that a mistake in a name is found
+at once, and a later version can give it a meaning. The guide for makers is in the marketplace's repository."""
+
+import json
+import re
+from dataclasses import fields
+from gettext import c2py
+from pathlib import Path
+
+from hoardstuff.inventory.features import SHAPES, Features
+
+FORMAT = 1  # raised when a package written for the one before would no longer be understood
+LARGEST = 256 * 1024  # bytes of one file
+MOST_FIELDS, MOST_OPTIONS = 60, 300
+NAME = "collection.json"
+
+VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
+PACKAGE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
+KEY = re.compile(r"[a-z][a-z0-9_]*", re.ASCII)
+LANGUAGE = re.compile(r"[a-z]{2,3}(-[a-z]{2,8})?", re.ASCII)
+PLAIN = re.compile(r"[^\x00-\x1f\x7f]*")  # no line breaks, or anything else that can't be seen
+
+# As CollectionType has them: tests/test_packages.py compares.
+SHAPE = ("book", "case", "sleeve", "box", *SHAPES)
+VIEW = ("shelf", "covers", "album", "list")
+KIND = ("text", "long", "number", "choice", "date", "list")
+
+# What there can be at the top of a collection.json: the longest text, or another kind of value.
+WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
+NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
+KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features"}
+# What a field can say beside its key, label and kind.
+TICKS = ("work", "filter", "pick", "private", "report", "spans")
+OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "upto": ("number",), "spans": ("list",)}
+IN_FIELD = {"key", "label", "kind", "hint", "unit", "options", "only", "column", "upto", *TICKS}
+CHOICES = {  # of a feature that is one of some words
+    "progress": ("read", "watched", "played", "played through"),
+    "places": ("coins", "stamps"),
+    "editions": ("printings", "covers"),
+    "uncounted": ("past the set", "no pieces", "not albums"),
+    "named_by_title": ("always", "titled", "never"),
+    "numbered": ("number", "set and number"),
+    "charts": ("lego",),
+}
+SEARCHED = ("title", "maker", "publisher", "number", "year")
+FOUND = ("title", "maker", "year", "number", "within")
+BY_SHAPE = {name for shape in SHAPES.values() for name in shape}  # a package doesn't say these itself
+
+
+class Problems(ValueError):
+    """Everything that is wrong with a package, each in a sentence."""
+
+    def __init__(self, found: list[str]):
+        super().__init__("\n".join(found))
+        self.found = found
+
+
+def _once(pairs):
+    """A name that is there twice would silently win from the first."""
+    found = {}
+    for name, value in pairs:
+        if name in found:
+            raise ValueError(f"“{name[:40]}” is in there twice")
+        found[name] = value
+    return found
+
+
+def _refuse(value: str):
+    raise ValueError(f"{value} isn't a number")
+
+
+def read(path: Path):
+    """The JSON in a file."""
+    if path.stat().st_size > LARGEST:
+        raise Problems([f"{path.name} is larger than {LARGEST // 1024} KB."])
+    try:
+        return json.loads(path.read_text("utf-8"), object_pairs_hook=_once, parse_constant=_refuse)
+    except (ValueError, RecursionError) as exc:
+        raise Problems([f"{path.name} can't be read: {exc}."]) from exc
+
+
+def _text(value, longest: int, *, empty=False) -> str:
+    """What is wrong with a short text, or nothing."""
+    if not isinstance(value, str) or not value.strip() and not empty:
+        return "has to be a text"
+    if len(value) > longest:
+        return f"is longer than {longest} letters"
+    return "" if PLAIN.fullmatch(value) else "has a line break or a sign that can't be seen"
+
+
+def _counted(value) -> bool:
+    return (
+        isinstance(value, list) and 1 <= len(value) <= 6 and all(not _text(one, 80) and "{n}" in one for one in value)
+    )
+
+
+def _field(spec, number: int) -> list[str]:
+    if not isinstance(spec, dict):
+        return [f"Field {number} has to be between braces."]
+    key = spec.get("key")
+    called = f"The field “{key}”" if isinstance(key, str) else f"Field {number}"
+    found = [f"{called} has “{name}”, which isn't known." for name in sorted(spec.keys() - IN_FIELD)]
+    if not isinstance(key, str) or not KEY.fullmatch(key) or len(key) > 40:
+        found.append(f"{called} needs a key of small letters, digits and _, that starts with a letter.")
+    for name, longest in (("label", 60), ("hint", 200), ("unit", 20)):
+        if (name in spec or name == "label") and (wrong := _text(spec.get(name), longest)):
+            found.append(f"{called}: “{name}” {wrong}.")
+    kind = spec.get("kind")
+    if kind not in KIND:
+        return [*found, f"{called} needs a kind: {', '.join(KIND)}."]
+    for name in TICKS:
+        if name in spec and spec[name] is not True:
+            found.append(f"{called}: “{name}” can only be true. Leave it out otherwise.")
+    for name, kinds in OF_KIND.items():
+        if name in spec and kind not in kinds:
+            found.append(f"{called}: “{name}” is only for a field of the kind {kinds[0]}.")
+    if "column" in spec and spec["column"] is not True and _text(spec["column"], 40):
+        found.append(f"{called}: “column” is true, or a shorter name for above the column.")
+    for name in ("options", "only"):
+        values = spec.get(name, ["-"])
+        if not isinstance(values, list) or not 1 <= len(values) <= MOST_OPTIONS or any(_text(v, 100) for v in values):
+            found.append(f"{called}: “{name}” has to be a list of short texts.")
+        elif len(set(values)) < len(values):
+            found.append(f"{called}: “{name}” has something in it twice.")
+    if kind == "choice" and "options" not in spec:
+        found.append(f"{called} is a choice, so it needs options.")
+    return found
+
+
+def _fields(specs) -> list[str]:
+    if not isinstance(specs, list) or len(specs) > MOST_FIELDS:
+        return [f"“fields” has to be a list of at most {MOST_FIELDS}."]
+    found = [problem for number, spec in enumerate(specs, 1) for problem in _field(spec, number)]
+    if found:
+        return found
+    by_key = {spec["key"]: spec for spec in specs}
+    if len(by_key) < len(specs):
+        return ["Two fields have the same key."]
+    formats = by_key.get("format", {}).get("options", [])
+    for key, spec in by_key.items():
+        if "only" in spec and not set(spec["only"]) <= set(formats):
+            found.append(f"The field “{key}” has “only” with something that isn't an option of the field “format”.")
+        if (
+            "upto" in spec
+            and by_key.get(spec["upto"] if isinstance(spec["upto"], str) else "", {}).get("kind") != "number"
+        ):
+            found.append(f"The field “{key}” goes up to one that isn't a number in this package.")
+    return found
+
+
+def _features(given) -> list[str]:
+    if not isinstance(given, dict):
+        return ["“features” has to be between braces."]
+    known, found = {one.name: one.default for one in fields(Features) if one.name not in BY_SHAPE}, []
+    for name, value in given.items():
+        if name not in known:
+            found.append(f"There is no feature “{name}”.")
+        elif name in CHOICES:
+            if value not in CHOICES[name]:
+                found.append(f"The feature “{name}” is one of: {', '.join(CHOICES[name])}.")
+        elif name == "found_by":
+            if (
+                not isinstance(value, dict)
+                or not value
+                or not set(value) <= set(SEARCHED)
+                or any(v not in FOUND for v in value.values())
+            ):
+                found.append(
+                    f"“found_by” says for each of {', '.join(SEARCHED)} which of {', '.join(FOUND)} goes in it."
+                )
+        elif isinstance(known[name], bool):
+            if not isinstance(value, bool):
+                found.append(f"The feature “{name}” is true or false.")
+        elif wrong := _text(value, 40):
+            found.append(f"The feature “{name}” {wrong}.")
+    return found
+
+
+def problems(spec) -> list[str]:
+    """What is wrong with what a collection.json says."""
+    if not isinstance(spec, dict):
+        return [f"{NAME} has to be between braces."]
+    if spec.get("format") != FORMAT or isinstance(spec.get("format"), bool):
+        return [f"“format” has to be {FORMAT}, the only one that this version of HoardStuff knows."]
+    found = [f"“{name}” is missing." for name in NEEDED if name not in spec]
+    found += [f"“{name}” isn't known." for name in sorted(spec.keys() - KNOWN)]
+    for name, longest in WORDS.items():
+        if name in spec and (wrong := _text(spec[name], longest)):
+            found.append(f"“{name}” {wrong}.")
+    if found:
+        return found
+    if not isinstance(spec["package"], str) or not PACKAGE.fullmatch(spec["package"]) or len(spec["package"]) > 60:
+        found.append("“package” has to be of small letters, digits and dashes, and start with a letter.")
+    if not isinstance(spec["version"], str) or not VERSION.fullmatch(spec["version"]):
+        found.append("“version” has to be three numbers, such as 1.0.0.")
+    if not _counted(spec["counted"]) or len(spec["counted"]) != 2:
+        found.append("“counted” has to be two texts with {n} in them, for one and for more.")
+    if spec["shape"] not in SHAPE:
+        found.append(f"“shape” is one of: {', '.join(SHAPE)}.")
+    if "view" in spec and spec["view"] not in VIEW:
+        found.append(f"“view” is one of: {', '.join(VIEW)}.")
+    if "lookup" in spec and (not isinstance(spec["lookup"], str) or not re.fullmatch(r"[a-z]{2,12}", spec["lookup"])):
+        found.append("“lookup” has to be 2 to 12 small letters.")
+    if "signable" in spec and spec["signable"] is not True:
+        found.append("“signable” can only be true. Leave it out otherwise.")
+    found += _features(spec.get("features", {})) + (wrong := _fields(spec["fields"]))
+    if "sections" in spec and not wrong:
+        open_to_all = [
+            f"data.{f['key']}" for f in spec["fields"] if f["kind"] in ("text", "choice") and "private" not in f
+        ]
+        if spec["sections"] not in ("maker", "series", *open_to_all):
+            found.append("“sections” is maker, series, or data. and the key of a text or choice that isn't private.")
+    return found
+
+
+def words_of(spec: dict) -> set[str]:
+    """Everything in a package that a translation can say in another language."""
+    found = {spec[name] for name in WORDS if name in spec}
+    found |= {value for name, value in spec.get("features", {}).items() if name == "by_maker"}
+    for field in spec["fields"]:
+        found |= {field[name] for name in ("label", "hint", "unit", "column") if isinstance(field.get(name), str)}
+        found |= set(field.get("options", ()))
+    return found
+
+
+def _plural(rule, forms: int) -> bool:
+    """Whether a rule, as in the header of a .po file, always picks one of the forms."""
+    parts = re.fullmatch(
+        r"nplurals=([1-6]); plural=([n0-9 ()?:|&=!<>%]{1,300});", rule if isinstance(rule, str) else ""
+    )
+    try:
+        return bool(parts) and int(parts[1]) == forms and all(0 <= c2py(parts[2])(n) < forms for n in range(1000))
+    except ValueError, ArithmeticError, RecursionError:
+        return False
+
+
+def in_language(spec: dict, given) -> list[str]:
+    """What is wrong with a translation. It may leave out words: those show in English."""
+    if not isinstance(given, dict) or not given.keys() <= {"words", "counted", "plural"}:
+        return ["it can have “words”, “counted” and “plural”"]
+    words, found = given.get("words", {}), []
+    if not isinstance(words, dict) or any(_text(word, 400) for word in words.values()):
+        return ["“words” has to give a text for each"]
+    if unknown := sorted(words.keys() - words_of(spec)):
+        found.append(f"“{unknown[0]}” isn't in the package")
+    if ("counted" in given) != ("plural" in given):
+        found.append("“counted” and “plural” belong together")
+    elif "counted" in given:
+        if not _counted(given["counted"]) or not _plural(given["plural"], len(given["counted"])):
+            found.append("“counted” needs as many texts with {n} as “plural” says there are")
+    return found
+
+
+def look(folder: Path) -> tuple[dict, dict[str, dict]]:
+    """What a package says, and its translations by language. Raises Problems."""
+    found, allowed = [], re.compile(rf"{re.escape(NAME)}|README\.md|locale(/[a-z-]+\.json)?")
+    for path in sorted(folder.rglob("*")):
+        name = path.relative_to(folder).as_posix()
+        if path.is_symlink() or not allowed.fullmatch(name):
+            found.append(f"{name} can't be in a package.")
+    if not (folder / NAME).is_file():
+        found.append(f"There is no {NAME}.")
+    if found:
+        raise Problems(found)
+    spec = read(folder / NAME)
+    if found := problems(spec):
+        raise Problems(found)
+    if spec["package"] != folder.name:
+        raise Problems([f"The folder is called {folder.name}, but the package {spec['package']}."])
+    locale = {}
+    for path in sorted((folder / "locale").glob("*.json")):
+        if not LANGUAGE.fullmatch(path.stem) or path.stem == "en":
+            found.append(f"locale/{path.name} isn't named after another language, such as de or pt-br.")
+            continue
+        locale[path.stem] = read(path)
+        found += [f"locale/{path.name}: {problem}." for problem in in_language(spec, locale[path.stem])]
+    if found:
+        raise Problems(found)
+    return spec, locale

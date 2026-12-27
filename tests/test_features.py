@@ -30,15 +30,10 @@ def _all():
         yield spec["slug"], features.of(spec["lookup"], spec["shape"])
 
 
-@pytest.mark.parametrize(("slug", "has"), _all())
+@pytest.mark.parametrize(("slug", "has"), list(_all()))
 def test_what_a_type_names_is_there(slug, has):
     assert has.progress in {"", *WORDS} and set(WORDS) == set(NEW_WORDS)
     assert has.sorted_by in SORTS
-    assert has.places in ("", "coins", "stamps")
-    assert has.editions in ("", "printings", "covers")
-    assert set(has.found_by) <= {"title", "maker", "year", "number", "publisher"}
-    assert has.uncounted in ("", "past the set", "no pieces", "not albums")
-    assert has.named_by_title in ("always", "titled", "never")
 
 
 def test_a_type_that_someone_made_has_what_it_is_looked_up_as():

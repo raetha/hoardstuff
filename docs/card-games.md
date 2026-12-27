@@ -63,6 +63,6 @@ Before you write it, read what the service allows and put that in [integrations.
 
 ## When a game brings something new
 
-- **A detail that no other game has** goes in the fields of the type for card games, in `inventory/builtin_types.py`. Things keep their details as JSON, so that takes no migration. Look first whether one that is there fits, such as "Kind of card".
+- **A detail that no other game has** goes in the fields of the [package](https://github.com/raetha/hoardstuff-marketplace) `card-games`. Things keep their details as JSON, so that takes no migration. Look first whether one that is there fits, such as "Kind of card".
 - **Something that all cards could have, or that has to be searched or counted quickly**, may need a column or a table. Then add a migration ([development.md](development.md), "Migrations").
 - **Another way to read a card**, such as a code like `OP01-001`, or cards of another size than 63 by 88 mm, needs work in `static/small-print.js` and `static/edition.js`. Put what differs in `SmallPrint`, so that the scripts never ask which game it is.

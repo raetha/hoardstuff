@@ -1,0 +1,94 @@
+{
+  "format": 1,
+  "package": "art",
+  "version": "1.0.0",
+  "name": "Art",
+  "about": "Paintings, prints, sculpture and more, with your own photos.",
+  "one": "an artwork",
+  "counted": [
+    "{n} artwork",
+    "{n} artworks"
+  ],
+  "noun": "artwork",
+  "maker": "Artist",
+  "shape": "object",
+  "view": "covers",
+  "lookup": "art",
+  "signable": true,
+  "features": {
+    "framed": true,
+    "named_by_title": "titled",
+    "in_shops": false
+  },
+  "fields": [
+    {
+      "key": "format",
+      "label": "Kind",
+      "kind": "choice",
+      "options": ["Painting", "Drawing", "Print", "Photograph", "Sculpture", "Ceramics", "Glass", "Textile", "Mixed media", "Digital", "Other"],
+      "filter": true,
+      "column": true
+    },
+    {
+      "key": "original",
+      "label": "Original or reproduction",
+      "kind": "choice",
+      "options": ["Original", "Limited edition", "Reproduction"],
+      "hint": "A limited edition is one of a fixed number of prints or casts.",
+      "filter": true
+    },
+    {
+      "key": "print_run",
+      "label": "Numbered",
+      "kind": "text",
+      "hint": "Such as 12/50, often in pencil below a print.",
+      "report": true
+    },
+    {
+      "key": "medium",
+      "label": "Made with",
+      "kind": "text",
+      "hint": "Such as oil on canvas, or bronze.",
+      "column": true
+    },
+    {
+      "key": "shows",
+      "label": "Subject",
+      "kind": "list",
+      "hint": "Such as flowers, a harbour or a portrait.",
+      "pick": true
+    },
+    {
+      "key": "size",
+      "label": "Size",
+      "kind": "text",
+      "hint": "Such as 40 × 60 cm, or 16 × 24 in. Height first.",
+      "column": true
+    },
+    {"key": "framed", "label": "Framed", "kind": "choice", "options": ["Yes", "No"]},
+    {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
+    {
+      "key": "commissioned",
+      "label": "Made for you",
+      "kind": "choice",
+      "options": ["Yes", "No"],
+      "hint": "Whether it was commissioned."
+    },
+    {
+      "key": "markings",
+      "label": "Marks",
+      "kind": "text",
+      "hint": "What is written or stamped on it, and where.",
+      "report": true
+    },
+    {"key": "authenticity", "label": "Certificate of authenticity", "kind": "choice", "options": ["Yes", "No"]},
+    {"key": "summary", "label": "About it", "kind": "long", "hint": "What it looks like, or the story behind it."},
+    {
+      "key": "provenance",
+      "label": "Where it came from",
+      "kind": "long",
+      "hint": "Who had it before you. Only its owner and the collection's managers see this.",
+      "private": true
+    }
+  ]
+}

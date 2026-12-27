@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "package": "lego",
+  "version": "1.0.0",
+  "name": "LEGO sets",
+  "about": "Sets by theme, with their pieces and whether they are built or sealed.",
+  "one": "a set",
+  "counted": [
+    "{n} set",
+    "{n} sets"
+  ],
+  "noun": "set",
+  "maker": "Theme",
+  "shape": "box",
+  "view": "covers",
+  "lookup": "lego",
+  "signable": true,
+  "features": {
+    "quiet": true,
+    "by_maker": "Theme",
+    "in_parts": true,
+    "uncounted": "no pieces",
+    "charts": "lego",
+    "set_number": true,
+    "found_by": {
+      "number": "number"
+    },
+    "numbered": "number"
+  },
+  "fields": [
+    {"key": "set_number", "label": "Set number", "kind": "text", "column": true},
+    {
+      "key": "state",
+      "label": "What you have",
+      "kind": "choice",
+      "options": ["Sealed", "Complete", "No box", "Parts missing"],
+      "filter": true,
+      "column": true
+    },
+    {"key": "built", "label": "Built", "kind": "choice", "options": ["Built", "In pieces"], "column": true},
+    {"key": "pieces", "label": "Pieces", "kind": "number", "column": true},
+    {"key": "minifigs", "label": "Minifigures", "kind": "number", "column": true},
+    {"key": "subtheme", "label": "Subtheme", "kind": "text"},
+    {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years"}
+  ]
+}

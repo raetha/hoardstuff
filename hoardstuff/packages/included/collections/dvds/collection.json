@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "package": "dvds",
+  "version": "1.0.0",
+  "name": "DVDs & Blu-rays",
+  "about": "Films and series on DVD, Blu-ray and 4K, or digital, down to which seasons you have.",
+  "one": "a disc",
+  "counted": [
+    "{n} disc",
+    "{n} discs"
+  ],
+  "noun": "disc",
+  "maker": "Director",
+  "shape": "case",
+  "view": "covers",
+  "lookup": "screen",
+  "signable": true,
+  "features": {
+    "progress": "watched",
+    "seasons": true,
+    "found_by": {
+      "title": "title",
+      "maker": "maker",
+      "year": "year"
+    }
+  },
+  "fields": [
+    {
+      "key": "format",
+      "label": "Format",
+      "kind": "choice",
+      "options": ["DVD", "Blu-ray", "4K Ultra HD", "Digital"],
+      "filter": true,
+      "column": true
+    },
+    {"key": "edition", "label": "Edition", "kind": "text"},
+    {
+      "key": "seasons",
+      "label": "Seasons in it",
+      "kind": "list",
+      "spans": true,
+      "column": "Seasons",
+      "hint": "For a series, such as 1-3, 5. Specials are 0."
+    },
+    {
+      "key": "season_count",
+      "label": "Seasons in all",
+      "kind": "number",
+      "work": true,
+      "hint": "How many the series has so far."
+    },
+    {"key": "runtime", "label": "Running time", "kind": "number", "unit": "min", "column": true},
+    {"key": "cast", "label": "Cast", "kind": "list", "work": true},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true},
+    {"key": "studio", "label": "Studio", "kind": "text"},
+    {"key": "certificate", "label": "Certificate", "kind": "text"},
+    {"key": "region", "label": "Region", "kind": "text"},
+    {"key": "discs", "label": "Discs", "kind": "number"},
+    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+  ]
+}

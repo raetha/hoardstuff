@@ -1,0 +1,185 @@
+"""Types as packages: what one can say, and that nothing else gets in."""
+
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+from django.utils import translation
+
+from hoardstuff import packages
+from hoardstuff.inventory import features, wording
+from hoardstuff.inventory.models import CollectionType
+from hoardstuff.packages import checking
+from hoardstuff.packages.__main__ import main
+from hoardstuff.tracking.models import WORDS
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import get_packages  # noqa: E402
+
+BOOKS = packages.INCLUDED / "collections" / "books"
+
+
+def _books(**changes) -> dict:
+    return json.loads((BOOKS / checking.NAME).read_text()) | changes
+
+
+def test_ours_are_as_the_marketplace_has_them():
+    about = json.loads((packages.INCLUDED / "from.json").read_text())
+    assert about["files"] == get_packages.fingerprints(packages.INCLUDED), "run scripts/get_packages.py instead"
+
+
+def test_the_check_knows_what_the_app_does():
+    assert set(checking.SHAPE) == set(CollectionType.Shape.values)
+    assert set(checking.VIEW) == set(CollectionType.View.values)
+    assert set(checking.CHOICES["progress"]) == set(WORDS)
+    assert set(features.PLAIN_SEARCH) <= set(checking.SEARCHED)
+    lookups = {package.lookup for package in packages.COLLECTIONS}
+    assert lookups <= set(CollectionType.Lookup.values) and len(lookups) == len(packages.COLLECTIONS)
+    for name, longest in (("name", 60), ("noun", 30), ("maker_label", 30), ("additions", 40)):
+        assert CollectionType._meta.get_field(name).max_length >= longest
+
+
+@pytest.mark.parametrize(
+    ("changes", "says"),
+    [
+        ({"format": 2}, "“format” has to be 1"),
+        ({"format": True}, "“format” has to be 1"),
+        ({"script": "x"}, "“script” isn't known"),
+        ({"name": ""}, "“name” has to be a text"),
+        ({"name": "Two\nlines"}, "line break"),
+        ({"noun": "b" * 31}, "longer than 30"),
+        ({"package": "../books"}, "small letters"),
+        ({"version": "1.0"}, "three numbers"),
+        ({"counted": ["a book", "{n} books"]}, "with {n}"),
+        ({"shape": "ball"}, "“shape” is one of"),
+        ({"sections": "data.condition"}, "“sections” is maker"),
+        ({"sections": ["maker"]}, "“sections” is maker"),
+        ({"features": {"flying": True}}, "no feature “flying”"),
+        ({"features": {"flat": True}}, "no feature “flat”"),
+        ({"features": {"decks": 1}}, "true or false"),
+        ({"features": {"progress": "eaten"}}, "is one of: read"),
+        ({"features": {"progress": ["read"]}}, "is one of: read"),
+        ({"features": {"found_by": {"title": ["title"]}}}, "“found_by” says"),
+        ({"fields": {}}, "“fields” has to be a list"),
+        ({"fields": [7]}, "Field 1 has to be"),
+        ({"fields": [{"key": "my-own", "label": "Own", "kind": "text"}]}, "small letters, digits and _"),
+        ({"fields": [{"key": "a", "label": "A", "kind": ["text"]}]}, "needs a kind"),
+        ({"fields": [{"key": "a", "label": "A", "kind": "choice"}]}, "needs options"),
+        (
+            {"fields": [{"key": "a", "label": "A", "kind": "text", "options": ["B"]}]},
+            "only for a field of the kind choice",
+        ),
+        (
+            {"fields": [{"key": "a", "label": "A", "kind": "text", "only": ["B"]}]},
+            "isn't an option of the field “format”",
+        ),
+        ({"fields": [{"key": "a", "label": "A", "kind": "text"}] * 2}, "the same key"),
+        ({"fields": [{"key": "a", "label": "A", "kind": "number", "upto": ["b"]}]}, "goes up to"),
+        ({"fields": [{"key": "a", "label": "A", "kind": "text", "work": False}]}, "can only be true"),
+        ({"fields": [{"key": "a", "label": "A", "kind": "text", "run": "x"}]}, "“run”, which isn't known"),
+    ],
+)
+def test_what_is_wrong_is_said(changes, says):
+    assert says in "\n".join(checking.problems(_books(**changes)))
+
+
+@pytest.mark.parametrize("spec", [None, [], "books", 3, {}, {"format": 1}])
+def test_something_else_entirely(spec):
+    assert checking.problems(spec)
+
+
+@pytest.fixture
+def books(tmp_path) -> Path:
+    return shutil.copytree(BOOKS, tmp_path / "books")
+
+
+@pytest.mark.parametrize("name", ["run.py", "locale/de.txt", "locale/deep/de.json", ".git/config"])
+def test_only_descriptions_are_let_in(books, name):
+    (books / name).parent.mkdir(parents=True, exist_ok=True)
+    (books / name).write_text("{}")
+    with pytest.raises(checking.Problems, match="can't be in a package"):
+        checking.look(books)
+
+
+def test_a_link_to_another_file_is_not_followed(books, tmp_path):
+    (tmp_path / "secret").write_text("{}")
+    (books / "README.md").symlink_to(tmp_path / "secret")
+    with pytest.raises(checking.Problems, match=r"README\.md can't be"):
+        checking.look(books)
+
+
+@pytest.mark.parametrize(
+    ("text", "says"),
+    [
+        ('{"format": 1, "format": 1}', "in there twice"),
+        ('{"format": NaN}', "isn't a number"),
+        ("[" * 100_000, "can't be read"),
+        (" " * (checking.LARGEST + 1), "larger than"),
+        ("\udcff", "can't be read"),
+    ],
+)
+def test_a_file_that_can_not_be_read(books, text, says):
+    (books / checking.NAME).write_text(text, errors="surrogateescape")
+    with pytest.raises(checking.Problems, match=says):
+        checking.look(books)
+
+
+def test_the_folder_has_the_name_of_the_package(books):
+    with pytest.raises(checking.Problems, match="is called novels"):
+        checking.look(books.rename(books.parent / "novels"))
+
+
+GERMAN = {
+    "words": {"Books": "Bücher", "Author": "Autor", "a book": "ein Buch"},
+    "counted": ["{n} Buch", "{n} Bücher"],
+    "plural": "nplurals=2; plural=(n != 1);",
+}
+
+
+@pytest.mark.parametrize(
+    ("changes", "says"),
+    [
+        ({"words": {"Shoes": "Schuhe"}}, "“Shoes” isn't in the package"),
+        ({"words": {"Books": 3}}, "a text for each"),
+        ({"code": "x"}, "it can have"),
+        ({"counted": ["{n} Bücher"]}, "as many texts"),
+        ({"plural": "nplurals=2; plural=n;"}, "as many texts"),
+        ({"plural": "nplurals=2; plural=n%0;"}, "as many texts"),
+        ({"plural": "nplurals=2; plural=__import__;"}, "as many texts"),
+        ({"plural": None}, "as many texts"),
+    ],
+)
+def test_a_translation_that_is_wrong(books, changes, says):
+    (books / "locale").mkdir()
+    (books / "locale" / "de.json").write_text(json.dumps(GERMAN | changes))
+    with pytest.raises(checking.Problems, match=re.escape(says)):
+        checking.look(books)
+
+
+def test_a_package_brings_its_own_translations(books, db, monkeypatch):
+    (books / "locale").mkdir()
+    (books / "locale" / "de.json").write_text(json.dumps(GERMAN))
+    monkeypatch.setattr(wording, "COLLECTIONS", [packages.Package(*checking.look(books))])
+    for kept in (wording._translated, wording._of_noun, wording._words):
+        kept.cache_clear()
+    kind = CollectionType.objects.get(slug="books")
+    try:
+        with translation.override("de"):
+            assert wording.said("Books") == "Bücher" and wording.said("Pages") == "Pages"
+            assert [wording.counted(kind, total) for total in (0, 1)] == ["0 Bücher", "1 Buch"]
+            assert wording.one(kind) == "ein Buch"
+        assert wording.said("Books") == "Books" and wording.counted(kind, 2) == "2 books"
+    finally:
+        for kept in (wording._translated, wording._of_noun, wording._words):
+            kept.cache_clear()
+
+
+def test_the_command_says_which_are_fine(books, capsys):
+    assert main([str(books)]) == 0 and "books 1.0.0 is fine." in capsys.readouterr().out
+    (books / checking.NAME).write_text(json.dumps(_books(version="new")))
+    assert main([str(books)]) == 1 and "three numbers" in capsys.readouterr().out
+    assert main([str(packages.INCLUDED)]) == 0

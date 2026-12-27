@@ -55,7 +55,7 @@ def record_of(row, line):
     )
 ```
 
-- `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in [`builtin_types.py`](../hoardstuff/inventory/builtin_types.py).
+- `Record` is in [`record.py`](../hoardstuff/plugins/record.py). Fill in what the service has and leave out the rest. `data` takes the fields of the built-in type, by the keys in the type's [package](../hoardstuff/packages/included/collections/).
 - `source_id` is the thing's number over there. It is how HoardStuff knows it the next time, so it has to stay the same.
 - Set `kind` when one file has things for several kinds of collections, such as `"comics"` and `"books"`. Things of another kind than the collection start unticked.
 - Set `owned` when the service says whether someone has a thing. Leave it at `None` when it only knows what they read or watched: people then tick what they own themselves.

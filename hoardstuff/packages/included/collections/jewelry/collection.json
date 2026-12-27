@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "package": "jewelry",
+  "version": "1.0.0",
+  "name": "Jewelry",
+  "about": "Rings, watches and other pieces, with their metals and stones.",
+  "one": "a piece of jewelry",
+  "counted": [
+    "{n} piece of jewelry",
+    "{n} pieces of jewelry"
+  ],
+  "noun": "piece of jewelry",
+  "maker": "Maker",
+  "shape": "object",
+  "view": "covers",
+  "lookup": "jewelry",
+  "features": {
+    "named_by_title": "never",
+    "in_shops": false
+  },
+  "fields": [
+    {
+      "key": "format",
+      "label": "Kind",
+      "kind": "choice",
+      "options": ["Ring", "Earrings", "Necklace", "Pendant", "Bracelet", "Brooch or pin", "Watch", "Cufflinks", "Set", "Other"],
+      "filter": true,
+      "column": true
+    },
+    {
+      "key": "metals",
+      "label": "Metal",
+      "kind": "list",
+      "hint": "Such as 18k gold, sterling silver.",
+      "pick": true,
+      "column": true,
+      "report": true
+    },
+    {
+      "key": "stones",
+      "label": "Stones",
+      "kind": "list",
+      "hint": "Such as diamond, pearl.",
+      "pick": true,
+      "column": true,
+      "report": true
+    },
+    {
+      "key": "carats",
+      "label": "Weight of the stones",
+      "kind": "text",
+      "hint": "Such as 0.5 ct in all.",
+      "report": true
+    },
+    {
+      "key": "size",
+      "label": "Size",
+      "kind": "text",
+      "hint": "Such as ring size 7, or 45 cm long.",
+      "report": true
+    },
+    {"key": "weight", "label": "Weight", "kind": "number", "unit": "g"},
+    {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
+    {
+      "key": "markings",
+      "label": "Marks",
+      "kind": "text",
+      "hint": "Such as 925, 750 or a maker's mark.",
+      "report": true
+    },
+    {
+      "key": "graded_by",
+      "label": "Report or certificate from",
+      "kind": "text",
+      "hint": "Such as GIA, for a diamond."
+    },
+    {"key": "certificate_number", "label": "Certificate number", "kind": "text", "report": true},
+    {
+      "key": "serial_number",
+      "label": "Serial number",
+      "kind": "text",
+      "hint": "For a watch. Only its owner and the collection's managers see this.",
+      "private": true,
+      "report": true
+    },
+    {"key": "summary", "label": "About it", "kind": "long", "hint": "What it looks like, or the story behind it."},
+    {
+      "key": "provenance",
+      "label": "Where it came from",
+      "kind": "long",
+      "hint": "Who had it before you. Only its owner and the collection's managers see this.",
+      "private": true
+    }
+  ]
+}
