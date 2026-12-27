@@ -20,7 +20,8 @@ docker compose logs hoardstuff
 
 1. **The database.** The built-in one is the best choice for most homes. For [another one](#use-another-database), HoardStuff can make its own database there, or shows you how to.
 2. **This server.** Its name, language, time zone, 12 or 24 hour clock and currency. You can change these later under **Server settings**, and people can pick another language, time zone and clock for themselves under **Your account**.
-3. **Your account.** It runs the server.
+3. **What you collect.** Leave out the types nobody here has, and with them go the services that are only for those. All of it is on if you just continue, and the [marketplace](marketplace.md) changes it later.
+4. **Your account.** It runs the server.
 
 HoardStuff is made for [small private groups](README.md#who-hoardstuff-is-for), and large or public servers aren't supported.
 

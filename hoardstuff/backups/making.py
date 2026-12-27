@@ -64,6 +64,7 @@ LEFT_OUT = {
     "card-pictures",  # the same, from before the camera for cards was a plugin
     "lost+found",
     env.CHOSEN_DATABASE,
+    "unsigned",  # code that nobody checked: see packages/installed.py
     "models",  # downloaded again when it is needed: see seeing/fetching.py
 }
 PLAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9]+)?")

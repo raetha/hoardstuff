@@ -102,6 +102,16 @@ OPTIONS = {
             "365",
         ),
         Option(
+            "marketplace",
+            _("Look for new versions in the marketplace once a day"),
+            _(
+                "It asks GitHub for a list, and says nothing about this server. Types and themes, which hold no code, "
+                "are then updated by themselves. Features and services wait for your yes."
+            ),
+            "true",
+            kind="switch",
+        ),
+        Option(
             "files_mb",
             _("Room for each person's files, in MB"),
             _(

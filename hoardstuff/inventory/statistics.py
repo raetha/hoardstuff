@@ -235,7 +235,7 @@ class Page:
             for facet in facets.facets_of(shelves)
             if facet.key not in OVERALL and (alone or facet.key not in ALONE)
         }
-        asked = packages.statistics(kind.lookup)
+        asked = packages.about_type(kind).get("statistics", {}) if kind.builtin else packages.statistics(kind.lookup)
         charts = list(self.asked_for(asked.get("charts", ()), items, ways, scope, paid))
         for facet in ways.values():
             if chart := self.bars(items, facet, scope=scope):

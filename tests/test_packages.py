@@ -37,7 +37,7 @@ def _books(**changes) -> dict:
 
 def test_ours_are_as_the_marketplace_has_them():
     about = json.loads((packages.INCLUDED / "from.json").read_text())
-    assert about["files"] == get_packages.fingerprints(packages.INCLUDED), "run scripts/get_packages.py instead"
+    assert about["files"] == get_packages._files(), "run scripts/get_packages.py instead"
 
 
 def test_the_check_knows_what_the_app_does():

@@ -40,6 +40,8 @@ SHAPE = ("book", "case", "sleeve", "box", *SHAPES)
 VIEW = ("shelf", "covers", "album", "list")
 KIND = ("text", "long", "number", "choice", "date", "list")
 
+# What every package can say: the first HoardStuff it works with, and what is new in this version.
+ABOUT_IT = ("hoardstuff", "changes")
 # What there can be at the top of a collection.json: the longest text, or another kind of value.
 WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
 NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
@@ -351,8 +353,8 @@ def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
     if spec.get("format") != FORMAT or isinstance(spec.get("format"), bool):
         return [f"“format” has to be {FORMAT}, the only one that this version of HoardStuff knows."]
     found = [f"“{name}” is missing." for name in needed if name not in spec]
-    found += [f"“{name}” isn't known." for name in sorted(spec.keys() - known)]
-    for name, longest in WORDS.items():
+    found += [f"“{name}” isn't known." for name in sorted(spec.keys() - known - {*ABOUT_IT})]
+    for name, longest in (WORDS | {"changes": 500}).items():
         if name in spec and (wrong := text(spec[name], longest)):
             found.append(f"“{name}” {wrong}.")
     if found:
@@ -361,6 +363,8 @@ def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
         found.append("“package” has to be of small letters, digits and dashes, and start with a letter.")
     if not isinstance(spec["version"], str) or not VERSION.fullmatch(spec["version"]):
         found.append("“version” has to be three numbers, such as 1.0.0.")
+    if "hoardstuff" in spec and (not isinstance(spec["hoardstuff"], str) or not VERSION.fullmatch(spec["hoardstuff"])):
+        found.append("“hoardstuff” has to be the first version of HoardStuff that it works with, such as 1.2.0.")
     return found
 
 

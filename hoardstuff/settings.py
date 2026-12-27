@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "hoardstuff.backups",
     "hoardstuff.tracking",
     "hoardstuff.importing",
+    "hoardstuff.market",
 ]
 MIDDLEWARE = [
     # First: everything after it relies on who a request is from and whether it came over https.

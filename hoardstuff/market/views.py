@@ -1,0 +1,227 @@
+"""The pages of the marketplace, for whoever runs the server."""
+
+import logging
+
+from django.contrib import messages
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from hoardstuff import packages, siteconfig
+from hoardstuff.accounts.access import admin_required, confirm_first
+from hoardstuff.inventory.models import Collection, CollectionType
+from hoardstuff.lookup.http import SourceError
+from hoardstuff.packages import installed
+
+from . import arriving, catalog, listing, updates
+
+log = logging.getLogger(__name__)
+
+
+def _go_on(request, to: str, *args):
+    """To a page, once HoardStuff has started again when it has to."""
+    if not packages.changing():
+        return redirect(to, *args)
+    updates.start_again()
+    request.session["packages_next"] = [to, *args]
+    return redirect("packages_wait")
+
+
+@never_cache
+@admin_required
+def wait(request):
+    """Goes on by itself as soon as this answers from a process that knows the packages of now."""
+    if not packages.changing():
+        return redirect(*request.session.pop("packages_next", ["packages"]))
+    answer = render(request, "packages_wait.html", {"by_itself": updates.can_start_again()})
+    messages.get_messages(request).used = False  # what was done is also said on the page after this one
+    return answer
+
+
+@never_cache
+@admin_required
+def every(request):
+    entries = catalog.every()
+    asked = request.GET.get("q", "")[:100]
+    section = request.GET.get("section", "") if request.GET.get("section") in catalog.SECTIONS else ""
+    state = request.GET.get("state", "") if request.GET.get("state") in catalog.STATES else ""
+    found = [one for one in entries if one.matches(asked.split()) and one.is_now(state)]
+    parts = [
+        (label, [one for one in found if one.section == key])
+        for key, label in catalog.SECTIONS.items()
+        if section in ("", key)
+    ]
+    about = {
+        "parts": [part for part in parts if part[1]], "sections": catalog.SECTIONS.items(), "section": section,
+        "states": catalog.STATES.items(), "state": state, "asked": asked, "list": listing.latest(),
+        "updates": [one for one in entries if one.update and one.on and not one.held],
+        "looks": siteconfig.on(siteconfig.get("marketplace")), "changing": packages.changing(),
+    }  # fmt: skip
+    return render(request, "packages.html", about)
+
+
+@admin_required
+@require_POST
+def look(request):
+    """Asks the marketplace for its list now."""
+    try:
+        listing.get()
+        messages.success(request, _("This is what the marketplace has now."))
+    except SourceError as error:
+        messages.error(request, str(error))
+    return redirect("packages")
+
+
+def _entry(key: str) -> catalog.Entry:
+    if (entry := catalog.entry(key)) is None:
+        raise Http404
+    return entry
+
+
+def _collections_of(entry: catalog.Entry) -> int:
+    return Collection.everything.filter(type__slug=entry.key, type__builtin=True).count() if entry.is_type else 0
+
+
+def _versions(entry: catalog.Entry) -> list[dict]:
+    """The other versions that one can go to, the newest first. Those in the data folder need no internet."""
+    now = entry.here.spec["version"] if entry.here else ""
+    numbers = {version for _section, version, _folder in installed.there().get(entry.key, ())}
+    if included := packages.INCLUDED_VERSIONS.get(entry.key):
+        numbers.add(included)
+    says = {}
+    for version in entry.listed.versions if entry.listed else ():
+        says[version.number] = version.changes
+        if version.fits:
+            numbers.add(version.number)
+    return [
+        {"number": number, "changes": says.get(number, "")}
+        for number in sorted(numbers - {now}, key=installed.number, reverse=True)
+    ]
+
+
+@never_cache
+@admin_required
+def one(request, key):
+    entry = _entry(key)
+    about = {
+        "one": entry, "along": catalog.going_along(entry), "versions": _versions(entry),
+        "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS,
+        "number": entry.here.spec["version"] if entry.here else getattr(entry.listed.newest, "number", ""),
+        "changes": entry.update.changes if entry.update else "",
+    }  # fmt: skip
+    return render(request, "package.html", about)
+
+
+def _turn(entry: catalog.Entry, on: bool) -> None:
+    if entry.is_type:
+        CollectionType.objects.filter(slug=entry.key, builtin=True).update(offered=on)
+    elif entry.on != on:
+        installed.choose(off={entry.key: not on})
+
+
+def _get(entry: catalog.Entry, number: str = "") -> None:
+    package = arriving.from_marketplace(entry.key, number)
+    log.warning("version %s of the package %s was added", package.spec["version"], package.key)
+
+
+def _to_version(entry: catalog.Entry, number: str) -> None:
+    """Goes to that version and stays there, unless it is the newest."""
+    if number not in [version["number"] for version in _versions(entry)]:
+        raise arriving.Refused(_("That version isn't there any more."))
+    here = {version for _section, version, _folder in installed.there().get(entry.key, ())}
+    if number not in here and number != packages.INCLUDED_VERSIONS.get(entry.key):
+        _get(entry, number)
+    newest = entry.listed.newest.number if entry.listed and entry.listed.newest else entry.here.spec["version"]
+    behind = installed.number(number) < max(installed.number(newest), installed.number(entry.here.spec["version"]))
+    installed.choose(held={entry.key: number if behind else None})
+
+
+def _remove(entry: catalog.Entry) -> None:
+    if _collections_of(entry):
+        raise arriving.Refused(_("There are still collections of this type, also in the bin. Delete those first."))
+    CollectionType.objects.filter(slug=entry.key, builtin=True).delete()
+    installed.remove(entry.key)
+    installed.choose(off={entry.key: False})
+
+
+@admin_required
+@require_POST
+@confirm_first(back="packages")
+def change(request, key):
+    """What the buttons on the page of a package do."""
+    entry, to = _entry(key), ("package", key)
+    what = request.POST.get("do", "")
+    try:
+        if what in ("on", "get"):
+            if not entry.here:
+                _get(entry)
+                CollectionType.objects.filter(slug=key, builtin=True).update(offered=True)
+            _turn(entry, True) if entry.here else installed.choose(off={key: False})
+            for other in catalog.going_along(entry):
+                if other.key in request.POST.getlist("along"):
+                    _turn(other, True) if other.here else _get(other)
+            messages.success(request, _("%s is in use.") % entry.name)
+        elif what == "off" and entry.here:
+            _turn(entry, False)
+            messages.success(request, _("%s is turned off. What people kept with it is still there.") % entry.name)
+        elif what == "update" and entry.update:
+            _get(entry)
+            installed.choose(held={key: None})
+            messages.success(request, _("%s is updated.") % entry.name)
+        elif what == "version" and entry.here:
+            _to_version(entry, request.POST.get("number", ""))
+            messages.success(request, _("%s is changed to that version.") % entry.name)
+        elif what == "remove" and entry.here and key not in packages.INCLUDED_VERSIONS:
+            _remove(entry)
+            messages.success(request, _("%s is removed.") % entry.name)
+            to = ("packages",)
+    except (arriving.Refused, SourceError) as error:
+        messages.error(request, " ".join([str(error), *getattr(error, "problems", ())]))
+    return _go_on(request, *to)
+
+
+@admin_required
+@require_POST
+@confirm_first(back="packages")
+def update_all(request):
+    """Every update that the page showed. One that came since isn't among them, since nobody saw what it asks."""
+    shown, done = {*request.POST.getlist("shown")}, []
+    for entry in catalog.updates():
+        if f"{entry.key} {entry.update.number}" not in shown:
+            continue
+        try:
+            _get(entry, entry.update.number)
+            done.append(entry.name)
+        except (arriving.Refused, SourceError) as error:
+            messages.error(request, f"{entry.name}: {error}")
+    if done:
+        installed.tidy()
+        messages.success(request, _("Updated: %s.") % ", ".join(done))
+    return _go_on(request, "packages")
+
+
+@never_cache
+@admin_required
+@confirm_first(back="package_add")
+def add(request):
+    """A package from a file."""
+    refused = None
+    if request.method == "POST":
+        file = request.FILES.get("file")
+        try:
+            if not file:
+                raise arriving.Refused(_("Choose a file first."))
+            if file.size > arriving.MOST:
+                raise arriving.Refused(_("There is far more in this file than a package has."))
+            package = arriving.take(file.read(), trusted="trusted" in request.POST)
+            who, where = request.user.username, request.META.get("REMOTE_ADDR")
+            log.warning("%r added the package %s (%s) from %s", who, package.key, package.origin, where)
+            installed.choose(off={package.key: False}, held={package.key: None})
+            messages.success(request, _("%s is added.") % package.spec["name"])
+            return _go_on(request, "package", package.key)
+        except arriving.Refused as error:
+            refused = error
+    about = {"refused": refused, "allows": installed.allows_unsigned()}
+    return render(request, "package_add.html", about, status=400 if refused else 200)

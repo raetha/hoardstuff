@@ -1,0 +1,54 @@
+# The marketplace
+
+HoardStuff is made of packages: the types of collections, the themes, the services that details come from, and features such as decks and the card scanner. All of ours come with it, so there is nothing to install first. The marketplace is where you turn off what nobody here needs, and where newer versions and new packages come from.
+
+It is under **Server settings → Marketplace**, for whoever runs the server. A new server also asks what you collect in its setup steps.
+
+| Section | What is in it | Holds code |
+| --- | --- | --- |
+| Collections | Types such as books, and what adds to one, such as Magic among card games | No |
+| Features | Decks, coin and stamp books, scanning cards, keywords from pictures | Yes |
+| Services | Where details and prices come from, and what you can import from or sync with | Yes |
+| Themes | Colours for light and dark | No |
+
+## Turn something on or off
+
+Search by name, by what it does or by the type it is for, open it and choose **Turn off** or **Turn on**. HoardStuff then starts again by itself, which takes a few seconds. Nobody is signed out.
+
+- A **type** that is off can't be chosen for a new collection. Collections of it stay as they are.
+- What people made with a **feature**, such as decks, stays and is there again when you turn it on.
+- A **service** that is off is never asked for anything. What it filled in before stays.
+- Whoever uses a **theme** that is off gets the one of the server.
+
+Turn on a type, and HoardStuff offers the features and services that go with it.
+
+## What a package can do
+
+Every feature and service says on its page what it can do, such as "Reads where things are kept" or "Asks api.scryfall.com, and nothing else". HoardStuff keeps it to that. Types and themes hold no code, so they can't do anything.
+
+What is in the marketplace has been checked and signed. HoardStuff looks at the signature when a package arrives, and again each time it starts. One that was changed isn't used.
+
+## Updates
+
+Once a day, HoardStuff asks the marketplace what is new. Types and themes are updated by themselves. Features and services wait for you: the page shows what is new, and also when a version can do more than the one you have. Choose **Update**, or **Update all**.
+
+If a new version doesn't suit you, open the package and choose one from **Other versions**. It stays at that one until you update it.
+
+To never ask, turn off **Look for new versions in the marketplace once a day** in Server settings. Every update of HoardStuff itself also brings the newest packages of that day.
+
+## Add a package from a file
+
+**Add from a file** takes a zip file with one package in it. That is for a type or theme that someone made, or for a server without internet: get the file from the [marketplace's releases](https://github.com/raetha/hoardstuff-marketplace/releases) on another computer.
+
+Services and features that the marketplace didn't sign aren't accepted, because their code can read and change everything on your server. If you make one yourself, or know and trust who did, set this for the container first:
+
+```yaml
+    environment:
+      HOARDSTUFF_UNSIGNED_PLUGINS: "true"
+```
+
+It can't be turned on in the browser, so that someone who gets into your account can't do it. Take it out again, and that code no longer runs. A backup leaves out such code, so keep the file.
+
+## Make one yourself
+
+The [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace#making-your-own) has guides and examples.

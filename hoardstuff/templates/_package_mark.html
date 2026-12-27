@@ -1,0 +1,1 @@
+{% if one.update and one.on %}<span class="tag">{% translate "Update" %}</span>{% elif one.on %}<span class="soft">{% translate "In use" %}</span>{% elif one.here %}<span class="soft">{% translate "Off" %}</span>{% else %}<span class="soft">{% translate "Not on this server" %}</span>{% endif %}

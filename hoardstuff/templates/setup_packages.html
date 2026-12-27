@@ -1,0 +1,17 @@
+{% extends "_setup.html" %}
+{% block step %}
+<h1>{% translate "What do you collect?" %}</h1>
+<p>{% translate "Leave out what nobody here has. You can change all of this later, in the marketplace under Server settings." %}</p>
+<form method="post" data-tick>{% csrf_token %}
+  <div data-things>
+  <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button></div>
+  {% for one in types %}<input type="hidden" name="shown" value="{{ one.key }}"><label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}><span>{{ one.name }}</span></label>{% endfor %}
+  </div>
+  <p class="soft"><span role="status"></span></p>
+  <h2>{% translate "What helps with that" %}</h2>
+  <p>{% translate "Services that are only for types you left out are turned off by themselves." %}</p>
+  {% for name, found in more %}{% if found %}<details class="setup-more"><summary>{{ name }} ({{ found|length }})</summary>
+    {% for one in found %}<input type="hidden" name="shown" value="{{ one.key }}"><label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}><span>{{ one.name }}<br><small class="soft">{{ one.about }}{% for ask in one.asks %} {{ ask }}{% endfor %}</small></span></label>{% endfor %}
+  </details>{% endif %}{% endfor %}
+  <button class="btn go">{% translate "Continue" %}</button></form>
+{% endblock %}

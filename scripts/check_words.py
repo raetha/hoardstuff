@@ -50,7 +50,9 @@ LEFT_ALONE = {
     "packages/code.py",
     "packages/for_plugins.py",
     "packages/plugin_checking.py",
+    "packages/releasing.py",
     "packages/service_checking.py",
+    "packages/signing.py",
     "plugins/asking.py",  # the rest is for whoever makes a plugin
 }
 SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")

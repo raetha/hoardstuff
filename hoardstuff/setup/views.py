@@ -12,13 +12,15 @@ from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 
-from hoardstuff import env, siteconfig
+from hoardstuff import env, packages, siteconfig
 from hoardstuff.accounts.access import admin_required, setup_code
 from hoardstuff.accounts.forms import NewAccountForm
 from hoardstuff.accounts.models import User
+from hoardstuff.market import catalog, updates
 from hoardstuff.siteconfig.views import option_rows, save_options
 
 from . import databases
@@ -28,6 +30,10 @@ log = logging.getLogger("hoardstuff.setup")
 
 # Shows that someone gave the code. In a signed cookie and not in the session, which is in the database.
 COOKIE, SALT, LASTS = "setup", "hoardstuff: setting up", 24 * 60 * 60
+MORE = [
+    ("collections", gettext_lazy("Within those types")),
+    *((key, name) for key, name in catalog.SECTIONS.items() if key != "collections"),
+]
 SETTINGS = ("site_name", "language", "time_zone", "hours", "currency", "currency_code")
 
 
@@ -37,7 +43,7 @@ def _open(request) -> bool:
 
 def _steps() -> list[str]:
     """After the code. The container's own word on the database leaves nothing to choose."""
-    return [*([] if env.get("DATABASE_URL") else ["setup_database"]), "setup_server", "setup_account"]
+    return [*([] if env.get("DATABASE_URL") else ["setup_database"]), "setup_server", "setup_packages", "setup_account"]
 
 
 def step(view):
@@ -49,6 +55,8 @@ def step(view):
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         if databases.changing():
+            return render(request, "setup_wait.html", {"for_database": True})
+        if packages.changing() and updates.can_start_again():
             return render(request, "setup_wait.html")
         if User.objects.exists():
             return redirect("home")
@@ -139,13 +147,28 @@ def server(request):
     options = {key: siteconfig.OPTIONS[key] for key in SETTINGS}
     if request.method == "POST":
         save_options(request, options)
-        return redirect("setup_account")
+        return redirect("setup_packages")
     saved = set(siteconfig.saved())
     # What the browser says is a better guess than what comes with HoardStuff, but not than what someone chose.
     guess = [key for key in ("language", "time_zone", "hours") if key not in saved and not options[key].pinned]
     if options["time_zone"].default != "UTC":
         guess = [key for key in guess if key != "time_zone"]
     return _page(request, "setup_server.html", "setup_server", rows=option_rows(options), guess=" ".join(guess))
+
+
+@step
+def choose_packages(request):
+    """What people here collect, and what helps with that. All of it is on for whoever just goes on."""
+    if request.method == "POST":
+        catalog.choose(set(request.POST.getlist("ticked")), set(request.POST.getlist("shown")))
+        if packages.changing():
+            updates.start_again()
+        return redirect("setup_account")
+    here = [one for one in catalog.every() if one.here]
+    more = [(name, [one for one in here if one.section == key and not one.is_type]) for key, name in MORE]
+    return _page(
+        request, "setup_packages.html", "setup_packages", types=[one for one in here if one.is_type], more=more
+    )
 
 
 @step

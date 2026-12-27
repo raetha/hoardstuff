@@ -6,7 +6,6 @@
 It checks each first. from.json then says which commit they are from, and has the fingerprint of every file, so that a
 test sees when someone changed the copy."""
 
-import hashlib
 import json
 import shutil
 import subprocess
@@ -18,16 +17,14 @@ sys.path.insert(0, str(ROOT))
 
 from hoardstuff.packages.__main__ import main as check  # noqa: E402
 from hoardstuff.packages.checking import SECTIONS  # noqa: E402
+from hoardstuff.packages.signing import fingerprints  # noqa: E402
 
 INCLUDED = ROOT / "hoardstuff" / "packages" / "included"
 
 
-def fingerprints(folder: Path) -> dict[str, str]:
+def _files() -> dict[str, str]:
     return {
-        path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-        for section in SECTIONS
-        for path in sorted((folder / section).rglob("*"))
-        if path.is_file() and "__pycache__" not in path.parts
+        f"{section}/{name}": mark for section in SECTIONS for name, mark in fingerprints(INCLUDED / section).items()
     }
 
 
@@ -42,7 +39,7 @@ def main(source: Path) -> None:
     for section in SECTIONS:
         shutil.rmtree(INCLUDED / section, ignore_errors=True)
         shutil.copytree(source / section, INCLUDED / section, ignore=shutil.ignore_patterns("__pycache__"))
-    about = {"commit": git("rev-parse", "HEAD"), "files": fingerprints(INCLUDED)}
+    about = {"commit": git("rev-parse", "HEAD"), "files": _files()}
     (INCLUDED / "from.json").write_text(json.dumps(about, indent=2) + "\n")
 
 

@@ -101,7 +101,7 @@ class CollectionType(models.Model):
     @property
     def plugins(self) -> dict[str, dict]:
         """The plugins that its package names, by the name of each."""
-        return packages.plugins_of(self.lookup)
+        return packages.about_type(self).get("plugins", {})
 
     @property
     def camera(self):

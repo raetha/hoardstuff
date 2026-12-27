@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Add from a file" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Add from a file" %}</h1><a class="btn" href="{% url 'packages' %}">{% translate "Marketplace" %}</a></div>
+  <p>{% translate "A package is a zip file with a type, a theme, a service or a feature in it." %} <a href="https://github.com/raetha/hoardstuff-marketplace#making-your-own" target="_blank" rel="noreferrer">{% translate "How to make one" %}</a></p>
+  {% if refused %}<div class="callout" role="alert"><p>{{ refused }}</p>{% if refused.problems %}<ul>{% for problem in refused.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+  <form method="post" enctype="multipart/form-data">{% csrf_token %}
+    <label>{% translate "The file" %}<input type="file" name="file" accept=".zip,application/zip" required></label>
+    {% if allows %}<div class="callout" style="margin-top:20px"><h2>{% translate "Code that nobody checked" %}</h2>
+      <p>{% translate "Services and features hold code. Without the marketplace's signature, nobody checked it. It can read and change everything on this server, for everyone, and send it anywhere." %}</p>
+      <label class="tick"><input type="checkbox" name="trusted"><span>{% translate "I know who made it, and I trust them with everything on this server." %}</span></label></div>
+    {% else %}<p class="soft">{% translate "Types and themes hold no code, so anyone's can be added. Services and features have to come from the marketplace, unless HOARDSTUFF_UNSIGNED_PLUGINS is set for the container." %}</p>{% endif %}
+    <button class="btn go">{% translate "Add" %}</button></form>
+</div>
+{% endblock %}

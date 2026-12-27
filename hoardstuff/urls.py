@@ -37,6 +37,7 @@ from hoardstuff.inventory import type_views as types
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
+from hoardstuff.market import views as market
 from hoardstuff.notices import views as notices
 from hoardstuff.phone import views as phone
 from hoardstuff.plugins import pages as plugins
@@ -208,6 +209,13 @@ urlpatterns = [
     path("settings/", siteconfig.edit, name="settings"),
     path("settings/look/", siteconfig.look, name="look"),
     path("settings/types/", types.server_types, name="server_types"),
+    path("settings/marketplace/", market.every, name="packages"),
+    path("settings/marketplace/wait/", market.wait, name="packages_wait"),
+    path("settings/marketplace/look/", market.look, name="packages_look"),
+    path("settings/marketplace/update/", market.update_all, name="packages_update"),
+    path("settings/marketplace/add/", market.add, name="package_add"),
+    path("settings/marketplace/<slug:key>/", market.one, name="package"),
+    path("settings/marketplace/<slug:key>/change/", market.change, name="package_change"),
     path("settings/database/", siteconfig.database, name="database"),
     path("site/<slug:name>.png", siteconfig.logo, name="logo"),
     path("settings/backups/", backups.backups, name="backups"),
@@ -251,6 +259,7 @@ urlpatterns = [
     path("setup/database/", setup.database, name="setup_database"),
     path("setup/database/<slug:kind>/", setup.other_database, name="setup_other_database"),
     path("setup/server/", setup.server, name="setup_server"),
+    path("setup/collect/", setup.choose_packages, name="setup_packages"),
     path("setup/account/", setup.account, name="setup_account"),
     path("setup/ready/", setup.ready, name="setup_ready"),
     path("signup/", accounts.signup, name="signup"),

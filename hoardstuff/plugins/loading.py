@@ -77,7 +77,7 @@ def _service(package: packages.Package):
     made = [cls() for cls in classes]
     if (does := _does(made)) != {*spec["does"]}:
         raise ValueError(f"its service.json says it does {', '.join(spec['does'])}, but it does {', '.join(does)}")
-    if (kinds := {kind for one in made for kind in one.kinds}) != {*spec["kinds"]}:
+    if (kinds := {kind for one in made for kind in (*one.kinds, *one.series_kinds)}) != {*spec["kinds"]}:
         raise ValueError(f"its service.json has other “kinds” than its code, which has {', '.join(sorted(kinds))}")
     return module
 

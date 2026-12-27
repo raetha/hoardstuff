@@ -23,7 +23,9 @@ def service_mark(plugin):
     if isinstance(plugin, str):
         from .loading import loaded  # it needs the settings, which name this file
 
-        plugin = loaded().plugins[plugin]
+        plugin = loaded().plugins.get(plugin)
+        if plugin is None:  # someone turned it off
+            return ""
     if not plugin.icon:
         return format_html('<b class="mark" aria-hidden="true">{}</b>', str(plugin.name)[:1])
     parts = [(plugin.icon, "currentColor")] if isinstance(plugin.icon, str) else plugin.icon
