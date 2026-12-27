@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from hoardstuff import siteconfig
+from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
@@ -44,6 +45,36 @@ def test_what_a_member_adds_is_theirs(client, people, shelf):
     form = {"save": "1", "title": "Dune", "copies": "1", "owner": people["robin"].pk}
     client.post(reverse("item_new", args=[shelf.pk]), form)
     assert shelf.items.get().owner == people["sam"]
+
+
+def test_a_thing_is_given_to_someone_who_never_signed_in(client, people, shelf, book):
+    """Such as a child, whose link to choose a password nobody opened yet."""
+    people["robin"].is_staff = True
+    people["robin"].save()
+    client.force_login(people["robin"])
+    client.post(reverse("people"), {"name": "Kim", "username": "kim", "address": "kim@example.org"})
+    kim = User.objects.get(username="kim")
+    assert kim.invited
+    share = {"who": f"u{kim.pk}", "role": "member"}
+    client.post(reverse("collection_sharing", args=[shelf.pk]), share)
+    assert shelf.memberships.get().user == kim
+
+    client.post(reverse("item_edit", args=[book.pk]), {"title": book.title, "copies": "1", "owner": kim.pk})
+    book.refresh_from_db()
+    assert book.owner == kim
+    assert _can_edit(client, people["robin"], book)  # and can give it to someone else again
+    client.post(reverse("item_edit", args=[book.pk]), {"title": book.title, "copies": "1", "owner": people["robin"].pk})
+    book.refresh_from_db()
+    assert book.belongs_to == people["robin"]
+
+
+def test_a_family_manager_gives_a_thing_to_someone_else(client, people, films, family):
+    family.people.create(user=people["robin"])
+    film = Item.objects.create(collection=films, title="Alien", owner=people["sam"], added_by=people["sam"])
+    client.force_login(people["alex"])  # manages the family, and the collection is Sam's
+    client.post(reverse("item_edit", args=[film.pk]), {"title": "Alien", "copies": "1", "owner": people["robin"].pk})
+    film.refresh_from_db()
+    assert film.owner == people["robin"]
 
 
 def test_everyones_things_are_changed_by_managers_and_whoever_added_them(client, people, films, family):
