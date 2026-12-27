@@ -4,8 +4,8 @@ from django.urls import path
 from hoardstuff import languages
 from hoardstuff.accounts import views as accounts
 from hoardstuff.backups import views as backups
+from hoardstuff.bundles import views as bundles
 from hoardstuff.connections import views as connections
-from hoardstuff.decks import views as decks
 from hoardstuff.exporting import views as exporting
 from hoardstuff.files import views as files
 from hoardstuff.groups import views as groups
@@ -40,6 +40,7 @@ from hoardstuff.lists import views as lists
 from hoardstuff.mail import views as mail
 from hoardstuff.notices import views as notices
 from hoardstuff.phone import views as phone
+from hoardstuff.plugins import pages as plugins
 from hoardstuff.seeing import views as seeing
 from hoardstuff.setup import views as setup
 from hoardstuff.siteconfig import views as siteconfig
@@ -73,13 +74,7 @@ urlpatterns = [
     path("collections/<int:pk>/books/<int:book>/edit/", books.edit, name="book_edit"),
     path("collections/<int:pk>/books/<int:book>/count/", books.count, name="book_count"),
     path("collections/<int:pk>/books/<int:book>/delete/", books.delete, name="book_delete"),
-    path("collections/<int:pk>/decks/new/", decks.edit, name="deck_new"),
-    path("collections/<int:pk>/decks/<int:deck>/", decks.one, name="deck"),
-    path("collections/<int:pk>/decks/<int:deck>/edit/", decks.edit, name="deck_edit"),
-    path("collections/<int:pk>/decks/<int:deck>/fill/", decks.fill, name="deck_fill"),
-    path("collections/<int:pk>/decks/<int:deck>/put/", decks.put, name="deck_put"),
-    path("collections/<int:pk>/decks/<int:deck>/change/", decks.change, name="deck_change"),
-    path("collections/<int:pk>/decks/<int:deck>/delete/", decks.delete, name="deck_delete"),
+    path("collections/<int:pk>/into/<int:bundle>/", bundles.put, name="bundle_put"),
     path("collections/<int:pk>/settings/", setting.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", setting.collection_sharing, name="collection_sharing"),
     path("collections/<int:pk>/public/", setting.collection_public, name="collection_public"),
@@ -110,7 +105,7 @@ urlpatterns = [
     path("collections/<int:pk>/sync/<slug:service>/", links.sync_change, name="sync_change"),
     path("items/<int:pk>/", thing.item, name="item"),
     path("items/<int:pk>/lists/", lists.item_lists, name="item_lists"),
-    path("items/<int:pk>/decks/", decks.item_decks, name="item_decks"),
+    path("items/<int:pk>/into/", bundles.item_into, name="item_into"),
     path("items/<int:pk>/yours/", tracking.personal, name="personal"),
     path("items/<int:pk>/edit/", things.item_edit, name="item_edit"),
     path("items/<int:pk>/remove/", removing.item_remove, name="item_remove"),
@@ -273,4 +268,6 @@ urlpatterns = [
     path("worker.js", phone.worker, name="worker"),
     path("app.webmanifest", phone.manifest, name="manifest"),
     path("health/", health, name="health"),
+    # Last, so that no plugin can stand in for one of our own pages.
+    path("collections/<int:pk>/<slug:plugin>/<path:rest>", plugins.page, name="plugin_page"),
 ]

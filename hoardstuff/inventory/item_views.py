@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number, numbers
-from hoardstuff.decks import adding as into_deck
+from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
@@ -251,7 +251,7 @@ def item_one_more(request, pk):
     with history.doing(request.user, Action.Kind.ADD, thing) as done:
         before = thing.copies
         copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
-    deck = into_deck.put_new(request, thing, thing.copies - before)
+    into = into_bundle.put_new(request, thing, thing.copies - before)
     history.tell(
         request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
     )
@@ -261,7 +261,7 @@ def item_one_more(request, pk):
         else redirect("item", pk)
     )
     return popups.says(
-        after, "_added.html", {"item": thing, "counted": True, "deck": deck, "undo": history.button(done)}
+        after, "_added.html", {"item": thing, "counted": True, "into": into, "undo": history.button(done)}
     )
 
 
@@ -293,13 +293,13 @@ def _one_more_beside(request, thing, photo):
                 copies.count_more(pile, rest)
             else:
                 pile = new(rest)
-    deck = into_deck.put_new(request, item, 1) if item else None
+    into = into_bundle.put_new(request, item, 1) if item else None
     if pile:
-        deck = into_deck.put_new(request, pile, rest) or deck
+        into = into_bundle.put_new(request, pile, rest) or into
     item = item or pile
     said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
     history.tell(request, said % {"copies": many, "called": item.called}, done)
-    context = {"item": item, "many": many, "deck": deck, "undo": history.button(done)}
+    context = {"item": item, "many": many, "into": into, "undo": history.button(done)}
     adding = {"adding", "candidate"} & set(request.POST)
     after = redirect("item_find", thing.collection_id) if adding else redirect("item", item.pk)
     return popups.says(after, "_added.html", context)

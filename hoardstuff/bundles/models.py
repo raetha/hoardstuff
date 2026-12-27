@@ -4,6 +4,8 @@ deleting an account and moving to another database cover it all, also while the 
 from django.conf import settings
 from django.db import models
 from django.db.models import F
+from django.urls import reverse
+from django.utils.html import conditional_escape, format_html
 
 from hoardstuff.inventory.models import HERE, Collection, Item, Place
 
@@ -33,6 +35,21 @@ class Bundle(models.Model):
     def __str__(self):
         return kinds.of(self).called(self)
 
+    @property
+    def words(self) -> kinds.Words | None:
+        return kinds.of(self).words
+
+    @property
+    def href(self) -> str:
+        """Its own page, which its plugin has."""
+        return reverse("plugin_page", args=[self.collection_id, self.plugin, f"{self.pk}/"])
+
+    @property
+    def as_place(self) -> str:
+        """Where something in it is, with a link: "In the deck Goblins"."""
+        link = format_html('<a href="{}">{}</a>', self.href, self)
+        return format_html(conditional_escape(self.words.inside).replace("%(name)s", "{}"), link)
+
     def says(self, name: str) -> str:
         """A text in its data, or nothing."""
         found = self.data.get(name)
@@ -45,7 +62,7 @@ class InsideQuerySet(models.QuerySet):
         that is undone, and without what a plugin keeps that isn't there."""
         kept = {f"item__{name}": value for name, value in HERE.items()}
         return self.filter(
-            **kept, item__collection=F("bundle__collection"), bundle__plugin__in=[kind.plugin for kind in kinds.KINDS]
+            **kept, item__collection=F("bundle__collection"), bundle__plugin__in=[kind.plugin for kind in kinds.every()]
         )
 
 

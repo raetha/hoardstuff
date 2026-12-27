@@ -130,10 +130,19 @@ def _boxed(where):
     return [("set", _("Box sets"))] if inside else [("in", _("In a box set"))] if box else []
 
 
-def _decks(decks):
-    if decks is None:
-        return []
-    return [(str(deck.pk), deck.name) for deck in decks] or [("none", _("In no deck"))]
+def _bundles(kind):
+    def piles(bundles):
+        if bundles is None:
+            return []
+        return [(str(bundle.pk), bundle.name) for bundle in bundles] or [("none", str(kind.words.none))]
+
+    return piles
+
+
+def _held(kind, known, held):
+    """Which bundles of a kind a thing is in. None when it can't be in any."""
+    fitting = {pk for pk, shelf in known.items() if kind.fits(shelf)} if held else set()
+    return lambda item: held.get(item.pk, ()) if item.collection_id in fitting else None
 
 
 def _lent(late):
@@ -202,13 +211,14 @@ def _stars(rated):
     return [(str(int(rated)),) * 2] if rated is not None else []
 
 
-def facets_of(shelves, places=(), listed=None, lent=None, asked=None, decked=None) -> list[Facet]:
+def facets_of(shelves, places=(), listed=None, lent=None, asked=None, held=None) -> list[Facet]:
     """The ways to sort the things in these collections, the most telling first.
 
     *places* are the ones the person asking may see: anything kept elsewhere stays unsaid.
     *listed* has the lists that person made, by the number of each thing in them, and *lent* what lending.loans.out()
     says about the things that are lent out. *asked* are the collections that someone narrowed it down to, if they did:
-    those decide whether a thing is called unread or unwatched. *decked* has the decks that each card is in."""
+    those decide whether a thing is called unread or unwatched. *held* has the bundles that each thing is
+    in, such as decks, by kind."""
     shelves = list(shelves)
     found = {}  # key: (label, kind, collections that have it), for the fields of the types
     looked_for = set()  # what people look for one by one, such as a rare variety: each shows, however few have it
@@ -240,10 +250,9 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None, decked=Non
             "list", _("Your lists"), lambda i: tuple(listed.get(i.pk, ())),
             lambda lists: [(str(one.pk), one.name) for one in lists], chosen=True,
         ),
-        Facet(
-            "deck", _("Decks"),
-            lambda i: decked.get(i.pk, ()) if decked and known[i.collection_id].type.has.decks else None,
-            _decks, chosen=True, some=True,
+        *(
+            Facet(kind.key, kind.words.many, _held(kind, known, its), _bundles(kind), chosen=True, some=True)
+            for kind, its in (held or {}).items()
         ),
         Facet("far", _("How far you are"), of("far"), _far_piles(asked or shelves), chosen=True),
         Facet("stars", _("Your rating, out of 5"), of("rated"), _stars, ordered="down", chosen=True, some=True),

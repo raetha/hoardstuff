@@ -13,8 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff import card_games
 from hoardstuff.accounts.models import User
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK, DECK
-from hoardstuff.decks.keeping import put as put_in_deck
+from hoardstuff.bundles.kinds import BOOK, named
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import additions, boxes, copies, covers, details, places, printed_books, removing, spines
@@ -717,7 +716,7 @@ class Command(BaseCommand):
             "Old friends": {"format": "custom", "format_name": "Kitchen table"},
         }  # fmt: skip
         decks = {
-            name: bundles.start(DECK, cards, name, said | {"game": MAGIC}, owner=cards.owner)
+            name: bundles.start(named("decks", "deck"), cards, name, said | {"game": MAGIC}, owner=cards.owner)
             for name, said in decks.items()
         }
         for title, kind, colors, many, name, inside in rows(PLAYED):
@@ -726,7 +725,7 @@ class Command(BaseCommand):
             card.save()
             if name:
                 lead = "commander" if title.startswith("Breya") else ""
-                put_in_deck(decks[name], card, int(inside), lead)
+                bundles.put(decks[name], card, int(inside), lead)
 
     def _lend(self, title, owner, to, ago, *, due=None, back=None, note=""):
         today = date.today()

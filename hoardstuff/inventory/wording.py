@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from django import template
 from django.utils.translation import get_language, gettext, gettext_noop
 
-from hoardstuff.packages import COLLECTIONS, THEMES
+from hoardstuff.packages import COLLECTIONS, PLUGINS, SUBTYPES, THEMES
 
 register = template.Library()
 
@@ -23,7 +23,7 @@ def _words() -> set[str]:
     from . import details
 
     found = {SERIES, SET}
-    for package in (*COLLECTIONS, *THEMES.values()):
+    for package in (*COLLECTIONS, *SUBTYPES, *THEMES.values(), *PLUGINS.values()):
         found |= package.words
     for series in (SERIES, SET):
         kind = SimpleNamespace(maker_label="", series_label=series, signable=True)
@@ -35,7 +35,7 @@ def _words() -> set[str]:
 def _translated(language: str) -> dict[str, str]:
     """What the packages themselves have in a language. Two that use one word can share its translation."""
     found = {}
-    for package in (*COLLECTIONS, *THEMES.values()):
+    for package in (*COLLECTIONS, *SUBTYPES, *THEMES.values(), *PLUGINS.values()):
         found = package.locale.get(language, {}).get("words", {}) | found
     return found
 

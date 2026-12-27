@@ -1,0 +1,33 @@
+<div class="wall top" style="{{ here.wall }}">
+  <div>
+    <p><a href="{{ here.shelf.href }}?view=decks">{{ here.shelf.name }}</a></p>
+    <h1>{{ deck }}</h1>
+    <p><strong>{{ deck.counted }}</strong>{% for part in deck.beside %}. {{ part.name }}: {{ part.total }}{% endfor %}</p>
+    <p>{% if deck.type_name %}{{ deck.type_name }}{% if deck.data.style %}, {% endif %}{% endif %}{{ deck.data.style }}{% if here.shelf.several %}{% if deck.type_name or deck.data.style %}. {% endif %}{% blocktranslate trimmed with owner=deck.bundle.owner %}Made by {{ owner }}{% endblocktranslate %}{% endif %}</p>
+    {% if deck.dots %}<p>{% include "_dots.html" %}</p>{% endif %}
+  </div>
+  {% if can_change %}<div class="row">
+    <a class="btn" href="{{ deck.href }}edit/" data-popup>{% translate "Edit" %}</a>
+    <a class="btn" href="{{ deck.href }}fill/">{% translate "Pick from the collection" %}</a>
+    <a class="btn go" href="{% scan_into deck.bundle %}">{% translate "Scan or look up cards" %}</a>
+  </div>{% endif %}
+</div>
+<div class="wall tools" style="{{ here.wall }}">
+  <div class="pick" role="group" aria-label="{% translate "View" %}"><a href="?"{% if not pictures %} aria-current="true"{% endif %}>{% translate "List" %}</a><a href="?view=pictures"{% if pictures %} aria-current="true"{% endif %}>{% translate "Pictures" %}</a></div>
+</div>
+<div class="wrap">
+  {% if deck.kinds %}<ul class="glance" aria-label="{% translate "How many of each kind" %}">{% for kind in deck.kinds %}<li><span class="soft">{{ kind.name }}</span> {{ kind.total }}</li>{% endfor %}</ul>{% endif %}
+  {% if deck.data.note or deck.bundle.place %}<dl>{% if deck.bundle.place %}<dt>{% translate "Where the deck is" %}</dt><dd>{% place deck.bundle.place %}</dd>{% endif %}{% if deck.data.note %}<dt>{% translate "Notes" %}</dt><dd>{{ deck.data.note|linebreaksbr }}</dd>{% endif %}</dl>{% endif %}
+  {% if not deck.rows %}<h2>{% translate "No cards in it yet" %}</h2>{% if can_change %}<p>{% translate "Scan the cards one by one, or pick some that are in the collection already. A card that is new gets added to both." %}</p>{% endif %}{% endif %}
+  {% for group in deck.groups %}<section class="deck-part"><h2>{{ group.name }} <span class="soft">{{ group.total }}</span></h2>
+  {% if pictures %}<div class="grid">{% for row in group.rows %}{% with thing=row.thing %}<a href="{{ thing.href }}">{% picture thing %}<span><strong>{{ thing.called }}</strong>{% if row.count > 1 %}<small>×{{ row.count }}</small>{% endif %}{% if thing.lent %}<small class="lent">{{ thing.lent }}</small>{% endif %}</span></a>{% endwith %}{% endfor %}</div>
+  {% else %}<ul class="deck-cards">{% for row in group.rows %}{% with thing=row.thing called=row.thing.called %}<li id="card-{{ row.n }}">
+    <span class="thumb" aria-hidden="true">{% picture thing %}</span>
+    <div><a href="{{ thing.href }}">{{ called }}</a><small>{% include "_about.html" %}{% if here.shelf.several and thing.whose %}. {{ thing.whose }}{% endif %}{% if thing.lent %}. <span class="lent">{{ thing.lent }}</span>{% endif %}</small></div>
+    {% if can_change and thing.can_change %}<form method="post" action="{{ deck.href }}change/">{% csrf_token %}<input type="hidden" name="row" value="{{ row.n }}">
+      <span class="how-many" role="group" aria-label="{% blocktranslate trimmed %}How many of {{ called }}{% endblocktranslate %}"><button name="fewer" value="1" aria-label="{% blocktranslate trimmed %}One fewer {{ called }}{% endblocktranslate %}">−</button><b>{{ row.count }}</b><button name="more" value="1" aria-label="{% blocktranslate trimmed %}One more {{ called }}{% endblocktranslate %}">+</button></span>
+      <button class="btn" name="out" value="1" aria-label="{% blocktranslate trimmed %}Take out {{ called }}{% endblocktranslate %}">{% translate "Take out" %}</button></form>
+    {% if parts|length > 1 or others %}<details class="menu-of"><summary aria-label="{% blocktranslate trimmed %}Move {{ called }}{% endblocktranslate %}">{% translate "Move" %}</summary><form class="row" method="post" action="{{ deck.href }}change/">{% csrf_token %}<input type="hidden" name="row" value="{{ row.n }}">{% for part, name in parts %}{% if part != row.part %}<button class="btn" name="part" value="{{ part }}">{{ name }}</button>{% endif %}{% endfor %}{% for other in others %}<button class="btn" name="to" value="{{ other.n }}">{{ other }}</button>{% endfor %}</form></details>{% endif %}
+    {% else %}<b class="count">{{ row.count }}</b>{% endif %}</li>{% endwith %}{% endfor %}</ul>{% endif %}</section>{% endfor %}
+  {% if can_change %}<form method="post" action="{{ deck.href }}delete/" style="margin-top:48px"><details>{% csrf_token %}<summary><span class="btn bad">{% translate "Take the deck apart" %}</span></summary><p style="margin-top:14px">{% translate "Its cards stay in the collection, and are free for another deck." %}</p><div class="row">{% if deck.rows %}<button class="btn" name="keep" value="1">{% translate "Only take all cards out" %}</button>{% endif %}<button class="btn bad">{% translate "Delete the deck" %}</button></div></details></form>{% endif %}
+</div>

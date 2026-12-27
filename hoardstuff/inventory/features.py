@@ -1,5 +1,5 @@
 """What HoardStuff can do for a type of collection, by name. Pages and jobs ask for a feature, such as
-`shelf.type.has.decks`, and never which type something is. A type's package says which it has, so that another type can
+`shelf.type.has.issues`, and never which type something is. A type's package says which it has, so that another type can
 have the same. Some follow from its shape.
 
 This needs nothing but Python, since it is also what a package is checked with (packages/checking.py)."""
@@ -21,7 +21,6 @@ class Features:
     # ---- from what it is
     progress: str = ""  # which words people use for how far they are: WORDS in tracking/models.py
     page_count: bool = False  # they can also say at which page, or how long they listened
-    decks: bool = False
     places: str = ""  # "coins" or "stamps", when books with a place for each can be made: slots.py
     recognized: bool = False  # the camera knows it by its picture
     one_card: bool = False  # the copies of one are shown as one tile, each with photos of its own: copies.py

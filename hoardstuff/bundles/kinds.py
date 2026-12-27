@@ -8,12 +8,28 @@ MOST_TEXT = 100_000  # letters, for a rule that says no less
 
 
 @dataclass(frozen=True)
+class Words:
+    """What people read about a kind that holds things, on the pages of HoardStuff itself. Each can be lazy."""
+
+    one: str  # "Deck"
+    many: str  # "Decks"
+    inside: str  # "In the deck %(name)s"
+    none: str  # "In no deck"
+    start: str  # "Start a deck"
+    choose: str  # "These go in the deck", before a list of them
+    also: str  # "and in the deck", the same after another choice
+    put_here: str  # "Put the one here in the deck", about a thing that is in the collection already
+    all_in: str  # "Every copy of %(thing)s is in this deck already."
+    parts: dict[str, str] = field(default_factory=dict)  # what each part is called
+
+
+@dataclass(frozen=True)
 class Kind:
     plugin: str
     key: str
-    feature: str  # the feature of a type that it is for: inventory/features.py
     # What its data can have: {"text": 300}, or {"words": 50, "each": 300} for a list of texts.
     keeps: dict[str, dict] = field(hash=False)
+    feature: str = ""  # the feature of a type that it is for, instead of those whose package names the plugin
     parts: tuple[str, ...] = ("",)  # that a thing can be in. The first is where it goes without one
     owned: bool = False  # whether it is of one person, who can change it. Or else of whoever manages the collection
     holds: bool = False  # whether the things in it are really there, and not in their place
@@ -21,12 +37,18 @@ class Kind:
     # Goes over the data once more. None when it makes no sense at all.
     check: Callable[[dict], dict | None] = field(default=lambda data: data, hash=False)
     called: Callable = field(default=lambda bundle: bundle.name, hash=False)  # its name for whoever looks
+    words: Words | None = field(default=None, hash=False)  # for one that holds things
 
     def fits(self, shelf) -> bool:
-        return bool(getattr(shelf.type.has, self.feature)) and not (self.holds and shelf.public)
+        there = getattr(shelf.type.has, self.feature) if self.feature else self.plugin in shelf.type.plugins
+        return bool(there) and not (self.holds and shelf.public)
 
     def clean(self, data) -> dict | None:
         """What of this may be kept. It can come from a form, or from a file that someone altered."""
+        checked = self.check(self._cut(data))
+        return None if checked is None else self._cut(checked)
+
+    def _cut(self, data) -> dict:
         found = {}
         for name, rule in self.keeps.items() if isinstance(data, dict) else ():
             value = data.get(name)
@@ -38,20 +60,7 @@ class Kind:
                 value = value.strip()[: rule.get("text", MOST_TEXT)].strip()
             if value:
                 found[name] = value
-        return self.check(found)
-
-
-def _deck(data: dict) -> dict:
-    from hoardstuff import card_games
-
-    game = card_games.of(data.get("game", ""))
-    if data.get("format") not in {card_games.CUSTOM, *game.deck_types}:
-        data.pop("format", None)
-    if data.get("format") != card_games.CUSTOM:
-        data.pop("format_name", None)
-    said = data.pop("colors", ())
-    colors = [color for color in game.colors if color in said]
-    return data | ({"colors": colors} if colors else {})
+        return found
 
 
 def _book(data: dict) -> dict | None:
@@ -69,20 +78,8 @@ def _book_name(book) -> str:
     return name_of(book)
 
 
-DECK = Kind(
-    "decks", "deck", "decks",
-    {
-        "game": {"text": 300},  # as the maker of its cards says it
-        "format": {"text": 20},  # its type: a key in its game's deck_types, or CUSTOM
-        "format_name": {"text": 60},  # what someone calls a custom one
-        "style": {"text": 60},  # such as Aggro
-        "colors": {"words": 20, "each": 60},  # what someone said. Nothing for what its cards say
-        "note": {"text": 2000},
-    },
-    parts=("main", "commander", "extra", "side"), owned=True, holds=True, check=_deck,
-)  # fmt: skip
 BOOK = Kind(
-    "coin-books", "book", "places",
+    "coin-books", "book",
     {
         "printed": {"text": 40},  # the key of one from printed_books.py. The rest says it here
         "maker": {"text": 300},  # the country
@@ -90,14 +87,24 @@ BOOK = Kind(
         "lines": {"text": 20_000},  # what has a place in it, as someone wrote it
         "left_out": {"words": 1500, "each": 300},  # the keys of places that nobody here wants to fill
     },
-    check=_book, called=_book_name,
+    feature="places", check=_book, called=_book_name,
 )  # fmt: skip
-KINDS = (DECK, BOOK)
-NONE = Kind("", "", "", {})
+NONE = Kind("", "", {})
+
+
+def every() -> tuple[Kind, ...]:
+    """All that this server knows: what its plugins keep, and coin books."""
+    from hoardstuff.plugins import running  # it needs the tables to be there
+
+    return (*running.kinds(), BOOK)
+
+
+def holding() -> list[Kind]:
+    return [kind for kind in every() if kind.holds]
 
 
 def named(plugin: str, key: str) -> Kind | None:
-    return next((kind for kind in KINDS if (kind.plugin, kind.key) == (plugin, key)), None)
+    return next((kind for kind in every() if (kind.plugin, kind.key) == (plugin, key)), None)
 
 
 def of(bundle) -> Kind:

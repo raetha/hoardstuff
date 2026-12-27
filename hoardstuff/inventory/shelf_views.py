@@ -13,8 +13,8 @@ from hoardstuff import public_links
 from hoardstuff.asked import kept, page_of
 from hoardstuff.bundles import keeping as bundles
 from hoardstuff.bundles.kinds import BOOK
-from hoardstuff.decks import showing as decks
 from hoardstuff.lending import loans
+from hoardstuff.plugins import running
 from hoardstuff.tracking.accounts import signs
 
 from . import additions, boxes, columns, copies, facets, looks, narrowing, private, sections, slots
@@ -63,7 +63,8 @@ def _view_asked(request, shelf, twice) -> tuple[str, dict, dict]:
     missing |= {"shelf": flat and shelf.usual_view != "shelf", "album": not flat and shelf.usual_view != "album"}
     if shelf.public:
         views.pop("books", None)  # what someone is after is for those they share with
-        views.pop("decks", None)
+        for key in running.views_of(shelf.type):
+            views.pop(key, None)
     if view not in views or missing.get(view) and not asked_for:  # such as when its last series is gone
         view = shelf.usual_view
     if asked_for:
@@ -174,8 +175,9 @@ def _collection_page(request, shelf):
         narrowed = query or only or whose or where or picked
         gaps = not (shelf.public or narrowed or whole_series.is_quiet(shelf))
         sets = _in_sets(request.user, shelf, page, sizes, gaps=gaps)
+    own_view = view in running.views_of(shelf.type)
     landing = (
-        parts and view not in ("books", "decks") and not picked and not any(name in request.GET for name in NARROWS)
+        parts and view != "books" and not own_view and not picked and not any(name in request.GET for name in NARROWS)
     )
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
@@ -203,7 +205,7 @@ def _collection_page(request, shelf):
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
             "books": slots.lay_out(request.user, shelf, books) if view == "books" else [],
-            "decks": decks.laid_out(request.user, shelf) if view == "decks" else [],
+            "own_view": own_view, "shown": running.view(request, shelf, view) if own_view else "",
             "has_books": "books" in views, "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),

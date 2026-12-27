@@ -10,7 +10,7 @@ from django.db import transaction
 from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item, Place
 
 from . import kinds
-from .kinds import KINDS, Kind
+from .kinds import Kind
 from .models import Bundle, Inside
 
 # ---- the bundles of a collection
@@ -59,7 +59,7 @@ def open_to(kind: Kind, shelf, user) -> list[Bundle]:
 def called(shelves, words: str) -> list[Bundle]:
     """What people play with or fill themselves, with all of these words in its name."""
     words = words.casefold().split()
-    known = {kind: [pk for pk, shelf in shelves.items() if kind.fits(shelf)] for kind in KINDS if kind.holds}
+    known = {kind: [pk for pk, shelf in shelves.items() if kind.fits(shelf)] for kind in kinds.holding()}
     if not words:
         return []
     return [
@@ -116,8 +116,21 @@ def holding(user, items) -> dict[int, list[tuple[Inside | None, int]]]:
     }
 
 
+def at(places, shelves) -> list[Bundle]:
+    """The bundles that hold things and are kept in one of these places themselves."""
+    found = Bundle.objects.filter(place__in=places, collection__in=shelves)
+    return [
+        bundle for bundle in found if kinds.of(bundle).holds and kinds.of(bundle).fits(shelves[bundle.collection_id])
+    ]
+
+
+def by_kind(shelves) -> dict[Kind, dict[int, tuple[Bundle, ...]]]:
+    """For a search: which bundles each thing is in, for every kind that holds things."""
+    return {kind: by_item(kind, shelves) for kind in kinds.holding()}
+
+
 def by_item(kind: Kind, shelves) -> dict[int, tuple[Bundle, ...]]:
-    """The bundles of a kind that each thing is in, for a search. A thing in none isn't there."""
+    """The bundles of a kind that each thing is in. A thing in none isn't there."""
     known = [pk for pk, shelf in shelves.items() if kind.fits(shelf)]
     bundles = {one.pk: one for one in of_kind(kind).filter(collection__in=known)} if known else {}
     if not bundles:

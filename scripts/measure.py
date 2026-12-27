@@ -98,8 +98,7 @@ def fill_cards(alex: User, total: int) -> tuple[Collection, int, int]:
     """As many cards in sets of 250, with decks. One of them is a land that comes in 200 printings, and of which there
     are 30 copies that each have a grade of their own."""
     from hoardstuff.bundles import keeping as bundles
-    from hoardstuff.bundles.kinds import DECK
-    from hoardstuff.decks import keeping
+    from hoardstuff.bundles.kinds import named
 
     shelf = Collection.objects.create(owner=alex, name="Cards", type=CollectionType.objects.get(slug="card-games"))
     made = {"collection": shelf, "maker": "Magic: The Gathering", "source": "scryfall"}
@@ -119,9 +118,9 @@ def fill_cards(alex: User, total: int) -> tuple[Collection, int, int]:
             data={"certificate_number": str(n)}, place=boxes[n % 20],
         )  # fmt: skip
     for n in range(20):
-        deck = bundles.start(DECK, shelf, f"Deck {n}", {"game": made["maker"]}, owner=alex)
+        deck = bundles.start(named("decks", "deck"), shelf, f"Deck {n}", {"game": made["maker"]}, owner=alex)
         for card in cards[n * 60 : n * 60 + 60]:
-            keeping.put(deck, card)
+            bundles.put(deck, card)
     return shelf, forest.pk, deck.pk
 
 

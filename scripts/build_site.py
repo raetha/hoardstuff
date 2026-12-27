@@ -238,7 +238,6 @@ class Demo:
         """Writes down every thing for the search page, with what demo.js needs to narrow and sort them."""
         from hoardstuff.asked import PER_PAGE
         from hoardstuff.bundles import keeping as bundles
-        from hoardstuff.bundles.kinds import DECK
         from hoardstuff.inventory import facets, finding, things
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
@@ -256,7 +255,7 @@ class Demo:
             raise BadSite(f"demo: the search page lacks {len(missing)} things")
         texts, lent = self.texts(seen), out(self.person, items)
         ways = facets.facets_of(shelves.values(), Places(self.person), by_item(self.person), lent,
-                               decked=bundles.by_item(DECK, shelves))  # fmt: skip
+                               held=bundles.by_kind(shelves))  # fmt: skip
         ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding.in_order(items, sort)] for sort in finding.SORTS}
         found = [

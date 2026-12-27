@@ -5,9 +5,9 @@ from django.utils.functional import lazystr
 
 from hoardstuff import packages
 
-from .base import CUSTOM, MAIN, REGULAR, SIDE, CardGame, DeckType, SmallPrint
+from .base import REGULAR, CardGame, SmallPrint
 
-__all__ = ["CUSTOM", "GAMES", "REGULAR", "CardGame", "DeckType", "SmallPrint", "made_from", "of"]
+__all__ = ["GAMES", "REGULAR", "CardGame", "SmallPrint", "made_from", "of"]
 
 
 class _Said:
@@ -30,7 +30,7 @@ def made_from(spec: dict) -> CardGame:
     """The game that a package describes."""
     name, *also = spec["is"]["maker"]
     finish = spec.get("choices", {}).get("finish", {})
-    decks, scanning = (spec.get("plugins", {}).get(plugin, {}) for plugin in ("decks", "card-scanning"))
+    scanning = spec.get("plugins", {}).get("card-scanning", {})
     printed = dict(scanning.get("small_print", {}))
     if "foil_mark" in printed:
         printed["foil_mark"] = tuple(printed["foil_mark"])
@@ -45,17 +45,6 @@ def made_from(spec: dict) -> CardGame:
         small_print=SmallPrint(**printed),
         backs=tuple(int(one, 16) for one in scanning.get("backs", ())),
         tcgplayer=spec.get("services", {}).get("tcgplayer", ""),
-        deck_types={
-            key: DeckType(_said(one["name"]), one.get("size", 0), "exactly" in one)
-            for key, one in decks.get("types", {}).items()
-        },
-        parts=tuple(decks.get("parts", (MAIN, SIDE))),
-        kinds=tuple((kind["word"], _said(kind["name"])) for kind in decks.get("kinds", ())),
-        last=decks.get("last", ""),
-        extra=tuple(decks.get("extra", ())),
-        styles=tuple(decks.get("styles", ())),
-        colors=dict(decks.get("colors", {})),
-        colorless=decks.get("colorless", ""),
     )
 
 

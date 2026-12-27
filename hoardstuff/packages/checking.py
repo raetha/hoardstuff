@@ -17,7 +17,7 @@ from pathlib import Path
 from hoardstuff.colors import READABLE, contrast
 from hoardstuff.inventory.features import SHAPES, Features
 
-from . import for_plugins
+from . import code, for_plugins, plugin_checking
 from .parts import is_number, text, texts
 
 FORMAT = 1  # raised when a package written for the one before would no longer be understood
@@ -26,6 +26,7 @@ MOST_FIELDS = 60
 SECTIONS = {
     "collections": "collection.json",
     "themes": "theme.json",
+    "features": "plugin.json",
 }  # the folder of each kind of package, and its file
 
 VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
@@ -49,6 +50,7 @@ KNOWN = {
     "lookup",
     "signable",
     "features",
+    "plugins",
     "statistics",
     "asks",
     "called",
@@ -390,6 +392,12 @@ def theme_problems(spec) -> list[str]:
     return found
 
 
+def plugin_problems(spec) -> list[str]:
+    """What is wrong with what a plugin.json says. Its code is for code.py."""
+    needed = ("format", "package", "version", "name", "about")
+    return _of_every(spec, needed, {*needed, "permissions", "keeps"}) or plugin_checking.problems(spec)
+
+
 def problems(spec) -> list[str]:
     """What is wrong with what a collection.json says."""
     if found := _of_every(spec, NEEDED, KNOWN):
@@ -404,6 +412,7 @@ def problems(spec) -> list[str]:
         found.append("“lookup” has to be 2 to 12 small letters.")
     if "signable" in spec and spec["signable"] is not True:
         found.append("“signable” can only be true. Leave it out otherwise.")
+    found += for_plugins.problems(spec.get("plugins", {}))
     found += _features(spec.get("features", {})) + (wrong := _fields(spec["fields"]))
     if not wrong:
         found += _elsewhere(spec)
@@ -529,9 +538,13 @@ def in_language(spec: dict, given) -> list[str]:
 def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     """What a package says, and its translations by language. Raises Problems."""
     main = SECTIONS[section]
-    found, allowed = [], re.compile(rf"{re.escape(main)}|README\.md|locale(/[a-z-]+\.json)?")
+    allowed = rf"{re.escape(main)}|README\.md|"
+    allowed += r"templates(/[a-z_]+\.html)?|[a-z_]+\.py" if section == "features" else r"locale(/[a-z-]+\.json)?"
+    found, allowed = [], re.compile(allowed)
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
+        if "__pycache__" in path.parts:  # Python makes it where the plugin runs
+            continue
         if path.is_symlink() or not allowed.fullmatch(name):
             found.append(f"{name} can't be in a package.")
     if not (folder / main).is_file():
@@ -542,9 +555,11 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     check = problems
     if section == "themes":
         check = theme_problems
+    elif section == "features":
+        check = plugin_problems
     elif isinstance(spec, dict) and "of" in spec:
         check = subtype_problems
-    if found := check(spec):
+    if found := check(spec) or (code.problems(folder) if section == "features" else []):
         raise Problems(found)
     if spec["package"] != folder.name:
         raise Problems([f"The folder is called {folder.name}, but the package {spec['package']}."])

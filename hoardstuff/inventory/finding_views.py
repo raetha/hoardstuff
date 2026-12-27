@@ -56,7 +56,7 @@ def search(request):
         "hidden": [(key, value) for key, values in request.GET.lists() if key not in own for value in values],
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
         "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
-        "decks": bundles.called(mine, query) if page.number == 1 else [],
+        "bundles": bundles.called(mine, query) if page.number == 1 else [],
         "in_pictures": page.number == 1 and len(chips) == 1 and phrases.can_find(query),
     }  # fmt: skip
     return render(request, "search.html", context)

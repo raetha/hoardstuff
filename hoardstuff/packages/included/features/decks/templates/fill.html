@@ -1,0 +1,15 @@
+<div class="wrap" style="max-width:1040px">
+  <p><a href="{{ here.shelf.href }}?view=decks">{{ here.shelf.name }}</a> › <a href="{{ deck.href }}">{{ deck }}</a></p>
+  <div class="head"><h1>{{ title }}</h1></div>
+  <p>{% blocktranslate trimmed with counted=deck.counted %}In it now: {{ counted }}{% endblocktranslate %}</p>
+  <form class="pick-things"><input type="hidden" name="find" value="1">
+    <label class="hide" for="fill-q">{% translate "Name, set or kind of card" %}</label><input id="fill-q" type="search" name="q" value="{{ query }}" placeholder="{% translate "Name, set or kind of card" %}">
+    <label class="tick"><input type="checkbox" name="loose" value="1"{% if loose %} checked{% endif %}> <span>{% translate "Only what is in no deck" %}</span></label>
+    <button class="btn">{% translate "Show" %}</button></form>
+  {% if found %}<form method="post" data-once>{% csrf_token %}
+    <ul class="deck-cards">{% for one in found %}{% with thing=one.thing most=one.can_go %}<li><label class="tick"><input type="checkbox" name="item" value="{{ thing.n }}"> <span class="thumb" aria-hidden="true">{% picture thing %}</span> <span>{{ thing.called }}<small>{% include "_about.html" %}{% if one.others %}. {% blocktranslate trimmed with decks=one.others %}In {{ decks }}{% endblocktranslate %}{% endif %}{% if one.already %}. {% blocktranslate trimmed with many=one.already %}{{ many }} in this deck already{% endblocktranslate %}{% endif %}</small></span></label>
+      {% if most > 1 %}<label class="few-of">{% blocktranslate trimmed %}of {{ most }}{% endblocktranslate %} <input name="count-{{ thing.n }}" type="number" min="1" max="{{ most }}" value="1" inputmode="numeric" aria-label="{% blocktranslate trimmed with called=thing.called %}How many of {{ called }}{% endblocktranslate %}"></label>{% endif %}</li>{% endwith %}{% endfor %}</ul>
+    {% if more %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to narrow it down.{% endblocktranslate %}</p>{% endif %}
+    <div class="row stay"><button class="btn go">{% translate "Put the ticked ones in" %}</button></div></form>
+  {% else %}<p>{% if loose %}{% translate "No card fits that is in no deck." %}{% else %}{% translate "No card fits." %}{% endif %}</p>{% endif %}
+</div>

@@ -38,9 +38,9 @@ def test_what_a_type_names_is_there(slug, has):
 
 def test_a_type_that_someone_made_has_what_it_is_looked_up_as():
     own = CollectionType(slug="own", name="My cards", lookup="cards", shape="box")
-    assert own.has.decks and own.has.recognized and not own.has.flat
+    assert "decks" in own.plugins and own.has.recognized and not own.has.flat
     assert own.series_label == "Series"
-    assert not CollectionType(slug="pens", name="Pens", shape="object").has.decks
+    assert not CollectionType(slug="pens", name="Pens", shape="object").plugins
 
 
 def test_asking_the_database():

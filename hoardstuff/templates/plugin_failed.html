@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{% translate "That didn't work" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <h1>{% translate "That didn't work" %}</h1>
+  <p>{% blocktranslate trimmed with name=name|said %}The plugin {{ name }} has a fault. Nothing was changed. Whoever runs this server finds more about it in the log.{% endblocktranslate %}</p>
+  <p><a class="btn" href="{% url 'collection' shelf.pk %}">{% translate "Back to the collection" %}</a></p>
+</div>
+{% endblock %}

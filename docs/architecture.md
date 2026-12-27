@@ -25,7 +25,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
-- `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types and themes as packages".
+- `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types, themes and plugins as packages".
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
@@ -164,7 +164,7 @@ A deck is a bundle ([What plugins keep](#what-plugins-keep)) that belongs to one
 - The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.
 - Colors are Scryfall's `color_identity`: also those in the text of a card, since that decides which decks it can be in with a commander. They are shown as dots of our own beside the words, not with the game's signs.
 
-**What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
+**The pages** are the plugin's, in the marketplace's `features/decks/`. **What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
 
 ## What plugins keep
 
@@ -175,6 +175,18 @@ Everything that a plugin stores is in two tables, whichever plugin it is. A `Bun
 - **A bundle belongs to one person, or to nobody.** Who may change it follows from that: its owner, or whoever manages the collection.
 - **Whether the things in it are really there** is up to the kind too (`holds`). A card in a deck isn't in its box, so everything that says where things are counts it there, without knowing what a deck is.
 - The names of a plugin and of a kind are stored, so they are never changed.
+
+## Plugins with features
+
+A plugin that adds a feature, such as Decks, is a folder in the marketplace's `features/`: a `plugin.json` with what it asks for and keeps, its code, and its pages. A type's package names the plugins it is for. Services are still plugins of [another kind](plugins.md).
+
+- **One interface** (`plugins/features.py`). A plugin imports from there and from a short list of harmless parts of Python. It gets a `Here`, which stands for one person looking at one collection, and through it stand-ins for things and for what it keeps (`plugins/here.py`). So who may see and change what is decided in one place, and a plugin that forgets to ask can't show more than the person may see. Private details never get there.
+- **What it asks for** (`permissions`) is said in words to whoever installs it (`plugins/asking.py`), and using anything else fails.
+- **The check of its code** (`packages/code.py`) refuses other imports, names that start with an underscore, and ways to run a text as code. It isn't a wall: Python has none, and code that runs inside HoardStuff could get around it. It stops mistakes and makes what is odd stand out, for whoever reads the code before it is signed. A second process for each plugin would be a wall, but needs memory that a small machine doesn't have.
+- **Its pages** are filled in by a template engine of their own, which finds none of our templates and gets nothing but what the plugin gives. No scripts, and no text marked as safe. `plugins/pages.py` puts the result in a page of ours, at `/collections/<number>/<plugin>/…`, last in `urls.py` so that no plugin can stand in for one of our pages.
+- **A page that is only opened changes nothing:** writing fails without a form. All that a form changes is one transaction, so a fault halfway leaves nothing behind.
+- **HoardStuff's own pages stay whole.** What they ask a plugin (`plugins/running.py`) is left out when it fails, and one that can't be loaded is left out altogether.
+- **What holds things is shown by HoardStuff itself**, with the words of the plugin (`Words` in `bundles/kinds.py`): where copies are, putting a thing in while scanning or from its page, places, and the search. So a plugin for something else that holds things gets all of that by describing it.
 
 ## What goes with something else
 
@@ -237,11 +249,11 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
 - **The built-in types** are compared with their packages, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
 
-## Types and themes as packages
+## Types, themes and plugins as packages
 
-A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`.
+A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`, and plugins with features under `features/`.
 
-- **No code.** A package only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
+- **No code**, but in plugins. A type or theme only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
 - **Statistics** are in it too: what to add up, such as pages (`facts`), and which charts come first (`charts`). There are four kinds of chart: things counted by a detail, a number added up by a detail, how things spread over sizes, and the years they came out in. After those come the other details, by themselves. `inventory/statistics.py` draws them.
 - **What others call things** is in it as well: which columns of a spreadsheet belong to which detail (`called`), what each is in the words of schema.org for exports (`schema`), what a search can be narrowed by (`asks`), and which shops may have one (`shops`, `shop_words`). A shop is only a link, over https, and nothing goes there until someone follows it.
 - **A subtype** is a package with `of`, such as Magic for card games. It adds to one type and changes nothing in it: details, choices, statistics and what plugins need to know. There is one level. `is` says which things it is about, by a detail they have anyway: a card's game is its maker. So nobody picks a subtype, no column holds one, and adding or removing a package never touches a thing. Its details become fields of the type that say in `of` which things have them, and the form hides them for others.

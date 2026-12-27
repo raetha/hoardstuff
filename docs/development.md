@@ -12,7 +12,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
-| `hoardstuff/packages/` | Types and themes as packages: reading and checking them, and our own in `included/` |
+| `hoardstuff/packages/` | Types, themes and plugins as packages: reading and checking them, and our own in `included/` |
 | `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
@@ -28,7 +28,7 @@
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
 | `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, serves http and https, and copes with slow visitors |
 | `hoardstuff/card_games/` | What differs between card games, from [the package of each](card-games.md) |
-| `hoardstuff/plugins/` | Other services, as [plugins](plugins.md); ours are in `included/` |
+| `hoardstuff/plugins/` | Other services, as [plugins](plugins.md), with ours in `included/`, and running plugins that add features (`docs/architecture.md`, "Plugins with features") |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
 | `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |

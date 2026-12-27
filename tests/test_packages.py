@@ -68,7 +68,7 @@ def test_the_check_knows_what_the_app_does():
         ({"sections": ["maker"]}, "“sections” is maker"),
         ({"features": {"flying": True}}, "no feature “flying”"),
         ({"features": {"flat": True}}, "no feature “flat”"),
-        ({"features": {"decks": 1}}, "true or false"),
+        ({"features": {"one_card": 1}}, "true or false"),
         ({"features": {"progress": "eaten"}}, "is one of: read"),
         ({"features": {"progress": ["read"]}}, "is one of: read"),
         ({"features": {"found_by": {"title": ["title"]}}}, "“found_by” says"),

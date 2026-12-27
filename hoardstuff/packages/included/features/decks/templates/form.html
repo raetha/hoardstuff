@@ -1,0 +1,7 @@
+<div class="head"><h1>{% if deck %}{% blocktranslate trimmed with name=deck.name %}Edit {{ name }}{% endblocktranslate %}{% else %}{% translate "Start a deck" %}{% endif %}</h1></div>
+{% if games|length > 1 %}<form class="f" data-autosubmit><label for="game">{% translate "Game" %}</label><div class="row"><select id="game" name="game" class="short">{% for one in games %}<option{% if one == game %} selected{% endif %}>{{ one }}</option>{% endfor %}</select><button class="btn" data-go>{% translate "Set" %}</button></div></form>{% endif %}
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}<input type="hidden" name="game" value="{{ game }}">
+  {% for one in form %}{% if one.name == "colors" %}<fieldset class="f colors"><legend>{{ one.label }}</legend>{{ one }}<small>{{ one.help_text }}</small>{{ one.errors }}</fieldset>{% else %}{% field one %}{% endif %}{% endfor %}
+  {% if form.game.styles %}<datalist id="known-style">{% for word in form.game.styles %}<option value="{{ word }}"></option>{% endfor %}</datalist>{% endif %}
+  <div class="row"><button class="btn go">{% translate "Save" %}</button><a class="btn" href="{% if deck %}{{ deck.href }}{% else %}{{ here.shelf.href }}?view=decks{% endif %}" data-cancel>{% translate "Cancel" %}</a></div>
+</form>

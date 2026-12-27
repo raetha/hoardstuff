@@ -21,29 +21,29 @@ class Row(NamedTuple):
     many: int
     place: Place | None = None
     says: str = ""  # where there is no place to name
-    cards: tuple = ()  # what a deck has of them, one from each item
+    inside: tuple = ()  # the rows of the bundle that they are in, one from each item
 
 
 def tell(user, items) -> None:
-    """Gives each of these `held`, what is in bundles such as decks, as bundles.holding() says it, `decked`, their
-    names, and
-    `free`, how many are in none. A card in a deck is there, and not also in its box."""
+    """Gives each of these `held`, what is in bundles such as decks, as bundles.holding() says it, `held_in`, their
+    names, and `free`, how many are in none. A card in a deck is there, and not also in its box."""
     rows = bundles.holding(user, items)
     for item in items:
         item.held = rows.get(item.pk, [])
         item.free = item.copies - sum(many for _row, many in item.held)
-        item.decked = list(dict.fromkeys(str(row.bundle) for row, _many in item.held if row))
+        item.held_in = list(dict.fromkeys(str(row.bundle) for row, _many in item.held if row))
 
 
 def of(user, items, seen: places.Places) -> list[Row]:
     """Where these copies are, for this person. Call it after tell() and seen.tell()."""
-    in_decks, at, without = {}, {}, {}
+    bundled, at, without = {}, {}, {}
     for item in items:
         for row, many in item.held:
             if row:
-                in_decks.setdefault(row.bundle, []).append(row)
+                bundled.setdefault(row.bundle, []).append(row)
             else:
-                without[_("In a deck")] = without.get(_("In a deck"), 0) + many
+                says = _("In a place that you can't see")
+                without[says] = without.get(says, 0) + many
         if not item.free:
             continue
         if item.where:
@@ -57,11 +57,11 @@ def of(user, items, seen: places.Places) -> list[Row]:
         else:
             says = _("No place yet")
         without[says] = without.get(says, 0) + item.free
-    seen.tell(*in_decks)
+    seen.tell(*bundled)
     return [
         *(
-            Row(sum(row.count for row in in_decks[deck]), cards=tuple(in_decks[deck]))
-            for deck in sorted(in_decks, key=lambda deck: (deck.name.casefold(), deck.pk))
+            Row(sum(row.count for row in bundled[one]), inside=tuple(bundled[one]))
+            for one in sorted(bundled, key=lambda bundle: (bundle.name.casefold(), bundle.pk))
         ),
         *(Row(at[place.pk], place) for place in seen if place.pk in at),
         *(Row(many, says=says) for says, many in without.items()),

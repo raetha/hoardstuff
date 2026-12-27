@@ -31,9 +31,9 @@ def in_module(module) -> list[type[Plugin]]:
     ]
 
 
-def _load(path: Path):
-    """A module from the server's own folder: a file, or a folder with an __init__.py."""
-    name = f"hoardstuff_plugin_{path.stem}"
+def load(path: Path):
+    """A module that isn't part of HoardStuff's own code: a file, or a folder with an __init__.py."""
+    name = f"hoardstuff_plugin_{path.stem.replace('-', '_')}"
     start = path / "__init__.py" if path.is_dir() else path
     spec = importlib.util.spec_from_file_location(
         name, start, submodule_search_locations=[str(path)] if path.is_dir() else None
@@ -78,7 +78,7 @@ def find(folder: Path) -> Found:
         ):
             continue
         try:
-            _add(found, _load(path))
+            _add(found, load(path))
         except Exception as exc:
             log.exception("the plugin %s was left out", path.name)
             found.problems[path.name] = f"{type(exc).__name__}: {exc}"

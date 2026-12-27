@@ -1,4 +1,6 @@
-# Writing a plugin
+# Writing a plugin for a service
+
+For a plugin that adds a feature, such as Decks, see the [guide in the marketplace](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/feature-plugins.md).
 
 A plugin connects HoardStuff to one other service. It can look things up there, say what things are worth, read a file that people take out of there, keep someone's account there in step, or several of these. The ones that come with HoardStuff are in [`hoardstuff/plugins/included`](../hoardstuff/plugins/included), and use nothing that yours can't.
 

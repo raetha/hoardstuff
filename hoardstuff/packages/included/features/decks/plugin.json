@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "package": "decks",
+  "version": "1.0.0",
+  "name": "Decks",
+  "about": "Decks of the cards in a collection: what is in each, how many it takes, and which card is where.",
+  "permissions": {
+    "things": "change",
+    "places": true,
+    "loans": true,
+    "people": true
+  },
+  "keeps": {
+    "deck": {
+      "says": {
+        "game": { "text": 300 },
+        "format": { "text": 20 },
+        "format_name": { "text": 60 },
+        "style": { "text": 60 },
+        "colors": { "words": 20, "each": 60 },
+        "note": { "text": 2000 }
+      },
+      "parts": ["main", "commander", "extra", "side"],
+      "owned": true,
+      "holds": true,
+      "most": 200
+    }
+  }
+}

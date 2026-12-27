@@ -1,0 +1,4 @@
+{% if decks %}<ul class="sections">{% for deck in decks %}<li><a href="{{ deck.href }}"><span class="fan card" aria-hidden="true">{% for thing in deck.fan %}{% front thing %}{% endfor %}</span><strong>{{ deck }}</strong>
+  <small>{% if deck.type_name %}{{ deck.type_name }}. {% endif %}{{ deck.counted }}{% if here.shelf.several %}. {{ deck.bundle.owner }}{% endif %}</small>{% if deck.dots %}<small>{% include "_dots.html" %}</small>{% endif %}</a></li>{% endfor %}</ul>
+{% else %}<h2>{% translate "A deck is a list of cards you play with together" %}</h2><p>{% translate "Put cards in and take them out as you like. They stay in this collection, and keep the place they go back to." %}</p>{% endif %}
+{% if here.shelf.can_add %}<p><a class="btn go" href="{% address "new/" %}">{% translate "Start a deck" %}</a></p>{% endif %}
