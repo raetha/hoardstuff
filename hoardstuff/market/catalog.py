@@ -9,7 +9,7 @@ from django.utils.translation import gettext_lazy
 from hoardstuff import packages
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.inventory.wording import said
-from hoardstuff.packages import installed
+from hoardstuff.packages import icons, installed
 from hoardstuff.plugins import asking
 
 from . import listing
@@ -43,6 +43,15 @@ class Entry:
     @property
     def about(self) -> str:
         return said(self.spec["about"])
+
+    @property
+    def icon(self) -> icons.Icon:
+        return self.here.icon if self.here else self.listed.icon
+
+    @property
+    def colors(self) -> str:
+        """Those of a theme, for a style attribute."""
+        return packages.colors_in(self.spec)
 
     @property
     def holds_code(self) -> bool:

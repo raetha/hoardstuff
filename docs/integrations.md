@@ -270,7 +270,7 @@ Digital comics bought or redeemed at Marvel can't be brought in or kept in step.
 
 An icon shows beside a service when two things are true: its drawing is free to use, and the service doesn't forbid it. The icon still belongs to the service, and only says which one is meant. Others get the first letter of their name. We don't draw look-alikes: an icon that looks like someone's mark is still taken for it, and Trakt, Simkl and Discogs forbid copies outright. Checked on 2026-12-24.
 
-Icons are black on a white tile in every theme, or in their own colours, since several services allow no others. [Simple Icons](https://simpleicons.org) is CC0, and [selfh.st/icons](https://github.com/selfhst/icons) CC BY 4.0. Both only give away the drawing, and not the service's trademark.
+Each icon is `icon.svg` in the folder of its package. Those of services are black on a white tile in every theme, or in their own colours, since several services allow no others. [Simple Icons](https://simpleicons.org) is CC0, and [selfh.st/icons](https://github.com/selfhst/icons) CC BY 4.0. Both only give away the drawing, and not the service's trademark.
 
 | Service | Icon | Drawing from | What the service says |
 | --- | --- | --- | --- |
@@ -286,7 +286,17 @@ Icons are black on a white tile in every theme, or in their own colours, since s
 | **Google Books** | No | | [Google's logo](https://developers.google.com/books/branding) may not be on a page with those of other search services |
 | **Scryfall** | No | | [Its terms](https://scryfall.com/docs/api) say not to use its logo in a way that suggests it endorses you. No free drawing found |
 | **Numista** | No | | [Its licence](https://en.numista.com/api/license.php) only allows its name and branding if they don't mislead. No free drawing found |
-| Open Library, Metron, Grand Comics Database, Rebrickable, Brickset, TCGdex, YGOPRODeck, UPCitemdb, PriceCharting, BrickEconomy | No | | No free drawing found, and no rules for the logo |
+| **Goodreads** | No | | [Its terms](https://goodreads.com/terms) keep its logos to itself |
+| Open Library, StoryGraph, Kindle, CLZ Comics, DVD Profiler, Metron, Grand Comics Database, Rebrickable, Brickset, TCGdex, YGOPRODeck, UPCitemdb, PriceCharting, BrickEconomy | No | | No free drawing found, and no rules for the logo |
+
+The icons of types, features and files (EPUB, comic files) are our own drawings, CC0 like the types. They show what is collected and nobody's logo. Checked on 2026-12-27:
+
+| Maker | What it says |
+| --- | --- |
+| **LEGO** | [Its logo may never be on an unofficial site](https://www.lego.com/legal/notices-and-policies/fair-play). The name may be used for its sets. So there is a plain brick, without the logo on its studs |
+| **Magic: The Gathering** (Wizards of the Coast) | [No logos or trademarks without written permission](https://company.wizards.com/en/legal/fancontentpolicy). So there is a card with a flame, and not one of its symbols |
+| **Yu-Gi-Oh!** (Konami) | [No trademarks without written permission](https://www.yugioh-card.com/eu/website-terms/). A card with a star |
+| **Pokémon** | No permission found. A card with a paw, and not its ball |
 
 ## Consoles and computers
 

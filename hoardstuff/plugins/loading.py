@@ -10,6 +10,7 @@ from django.conf import settings
 
 from hoardstuff import packages
 from hoardstuff.lookup import limits
+from hoardstuff.packages import icons
 
 from . import our_export
 from .base import API, Plugin
@@ -82,7 +83,7 @@ def _service(package: packages.Package):
     return module
 
 
-def _add(found: Found, module) -> None:
+def _add(found: Found, module, icon: icons.Icon = ()) -> None:
     classes = in_module(module)
     if not classes:
         raise ValueError("there is no plugin with a key in it")
@@ -96,7 +97,8 @@ def _add(found: Found, module) -> None:
         if cls.key in found.plugins:
             raise ValueError(f"there already is a plugin with the key {cls.key}")
     for cls in classes:
-        found.plugins[cls.key] = cls()
+        found.plugins[cls.key] = made = cls()
+        made.icon = icon
 
 
 def find(folder: Path) -> Found:
@@ -105,7 +107,7 @@ def find(folder: Path) -> Found:
     _add(found, our_export)
     for package in packages.SERVICES.values():
         try:
-            _add(found, _service(package))
+            _add(found, _service(package), package.icon)
         except Exception as exc:
             log.exception("the service %s was left out", package.key)
             found.problems[package.key] = f"{type(exc).__name__}: {exc}"
@@ -117,7 +119,7 @@ def find(folder: Path) -> Found:
         ):
             continue
         try:
-            _add(found, load(path))
+            _add(found, load(path), icons.read(path) if path.is_dir() else ())
         except Exception as exc:
             log.exception("the plugin %s was left out", path.name)
             found.problems[path.name] = f"{type(exc).__name__}: {exc}"

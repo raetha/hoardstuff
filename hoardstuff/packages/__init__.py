@@ -16,7 +16,7 @@ from pathlib import Path
 
 from hoardstuff import TESTS
 
-from . import checking, installed, signing
+from . import checking, icons, installed, signing
 
 log = logging.getLogger(__name__)
 INCLUDED = Path(__file__).parent / "included"
@@ -40,6 +40,10 @@ class Package:
     @property
     def lookup(self) -> str:
         return self.spec.get("lookup", "none")
+
+    @cached_property
+    def icon(self) -> icons.Icon:
+        return icons.read(self.folder) if self.folder else ()
 
     @cached_property
     def words(self) -> set[str]:
@@ -178,9 +182,12 @@ def changing() -> bool:
 @cache
 def colors(theme: str) -> str:
     """The colours of a theme for a style attribute, or nothing for one that is in app.css."""
-    if theme not in THEMES:
-        return ""
-    light, dark = (THEMES[theme].spec[mode] for mode in ("light", "dark"))
+    return colors_in(THEMES[theme].spec) if theme in THEMES else ""
+
+
+def colors_in(spec: dict) -> str:
+    """The same for what a theme says, whether it is on this server or not."""
+    light, dark = (spec[mode] for mode in ("light", "dark"))
     return ";".join(f"--{name}:light-dark({light[name]},{dark[name]})" for name in checking.COLORS)
 
 

@@ -23,7 +23,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import checking, installed, signing
+from . import checking, icons, installed, signing
 
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/download"
 TESTING = "testing"  # the release with the test versions
@@ -58,6 +58,12 @@ def _shown(section: str, spec: dict) -> dict:
         return {name: value for name, value in spec.items() if name not in checking.ABOUT_IT}
     said = {name: spec[name] for name in ("package", "version", "name", "about", "of", "lookup") if name in spec}
     return said | {"plugins": {key: {} for key in spec.get("plugins", {})}}
+
+
+def _said(section: str, folder: Path, spec: dict, versions: list[dict], **more) -> dict:
+    """What the list says of a package."""
+    said = {"section": section, "spec": _shown(section, spec), **more, "versions": versions}
+    return said | ({"icon": icon} if (icon := icons.read(folder)) else {})
 
 
 def _pack(section: str, folder: Path, spec: dict, to: Path, key: str) -> None:
@@ -104,7 +110,7 @@ def test(source: Path, out: Path, number: int, key: str, before: dict | None = N
                 _pack(section, copy, spec, to, key)
             versions = [_entry(to, TESTING, spec, mark), *versions][: installed.KEPT]
             new.append(f"{spec['name']} {spec['version']}")
-        packages[name] = {"section": section, "spec": _shown(section, spec), "versions": versions}
+        packages[name] = _said(section, folder, spec, versions)
     _write_list(out, number, packages, key)
     return new
 
@@ -145,7 +151,7 @@ def release(source: Path, out: Path, number: int, key: str, before: dict | None 
             _pack(section, folder, spec, to, key)
             versions = [_entry(to, number, spec, mark), *versions]
             new.append(f"{spec['name']} {version}" + (f": {spec['changes']}" if "changes" in spec else ""))
-        packages[name] = {"section": section, "spec": _shown(section, spec), "keys": keys, "versions": versions}
+        packages[name] = _said(section, folder, spec, versions, keys=keys)
     if wrong:
         raise checking.Problems(wrong)
     _write_list(out, number, packages, key)
