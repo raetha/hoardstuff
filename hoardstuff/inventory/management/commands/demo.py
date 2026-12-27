@@ -547,7 +547,10 @@ class Command(BaseCommand):
                 mint_mark=mint, variety=variety,
             )  # fmt: skip
         book = named("coin-books", "book")
-        for key, name in (("us-cent-wheat", "Lincoln wheat cents"), ("us-dollar-morgan", "Morgan dollars")):
+        for key, name in (
+            ("us-cent-wheat", "Lincoln wheat cents, 1909 to 1958"),
+            ("us-dollar-morgan", "Morgan dollars, 1878 to 1921"),
+        ):
             bundles.start(book, tray, name, {"printed": key})
         pennies = "1937-1940\n1944-1949\n? 1950\n? 1951\n1953\n1961-1967"
         said = {"maker": "United Kingdom", "face_value": "1 penny", "lines": pennies}
