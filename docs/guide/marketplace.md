@@ -2,7 +2,7 @@
 
 HoardStuff is made of packages: the types of collections, the themes, the services that details come from, and features such as decks and the card scanner. All of ours come with it, so there is nothing to install first. The marketplace is where you turn off what nobody here needs, and where newer versions and new packages come from.
 
-It is under **Server settings → Marketplace**, for whoever runs the server. A new server also asks what you collect in its setup steps.
+Whoever runs the server finds it as **Marketplace** in the menu that opens from their initial at the top right of every page, and under **Server settings**. A new server also asks what you collect in its setup steps.
 
 | Section | What is in it | Holds code |
 | --- | --- | --- |
