@@ -90,6 +90,7 @@
       if (query) title = fill(gettext("%(things)s for “%(query)s”"), { things: title, query });
     }
     results.replaceChildren(element("h2", title), element("ul", "", "kept"));
+    speak(title);
     shown = 0;
     showMore();
   };
@@ -150,6 +151,8 @@
         problem.textContent = gettext("That didn't work. Check your connection and try again.");
       }
       $(button).disabled = false;
+      // Where it was pressed, or else where the page goes on from there.
+      [$(button), input, $("#offline-start")].find((one) => one.checkVisibility())?.focus();
     });
 
   press("#offline-start", async () => {
@@ -163,7 +166,13 @@
     gone(gettext("The copy is deleted from this device."));
   });
   $("#offline-again").addEventListener("click", () => location.reload());
-  more.addEventListener("click", showMore);
+  more.addEventListener("click", () => {
+    const first = shown;
+    showMore();
+    const line = $("ul", results).children[first];
+    line.tabIndex = -1;
+    line.focus();
+  });
   finder.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!copy) return;

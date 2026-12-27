@@ -84,7 +84,9 @@ def only_here(site: str) -> bool:
 
 def _picture(address: str) -> str:
     return mark_safe(
-        segno.make(address, error="m", micro=False).svg_inline(border=4, light="#fff", dark="#000", omitsize=True)
+        segno.make(address, error="m", micro=False)
+        .svg_inline(border=4, light="#fff", dark="#000", omitsize=True)
+        .replace("<svg ", '<svg aria-hidden="true" ', 1)  # the words beside it say where it leads
     )
 
 

@@ -21,7 +21,7 @@
   <button class="btn go">{% translate "Save" %}</button></form>
   {% if account %}<form method="post" id="disconnect">{% csrf_token %}<input type="hidden" name="action" value="disconnect"></form>{% endif %}
   <form method="post" style="margin-top:36px">{% csrf_token %}<fieldset><legend>{% translate "Try it" %}</legend>
-    <div class="f"><label for="to">{% translate "Send a test to" %}</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %}>{% if not ready %}<small>{% translate "Set up a Google account or a mail server and the address people open first." %}</small>{% endif %}</div>
+    <div class="f"><label for="to">{% translate "Send a test to" %}</label><input id="to" name="to" type="email" value="{{ user.email|default:user.new_email }}" autocomplete="email"{% if not ready %} disabled{% endif %} aria-describedby="to-help">{% if not ready %}<small id="to-help">{% translate "Set up a Google account or a mail server and the address people open first." %}</small>{% endif %}</div>
     <button class="btn" name="action" value="test"{% if not ready %} disabled{% endif %}>{% translate "Send a test" %}</button></fieldset></form>
 </div>
 {% endblock %}

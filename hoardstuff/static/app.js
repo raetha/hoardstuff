@@ -7,6 +7,46 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
 {
   const $ = (selector, root = document) => root.querySelector(selector);
 
+  // What a screen reader is told when the page changes without being loaded. Nobody sees it, so it is for what the eye
+  // gets from the page itself. With an open popup only what is in that counts for one.
+  let told = 0;
+  window.speak = (text) => {
+    const root = [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+    let place = $(":scope > .hide[data-voice]", root);
+    if (!place) {
+      place = Object.assign(document.createElement("p"), { className: "hide" });
+      place.dataset.voice = "";
+      place.setAttribute("role", "status");
+      root.append(place);
+    }
+    // Emptied first, or the same words twice are only said once. Later gone, so that nobody comes across it.
+    clearTimeout(told);
+    place.textContent = "";
+    told = setTimeout(() => {
+      place.textContent = text.replace(/\s+/g, " ").trim();
+      told = setTimeout(() => (place.textContent = ""), 10000);
+    }, 100);
+  };
+  const sentence = ({ textContent }) => textContent.trim().replace(/[^.!?…]$/, "$&.");
+  const wordsOf = (element) => {
+    const copy = element.cloneNode(true);
+    for (const one of copy.querySelectorAll("form, template, [aria-hidden=true]")) one.remove();
+    return copy.textContent;
+  };
+
+  // A page that comes back with what is wrong starts at the first field to change, and one with something to say has it
+  // read out: of what is there from the start, a screen reader only notices role=alert by itself.
+  {
+    const wrong = [...document.querySelectorAll("main [aria-invalid=true]")].find((field) => field.checkVisibility());
+    if (wrong) {
+      document.title = interpolate(gettext("Not saved: %(title)s"), { title: document.title }, true);
+      wrong.focus();
+    }
+    const said = [...document.querySelectorAll(".notes, .errorlist.nonfield, [data-heard]")].filter((one) => one.checkVisibility() && one.textContent.trim());
+    const outer = said.filter((one) => !said.some((other) => other !== one && other.contains(one)));
+    if (outer.length) setTimeout(() => speak(outer.map(wordsOf).join(" ")), 700);
+  }
+
   // Menus close when you click elsewhere.
   document.addEventListener("click", (event) => {
     for (const menu of document.querySelectorAll("details.menu[open]")) {
@@ -93,12 +133,24 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const button = $("[data-go]", form);
       if (button) button.hidden = true;
       let typed = false;
+      let changed = "";
+      form.addEventListener("submit", () => {
+        // With the keyboard, the page that comes starts at the choice that was made, and not at its top.
+        if (!typed || !changed) return;
+        try {
+          sessionStorage.setItem("chosen", JSON.stringify({ path: location.pathname, name: changed }));
+        } catch {} // Then it starts at the top.
+      });
       form.addEventListener("keydown", () => (typed = true));
       form.addEventListener("pointerdown", () => (typed = false));
       form.addEventListener("change", (event) => {
+        changed = event.target.name;
         if (!event.target.matches("select")) return;
         if (!typed) form.requestSubmit(button);
-        else if (button) button.hidden = false;
+        else if (button?.hidden) {
+          button.hidden = false;
+          speak(interpolate(gettext("Nothing changes until you press %(button)s."), { button: button.textContent.trim() }, true));
+        }
       });
     }
 
@@ -113,6 +165,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         } catch {
           button.textContent = gettext("Press Ctrl+C");
         }
+        speak(button.textContent);
       });
     }
 
@@ -139,6 +192,16 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
     }
   };
   wire(document);
+  try {
+    const { path, name } = JSON.parse(sessionStorage.getItem("chosen")) ?? {};
+    sessionStorage.removeItem("chosen");
+    const field = path === location.pathname && $(`[data-autosubmit] [name="${CSS.escape(name)}"]`);
+    if (field) {
+      field.focus({ preventScroll: true });
+      const result = $("[data-tells]") ?? $("main h2, main h1");
+      if (result) setTimeout(() => speak(result.textContent), 700);
+    }
+  } catch {}
   document.addEventListener("filled", (event) => wire(event.target));
 
   // Cutting a spine, a card or art out of a photo: its four corners can be moved. The server does the same cut
@@ -241,6 +304,8 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       event.preventDefault();
       put(which, read()[which].map((value, axis) => value + way[axis] * (event.shiftKey ? 5 : 0.5)));
       show();
+      const [across, down] = read()[which];
+      speak(interpolate(gettext("%(across)s percent across, %(down)s percent down"), { across, down }, true));
     });
     cut.addEventListener("input", show);
 
@@ -296,6 +361,35 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   });
   addEventListener("pagehide", () => wait(""));
 
+  // A page that waits for something the server is doing. It looks by itself how far that is, and only what changed is
+  // put in. Loaded again and again, a screen reader would start over each time. When it is done, the page is loaded once.
+  const fresh = $("[data-fresh]");
+  if (fresh) {
+    const EVERY = fresh.dataset.fresh * 1000, SAY_EVERY = 20000;
+    let said = Date.now();
+    speak(fresh.textContent);
+    const look = async () => {
+      try {
+        const answer = await fetch(location.pathname + location.search, { redirect: "manual", cache: "no-store" });
+        if (![502, 503, 504].includes(answer.status)) {
+          const now = answer.ok && $("[data-fresh]", new DOMParser().parseFromString(await answer.text(), "text/html"));
+          if (!now) return location.replace(location.pathname + location.search);
+          if (now.innerHTML !== fresh.innerHTML) {
+            fresh.innerHTML = now.innerHTML;
+            if (Date.now() - said > SAY_EVERY) {
+              said = Date.now();
+              speak(fresh.textContent);
+            }
+          }
+        }
+      } catch {
+        // It is starting again, or the connection is away. The next one may get through.
+      }
+      setTimeout(look, EVERY);
+    };
+    setTimeout(look, EVERY);
+  }
+
   // A part of the page that takes the server a while. Until it is there, and when it can't be had, its link stays.
   for (const part of document.querySelectorAll("[data-part]")) {
     const status = $("[role=status]", part), link = status.innerHTML;
@@ -304,6 +398,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       .then(async (answer) => {
         if (!answer.ok || answer.redirected) throw new Error(answer.status);
         part.innerHTML = await answer.text();
+        speak([...part.querySelectorAll(":scope > p, h2, h3")].map(sentence).join(" "));
       })
       .catch(() => (status.innerHTML = link));
   }
@@ -499,6 +594,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         form.submit();
       } catch (error) {
         button.disabled = false;
+        button.focus();
         problem.textContent =
           { NotAllowedError: gettext("No passkey was used. Try again when you're ready."), InvalidStateError: gettext("This device already has a passkey for your account.") }[error.name] ??
           gettext("The passkey didn't work. Check your connection and try again.");
@@ -513,7 +609,16 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const show = () => (row.dataset.kind = kind.value);
       kind.addEventListener("change", show);
       show();
-      $("[data-remove]", row).addEventListener("click", () => row.remove());
+      // Rows have the same fields, so each is a group with the name of its own.
+      const label = $("[name=field_label]", row);
+      const unnamed = row.getAttribute("aria-label");
+      label.addEventListener("input", () => row.setAttribute("aria-label", label.value.trim() || unnamed));
+      $("[data-remove]", row).addEventListener("click", () => {
+        const next = row.nextElementSibling ?? row.previousElementSibling;
+        row.remove();
+        (next ? $("[data-remove]", next) : $("#add-field")).focus();
+        speak(interpolate(gettext("%(name)s is removed."), { name: row.getAttribute("aria-label") }, true));
+      });
     };
     for (const row of rows.children) watch(row);
     $("#add-field").addEventListener("click", () => {
@@ -547,6 +652,15 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       const line = document.createElement("p");
       line.textContent = text;
       results.replaceChildren(line);
+      speak(text);
+    };
+    // How many there are and what the first is, instead of reading out everything that came.
+    const tellFound = () => {
+      const found = results.querySelectorAll(".found > li");
+      if (!found.length) return speak([...results.querySelectorAll("h2, .errorlist")].map(sentence).join(" "));
+      const words = ngettext("%(total)s found: %(first)s.", "%(total)s found. The first is %(first)s.", found.length);
+      const first = [...found[0].querySelectorAll("h3, .owned")].map(sentence).join(" ").replace(/\.$/, "");
+      speak(interpolate(words, { total: found.length, first }, true));
     };
 
     // Something was added, here or in a popup. The results stay, for the next one out of them.
@@ -570,6 +684,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       if (!step) return;
       const many = $("input", step.parentElement);
       many.value = Math.min(Number(many.max), Math.max(1, (parseInt(many.value, 10) || 1) + Number(step.dataset.step)));
+      speak(many.value);
     });
     results.addEventListener("notkept", () => finder.dispatchEvent(new Event("choose")));
 
@@ -602,6 +717,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
         if (!scanned()) input.select();
         const certain = $("[data-certain] form[data-quick]", results);
         if (auto.checked && certain) return certain.requestSubmit();
+        tellFound();
       } catch {
         if (mine === turn) say(gettext("The search didn't work. Check your connection and try again."));
       }

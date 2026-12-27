@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% translate "Keywords from pictures" %} · {% endblock %}
-{% block head %}{% if under_way %}<meta http-equiv="refresh" content="20">{% endif %}{% endblock %}
+{% block head %}{% if under_way %}<noscript><meta http-equiv="refresh" content="20"></noscript>{% endif %}{% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>{% translate "Keywords from pictures" %}</h1><a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a></div>
@@ -15,7 +15,7 @@
     <p class="soft">{% translate "Both are downloaded from Google once. Turning off the search for phrases gives its space back." %}</p>
     <button class="btn go">{% translate "Save" %}</button></form>
   {% if on %}<section class="ways"><h2>{% translate "How far it is" %}</h2>
-    <div role="status">{% if problem %}<p><strong>{{ problem }}</strong> {% if not waits %}{% translate "It is tried again within an hour." %}{% endif %}</p>
+    <div{% if under_way %} data-fresh="20"{% endif %}>{% if problem %}<p><strong>{{ problem }}</strong> {% if not waits %}{% translate "It is tried again within an hour." %}{% endif %}</p>
     {% elif not ready %}<p>{% blocktranslate trimmed %}The model is being downloaded: {{ percent }}%.{% endblocktranslate %}</p>
     {% else %}<p>{% blocktranslate trimmed count total=total %}It has looked at {{ done }} of {{ total }} picture.{% plural %}It has looked at {{ done }} of {{ total }} pictures.{% endblocktranslate %}</p>{% endif %}
     {% if phrases and ready %}{% if phrases.problem %}<p>{% translate "Searching for any phrase:" %} <strong>{{ phrases.problem }}</strong> {% if not phrases.waits %}{% translate "It is tried again within an hour." %}{% endif %}</p>

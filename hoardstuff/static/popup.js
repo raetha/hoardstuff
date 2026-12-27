@@ -179,7 +179,10 @@ if (window.HTMLDialogElement) {
       dialog.setAttribute("aria-label", heading.textContent);
       heading.tabIndex = -1;
     }
-    ($("[aria-invalid=true]", inside) ?? heading ?? dialog).focus();
+    const wrong = $("[aria-invalid=true]", inside);
+    (wrong ?? heading ?? dialog).focus();
+    // The field that was just replaced had the same name, so screen readers may not notice that this is another one.
+    if (wrong) speak([...inside.querySelectorAll(".errorlist")].map(({ textContent }) => textContent).join(" "));
     dialog.dispatchEvent(new CustomEvent("filled", { bubbles: true }));
   };
 

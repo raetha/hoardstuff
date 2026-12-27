@@ -11,12 +11,12 @@
   {% if full %}<p>{% blocktranslate trimmed %}A thing can have up to {{ most }} pictures, and this one does. Remove one on its page first, or use one of these.{% endblocktranslate %}</p>
   {% else %}<form method="post" enctype="multipart/form-data" class="f" data-once>{% csrf_token %}
     <label for="spine-picture">{% translate "Picture of the spine" %}</label>
-    <input id="spine-picture" type="file" name="picture" accept="image/*" required{% if form.picture.errors %} aria-invalid="true" aria-describedby="spine-wrong"{% endif %}>
+    <input id="spine-picture" type="file" name="picture" accept="image/*" required aria-describedby="spine-help{% if form.picture.errors %} spine-wrong{% endif %}"{% if form.picture.errors %} aria-invalid="true"{% endif %}>
     {% if form.picture.errors %}<p class="err" id="spine-wrong">{{ form.picture.errors.0 }}</p>{% endif %}
-    <small>{% translate "Get close, with a little of what is around it still in view. Its edges are found and straightened on this server, and you can put them right on the next page. The photo itself stays with the thing's pictures." %}</small>
+    <small id="spine-help">{% translate "Get close, with a little of what is around it still in view. Its edges are found and straightened on this server, and you can put them right on the next page. The photo itself stays with the thing's pictures." %}</small>
     <div class="row" style="margin-top:14px"><button class="btn go">{% translate "Next" %}</button></div></form>{% endif %}
   {% if pictures %}<h2 style="margin-top:32px">{% translate "Or use a picture it has" %}</h2>
   <p>{% translate "Good for a scan of the whole wrapper, or the back of a CD with its edges." %}</p>
-  <ul class="pictures from">{% for p in pictures %}<li><a href="{% url 'spine_cut' item.pk p.pk %}"><img src="{% url 'item_cover' item.pk p.small %}" alt="{{ p.caption|default:_("Picture") }}" loading="lazy"></a>{% if p.caption %}<small>{{ p.caption }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <ul class="pictures from">{% for p in pictures %}<li><a href="{% url 'spine_cut' item.pk p.pk %}"><img src="{% url 'item_cover' item.pk p.small %}" alt="{% if p.caption %}{{ p.caption }}{% else %}{% blocktranslate trimmed with number=forloop.counter %}Picture {{ number }}{% endblocktranslate %}{% endif %}" loading="lazy"></a>{% if p.caption %}<small>{{ p.caption }}</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
 </div>
 {% endblock %}

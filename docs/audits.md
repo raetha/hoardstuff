@@ -11,11 +11,22 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 3. **Databases:** the tests and `scripts/test_image.sh` on SQLite, PostgreSQL and MariaDB.
 4. **Performance:** `python3 scripts/measure.py`, and again with 10,000. Compare with the figures of the last review below: times differ between machines, but the number of queries shouldn't grow with the size. `HOARDSTUFF_MEASURE_DATABASE_URL` names an empty database of another kind to time.
 5. **Interface:** every page at 390 and 1280 pixels, light and dark, with the longest titles.
-    - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility"). `scripts/check_pages.js` does this for every kind of page of the demo, in four themes, and also finds errors of our scripts, pages wider than the screen, and words that don't fit in their button, at the usual text size and at 200%. The tests can't find those.
+    - **Accessibility:** run [axe-core](https://github.com/dequelabs/axe-core) on every page in every theme and with colours of the server's own, at 320 and 1280 pixels, and use the main pages with only a keyboard. It reports columns in charts as too narrow, which is known (`docs/architecture.md`, "Accessibility"). `scripts/check_pages.js` does this for every kind of page of the demo, in four themes, and also finds what would sound wrong in a screen reader, errors of our scripts, pages wider than the screen, and words that don't fit in their button, at the usual text size and at 200%. The tests can't find those. Listen to what changed with a real screen reader: messages, results and popups are only heard there (`docs/development.md`, "Listening").
     - **By hand:** change each selector above a collection, and nothing may move or go away. Try what works on photos with made-up ones too: a card, a spine and framed art, on a table and in the shape of a phone's photo.
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports (`python scripts/test_floods.py`, and again with `--count 1500`); a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+
+## 2026-12-27, screen readers
+
+At the owner's request, after the new look, with the marketplace and the steps of a new server. Orca 46.1 with Chromium on Linux read the main pages, and Chromium's own tree of names was looked through for all 128 kinds of pages. axe-core had found nothing wrong on them.
+
+- **Fixed, names:** spines were read as "DuneFrank Herbert", and shelves weren't lists. Dozens of links had the same name, such as a coin of each year. Tables had no names and rows no headings, 57 fields weren't tied to their help, and buttons such as "Add" and "Remove" didn't say what.
+- **Fixed, what is said:** messages after a change, copying, counting up, corners moved with the arrow keys, and results in a popup were silent. A search read out everything it found.
+- **Fixed, where one is:** pages that wait for the server loaded again every 2 to 20 seconds, which starts a screen reader over. The focus was lost when the camera opened or closed, when a row went away, and after each filter.
+- **The look didn't change:** pictures of all 128 kinds of pages before and after, at 390 and 1280 pixels, are the same, apart from more details under each title in "Change several things".
+- **Checks:** `scripts/check_pages.js` finds these now, and `tests/test_screen_readers.py` reads every template.
+- **Not tried:** NVDA, JAWS, VoiceOver and TalkBack, and Firefox and Safari. The camera was tried with a made-up picture and without a screen reader, and the steps of a new server only in the tree of names. Not feasible: moving the corners of a cut without seeing the photo, though each step is read out.
 
 ## 2026-12-26, requests that never end
 

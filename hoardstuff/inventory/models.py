@@ -541,6 +541,26 @@ class Item(models.Model):
         """Its title, with the seasons that are in it."""
         return ", ".join(filter(None, (self.title, seasons.named(seasons.read(self.data)))))
 
+    def _words(self, *, spine: bool) -> str:
+        """What its spine or cover is called: also what tells it from others with the same title, which the eye gets
+        from the picture. A screen reader has only this. Everyone who sees the thing gets it, so nothing private.
+
+        It starts with the words that are shown and in their order, for people who tell their computer what to press."""
+        machine = self.look.machine.says if self.look.machine else ""
+        shown = (self.called, machine, self.maker) if spine else (self.called, self.maker, machine)
+        printing = f"{self.series} {self.series_number}".strip() if self.collection.type.series_label == "Set" else ""
+        told = ("" if machine else self.kind_value, printing, self.open_value("edition"), self.open_value("variety"))
+        parts = dict.fromkeys(str(part) for part in (*shown, *told, self.dated) if part)
+        return ". ".join(filter(None, (", ".join(parts), self.lent.says if self.lent else "")))
+
+    @property
+    def spine_words(self) -> str:
+        return self._words(spine=True)
+
+    @property
+    def cover_words(self) -> str:
+        return self._words(spine=False)
+
     @property
     def belongs_to(self):
         """Whose it is, or None when it belongs to everyone who shares the collection."""

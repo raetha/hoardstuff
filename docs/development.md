@@ -60,6 +60,10 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
 
+### Listening
+
+Orca is free and reads Chromium on Linux: `apt install orca speech-dispatcher espeak-ng`, start Chromium with `--force-renderer-accessibility`, and then `orca`. On Windows NVDA is free, and macOS and phones have their own. Go through a page with the arrow keys, H for headings, L for lists and T for tables, and listen to what happens after each press. The rules are in the [architecture](architecture.md), "Accessibility".
+
 ## Migrations
 
 Whoever runs a test build keeps their database from one build to the next. So a migration that is on `dev` never changes again.

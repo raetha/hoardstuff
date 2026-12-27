@@ -4,8 +4,8 @@
 <div class="wrap" style="max-width:1040px">
   <div class="head"><div><h1>{% translate "Your people" %}</h1><p style="margin-top:10px">{% translate "Share a collection with a whole group at once. Being in a group shows nobody your things until you share them." %}</p></div>{% if user.is_staff %}<a class="btn" href="{% url 'people' %}">{% translate "Accounts on this server" %}</a>{% endif %}</div>
   {% include "_invitations.html" %}
-  {% if groups %}<div class="table"><table><thead><tr><th>{% translate "Group" %}</th><th>{% translate "Who's in it" %}</th></tr></thead><tbody>
-  {% for g in groups %}<tr><td><a href="{% url 'group' g.pk %}">{{ g }}</a><br><span class="soft">{% if g.is_family %}{% translate "Family" %}{% else %}{% translate "Friends" %}{% endif %}</span></td><td>{% for m in g.people.all %}{{ m.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}
+  {% if groups %}<div class="table"><table aria-label="{% translate "Your people" %}"><thead><tr><th>{% translate "Group" %}</th><th>{% translate "Who's in it" %}</th></tr></thead><tbody>
+  {% for g in groups %}<tr><th scope="row" class="what"><a href="{% url 'group' g.pk %}">{{ g }}</a><br><span class="soft">{% if g.is_family %}{% translate "Family" %}{% else %}{% translate "Friends" %}{% endif %}</span></th><td>{% for m in g.people.all %}{{ m.user }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>{% endfor %}
   </tbody></table></div>{% endif %}
   {% if left_behind %}<fieldset style="margin-top:36px"><legend>{% translate "Things you left behind" %}</legend>
     <p>{% translate "These are still yours, in collections that you can't see any more." %}</p>

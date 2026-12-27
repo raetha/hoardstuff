@@ -17,7 +17,7 @@
     <button class="btn" data-go>{% translate "Show" %}</button>
   </form>
 </div>{% endif %}
-<div class="floor" style="{{ wall_style }}"><div class="shelf">{% include "_in_series.html" with key=layout.key %}</div></div>
+<div class="floor" style="{{ wall_style }}"><ul class="shelf">{% include "_in_series.html" with key=layout.key %}</ul></div>
 <div class="wrap">
   {% if said.off %}<p>{% blocktranslate trimmed with series_label=label|lower %}What is missing isn't shown for this {{ series_label }}.{% endblocktranslate %}</p>
   {% elif layout.listed %}<p>{% if said.source_url %}{% blocktranslate trimmed with url=said.source_url day=said.checked_at|date:_("j F Y") %}From the list at <a target="_blank" href="{{ url }}" rel="noreferrer">{{ source_name }}</a>, as it was on {{ day }}.{% endblocktranslate %}{% else %}{% blocktranslate trimmed with day=said.checked_at|date:_("j F Y") %}From the list at {{ source_name }}, as it was on {{ day }}.{% endblocktranslate %}{% endif %}</p>

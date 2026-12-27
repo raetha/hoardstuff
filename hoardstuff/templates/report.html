@@ -25,10 +25,10 @@
   {% for room in rooms %}<section class="part">
     <div class="room"><h2>{% if room.name %}{{ room.name }}{% elif by == "room" %}{% translate "No place filled in" %}{% endif %}</h2>
     <p>{% blocktranslate trimmed with total=room.total|floatformat:"2g" %}{{ currency }}{{ total }} in all{% endblocktranslate %}</p></div>
-    {% if room.lines %}<div class="table"><table>
+    {% if room.lines %}<div class="table"><table aria-label="{% if room.name %}{{ room.name }}{% else %}{% translate "Things" %}{% endif %}">
       <thead><tr>{% if photos %}<th><span class="hide">{% translate "Picture" %}</span></th>{% endif %}<th>{% translate "What" %}</th><th>{% translate "Bought" %}</th><th class="num">{% translate "Paid" %}</th><th class="num">{% translate "Worth now" %}</th></tr></thead>
       <tbody>{% for line in room.lines %}<tr>{% if photos %}<td class="photo">{% if line.item.cover %}<img src="{{ line.item.small_cover_href }}" alt="">{% endif %}</td>{% endif %}
-        <td><a href="{{ line.item.href }}">{{ line.item.called }}</a>{% if line.item.copies > 1 %}{% blocktranslate trimmed with copies=line.item.copies %}, {{ copies }} copies{% endblocktranslate %}{% endif %}<small>{{ line.about|join:". " }}</small>{% if line.spot or several %}<small>{{ line.spot }}{% if line.spot and several %} · {% endif %}{% if several %}{{ line.item.belongs_to|default:_("Everyone's") }}{% endif %}</small>{% endif %}</td>
+        <th scope="row" class="what"><a href="{{ line.item.href }}">{{ line.item.called }}</a>{% if line.item.copies > 1 %}{% blocktranslate trimmed with copies=line.item.copies %}, {{ copies }} copies{% endblocktranslate %}{% endif %}<small>{{ line.about|join:". " }}</small>{% if line.spot or several %}<small>{{ line.spot }}{% if line.spot and several %} · {% endif %}{% if several %}{{ line.item.belongs_to|default:_("Everyone's") }}{% endif %}</small>{% endif %}</th>
         <td>{% if line.item.acquired_on %}{{ line.item.acquired_on|date:_("j M Y") }}{% endif %}{% if line.item.store %}<small>{{ line.item.store }}</small>{% endif %}</td>
         <td class="num">{% if line.item.price is not None %}{{ currency }}{{ line.item.price|floatformat:"2g" }}{% endif %}</td>
         <td class="num">{% if line.item.worth is not None %}{{ currency }}{{ line.item.worth|floatformat:"2g" }}<small>{{ line.basis }}</small>{% else %}<span class="soft nowrap">{% translate "Not known" %}</span>{% endif %}</td></tr>{% endfor %}</tbody>

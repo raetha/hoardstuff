@@ -44,6 +44,7 @@
   <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
+{% if page.object_list and view != "series" and view != "editions" %}<p class="hide" data-tells>{{ shelf.type|counted:page.paginator.count }}</p>{% endif %}
 {% if part and not landing %}<div class="wall only" style="{{ wall_style }}"><p>{% blocktranslate trimmed with name=part.name things=shelf.type|counted:part.total label=sections.label|lower %}{{ name }}: {{ things }}. <a href="?">Choose another {{ label }}</a>{% endblocktranslate %}</p></div>{% endif %}
 {% if series and page.object_list %}<div class="wall only" style="{{ wall_style }}"><p>{% blocktranslate trimmed with series=page.object_list.0.series %}Only {{ series }}. <a href="?">Show everything</a>{% endblocktranslate %}</p></div>{% endif %}
 {% if landing %}
@@ -56,26 +57,26 @@
 {% elif view == "series" %}
 {% for set in sets %}<section class="bay wall" style="{{ wall_style }}">
   <div class="plate"><h2><a href="{% if shelf.public or quiet %}?series={{ set.key|urlencode:"" }}&amp;view={{ set_view }}{% else %}{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}{% endif %}">{{ set.name }}</a></h2><p>{% if set.layout.total %}{% include "_had.html" with layout=set.layout %}{% else %}{{ shelf.type|counted:set.total }}{% if has_missing and quiet %}. <a href="{% url 'series' shelf.pk %}?series={{ set.key|urlencode:"" }}">{% translate "See what's missing" %}</a>{% endif %}{% endif %}</p></div>
-  <div class="books">{% include "_in_series.html" with row=set.row key=set.key %}</div>
+  <ul class="books">{% include "_in_series.html" with row=set.row key=set.key %}</ul>
 </section>{% endfor %}
 {% include "_pages.html" %}
 {% elif view == "editions" %}
 {% regroup page.object_list by work_key as works %}
 <div class="wrap">{% for work in works %}<section class="work"><h2>{{ work.list.0.title }}</h2><p class="soft">{{ work.list.0.maker }}</p>
-  <div class="grid">{% for item in work.list %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:_("Not said") }}</strong><small>{{ item.which }}</small>{% if item.box_id %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.collection.pk != shelf.pk %}<small>{% include "_place_of.html" %}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></section>{% endfor %}</div>
+  <ul class="grid">{% for item in work.list %}<li><a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.kind_value|default:_("Not said") }}</strong><small>{{ item.which }}</small>{% if item.box_id %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.collection.pk != shelf.pk %}<small>{% include "_place_of.html" %}</small>{% elif item.whose %}<small>{{ item.whose }}</small>{% endif %}{% if item.copies > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.copies %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a></li>{% endfor %}</ul></section>{% endfor %}</div>
 {% include "_pages.html" %}
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
-  <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>
+  <ul class="shelf">{% for item in page %}<li>{% include "_spine.html" %}</li>{% endfor %}</ul>
   {% include "_pages.html" %}
 </div>
 {% elif view == "album" %}
 <div class="floor" style="{{ wall_style }}">
-  <div class="album {{ shelf.type.shape }}">{% for item in page %}<div>{% include "_front.html" %}{% if item.times > 1 and not shelf.public %}<b class="times">×{{ item.times }}</b>{% endif %}{% if shelf.type.shape != "card" %}<small>{{ item.called }}{% if item.dated %} <span>{{ item.dated }}</span>{% endif %}</small>{% endif %}</div>{% endfor %}</div>
+  <ul class="album {{ shelf.type.shape }}">{% for item in page %}<li>{% include "_front.html" %}{% if item.times > 1 and not shelf.public %}<b class="times">×{{ item.times }}</b>{% endif %}{% if shelf.type.shape != "card" %}<small>{{ item.called }}{% if item.dated %} <span>{{ item.dated }}</span>{% endif %}</small>{% endif %}</li>{% endfor %}</ul>
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}
-<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.look.machine %}<small class="on-machine">{% include "_machine.html" with machine=item.look.machine %}</small>{% endif %}{% if item.inside %}<small>{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</small>{% elif item.box_id and not item.door %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.along %}<small>{{ shelf.type.additions|said }}: {{ item.along }}</small>{% endif %}{% if item.times > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.times %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a>{% endfor %}</div></div>
+<div class="wrap"><ul class="grid">{% for item in page %}<li><a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.look.machine %}<small class="on-machine">{% include "_machine.html" with machine=item.look.machine %}</small>{% endif %}{% if item.inside %}<small>{% blocktranslate trimmed with inside=item.inside %}{{ inside }} in the box{% endblocktranslate %}</small>{% elif item.box_id and not item.door %}<small>{% blocktranslate trimmed with box=item.box %}In {{ box }}{% endblocktranslate %}</small>{% endif %}{% if item.along %}<small>{{ shelf.type.additions|said }}: {{ item.along }}</small>{% endif %}{% if item.times > 1 and not shelf.public %}<small>{% blocktranslate trimmed with copies=item.times %}{{ copies }} copies{% endblocktranslate %}</small>{% endif %}{% if item.lent %}<small class="lent">{{ item.lent.says }}</small>{% endif %}</span></a></li>{% endfor %}</ul></div>
 {% include "_pages.html" %}
 {% else %}
 {% include "_table.html" %}
