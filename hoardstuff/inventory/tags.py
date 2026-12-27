@@ -183,8 +183,8 @@ def with_barcode(asked: str, shelves: dict) -> tuple[list[Item], bool]:
     things = Item.objects.filter(collection__in=list(shelves)).select_related("owner", "box")
     things = things.order_by("sort_title", "pk")
     found, issues = list(things.filter(identifier=code or asked)[:MOST_FOUND]), False
-    comics = any(shelf.type.lookup == "comics" for shelf in shelves.values())
-    if not found and comics and code and len(code) in (12, 13) and not identifiers.is_isbn(code):
+    issues_here = any(shelf.type.has.issues for shelf in shelves.values())
+    if not found and issues_here and code and len(code) in (12, 13) and not identifiers.is_isbn(code):
         # Without the small barcode it says which comic it is, but not which issue.
         found = list(things.filter(Q(identifier__regex=rf"^{code}([0-9]{{2}}|[0-9]{{5}})$"))[:MOST_FOUND])
         issues = bool(found)

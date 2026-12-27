@@ -33,8 +33,8 @@ class PersonalForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         item = self.instance.item
-        words = WORDS.get(item.collection.type.lookup)
-        book = item.collection.type.lookup == "books"
+        words = WORDS.get(item.collection.type.has.progress)
+        book = item.collection.type.has.page_count
         self.fields["rating"] = forms.DecimalField(
             label=_("Your rating, out of 5"), required=False, min_value=0, max_value=5, max_digits=3, decimal_places=2,
             widget=self.fields["rating"].widget,

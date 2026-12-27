@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import covers, looks
+from hoardstuff.inventory import covers, features, looks
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.lists.models import NamedList
 from hoardstuff.lookup import Candidate
@@ -103,7 +103,7 @@ class Wish(models.Model):
 
     @property
     def collection(self):
-        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box", lookup=""))
+        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box", lookup="", has=features.of("", "box")))
 
     def open_value(self, key: str):
         return self.found.get("data", {}).get(key)

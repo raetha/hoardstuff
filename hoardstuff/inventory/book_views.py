@@ -15,14 +15,14 @@ from django.views.decorators.http import require_POST
 
 from . import looks, printed_books, slots
 from .access import open_collection
-from .models import ADDS, CHANGES_ALL, CollectionType, SlotBook
+from .models import ADDS, CHANGES_ALL, SlotBook
 
 
 def _open(request, pk: int, *roles: str):
     shelf = open_collection(request.user, pk, *roles)
-    if shelf.type.lookup not in slots.KINDS:
+    if not shelf.type.has.places:
         raise Http404
-    shelf.stamps = shelf.type.lookup == CollectionType.Lookup.STAMPS
+    shelf.stamps = shelf.type.has.places == "stamps"
     return shelf
 
 

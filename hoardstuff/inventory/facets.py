@@ -242,7 +242,7 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None, decked=Non
         ),
         Facet(
             "deck", _("Decks"),
-            lambda i: decked.get(i.pk, ()) if decked and known[i.collection_id].type.lookup == "cards" else None,
+            lambda i: decked.get(i.pk, ()) if decked and known[i.collection_id].type.has.decks else None,
             _decks, chosen=True, some=True,
         ),
         Facet("far", _("How far you are"), of("far"), _far_piles(asked or shelves), chosen=True),

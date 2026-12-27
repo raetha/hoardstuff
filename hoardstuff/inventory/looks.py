@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.colors import text_on
 
-from . import machines, seasons
+from . import features, machines, seasons
 
 # name: (label, paint, darker paint for the board)
 WALLS = {
@@ -40,8 +40,6 @@ CASES = {
 THINNEST, WIDEST = 22, 92  # of the pictures of spines
 ABOUT_RIGHT = 1.6  # how far the picture of a case may be from its real width: it is seldom taken quite straight
 
-IN_PILES = ("card", "coin", "stamp")  # people often add several of one at once
-FLAT = ("card", "coin", "stamp", "object")  # these have no spine, so they stand with their front to the room
 # Height and width of a thing that shows its front on a shelf.
 FRONTS = {
     "book": (174, 116), "case": (170, 120), "sleeve": (150, 150), "box": (150, 150), "object": (136, 136),
@@ -69,8 +67,8 @@ CALLED = {
 def views_of(kind) -> dict:
     """The views of a collection of this type, as they are called there."""
     sets = {"series": _("Sets")} if kind.series_label == "Set" else {}
-    books = {"books": _("Books")} if kind.lookup in ("coins", "stamps") else {}  # with a place for each: slots.py
-    decks = {"decks": _("Decks")} if kind.lookup == "cards" else {}
+    books = {"books": _("Books")} if kind.has.places else {}  # with a place for each: slots.py
+    decks = {"decks": _("Decks")} if kind.has.decks else {}
     return VIEWS | CALLED.get(kind.shape, {}) | sets | books | decks
 
 
@@ -96,7 +94,7 @@ class Look:
 
     @property
     def flat(self) -> bool:
-        return self.shape in FLAT or self.shape == "note"
+        return self.shape == "note" or features.of("", self.shape).flat
 
     @property
     def front(self) -> str:
@@ -133,7 +131,7 @@ def of(item) -> Look:
     kind = item.collection.type
     shape = kind.shape
     fmt = str(item.open_value("format") or "")
-    if kind.lookup == "comics" and fmt not in ("Paperback", "Hardcover"):
+    if kind.has.issues and fmt not in ("Paperback", "Hardcover"):
         height, width = 176, 24  # they are all one size
     elif shape == "book":
         small = 14 if fmt == "Paperback" else 0
@@ -157,7 +155,7 @@ def of(item) -> Look:
     if accent == color:
         accent = SPINES[(seed + 3) % len(SPINES)]
     # Widths of the condensed letters at the sizes app.css gives them, measured on real titles.
-    machine = machines.of(item.open_value("platform"), item.open_value("shop")) if kind.lookup == "videogames" else None
+    machine = machines.of(item.open_value("platform"), item.open_value("shop")) if kind.has.machine else None
     room = height - (34 if machine is None else 58 + round(len(machine.says) * 5.6))
     title, maker = len(item.called) * 6.7, len(item.maker) * 5.6
     two_lines = shape != "box" and title > room and width >= 38

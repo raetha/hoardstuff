@@ -6,7 +6,8 @@ is worked out when a page asks, among the things that person may see, so it is r
 moved or shared.
 
 Some kinds go by who made a thing instead of its series: the sets of a LEGO theme, the albums of an artist. And few
-people mean to have every card of a set, so for the kinds in QUIET nothing is said to be missing until someone asks."""
+people mean to have every card of a set, so for types that are `quiet` (features.py) nothing is said to be missing until
+someone asks."""
 
 import logging
 from collections import Counter, defaultdict
@@ -16,12 +17,11 @@ from datetime import timedelta
 from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 
 from hoardstuff import connections, jobs, lookup
 from hoardstuff.lookup.series import plain_title
 
-from . import looks
+from . import features, looks
 from .access import shelve, shelves_of
 from .models import ADDS, Collection, Item, Series, _without_article
 from .refresh import period
@@ -30,21 +30,18 @@ log = logging.getLogger(__name__)
 AT_A_TIME = 10
 IN_ORDER = ["series_key", F("series_place").asc(nulls_last=True), "year", "sort_title", "pk"]
 ASKED_ABOUT = 5  # things that a source is told of, to find the right series by
-BY_MAKER = {"lego": gettext_lazy("Theme"), "music": gettext_lazy("Artist")}
-QUIET = {"comics", "lego", "cards", "sportscards"}
 NOBODY = {"various artists", "various", "unknown", "unknown artist", "soundtrack"}  # not someone who made albums
 
 
 def is_quiet(shelf) -> bool:
     """Whether what is missing only shows to someone who goes and looks for it."""
-    return shelf.type.lookup in QUIET
+    return shelf.type.has.quiet
 
 
 def way_of(shelf) -> str:
     """What the page What's missing goes by for this collection: "maker", or nothing for series. None when it has no
     such page, since the Series view already shows it."""
-    kind = shelf.type.lookup
-    return "maker" if kind in BY_MAKER else "" if kind in QUIET else None
+    return shelf.type.has.missing_by
 
 
 def maker_key(name: str) -> str:
@@ -325,7 +322,7 @@ def look_up_series() -> None:
     known = Series.objects.filter(collection=OuterRef("collection"), series_key=OuterRef("series_key"), by="")
     kinds, by_maker = lookup.kinds_with_series(), lookup.kinds_with_series("maker")
     new = (
-        Item.objects.filter(~Exists(known), collection__type__lookup__in=kinds - QUIET)
+        Item.objects.filter(~Exists(known), collection__type__lookup__in=kinds - features.looked_up_as("quiet"))
         .exclude(series_key="")
         .order_by()
     )

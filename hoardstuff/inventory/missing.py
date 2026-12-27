@@ -4,24 +4,15 @@ from urllib.parse import urlencode
 
 from django.urls import reverse
 
-from .models import CollectionType
-
 
 def to_add(shelf, member, within: str = "", by: str = "") -> str:
     """The search for it, with what a source's list says about it filled in. *within* names that list: a set, a run,
     or with *by* the artist or theme."""
-    kinds = CollectionType.Lookup
-    match shelf.type.lookup:
-        case kinds.LEGO:
-            known = {"number": member.number}
-        case kinds.COMICS:
-            known = {"title": within, "number": member.number}
-        case kinds.CARDS:
-            known = {"title": member.title, "publisher": within, "number": member.number}
-        case kinds.SCREEN:
-            known = {"title": member.title, "maker": member.maker, "year": member.year}
-        case _:
-            known = {"title": member.title, "maker": member.maker or (within if by else "")}
+    says = {"title": member.title, "maker": member.maker, "year": member.year, "number": member.number}
+    says["within"] = within
+    if by:
+        says["maker"] = says["maker"] or within
+    known = {name: says[source] for name, source in shelf.type.has.found_by.items()}
     return f"{reverse('item_find', args=[shelf.pk])}?{_filled(known)}#results"
 
 
@@ -35,10 +26,10 @@ def to_wish(shelf, member, title: str = "", maker: str = "") -> str:
 
 def named(shelf, member, within: str) -> str:
     """What to call it on a wish list, where a card or a LEGO set is only clear with its number."""
-    match shelf.type.lookup:
-        case CollectionType.Lookup.CARDS:
+    match shelf.type.has.numbered:
+        case "set and number":
             return f"{member.title} ({within} {member.number})"
-        case CollectionType.Lookup.LEGO:
+        case "number":
             return f"{member.title} ({member.number})"
     return member.title
 

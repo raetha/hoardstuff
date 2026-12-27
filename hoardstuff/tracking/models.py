@@ -5,28 +5,22 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import Record, Status
 
-# What people say for each status, by the lookup of a collection's type. No words means it doesn't apply.
+# What people say for each status, by the `progress` of a collection's type: see inventory/features.py.
 WORDS = {
-    "books": {
+    "read": {
         "wanted": gettext_lazy("Want to read"),
         "reading": gettext_lazy("Reading"),
         "read": gettext_lazy("Read"),
         "stopped": gettext_lazy("Gave up"),
     },
-    "comics": {
-        "wanted": gettext_lazy("Want to read"),
-        "reading": gettext_lazy("Reading"),
-        "read": gettext_lazy("Read"),
-        "stopped": gettext_lazy("Gave up"),
-    },
-    "screen": {
+    "watched": {
         "wanted": gettext_lazy("Want to watch"),
         "reading": gettext_lazy("Watching"),
         "read": gettext_lazy("Watched"),
         "stopped": gettext_lazy("Gave up"),
     },
-    "boardgames": {"wanted": gettext_lazy("Want to play"), "read": gettext_lazy("Played")},
-    "videogames": {
+    "played": {"wanted": gettext_lazy("Want to play"), "read": gettext_lazy("Played")},
+    "played through": {
         "wanted": gettext_lazy("Want to play"),
         "reading": gettext_lazy("Playing"),
         "read": gettext_lazy("Played"),
@@ -71,7 +65,7 @@ class Personal(models.Model):
 
     @property
     def status_name(self) -> str:
-        return WORDS.get(self.item.collection.type.lookup, {}).get(self.status, "")
+        return WORDS.get(self.item.collection.type.has.progress, {}).get(self.status, "")
 
     @property
     def last_read(self) -> dict:

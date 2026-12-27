@@ -70,7 +70,7 @@ def test_every_built_in_type_has_a_case_above(db):
 def test_an_own_type_opens_as_suits_its_shape(people):
     for shape in CollectionType.Shape.values:
         kind = CollectionType(name=shape, shape=shape)
-        assert kind.usual_view == ("album" if shape in looks.FLAT else "shelf")
+        assert kind.usual_view == ("album" if shape in ("card", "coin", "stamp", "object") else "shelf")
         assert CollectionType(name=shape, shape=shape, view="list").usual_view == "list"
 
 

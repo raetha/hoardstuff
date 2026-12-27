@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{% blocktranslate trimmed with name=shelf.name %}Add to {{ name }}{% endblocktranslate %} · {% endblock %}
-{% block head %}{% if shelf.type.lookup == "cards" %}<script src="{% static 'cards.js' %}" defer></script>
+{% block head %}{% if shelf.type.has.recognized %}<script src="{% static 'cards.js' %}" defer></script>
 <script src="{% static 'edition.js' %}" defer></script>
 <script src="{% static 'small-print.js' %}" defer></script>
 {% endif %}<script src="{% static 'scan.js' %}" defer></script>
@@ -11,7 +11,7 @@
     <p><a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if box %} › <a href="{% url 'item_contents' box.pk %}">{{ box }}</a>{% endif %}</p>
     <h1>{% if box %}{% blocktranslate trimmed %}Add what is in {{ box }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed with one=shelf.type.one %}Add {{ one }}{% endblocktranslate %}{% endif %}</h1>
     <form id="finder" class="scan" action="{% url 'item_find' shelf.pk %}" style="margin-top:20px">{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}
-      <label class="hide" for="scan">{% if shelf.type.lookup == "books" %}{% if asks %}{% translate "Barcode or ISBN, title or name" %}{% else %}{% translate "Barcode or ISBN" %}{% endif %}{% elif asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}</label>
+      <label class="hide" for="scan">{% if shelf.type.has.isbn %}{% if asks %}{% translate "Barcode or ISBN, title or name" %}{% else %}{% translate "Barcode or ISBN" %}{% endif %}{% elif asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}</label>
       <input id="scan" name="q" value="{{ words.text }}" placeholder="{% if asks %}{% translate "Barcode, title or name" %}{% else %}{% translate "Barcode" %}{% endif %}" autocomplete="off" autofocus>
       <button class="btn go">{% translate "Look it up" %}</button>
       <button class="btn" type="button" id="open-camera" hidden>{% translate "Scan with the camera" %}</button>
@@ -27,7 +27,7 @@
     </details>{% endif %}
     {% include "_adding_to.html" %}
     <p style="margin-top:14px"><label class="tick"><input type="checkbox" id="auto-add"> <span>{% translate "Add it straight away when the barcode is a sure match. Good for scanning a whole stack." %}</span></label></p>
-    {% if shelf.type.lookup == "cards" %}<p style="margin-top:14px" id="keep-photos" hidden><label class="tick"><input type="checkbox"> <span>{% translate "Keep a photo of each card I scan" %}<small>{% translate "To see your own copy and its condition. Each is then listed by itself, and only the card is kept, not what is around it." %}</small></span></label></p>{% endif %}
+    {% if shelf.type.has.recognized %}<p style="margin-top:14px" id="keep-photos" hidden><label class="tick"><input type="checkbox"> <span>{% translate "Keep a photo of each card I scan" %}<small>{% translate "To see your own copy and its condition. Each is then listed by itself, and only the card is kept, not what is around it." %}</small></span></label></p>{% endif %}
   </div>
 </div>
 <div class="wrap">
