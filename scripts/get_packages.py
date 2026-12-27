@@ -3,8 +3,8 @@
     git clone https://github.com/raetha/hoardstuff-marketplace ../hoardstuff-marketplace
     .venv/bin/python scripts/get_packages.py ../hoardstuff-marketplace
 
-It checks each first. from.json then says which commit they are from, and has the fingerprint of every file, so that a
-test sees when someone changed the copy."""
+It checks each first. from.json then says which commit they are from and when that was. It also has the fingerprint of
+every file, so that a test sees when someone changed the copy."""
 
 import json
 import shutil
@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from hoardstuff.packages.__main__ import main as check  # noqa: E402
 from hoardstuff.packages.checking import SECTIONS  # noqa: E402
+from hoardstuff.packages.releasing import changed_at  # noqa: E402
 from hoardstuff.packages.signing import fingerprints  # noqa: E402
 
 INCLUDED = ROOT / "hoardstuff" / "packages" / "included"
@@ -39,7 +40,7 @@ def main(source: Path) -> None:
     for section in SECTIONS:
         shutil.rmtree(INCLUDED / section, ignore_errors=True)
         shutil.copytree(source / section, INCLUDED / section, ignore=shutil.ignore_patterns("__pycache__"))
-    about = {"commit": git("rev-parse", "HEAD"), "files": _files()}
+    about = {"commit": git("rev-parse", "HEAD"), "at": changed_at(source), "files": _files()}
     (INCLUDED / "from.json").write_text(json.dumps(about, indent=2) + "\n")
 
 

@@ -4,13 +4,21 @@
 
 The marketplace's workflow runs this, with the key in SIGNING_KEY. *out* then has what goes into the release. A version
 that was released before isn't made again: its file stays in the release it came with. --number goes up each time, and
-names the release."""
+names the release.
+
+With --test it makes test versions instead, of everything that changed since the last ones, signed with another key:
+1.0.1-dev.2612271430 is 1.0.1 as it was at that minute, in UTC. They all go in one release, "testing", and only test
+builds of HoardStuff look there."""
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +26,23 @@ from pathlib import Path
 from . import checking, installed, signing
 
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/download"
+TESTING = "testing"  # the release with the test versions
+
+
+def changed_at(folder: Path) -> str:
+    """The minute of the last commit that touched a folder, in UTC, as a number that only goes up."""
+    asked = ["git", "-C", folder, "log", "-1", "--format=%ct", "--", "."]
+    when = subprocess.run(asked, check=True, capture_output=True, text=True).stdout.strip()
+    return datetime.fromtimestamp(int(when), UTC).strftime("%y%m%d%H%M")
+
+
+@contextlib.contextmanager
+def _numbered(section: str, folder: Path, spec: dict):
+    """A copy of a package with the version that *spec* says."""
+    with tempfile.TemporaryDirectory() as away:
+        copy = shutil.copytree(folder, Path(away) / folder.name, ignore=shutil.ignore_patterns("__pycache__"))
+        (copy / checking.SECTIONS[section]).write_text(json.dumps(spec, indent=2, ensure_ascii=False) + "\n", "utf-8")
+        yield copy
 
 
 def _keys(section: str, spec: dict) -> list[str]:
@@ -49,18 +74,65 @@ def _pack(section: str, folder: Path, spec: dict, to: Path, key: str) -> None:
             put(f"{section}/{spec['package']}/{name}", (folder / name).read_bytes())
 
 
+def _entry(to: Path, release: int | str, spec: dict, mark: str) -> dict:
+    """What the list says of one version."""
+    one = {
+        "version": spec["version"],
+        "address": f"{HOME}/{release}/{to.name}",
+        "size": to.stat().st_size,
+        "mark": mark,
+    }
+    return one | {what: spec[what] for what in checking.ABOUT_IT if what in spec}
+
+
+def test(source: Path, out: Path, number: int, key: str, before: dict | None = None, when=changed_at) -> list[str]:
+    """Fills *out* with a test version of each package that changed, and says which. The last few of each stay."""
+    known, packages, new = (before or {}).get("packages", {}), {}, []
+    out.mkdir(parents=True, exist_ok=True)
+    for section, folder in _folders(source):
+        spec, _locale = checking.look(folder, section)
+        name = spec["package"]
+        mark = hashlib.sha256(json.dumps(signing.fingerprints(folder)).encode()).hexdigest()
+        versions = known.get(name, {}).get("versions", [])
+        if versions and versions[0]["mark"] == mark:
+            spec = spec | {"version": versions[0]["version"]}
+        else:
+            last = int(versions[0]["version"].partition("-dev.")[2]) if versions else 0
+            spec = spec | {"version": f"{spec['version']}-dev.{max(int(when(folder)), last + 1)}"}
+            to = out / f"{name}-{spec['version']}.zip"
+            with _numbered(section, folder, spec) as copy:
+                _pack(section, copy, spec, to, key)
+            versions = [_entry(to, TESTING, spec, mark), *versions][: installed.KEPT]
+            new.append(f"{spec['name']} {spec['version']}")
+        packages[name] = {"section": section, "spec": _shown(section, spec), "versions": versions}
+    _write_list(out, number, packages, key)
+    return new
+
+
+def _folders(source: Path) -> list[tuple[str, Path]]:
+    found = [(section, path) for section in checking.SECTIONS for path in sorted((source / section).glob("*"))]
+    return [(section, path) for section, path in found if path.is_dir()]
+
+
+def _write_list(out: Path, number: int, packages: dict, key: str) -> None:
+    made = datetime.now(UTC).isoformat(timespec="seconds")
+    said = json.dumps({"format": 1, "number": number, "made": made, "packages": packages}).encode()
+    (out / "list.txt").write_bytes(signing.sign(signing.LIST, said, key) + b"\n" + said)
+
+
 def release(source: Path, out: Path, number: int, key: str, before: dict | None = None) -> list[str]:
     """Fills *out*, and says what is new. Raises Problems when something can't be released."""
     known, packages, new, wrong = (before or {}).get("packages", {}), {}, [], []
     out.mkdir(parents=True, exist_ok=True)
-    folders = [(section, path) for section in checking.SECTIONS for path in sorted((source / section).glob("*"))]
-    for section, folder in ((section, path) for section, path in folders if path.is_dir()):
+    for section, folder in _folders(source):
         spec, _locale = checking.look(folder, section)
         name, version, old = spec["package"], spec["version"], known.get(folder.name, {})
         mark = hashlib.sha256(json.dumps(signing.fingerprints(folder)).encode()).hexdigest()
         versions, keys = old.get("versions", []), _keys(section, spec)
         if name in packages or old and old["section"] != section:
             wrong.append(f"{name}: there is another package with that name.")
+        elif not checking.RELEASE.fullmatch(version):
+            wrong.append(f"{name}: a version to release is three numbers, such as 1.0.0.")
         elif same := next((one for one in versions if one["version"] == version), None):
             if same["mark"] != mark:
                 wrong.append(f"{name}: it changed, so its version has to go up.")
@@ -71,15 +143,12 @@ def release(source: Path, out: Path, number: int, key: str, before: dict | None 
         else:
             to = out / f"{name}-{version}.zip"
             _pack(section, folder, spec, to, key)
-            one = {"version": version, "address": f"{HOME}/{number}/{to.name}", "size": to.stat().st_size, "mark": mark}
-            versions = [one | {what: spec[what] for what in checking.ABOUT_IT if what in spec}, *versions]
+            versions = [_entry(to, number, spec, mark), *versions]
             new.append(f"{spec['name']} {version}" + (f": {spec['changes']}" if "changes" in spec else ""))
         packages[name] = {"section": section, "spec": _shown(section, spec), "keys": keys, "versions": versions}
     if wrong:
         raise checking.Problems(wrong)
-    made = datetime.now(UTC).isoformat(timespec="seconds")
-    said = json.dumps({"format": 1, "number": number, "made": made, "packages": packages}).encode()
-    (out / "list.txt").write_bytes(signing.sign(signing.LIST, said, key) + b"\n" + said)
+    _write_list(out, number, packages, key)
     return new
 
 
@@ -89,20 +158,23 @@ def main() -> None:
     asked.add_argument("out", type=Path)
     asked.add_argument("--number", type=int, required=True)
     asked.add_argument("--before", type=Path)
+    asked.add_argument("--test", action="store_true", help="make test versions, signed with the key for those")
     asked.add_argument("--trial", action="store_true", help="with a key that HoardStuff doesn't know")
     given = asked.parse_args()
     before = json.loads(given.before.read_bytes().partition(b"\n")[2]) if given.before else None
     if before and before["number"] >= given.number:
         sys.exit(f"The last release is number {before['number']}.")
     try:
-        new = release(given.source, given.out, given.number, os.environ["SIGNING_KEY"], before)
+        make = test if given.test else release
+        new = make(given.source, given.out, given.number, os.environ["SIGNING_KEY"], before)
         if not given.trial:  # a key that no HoardStuff knows would make a release that none can use
             signature, _line, said = (given.out / "list.txt").read_bytes().partition(b"\n")
-            signing.check(signing.LIST, said, signature)
+            signing.check(signing.LIST, said, signature, signing.TEST_KEYS if given.test else signing.KEYS)
     except checking.Problems as exc:
         sys.exit("\n".join(exc.found))
     except signing.NotSigned:
-        sys.exit("HoardStuff doesn't know this key. Its other half goes in KEYS in hoardstuff/packages/signing.py.")
+        name = "TEST_KEYS" if given.test else "KEYS"
+        sys.exit(f"HoardStuff doesn't know this key. Its other half goes in {name} in hoardstuff/packages/signing.py.")
     print("\n".join(f"- {one}" for one in new) or "Nothing is new.")
 
 
