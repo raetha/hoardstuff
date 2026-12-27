@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "tmdb",
+  "version": "1.0.0",
+  "name": "TMDB",
+  "about": "Films and series, with posters, cast and running times.",
+  "kinds": [
+    "screen"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "api.themoviedb.org"
+  ]
+}

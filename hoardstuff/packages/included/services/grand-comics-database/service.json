@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "grand-comics-database",
+  "version": "1.0.0",
+  "name": "Grand Comics Database",
+  "about": "Comics from everywhere and every time, without covers.",
+  "kinds": [
+    "comics"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "www.comics.org"
+  ]
+}

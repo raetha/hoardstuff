@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "numista",
+  "version": "1.0.0",
+  "name": "Numista",
+  "about": "What coins are worth in the grade they are in.",
+  "kinds": [
+    "coins"
+  ],
+  "does": [
+    "prices"
+  ],
+  "websites": [
+    "api.numista.com"
+  ]
+}

@@ -4,13 +4,14 @@ import json
 from datetime import date
 from decimal import Decimal
 
+import hoardstuff_service_simkl as simkl
+import hoardstuff_service_trakt as trakt
 import pytest
 from django.utils import timezone
 
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.plugins import Account, Full, Record, Status, web
-from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.accounts import SyncedForm

@@ -10,6 +10,10 @@ import requests
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from hoardstuff_service_clz_comics import ClzComics
+from hoardstuff_service_comic_files import ComicFiles
+from hoardstuff_service_kindle import Kindle
+from hoardstuff_service_metron import Metron
 
 from hoardstuff import lookup
 from hoardstuff.connections.models import Connection
@@ -21,10 +25,6 @@ from hoardstuff.lookup import Words
 from hoardstuff.lookup.comics import Asked, read
 from hoardstuff.plugins import File
 from hoardstuff.plugins.comics import comic_format, comic_title
-from hoardstuff.plugins.included.clz_comics import ClzComics
-from hoardstuff.plugins.included.comic_files import ComicFiles
-from hoardstuff.plugins.included.kindle import Kindle
-from hoardstuff.plugins.included.metron import Metron
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link, OutsideId, Personal
 

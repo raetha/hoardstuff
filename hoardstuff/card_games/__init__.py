@@ -1,5 +1,5 @@
 """The card games that HoardStuff knows more of than their name. Each is a package that adds to card games, and what it
-says is made into a CardGame here. docs/card-games.md says how to add one."""
+says is made into a CardGame here. The marketplace's docs/card-games.md says how to add one."""
 
 from django.utils.functional import lazystr
 

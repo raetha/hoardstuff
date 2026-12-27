@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "epub",
+  "version": "1.0.0",
+  "name": "EPUB files",
+  "about": "Ebooks you have as files.",
+  "kinds": [
+    "books"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

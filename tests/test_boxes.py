@@ -18,7 +18,7 @@ from hoardstuff.lending import loans as lending
 from hoardstuff.lending.models import Loan
 from hoardstuff.lists.keeping import Lists, put
 from hoardstuff.plugins import Record
-from hoardstuff.plugins.included.hoardstuff import record_of
+from hoardstuff.plugins.our_export import record_of
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.keeping import into
 from hoardstuff.wishes.models import WishList

@@ -68,7 +68,7 @@ def test_goodreads_oddities():
     ],
 )
 def test_goodreads_series(title, expected):
-    from hoardstuff.plugins.included.goodreads import split_series
+    from hoardstuff_service_goodreads import split_series
 
     assert split_series(title) == expected
 

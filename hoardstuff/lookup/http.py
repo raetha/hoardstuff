@@ -16,6 +16,8 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import VERSION, siteconfig
 
+from . import limits
+
 log = logging.getLogger(__name__)
 KEEP = 24 * 60 * 60
 MAX_BYTES = 5 * 1024 * 1024
@@ -165,6 +167,7 @@ def _ask(name: str, asked: str, headers: dict, last: bool, body: bytes | None = 
 
 def ask_once(name: str, url: str, body: bytes, headers: dict | None = None) -> bytes:
     """Sends *body* and gives back the answer, which isn't kept. For what is secret or used up, such as a token."""
+    limits.check(url)
     return _ask(name, url, headers or {}, last=True, body=body)
 
 
@@ -174,6 +177,7 @@ def fetch(
 ) -> bytes:  # fmt: skip
     """What *name* answers, or b"" when it has nothing at that address. A question in the *body* is a POST. The
     answer is kept for *keep* seconds."""
+    limits.check(url)
     asked = requests.Request("GET", url, params=params).prepare().url
     key = "answer:" + hashlib.sha256(f"{asked}|{sorted((headers or {}).items())}|{body}".encode()).hexdigest()
     if (kept := cache.get(key)) is not None:

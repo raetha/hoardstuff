@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "boardgamegeek",
+  "version": "1.0.0",
+  "name": "BoardGameGeek",
+  "about": "Board games with box art, players and complexity, and lists taken out of BoardGameGeek.",
+  "kinds": [
+    "boardgames"
+  ],
+  "does": [
+    "details",
+    "files"
+  ],
+  "websites": [
+    "boardgamegeek.com"
+  ]
+}

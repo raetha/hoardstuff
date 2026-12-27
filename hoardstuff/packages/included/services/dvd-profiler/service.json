@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "dvd-profiler",
+  "version": "1.0.0",
+  "name": "DVD Profiler",
+  "about": "Discs from the Windows program, with what you paid.",
+  "kinds": [
+    "screen"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

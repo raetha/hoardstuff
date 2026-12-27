@@ -8,6 +8,9 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from hoardstuff_service_scryfall import Scryfall
+from hoardstuff_service_tcgdex import TcgDex
+from hoardstuff_service_ygoprodeck import YgoProDeck
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.importing.filling import fill
@@ -16,9 +19,6 @@ from hoardstuff.inventory import values
 from hoardstuff.inventory.copies import same
 from hoardstuff.inventory.models import Collection, CollectionType, Item, MarketPrice
 from hoardstuff.lookup import SourceError, Words, set_number
-from hoardstuff.plugins.included.scryfall import Scryfall
-from hoardstuff.plugins.included.tcgdex import TcgDex
-from hoardstuff.plugins.included.ygoprodeck import YgoProDeck
 from hoardstuff.plugins.looking import Thing
 from hoardstuff.wishes.models import WishList
 

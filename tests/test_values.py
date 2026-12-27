@@ -12,6 +12,9 @@ from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from hoardstuff_service_brickeconomy import BrickEconomy
+from hoardstuff_service_numista import Numista
+from hoardstuff_service_pricecharting import PriceCharting
 
 from hoardstuff import jobs, kept
 from hoardstuff.connections.models import Connection
@@ -19,9 +22,6 @@ from hoardstuff.inventory import copies, private, rates, removing, values
 from hoardstuff.inventory.models import Collection, CollectionType, Item, MarketPrice
 from hoardstuff.lookup import SourceError
 from hoardstuff.plugins import Plugin, Thing, Worth
-from hoardstuff.plugins.included.brickeconomy import BrickEconomy
-from hoardstuff.plugins.included.numista import Numista
-from hoardstuff.plugins.included.pricecharting import PriceCharting
 from hoardstuff.plugins.loading import Found, loaded
 
 RATES = b"""<gesmes:Envelope><Cube><Cube time='2026-12-22'>

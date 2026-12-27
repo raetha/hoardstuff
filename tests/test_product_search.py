@@ -5,11 +5,11 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from django.contrib.staticfiles import finders
 from django.urls import reverse
+from hoardstuff_service_open_library import OpenLibrary
 
 from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup import Words
-from hoardstuff.plugins.included.open_library import OpenLibrary
 
 from .conftest import Answer
 from .test_lookup import ISBN, TMDB_SEARCH, UPC, WIKIDATA_GAME

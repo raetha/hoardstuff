@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "open-library",
+  "version": "1.0.0",
+  "name": "Open Library",
+  "about": "Books by ISBN and title, with every edition.",
+  "kinds": [
+    "books",
+    "comics"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "openlibrary.org"
+  ]
+}

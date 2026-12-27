@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "trakt",
+  "version": "1.0.0",
+  "name": "Trakt",
+  "about": "Marks the films and series you have as watched, and keeps your collection there up to date.",
+  "kinds": [
+    "screen"
+  ],
+  "does": [
+    "account"
+  ],
+  "websites": [
+    "api.trakt.tv",
+    "auth.trakt.tv"
+  ]
+}

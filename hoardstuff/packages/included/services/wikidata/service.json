@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "package": "wikidata",
+  "version": "1.0.0",
+  "name": "Wikidata",
+  "about": "Films and games, without pictures, and which books belong to a series.",
+  "kinds": [
+    "screen",
+    "boardgames",
+    "videogames"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "www.wikidata.org"
+  ]
+}

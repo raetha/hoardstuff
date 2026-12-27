@@ -1,4 +1,5 @@
-"""Whether the code and the pages of a plugin keep to the interface that plugins have, hoardstuff/plugins/features.py.
+"""Whether the code and the pages of a plugin keep to the interface that it has: hoardstuff/plugins/features.py, or
+hoardstuff/plugins/__init__.py for a service.
 
 This finds what goes around it: another library, the database, a file, a name that is HoardStuff's own business. It
 isn't a wall. Python has none, and someone determined gets past any check like this. It stops mistakes, and makes
@@ -14,10 +15,18 @@ from pathlib import Path
 
 # What a plugin can use of Python. Nothing here reaches a file, another machine or another program.
 PYTHON = (
-    "collections", "dataclasses", "datetime", "decimal", "enum", "fractions", "functools", "itertools", "json", "math",
-    "random", "re", "statistics", "string", "textwrap", "typing", "unicodedata", "zlib",
+    "base64", "collections", "collections.abc", "csv", "dataclasses", "datetime", "decimal", "enum", "fractions",
+    "functools", "hashlib", "html", "io", "itertools", "json", "math", "posixpath", "random", "re", "statistics",
+    "string", "textwrap", "time", "typing", "unicodedata", "urllib.parse", "zlib",
 )  # fmt: skip
-INTERFACE = "hoardstuff.plugins.features"
+# Of these only some names, since the others do reach further.
+PARTS = {
+    "csv": {"DictReader", "reader"}, "hashlib": {"md5", "sha1", "sha256", "sha512"}, "html": {"escape", "unescape"},
+    "io": {"BytesIO", "StringIO"}, "posixpath": {"basename", "dirname", "join", "normpath", "splitext"},
+    "time": {"monotonic", "sleep", "strftime", "strptime", "time"},
+    "urllib.parse": {"parse_qs", "parse_qsl", "quote", "quote_plus", "unquote", "urlencode", "urljoin", "urlsplit"},
+}  # fmt: skip
+INTERFACES = {"features": "hoardstuff.plugins.features", "services": "hoardstuff.plugins"}
 # Ways to run a text as code, or to reach what has another name than it seems.
 REFUSED = {
     "__builtins__", "__import__", "__loader__", "__spec__", "breakpoint", "compile", "delattr", "dir", "eval", "exec",
@@ -57,16 +66,16 @@ IN_TAGS = {
 @cache
 def names_of(module: str) -> frozenset[str]:
     """What a module offers."""
-    if own := {"forms": FORMS, "np": NUMPY}.get(module):
+    if own := {"forms": FORMS, "np": NUMPY, **PARTS}.get(module):
         return frozenset(own)
     found = importlib.import_module(module)
     return frozenset(getattr(found, "__all__", None) or [name for name in dir(found) if name[0] != "_"])
 
 
 @cache
-def interface() -> frozenset[str]:
+def interface(name: str = INTERFACES["features"]) -> frozenset[str]:
     """What the interface offers, read from its file so that checking a package doesn't need Django."""
-    path = Path(__file__).parent.parent / "plugins" / "features.py"
+    path = Path(__file__).parent.parent / "plugins" / ("features.py" if name.endswith("features") else "__init__.py")
     for one in ast.parse(path.read_text()).body:
         if isinstance(one, ast.Assign) and one.targets[0].id == "__all__":
             return frozenset(ast.literal_eval(one.value))
@@ -74,8 +83,8 @@ def interface() -> frozenset[str]:
 
 
 class _Reader(ast.NodeVisitor):
-    def __init__(self, own: set[str]):
-        self.own, self.modules, self.found = own, {}, []
+    def __init__(self, own: set[str], interface_: str, classes: set[str]):
+        self.own, self.interface, self.classes, self.modules, self.found = own, interface_, classes, {}, []
 
     def say(self, node, what: str) -> None:
         self.found.append(f"line {node.lineno}: {what}")
@@ -86,7 +95,7 @@ class _Reader(ast.NodeVisitor):
 
     def visit_Import(self, node):
         for one in node.names:
-            if one.name not in PYTHON:
+            if one.name not in PYTHON or "." in one.name:
                 self.say(node, f"“{one.name}” isn't for plugins")
             self.modules[one.asname or one.name] = one.name
 
@@ -97,8 +106,8 @@ class _Reader(ast.NodeVisitor):
             if node.level > 1 or not inside <= self.own:
                 self.say(node, "it imports a file that isn't in the plugin")
             offered = None
-        elif source == INTERFACE:
-            offered = interface()
+        elif source == self.interface:
+            offered = interface(source)
         elif source in PYTHON:
             offered = names_of(source)
         else:
@@ -124,7 +133,7 @@ class _Reader(ast.NodeVisitor):
             return
         of_parent = isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
         of_parent = of_parent and node.value.func.id == "super" and OF_CLASS.fullmatch(node.attr)
-        own = whose in ("self", "cls") and not node.attr.startswith("__")
+        own = whose in ("self", "cls", *self.classes) and not node.attr.startswith("__")
         if node.attr.startswith("_") and not own and not of_parent:
             self.say(node, f"“{node.attr}” is the business of who made it")
         if node.attr in OF_ARRAY:
@@ -141,19 +150,19 @@ class _Reader(ast.NodeVisitor):
     visit_AsyncFunctionDef = visit_FunctionDef
 
 
-def in_code(text: str, own: set[str]) -> list[str]:
+def in_code(text: str, own: set[str], interface_: str = INTERFACES["features"]) -> list[str]:
     """What isn't right in a file of Python. *own* are the names of the plugin's files."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
         return [f"line {getattr(exc, 'lineno', None) or 1}: it isn't Python that can be read"]
-    reader = _Reader(own)
+    reader = _Reader(own, interface_, {node.name for node in tree.body if isinstance(node, ast.ClassDef)})
     try:
         # What is imported comes first, wherever it stands.
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 reader.modules |= {one.asname or one.name: one.name for one in node.names}
-            elif isinstance(node, ast.ImportFrom) and node.module == INTERFACE:
+            elif isinstance(node, ast.ImportFrom) and node.module == interface_:
                 given = [one for one in node.names if one.name in ("forms", "np")]
                 reader.modules |= {one.asname or one.name: one.name for one in given}
         reader.visit(tree)
@@ -173,7 +182,7 @@ def in_page(text: str) -> list[str]:
     ]
 
 
-def problems(folder: Path) -> list[str]:
+def problems(folder: Path, interface_: str = INTERFACES["features"]) -> list[str]:
     """What isn't right in the files of a plugin."""
     code, pages = sorted(folder.glob("*.py")), sorted(folder.glob("templates/*.html"))
     own, found = {path.stem for path in code}, []
@@ -184,5 +193,7 @@ def problems(folder: Path) -> list[str]:
         except UnicodeDecodeError:
             found.append(f"{name} isn't a text in UTF-8.")
             continue
-        found += [f"{name}, {one}." for one in (in_code(text, own) if path.suffix == ".py" else in_page(text))]
+        found += [
+            f"{name}, {one}." for one in (in_code(text, own, interface_) if path.suffix == ".py" else in_page(text))
+        ]
     return found

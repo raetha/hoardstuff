@@ -27,8 +27,8 @@
 | `hoardstuff/jobs/` | Work that happens by itself |
 | `hoardstuff/backups/` | Making, keeping, downloading and putting back backups |
 | `hoardstuff/serving.py`, `hoardstuff/worker.py` | How gunicorn starts over for a backup, serves http and https, and copes with slow visitors |
-| `hoardstuff/card_games/` | What differs between card games, from [the package of each](card-games.md) |
-| `hoardstuff/plugins/` | Other services, as [plugins](plugins.md), with ours in `included/`, and running plugins that add features (`docs/architecture.md`, "Plugins with features") |
+| `hoardstuff/card_games/` | What differs between card games, from [the package of each](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md) |
+| `hoardstuff/plugins/` | The interfaces for [services](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md) and for plugins that add features, and running them (`docs/architecture.md`, "Plugins with features") |
 | `hoardstuff/importing/` | Bringing in a list: reading files, by plugin or as a plain spreadsheet, the pages, saving, and looking up the rest |
 | `hoardstuff/tracking/` | What each person makes of a thing, and the number a thing has at other services |
 | `hoardstuff/exporting/` | Collections as JSON, YAML, CSV and XLSX files |

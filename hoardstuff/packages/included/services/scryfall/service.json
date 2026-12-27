@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "scryfall",
+  "version": "1.0.0",
+  "name": "Scryfall",
+  "about": "Magic cards, with every printing and what they are worth.",
+  "kinds": [
+    "cards"
+  ],
+  "does": [
+    "details",
+    "prices"
+  ],
+  "websites": [
+    "api.scryfall.com"
+  ]
+}

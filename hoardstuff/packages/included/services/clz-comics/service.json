@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "clz-comics",
+  "version": "1.0.0",
+  "name": "CLZ Comics",
+  "about": "Comics from a list out of CLZ, with grades, boxes and prices.",
+  "kinds": [
+    "comics"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

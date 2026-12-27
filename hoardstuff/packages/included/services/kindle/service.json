@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "package": "kindle",
+  "version": "1.0.0",
+  "name": "Kindle and ComiXology",
+  "about": "Kindle books and comics from a list made in the browser.",
+  "kinds": [
+    "books",
+    "comics"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

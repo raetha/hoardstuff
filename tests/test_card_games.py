@@ -1,4 +1,4 @@
-"""A package for each card game. docs/card-games.md says how to add one."""
+"""A package for each card game. The marketplace's docs/card-games.md says how to add one."""
 
 import re
 

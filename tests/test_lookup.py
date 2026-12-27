@@ -3,6 +3,7 @@
 import socket
 import threading
 
+import hoardstuff_service_open_library as open_library
 import pytest
 import requests
 from django.urls import reverse
@@ -11,7 +12,6 @@ from hoardstuff import lookup, siteconfig
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Item
 from hoardstuff.lookup import http
-from hoardstuff.plugins.included import open_library
 
 from .conftest import Answer
 

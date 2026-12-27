@@ -1,6 +1,6 @@
 # Other services
 
-Services HoardStuff could bring lists in from or stay in step with, by what they are for. What people should know to choose one is in [the guide](guide/comparing.md). This page doubles as the backlog for them, so add a line for any that are missing. Each becomes a [plugin](plugins.md). Checked on 2026-12-23.
+Services HoardStuff could bring lists in from or stay in step with, by what they are for. What people should know to choose one is in [the guide](guide/comparing.md). This page doubles as the backlog for them, so add a line for any that are missing. Each becomes a [service](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md) in the marketplace. Checked on 2026-12-23.
 
 - **Bring in** is a file or an API. **Stay in step** needs an API that the service lets others use, and belongs to one person, not to the server.
 - *Raetha uses it* puts a service first. *Reads its file* means that its list can be [brought in](guide/importing.md) now. *Not checked* means that nobody has looked at what it allows.

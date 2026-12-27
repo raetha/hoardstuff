@@ -12,6 +12,8 @@ from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 from django.utils.translation import gettext as _
 
+from hoardstuff.lookup import limits
+
 from .web import ServiceError, SignInNeeded, send
 
 log = logging.getLogger(__name__)
@@ -34,6 +36,10 @@ class DeviceSignIn:
     # What goes after the link to have the code filled in there, for a service that doesn't give such a link itself.
     filled_in: str = ""
 
+    def __post_init__(self):
+        for url in filter(None, (self.start, self.token, self.refresh)):  # we ask there ourselves, for the service
+            limits.check(url)
+
 
 @dataclass(frozen=True)
 class SecretSignIn:
@@ -49,6 +55,10 @@ class SecretSignIn:
     start: str
     approve: str
     token: str
+
+    def __post_init__(self):
+        for url in (self.start, self.token):
+            limits.check(url)
 
 
 def signed(client_id: str, client_secret: str, token: str = "", token_secret: str = "", **more) -> str:

@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 from urllib.parse import unquote
 
+import hoardstuff_service_discogs as discogs
 import pytest
 import requests
 from django.utils import timezone
@@ -15,7 +16,6 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Words
 from hoardstuff.plugins import web as plugins_web
-from hoardstuff.plugins.included import discogs
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link, OutsideId, Personal, Synced
 

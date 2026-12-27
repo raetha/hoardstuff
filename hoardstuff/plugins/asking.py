@@ -29,6 +29,8 @@ def in_words(spec: dict) -> list[str]:
         % {"site": urlsplit(one["address"]).hostname, "name": one["name"], "size": one["most"]}
         for one in spec.get("fetches", {}).values()
     ]
+    if spec.get("websites"):
+        found.append(_("Asks %(sites)s, and nothing else.") % {"sites": ", ".join(spec["websites"])})
     models = [one["looks"]["size"] for one in spec.get("sees", {}).get("models", {}).values()]
     if models:
         found.append(

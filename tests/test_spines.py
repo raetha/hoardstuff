@@ -9,13 +9,13 @@ from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
+from hoardstuff_service_musicbrainz import MusicBrainz
 from PIL import Image, ImageDraw
 
 from hoardstuff.inventory import copies, covers, cropping, details, looks, spines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lookup import Candidate
 from hoardstuff.lookup.spine import Spine
-from hoardstuff.plugins.included.musicbrainz import MusicBrainz
 
 ARCHIVE = "https://archive.org/download/mbid-abc/index.json"
 
@@ -316,7 +316,7 @@ def test_a_copy_has_a_file_of_its_own(people, book, django_capture_on_commit_cal
 
 def test_out_and_back_in(people, book):
     from hoardstuff.exporting.gather import Export
-    from hoardstuff.plugins.included.hoardstuff import record_of
+    from hoardstuff.plugins.our_export import record_of
 
     spines.keep(book, Image.new("RGB", (30, 200)), own=True)
     made = Export(people["robin"], [book.collection], pictures=True)

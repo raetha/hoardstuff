@@ -1,6 +1,7 @@
 """The files people upload, and reading the values in them."""
 
 import csv
+import gzip
 import html
 import io
 import re
@@ -23,6 +24,29 @@ DAMAGED = gettext_lazy("This XML file is damaged. Try exporting it again.")
 
 class BadFile(Exception):
     """The message is shown to the person."""
+
+
+def xml_of(content: bytes) -> ElementTree.Element:
+    """The outermost element of a short XML text. ValueError when it can't be read. For a file with a whole collection,
+    see File.elements."""
+    try:
+        return ElementTree.fromstring(content)
+    except (ElementTree.ParseError, LookupError) as exc:
+        raise ValueError("this XML can't be read") from exc
+
+
+def unpacked(content: bytes, most: int) -> bytes:
+    """What was packed with gzip, or a little more than *most* bytes of it. ValueError when it is damaged."""
+    try:
+        with gzip.open(io.BytesIO(content)) as file:
+            return file.read(most + 1)
+    except (OSError, EOFError, zlib.error) as exc:
+        raise ValueError("this can't be unpacked") from exc
+
+
+def packed_lines(answer):
+    """The lines of a long answer that is packed with gzip, one at a time."""
+    yield from gzip.GzipFile(fileobj=answer.raw)
 
 
 class _Listing:
