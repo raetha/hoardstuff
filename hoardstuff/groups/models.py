@@ -2,8 +2,10 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.together import Model
 
-class Group(models.Model):
+
+class Group(Model):
     """People to share with in one go. Being in a group shares nothing by itself."""
 
     class Kind(models.TextChoices):
@@ -26,7 +28,7 @@ class Group(models.Model):
         return self.kind == self.Kind.FAMILY
 
 
-class GroupMember(models.Model):
+class GroupMember(Model):
     group = models.ForeignKey(Group, models.CASCADE, related_name="people")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="group_memberships")
     manager = models.BooleanField(default=False)
@@ -36,7 +38,7 @@ class GroupMember(models.Model):
         constraints = [models.UniqueConstraint(fields=["group", "user"], name="once_in_a_group")]
 
 
-class Invitation(models.Model):
+class Invitation(Model):
     """Someone who was asked to join a family and hasn't said yes yet. Until then nothing about them changes: in a
     family they would share where their things are, so nobody else decides that for them."""
 

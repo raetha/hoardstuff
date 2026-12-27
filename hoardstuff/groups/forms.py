@@ -3,12 +3,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.accounts.models import User
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.asked import number
 
 from .models import Group
 
 
-class GroupForm(forms.ModelForm):
+class GroupForm(AsOpened, forms.ModelForm):
     class Meta:
         model = Group
         fields = ["name", "kind"]

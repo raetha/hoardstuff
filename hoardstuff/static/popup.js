@@ -80,7 +80,7 @@ if (window.HTMLDialogElement) {
     const done = answer.headers.get("X-Popup-Done");
     const main = $("main", page);
     if (!done && !main) throw new Error(answer.status);
-    return { url: address(answer.url), ok: answer.ok, done: done && address(done), body: page.body, main };
+    return { url: address(answer.url), ok: answer.ok, clash: answer.status === 409, done: done && address(done), body: page.body, main };
   };
 
   // Where a form goes. One without an address goes to the page it is on, which in a popup is the popup's.
@@ -211,6 +211,8 @@ if (window.HTMLDialogElement) {
     const open = turn === state.turn; // or closed while it was sent
     if (got.done) return finish(dialog, got, open);
     if (!open) return;
+    // Someone else was quicker. What was filled in stays, to send again.
+    if (got.clash && state.url) return say(words($("p", got.main).textContent, "error"));
     if (!sending) state.typed = false;
     fill(dialog, got);
   };

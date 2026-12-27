@@ -15,6 +15,7 @@ from hoardstuff.asked import number, numbers
 from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
+from hoardstuff.together import Clash
 
 from . import (
     additions,
@@ -192,7 +193,7 @@ def item_contents(request, pk):
                 boxes.take_out(thing)
             history.tell(request, _("%(called)s is out of the box now.") % {"called": thing.called}, doing)
         elif "titles" in request.POST:
-            with history.doing(request.user, Action.Kind.ADD) as doing:
+            with history.doing(request.user, Action.Kind.ADD, box) as doing:
                 made = boxes.add_titles(box, request.POST["titles"], by=request.user)
             if can_find:
                 Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
@@ -202,7 +203,7 @@ def item_contents(request, pk):
             things = list(shelf.items.filter(pk__in=numbers(request.POST.getlist("item"))))
             for thing in things:
                 thing.collection = shelf
-            with history.doing(request.user, Action.Kind.BOX, *things) as doing:
+            with history.doing(request.user, Action.Kind.BOX, box, *things) as doing:
                 put = boxes.fill(box, things, by=request.user)
             done = ngettext("%(total)s thing put in the box.", "%(total)s things put in the box.", put) % {"total": put}
             _said(request, done if put else "", _("Tick what is in the box."), doing)
@@ -349,8 +350,10 @@ def item_join(request, pk):
     other = open_to_change(request.user, number(request.POST.get("other", "")))
     if not copies.can_join(thing, other, request.user):
         raise Http404
-    with history.doing(request.user, Action.Kind.JOIN, thing) as done:
+    with history.doing(request.user, Action.Kind.JOIN, thing, other) as done:
         done.final = True  # they can be set apart again, but nobody can tell what was whose
+        if not copies.can_join(thing, other, request.user):
+            raise Clash
         differ = copies.join(thing, other, by=request.user)
     if differ:
         messages.error(
@@ -469,27 +472,39 @@ def item_move(request, pk):
 
 def item_edit(request, pk):
     thing = open_to_change(request.user, pk)
+    if request.method != "POST":
+        return _edit_page(request, thing, _edit_form(request, thing))
+    # Held before it is read, so that the form lies beside what others saved until now.
+    with history.doing(request.user, Action.Kind.EDIT, pk) as done:
+        thing = open_to_change(request.user, pk)
+        before = details.snapshot(thing)
+        form = _edit_form(request, thing)
+        if not form.is_valid():
+            return _edit_page(request, thing, form)
+        form.put()
+        if form.cleaned_data["cover_file"]:
+            photo = covers.add(thing, form.cleaned_data["cover_file"], by=request.user)
+            covers.choose(thing, photo)
+        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
+            covers.drop(thing, shown)
+        details.save(thing, before, by=request.user)
+    values.soon(thing)  # another grade or finish has another price
+    history.tell(request, _("Saved."), done)
+    if form.cleaned_data["cover_file"] and art_views.is_next(thing):
+        return redirect("art_cut", pk, photo.pk)
+    return redirect("item", pk)
+
+
+def _edit_form(request, thing) -> ItemForm:
     owners = owners_for(thing.collection, request.user)
     if thing.belongs_to not in owners:
         owners = []
-    before = details.snapshot(thing)
-    form = ItemForm(
-        request.POST or None, request.FILES or None, instance=thing, shelf=thing.collection,
-        seen=Places(request.user), owners=owners,
+    given = (request.POST, request.FILES) if request.method == "POST" else ()
+    return ItemForm(
+        *given, instance=thing, shelf=thing.collection, seen=Places(request.user), owners=owners,
     )  # fmt: skip
-    if request.method == "POST" and form.is_valid():
-        with history.doing(request.user, Action.Kind.EDIT, thing) as done:
-            form.put()
-            if form.cleaned_data["cover_file"]:
-                photo = covers.add(thing, form.cleaned_data["cover_file"], by=request.user)
-                covers.choose(thing, photo)
-            elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
-                covers.drop(thing, shown)
-            details.save(thing, before, by=request.user)
-        values.soon(thing)  # another grade or finish has another price
-        history.tell(request, _("Saved."), done)
-        if form.cleaned_data["cover_file"] and art_views.is_next(thing):
-            return redirect("art_cut", pk, photo.pk)
-        return redirect("item", pk)
+
+
+def _edit_page(request, thing, form):
     context = {"form": form, "shelf": thing.collection, "item": thing, "box": thing.box}
     return render(request, "item_form.html", context)

@@ -27,6 +27,7 @@ from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.searching import matching
 from hoardstuff.kept import until_changed
 from hoardstuff.lending import loans
+from hoardstuff.together import held
 
 from .asking import need
 
@@ -288,7 +289,10 @@ class Here:
         return [Bundle(kept, self) for kept in found]
 
     def bundle(self, kind: str, n: int, *, change: bool = False) -> Bundle:
-        """One of them. Nobody gets past this who may not see it, or with *change* not change it."""
+        """One of them. Nobody gets past this who may not see it, or with *change* not change it. In a form it is then
+        this person's alone to change until the page is done, so that nothing that others kept in it gets lost."""
+        if change and self.is_form:
+            list(held(Kept.objects.filter(pk=n)))
         kept = keeping.of_kind(self._kind(kind), self._shelf).select_related("owner", "place").filter(pk=n).first()
         if not kept:
             raise Http404

@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from hoardstuff import kept, packages
 from hoardstuff.groups.models import Group, GroupMember
 from hoardstuff.plugins import running
+from hoardstuff.together import Model
 
 from . import features, identifiers, looks, seasons, wording
 
@@ -29,7 +30,7 @@ def _without_article(name: str) -> str:
     return re.sub(r"^(the|an?)\s+(?=\S)", "", name.strip().lower())
 
 
-class CollectionType(models.Model):
+class CollectionType(Model):
     """What kind of thing a collection holds, and which details each thing has."""
 
     class Shape(models.TextChoices):
@@ -143,7 +144,7 @@ class CollectionType(models.Model):
         return next((f for f in choices if f.get("filter")), choices[0] if choices else None)
 
 
-class PersonalType(models.Model):
+class PersonalType(Model):
     """What one person changed about a type for themselves."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="personal_types")
@@ -185,7 +186,7 @@ class ShelvesManager(models.Manager.from_queryset(CollectionQuerySet)):
         return super().get_queryset().filter(binned_at=None)
 
 
-class Collection(models.Model):
+class Collection(Model):
     name = models.CharField(max_length=80)
     type = models.ForeignKey(CollectionType, models.PROTECT, related_name="collections")
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="collections")
@@ -256,7 +257,7 @@ class Collection(models.Model):
         return "owner" if self.owner_id == user.pk else self.roles.get(user)
 
 
-class Membership(models.Model):
+class Membership(Model):
     """One person or one group a collection is shared with."""
 
     class Role(models.TextChoices):  # from least to most
@@ -297,7 +298,7 @@ class PlaceQuerySet(models.QuerySet):
         return self.filter(Q(user=user) | Q(family__in=list(families.values_list("pk", flat=True))))
 
 
-class Place(models.Model):
+class Place(Model):
     """Somewhere things are kept: a house, a room, a shelf, a box. Any of them can be inside another, and all
     that is inside one belongs to the same person or family. Ask places.Places what someone may see."""
 
@@ -350,7 +351,7 @@ ADDS = ("owner", "manager", "member")
 CHANGES_ALL = ("owner", "manager")
 
 
-class Item(models.Model):
+class Item(Model):
     """One thing: one edition of a book, one pressing of an album. Copies that differ in condition, price or
     signature are items of their own: see copies.py."""
 
@@ -696,7 +697,7 @@ class Item(models.Model):
         return shown
 
 
-class Addition(models.Model):
+class Addition(Model):
     """That a thing belongs with another one: an expansion with its game. It can belong with several.
 
     The other one doesn't have to be here. Its name and number at a source stay, so that the two find each other
@@ -726,7 +727,7 @@ class Addition(models.Model):
         super().save(*args, **kwargs)
 
 
-class AdditionList(models.Model):
+class AdditionList(Model):
     """What a source lists as made to go with a thing. additions.py lays what someone has beside it."""
 
     item = models.OneToOneField(Item, models.CASCADE, related_name="addition_list")
@@ -748,7 +749,7 @@ class AdditionList(models.Model):
         return lookup.WholeSeries(self.item.title, members, source_url=self.source_url, source=self.source)
 
 
-class Tag(models.Model):
+class Tag(Model):
     """A code that someone put on one thing or one place: a sticker with a number, a label from here, an NFC tag.
 
     It isn't unique: two homes can both have bought stickers that start at 1. tags.py says whose counts."""
@@ -774,7 +775,7 @@ class Tag(models.Model):
         super().save(*args, **kwargs)
 
 
-class Series(models.Model):
+class Series(Model):
     """What a source lists in a series that things in this collection are in, or what one maker made. series.py lays
     the two side by side."""
 
@@ -812,7 +813,7 @@ class KeptPictures(models.Manager):
         return super().get_queryset().filter(dropped_at=None)
 
 
-class Picture(models.Model):
+class Picture(Model):
     """A picture of one item: the one its source has, or one someone added. Item.cover names the one shown."""
 
     class Cut(models.TextChoices):
@@ -848,7 +849,7 @@ class Picture(models.Model):
         return self.name.replace(".jpg", "-m.jpg")
 
 
-class Action(models.Model):
+class Action(Model):
     """One thing that someone did, to one item or to many, so that all of it can be undone. See history.py."""
 
     class Kind(models.TextChoices):
@@ -885,7 +886,7 @@ class Action(models.Model):
         return not self.final and self.undone_at is None
 
 
-class ItemChange(models.Model):
+class ItemChange(Model):
     """What changed about an item, and who or which source changed it."""
 
     item = models.ForeignKey(Item, models.CASCADE, related_name="changes")
@@ -899,7 +900,7 @@ class ItemChange(models.Model):
         ordering = ["-pk"]
 
 
-class MarketPrice(models.Model):
+class MarketPrice(Model):
     """What a service said one copy of a thing sells for. values.py asks, and says who may know."""
 
     item = models.OneToOneField(Item, models.CASCADE, related_name="market_price")

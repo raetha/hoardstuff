@@ -9,13 +9,17 @@ from hoardstuff.asked import number
 from hoardstuff.inventory.models import Collection
 from hoardstuff.inventory.parting import PartingForm, left_behind, lost_without
 from hoardstuff.notices import telling
+from hoardstuff.together import held
 
 from .forms import AddPersonForm, GroupForm, NewGroupForm
 from .models import Group, Invitation
 
 
-def _open(user, pk, *, manage=False) -> Group:
-    """The group, for someone in it. Anyone else is told it doesn't exist."""
+def _open(user, pk, *, manage=False, change=False) -> Group:
+    """The group, for someone in it. Anyone else is told it doesn't exist. With *change*, nobody else can change who is
+    in it until the transaction is over: two managers could each leave it to the other."""
+    if change:
+        list(held(Group.objects.filter(pk=pk)))
     group = get_object_or_404(Group, pk=pk, people__user=user)
     group.managed = group.people.filter(user=user, manager=True).exists()
     if manage and not group.managed:
@@ -28,7 +32,7 @@ def _bring_in(group: Group, person, asked_by) -> str:
     if group.is_family:
         group.invitations.get_or_create(user=person, defaults={"asked_by": asked_by})
         return _("%(person)s is asked to join %(group)s, on their first page.") % {"person": person, "group": group}
-    group.people.create(user=person)
+    group.people.get_or_create(user=person)
     return _("%(person)s is in %(group)s.") % {"person": person, "group": group}
 
 
@@ -41,7 +45,7 @@ def group_answer(request, pk):
     """What someone who was asked to join says to that."""
     with transaction.atomic():
         invitation = get_object_or_404(
-            Invitation.objects.select_related("group"), group__in=Group.objects.filter(pk=pk), user=request.user
+            held(Invitation.objects.filter(user=request.user)), group__in=Group.objects.filter(pk=pk)
         )
         found = invitation.group
         invitation.delete()
@@ -115,6 +119,10 @@ def group_leave(request, pk):
     form = PartingForm(answers, person=request.user, shelves=lost)
     if form.is_valid():
         with transaction.atomic():
+            found = _open(request.user, pk, change=True)
+            member = found.people.get(user=request.user)
+            if _is_needed(request, found, member):
+                return redirect("group", pk)
             member.delete()
             told = form.take()
         left = _("You left %(group)s.") % {"group": found}
@@ -143,12 +151,19 @@ def group_person(request, pk):
     if member is None:
         form = AddPersonForm(request.POST, group=found)
         if form.is_valid():
-            messages.success(request, _bring_in(found, form.cleaned_data["user"], request.user))
+            with transaction.atomic():
+                messages.success(request, _bring_in(found, form.cleaned_data["user"], request.user))
             telling.brought_in(found, form.cleaned_data["user"], request.user)
         else:
             messages.error(request, _("Choose someone to add."))
         return redirect("group", pk)
 
+    with transaction.atomic():
+        return _change_member(request, _open(request.user, pk, manage=True, change=True), member.pk)
+
+
+def _change_member(request, found, number: int):
+    member, pk = get_object_or_404(found.people, pk=number), found.pk
     manages = "remove" not in request.POST and request.POST.get("manager") == "1"
     if not manages and _is_needed(request, found, member):
         return redirect("group", pk)
@@ -167,8 +182,8 @@ def group_person(request, pk):
 
 @require_POST
 def group_delete(request, pk):
-    found = _open(request.user, pk, manage=True)
     with transaction.atomic():
+        found = _open(request.user, pk, manage=True, change=True)
         found.places.update(user=request.user, family=None)
         found.connections.all().delete()  # first, since MariaDB won't have them without a holder
         found.delete()

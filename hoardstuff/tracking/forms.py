@@ -3,12 +3,15 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.plugins import Status
 
 from .models import WORDS, Personal
 
 
-class PersonalForm(forms.ModelForm):
+class PersonalForm(AsOpened, forms.ModelForm):
+    also_new = True  # someone can note something on their phone meanwhile
+
     started = forms.DateField(
         label=gettext_lazy("Started"), required=False, widget=forms.DateInput(attrs={"type": "date"})
     )

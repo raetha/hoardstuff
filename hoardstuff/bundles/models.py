@@ -8,11 +8,12 @@ from django.urls import reverse
 from django.utils.html import conditional_escape, format_html
 
 from hoardstuff.inventory.models import HERE, Collection, Item, Place
+from hoardstuff.together import Model
 
 from . import kinds
 
 
-class Bundle(models.Model):
+class Bundle(Model):
     """One thing that a plugin keeps for a collection: a deck, or a coin book. Who sees the collection sees it."""
 
     LONGEST = 120
@@ -66,7 +67,7 @@ class InsideQuerySet(models.QuerySet):
         )
 
 
-class Inside(models.Model):
+class Inside(Model):
     """Some of the copies of one thing, in one part of a bundle. Ask keeping.py how many are where, since the rows can
     say more than there are."""
 

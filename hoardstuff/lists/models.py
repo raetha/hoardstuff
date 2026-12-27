@@ -6,6 +6,7 @@ from django.urls import reverse
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import looks
 from hoardstuff.inventory.models import Item
+from hoardstuff.together import Model
 
 FAVORITES = "Favorites"
 
@@ -22,7 +23,7 @@ class ThingListQuerySet(models.QuerySet):
         )
 
 
-class NamedList(models.Model):
+class NamedList(Model):
     """What a list of things and a wish list have in common: a name, a look, and who may see it."""
 
     LONGEST = 60
@@ -88,7 +89,7 @@ class ListEntryQuerySet(models.QuerySet):
         return self.filter(Q(added_by=None) | Exists(share))
 
 
-class ListEntry(models.Model):
+class ListEntry(Model):
     """One thing in one list."""
 
     list = models.ForeignKey(ThingList, models.CASCADE, related_name="entries")
@@ -109,7 +110,7 @@ class ListMembershipQuerySet(models.QuerySet):
         return self.filter(Q(user=user) | Q(group__people__user=user))
 
 
-class ListMembership(models.Model):
+class ListMembership(Model):
     """One person or one group a list is shared with. They can look, and some can add things too."""
 
     list = models.ForeignKey(ThingList, models.CASCADE, related_name="memberships")

@@ -321,7 +321,8 @@ def undo(user, changes, *, action: Action | None = None, only: str = "", force: 
             if not action.can_undo:
                 return outcome, None
         shelves = shelves_of(user)
-        doing.watch([change.item_id for change in changes])  # which also holds them for us
+        its_boxes = {box for change in changes for box in change.values.get("box", ()) if box}
+        doing.watch({*its_boxes, *(change.item_id for change in changes)})  # which also holds them for us
         things = open_things(user, changes, shelves)
         if not any("box" in change.values for change in changes):  # or a box would miss what goes back in it
             prefetch_related_objects(list(things.values()), "contents")

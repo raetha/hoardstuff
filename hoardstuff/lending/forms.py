@@ -4,13 +4,14 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.accounts.models import User
+from hoardstuff.as_opened import AsOpened
 
 from .models import Loan
 
 DAY = {"widget": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 
-class LoanForm(forms.ModelForm):
+class LoanForm(AsOpened, forms.ModelForm):
     """Who has a thing, and until when."""
 
     class Meta:

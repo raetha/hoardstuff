@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff import jobs
+from hoardstuff.together import held
 
 from . import additions, boxes, copies, history, private
 from .access import open_collection, shelve, shelves_of
@@ -30,13 +31,6 @@ BIN = "bin"
 # ---- one thing or collection
 
 
-def _write(thing, **values) -> None:
-    """Not save(), which could undo what someone else changed in the meantime."""
-    type(thing).everything.filter(pk=thing.pk).update(**values)
-    for name, value in values.items():
-        setattr(thing, name, value)
-
-
 def _in_it(thing):
     """What is in a box set, also when it was removed. What is in the bin already stays there as it is."""
     return Item.everything.filter(box=thing) if isinstance(thing, Item) else Item.objects.none()
@@ -47,7 +41,7 @@ def put_in_bin(thing, *, by) -> None:
     """What is in a box set goes along, at the very same time: that tells it from what was removed before."""
     said = {"binned_at": timezone.now(), "binned_by": by}
     _in_it(thing).filter(binned_at=None).update(**said)
-    _write(thing, **said)
+    thing.write(**said)
 
 
 @transaction.atomic
@@ -76,12 +70,12 @@ def let_go(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
     longer in its box."""
     _in_it(item).filter(binned_at=None).update(gone=how, gone_on=on, gone_to=to)
     alone = {"box": None} if item.box_id else {}
-    _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got, **alone)
+    item.write(gone=how, gone_on=on, gone_to=to, gone_for=got, **alone)
 
 
 def was_gone(item: Item, how: str, *, on=None, to: str = "", got=None) -> None:
     """Notes how one went that comes back from an export. What was in its box then still is."""
-    _write(item, gone=how, gone_on=on, gone_to=to, gone_for=got)
+    item.write(gone=how, gone_on=on, gone_to=to, gone_for=got)
 
 
 @transaction.atomic
@@ -92,12 +86,13 @@ def put_back(thing) -> None:
         return
     here = {"binned_at": None, "binned_by": None}
     _in_it(thing).filter(binned_at=thing.binned_at).update(**here)
-    _write(thing, **here)
+    thing.write(**here)
     if isinstance(thing, Item) and thing.box_id:
-        # The box may have gone somewhere else in the meantime, or be gone itself.
+        # The box may have gone somewhere else in the meantime, be gone itself, or be in another one now.
         box = thing.box
-        if box.binned_at or box.gone != thing.gone:
-            _write(thing, box=None)
+        history.watch(box)
+        if box.binned_at or box.gone != thing.gone or box.box_id:
+            thing.write(box=None)
         elif thing.follow(box):
             thing.save()
 
@@ -121,8 +116,11 @@ def empty_bin() -> None:
     """Deletes what has waited long enough."""
     old = Q(binned_at__lt=timezone.now() - KEPT)
     for model in (Item, Collection):
-        if total := model.everything.filter(old).count():
-            model.everything.filter(old).delete()
+        with transaction.atomic():
+            found = list(held(model.everything.filter(old)).values_list("pk", flat=True))
+            for some in batched(found, 500, strict=False):
+                model.everything.filter(pk__in=some).delete()
+        if total := len(found):
             log.info("deleted %s from the bin: %s", model._meta.verbose_name_plural, total)
 
 

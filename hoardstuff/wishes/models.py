@@ -14,6 +14,7 @@ from hoardstuff.inventory import covers, features, looks
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.lists.models import NamedList
 from hoardstuff.lookup import Candidate
+from hoardstuff.together import Model
 
 SIGNS = {"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "INR": "₹", "KRW": "₩", "CAD": "CA$", "AUD": "A$"}
 
@@ -40,7 +41,7 @@ class WishList(NamedList):
         return reverse("wish_list", args=[self.pk])
 
 
-class WishListMembership(models.Model):
+class WishListMembership(Model):
     """One person or one group a wish list is shared with. They can look, and mark gifts."""
 
     list = models.ForeignKey(WishList, models.CASCADE, related_name="memberships")
@@ -54,7 +55,7 @@ class WishListMembership(models.Model):
         ]
 
 
-class Wish(models.Model):
+class Wish(Model):
     """One thing someone would like. It has what drawing a cover needs of an Item, and isn't one."""
 
     MOST = 99
@@ -150,7 +151,7 @@ class Wish(models.Model):
             transaction.on_commit(lambda: covers.remove(name))
 
 
-class WishLink(models.Model):
+class WishLink(Model):
     """Where to buy it: a page that its owner chose."""
 
     wish = models.ForeignKey(Wish, models.CASCADE, related_name="links")
@@ -176,7 +177,7 @@ class WishLink(models.Model):
         return f"{self.price} {self.currency}".strip()
 
 
-class Gift(models.Model):
+class Gift(Model):
     """Someone means to give one of these. The list's owner is never shown any: see views.py."""
 
     wish = models.ForeignKey(Wish, models.CASCADE, related_name="gifts")

@@ -20,6 +20,7 @@ from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, 
 from hoardstuff.inventory.parting import bring_fields
 from hoardstuff.inventory.wording import counted
 from hoardstuff.lending.loans import keep_name_of
+from hoardstuff.together import Clash
 
 from .models import User
 
@@ -45,7 +46,8 @@ class Stake:
         everything = shelf.items(manager="everything")
         self.things = everything.filter(mine)
         self.mine = 0 if shelf.binned_at else shelf.items.filter(mine).count()
-        self.removed, self.left = self.things.count() - self.mine, everything.exclude(mine).count()
+        self.others = everything.exclude(mine)
+        self.removed, self.left = self.things.count() - self.mine, self.others.count()
         self.families = [
             share.group
             for share in shelf.memberships.all()
@@ -231,6 +233,10 @@ def _settle(stake: Stake, heir) -> None:
     if heir or stake.left:
         _pass_on(stake.shelf, heir or stake.next)
     else:
+        # Nobody can add to it from here on. What someone added since the question was asked doesn't go with it.
+        list(Collection.everything.select_for_update().filter(pk=stake.shelf.pk))
+        if stake.others.all().exists():
+            raise Clash
         stake.shelf.delete()
 
 
