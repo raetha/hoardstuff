@@ -6,7 +6,7 @@
   <div class="head"><h1>{% translate "Cut out the spine" %}</h1></div>
   {% for error in form.non_field_errors %}<p class="err" role="alert">{{ error }}</p>{% endfor %}
   <form method="post" class="cutting" data-cut data-once>{% csrf_token %}
-    <div class="from"><div class="photo"><img src="{% url 'item_cover' item.pk picture.name %}" alt="{% translate "The whole picture" %}" draggable="false">{% if form.outline %}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="{{ form.outline }}"/><polygon points="{{ form.outline }}"/></svg>{% endif %}
+    <div class="from"><div class="photo" role="application" aria-label="{% translate "Corners of the outline" %}"><img src="{% url 'item_cover' item.pk picture.name %}" alt="{% translate "The whole picture" %}" draggable="false">{% if form.outline %}<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="{{ form.outline }}"/><polygon points="{{ form.outline }}"/></svg>{% endif %}
       {% for corner in form.corners %}<button type="button" class="corner" data-corner="{{ forloop.counter0 }}" aria-label="{{ corner.label }}" aria-describedby="corner-help" hidden></button>{% endfor %}</div></div>
     <div class="f">
       <p>{% if form.is_bound %}{% translate "The outline has to follow the edges of the spine." %}{% elif found %}{% translate "The outline is where the spine seems to be. What is inside is straightened and stood up." %}{% else %}{% translate "The edges of the spine couldn't be found, so the outline has to be put around it." %}{% endif %}</p>

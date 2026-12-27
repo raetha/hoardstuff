@@ -26,15 +26,16 @@
   <div class="pick" role="group" aria-label="{% translate "View" %}">{% for key, label in views.items %}<a href="?{% if kept %}{{ kept }}&amp;{% endif %}view={{ key }}"{% if key == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
 </div>
 {% endif %}
+{% if page.object_list %}<p class="hide" data-tells>{% blocktranslate trimmed count total=page.paginator.count %}{{ total }} thing{% plural %}{{ total }} things{% endblocktranslate %}</p>{% endif %}
 {% if not page.object_list %}
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "Nothing on this list yet" %}</h2>{% if mine or adds %}<p>{% if list.favorites %}{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong>.{% endblocktranslate %}{% else %}{% url 'search' as search_url %}{% blocktranslate trimmed %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{{ search_url }}">search</a> and put everything it finds in here.{% endblocktranslate %}{% endif %}</p>{% endif %}{% endif %}</div>
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
-  <div class="shelf">{% for item in page %}{% include "_spine.html" %}{% endfor %}</div>
+  <ul class="shelf">{% for item in page %}<li>{% include "_spine.html" %}</li>{% endfor %}</ul>
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}
-<div class="wrap"><div class="grid">{% for item in page %}<a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.look.machine %}<small class="on-machine">{% include "_machine.html" with machine=item.look.machine %}</small>{% endif %}</span></a>{% endfor %}</div></div>
+<div class="wrap"><ul class="grid">{% for item in page %}<li><a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small>{% if item.look.machine %}<small class="on-machine">{% include "_machine.html" with machine=item.look.machine %}</small>{% endif %}</span></a></li>{% endfor %}</ul></div>
 {% include "_pages.html" %}
 {% else %}
 {% include "_table.html" %}

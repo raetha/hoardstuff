@@ -10,7 +10,7 @@
     {% if total > 1 %}<a class="btn go" href="{{ another }}">{% translate "Another one" %}</a>{% elif thing %}<button class="btn go" disabled>{% translate "Another one" %}</button>{% endif %}
   </div>
 </div>
-{% if chips %}<div class="wrap picked-by"><ul class="narrowed" aria-label="{% translate "Narrowed by" %}">{% for text, href in chips %}<li><a href="{{ href }}" title="{% translate "Take this out" %}">{% blocktranslate trimmed %}{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span>{% endblocktranslate %}</a></li>{% endfor %}</ul></div>{% endif %}
+{% if chips %}<div class="wrap picked-by"><ul class="narrowed" aria-label="{% translate "Narrowed by" %}">{% for text, href in chips %}<li><a href="{{ href }}" title="{% translate "Take this out" %}" aria-description="">{% blocktranslate trimmed %}{{ text }}<span aria-hidden="true">×</span><span class="hide">, take this out</span>{% endblocktranslate %}</a></li>{% endfor %}</ul></div>{% endif %}
 {% if thing %}
 <div class="thing">
   <div class="stage"><a href="{{ thing.href }}" tabindex="-1" aria-hidden="true">{% include "_cover.html" with item=thing %}</a></div>

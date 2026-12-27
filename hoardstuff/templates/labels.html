@@ -14,12 +14,12 @@
     </fieldset>{% endif %}
     <fieldset><legend>{% translate "Things" %}</legend>
       <p>{% translate "For a thing you have, choose Tags on its page. For many at once, tick them with Change several in a collection, a list or a search." %}</p>
-      <div class="f"><label for="bare">{% translate "Labels without a name" %}</label><input id="bare" name="bare" type="number" min="0" max="{{ most }}" value="{{ bare }}"><small>{% translate "Each has a new code. Stick it on something first, then scan it and say what it is on." %}</small></div>
+      <div class="f"><label for="bare">{% translate "Labels without a name" %}</label><input id="bare" name="bare" type="number" min="0" max="{{ most }}" value="{{ bare }}" aria-describedby="bare-help"><small id="bare-help">{% translate "Each has a new code. Stick it on something first, then scan it and say what it is on." %}</small></div>
     </fieldset>{% endif %}
     <fieldset><legend>{% translate "Labels" %}</legend>
       <div class="pair">
         <div class="f"><label for="size">{% translate "Print on" %}</label><select id="size" name="size">{% for key, one in layouts %}<option value="{{ key }}"{% if key == size %} selected{% endif %}>{{ one.name }}</option>{% endfor %}</select></div>
-        <div class="f"><label for="copies">{% translate "Of each" %}</label><input id="copies" name="copies" type="number" min="1" max="{{ most_copies }}" value="{{ copies }}"><small>{% translate "Such as one for each side of a box." %}</small></div>
+        <div class="f"><label for="copies">{% translate "Of each" %}</label><input id="copies" name="copies" type="number" min="1" max="{{ most_copies }}" value="{{ copies }}" aria-describedby="copies-help"><small id="copies-help">{% translate "Such as one for each side of a box." %}</small></div>
         <div class="f"><label for="used">{% translate "Stickers already gone from the first sheet" %}</label><input id="used" name="used" type="number" min="0" max="29" value="{{ used }}"></div>
       </div>
       {% if places and not things %}<div class="f"><label class="tick"><input type="checkbox" name="around" value="1"{% if around %} checked{% endif %}><span>{% translate "Also print what the place is inside" %}<small>{% translate "Leave it off for a box that moves around." %}</small></span></label></div>{% endif %}

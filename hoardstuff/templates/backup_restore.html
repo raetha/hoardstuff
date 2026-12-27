@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{% translate "Put a backup back" %} · {% endblock %}
-{% block head %}{% if step == "opening" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block head %}{% if step == "opening" %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
 {% block main %}
 <div class="wrap narrow">
   <p><a href="{% url 'backups' %}">{% translate "Backups" %}</a></p>
   <div class="head"><h1>{% translate "Put a backup back" %}</h1></div>
   {% if step == "opening" %}
-  <p role="status">{% translate "Checking the backup and getting it ready… The page updates by itself." %}</p>
+  <p data-fresh="3">{% translate "Checking the backup and getting it ready… The page updates by itself." %}</p>
   <p class="soft">{% translate "Nothing is changed yet, and everyone can go on using HoardStuff. A large backup takes a few minutes." %}</p>
   {% elif step == "locked" %}
   <p>{% translate "This backup is locked. Fill in the password it got when it was downloaded." %}</p>
@@ -17,7 +17,7 @@
   <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Don't put it back" %}</button></form>
   {% else %}
   <p>{% translate "The backup is checked and ready. Nothing is changed yet." %}</p>
-  <div class="table"><table>
+  <div class="table"><table aria-label="{% translate "What's in the backup" %}">
     <thead><tr><td></td><th scope="col">{% translate "In the backup" %}</th><th scope="col">{% translate "Here now" %}</th></tr></thead>
     <tbody>
       <tr><th scope="row">{% translate "Made" %}</th><td>{{ found.made|moment }}</td><td></td></tr>

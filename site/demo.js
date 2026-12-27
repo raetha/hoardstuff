@@ -107,7 +107,7 @@
       found.sort((a, b) => a.order[sort] - b.order[sort]);
       $("h1").textContent = !found.length ? (query ? `No “${query}” yet` : "Nothing here")
         : query ? `${found.length} for “${query}”` : `${found.length} thing${found.length === 1 ? "" : "s"}`;
-      $(".grid").innerHTML = found.map(({ card }) => card).join("");
+      $(".grid").innerHTML = found.map(({ card }) => `<li>${card}</li>`).join("");
       $(".pages")?.remove();
       const pick = $("[data-pick]");
       if (pick) {
@@ -116,7 +116,7 @@
         pick.addEventListener("click", (event) => {
           event.preventDefault();
           const things = $(".grid").children;
-          location.href = things[Math.floor(Math.random() * things.length)].href;
+          location.href = things[Math.floor(Math.random() * things.length)].querySelector("a").href;
         });
       }
 

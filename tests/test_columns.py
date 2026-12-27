@@ -16,10 +16,12 @@ def _table(client, address, **more):
     page = client.get(address, {"view": "list", **more}).text
 
     def texts(row, tag):
-        return [re.sub(r"<[^>]*>", "", cell).strip() for cell in re.findall(rf"<{tag}\b.*?</{tag}>", row, re.DOTALL)]
+        return [
+            re.sub(r"<[^>]*>", "", cell).strip() for cell in re.findall(rf"<(?:{tag})\b.*?</(?:{tag})>", row, re.DOTALL)
+        ]
 
     head, body = page.split("<thead>")[1].split("</table>")[0].split("<tbody>")
-    rows = [texts(row, "td") for row in body.split("<tr>")[1:]]
+    rows = [texts(row, "th|td") for row in body.split("<tr>")[1:]]
     return texts(head, "th")[1:], {row[1]: row[1:] for row in rows}
 
 

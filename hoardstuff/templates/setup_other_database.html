@@ -13,7 +13,7 @@
 <pre class="sql" tabindex="0">{{ commands }}</pre>
 <form method="post" action="#have" data-once>{% csrf_token %}<input type="hidden" name="way" value="have">
 {% if way == "have" and problem %}<p class="errorlist" role="alert" style="margin-bottom:18px">{{ problem }}</p>{% endif %}
-{% if has_accounts %}<div class="f"><label class="tick"><input type="checkbox" name="with_accounts"><span>{% translate "Use it as it is" %}</span></label><small>{% translate "Everything in it stays, and you sign in with an account from there. If it is from an older version, it is updated: make a backup of it first." %}</small></div>{% endif %}
+{% if has_accounts %}<div class="f"><label class="tick"><input type="checkbox" name="with_accounts" aria-describedby="with_accounts-help"><span>{% translate "Use it as it is" %}</span></label><small id="with_accounts-help">{% translate "Everything in it stays, and you sign in with an account from there. If it is from an older version, it is updated: make a backup of it first." %}</small></div>{% endif %}
 {% for field in have %}{% include "_field.html" %}{% endfor %}
 <button class="btn go">{% translate "Use this database" %}</button></form></section>
 {% endblock %}

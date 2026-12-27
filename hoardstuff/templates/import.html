@@ -6,8 +6,8 @@
   <div class="head"><h1>{% translate "Bring in a list" %}</h1></div>
   <p>{% translate "Choose a file that another app or website gave you. You see what is in it before anything is added." %}</p>
   <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}
-    <div class="f"><label for="files">{% translate "File" %}</label><input id="files" type="file" name="files" multiple required{% if problem %} aria-describedby="problem"{% endif %}>
-      <small>{% blocktranslate trimmed %}Up to {{ most }} files at once, and 200 MB together.{% endblocktranslate %}</small>
+    <div class="f"><label for="files">{% translate "File" %}</label><input id="files" type="file" name="files" multiple required aria-describedby="files-help{% if problem %} problem{% endif %}"{% if problem %} aria-invalid="true"{% endif %}>
+      <small id="files-help">{% blocktranslate trimmed %}Up to {{ most }} files at once, and 200 MB together.{% endblocktranslate %}</small>
       {% if problem %}<ul class="errorlist" id="problem"><li>{{ problem }}</li></ul>{% endif %}</div>
     <button class="btn go">{% translate "See what's in it" %}</button>
   </form>

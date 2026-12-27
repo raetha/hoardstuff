@@ -1,8 +1,8 @@
 {% extends "_door.html" %}
 {% block title %}{% translate "Set up" %} · {% endblock %}
-{% block head %}<meta http-equiv="refresh" content="2;url={{ request.path }}">{% endblock %}
+{% block head %}<noscript><meta http-equiv="refresh" content="2"></noscript>{% endblock %}
 {% block door %}
 <h1>{% if for_database %}{% translate "Changing to the database" %}{% else %}{% translate "One moment" %}{% endif %}</h1>
-<p role="status">{% if for_database %}{% translate "HoardStuff is starting again with the database you chose. This page goes on by itself." %}{% else %}{% translate "HoardStuff is starting again with what you chose. This page goes on by itself." %}{% endif %}</p>
+<p data-fresh="2">{% if for_database %}{% translate "HoardStuff is starting again with the database you chose. This page goes on by itself." %}{% else %}{% translate "HoardStuff is starting again with what you chose. This page goes on by itself." %}{% endif %}</p>
 <p class="soft">{% translate "If that takes longer than a minute, restart the container." %}</p>
 {% endblock %}

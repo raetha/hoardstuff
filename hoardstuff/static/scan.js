@@ -5,7 +5,7 @@
   const opener = $("#open-camera");
   const panel = $("#camera");
   const video = $("video", panel);
-  const line = $("[role=status]", panel);
+  const line = $("[data-says]", panel);
   const light = $("[data-light]", panel);
   const note = $("#camera-note");
   const photo = $("#photo");
@@ -44,7 +44,9 @@
   let waiting = false; // for the answer about the last barcode
   let last = { code: "", seen: 0 };
 
+  // Shown, and read out. The place itself comes and goes, which screen readers don't notice.
   const tell = (where, text) => {
+    if (text && text !== where.textContent) speak(text);
     where.textContent = text;
     where.hidden = !text;
   };
@@ -170,11 +172,13 @@
 
   const close = () => {
     session++;
+    const inside = panel.contains(document.activeElement);
     for (const track of stream?.getTracks() ?? []) track.stop();
     stream = video.srcObject = null;
     waiting = false;
     panel.hidden = true;
     opener.hidden = false;
+    if (inside) opener.focus();
   };
 
   const watch = async (mine) => {
@@ -227,8 +231,10 @@
     if (stream) return;
     const mine = ++session;
     tell(note, "");
+    const pressed = document.activeElement === opener;
     opener.hidden = true;
     panel.hidden = false;
+    if (pressed) $("[data-close]", panel).focus();
     tell(line, gettext("Starting the camera…"));
     try {
       const [camera] = await Promise.all([
@@ -363,6 +369,7 @@
     waiting = true;
     let kind = "problem";
     let says = "";
+    const inside = results.contains(document.activeElement);
     try {
       const answer = await fetch(location.href, { method: "POST", body, headers: { "X-Fragment": "1" }, cache: "no-store" });
       if (!answer.ok || answer.redirected) throw new Error(answer.status);
@@ -376,7 +383,10 @@
     }
     sending = false;
     if (kind !== "done") navigator.vibrate?.([60, 80, 60]);
-    tell(line, kind === "ask" ? gettext("Choose below, then go on.") : says);
+    const next = gettext("Choose below, then go on.");
+    tell(line, kind === "ask" ? next : says);
+    speak(kind === "ask" ? `${says} ${next}` : says);
+    if (inside) input.focus({ preventScroll: true }); // the button that was pressed is gone
     if (kind === "ask") results.scrollIntoView({ block: "start" });
     else goOn();
   };

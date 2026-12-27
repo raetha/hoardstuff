@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{% translate "Bring an export back" %} · {% endblock %}
-{% block head %}{% if waiting.under_way %}<meta http-equiv="refresh" content="4">{% endif %}{% endblock %}
+{% block head %}{% if waiting.under_way %}<noscript><meta http-equiv="refresh" content="4"></noscript>{% endif %}{% endblock %}
 {% block main %}
 <div class="wrap narrow">
   {% if waiting.under_way %}<div class="head"><h1>{% translate "Bringing it back" %}</h1></div>
-  <p role="status">{% if waiting.total %}{% blocktranslate trimmed with done=waiting.done total=waiting.total %}{{ done }} of {{ total }} things so far.{% endblocktranslate %}{% else %}{% translate "It is about to start." %}{% endif %}</p>
+  <p data-fresh="4">{% if waiting.total %}{% blocktranslate trimmed with done=waiting.done total=waiting.total %}{{ done }} of {{ total }} things so far.{% endblocktranslate %}{% else %}{% translate "It is about to start." %}{% endif %}</p>
   <p>{% translate "This page updates by itself. You can leave it, and choose “Bring an export back” to see how far it is." %}</p>
   {% elif outcome.problem %}<div class="head"><h1>{% translate "It didn't work" %}</h1></div>
   <p>{% translate "Something kept going wrong halfway. What was brought back so far is there. Try the same file again: nothing is added twice. The container's log may say more." %}</p>

@@ -24,8 +24,8 @@
   {% include "_address.html" %}
   {% if own %}
   <p class="row"><a class="btn go" href="{{ printing }}">{% translate "Print a label" %}</a> <button class="btn" type="button" id="write-nfc" data-address="{{ address }}" hidden>{% translate "Write an NFC tag" %}</button></p>
-  <p id="nfc-note" role="status" hidden></p>
-  <div class="f"><label for="address">{% translate "For an NFC app on an iPhone or a computer" %}</label><div class="scan"><input id="address" value="{{ address }}" readonly><button class="btn" type="button" data-copy="address">{% translate "Copy" %}</button></div><small>{% translate "Write this to the tag as a web address (URL). Holding a phone near the tag then opens this page." %}</small></div>
+  <p id="nfc-note" hidden></p>
+  <div class="f"><label for="address">{% translate "For an NFC app on an iPhone or a computer" %}</label><div class="scan"><input id="address" value="{{ address }}" readonly aria-describedby="address-help"><button class="btn" type="button" data-copy="address">{% translate "Copy" %}</button></div><small id="address-help">{% translate "Write this to the tag as a web address (URL). Holding a phone near the tag then opens this page." %}</small></div>
   {% else %}<form method="post" data-once>{% csrf_token %}<p>{% translate "HoardStuff makes a code for it, to print as a QR label or write to an NFC tag." %}</p>
     {% if several %}{% include "_which.html" with prefix="make-" %}{% endif %}
     <button class="btn" name="make" value="1">{% translate "Make a code" %}</button></form>{% endif %}

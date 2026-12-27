@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{% translate "Marketplace" %} · {% endblock %}
-{% block head %}{% if by_itself %}<meta http-equiv="refresh" content="2;url={{ request.path }}">{% endif %}{% endblock %}
+{% block head %}{% if by_itself %}<noscript><meta http-equiv="refresh" content="2"></noscript>{% endif %}{% endblock %}
 {% block main %}
 <div class="wrap narrow">
   {% if by_itself %}<h1>{% translate "HoardStuff is starting again" %}</h1>
-  <p role="status">{% translate "It takes a few seconds, and this page goes on by itself. Nobody is signed out." %}</p>
+  <p data-fresh="2">{% translate "It takes a few seconds, and this page goes on by itself. Nobody is signed out." %}</p>
   <p class="soft">{% translate "If that takes longer than a minute, restart the container." %}</p>
   {% else %}<h1>{% translate "Restart HoardStuff" %}</h1>
   <p>{% translate "The change counts once HoardStuff has started again. It can't do that by itself here." %}</p>

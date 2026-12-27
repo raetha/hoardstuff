@@ -1,4 +1,4 @@
-<div class="frow" data-kind="{{ row.kind|default:'text' }}">
+<div class="frow" role="group" aria-label="{{ row.label|default:_("New field") }}" data-kind="{{ row.kind|default:'text' }}">
   <input type="hidden" name="field_key" value="{{ row.key }}">
   <label class="f"><span class="label">{% translate "Field" %}</span><input name="field_label" value="{{ row.label }}" maxlength="60" placeholder="{% translate "Set number" %}"></label>
   <label class="f"><span class="label">{% translate "Kind" %}</span><select name="field_kind">{% for value, label in kinds %}<option value="{{ value }}"{% if value == row.kind %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

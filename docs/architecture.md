@@ -817,6 +817,14 @@ The aim is WCAG 2.2, level AA. What needs keeping in mind:
 - A popup is the browser's own `<dialog>`, which keeps the focus in it and gives it back. It opens with the focus on its heading, and what is said over the page is a `status` that screen readers read out.
 - Text sizes and the widths where the layout changes follow the text size set in the browser (`rem` and `em`), so a page with large text gets the layout of a narrow screen. Only letters drawn on a cover or spine keep their size in pixels.
 - A row that is changed in a list stays where it was on the screen, and its button keeps the focus, when the page comes back with the row's address (`app.js`).
+- A shelf, grid or album is a list. What its spines and covers are called comes from `Item.spine_words` and `cover_words`: the words that are seen, in their order, then what tells it from others with the same title. The same words are its tooltip, so `aria-description=""` keeps them from being read twice.
+- **What is said:** `speak(text)` in `app.js` reads something out that the eye gets from the page itself. It has one place for that, which is always there, since a screen reader doesn't notice text in a place that was hidden until then. What was there when the page loaded isn't noticed either, so `app.js` reads out `.notes`, a form's own errors and what has `data-heard`. `role="alert"` is noticed by itself.
+- **Results** aren't read out in full: how many there are, and the first.
+- **Waiting:** a page that waits for the server has `data-fresh`, with the seconds, on the part that changes. `app.js` looks for a new one and puts in only that part. The page only loads itself again without scripts (`<noscript>`), since a screen reader starts over at each load.
+- **Focus** never gets lost: when what was pressed goes away, the focus goes to what comes next or to where one goes on. After a filter by keyboard it is on that filter again.
+- A table has a name, and each row a heading (`<th scope="row" class="what">`). A field's help and its error are tied to it (`aria-describedby`). Several buttons with the same words have a name of their own each, or are in a group with a name.
+- Signs that only the eye needs, such as the arrow of a sorted column, have an empty text for screen readers (`content: "↓" / ""`).
+- `scripts/check_pages.js` finds most of what breaks these rules, and `tests/test_screen_readers.py` some.
 - The name of a button for screen readers holds the words that are on it, first where that reads well, so that someone can say them to press it.
 - Columns in a chart with many years are narrower than a finger. The table under it has the same links.
 

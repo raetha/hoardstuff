@@ -1,5 +1,6 @@
 // Opens every kind of page of a running HoardStuff in a browser and says what is wrong with it: errors of our scripts,
-// what the page policy stops, pages wider than the screen, what overlaps at the top, buttons whose words don't fit, and what axe-core finds.
+// what the page policy stops, pages wider than the screen, what overlaps at the top, buttons whose words don't fit,
+// what axe-core finds, and what would sound wrong in a screen reader but isn't against any rule.
 // It only looks and never sends a form. Needs Playwright with Chromium, and axe-core.
 //
 //   python manage.py demo && python manage.py runserver
@@ -80,6 +81,44 @@ const tooWide = () => {
   return said;
 };
 
+// What a screen reader would leave out, or read in a way that nobody understands.
+const soundsWrong = () => {
+  const said = [];
+  const short = (one) => one.outerHTML.replace(/\d+/g, "N").slice(0, 120);
+  const seen = (selector) => [...document.querySelectorAll(selector)].filter((one) => one.checkVisibility() && !one.closest("[aria-hidden=true]"));
+  const words = (one) => (one.getAttribute("aria-labelledby")?.split(" ").map((id) => document.getElementById(id)?.textContent).join(" ") ?? one.getAttribute("aria-label") ?? one.textContent).replace(/\s+/g, " ").trim();
+  for (const table of seen("table")) {
+    if (!table.matches("[aria-label], [aria-labelledby]") && !table.caption) said.push(`table without a name: ${short(table)}`);
+    if ([...table.querySelectorAll("tbody tr")].some((row) => !row.querySelector("th[scope=row]"))) said.push(`table whose rows have no heading: ${short(table)}`);
+  }
+  for (const help of seen("small[id], input + small, select + small, textarea + small")) {
+    const field = help.previousElementSibling;
+    if (field?.matches("input:not([type=hidden]), select, textarea") && !field.getAttribute("aria-describedby")) said.push(`field that isn't tied to its help: ${short(field)}`);
+  }
+  for (const problem of seen(".errorlist[id]")) {
+    if (problem.textContent.trim() && !document.querySelector(`[aria-describedby~="${CSS.escape(problem.id)}"]`)) said.push(`error that isn't tied to its field: ${short(problem)}`);
+  }
+  for (const picture of seen("svg")) {
+    if (!picture.matches("[aria-label], [aria-labelledby]") && !picture.closest("[role=img]")) said.push(`drawing without a name: ${short(picture)}`);
+  }
+  // What is said in a place that was hidden until then isn't noticed.
+  for (const place of document.querySelectorAll("[role=status][hidden], [aria-live][hidden]")) said.push(`hidden place for messages: ${short(place)}`);
+  if (document.querySelector("meta[http-equiv=refresh]")) said.push("the page loads itself again, and a screen reader starts over");
+  // Someone who goes from button to button hears only their names. A group with a name is said before what is in it, and
+  // a description after the name.
+  const names = seen("main button").filter((one) => !one.closest("[role=group]") && !one.hasAttribute("aria-describedby")).map(words);
+  for (const name of new Set(names.filter((name, i) => names.indexOf(name) !== i))) said.push(`several buttons with the name: ${name}`);
+  for (const one of seen("main :is(a, button, h1, h2, h3, h4, summary)")) {
+    if (one.hasAttribute("aria-label")) continue;
+    const parts = [...one.childNodes].filter((part) => (part.nodeType === 1 ? part.checkVisibility() && part.textContent : part.nodeType === 3 && part.data));
+    parts.slice(1).forEach((part, i) => {
+      const inline = [parts[i], part].every((side) => side.nodeType === 3 || getComputedStyle(side).display.startsWith("inline"));
+      if (inline && /[\p{L}\p{N}]$/u.test(parts[i].textContent) && /^[\p{L}\p{N}]/u.test(part.textContent)) said.push(`words that run together: ${short(one)}`);
+    });
+  }
+  return said;
+};
+
 // What lies on top of something else at the top of the page, which differs by a few pixels of width.
 const onTop = () => {
   const parts = [...document.querySelectorAll(".bar :is(.logo, input, .to-scan, nav > a, summary)")];
@@ -123,7 +162,8 @@ async function look(name, screen, paths) {
       if (screen.text) continue;
       await page.evaluate(axe);
       (await page.evaluate(judge, true)).forEach(tell);
-      if (screen !== SCREENS[0]) continue; // colours are the same on every screen
+      if (screen !== SCREENS[0]) continue; // the words, and the colours are the same on every screen
+      (await page.evaluate(soundsWrong)).forEach(tell);
       for (const [theme, style] of Object.entries(THEMES)) for (const mode of ["light", "dark"]) {
         await page.evaluate(([theme, mode, style]) => {
           Object.assign(document.documentElement.dataset, { theme, mode });

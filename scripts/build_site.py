@@ -181,7 +181,7 @@ class Demo:
             if 'aria-label="Pages"' in page:
                 raise BadSite(f"demo: {address} has more than one page, which demo.js can't filter")
             rows = re.search(r"<tbody>(.*?)</tbody>", page, re.DOTALL)
-            found = re.findall(r'<td><a href="[^"]*/(\d+)/"', rows[1]) if rows else []
+            found = re.findall(r'<th[^>]*><a href="[^"]*/(\d+)/"', rows[1]) if rows else []
             self.shown[address] = [int(number) for number in found]
         return self.shown[address]
 
