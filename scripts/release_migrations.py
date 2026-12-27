@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = re.compile(r"\d{4}_release_(\d+)_(\d+)_(\d+)")
+BEFORE = "before"  # in place of a migration's name: that of the last release
 
 
 def is_release(name: str) -> bool:
@@ -202,11 +203,31 @@ def differences(here: Here, to) -> tuple[dict, list[str]]:
             result[step.app_label]["needs"] |= {(app, "") for app, _ in step.dependencies if app in here.ours} - {
                 (step.app_label, "")
             }
+    _moved_first(here, before, result)
     for app, some in result.items():
         for step, one in some["data"]:
             todo.append(f"{app}: read {one.code.__name__}, from {step.name}. Is it right for the last release's data?")
         some["operations"] = _in_order(**{name: some[name] for name in ("operations", "data", "after")})
     return result, todo
+
+
+def _moved_first(here: Here, before, result: dict) -> None:
+    """Data that a step moves to another app is there until that is done: the app that it leaves waits for the one that
+    takes it, which then only needs what the last release had. One of the steps says so, by what it depends on."""
+    for app, some in result.items():
+        for other in {step for step, _name in some["needs"]} if some["data"] else ():
+            leaves = any(key[0] == other and app in dict(here.disk[key].dependencies) for key in here.steps)
+            if leaves and other in here.last and other in result and _known_to(before, other, some["operations"]):
+                some["needs"] = some["needs"] - {(other, "")} | {(other, BEFORE)}
+                result[other]["needs"] |= {(app, "")}
+
+
+def _known_to(before, app: str, operations: list) -> bool:
+    """Whether every table of an app that these name was there in the last release."""
+    fields = [field for one in operations for _name, field in getattr(one, "fields", ())]
+    fields += [one.field for one in operations if hasattr(one, "field")]
+    named = [str(field.remote_field.model).lower() for field in fields if field.remote_field]
+    return all(tuple(name.split(".")) in before.models for name in named if name.startswith(f"{app}."))
 
 
 def _in_order(operations: list, data: list, after: list) -> list:
@@ -332,12 +353,13 @@ def make(version: str) -> list[str]:
         numbers = [int(name[:4]) for owner, name in here.disk if owner == app]
         names[app] = f"{max(numbers) + 1:04}{ending}"
 
-    def at(app: str) -> tuple | None:
-        return (app, names[app]) if app in names else here.last.get(app)
+    def at(app: str, which: str) -> tuple | None:
+        return (app, names[app]) if app in names and which != BEFORE else here.last.get(app)
+
+    first = {app: {to for to, name in some["needs"] if to in names and name != BEFORE} for app, some in found.items()}
 
     try:
-        list(TopologicalSorter({app: {to for to, _ in some["needs"] if to in names} for app, some in found.items()})
-             .static_order())  # fmt: skip
+        list(TopologicalSorter(first).static_order())
     except CycleError as error:
         apps = " -> ".join(error.args[1])
         sys.exit(f"These apps need each other: {apps}. Leave one of the keys between them for a release after.")
@@ -345,7 +367,7 @@ def make(version: str) -> list[str]:
     written = []
     before = here.released()
     for app, some in found.items():
-        needs = {at(to) if to in here.ours else (to, name) for to, name in some["needs"]} - {None}
+        needs = {at(to, name) if to in here.ours else (to, name) for to, name in some["needs"]} - {None}
         if app in here.last:
             needs.add(here.last[app])
         shape = {
