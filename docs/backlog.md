@@ -17,7 +17,7 @@ Known work for later, most useful first within each group.
   - First **Disney Lorcana** and **One Piece**: both have a free database without a key.
   - Then the others that sell most: **Riftbound**, **Gundam**, **Union Arena** and **Dragon Ball Super: Fusion World**.
   - Then **Star Wars: Unlimited**, **Flesh and Blood** and **Digimon**.
-  - Once, for all games whose cards have one joined code, such as `OP01-001`: have the scanner read that (`static/small-print.js`). One Piece, Gundam, Union Arena, Dragon Ball, Digimon and Flesh and Blood need it.
+  - Once, for all games whose cards have one joined code, such as `OP01-001`: have the scanner read that (`small-print.js` in the plugin Card scanning). One Piece, Gundam, Union Arena, Dragon Ball, Digimon and Flesh and Blood need it.
 - Keep a card collection in step with Moxfield or Archidekt.
 - Stronger decks, in steps, each useful by itself (`docs/architecture.md`, "Decks"). Whatever it says is a hint: a deck that breaks a rule is never refused, and a custom one isn't checked.
   - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in the package of its game. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.

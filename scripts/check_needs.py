@@ -25,8 +25,8 @@ import requests  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 
 from hoardstuff import needs  # noqa: E402
-from hoardstuff.lookup import pictures  # noqa: E402
 from hoardstuff.lookup.http import getting, user_agent  # noqa: E402
+from hoardstuff.plugins import fetched, running  # noqa: E402
 from hoardstuff.seeing import fetching  # noqa: E402
 
 LOW = 0.5  # of what is said. Less than that is worth saying anew
@@ -78,14 +78,17 @@ def look(file: Path) -> None:
     model.See(file).look([Image.new("RGB", (900, 700), "#8fa0c8")] * model.AT_ONCE)
 
 
-def measure_cards() -> None:
-    found = whole(pictures.ADDRESS)
-    compare("list of cards, download when the server can't be asked", needs.CARDS, found)
-    if found:
-        pictures.fetch()
-        said = needs.cards(found)
-        compare("list of cards, on the disk", said.kept, pictures.path().stat().st_size)
-        compare("list of cards, memory", said.memory, in_a_child(lambda: pictures.known()._table))
+def measure_plugins() -> None:
+    """What plugins need, by what their plugin.json says."""
+    for file in (file for installed in running.loaded().values() for file in fetched.files_of(installed)):
+        name = f"{file.spec['name']} of {file.installed.key}"
+        found = whole(file.spec["address"])
+        compare(f"{name}, download when the server can't be asked", file.spec["usual"] * needs.MB, found)
+        if found:
+            file.fetch()
+            said = file.takes(found)
+            compare(f"{name}, on the disk", said.kept, file.path.stat().st_size)
+            compare(f"{name}, memory", said.memory, in_a_child(lambda file=file: file.load().nearest([bytes(32)], 1)))
 
 
 def read(file: Path) -> None:
@@ -111,7 +114,7 @@ def measure_model(key: str, reads: bool = False) -> None:
 
 def main() -> int:
     call_command("migrate", verbosity=0)
-    measure_cards()
+    measure_plugins()
     for key, model in fetching.MODELS.items():
         found = whole(fetching.ADDRESS.format(model.file))
         # Both halves have to be where they were: see fetching.Model.

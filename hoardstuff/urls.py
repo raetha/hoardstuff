@@ -16,7 +16,7 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import addition_views as adding_to
 from hoardstuff.inventory import art_views as art
-from hoardstuff.inventory import cards, labels, report
+from hoardstuff.inventory import by_camera, labels, report
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import history_views as history
 from hoardstuff.inventory import home_views as first
@@ -52,7 +52,7 @@ urlpatterns = [
     path("", first.home, name="home"),
     path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
-    path("scan/card/", cards.seen, name="card_seen"),
+    path("scan/seen/<slug:plugin>/", by_camera.seen, name="camera_seen"),
     path("scan/put/", tagging.put, name="tag_put"),
     path("search/", finding.search, name="search"),
     path("search/pictures/", seeing.pictures, name="search_pictures"),
@@ -261,6 +261,7 @@ urlpatterns = [
     path("worker.js", phone.worker, name="worker"),
     path("app.webmanifest", phone.manifest, name="manifest"),
     path("health/", health, name="health"),
+    path("plugins/<slug:plugin>/<slug:mark>/<str:name>", plugins.file, name="plugin_file"),
     # Last, so that no plugin can stand in for one of our own pages.
     path("collections/<int:pk>/<slug:plugin>/<path:rest>", plugins.page, name="plugin_page"),
 ]

@@ -1,21 +1,46 @@
 """The pages that plugins have for themselves, all below that of a collection."""
 
+import gzip
 import logging
 from contextlib import nullcontext
+from functools import cache
+from pathlib import Path
 
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
 from django.db import transaction
-from django.http import Http404, HttpResponseNotAllowed
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 
 from hoardstuff import popups
 from hoardstuff.inventory.access import open_collection
+from hoardstuff.packages import plugin_checking
 
 from . import running
 from .here import Here
 from .shown import Away
 
 log = logging.getLogger(__name__)
+
+
+@cache  # there are only a few, and they never change while HoardStuff runs
+def _content(path: Path) -> bytes:
+    return gzip.compress(path.read_bytes(), mtime=0)
+
+
+def file(request, plugin: str, mark: str, name: str):
+    """A file of a plugin, for the browser: a script, or something that one reads."""
+    installed = running.loaded().get(plugin)
+    path = installed and plugin_checking.FILE.fullmatch(name) and installed.folder / "files" / name
+    if not path or not path.is_file() or installed.file(name) != request.path:
+        raise Http404
+    kind = "text/javascript; charset=utf-8" if path.suffix == ".js" else "application/octet-stream"
+    if "gzip" in request.headers.get("Accept-Encoding", ""):
+        answer = HttpResponse(_content(path), content_type=kind, headers={"Content-Encoding": "gzip"})
+    else:
+        answer = HttpResponse(path.read_bytes(), content_type=kind)
+    answer["Cache-Control"] = "private, max-age=31536000, immutable"
+    answer["Vary"] = "Accept-Encoding"
+    return answer
 
 
 def page(request, pk: int, plugin: str, rest: str):

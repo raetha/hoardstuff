@@ -26,9 +26,10 @@ class InventoryConfig(AppConfig):
     name = "hoardstuff.inventory"
 
     def ready(self):
+        from hoardstuff.plugins import fetched  # noqa: F401, the same
+
         from . import (  # noqa: F401, they register their jobs
             additions,
-            cards,
             history,
             refresh,
             removing,

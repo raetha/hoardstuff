@@ -3,6 +3,7 @@
 HoardStuff's own pages ask here. What a plugin says there is left out when it fails, so that a plugin can break its own
 pages but never those of a collection or a thing."""
 
+import hashlib
 import logging
 import re
 from collections.abc import Callable
@@ -43,6 +44,13 @@ class Installed:
     def key(self) -> str:
         return self.spec["package"]
 
+    @property
+    def asks(self) -> dict:
+        return self.spec.get("permissions", {})
+
+    def __hash__(self):
+        return hash(self.key)
+
     @cached_property
     def engine(self) -> Engine:
         """Its templates get a place of their own: they find none of HoardStuff's, nor what those are given."""
@@ -57,6 +65,24 @@ class Installed:
 
     def address(self, shelf: int, rest: str) -> str:
         return reverse("plugin_page", args=[shelf, self.key, rest])
+
+    @cache  # noqa: B019  there is one of these for each plugin, for as long as the server runs
+    def file(self, name: str) -> str:
+        """Where a browser gets a file of the plugin. Another file is at another address, so it can be kept for good."""
+        mark = hashlib.sha256((self.folder / "files" / name).read_bytes()).hexdigest()[:12]
+        return reverse("plugin_file", args=[self.key, mark, name])
+
+    def scripts(self, page: str) -> list[str]:
+        """The addresses of its scripts for this kind of page, in the order they go."""
+        return [self.file(name) for name in self.spec.get("scripts", {}).get(page, ())]
+
+    @property
+    def camera_scripts(self) -> list[str]:
+        return self.scripts("camera")
+
+    @property
+    def photo_scripts(self) -> list[str]:
+        return self.scripts("photo")
 
     def render(self, here, shown) -> str:
         """A template of the plugin, filled in."""
@@ -133,6 +159,11 @@ def safely(key: str, otherwise, ask: Callable, *given):
 
 
 # ---- for the pages of HoardStuff
+
+
+def camera_of(plugins: dict) -> Installed | None:
+    """The plugin that knows things of a type by their picture. *plugins* are those that the type names."""
+    return next((one for name, one in loaded().items() if name in plugins and "camera" in one.asks), None)
 
 
 def views_of(kind) -> dict[str, str]:

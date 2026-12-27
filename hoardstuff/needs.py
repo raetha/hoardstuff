@@ -22,8 +22,6 @@ ASKED_FOR = 60 * 60  # and that it couldn't be had
 
 # Measured: of what is downloaded, how much stays on the disk, and the memory on top of that while it is used.
 MODEL_KEPT, MODEL_WORKS = 0.26, 100 * MB
-# The list that cards are recognized by, for each byte of its download. It was 8.4 MB in December 2026.
-CARDS, CARDS_KEPT, CARDS_MEMORY = 15 * MB, 1.75, 13
 
 
 @dataclass(frozen=True)
@@ -65,9 +63,11 @@ def model(download: int, resting: int = 0) -> Needs:
     return Needs(download, download + kept + SPARE, kept, kept - resting + MODEL_WORKS)
 
 
-def cards(download: int) -> Needs:
-    kept = round(download * CARDS_KEPT)
-    return Needs(download, kept + SPARE, kept, download * CARDS_MEMORY)
+def fetched(download: int, kept: float, memory: float) -> Needs:
+    """Of a file that a plugin needs. Its plugin.json says how many times the download it takes on the disk and in
+    memory."""
+    kept = round(download * kept)
+    return Needs(download, kept + SPARE, kept, round(download * memory))
 
 
 def size_of(url: str) -> int | None:

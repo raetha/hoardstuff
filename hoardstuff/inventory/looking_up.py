@@ -9,8 +9,9 @@ from django.utils.csp import CSP
 from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
 
-from hoardstuff import lookup
-from hoardstuff.lookup import pictures
+from hoardstuff import lookup, packages
+from hoardstuff.lookup import by_picture
+from hoardstuff.plugins import fetched, recognizing, running
 
 from . import seasons
 
@@ -36,15 +37,16 @@ def _page(request) -> int:
 def answer(request, kind: str):
     """What someone typed, and what was found for it, or None when nothing is asked yet. *kind* is a type's `lookup`."""
     words, page, result = _words(request), _page(request), None
-    guesses = pictures.parse(request.GET.get("picture", "")) if kind == "cards" else []
+    camera = running.camera_of(packages.plugins_of(kind))
+    guesses = recognizing.parse(request.GET.get("picture", "")) if camera else []
     if "editions" in request.GET:
         result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
     elif guesses:
-        result = lookup.pictured(guesses)
+        result = by_picture.pictured(fetched.known(camera), guesses)
         likeliest, _mark, told = request.GET.get("closer", "")[:4000].partition(":")
         if re.fullmatch(r"\d", likeliest, re.ASCII):
             told_by, order, foil, *_rest = [*told.split(":"), "", ""]
-            lookup.closer(result, order.split(","), int(likeliest), told_by, foil)
+            by_picture.closer(result, order.split(","), int(likeliest), told_by, foil)
     elif words:
         result = lookup.find(kind, words, page, source=request.GET.get("from", ""))
     if result and result.seasons:

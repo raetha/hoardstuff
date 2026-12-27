@@ -5,7 +5,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import card_games, connections
 from hoardstuff.lookup.candidate import Candidate
-from hoardstuff.lookup.pictures import Listed
+from hoardstuff.lookup.printed import Listed
 from hoardstuff.lookup.series import WholeSeries
 from hoardstuff.lookup.spine import Spine
 from hoardstuff.lookup.words import Words

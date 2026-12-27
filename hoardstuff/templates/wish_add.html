@@ -1,9 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% blocktranslate trimmed %}Add to {{ list }}{% endblocktranslate %} · {% endblock %}
-{% block head %}{% if kind.has.recognized %}<script src="{% static 'cards.js' %}" defer></script>
-<script src="{% static 'edition.js' %}" defer></script>
-<script src="{% static 'small-print.js' %}" defer></script>
-{% endif %}<script src="{% static 'scan.js' %}" defer></script>
+{% block head %}{% for script in kind.camera.camera_scripts %}<script src="{{ script }}" defer></script>
+{% endfor %}<script src="{% static 'scan.js' %}" defer></script>
 {% endblock %}
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">

@@ -1,5 +1,7 @@
 """What a plugin asked for, in words for whoever installs it, and keeping it to that."""
 
+from urllib.parse import urlsplit
+
 from django.utils.translation import gettext as _
 
 
@@ -16,8 +18,14 @@ def in_words(spec: dict) -> list[str]:
         ("places", True): _("Reads where things are kept."),
         ("loans", True): _("Reads who has what you lent out."),
         ("people", True): _("Reads the names of the people who share a collection."),
+        ("camera", True): _("Runs its own script in the browser, and sees what the camera sees while it is open."),
     }
     found = [text for (name, value), text in said.items() if asks.get(name) == value]
+    found += [
+        _("Lets this server download a file from %(site)s: %(name)s, up to %(size)s MB.")
+        % {"site": urlsplit(one["address"]).hostname, "name": one["name"], "size": one["most"]}
+        for one in spec.get("fetches", {}).values()
+    ]
     return found or [_("Asks for nothing.")]
 
 

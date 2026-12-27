@@ -129,6 +129,11 @@ def plugins_of(lookup: str) -> dict[str, dict]:
     return about(lookup).get("plugins", {})
 
 
+def with_plugin(plugin: str) -> set[str]:
+    """How the types that name a plugin are looked up."""
+    return {lookup for lookup, spec in _BY_LOOKUP.items() if plugin in spec.get("plugins", {})}
+
+
 def told(plugin: str, maker: str) -> dict:
     """What a package tells a plugin about the things of one maker, such as a card game. Its own part of the package,
     and the name the maker goes by. Nothing for a maker that no package is about."""

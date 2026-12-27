@@ -142,7 +142,7 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
   document.addEventListener("filled", (event) => wire(event.target));
 
   // Cutting a spine, a card or art out of a photo: its four corners can be moved. The server does the same cut
-  // (spines.straighten and cropping.flat). The photo of a card comes later, from card-photo.js.
+  // (spines.straighten and cropping.flat). The photo of a card comes later, from the plugin Card scanning.
   for (const cut of document.querySelectorAll("[data-cut]")) {
     const photo = $(".photo", cut), img = $("img", photo), handles = [...photo.querySelectorAll(".corner")];
     const canvas = $("canvas", cut), pen = canvas.getContext("2d");

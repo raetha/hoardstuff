@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import kept, packages
 from hoardstuff.groups.models import Group, GroupMember
+from hoardstuff.plugins import running
 
 from . import features, identifiers, looks, seasons, wording
 
@@ -101,6 +102,11 @@ class CollectionType(models.Model):
     def plugins(self) -> dict[str, dict]:
         """The plugins that its package names, by the name of each."""
         return packages.plugins_of(self.lookup)
+
+    @property
+    def camera(self):
+        """The plugin that knows these things by their picture, if any."""
+        return running.camera_of(self.plugins)
 
     @property
     def one(self) -> str:
