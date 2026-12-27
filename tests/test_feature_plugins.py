@@ -292,7 +292,9 @@ def test_what_everyone_who_adds_things_can_change(rf, shelf, shelfie, people, mo
     share.role = "viewer"
     share.save()
     with pytest.raises(PermissionDenied):
-        (viewing := looking(rf, shelf, people["sam"])).change(viewing.bundle("note", n), data={"text": "Again"})
+        (viewing := looking(rf, Collection.objects.get(pk=shelf.pk), people["sam"])).change(
+            viewing.bundle("note", n), data={"text": "Again"}
+        )
 
 
 def test_an_empty_collection_has_what_a_plugin_offers(robin, shelf, shelfie, monkeypatch):

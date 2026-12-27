@@ -1,6 +1,7 @@
 """The pages that plugins have for themselves, all below that of a collection."""
 
 import logging
+from contextlib import nullcontext
 
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
 from django.db import transaction
@@ -30,8 +31,9 @@ def page(request, pk: int, plugin: str, rest: str):
         return HttpResponseNotAllowed(["POST"])
     here = Here(request, shelf, installed)
     try:
-        # All that it changes, or none of it.
-        with transaction.atomic():
+        # All that a form changes, or none of it. A page that is just opened changes nothing, and nothing is kept in
+        # memory from the middle of a change: see kept.py.
+        with transaction.atomic() if here.is_form else nullcontext():
             answer = where.method(here, *numbers)
             if not isinstance(answer, Away):
                 context = {"title": answer.title, "shown": installed.render(here, answer), "wide": answer.wide}
