@@ -27,7 +27,7 @@ def fingerprints(folder: Path) -> dict[str, str]:
         path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for section in SECTIONS
         for path in sorted((folder / section).rglob("*"))
-        if path.is_file()
+        if path.is_file() and "__pycache__" not in path.parts
     }
 
 
@@ -41,7 +41,7 @@ def main(source: Path) -> None:
         sys.exit("Nothing was copied.")
     for section in SECTIONS:
         shutil.rmtree(INCLUDED / section, ignore_errors=True)
-        shutil.copytree(source / section, INCLUDED / section)
+        shutil.copytree(source / section, INCLUDED / section, ignore=shutil.ignore_patterns("__pycache__"))
     about = {"commit": git("rev-parse", "HEAD"), "files": fingerprints(INCLUDED)}
     (INCLUDED / "from.json").write_text(json.dumps(about, indent=2) + "\n")
 

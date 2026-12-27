@@ -66,10 +66,11 @@ CALLED = {
 
 def views_of(kind) -> dict:
     """The views of a collection of this type, as they are called there."""
+    from hoardstuff.plugins import running  # it needs this
+
     sets = {"series": _("Sets")} if kind.series_label == "Set" else {}
     books = {"books": _("Books")} if kind.has.places else {}  # with a place for each: slots.py
-    decks = {"decks": _("Decks")} if kind.has.decks else {}
-    return VIEWS | CALLED.get(kind.shape, {}) | sets | books | decks
+    return VIEWS | CALLED.get(kind.shape, {}) | sets | books | running.views_of(kind)
 
 
 def wall_style(key: str) -> str:

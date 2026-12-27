@@ -29,9 +29,9 @@ def test_a_package_makes_a_game():
     assert checking.subtype_problems(LORCANA) == []
     assert checking.beside_its_type(LORCANA, packages.about("cards")) == []
     game = card_games.made_from(LORCANA)
-    assert (game.name, game.also, game.count("core", 12)) == ("Disney Lorcana", ("Lorcana",), "12 of 60 cards")
+    assert (game.name, game.also) == ("Disney Lorcana", ("Lorcana",))
     assert game.how_to_tell_finish(["Regular", "Cold foil"]) == "It shines all over."
-    assert game.kind_of("Action, Song") == 0 and game.part_for("Song") == "main" and not game.small_print.foil_mark
+    assert not game.small_print.foil_mark
 
 
 @pytest.fixture
@@ -130,7 +130,6 @@ def test_every_source_of_a_game_is_for_one_with_a_package():
 def test_what_the_packages_name_is_there():
     for game in card_games.GAMES.values():
         assert not game.small_print.early_sets or finders.find(game.small_print.early_sets)
-        assert card_games.CUSTOM not in game.deck_types
 
 
 def test_the_finishes_that_cards_have_stay():

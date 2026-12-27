@@ -14,8 +14,7 @@ from django.urls import reverse
 from PIL import Image, ImageDraw
 
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import DECK
-from hoardstuff.decks import keeping
+from hoardstuff.bundles.kinds import named
 from hoardstuff.exporting.gather import Export
 from hoardstuff.inventory import copies, covers, details, places, whereabouts
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, Picture
@@ -351,7 +350,9 @@ def test_a_copy_apart_has_its_own_loan_condition_and_line_in_an_export(robin, pe
 
 @pytest.fixture
 def deck(binder, people):
-    return bundles.start(DECK, binder, "Elves", {"game": "Magic: The Gathering"}, owner=people["robin"])
+    return bundles.start(
+        named("decks", "deck"), binder, "Elves", {"game": "Magic: The Gathering"}, owner=people["robin"]
+    )
 
 
 def in_deck(deck) -> dict:
@@ -361,7 +362,8 @@ def in_deck(deck) -> dict:
 def with_decks(answer) -> list[tuple]:
     rows = answer.context["whereabouts"]
     return [
-        (row.many, str(row.cards[0].bundle if row.cards else row.place.name if row.place else row.says)) for row in rows
+        (row.many, str(row.inside[0].bundle if row.inside else row.place.name if row.place else row.says))
+        for row in rows
     ]
 
 
@@ -370,8 +372,8 @@ def test_a_card_in_a_deck_counts_there_and_the_rest_in_its_box(robin, forest, ho
     spread(robin, forest, 170, house[0])
     deck.place = house[1]
     deck.save()
-    put = reverse("item_decks", args=[forest.pk])
-    robin.post(put, {"deck": deck.pk, "count": 40})
+    put = reverse("item_into", args=[forest.pk])
+    robin.post(put, {"into": deck.pk, "count": 40})
     # Those without a place go first, and then the ones that are just as good from the box.
     assert in_deck(deck) == {None: 30, "Long box": 10}
     page = robin.get(reverse("item", args=[forest.pk]))
@@ -390,16 +392,16 @@ def test_a_card_in_a_deck_counts_there_and_the_rest_in_its_box(robin, forest, ho
 def test_a_copy_with_a_photo_goes_in_a_deck_by_itself(robin, forest, deck):
     robin.post(reverse("copy_photo", args=[forest.pk]), cut())
     apart = Item.objects.exclude(pk=forest.pk).get()
-    robin.post(reverse("item_decks", args=[forest.pk]), {"deck": deck.pk, "count": 9})
+    robin.post(reverse("item_into", args=[forest.pk]), {"into": deck.pk, "count": 9})
     assert [(row.item, row.count) for row in deck.inside.all()] == [(forest, 3)]
-    robin.post(reverse("item_decks", args=[apart.pk]), {"deck": deck.pk, "count": 9})
+    robin.post(reverse("item_into", args=[apart.pk]), {"into": deck.pk, "count": 9})
     assert {row.item: row.count for row in deck.inside.all()} == {forest: 3, apart: 1}
 
 
 def test_a_friend_cannot_take_cards_out_or_see_where_the_deck_is(client, people, binder, forest, house, deck):
     deck.place = house[0]
     deck.save()
-    keeping.put(deck, forest, 3)
+    bundles.put(deck, forest, 3)
     binder.memberships.create(user=people["sam"], role="viewer")
     client.force_login(people["sam"])
     page = client.get(reverse("item", args=[forest.pk]))
@@ -411,7 +413,7 @@ def test_scanning_with_a_photo_into_a_deck_puts_all_of_them_in(robin, binder, de
     monkeypatch.setattr(requests, "get", lambda url, **more: Answer({"data": [BOLT_2010]}))
     find, add = reverse("item_find", args=[binder.pk]), reverse("item_quick_add", args=[binder.pk])
     signed = robin.get(find, {"title": "Lightning Bolt", "number": "146"}).context["result"].candidates[0].signed
-    robin.post(add, {"candidate": signed, "copies": "3", "photo": photo(), "deck": deck.pk})
+    robin.post(add, {"candidate": signed, "copies": "3", "photo": photo(), "into": deck.pk})
     assert sorted(row.count for row in deck.inside.all()) == [1, 2]
 
 

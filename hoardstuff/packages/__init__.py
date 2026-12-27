@@ -1,4 +1,4 @@
-"""Types of collections and themes as packages: a folder with a description, and no code.
+"""Types of collections, themes and plugins as packages: a folder with a description. Only plugins hold code.
 
 Ours come from https://github.com/raetha/hoardstuff-marketplace, and `included` holds a copy of them, so that a server
 without internet lacks nothing. Never change that copy: change the marketplace and run scripts/get_packages.py.
@@ -20,6 +20,7 @@ INCLUDED = Path(__file__).parent / "included"
 class Package:
     spec: dict
     locale: dict[str, dict] = field(default_factory=dict)  # by language
+    folder: Path | None = None
 
     @property
     def key(self) -> str:
@@ -65,7 +66,9 @@ def _fields(spec: dict) -> list[dict]:
 
 def found(folder: Path, section: str) -> list[Package]:
     """The packages of a section, by name. One that is wrong stops everything: ours are checked before they get here."""
-    return [Package(*checking.look(path, section)) for path in sorted((folder / section).iterdir()) if path.is_dir()]
+    return [
+        Package(*checking.look(path, section), path) for path in sorted((folder / section).iterdir()) if path.is_dir()
+    ]
 
 
 def _with_types(every: list[Package]) -> tuple[list[Package], list[Package]]:
@@ -80,6 +83,7 @@ def _with_types(every: list[Package]) -> tuple[list[Package], list[Package]]:
 
 COLLECTIONS, SUBTYPES = _with_types(found(INCLUDED, "collections"))
 THEMES = {package.key: package for package in found(INCLUDED, "themes")}
+PLUGINS = {package.key: package for package in found(INCLUDED, "features")}  # plugins/running.py runs them
 
 
 @cache
@@ -118,6 +122,29 @@ _BY_LOOKUP = {package.lookup: package.spec for package in COLLECTIONS}
 def about(lookup: str) -> dict:
     """What the package says about things that are looked up like this. Nothing for what no package is about."""
     return _BY_LOOKUP.get(lookup, {})
+
+
+def plugins_of(lookup: str) -> dict[str, dict]:
+    """The plugins that the package of a type names, each with what it tells the plugin about the type as a whole."""
+    return about(lookup).get("plugins", {})
+
+
+def told(plugin: str, maker: str) -> dict:
+    """What a package tells a plugin about the things of one maker, such as a card game. Its own part of the package,
+    and the name the maker goes by. Nothing for a maker that no package is about."""
+    for (_type, way, name), package in _CALLED.items():
+        if way == "maker" and name == plain(maker) and plugin in package.spec.get("plugins", {}):
+            return package.spec["plugins"][plugin] | {"name": package.spec["is"]["maker"][0]}
+    return {}
+
+
+def told_of(plugin: str) -> list[str]:
+    """The makers that a package tells a plugin something about."""
+    return [
+        package.spec["is"]["maker"][0]
+        for package in SUBTYPES
+        if "maker" in package.spec["is"] and plugin in package.spec.get("plugins", {})
+    ]
 
 
 @cache

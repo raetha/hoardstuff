@@ -1,10 +1,10 @@
 {
-  "commit": "90de359d7809ae4332119952bf4dc952653ccc21aca5dddeabdca563576404bd",
+  "commit": "0049488db085f1065c13756ab6868a52f52649c1576435ab65389d6467c37444",
   "files": {
     "collections/art/collection.json": "d8d192233de8bc758f54dd5a2cf4bbdf8a4c57d9b8167f8322ad0b36a71b07e7",
     "collections/board-games/collection.json": "4dddde640f1ee767ccd1f192640f37ca31307053cb40af16f4dbdeae19907445",
     "collections/books/collection.json": "e749c0238034f06a1409bb854185fff58dda10366bb443c97711dfa092225e33",
-    "collections/card-games/collection.json": "562f52a4fae49765f3091f3b289ff3ed988a0f74f7f99df4a6bb2b99dabd82f9",
+    "collections/card-games/collection.json": "68507f2879c177c4df6e86ee0e42fea75ecd1df9cd29ed0692b7e3050fe785bf",
     "collections/coins/collection.json": "a9e697ea641bda1e672b4b750c264422a06f110e98a8f847e281520ba0264a19",
     "collections/comics/collection.json": "56a854b96d1160f6ecd0b9350b8a1103a9192d36b346179a2bb53c8a4df9e09b",
     "collections/dvds/collection.json": "5569c63532784a4461c53f15b30e19d38c4eba0dbda165e9600ab9dacf075d17",
@@ -18,6 +18,17 @@
     "collections/video-games/collection.json": "e450622b5402b0bc01c4f70ea89e0157fafce45a06a8db45386747fd711431b1",
     "collections/yu-gi-oh/collection.json": "bb2ff5ce91bfb41aa10f2e46fd1999a6798358d7c8614962ce52957ba58e8ed4",
     "themes/harbour/theme.json": "43e5613b6c9d2646ab9003db60f361c6453dfdda20f5b86bb31334999a93755f",
-    "themes/library/theme.json": "645373afe59ab435f021650809ff1f054d30bca5c328012166dc8dbcaac916a3"
+    "themes/library/theme.json": "645373afe59ab435f021650809ff1f054d30bca5c328012166dc8dbcaac916a3",
+    "features/decks/__init__.py": "8c875c1de625184d942f53509ba27c43834ba331330e0049b43dc68826ba0062",
+    "features/decks/deck.py": "270835238b64626fb77b2fcbc55057159558858cea625229d4d1e2deb78e6a1d",
+    "features/decks/form.py": "779fa7b932620094b002ceb83c6150cc59bef63cfd7ca1d03bd75b1d4e58a359",
+    "features/decks/games.py": "b6acbe8c5d0e4187e449a3c86bd7b3f2d98c97fad882a519bbbb7e034134a1d3",
+    "features/decks/plugin.json": "f829f2fe9345ef8396ead8820978ebb76a82b2049a999404a8c228e78f913135",
+    "features/decks/templates/_about.html": "fdbdee9b9991c4ada8303f67cb07103f5507b7fa92870b46e38f368f75a170a9",
+    "features/decks/templates/_dots.html": "95c904a59d3ff1a5dc6c05530e538a0f1bfa7f535f4021b2bf42dfcd496ed011",
+    "features/decks/templates/deck.html": "acf79eb2b98b2aca497c3dd4b2dfe5fb1afebdfaa6f816f66a7cb76f9653a916",
+    "features/decks/templates/decks.html": "17b7bab6c8aeb3891cdca9f677cd38e4e7fda325eadb9b130dfb35c807dc175a",
+    "features/decks/templates/fill.html": "48406dbcf273d6199eb6eb4161fd78d86411a4dbf48a9d517a449f0fd9880d7f",
+    "features/decks/templates/form.html": "3f0f26f02b887eeddb7ca12881bdf2ac9cfd4e7ff0570c19c871ad138c74915f"
   }
 }

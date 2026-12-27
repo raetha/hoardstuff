@@ -46,7 +46,10 @@ LEFT_ALONE = {
     "lookup/platforms.py",  # names
     "packages/__main__.py",  # for whoever makes a package, in English like the guide for that
     "packages/checking.py",
+    "packages/code.py",
     "packages/for_plugins.py",
+    "packages/plugin_checking.py",
+    "plugins/asking.py",  # the rest is for whoever makes a plugin
 }
 SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
 

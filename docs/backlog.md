@@ -20,7 +20,7 @@ Known work for later, most useful first within each group.
   - Once, for all games whose cards have one joined code, such as `OP01-001`: have the scanner read that (`static/small-print.js`). One Piece, Gundam, Union Arena, Dragon Ball, Digimon and Flesh and Blood need it.
 - Keep a card collection in step with Moxfield or Archidekt.
 - Stronger decks, in steps, each useful by itself (`docs/architecture.md`, "Decks"). Whatever it says is a hint: a deck that breaks a rule is never refused, and a custom one isn't checked.
-  - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in `hoardstuff/card_games/`. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.
+  - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in the package of its game. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.
   - Banned and restricted cards. Scryfall, TCGdex and YGOPRODeck seem to say this for each card, but neither how nor on what terms has been checked. It changes several times a year, so it has to be asked again with the prices, not once.
   - A full check against the rules of a game would need rules of our own for each type, kept up to date by hand.
   - Cards for a deck that you don't have yet, to go on a wish list, and bringing in a deck list as text.

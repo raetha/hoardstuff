@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import kept
+from hoardstuff import kept, packages
 from hoardstuff.groups.models import Group, GroupMember
 
 from . import features, identifiers, looks, seasons, wording
@@ -96,6 +96,11 @@ class CollectionType(models.Model):
     def has(self) -> features.Features:
         """What HoardStuff can do for these: see features.py."""
         return features.of(self.lookup, self.shape)
+
+    @property
+    def plugins(self) -> dict[str, dict]:
+        """The plugins that its package names, by the name of each."""
+        return packages.plugins_of(self.lookup)
 
     @property
     def one(self) -> str:

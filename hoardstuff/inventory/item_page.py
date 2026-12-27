@@ -5,7 +5,7 @@ from django.db.models import prefetch_related_objects
 from django.shortcuts import render
 
 from hoardstuff import lookup, public_links, siteconfig
-from hoardstuff.decks import showing as decks
+from hoardstuff.bundles import showing as bundled
 from hoardstuff.files import views as files
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.lending import loans
@@ -86,7 +86,7 @@ def item(request, pk):
     page, search = stores.at_amazon(thing, kind, thing.amazon, siteconfig.get("amazon_site"))
     # What was made once isn't for sale there under its name.
     context |= {"amazon_page": page, "amazon_search": search if thing.collection.type.has.in_shops else ""}
-    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | decks.of_item(user, thing)
+    context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | bundled.of_item(user, thing)
     return render(request, "item.html", context)
 
 
@@ -215,11 +215,11 @@ def _card_copies(user, thing, twins: list[Item], pictures: list, places: Places)
     whereabouts.tell(user, found)
     together = [one for one in found if one.collection_id == thing.collection_id or one.belongs_to in (user, None)]
     rows = whereabouts.of(user, together, places) if sum(one.copies for one in together) > 1 else []
-    decks.tell_takeable(user, thing.collection, rows, found)
+    bundled.tell_takeable(user, thing.collection, rows, found)
     as_good = copies.any_of(thing)
     return {
-        "whereabouts": rows if places or len(rows) > 1 or any(row.cards for row in rows) else [],
-        "most_in_deck": sum(one.copies for one in as_good),
+        "whereabouts": rows if places or len(rows) > 1 or any(row.inside for row in rows) else [],
+        "most_inside": sum(one.copies for one in as_good),
         "any_free": any(one.free for one in found if one in as_good),
         "movable": whereabouts.movable(user, together, places) if rows and places else [], "all_places": places,
         "is_card": True, "photos": thing.photos, "card_copies": found if twins else [],

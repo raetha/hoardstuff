@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "card-games",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Collectible card games",
   "about": "Cards of games such as Magic and Pokémon, by set, with decks.",
   "one": "a card",
@@ -16,8 +16,8 @@
   "sections": "maker",
   "lookup": "cards",
   "signable": true,
+  "plugins": { "decks": {} },
   "features": {
-    "decks": true,
     "recognized": true,
     "one_card": true,
     "has_sets": true,

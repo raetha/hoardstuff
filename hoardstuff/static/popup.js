@@ -249,7 +249,7 @@ if (window.HTMLDialogElement) {
     if (around) Object.assign(states.get(around), { changed: true, typed: false });
     const spine = $("template", body)?.content.firstElementChild;
     const title = $("a", body)?.textContent;
-    const count = $("[data-deck-count]", body)?.textContent;
+    const count = $("[data-into-count]", body)?.textContent;
     say(body);
     const row = opener.closest(".found li");
     if (row) {

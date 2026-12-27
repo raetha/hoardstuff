@@ -17,7 +17,7 @@ from PIL import Image
 from hoardstuff import siteconfig
 from hoardstuff.accounts.middleware import BodyLimitMiddleware
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK, DECK
+from hoardstuff.bundles.kinds import BOOK, named
 from hoardstuff.bundles.models import Bundle
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
@@ -261,9 +261,9 @@ def hoard(people, picture, shelf):
     lead = cards.items.create(title="Breya", maker=magic, added_by=robin)
     combo = {"game": magic, "format": "commander", "style": "Combo", "colors": ["Blue"], "note": "More lands"}
     desk_place = Place.objects.filter(items__isnull=False).first()
-    deck = bundles.start(DECK, cards, "Artifacts", combo, owner=robin, place=desk_place)
+    deck = bundles.start(named("decks", "deck"), cards, "Artifacts", combo, owner=robin, place=desk_place)
     at_home = {"game": magic, "format": "custom", "format_name": "At home"}
-    house = bundles.start(DECK, cards, "House", at_home, owner=robin)
+    house = bundles.start(named("decks", "deck"), cards, "House", at_home, owner=robin)
     bundles.put(deck, ring, 2)
     bundles.put(deck, lead, 1, "commander")
     bundles.put(house, ring, 1, "side")

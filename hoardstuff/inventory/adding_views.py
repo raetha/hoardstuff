@@ -12,9 +12,8 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
 from hoardstuff.asked import number
-from hoardstuff.decks import adding as into_deck
-from hoardstuff.decks import keeping as decks
-from hoardstuff.decks import showing as shown_decks
+from hoardstuff.bundles import adding as into_bundle
+from hoardstuff.bundles import showing as bundled
 from hoardstuff.importing import filling
 
 from . import (
@@ -85,8 +84,8 @@ def item_find(request, pk):
     if shelf.type.by_hand:
         return redirect("item_new", pk)
     box = _box(request, shelf)
-    can_fill = [] if box else decks.open_decks(shelf, request.user)
-    deck = into_deck.filling(request, shelf, can_fill)
+    can_fill = [] if box else into_bundle.open_to(shelf, request.user)
+    into = into_bundle.filling(request, shelf, can_fill)
     words, result = looking_up.answer(request, shelf.type.lookup)
     # A barcode nothing was found for stays with the thing when it is then found by name.
     code = identifiers.parse(request.GET.get("code", ""))
@@ -96,8 +95,8 @@ def item_find(request, pk):
         others = shelves_of(request.user, type=shelf.type_id)
         whose = box.belongs_to if box else adding_for(request, shelf)
         copies.find(request.user, shelf, others, looking_up.all_of(result), whose)
-        if deck:
-            shown_decks.tell_found(deck, shelf, request.user, looking_up.all_of(result))
+        if into:
+            bundled.tell_found(into, shelf, request.user, looking_up.all_of(result))
         if result.pictured:
             looking_up.own_first(result)
         for found in result.candidates:
@@ -108,8 +107,8 @@ def item_find(request, pk):
         "asks": [(name, said(label), getattr(words, name) or "") for name, label in asks.items()],
         "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
         "how_many": not box and shelf.type.has.in_piles,
-        "decks": can_fill, "deck": deck and shown_decks.counted(deck),
-        "to_deck": f"?deck={deck.pk}" if deck else "",
+        "can_fill": can_fill, "into": into and bundled.counted(request, into),
+        "to_into": f"?into={into.pk}" if into else "",
     }  # fmt: skip
     if result:
         context["kept"], context["elsewhere"] = asked.kept(request, "page"), asked.kept(request, "page", "from")
@@ -118,7 +117,7 @@ def item_find(request, pk):
             by_hand.pop("title")
         elif result.of:
             by_hand |= {"title": result.of.title, "maker": result.of.maker}
-        by_hand["box"], by_hand["deck"] = box and box.pk, deck and deck.pk
+        by_hand["box"], by_hand["into"] = box and box.pk, into and into.pk
         context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = owners_for(shelf, request.user) if not box else []
     context |= {"whose": adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
@@ -128,7 +127,7 @@ def item_find(request, pk):
         return render(request, "_results.html", context)
     # Choosing whose they are or where they go keeps the results.
     typed = {"q": words.text} | request.GET.dict()
-    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where", "deck", "tag")]
+    context["searched"] = [(key, value) for key, value in typed.items() if key not in ("whose", "where", "into", "tag")]
     if popups.asked(request):
         return render(request, "item_find_popup.html", context)
     recent = shelf.items.filter(added_by=request.user, added_at__gte=timezone.now() - timedelta(hours=12))
@@ -182,15 +181,15 @@ def item_quick_add(request, pk):
                 rest = new(many - 1)
                 made.append(rest)
         tags.take_waiting(request, made[0])
-    deck = into_deck.put_new(request, made[0], made[0].copies)
+    into = into_bundle.put_new(request, made[0], made[0].copies)
     if rest:
-        deck = into_deck.put_new(request, rest, many - 1) or deck
+        into = into_bundle.put_new(request, rest, many - 1) or into
     for item in made:
         filling.complete_soon(item, found, by=request.user)
     item = made[0]
     said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
     history.tell(request, said % {"copies": many, "called": item.called}, done)
-    context = {"item": item, "many": many, "deck": deck, "undo": history.button(done)}
+    context = {"item": item, "many": many, "into": into, "undo": history.button(done)}
     return popups.says(_find_again(pk, box), "_added.html", context)
 
 
@@ -254,7 +253,7 @@ def item_new(request, pk):
                 boxes.copy_contents(item, copied, by=request.user)
             if photo := photos.scanned(request, shelf):
                 photos.keep(item, photo, by=request.user, caption=_("The front"))
-        deck = into_deck.put_new(request, item, item.copies)
+        into = into_bundle.put_new(request, item, item.copies)
         if found:
             filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
@@ -272,9 +271,9 @@ def item_new(request, pk):
         if form.cleaned_data["cover_file"] and "another" not in request.POST and art_views.is_next(item):
             return redirect("art_cut", item.pk, photo.pk)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
-        context = {"item": item, "many": 1 if box else item.copies, "deck": deck, "undo": history.button(done)}
+        context = {"item": item, "many": 1 if box else item.copies, "into": into, "undo": history.button(done)}
         return popups.says(after, "_added.html", context)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["tag"] = tags.waiting(request)
-    context["copied"], context["deck"] = copied, None if box else into_deck.named(request, shelf)
+    context["copied"], context["into"] = copied, None if box else into_bundle.named(request, shelf)
     return render(request, "item_form.html", context)
