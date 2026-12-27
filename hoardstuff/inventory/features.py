@@ -1,14 +1,11 @@
 """What HoardStuff can do for a type of collection, by name. Pages and jobs ask for a feature, such as
-`shelf.type.has.decks`, and never which type something is. So whatever a type can do is said in one place, and another
-type can have the same.
+`shelf.type.has.decks`, and never which type something is. A type's package says which it has, so that another type can
+have the same. Some follow from its shape.
 
-For now this follows from what a type is looked up as and from its shape, also for the types that people made."""
+This needs nothing but Python, since it is also what a package is checked with (packages/checking.py)."""
 
 from dataclasses import dataclass, field, replace
 from functools import cache
-
-from django.utils.functional import Promise
-from django.utils.translation import gettext_lazy as _
 
 PLAIN_SEARCH = {"title": "title", "maker": "maker"}
 
@@ -37,7 +34,7 @@ class Features:
     editions: str = ""  # what they are called: "printings", "covers", or nothing for editions
     has_sets: bool = False  # it comes in sets, not in a series. Only for our own types
     quiet: bool = False  # what is missing only shows to someone who goes and looks: series.py
-    by_maker: str | Promise = ""  # what a maker is called on the page What's missing, if that goes by maker
+    by_maker: str = ""  # what a maker is called on the page What's missing, if that goes by maker
     in_parts: bool = False  # what one maker made is divided, such as a theme into subthemes
     uncounted: str = ""  # why some of what a source lists doesn't count: series_views.py
     few_additions: bool = False  # what goes with one is seldom much, so what is missing of it is shown at once
@@ -63,40 +60,21 @@ SHAPES = {
     "object": {"flat": True},
 }
 
-LOOKUPS = {
-    "books": {"progress": "read", "page_count": True, "isbn": True, "one_maker": True},
-    "screen": {
-        "progress": "watched", "seasons": True, "found_by": {"title": "title", "maker": "maker", "year": "year"},
-    },
-    "music": {"barcodes": True, "by_maker": _("Artist"), "uncounted": "not albums", "one_maker": True},
-    "boardgames": {"progress": "played", "few_additions": True},
-    "videogames": {"progress": "played through", "machine": True},
-    "comics": {
-        "progress": "read", "issues": True, "barcodes": True, "quiet": True, "editions": "covers",
-        "found_by": {"title": "within", "number": "number"},
-    },
-    "lego": {
-        "quiet": True, "by_maker": _("Theme"), "in_parts": True, "uncounted": "no pieces", "charts": "lego",
-        "set_number": True, "found_by": {"number": "number"}, "numbered": "number",
-    },
-    "cards": {
-        "decks": True, "recognized": True, "one_card": True, "has_sets": True, "quiet": True, "editions": "printings",
-        "uncounted": "past the set", "found_by": {"title": "title", "publisher": "within", "number": "number"},
-        "numbered": "set and number",
-    },
-    "sportscards": {"one_card": True, "has_sets": True, "quiet": True},
-    "coins": {"places": "coins"},
-    "stamps": {"places": "stamps"},
-    "art": {"framed": True, "named_by_title": "titled", "in_shops": False},
-    "jewelry": {"named_by_title": "never", "in_shops": False},
-}  # fmt: skip
+
+@cache
+def _packaged() -> dict[str, dict]:
+    """What each package says it has, by what its things are looked up as. A type that someone made to be looked up
+    the same way has it too."""
+    from hoardstuff.packages import COLLECTIONS
+
+    return {package.lookup: package.spec.get("features", {}) for package in COLLECTIONS}
 
 
 @cache
 def of(lookup: str, shape: str) -> Features:
-    return replace(Features(), **SHAPES.get(shape, {}), **LOOKUPS.get(lookup, {}))
+    return replace(Features(), **SHAPES.get(shape, {}), **_packaged().get(lookup, {}))
 
 
 def looked_up_as(name: str) -> set[str]:
     """Every `lookup` whose types have a feature, for asking the database."""
-    return {lookup for lookup in LOOKUPS if getattr(of(lookup, ""), name)}
+    return {lookup for lookup in _packaged() if getattr(of(lookup, ""), name)}

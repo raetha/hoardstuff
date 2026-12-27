@@ -1,0 +1,29 @@
+"""Checks packages: see checking.py."""
+
+import sys
+from pathlib import Path
+
+from . import checking
+
+
+def main(folders: list[str]) -> int:
+    """Says of each package whether it can be used. 1 when one can't."""
+    failed = False
+    for name in folders:
+        folder = Path(name).resolve()
+        each = [folder] if (folder / checking.NAME).exists() or folder.parent.name == "collections" else []
+        for package in each or sorted(path for path in (folder / "collections").glob("*") if path.is_dir()):
+            try:
+                spec, _ = checking.look(package)
+            except checking.Problems as exc:
+                failed = True
+                print(f"{package.name}:", *(f"  - {problem}" for problem in exc.found), sep="\n")
+            else:
+                print(f"{package.name} {spec['version']} is fine.")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit("Say which folder: that of a package, or one with a folder “collections” in it.")
+    sys.exit(main(sys.argv[1:]))

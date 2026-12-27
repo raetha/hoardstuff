@@ -25,7 +25,8 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
-- `inventory/features.py` says what HoardStuff can do for each type, such as decks or a page of what is missing. No other code asks which type something is.
+- `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types as packages".
+- `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `card_games/` has a file for each card game, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
@@ -33,7 +34,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 
 ## Data
 
-- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones live in `inventory/builtin_types.py` and are copied into the database after each migration.
+- A **collection type** says what its things are called, their shape on the shelf, which sources to ask (none, for home-made types unless their maker says otherwise), and its own fields. The built-in ones are packages, and are copied into the database after each migration (`inventory/builtin_types.py`).
 - `CollectionType.offered` says whether new collections can be of a type. Administrators set it for the whole server, and whoever made a type can use it either way (`inventory/collecting.py`). It never touches collections that exist. There is no choice per person: a type someone has no collection of only shows where a collection or a wish is started.
 - A **personal type** holds the fields one person added to a type for themselves.
 - **Added fields** belong to the collection's owner and show for everyone it is shared with. Their keys start with `my-`, which a type's own keys never do, so a lookup can't fill them and an update to a built-in type can't clash with them.
@@ -224,7 +225,18 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **It only adds and widens:** tables, columns, indexes, rules, and columns that take less than they should. Columns it doesn't know, other kinds of values and rows that break a rule are told and left alone. With SQLite, a backup is made first.
 - **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
 - **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
-- **The built-in types** are compared with `builtin_types.py`, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+- **The built-in types** are compared with their packages, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+
+## Types as packages
+
+A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/`.
+
+- **No code.** A package only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
+- **One check for everyone** (`packages/checking.py`): for ours, and later for what someone uploads or offers to the marketplace. What it doesn't know is refused, never skipped, so a mistake in a name shows at once. It needs nothing but Python: `python -m hoardstuff.packages <folder>`. What it says is in English, for whoever makes a package.
+- **JSON, not YAML.** Python reads it without another library, and it means one thing only: in YAML, `no` can be a word or a false.
+- **A copy comes with every version** (`packages/included/`), so a server without internet lacks nothing, and a page never waits for a package. It is made by `scripts/get_packages.py` and never changed by hand: `from.json` says which commit it is from and has the fingerprint of each file, and a test compares them.
+- **Read once, when HoardStuff starts.** Pages use the rows in the database, as they do for types that people make.
+- **Words are kept in English and translated where they show.** A package brings its own translations, since it can change between two versions of HoardStuff. What it lacks shows in English.
 
 ## Whose word a detail is
 

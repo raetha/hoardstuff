@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "package": "sports-cards",
+  "version": "1.0.0",
+  "name": "Sports cards",
+  "about": "Cards by sport and team, with parallels, numbers and grades.",
+  "one": "a sports card",
+  "counted": [
+    "{n} sports card",
+    "{n} sports cards"
+  ],
+  "noun": "sports card",
+  "maker": "Brand",
+  "shape": "card",
+  "view": "album",
+  "sections": "data.sport",
+  "lookup": "sportscards",
+  "signable": true,
+  "features": {
+    "one_card": true,
+    "has_sets": true,
+    "quiet": true
+  },
+  "fields": [
+    {
+      "key": "sport",
+      "label": "Sport",
+      "kind": "choice",
+      "options": ["Baseball", "Basketball", "Football", "Hockey", "Soccer", "Racing", "Wrestling", "Other"],
+      "filter": true,
+      "column": true
+    },
+    {"key": "team", "label": "Team", "kind": "text", "column": true},
+    {"key": "parallel", "label": "Parallel or insert", "kind": "text", "hint": "Such as Refractor."},
+    {"key": "rookie", "label": "Rookie card", "kind": "choice", "options": ["Yes", "No"]},
+    {"key": "print_run", "label": "Numbered", "kind": "text", "hint": "Such as 17/99."},
+    {
+      "key": "graded_by",
+      "label": "Graded by",
+      "kind": "choice",
+      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
+    },
+    {"key": "grade", "label": "Grade", "kind": "text", "column": true},
+    {"key": "certificate_number", "label": "Certificate number", "kind": "text"}
+  ]
+}

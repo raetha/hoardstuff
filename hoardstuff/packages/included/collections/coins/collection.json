@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "package": "coins",
+  "version": "1.0.0",
+  "name": "Coins & banknotes",
+  "about": "Coins and banknotes by country, year and mint, in books with a place for each.",
+  "one": "a coin",
+  "counted": [
+    "{n} coin",
+    "{n} coins"
+  ],
+  "noun": "coin",
+  "maker": "Country",
+  "shape": "coin",
+  "view": "album",
+  "sections": "maker",
+  "lookup": "coins",
+  "features": {
+    "places": "coins"
+  },
+  "fields": [
+    {
+      "key": "kind",
+      "label": "Kind",
+      "kind": "choice",
+      "options": ["Coin", "Banknote", "Token", "Medal"],
+      "filter": true
+    },
+    {"key": "face_value", "label": "Face value", "kind": "text", "column": true},
+    {"key": "mint_mark", "label": "Mint mark", "kind": "text", "pick": true, "column": true},
+    {
+      "key": "variety",
+      "label": "Variety or error",
+      "kind": "text",
+      "hint": "Such as VDB, doubled die or no mint mark.",
+      "pick": true,
+      "column": true
+    },
+    {
+      "key": "catalogue_number",
+      "label": "Catalogue number",
+      "kind": "text",
+      "hint": "Such as KM# 110 or Pick 35.",
+      "column": true
+    },
+    {"key": "numista", "label": "Numista number", "kind": "text", "hint": "Such as N# 1234, from numista.com."},
+    {
+      "key": "grade",
+      "label": "Grade",
+      "kind": "choice",
+      "options": ["Good", "Very good", "Fine", "Very fine", "Extremely fine", "About uncirculated", "Uncirculated", "Proof"],
+      "column": true
+    },
+    {
+      "key": "graded_by",
+      "label": "Graded by",
+      "kind": "choice",
+      "options": ["PCGS", "NGC", "ANACS", "ICG", "PMG", "Other"]
+    },
+    {"key": "certificate_number", "label": "Certificate number", "kind": "text"},
+    {"key": "material", "label": "Material", "kind": "text"},
+    {"key": "weight", "label": "Weight", "kind": "number", "unit": "g"},
+    {"key": "diameter", "label": "Diameter", "kind": "number", "unit": "mm"},
+    {"key": "mintage", "label": "How many were made", "kind": "number"}
+  ]
+}

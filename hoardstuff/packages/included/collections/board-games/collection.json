@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "package": "board-games",
+  "version": "1.0.0",
+  "name": "Board games",
+  "about": "Games with their expansions, and how many people can play.",
+  "one": "a game",
+  "counted": [
+    "{n} game",
+    "{n} games"
+  ],
+  "noun": "game",
+  "maker": "Designer",
+  "additions": "Expansions",
+  "shape": "box",
+  "view": "shelf",
+  "lookup": "boardgames",
+  "signable": true,
+  "features": {
+    "progress": "played",
+    "few_additions": true
+  },
+  "fields": [
+    {
+      "key": "format",
+      "label": "Kind",
+      "kind": "choice",
+      "options": ["Base game", "Expansion", "Accessory"],
+      "filter": true,
+      "column": true
+    },
+    {"key": "edition", "label": "Edition", "kind": "text"},
+    {
+      "key": "min_players",
+      "label": "Fewest players",
+      "kind": "number",
+      "column": "Players",
+      "upto": "max_players"
+    },
+    {"key": "max_players", "label": "Most players", "kind": "number"},
+    {"key": "minutes", "label": "Playing time", "kind": "number", "unit": "min", "column": true},
+    {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years", "column": true},
+    {"key": "complexity", "label": "Complexity (1 to 5)", "kind": "text", "column": "Complexity"},
+    {"key": "publisher", "label": "Publisher", "kind": "text"},
+    {"key": "mechanics", "label": "Mechanics", "kind": "list", "work": true},
+    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+  ]
+}

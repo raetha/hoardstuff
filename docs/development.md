@@ -12,6 +12,7 @@
 | `hoardstuff/https/` | Certificates, Let's Encrypt, the https port, and requests through a reverse proxy |
 | `hoardstuff/groups/` | Families and groups of friends |
 | `hoardstuff/inventory/` | Types, collections, items, covers, and how things look |
+| `hoardstuff/packages/` | Types as packages: reading and checking them, and our own in `included/` |
 | `hoardstuff/seeing/` | Keywords from pictures: the model, its words, and the job that looks |
 | `hoardstuff/files/` | Receipts, rules and other files that people keep with a thing |
 | `hoardstuff/lists/` | Favorites and lists |
@@ -100,10 +101,19 @@ Text that people see is marked where it is written:
 - **Scripts:** `gettext("…")`, which `app.js` provides.
 - **Not marked:** the log, commands, what is saved in the database, and the column names in exported files, which have to be read back in by a server in any language.
 
-- **The words of the built-in types**, their fields and their choices are compared with, and people can type their own. So they are kept in English everywhere, and translated where they are shown: `{{ field.label|said }}` in a page, `said(…)` in Python (`hoardstuff/inventory/wording.py`). `{{ kind|counted:total }}` says “1 book” or “3 books”.
+- **The words of the built-in types**, their fields and their choices are in their packages, and so are their translations: `locale/de.json` in the folder of a package, in the marketplace's repository. They are compared with, and people can type their own. So they are kept in English everywhere, and translated where they are shown: `{{ field.label|said }}` in a page, `said(…)` in Python (`hoardstuff/inventory/wording.py`). `{{ kind|counted:total }}` says “1 book” or “3 books”.
 - **Days** are written as `|date:_("j F Y")`, so that a translation can put the parts in another order.
 
 `scripts/check_words.py` finds text that isn't marked, and the tests run it. What it takes for text and isn't gets `# not shown` at the end of its line.
+
+## The built-in types
+
+They are in [hoardstuff-marketplace](https://github.com/raetha/hoardstuff-marketplace), and `hoardstuff/packages/included/` is a copy. To change one:
+
+1. Change it there and give it a higher version. `python -m hoardstuff.packages ../hoardstuff-marketplace`, from this folder, says whether it is right.
+2. Once that is committed, run `.venv/bin/python scripts/get_packages.py ../hoardstuff-marketplace` here and commit what it changed.
+
+Servers take the change over when they start. No migration is needed. Never rename a field's key: things keep their details under it.
 
 ## The barcode reader
 

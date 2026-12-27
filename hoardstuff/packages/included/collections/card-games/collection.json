@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "package": "card-games",
+  "version": "1.0.0",
+  "name": "Collectible card games",
+  "about": "Cards of games such as Magic and Pokémon, by set, with decks.",
+  "one": "a card",
+  "counted": [
+    "{n} card",
+    "{n} cards"
+  ],
+  "noun": "card",
+  "maker": "Game",
+  "shape": "card",
+  "view": "album",
+  "sections": "maker",
+  "lookup": "cards",
+  "signable": true,
+  "features": {
+    "decks": true,
+    "recognized": true,
+    "one_card": true,
+    "has_sets": true,
+    "quiet": true,
+    "editions": "printings",
+    "uncounted": "past the set",
+    "found_by": {
+      "title": "title",
+      "publisher": "within",
+      "number": "number"
+    },
+    "numbered": "set and number"
+  },
+  "fields": [
+    {
+      "key": "finish",
+      "label": "Finish",
+      "kind": "choice",
+      "options": ["Regular", "Foil", "Etched foil", "Reverse holo"],
+      "filter": true,
+      "column": true
+    },
+    {"key": "rarity", "label": "Rarity", "kind": "text", "column": true},
+    {"key": "edition", "label": "Edition", "kind": "text", "hint": "Such as 1st Edition or Unlimited."},
+    {"key": "language", "label": "Language", "kind": "text"},
+    {"key": "kind", "label": "Kind of card", "kind": "text", "work": true, "column": "Kind"},
+    {"key": "colors", "label": "Colors", "kind": "list", "work": true, "pick": true},
+    {"key": "artist", "label": "Artist", "kind": "text"},
+    {
+      "key": "graded_by",
+      "label": "Graded by",
+      "kind": "choice",
+      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
+    },
+    {"key": "grade", "label": "Grade", "kind": "text", "column": true},
+    {"key": "certificate_number", "label": "Certificate number", "kind": "text"},
+    {"key": "rules", "label": "What it does", "kind": "long", "work": true}
+  ]
+}
