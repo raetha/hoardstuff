@@ -30,7 +30,8 @@ def collection_new(request):
             shelf = form.save()
             form.share()
         return redirect("item_find", shelf.pk)
-    return render(request, "collection_form.html", {"form": form, "walls": looks.WALLS, "none": not kinds})
+    about = {"form": form, "walls": looks.WALLS, "kinds": kinds, "none": not kinds}
+    return render(request, "collection_form.html", about)
 
 
 def collection_settings(request, pk):

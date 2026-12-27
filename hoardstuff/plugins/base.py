@@ -39,9 +39,7 @@ class Plugin:
     name = ""
     about = ""  # one line for the person choosing it
     kinds: tuple[str, ...] = ()  # which collections it is for: see the marketplace's docs/services.md
-    # Its icon, if it lets others show that: the d of an SVG path, 24 by 24, drawn in black on white. Or several of
-    # those, each with its colour. Without one, the first letter of its name shows.
-    icon: str | tuple[tuple[str, str], ...] = ""
+    icon: tuple[dict[str, str], ...] = ()  # what is in icon.svg beside its code: loading.py fills it in
 
     # ---- a file someone took out of the service
 
