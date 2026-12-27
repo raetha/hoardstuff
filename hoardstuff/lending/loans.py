@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Item
+from hoardstuff.together import Clash, held
 
 from .models import BorrowRequest, Loan
 
@@ -161,7 +162,9 @@ def free_of(item, *, but: Loan | None = None) -> int:
 def keep(loan: Loan) -> None:
     """Saves a loan. Raises NotFree when more would be out than there are."""
     # Locked, so that two people can't lend the same copy to two others.
-    item = Item.objects.select_for_update().get(pk=loan.item_id)
+    item = held(Item.objects.filter(pk=loan.item_id)).first()
+    if item is None:
+        raise Clash
     if not loan.returned_on and loan.copies > free_of(item, but=loan):
         raise NotFree
     loan.save()

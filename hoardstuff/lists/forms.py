@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory.forms import ShareForm
 
@@ -9,7 +10,7 @@ from .keeping import tidy
 from .models import NamedList, ThingList
 
 
-class ListForm(forms.ModelForm):
+class ListForm(AsOpened, forms.ModelForm):
     class Meta:
         model = ThingList
         fields = ["name", "note", "wall"]
@@ -44,7 +45,8 @@ class ListShareForm(ShareForm):
 
     def save(self, found: NamedList, **more) -> str:
         who = self.found[self.cleaned_data["who"]]
-        found.memberships.create(**({"group": who} if isinstance(who, Group) else {"user": who}), **more)
+        target = {"group": who} if isinstance(who, Group) else {"user": who}
+        found.memberships.update_or_create(**target, defaults=more)
         return str(who)
 
 

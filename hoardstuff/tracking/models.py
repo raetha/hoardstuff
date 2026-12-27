@@ -4,6 +4,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff.plugins import Record, Status
+from hoardstuff.together import Model
 
 # What people say for each status, by the `progress` of a collection's type: see inventory/features.py.
 WORDS = {
@@ -29,7 +30,7 @@ WORDS = {
 }
 
 
-class Personal(models.Model):
+class Personal(Model):
     """What one person makes of one thing. Only they see it, whoever the thing is shared with."""
 
     item = models.ForeignKey("inventory.Item", models.CASCADE, related_name="personal")
@@ -95,7 +96,7 @@ class Personal(models.Model):
         }
 
 
-class OutsideId(models.Model):
+class OutsideId(Model):
     """The number a thing has at another service, to recognise it there the next time.
 
     Some services number each person's own list, so it is kept for whoever brought it in."""
@@ -111,7 +112,7 @@ class OutsideId(models.Model):
         indexes = [models.Index(fields=["service", "remote_id"])]
 
 
-class Link(models.Model):
+class Link(Model):
     """One person's account at a service, and how syncing with it goes. The key or token to get in is in the
     connection. Which collections it is for is in Synced: nothing is asked or sent while there are none."""
 
@@ -142,7 +143,7 @@ class Way(models.TextChoices):
     BOTH = "both"
 
 
-class Synced(models.Model):
+class Synced(Model):
     """A collection that one person keeps in step with their account at a service. Others who share the collection
     don't see that, and can link their own."""
 

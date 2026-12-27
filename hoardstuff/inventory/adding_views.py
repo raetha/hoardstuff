@@ -169,7 +169,7 @@ def item_quick_add(request, pk):
         return item
 
     many = 1 if box else asked.how_many(request.POST.get("copies"), copies.MOST)
-    with history.doing(request.user, Action.Kind.ADD) as done:
+    with history.doing(request.user, Action.Kind.ADD, *([box] if box else [])) as done:
         # The one in the photo is a copy of its own. The rest are only counted, with those that are there already.
         made, rest = [new(1 if photo else many)], None
         if photo:
@@ -244,7 +244,7 @@ def item_new(request, pk):
     given = (request.POST, request.FILES) if saving else ()
     form = ItemForm(*given, instance=item, shelf=shelf, seen=places, owners=owners)
     if saving and form.is_valid():
-        with history.doing(request.user, Action.Kind.ADD) as done:
+        with history.doing(request.user, Action.Kind.ADD, *([box] if box else [])) as done:
             form.put()
             details.save(item, before, by=request.user)
             additions.find_listed(item)

@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -13,6 +14,7 @@ from hoardstuff.asked import page_of, refused
 from hoardstuff.inventory import additions, copies, private
 from hoardstuff.inventory.access import open_item, shelves_of
 from hoardstuff.notices import telling
+from hoardstuff.together import held
 
 from . import loans as lending
 from .forms import AnswerForm, LoanForm
@@ -168,7 +170,7 @@ def item_ask(request, pk):
 
 @require_POST
 def request_answer(request, pk):
-    asked = get_object_or_404(BorrowRequest.objects.select_related("user"), pk=pk, answer="")
+    asked = get_object_or_404(BorrowRequest.objects.select_related("user"), pk=pk)
     asked.item = item = open_item(request.user, asked.item_id)
     if not lending.is_theirs(item, request.user):
         raise Http404
@@ -176,18 +178,25 @@ def request_answer(request, pk):
     if not form.is_valid():
         refused(request, form)
         return redirect("loans")
-    reply = form.cleaned_data["reply"]
-    if "yes" not in request.POST:
-        asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
-        asked.save()
-        telling.refused(asked)
-        messages.success(request, _("%(user)s will see that you said no.") % {"user": asked.user})
-        return redirect("loans")
+    reply, no = form.cleaned_data["reply"], "yes" not in request.POST
+    loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
     try:
-        loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
-        lending.lend(loan, by=request.user, reply=reply)
+        with transaction.atomic():
+            # Several can answer it, and the first answer counts.
+            if not held(BorrowRequest.objects.filter(pk=pk, answer="")).first():
+                messages.error(request, _("Someone else answered that already."))
+                return redirect("loans")
+            if no:
+                asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
+                asked.save()
+            else:
+                lending.lend(loan, by=request.user, reply=reply)
     except lending.NotFree:
         messages.error(request, _("%(called)s is lent out already. Say yes once it is back.") % {"called": item.called})
+        return redirect("loans")
+    if no:
+        telling.refused(asked)
+        messages.success(request, _("%(user)s will see that you said no.") % {"user": asked.user})
     else:
         telling.lent(loan, request.user, reply=reply, asked=True)
         messages.success(request, _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user})

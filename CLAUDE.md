@@ -18,6 +18,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 
 - `bash scripts/run_tests.sh`: ruff, the changelog check and pytest. Tests never use the network.
 - `python scripts/test_upgrade.py origin/dev`: a database from `dev` still works after your migration.
+- `python scripts/test_together.py`: several people change the same things at once, and nothing is lost. After a change to how something is saved, on PostgreSQL and MariaDB too. CI does.
 - `python scripts/test_release.py`: a release made now would work, for new databases and those of the last one. CI does both.
 - `docker build -f docker/Dockerfile -t hoardstuff:test .`, then `scripts/test_image.sh hoardstuff:test sqlite` (or `postgres`, `mariadb`).
 - Look at interface changes in a browser, narrow and wide, light and dark. `scripts/check_pages.js` goes through every page of the demo and finds script errors, what doesn't fit and what axe-core sees, which the tests can't.
@@ -46,6 +47,8 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Show `item.called`, not `item.title`, where someone picks between things: it says which season.
 - Changing many things goes through `inventory/several.py`, which asks for each one what the person may do. A new kind of detail or a new rule about who may change something belongs there too (`docs/architecture.md`, "Several things at once").
 - What differs between card games is only in the package of each (`magic`, `pokemon`, `yu-gi-oh`), which `card_games/` makes a `CardGame` of, and a lookup plugin belongs to one through `only`. Never ask which game a card is from elsewhere: add a part to `CardGame`, and to its check in `packages/for_plugins.py`. Finishes and the keys of deck types are stored, so never rename them (`docs/card-games.md` in the marketplace).
+- Others change the same things meanwhile (`docs/architecture.md`, "Several people at once"). A new model is a `together.Model`, whose `save()` writes only what was changed: after a query's `update()`, use `thing.write`. Give `history.doing` every thing that decides, and change a thing or fill in its form only inside it. What several rows have to agree on is asked after holding the row above them (`together.held`, `places.hold`).
+- A form about something that several people can change has `AsOpened` before its class and `{{ form.opened }}` on its page. Raise `together.Clash` where someone else was quicker, never an error.
 - What someone marks as a gift on a wish list (`Gift`) is read only in `_marks` and `_give` in `wishes/views.py`. The list's owner must never see it, or be told that there is any. A wish is not an `Item`.
 - Price, value, store, date bought, notes and `private` fields go through `inventory/private.py`: call `private.withhold(person, *items)` before showing things from a shared collection, and use `private.known_to` in queries.
 - The offline copy (`phone/views.py`) stays on people's devices, so it only has what everyone who can open a collection sees. Never add places, prices, notes, loans or private fields to it. Only `offline_copy` may answer 401: a browser then deletes its copy.

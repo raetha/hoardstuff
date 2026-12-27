@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import islice
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -25,6 +26,7 @@ from hoardstuff.plugins import Account, Busy, Full, Plugin, Read, Record, Servic
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
 from hoardstuff.plugins.web import at_most
+from hoardstuff.together import held
 
 from . import series
 from .models import Link, OutsideId, Personal, Synced
@@ -322,7 +324,8 @@ class Turn:
         found = self.ids.get(item.pk) or OutsideId(item=item, user=self.user, service=self.plugin.key)
         theirs = there(record)
         with transaction.atomic():
-            mine = Personal.objects.select_for_update().filter(item=item, user=self.user).first()
+            list(held(get_user_model().objects.filter(pk=self.user.pk)))  # as history.Beside.watch_yours does
+            mine = Personal.objects.filter(item=item, user=self.user).first()
             mine = mine or Personal(item=item, user=self.user)
             here = _said(mine)
             if far:

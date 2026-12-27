@@ -18,7 +18,7 @@
   {% translate "Send one link to the whole family for Christmas. Anyone who has it can look without an account, and sees your name and everything on the list, your notes and links included." as public_offers %}
   {% if list.gifts %}{% translate "Don't open it yourself in a browser where you aren't signed in: there it shows what is marked as a gift." as public_warns %}{% endif %}
   {% include "_public_link.html" %}
-  <form method="post">{% csrf_token %}
+  <form method="post">{% csrf_token %}{{ form.opened }}
     <fieldset><legend>{% translate "The list" %}</legend>
     {% include "_field.html" with field=form.name %}
     {% include "_field.html" with field=form.note %}

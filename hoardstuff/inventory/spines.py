@@ -127,9 +127,8 @@ def forget(item) -> None:
 def _put(item, name: str, ratio: float, own: bool) -> None:
     """Writes only these columns, so nothing that changed meanwhile is lost."""
     old = item.spine
-    item.spine, item.spine_ratio, item.spine_own = name, ratio, own
+    item.write(spine=name, spine_ratio=ratio, spine_own=own)
     item.__dict__.pop("look", None)
-    Item.everything.filter(pk=item.pk).update(spine=name, spine_ratio=ratio, spine_own=own)
     if old:
         transaction.on_commit(lambda: covers.remove(old))
 

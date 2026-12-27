@@ -4,9 +4,10 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from hoardstuff.inventory.models import Item
+from hoardstuff.together import Model
 
 
-class Loan(models.Model):
+class Loan(Model):
     """A thing that someone else has for a while. It stays in its collection and keeps its place, which is where it
     goes back to. Who may know about a loan is in loans.py."""
 
@@ -40,7 +41,7 @@ class Loan(models.Model):
         return max(0, (timezone.localdate() - self.due_on).days)
 
 
-class BorrowRequest(models.Model):
+class BorrowRequest(Model):
     """Someone asks to borrow a thing. An answer stays until they have seen it."""
 
     class Answer(models.TextChoices):

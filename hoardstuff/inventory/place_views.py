@@ -26,8 +26,8 @@ from .searching import matching
 SHOWN = 100
 
 
-def open_place(user, pk) -> tuple[Places, Place]:
-    places = Places(user)
+def open_place(user, pk, *, change: bool = False) -> tuple[Places, Place]:
+    places = Places(user, change=change)
     if found := places.get(pk):
         return places, found
     raise Http404
@@ -35,13 +35,16 @@ def open_place(user, pk) -> tuple[Places, Place]:
 
 def everywhere(request):
     """All the places someone sees, and a form to add one."""
-    places = Places(request.user)
-    form = PlaceForm(request.POST or None, seen=places, instance=Place(), initial={"parent": request.GET.get("in", "")})
-    if form.is_valid():
+    if request.method == "POST":
         with transaction.atomic():
-            made = form.save()
-        messages.success(request, _("%(made)s added.") % {"made": made})
-        return redirect("places")
+            places = Places(request.user, change=True)
+            form = PlaceForm(request.POST, seen=places, instance=Place())
+            if form.is_valid():
+                messages.success(request, _("%(made)s added.") % {"made": form.save()})
+                return redirect("places")
+    else:
+        places = Places(request.user)
+        form = PlaceForm(seen=places, instance=Place(), initial={"parent": request.GET.get("in", "")})
     places.count(Item.objects.filter(collection__in=shelves_of(request.user)))
     blocks = {}
     for place in places:
@@ -81,25 +84,29 @@ def at(request, code):
 
 
 def place_edit(request, pk):
-    places, here = open_place(request.user, pk)
-    name = here.name
-    form = PlaceForm(request.POST or None, instance=here, seen=places)
-    if form.is_valid():
+    if request.method == "POST":
         with transaction.atomic():
-            form.save()
-        messages.success(request, _("Saved."))
-        return redirect("place", pk)
-    here.name = name  # not what was typed, which may be refused
+            places, here = open_place(request.user, pk, change=True)
+            name = here.name
+            form = PlaceForm(request.POST, instance=here, seen=places)
+            if form.is_valid():
+                form.save()
+                messages.success(request, _("Saved."))
+                return redirect("place", pk)
+            here.name = name  # not what was typed, which may be refused
+    else:
+        places, here = open_place(request.user, pk)
+        form = PlaceForm(instance=here, seen=places)
     context = {"form": form, "place": here, "around": here.trail[-2] if len(here.trail) > 1 else None}
     return render(request, "place_form.html", context | {"can_delete": places.can_delete(here)})
 
 
 @require_POST
 def place_delete(request, pk):
-    places, here = open_place(request.user, pk)
-    if not places.can_delete(here):
-        raise PermissionDenied
     with transaction.atomic():
+        places, here = open_place(request.user, pk, change=True)
+        if not places.can_delete(here):
+            raise PermissionDenied
         take_away(here)
     messages.success(request, _("%(name)s deleted.") % {"name": here.name})
     return redirect("place", here.parent_id) if here.parent_id else redirect("places")

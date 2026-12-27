@@ -4,6 +4,8 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.together import Model
+
 
 class CaseInsensitiveUserManager(UserManager):
     """Usernames are kept in lower case, so signing in works however they are typed."""
@@ -16,7 +18,7 @@ class CaseInsensitiveUserManager(UserManager):
         return super().get_by_natural_key((username or "").lower())
 
 
-class User(AbstractUser):
+class User(AbstractUser, Model):
     class Theme(models.TextChoices):
         """The two that are always there, with their colours in app.css. The others are packages."""
 
@@ -98,14 +100,14 @@ class User(AbstractUser):
 PREFERENCES = ("theme", "mode", "language", "time_zone", "hours")
 
 
-class RecoveryCode(models.Model):
+class RecoveryCode(Model):
     """Signs someone in once when they don't have their phone. Only a hash is kept."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="recovery_codes")
     digest = models.CharField(max_length=64)
 
 
-class Passkey(models.Model):
+class Passkey(Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="passkeys")
     name = models.CharField(max_length=60)
     # The browser's name for the passkey. MariaDB can't index one this long, so its hash is unique.
@@ -129,7 +131,7 @@ class Passkey(models.Model):
         return self.name
 
 
-class Device(models.Model):
+class Device(Model):
     """A browser someone is signed in with. Deleting it signs that browser out."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="devices")

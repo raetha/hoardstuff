@@ -3,8 +3,10 @@ import hashlib
 from django.conf import settings
 from django.db import models
 
+from hoardstuff.together import Model
 
-class Identity(models.Model):
+
+class Identity(Model):
     """Someone's account at another service, which signs them in here."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="identities")

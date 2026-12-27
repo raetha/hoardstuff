@@ -4,7 +4,7 @@
 <div class="wrap narrow">
   {% if not request.headers.x_popup %}<p><a href="{{ item.href }}">{{ item.called }}</a></p>{% endif %}
   <div class="head"><h1>{% if loan %}{% blocktranslate trimmed with who=loan.who %}Lent to {{ who }}{% endblocktranslate %}{% else %}{% translate "Lend it" %}{% endif %}</h1></div>
-  <form method="post" data-once>{% csrf_token %}{{ form.non_field_errors }}
+  <form method="post" data-once>{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}
     <div class="pair">{% for field in form %}{% if field.name == "along" %}<fieldset class="f wide"><legend>{{ field.label }}</legend>{% for one in field %}<label class="tick">{{ one.tag }} <span>{{ one.choice_label }}</span></label>{% endfor %}{{ field.errors }}</fieldset>{% elif field.name == "note" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}</div>
     <datalist id="borrowers">{% for name in names %}<option value="{{ name }}"></option>{% endfor %}</datalist>
     <div class="row"><button class="btn go">{% if loan %}{% translate "Save" %}{% else %}{% translate "Lend it" %}{% endif %}</button><a class="btn" href="{{ item.href }}" data-cancel>{% translate "Cancel" %}</a></div></form>

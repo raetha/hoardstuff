@@ -153,6 +153,11 @@ jobs:
           HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
         run: python scripts/test_upgrade.py HEAD^1
 
+      - name: Several people at once lose nothing
+        env:
+          HOARDSTUFF_DATABASE_URL: ${{ matrix.url }}
+        run: python scripts/test_together.py
+
       - name: Requests that never end keep nobody out
         if: matrix.database == 'sqlite'
         run: python scripts/test_floods.py

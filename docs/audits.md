@@ -17,6 +17,16 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports (`python scripts/test_floods.py`, and again with `--count 1500`); a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
 
+## 2026-12-27, several people at once
+
+Not a full review: one question from the owner, whether many people can be active at the same time without conflicts. `scripts/test_together.py` was written for it, with thirteen kinds of clash and a mix of everything by twelve people at once, on SQLite, PostgreSQL and MariaDB.
+
+- **Before:** no database was damaged, but of the thirteen, eleven went wrong on at least one of the three. When two edited one book, the first one's changes were lost, every time. The same went for copies counted, and things moved or put away, while someone else saved. A book that was deleted for good could come back. Two places put inside each other both went out of sight. A group could end up with nobody who manages it, and the server with nobody who runs it. One request to borrow could become several loans. Some of these showed an error page instead.
+- **Now:** none of it on any of the three. Where two really want something different, the form asks, or a page says that someone else was quicker.
+- **Also found by it:** something put back from the bin could end up in a box that was in another box by then.
+- **How:** "Several people at once" in [architecture.md](architecture.md).
+- **Not covered:** the forms of plugins, such as a deck's name and type, where the last one to save is right. Not tried: more than twelve people at once, and a real household's connection.
+
 ## 2026-12-26, requests that never end
 
 Not a full review: one finding of the review below, that half-sent requests keep everyone out of a server without a proxy.

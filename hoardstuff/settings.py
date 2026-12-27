@@ -73,6 +73,7 @@ MIDDLEWARE = [
     "hoardstuff.accounts.middleware.SignedInMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "hoardstuff.together.ClashMiddleware",
     # Last, so that it only sees what the pages themselves answer.
     "hoardstuff.popups.PopupMiddleware",
 ]

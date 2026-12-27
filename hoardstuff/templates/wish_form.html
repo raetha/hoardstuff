@@ -5,7 +5,7 @@
   {% if not request.headers.x_popup %}<p><a href="{% url 'wish_list' list.pk %}">{{ list }}</a></p>{% endif %}
   <div class="head"><h1>{% if wish %}{% blocktranslate trimmed %}Edit {{ title }}{% endblocktranslate %}{% else %}{% translate "Add a wish" %}{% endif %}</h1></div>
   {% if form.errors %}<p class="errorlist">{% translate "Some fields need another look." %}</p>{% endif %}
-  <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}{{ form.non_field_errors }}
+  <form method="post" enctype="multipart/form-data" data-once>{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}
     <fieldset><legend>{% translate "What you want" %}</legend>
     {% include "_field.html" with field=form.title %}
     {% if form.url %}{% include "_field.html" with field=form.url %}{% endif %}

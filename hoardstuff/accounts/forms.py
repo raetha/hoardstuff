@@ -6,6 +6,7 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import clock, languages, siteconfig
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.siteconfig import branding
 
 from . import addresses, guesses
@@ -101,7 +102,7 @@ class NewAccountForm(PersonForm):
         return super().save(commit)
 
 
-class ProfileForm(forms.ModelForm):
+class ProfileForm(AsOpened, forms.ModelForm):
     class Meta:
         model = User
         fields = ["name", "language", "theme", "mode", "time_zone", "hours"]

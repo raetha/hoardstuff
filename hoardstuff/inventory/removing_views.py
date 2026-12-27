@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -10,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
 from hoardstuff.asked import page_of
+from hoardstuff.together import held
 
 from . import history, private, removing
 from .access import open_to_change
@@ -107,26 +109,31 @@ def item_delete(request, pk):
     thing = open_removed(request.user, pk)
     if not removing.may_delete(thing, request.user):
         raise PermissionDenied
-    thing.delete()
+    with transaction.atomic():
+        history.hold(thing)  # nobody put it back just now
+        thing.delete()
     messages.success(request, _("%(called)s is deleted for good.") % {"called": thing.called})
     return redirect("bin")
 
 
 def _binned_shelf(user, pk) -> Collection:
-    return get_object_or_404(Collection.everything, pk=pk, owner=user, binned_at__isnull=False)
+    """Held, so that it can't be put back and deleted at once."""
+    return get_object_or_404(held(Collection.everything.filter(owner=user, binned_at__isnull=False)), pk=pk)
 
 
 @require_POST
 def collection_put_back(request, pk):
-    shelf = _binned_shelf(request.user, pk)
-    removing.put_back(shelf)
+    with transaction.atomic():
+        shelf = _binned_shelf(request.user, pk)
+        removing.put_back(shelf)
     messages.success(request, _("%(shelf)s is back, and shared as it was.") % {"shelf": shelf})
     return redirect("collection", pk)
 
 
 @require_POST
 def collection_erase(request, pk):
-    shelf = _binned_shelf(request.user, pk)
-    shelf.delete()
+    with transaction.atomic():
+        shelf = _binned_shelf(request.user, pk)
+        shelf.delete()
     messages.success(request, _("%(shelf)s is deleted for good.") % {"shelf": shelf})
     return redirect("bin")

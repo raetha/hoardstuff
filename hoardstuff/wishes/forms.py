@@ -3,6 +3,7 @@ from django.core.validators import URLValidator
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.inventory import identifiers
 from hoardstuff.inventory.forms import YEARS, _read_picture
 from hoardstuff.inventory.models import CollectionType
@@ -45,7 +46,7 @@ class LinkForm(forms.Form):
         return WishLink(wish=wish, url=self.cleaned_data["url"], price=self.cleaned_data["price"])
 
 
-class WishForm(forms.ModelForm):
+class WishForm(AsOpened, forms.ModelForm):
     cover_file = forms.FileField(
         label=gettext_lazy("Picture"), required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
     )

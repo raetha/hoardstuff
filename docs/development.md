@@ -58,6 +58,7 @@ Data goes to `data/`, which git ignores. It takes Python 3.15, as in the image; 
 
 - Tests use sample answers from each source and never the network.
 - `HOARDSTUFF_DATABASE_URL=postgres://… bash scripts/run_tests.sh` runs them on another database.
+- `.venv/bin/python scripts/test_together.py` has several people change the same things at the very same moment, and checks that nothing is lost. Run it after a change to how something is saved, with `HOARDSTUFF_DATABASE_URL` for another database. See "Several people at once" in [architecture.md](architecture.md).
 - `scripts/test_image.sh <image> sqlite|postgres|mariadb` starts a built image as a new user would and checks that data survives replacing the container. With sqlite it also gets a certificate from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test server.
 
 ## Migrations
@@ -187,7 +188,7 @@ For the owner, once:
 
 ### What CI does
 
-`.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.
+`.github/workflows/build.yml`: on every push and pull request, the changelog check, ruff, an audit of what ships, the tests on all three databases, several people changing the same things at once on each, and the image built for amd64 and arm64, smoke-tested and scanned. `CI passed` waits for all of them and is the one check `main` requires. A push to `dev` that changes the image publishes `dev` and `<version>-dev.<n>`, where `<n>` counts that version's test builds (`scripts/dev_build.py`). A push to `main` releases and then runs `sync-dev`.
 
 `.github/workflows/rebuild.yml`, on the 1st of each month: builds the latest release again with that day's Alpine packages, Python 3.15 and dependencies' dependencies. If anything changed and the new image passes the smoke tests on amd64 and arm64, `latest` and `X.Y` move to it, and it gets a tag of its own, `X.Y.Z.<n>`. The release's code and pinned packages stay the same, and so does `X.Y.Z`. It also publishes a new test build from `dev`. Until there is a release, that is all it does. Problems are reported in an issue. For an urgent fix, run it by hand; "dry run" publishes nothing. It runs `main`'s copy, so it starts once it is on `main`.
 

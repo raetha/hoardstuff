@@ -6,7 +6,7 @@
   <div class="head"><h1>{{ kind.name|said }}</h1></div>
   <h2>{% translate "Details it keeps" %}</h2>
   <p>{% for f in kind.fields %}{{ f.label|said }}{% if forloop.last %}. {% else %}, {% endif %}{% endfor %}{% translate "What everything has: title, year, barcode, place, condition, store, price, notes and picture." %}</p>
-  <form method="post" style="margin-top:28px">{% csrf_token %}{{ form.non_field_errors }}
+  <form method="post" style="margin-top:28px">{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}
     <fieldset><legend>{% translate "Your own fields" %}</legend>
       <p>{% blocktranslate trimmed with name=kind.name|said %}These show in every “{{ name }}” collection you own, for you and whoever you share it with. Make one private to keep it for whoever owns the thing and the collection's managers. You fill them in yourself: lookups leave them empty.{% endblocktranslate %}{% if rows %} {% translate "Removing one hides what was entered in it." %}{% endif %}</p>
       {% include "_type_rows.html" %}

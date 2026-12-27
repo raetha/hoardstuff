@@ -21,7 +21,7 @@
   {% include "_public_link.html" %}
   {% endif %}
   {% if none %}<p>{% translate "This server offers no types at the moment. Make one of your own, or ask whoever runs it." %}</p>{% endif %}
-  <form method="post">{% csrf_token %}
+  <form method="post">{% csrf_token %}{{ form.opened }}
     <fieldset>{% if shelf %}<legend>{% translate "The collection" %}</legend>{% endif %}
     {% if form.type %}{% include "_field.html" with field=form.type %}{% endif %}
     {% include "_field.html" with field=form.name %}

@@ -420,6 +420,20 @@ One set of rules covers one person, a family, friends and the public. A collecti
 - Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing. Undoing it takes as long.
 - A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
 
+## Several people at once
+
+Everyone in a household can be busy with the same shelf, on more than one device each. A page reads something, someone else changes it, and then the page saves. What keeps that right is in `together.py`:
+
+- **`save()` writes only what was changed** since the row was read (`together.Model`, which every model of ours is). Django writes every column, so the last one to save would put back all that others did. A row that was deleted meanwhile raises `NotUpdated` and isn't made again. After an `update()` through a query, `save()` doesn't know what is in the row: use `thing.write(…)` for a few columns of something you have at hand.
+- **A thing is held while it changes.** `history.doing(person, kind, *things)` locks the rows of the things and of what is in their boxes, and brings the ones it is given up to date, so that a count or a list of fields starts from what is there now. If one was moved, removed or given to someone else since it was opened, nobody knows whether this person may still change it: that is a `Clash`. Where one thing decides about another, both are given, such as a box and what goes in it.
+- **What several rows have to agree on is held by one row above them:** the places of a person or family by that person or family (`places.hold`, `Places(user, change=True)`), or two could each put a place inside the other's and lose both; who manages a group by the group; who runs the server by those who do; what someone noted for themselves by that person. `together.held` does the locking. Ask the question again after it, since the answer from before may be old.
+- **A form that was open meanwhile** says what it showed (`as_opened.py`, `{{ form.opened }}`), as a short digest for each field. What only someone else changed stays, what only this person changed is saved, and where both changed the same field the form asks: it shows what is there now and keeps what was typed. A form about something that several people can change needs `AsOpened`, and a test finds one without it. The settings of the server do the same with `<name>_was`, but don't ask: the last administrator is right. So is the last one to save the form of a plugin, such as a deck's.
+- **What still clashes** is told in plain words (`ClashMiddleware`, status 409): two who wait for each other, which a database ends by refusing one, a row that was added twice, or one that is gone. The transaction is undone by then, and a popup keeps what was filled in. Nothing is tried again by itself, since what someone meant may not be right any more. These also go in the log, because a mistake in the code can look the same.
+
+SQLite lets one transaction at a time write (`IMMEDIATE`, and waits up to 20 seconds), so most of this can't happen there within a transaction, but all of it can between opening a page and saving. So keep transactions short, and ask no other service within one.
+
+`tests/test_together.py` goes through this one step at a time. `scripts/test_together.py` has several people really do it at once, on a database of its own: one kind of clash after another, and then everything at random. CI runs it on all three databases.
+
 ## Lists
 
 A `ThingList` (`hoardstuff/lists`) holds things from any collections its owner sees. Tags and lists are one idea here, since a tag is a name with things under it, and two ideas would each need sharing, filtering and a page. Favorites is a list that everyone has, with a button of its own.
