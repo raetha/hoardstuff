@@ -16,7 +16,6 @@ from hoardstuff.importing import views as importing
 from hoardstuff.inventory import adding_views as adding
 from hoardstuff.inventory import addition_views as adding_to
 from hoardstuff.inventory import art_views as art
-from hoardstuff.inventory import book_views as books
 from hoardstuff.inventory import cards, labels, report
 from hoardstuff.inventory import finding_views as finding
 from hoardstuff.inventory import history_views as history
@@ -68,12 +67,6 @@ urlpatterns = [
     path("collections/<int:pk>/missing/", series.missing_page, name="missing"),
     path("collections/<int:pk>/series/", series.series_page, name="series"),
     path("collections/<int:pk>/series/change/", series.series_change, name="series_change"),
-    path("collections/<int:pk>/books/new/", books.start, name="book_start"),
-    path("collections/<int:pk>/books/own/", books.edit, name="book_new"),
-    path("collections/<int:pk>/books/<int:book>/", books.one, name="book"),
-    path("collections/<int:pk>/books/<int:book>/edit/", books.edit, name="book_edit"),
-    path("collections/<int:pk>/books/<int:book>/count/", books.count, name="book_count"),
-    path("collections/<int:pk>/books/<int:book>/delete/", books.delete, name="book_delete"),
     path("collections/<int:pk>/into/<int:bundle>/", bundles.put, name="bundle_put"),
     path("collections/<int:pk>/settings/", setting.collection_settings, name="collection_settings"),
     path("collections/<int:pk>/sharing/", setting.collection_sharing, name="collection_sharing"),

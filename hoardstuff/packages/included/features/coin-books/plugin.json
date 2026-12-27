@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "package": "coin-books",
+  "version": "1.0.0",
+  "name": "Coin books",
+  "about": "Books with a place for every coin of a series, or every stamp you are after: what you have fills its place, and the rest shows what is missing.",
+  "permissions": {
+    "things": "read",
+    "people": true
+  },
+  "keeps": {
+    "book": {
+      "says": {
+        "printed": { "text": 40 },
+        "maker": { "text": 300 },
+        "face_value": { "text": 60 },
+        "lines": { "text": 20000 },
+        "left_out": { "words": 1500, "each": 300 }
+      },
+      "open": ["left_out"],
+      "most": 200
+    }
+  }
+}

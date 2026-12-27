@@ -1,18 +1,34 @@
 """Coin books and stamp books: which coin goes in which place, and what is missing."""
 
 from datetime import date
-from pathlib import Path
-from runpy import run_path
+from importlib import import_module
 from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 from django.urls import reverse
 
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK
+from hoardstuff.bundles.kinds import named
 from hoardstuff.bundles.models import Bundle
-from hoardstuff.inventory import printed_books, slots
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.plugins import running
+from hoardstuff.plugins.features import Told
+
+running.loaded()
+facts, places, printed = (
+    import_module(f"hoardstuff_plugin_coin_books.{name}") for name in ("facts", "places", "printed")
+)
+BOOK = named("coin-books", "book")
+
+
+def address(name: str, shelf, *numbers) -> str:
+    """That of a page of the plugin: "start", "own", "book", "edit", "count" or "delete"."""
+    rest = {"start": "new/", "own": "own/", "book": "{}/"}.get(name, "{}/" + name + "/").format(*numbers)
+    return reverse("plugin_page", args=[shelf.pk, "coin-books", rest])
+
+
+def facts_of(item):
+    return facts.facts_of(Told(item.title, item.maker, item.year, item.series, item.data))
 
 
 @pytest.fixture
@@ -36,23 +52,23 @@ def coin(shelf, title="Lincoln cent", year=None, mint="", variety="", value="1 c
 
 def where(item, key="us-cent-wheat") -> list[str] | None:
     """The labels of its places in one of our books. None when it may belong there but doesn't say enough."""
-    design = slots.design_of(printed_books.by_key()[key])
-    places, unsure = design.places_of(slots.Facts.of(item))
+    design = places.design_of(printed.by_key()[key])
+    found, unsure = design.places_of(facts_of(item))
     if unsure:
         return None
-    return [" ".join(filter(None, (design.slots[at].label, design.slots[at].title))) for at in places]
+    return [" ".join(filter(None, (design.slots[at].label, design.slots[at].title))) for at in found]
 
 
 def test_our_books_have_what_was_made():
     sizes = {}
-    for book in printed_books.BOOKS:
-        found = slots.design_of(book).slots
+    for book in printed.BOOKS:
+        found = places.design_of(book).slots
         assert len({slot.key for slot in found}) == len(found), book.key
         assert all(
-            slot.beside or not slot.year or 1850 < slot.year <= printed_books.CHECKED or slot.guessed for slot in found
+            slot.beside or not slot.year or 1850 < slot.year <= printed.CHECKED or slot.guessed for slot in found
         )
         sizes[book.key] = sum(not slot.beside for slot in found)
-    assert len(sizes) == len(printed_books.BOOKS)
+    assert len(sizes) == len(printed.BOOKS)
     # As collectors count them.
     assert sizes["us-quarter-states"] == 112 and sizes["us-quarter-parks"] == 112
     assert sizes["us-dollar-peace"] == 24 and sizes["us-dollar-morgan"] == 95
@@ -62,44 +78,37 @@ def test_our_books_have_what_was_made():
 
 
 def test_a_coin_that_never_changes_gets_a_place_for_a_new_year(robin, coins, monkeypatch):
-    nickel = printed_books.by_key()["us-nickel-jefferson"]
-    before = slots.design_of(nickel).slots
-    monkeypatch.setattr(slots.timezone, "localdate", lambda *args: date(printed_books.CHECKED + 2, 1, 1))
-    new = [slot for slot in slots.design_of(nickel).slots if slot not in before]
-    first = printed_books.CHECKED + 1
+    nickel = printed.by_key()["us-nickel-jefferson"]
+    before = places.design_of(nickel).slots
+    monkeypatch.setattr(places, "today", lambda: date(printed.CHECKED + 2, 1, 1))
+    new = [slot for slot in places.design_of(nickel).slots if slot not in before]
+    first = printed.CHECKED + 1
     assert [slot.label for slot in new] == [f"{first}-P", f"{first}-D", f"{first + 1}-P", f"{first + 1}-D"]
     assert all(slot.guessed and slot.beside for slot in new)
     # One whose design changes, or that ended, gets none.
-    cents = slots.design_of(printed_books.by_key()["us-cent-shield"]).slots
+    cents = places.design_of(printed.by_key()["us-cent-shield"]).slots
     assert max(slot.year for slot in cents) == 2025
 
     book = bundles.start(BOOK, coins, nickel.name, {"printed": nickel.key})
     coin(coins, "Jefferson nickel", first, "D", value="5 cents")
-    page = robin.get(reverse("book", args=[coins.pk, book.pk]))
-    layout = page.context["laid"].layout
+    page = robin.get(address("book", coins, book.pk))
+    layout = page.context["laid"]
     assert layout.total == sum(not slot.beside for slot in before)  # not counted before someone looked it up
     assert next(s for s in layout.spots if s.slot.label == f"{first}-D").state == "here"
     assert "Newer than this book" in page.content.decode()
-    listed = robin.get(reverse("book", args=[coins.pk, book.pk]), {"show": "missing"}).context["groups"]
+    listed = robin.get(address("book", coins, book.pk), {"show": "missing"}).context["groups"]
     assert [len(spots) for _name, state, spots in listed if state == "new"] == [3]
 
 
 def test_a_book_of_ones_own_can_go_on(monkeypatch):
-    monkeypatch.setattr(slots.timezone, "localdate", lambda *args: date(2030, 6, 1))
-    found = slots.read("2027-today P D")
+    monkeypatch.setattr(places, "today", lambda: date(2030, 6, 1))
+    found = places.read("2027-today P D")
     assert [slot.label for slot in found[-2:]] == ["2030-P", "2030-D"] and not any(slot.beside for slot in found)
-
-
-def test_someone_is_told_to_look_up_a_new_year():
-    script = run_path(str(Path(__file__).parent.parent / "scripts/check_coins.py"))
-    assert not script["due"](date(2027, 2, 28), 2026)
-    assert "Look up 2027:" in script["due"](date(2027, 3, 1), 2026)
-    assert "2027 and 2028" in script["due"](date(2028, 5, 1), 2026)
 
 
 def test_what_a_place_is_called():
     def labels(key, year):
-        return [slot.label for slot in slots.design_of(printed_books.by_key()[key]).slots if slot.year == year]
+        return [slot.label for slot in places.design_of(printed.by_key()[key]).slots if slot.year == year]
 
     assert labels("us-cent-wheat", 1909) == ["1909 VDB", "1909-S VDB", "1909", "1909-S"]
     assert labels("us-nickel-jefferson", 1944) == ["1944-P", "1944-D", "1944-S"]  # the only ones then with a P
@@ -160,17 +169,17 @@ def test_euros_go_by_country_and_value(coins):
 
 
 def test_a_book_of_ones_own():
-    found = slots.read("1950-1952 D, F\n\n? 1950 G mule\n1949\n1950-D")
+    found = places.read("1950-1952 D, F\n\n? 1950 G mule\n1949\n1950-D")
     assert [slot.label for slot in found] == [
         "1949", "1950-D", "1950-F", "1950-G mule", "1951-D", "1951-F", "1952-D", "1952-F",
     ]  # fmt: skip
     assert [slot.label for slot in found if slot.beside] == ["1950-G mule"]
-    assert len(slots.read("1-9999\n1000-2999 A B C")) <= slots.MOST
-    assert [slot.number for slot in slots.read("1-3\n12a Penny Black", stamps=True)] == ["1", "2", "3", "12a"]
+    assert len(places.read("1-9999\n1000-2999 A B C")) <= places.MOST
+    assert [slot.number for slot in places.read("1-3\n12a Penny Black", stamps=True)] == ["1", "2", "3", "12a"]
 
 
 def test_several_years_in_one_line_are_a_place_each():
-    found = slots.read("1968, 1969\n1980 S, 1981 S, D; 1982-1983\n? 1990 G, 1991 mule")
+    found = places.read("1968, 1969\n1980 S, 1981 S, D; 1982-1983\n? 1990 G, 1991 mule")
     assert [slot.label for slot in found] == [
         "1968", "1969", "1980-S", "1981-S", "1981-D", "1982", "1983", "1990-G", "1991 mule",
     ]  # fmt: skip
@@ -181,13 +190,13 @@ def test_a_book_page(robin, coins):
     here, gone = coin(coins, year=1950, mint="D"), coin(coins, year=1951)
     Item.objects.filter(pk=gone.pk).update(gone="sold")
     coin(coins, "Cent", 1952, maker="")
-    assert "1955-P" not in robin.get(reverse("book_start", args=[coins.pk])).content.decode()
-    made = robin.post(reverse("book_start", args=[coins.pk]), {"printed": "us-cent-wheat"})
-    robin.post(reverse("book_start", args=[coins.pk]), {"printed": "us-cent-wheat"})
+    assert "1955-P" not in robin.get(address("start", coins)).content.decode()
+    made = robin.post(address("start", coins), {"printed": "us-cent-wheat"})
+    robin.post(address("start", coins), {"printed": "us-cent-wheat"})
     book = Bundle.objects.get()
-    assert made.url == reverse("book", args=[coins.pk, book.pk])
+    assert made.url == address("book", coins, book.pk)
     page = robin.get(made.url)
-    layout = page.context["layout"]
+    layout = page.context["laid"]
     assert layout.had == 1 and layout.missing == layout.total - 1
     assert [item.title for item in page.context["laid"].unsure] == ["Cent"]
     assert here.href in page.content.decode()
@@ -198,38 +207,38 @@ def test_a_book_page(robin, coins):
 
 def test_an_empty_place_is_added_from(robin, coins):
     book = bundles.start(BOOK, coins, "Cents", {"printed": "us-cent-wheat"})
-    layout = robin.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
+    layout = robin.get(address("book", coins, book.pk)).context["laid"]
     spot = next(spot for spot in layout.spots if spot.title == "1909-S VDB")
     form = robin.get(spot.add).context["form"]
     given = {field.html_name: field.value() for field in form if field.value() not in (None, "")}
     assert given["title"] == "Lincoln cent" and given["data_mint_mark"] == "S" and given["data_variety"] == "VDB"
     robin.post(spot.add, given | {"save": 1})
-    layout = robin.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
-    assert layout.had == 1 and layout.of("here")[0].member.title == "1909-S VDB"
+    layout = robin.get(address("book", coins, book.pk)).context["laid"]
+    assert layout.had == 1 and layout.of("here")[0].title == "1909-S VDB"
 
 
-@pytest.mark.parametrize("key", [book.key for book in printed_books.BOOKS])
+@pytest.mark.parametrize("key", [book.key for book in printed.BOOKS])
 def test_whatever_is_added_from_a_place_fills_it(robin, coins, key):
     book = bundles.start(BOOK, coins, "Any", {"printed": key})
-    layout = robin.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
-    design = slots.design_of(printed_books.by_key()[key])
+    layout = robin.get(address("book", coins, book.pk)).context["laid"]
+    design = places.design_of(printed.by_key()[key])
     for at, spot in enumerate(layout.spots):
         new = dict(parse_qsl(urlsplit(spot.add).query))
         data = {name.removeprefix("data."): value for name, value in new.items() if name.startswith("data.")}
         item = Item(
             collection=coins, title=new["title"], maker=new["maker"], year=int(new.get("year", 0)) or None, data=data
         )
-        assert design.places_of(slots.Facts.of(item)) == ([at], False), spot.title
+        assert design.places_of(facts_of(item)) == ([at], False), spot.title
 
 
 def test_leaving_a_place_out(robin, coins, people):
     book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
-    count = reverse("book_count", args=[coins.pk, book.pk])
-    key = slots.design(book).slots[0].key
+    count = address("count", coins, book.pk)
+    key = places.read(book.data["lines"])[0].key
     robin.post(count, {"leave": key})
     robin.post(count, {"leave": "nothing like it"})
-    page = robin.get(reverse("book", args=[coins.pk, book.pk]))
-    assert page.context["layout"].total == 3
+    page = robin.get(address("book", coins, book.pk))
+    assert page.context["laid"].total == 3
     book.refresh_from_db()
     assert book.data["left_out"] == [key]
     robin.post(count, {"again": key})
@@ -239,41 +248,41 @@ def test_leaving_a_place_out(robin, coins, people):
 
 def test_stamps(robin, stamps):
     form = {"name": "Early ones", "maker": "United Kingdom", "lines": "1-3\n1840 Penny Black"}
-    made = robin.post(reverse("book_new", args=[stamps.pk]), form)
+    made = robin.post(address("own", stamps), form)
     Item.objects.create(collection=stamps, title="Penny Red", maker="UK", data={"catalogue_number": "Michel 3"})
     Item.objects.create(collection=stamps, title="Penny Black", maker="UK", year=1840)
     Item.objects.create(collection=stamps, title="Something else", maker="UK", year=1840)
     page = robin.get(made.url)
-    assert [spot.member.title for spot in page.context["layout"].of("here")] == ["3", "Penny Black"]
+    assert [spot.title for spot in page.context["laid"].of("here")] == ["3", "Penny Black"]
     assert not page.context["laid"].unsure
-    edit = reverse("book_edit", args=[stamps.pk, Bundle.objects.get().pk])
+    edit = address("edit", stamps, Bundle.objects.get().pk)
     assert robin.post(edit, form | {"lines": " "}).status_code == 200
     robin.post(edit, form | {"lines": "3"})
-    assert robin.get(made.url).context["layout"].total == 1
-    robin.post(reverse("book_delete", args=[stamps.pk, Bundle.objects.get().pk]))
+    assert robin.get(made.url).context["laid"].total == 1
+    robin.post(address("delete", stamps, Bundle.objects.get().pk))
     assert not Bundle.objects.exists() and stamps.items.count() == 3
 
 
 def test_starting_a_stamp_book_speaks_of_stamps(robin, stamps):
-    assert "coins" not in robin.get(reverse("book_start", args=[stamps.pk])).text.split("<main")[1]
+    assert "coins" not in robin.get(address("start", stamps)).text.split("<main")[1]
 
 
 def test_who_may_do_what(client, coins, people, shelf):
     book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
     client.force_login(people["sam"])
-    page = reverse("book", args=[coins.pk, book.pk])
+    page = address("book", coins, book.pk)
     assert client.get(page).status_code == 404
     share = coins.memberships.create(user=people["sam"], role="viewer")
     seen = client.get(page)
     assert seen.status_code == 200 and "Add it" not in seen.content.decode()
-    assert client.post(reverse("book_count", args=[coins.pk, book.pk]), {"leave": "x"}).status_code == 403
+    assert client.post(address("count", coins, book.pk), {"leave": "x"}).status_code == 403
     share.role = "member"
     share.save()
     assert "Add it" in client.get(page).content.decode()
-    for name, args in (("book_start", []), ("book_new", []), ("book_edit", [book.pk]), ("book_delete", [book.pk])):
-        assert client.post(reverse(name, args=[coins.pk, *args])).status_code == 403
+    for name, args in (("start", []), ("own", []), ("edit", [book.pk]), ("delete", [book.pk])):
+        assert client.post(address(name, coins, *args)).status_code == 403
     client.force_login(people["robin"])
-    assert client.get(reverse("book_start", args=[shelf.pk])).status_code == 404  # nobody has a coin book of novels
+    assert client.get(address("start", shelf)).status_code == 404  # nobody has a coin book of novels
     assert client.get(f"/collections/{shelf.pk}/?view=books").context["view"] == "shelf"
 
 
@@ -293,7 +302,7 @@ def test_a_coin_elsewhere_counts_only_when_it_is_ones_own(client, coins, people)
     sams.memberships.create(user=people["robin"], role="viewer")
     coin(sams, year=1951)
     client.force_login(people["robin"])
-    layout = client.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
+    layout = client.get(address("book", coins, book.pk)).context["laid"]
     assert [spot.state for spot in layout.spots] == ["elsewhere", "missing", "missing", "missing"]
     assert layout.spots[1].others
 

@@ -130,16 +130,11 @@ Of a card people care about each copy: its corners, its finish, its grade. They 
 
 ### Coin books and stamp books
 
-A series has a source that lists its parts. Coins have none that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books that come with HoardStuff are our own (`inventory/printed_books.py`), written from plain facts: which year was made at which mint.
+Coins have no source that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books are our own. They are a plugin, `coin-books`, in the marketplace's repository, and how they work is in its [docs/coin-books.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/coin-books.md). A type has them when its package names the plugin, and says whether they are of coins or of stamps.
 
-- **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored, as a bundle ([What plugins keep](#what-plugins-keep)). So a corrected book, or a coin that gets its year, is right everywhere at once.
-- **A coin that doesn't say enough is asked about, not guessed.** It shows under "These may belong here". In a book of a US coin that has mint marks, no mark means Philadelphia, as collectors read it.
-- Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
-- **A new year comes by itself only for a coin that stays the same** (`today` in its line), and doesn't count until someone checked that it was made (`printed_books.CHECKED`, `Slot.guessed`). No free source says which coins a mint makes, so designs and endings can't be automated: see "Coins of a new year" in [development.md](development.md).
-- Rarities stand beside the book and don't count, like a companion to a series.
-- `Printed.key` and `Slot.key` are stored, with a book and with what was left out. Never change either for a place that was there.
-- Thousands of coins are many of the same, so places are looked up once for each different set of facts. What each coin says is kept in memory until something changes, and only the coins that a page shows are fetched whole (`slots.show`). All 28 books for 10,000 coins take about a tenth of a second.
-- The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
+What fills a place is worked out when a page asks, from what each coin says it is. For that the plugin goes over every coin that a person can see: `Here.alike` in `plugins/here.py` keeps what it makes of each in memory until something changes, for each collection by itself and never for a person, since what they may see differs.
+
+The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
 
 ## Box sets and seasons
 

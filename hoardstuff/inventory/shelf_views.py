@@ -11,13 +11,11 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff import public_links
 from hoardstuff.asked import kept, page_of
-from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK
 from hoardstuff.lending import loans
 from hoardstuff.plugins import running
 from hoardstuff.tracking.accounts import signs
 
-from . import additions, boxes, columns, copies, facets, looks, narrowing, private, sections, slots
+from . import additions, boxes, columns, copies, facets, looks, narrowing, private, sections
 from . import series as whole_series
 from .access import open_collection, open_public, shelve, shelves_of
 from .models import Collection, Item
@@ -62,7 +60,6 @@ def _view_asked(request, shelf, twice) -> tuple[str, dict, dict]:
     # Only what has a spine stands on a shelf, unless its owner wants the others there too.
     missing |= {"shelf": flat and shelf.usual_view != "shelf", "album": not flat and shelf.usual_view != "album"}
     if shelf.public:
-        views.pop("books", None)  # what someone is after is for those they share with
         for key in running.views_of(shelf.type):
             views.pop(key, None)
     if view not in views or missing.get(view) and not asked_for:  # such as when its last series is gone
@@ -176,9 +173,7 @@ def _collection_page(request, shelf):
         gaps = not (shelf.public or narrowed or whole_series.is_quiet(shelf))
         sets = _in_sets(request.user, shelf, page, sizes, gaps=gaps)
     own_view = view in running.views_of(shelf.type)
-    landing = (
-        parts and view != "books" and not own_view and not picked and not any(name in request.GET for name in NARROWS)
-    )
+    landing = parts and not own_view and not picked and not any(name in request.GET for name in NARROWS)
     # The same things as a search, which says some of it in other words. See facets.py.
     asked = {"in": shelf.pk, "q": query, "whose": whose, "place": where if where != "none" else "", "series": series}
     if part:
@@ -192,7 +187,6 @@ def _collection_page(request, shelf):
     outside = shelf.items.filter(box=None)
     total, standing = outside.count(), additions.standing(outside, shelf).count() if shelf.type.additions else None
     standing = copies.piles(outside, shelf).count() if standing is None else standing
-    books = bundles.of_kind(BOOK, shelf).order_by("created_at", "pk")
     return render(
         request,
         "collection.html",
@@ -204,9 +198,8 @@ def _collection_page(request, shelf):
             "series": series, "sets": sets, "sets_in": sets_in if several_sets else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
-            "books": slots.lay_out(request.user, shelf, books) if view == "books" else [],
             "own_view": own_view, "shown": running.view(request, shelf, view) if own_view else "",
-            "has_books": "books" in views, "picks": picks,
+            "begin": {} if total or shelf.public else running.begin(request, shelf), "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,
             "kept": kept(request, "page", "view"),
             "total": standing, "along": total - standing if shelf.type.additions else 0,

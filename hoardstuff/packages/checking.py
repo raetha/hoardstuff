@@ -64,7 +64,6 @@ OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "
 IN_FIELD = {"called", "key", "label", "kind", "hint", "unit", "options", "only", "column", "upto", *TICKS}
 CHOICES = {  # of a feature that is one of some words
     "progress": ("read", "watched", "played", "played through"),
-    "places": ("coins", "stamps"),
     "editions": ("printings", "covers"),
     "uncounted": ("past the set", "no pieces", "not albums"),
     "named_by_title": ("always", "titled", "never"),

@@ -21,7 +21,6 @@ class Features:
     # ---- from what it is
     progress: str = ""  # which words people use for how far they are: WORDS in tracking/models.py
     page_count: bool = False  # they can also say at which page, or how long they listened
-    places: str = ""  # "coins" or "stamps", when books with a place for each can be made: slots.py
     recognized: bool = False  # the camera knows it by its picture
     one_card: bool = False  # the copies of one are shown as one tile, each with photos of its own: copies.py
     framed: bool = False  # a photo can be cut to the image and to its frame: artwork.py

@@ -41,7 +41,7 @@ def page(request, pk: int, plugin: str, rest: str):
     except Exception:
         log.exception("the plugin %s failed at %s", plugin, rest)
         return render(request, "plugin_failed.html", {"name": installed.spec["name"], "shelf": shelf}, status=500)
-    if not answer.address.startswith("/") or answer.address.startswith(("//", "/\\")):
+    if not running.is_ours(answer.address):
         raise SuspiciousOperation("a plugin only leads to pages of this site")
     away = redirect(answer.address)
     return popups.onward(away) if answer.onward else away

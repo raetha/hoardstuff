@@ -1,9 +1,11 @@
 """Plugins that add features: what their code can hold, what they get to do, and that a fault breaks nothing else."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 from hoardstuff import packages
@@ -13,6 +15,7 @@ from hoardstuff.inventory import facets
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.packages import checking, code, plugin_checking
 from hoardstuff.plugins import asking, features, running
+from hoardstuff.plugins.here import Here
 
 SPEC = {
     "format": 1, "package": "shelfie", "version": "1.0.0", "name": "Shelfie", "about": "Notes about books.",
@@ -165,6 +168,8 @@ def test_what_a_page_can_hold():
         ({"keeps": {"note": {"parts": "main"}}}, "“parts” is a list"),
         ({"keeps": {"note": {"holds": True}}}, "has to ask for"),
         ({"keeps": {"note": {"most": 5000}}}, "up to 1000"),
+        ({"keeps": {"note": {"open": ["text"]}}}, "“open” is a list"),
+        ({"keeps": {"note": {"says": 5, "open": ["text"]}}}, "has a length"),
         ({"package": "p" * 31}, "2 to 30"),
         ({"code": "x"}, "“code” isn't known"),
     ],
@@ -235,6 +240,68 @@ def test_it_never_leads_elsewhere_and_is_only_where_its_type_names_it(robin, she
         owner=people["robin"], name="Discs", type=CollectionType.objects.get(slug="music"), wall="plum"
     )
     assert robin.get(reverse("plugin_page", args=[discs.pk, "shelfie", "lent/"])).status_code == 404
+
+
+def by_what_it_says(told):
+    return told.title, tuple(sorted(told.data))
+
+
+def looking(rf, shelf, person, *, form=True) -> Here:
+    request = rf.post("/") if form else rf.get("/")
+    request.user, shelf.role = person, shelf.role_of(person)
+    return Here(request, shelf, running.loaded()["shelfie"])
+
+
+def test_it_goes_over_only_what_the_person_can_see(rf, shelf, shelfie, people, monkeypatch):
+    monkeypatch.setattr("hoardstuff.plugins.here._private_in", lambda shelf: {"secret"})
+    data = {"pages": 5, "secret": "x"}
+    robins, sams, hidden = (
+        Collection.objects.create(owner=people[name], name="More", type=shelf.type) for name in ("robin", "sam", "sam")
+    )
+    sams.memberships.create(user=people["robin"], role="viewer")
+    things = [each.items.create(title="Emma", data=data) for each in (shelf, robins, sams, hidden)]
+    here = looking(rf, shelf, people["robin"])
+    [(key, found)] = here.alike(by_what_it_says).items()
+    assert key == ("Emma", ("pages",))
+    assert {(one.n, one.here, one.mine) for one in found} == {
+        (things[0].pk, True, True), (things[1].pk, False, True), (things[2].pk, False, False),
+    }  # fmt: skip
+    known = here.known(thing.pk for thing in things)
+    assert set(known) == {thing.pk for thing in things[:3]}
+    assert known[things[2].pk].data == {"pages": 5} and not known[things[2].pk].can_change
+
+
+def test_what_everyone_who_adds_things_can_change(rf, shelf, shelfie, people, monkeypatch):
+    n = looking(rf, shelf, people["robin"]).start("note", "First", {"text": "Mine"}).n
+    share = shelf.memberships.create(user=people["sam"], role="member")
+    here = looking(rf, shelf, people["sam"])
+    bundle = here.bundle("note", n)
+    with pytest.raises(PermissionDenied):
+        here.change(bundle, data={"text": "Theirs"})
+    monkeypatch.setitem(
+        running.loaded()["shelfie"].kinds, "note", replace(kinds.named("shelfie", "note"), open=("text",))
+    )
+    here.change(bundle, data={"text": "Theirs"})
+    assert Bundle.objects.get().data == {"text": "Theirs"}
+    with pytest.raises(PermissionDenied):
+        here.change(bundle, name="Theirs")
+    with pytest.raises(RuntimeError):
+        (opened := looking(rf, shelf, people["sam"], form=False)).change(
+            opened.bundle("note", n), data={"text": "Again"}
+        )
+    share.role = "viewer"
+    share.save()
+    with pytest.raises(PermissionDenied):
+        (viewing := looking(rf, shelf, people["sam"])).change(viewing.bundle("note", n), data={"text": "Again"})
+
+
+def test_an_empty_collection_has_what_a_plugin_offers(robin, shelf, shelfie, monkeypatch):
+    offered = {"/collections/1/shelfie/new/": "Write <a note>", "//example.com/": "Elsewhere"}
+    monkeypatch.setattr(running.loaded()["shelfie"].feature, "begin", lambda here: offered, raising=False)
+    page = robin.get(reverse("collection", args=[shelf.pk])).text
+    assert "Write &lt;a note&gt;" in page and "Elsewhere" not in page
+    shelf.items.create(title="Emma")
+    assert "Write &lt;" not in robin.get(reverse("collection", args=[shelf.pk])).text
 
 
 def test_one_that_cannot_run_is_left_out(tmp_path, monkeypatch, caplog):

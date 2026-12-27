@@ -3,8 +3,11 @@
 What it is given are stand-ins, with only what a plugin may know of a thing. The real ones are behind a name with an
 underscore, which packages/code.py refuses."""
 
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Callable, Hashable
 from functools import cached_property
+from typing import NamedTuple
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -17,14 +20,53 @@ from hoardstuff.bundles import keeping
 from hoardstuff.bundles.models import Bundle as Kept
 from hoardstuff.bundles.models import Inside
 from hoardstuff.inventory import copies, details, looks
-from hoardstuff.inventory.access import open_to_change
+from hoardstuff.inventory.access import open_to_change, shelve, shelves_of
 from hoardstuff.inventory.forms import PlaceField
-from hoardstuff.inventory.models import ADDS, CHANGES_ALL
+from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item
 from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.searching import matching
+from hoardstuff.kept import until_changed
 from hoardstuff.lending import loans
 
 from .asking import need
+
+
+def _private_in(shelf) -> set[str]:
+    """The details that a plugin never gets."""
+    fields = [field for field in details.fields_of(shelf) if field.private]
+    return {field.path.removeprefix("data.") for field in fields if field.path.startswith("data.")}
+
+
+class Told(NamedTuple):
+    """What a thing says it is, for Here.alike()."""
+
+    title: str
+    maker: str
+    year: int | None
+    series: str
+    data: dict  # without the private details
+
+
+class Found(NamedTuple):
+    """Something in one of the collections that a person can see."""
+
+    n: int  # its number
+    here: bool  # in this collection
+    mine: bool  # theirs, or everyone's
+
+
+@until_changed(most=50)
+def _alike(shelf: int, how: Callable[[Told], Hashable]) -> dict[Hashable, list[tuple[int, int | None]]]:
+    """The things of a collection by what *how* makes of them, each with whose it is. The same for whoever looks, so
+    nothing of a person can be in it."""
+    shelf = Collection.objects.get(pk=shelf)
+    usual, hidden = None if shelf.joint else shelf.owner_id, _private_in(shelf)
+    found = defaultdict(list)
+    rows = Item.objects.filter(collection=shelf).order_by("sort_title", "pk")
+    for n, owner, data, *said in rows.values_list("pk", "owner_id", "data", "title", "maker", "year", "series"):
+        data = {key: value for key, value in data.items() if key not in hidden}
+        found[how(Told(*said, data))].append((n, owner or usual))
+    return dict(found)
 
 
 class Thing:
@@ -49,14 +91,17 @@ class Thing:
     year = property(lambda self: self._item.year)
     series = property(lambda self: self._item.series)
     series_number = property(lambda self: self._item.series_number)
+    dated = property(lambda self: self._item.dated)  # its year, with the mint of a coin: 1909-S
     copies = property(lambda self: self._item.copies)
     href = property(lambda self: self._item.href)
     has_picture = property(lambda self: bool(self._item.cover))
+    small_picture = property(lambda self: self._item.small_cover_href)  # its address, when it has one
+    within = property(lambda self: self._item.collection.name)  # the name of its collection
 
     @property
     def data(self) -> dict:
         """The details of its type, without the private ones."""
-        hidden = self._here._private_fields
+        hidden = self._here._private_fields(self._item.collection)
         return {key: value for key, value in self._item.data.items() if key not in hidden}
 
     @property
@@ -174,6 +219,10 @@ class Shelf:
         return [maker for maker, _n in Counter(dict(here)).most_common()]
 
 
+def _filled(known: dict) -> str:
+    return urlencode({name: value for name, value in known.items() if value})
+
+
 class Here:
     def __init__(self, request, shelf, installed):
         self._request, self._shelf, self._installed = request, shelf, installed
@@ -181,18 +230,21 @@ class Here:
         self.shelf = Shelf(shelf, self._asks, installed.key)
         self.asked, self.posted = request.GET, request.POST  # what the address and the form say
         self.is_form = request.method == "POST"
+        self._private: dict[int, set[str]] = {}
 
     @cached_property
     def _places(self) -> Places:
         return Places(self._user)
 
+    def _private_fields(self, shelf) -> set[str]:
+        if shelf.pk not in self._private:
+            self._private[shelf.pk] = _private_in(shelf)
+        return self._private[shelf.pk]
+
     @cached_property
-    def _private_fields(self) -> set[str]:
-        return {
-            field.path.removeprefix("data.")
-            for field in details.fields_of(self._shelf)
-            if field.private and field.path.startswith("data.")
-        }
+    def _shelves(self) -> dict[int, Collection]:
+        """All the collections of this type that the person can see."""
+        return shelves_of(self._user, type=self._shelf.type_id) | {self._shelf.pk: self._shelf}
 
     def _changes(self) -> None:
         if not self.is_form:
@@ -214,6 +266,11 @@ class Here:
     def not_there(self):
         """For what doesn't exist, or isn't theirs to know of: raise here.not_there()."""
         return Http404()
+
+    def only_managers(self) -> None:
+        """Nobody else gets past this."""
+        if not self.shelf.can_manage:
+            raise PermissionDenied
 
     # ---- what the plugin keeps
 
@@ -245,6 +302,12 @@ class Here:
         """Whether the collection has as many as there can be."""
         return keeping.of_kind(self._kind(kind), self._shelf).count() >= self._kind(kind).most
 
+    def alone(self) -> None:
+        """From here to the end of the page, nobody else who calls this for the same collection gets on. For a form
+        that first looks at what there is: so two clicks don't start two."""
+        self._changes()
+        Collection.objects.select_for_update().get(pk=self._shelf.pk)
+
     def start(self, kind: str, name: str, data: dict, **more) -> Bundle:
         """Keeps something new. *more* can have a `place`, from place_field()."""
         self._changes()
@@ -255,8 +318,15 @@ class Here:
         return Bundle(kept, self)
 
     def change(self, bundle: Bundle, **values) -> None:
-        """Writes the `name`, the `data` or the `place` of one."""
-        self._may(bundle)
+        """Writes the `name`, the `data` or the `place` of one. What its kind has as `open` can be written by everyone
+        who can add things."""
+        now, kind = bundle._kept.data, self._kind(bundle.kind)
+        new = values["data"] if values.keys() == {"data"} else None
+        if new is None or any(new.get(name) != now.get(name) for name in {*new, *now} - {*kind.open}):
+            self._may(bundle)
+        elif not self.shelf.can_add:
+            raise PermissionDenied
+        self._changes()
         keeping.change(bundle._kept, **{name: values[name] for name in ("name", "data", "place") if name in values})
 
     def delete(self, bundle: Bundle) -> None:
@@ -296,6 +366,24 @@ class Here:
             if not can_change or item.can_change(self._user):
                 found.append(Thing(item, self))
         return found
+
+    def alike(self, how: Callable[[Told], Hashable]) -> dict[Hashable, list[Found]]:
+        """What is in all the collections of this type that the person can see, by what *how* makes of each. That is a
+        function of the plugin itself, not made on the spot, that always gives the same for the same thing: what comes
+        out is remembered until something changes. So thousands of things are quick to go over."""
+        need(self._asks, "things")
+        found = defaultdict(list)
+        for pk in self._shelves:
+            for key, some in _alike(pk, how).items():
+                found[key] += [Found(n, pk == self._shelf.pk, whose in (None, self._user.pk)) for n, whose in some]
+        return dict(found)
+
+    def known(self, numbers) -> dict[int, Thing]:
+        """The things with these numbers, from all those collections."""
+        need(self._asks, "things")
+        items = Item.objects.filter(collection__in=list(self._shelves)).select_related("owner")
+        items = items.defer("search_text", "private_text", "notes", "synced", "edited").in_bulk(set(numbers))
+        return {item.pk: Thing(item, self) for item in shelve(items.values(), self._shelves)}
 
     def rows_of(self, things: list[Thing]) -> None:
         """Finds out for each of these where its copies are: `rows` and `free`."""
@@ -368,6 +456,17 @@ class Here:
     def scan_address(self, bundle: Bundle) -> str:
         """That of the page where things are scanned and looked up, to put them in this one too."""
         return f"{reverse('item_find', args=[self._shelf.pk])}?into={bundle.n}"
+
+    def add_address(self, **known) -> str:
+        """That of the form for something new in this collection, with what is known of it: title, maker, year, and its
+        details in `data`."""
+        data = known.pop("data", {})
+        return f"{reverse('item_new', args=[self._shelf.pk])}?{_filled(known | {f'data.{k}': data[k] for k in data})}"
+
+    def wish_address(self, title: str, maker: str = "", year: int | None = None) -> str:
+        """That of the page where someone puts something on a wish list of their own."""
+        known = {"title": title, "maker": maker, "year": year, "type": self._shelf.type.slug}
+        return f"{reverse('wish_start')}?{_filled(known)}"
 
     def say(self, text: str) -> None:
         """A message on the next page that shows."""

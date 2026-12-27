@@ -69,8 +69,7 @@ def views_of(kind) -> dict:
     from hoardstuff.plugins import running  # it needs this
 
     sets = {"series": _("Sets")} if kind.series_label == "Set" else {}
-    books = {"books": _("Books")} if kind.has.places else {}  # with a place for each: slots.py
-    return VIEWS | CALLED.get(kind.shape, {}) | sets | books | running.views_of(kind)
+    return VIEWS | CALLED.get(kind.shape, {}) | sets | running.views_of(kind)
 
 
 def wall_style(key: str) -> str:

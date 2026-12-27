@@ -1,8 +1,8 @@
-"""The coin books that come with HoardStuff: which years and mints there are of a coin, as a shop's folder has them.
+"""The books there are: which years and mints there are of a coin, as a shop's folder has them.
 
-Written by us from plain facts, not copied from anyone's catalogue (docs/integrations.md, "Sports cards, coins and
-stamps"). Only what was made for circulation, plus rarities that people look for, which stand beside the book and don't
-count. `slots.py` reads the lines, which are written the way someone writes their own:
+Written by us from plain facts, not copied from anyone's catalogue. Only what was made for circulation, plus rarities
+that people look for, which stand beside the book and don't count. `places.py` reads the lines, which
+are written the way someone writes their own:
 
     1909-1958 P D S          a row: each of these years at each of these mints
     1909-S VDB               one coin: its year, its mint, and what sets it apart
@@ -21,9 +21,9 @@ that was there: what someone left out is known by it. No stamps: every catalogue
 from dataclasses import dataclass
 from functools import cache
 
-from django.utils.translation import gettext_noop as _
+from hoardstuff.plugins.features import gettext_noop as _
 
-CHECKED = 2026  # the last year whose coins someone looked up. docs/development.md, "Coins of a new year"
+CHECKED = 2026  # the last year whose coins someone looked up: docs/coin-books.md
 US = "United States"  # not shown
 
 

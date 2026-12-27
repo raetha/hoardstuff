@@ -13,10 +13,10 @@ from PIL import Image, ImageDraw, ImageFont
 from hoardstuff import card_games
 from hoardstuff.accounts.models import User
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK, named
+from hoardstuff.bundles.kinds import named
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import additions, boxes, copies, covers, details, places, printed_books, removing, spines
+from hoardstuff.inventory import additions, boxes, copies, covers, details, places, removing, spines
 from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
 from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
@@ -546,11 +546,12 @@ class Command(BaseCommand):
                 tray, alex, "Lincoln cent", "United States", year, "Study > Drawer", kind="Coin", face_value="1 cent",
                 mint_mark=mint, variety=variety,
             )  # fmt: skip
-        for key in ("us-cent-wheat", "us-dollar-morgan"):
-            bundles.start(BOOK, tray, printed_books.by_key()[key].name, {"printed": key})
+        book = named("coin-books", "book")
+        for key, name in (("us-cent-wheat", "Lincoln wheat cents"), ("us-dollar-morgan", "Morgan dollars")):
+            bundles.start(book, tray, name, {"printed": key})
         pennies = "1937-1940\n1944-1949\n? 1950\n? 1951\n1953\n1961-1967"
         said = {"maker": "United Kingdom", "face_value": "1 penny", "lines": pennies}
-        bundles.start(BOOK, tray, "British pennies, 1937 to 1967", said)
+        bundles.start(book, tray, "British pennies, 1937 to 1967", said)
         stamps = shelf(alex, "Stamp album", "stamps", "brick")
         for title, country, year, face_value, number, state in rows(STAMPS):
             self._add(

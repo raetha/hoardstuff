@@ -17,7 +17,7 @@ from PIL import Image
 from hoardstuff import siteconfig
 from hoardstuff.accounts.middleware import BodyLimitMiddleware
 from hoardstuff.bundles import keeping as bundles
-from hoardstuff.bundles.kinds import BOOK, named
+from hoardstuff.bundles.kinds import named
 from hoardstuff.bundles.models import Bundle
 from hoardstuff.files import keeping
 from hoardstuff.importing import bringing_back, receiving
@@ -252,8 +252,9 @@ def hoard(people, picture, shelf):
 
     coins = Collection.objects.create(owner=robin, name="Coins", type=CollectionType.objects.get(slug="coins"))
     coins.items.create(title="Lincoln cent", added_by=robin, data={"mint_mark": "S", "variety": "VDB"})
-    bundles.start(BOOK, coins, "Wheat cents", {"printed": "us-cent-wheat", "left_out": ["1922||nod||||"]})
-    bundles.start(BOOK, coins, "Pennies", {"maker": "Ireland", "face_value": "1 penny", "lines": "1928-1968\n? 1933"})
+    folder = named("coin-books", "book")
+    bundles.start(folder, coins, "Wheat cents", {"printed": "us-cent-wheat", "left_out": ["1922||nod||||"]})
+    bundles.start(folder, coins, "Pennies", {"maker": "Ireland", "face_value": "1 penny", "lines": "1928-1968\n? 1933"})
 
     cards = Collection.objects.create(owner=robin, name="Cards", type=CollectionType.objects.get(slug="card-games"))
     magic = "Magic: The Gathering"

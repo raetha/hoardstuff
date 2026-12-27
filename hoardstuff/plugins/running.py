@@ -77,7 +77,7 @@ def _kind(installed: Installed, name: str, says: dict) -> Kind:
     holds = says.get("holds", False)
     return Kind(
         key, name, says.get("says", {}), parts=tuple(says.get("parts", ("",))), owned=says.get("owned", False),
-        holds=holds, most=says.get("most", 200), check=check, called=called,
+        holds=holds, open=tuple(says.get("open", ())), most=says.get("most", 200), check=check, called=called,
         words=Words(**feature.words[name]) if holds else None,
     )  # fmt: skip
 
@@ -154,6 +154,23 @@ def view(request, shelf, key: str) -> str | None:
             here = Here(request, shelf, installed)
             return safely(name, "", lambda: installed.render(here, installed.feature.view(here, key)))  # noqa: B023
     return None
+
+
+def begin(request, shelf) -> dict[str, str]:
+    """What plugins offer to begin with in an empty collection, by address."""
+    from .here import Here
+
+    found = {}
+    for name, installed in loaded().items():
+        if name in shelf.type.plugins:
+            offered = safely(name, {}, installed.feature.begin, Here(request, shelf, installed))
+            found |= {address: label for address, label in offered.items() if is_ours(address)}
+    return found
+
+
+def is_ours(address: str) -> bool:
+    """Whether it leads to a page of this site. A plugin leads nowhere else."""
+    return address.startswith("/") and not address.startswith(("//", "/\\"))
 
 
 def size_of(request, bundle, rows) -> str:

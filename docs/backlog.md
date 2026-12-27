@@ -35,7 +35,7 @@ Known work for later, most useful first within each group.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").
 - Series of board games from BoardGameGeek's families, once there is a token.
-- More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/architecture.md`, "Coin books and stamp books").
+- More coin books, such as for Canada and the United Kingdom. Each needs its years and mints checked against published tables (`docs/coin-books.md` in the marketplace's repository).
 - Anime from Simkl, which splits a series into titles of its own (`docs/integrations.md`).
 - Straighten photos of covers and box fronts too, as is done for spines (`inventory/edges.py`), and find a spine in a full row more often.
 - More with pictures, in the next three points: all optional, and none of it urgent. The owner's rule: the analysis stays on the server or the phone, and nobody has to upload a photo to another service. So finding what a thing is from a photo waits for fingerprints or a library that someone already made, instead of making them here for everything there is.

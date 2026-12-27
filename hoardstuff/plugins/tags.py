@@ -5,6 +5,8 @@ from django.template.loader import render_to_string
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
+from .asking import need
+
 register = template.Library()
 
 
@@ -26,6 +28,14 @@ def front(thing):
 def place(where):
     """A place with all that it is in. Bundle.place gives it."""
     return mark_safe(render_to_string("_where.html", {"trail": where.trail})) if where else ""  # noqa: S308
+
+
+@register.simple_tag
+def whose_in(thing):
+    """Who has a thing and in which collection: "You have it in Coins". The plugin has to ask for `people`."""
+    need(thing._here._asks, "people")
+    given = {"other": thing._item, "user": thing._here._user}
+    return mark_safe(render_to_string("_whose_in.html", given))  # noqa: S308
 
 
 @register.simple_tag
