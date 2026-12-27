@@ -29,7 +29,7 @@ const OF_THINGS = 20; // things and collections, which differ by type
 const kind = ({ pathname, searchParams }) => {
   // Any filters make the same page.
   const names = /^\/(search|several)\//.test(pathname) ? "" : [...new Set(searchParams.keys())].sort();
-  return `${pathname.replace(/\d+/g, "N").replace(/[\w-]{20,}/g, "T")}?${names}`;
+  return `${pathname.replace(/(marketplace\/)(?!add\/)[\w-]+/, "$1P").replace(/\d+/g, "N").replace(/[\w-]{20,}/g, "T")}?${names}`;
 };
 
 async function signedIn(name, { width, text }) {
