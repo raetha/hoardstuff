@@ -8,6 +8,7 @@ from django.views.decorators.cache import never_cache
 
 from hoardstuff import siteconfig
 from hoardstuff.accounts.access import admin_required
+from hoardstuff.plugins import running
 
 from . import branding, structure
 
@@ -63,7 +64,7 @@ def edit(request):
         save_rows(request, "server")
         messages.success(request, _("Settings saved."))
         return redirect("settings")
-    return render(request, "settings.html", {"rows": rows("server")})
+    return render(request, "settings.html", {"rows": rows("server"), "has_sight": running.sight() is not None})
 
 
 def _save_look(request) -> dict[str, str]:

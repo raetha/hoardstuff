@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 from django.utils.translation import gettext as _
 
+from hoardstuff import needs
+
 
 class NotAsked(Exception):
     """A plugin did something that its plugin.json doesn't ask for."""
@@ -18,6 +20,7 @@ def in_words(spec: dict) -> list[str]:
         ("places", True): _("Reads where things are kept."),
         ("loans", True): _("Reads who has what you lent out."),
         ("people", True): _("Reads the names of the people who share a collection."),
+        ("pictures", True): _("Looks at the pictures of things, on this server."),
         ("camera", True): _("Runs its own script in the browser, and sees what the camera sees while it is open."),
     }
     found = [text for (name, value), text in said.items() if asks.get(name) == value]
@@ -26,6 +29,12 @@ def in_words(spec: dict) -> list[str]:
         % {"site": urlsplit(one["address"]).hostname, "name": one["name"], "size": one["most"]}
         for one in spec.get("fetches", {}).values()
     ]
+    models = [one["looks"]["size"] for one in spec.get("sees", {}).get("models", {}).values()]
+    if models:
+        found.append(
+            _("Lets this server download a model of %(least)s to %(most)s, once an administrator turns it on.")
+            % {"least": needs.size(min(models)), "most": needs.size(max(models))}
+        )
     return found or [_("Asks for nothing.")]
 
 

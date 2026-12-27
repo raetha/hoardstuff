@@ -27,12 +27,12 @@ class Prints:
     """Many fingerprints, one after the other, which are quick to compare with one."""
 
     def __init__(self, body: bytes):
-        import numpy as np  # only a server that uses this needs the memory it takes
+        from hoardstuff.numbers import np  # only a server that uses this needs the memory it takes
 
         self._table = np.frombuffer(body, np.uint64).reshape(-1, LONG // 8)
 
     def _off(self, one: bytes, rows=slice(None)):
-        import numpy as np
+        from hoardstuff.numbers import np
 
         return np.bitwise_count(self._table[rows] ^ np.frombuffer(one, np.uint64)).sum(axis=1, dtype=np.int64)
 

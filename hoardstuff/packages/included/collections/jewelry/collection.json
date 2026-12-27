@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "jewelry",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Jewelry",
   "about": "Rings, watches and other pieces, with their metals and stones.",
   "one": "a piece of jewelry",
@@ -14,6 +14,7 @@
   "shape": "object",
   "view": "covers",
   "lookup": "jewelry",
+  "plugins": { "picture-keywords": { "words": ["jewelry", "stones", "subjects"] } },
   "features": {
     "named_by_title": "never",
     "in_shops": false

@@ -1,4 +1,4 @@
-"""The words that HoardStuff can recognize in a picture, and in what kinds of collections it looks for them.
+"""The words that can be recognized in a picture.
 
 A word is kept in English and translated where it is shown, as the words of the built-in types are. Never change the
 first part of one that is there: it is what the database has. After any other change here, run scripts/make_words.py,
@@ -10,8 +10,8 @@ made something, or anything about the people in it."""
 import re
 from functools import cache
 
-from django.utils.translation import gettext
-from django.utils.translation import gettext_noop as _
+from hoardstuff.plugins.features import _ as gettext
+from hoardstuff.plugins.features import gettext_noop as _
 
 from .more_words import LOOSE, WITHIN
 from .word import Word
@@ -216,22 +216,18 @@ BROADER = {word.key: broader for broader, group in WITHIN.items() for word in gr
     "Roses": "Flowers", "Sunflowers": "Flowers", "Tulips": "Flowers",
 }  # fmt: skip
 
-# What to look for, by the key of a built-in type. Those that have their details from a source are left out: a novel
-# with a horse on its cover isn't what someone looking for horses wants.
-BUILT_IN = {
-    "art": (SUBJECTS, MORE, MEDIA, STYLES),
-    "jewelry": (KINDS, STONES, SUBJECTS, MORE),
-    "stamps": (SUBJECTS, MORE),
-}
-MADE_HERE = (SUBJECTS, MORE, MEDIA, STYLES, KINDS, STONES)  # for the types that people made, whatever they collect
+# What the package of a type can name, for what is looked for there. Types that have their details from a source name
+# none: a novel with a horse on its cover isn't what someone looking for horses wants.
+GROUPS = {
+    "subjects": (*SUBJECTS, *MORE), "media": MEDIA, "styles": STYLES, "jewelry": KINDS, "stones": STONES,
+}  # fmt: skip
 MOST, MOST_STONES = 10, 3  # words for one picture, the surest first
 
 
 @cache
-def for_type(slug: str | None) -> frozenset[str]:
-    """The words to look for in a built-in type, or in one that someone made when *slug* is None."""
-    groups = MADE_HERE if slug is None else BUILT_IN.get(slug, ())
-    return frozenset(word.key for group in groups for word in group)
+def of(groups: tuple[str, ...] | None) -> frozenset[str]:
+    """The words in some groups, or all of them."""
+    return frozenset(ALL if groups is None else (word.key for name in groups for word in GROUPS.get(name, ())))
 
 
 def shown(key: str) -> str:

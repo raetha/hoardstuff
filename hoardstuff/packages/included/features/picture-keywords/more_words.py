@@ -4,7 +4,7 @@ Those under a broader word go with it: a robin is also under Birds. Only one of 
 none stands out it gets the broader word alone. The rest stand for themselves. What counts for every word is at the
 top of words.py."""
 
-from django.utils.translation import gettext_noop as _
+from hoardstuff.plugins.features import gettext_noop as _
 
 from .word import Word
 

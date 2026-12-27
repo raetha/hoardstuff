@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "art",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Art",
   "about": "Paintings, prints, sculpture and more, with your own photos.",
   "one": "an artwork",
@@ -14,6 +14,7 @@
   "shape": "object",
   "view": "covers",
   "lookup": "art",
+  "plugins": { "picture-keywords": { "words": ["subjects", "media", "styles"] } },
   "signable": true,
   "features": {
     "framed": true,

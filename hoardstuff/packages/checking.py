@@ -394,9 +394,8 @@ def theme_problems(spec) -> list[str]:
 def plugin_problems(spec) -> list[str]:
     """What is wrong with what a plugin.json says. Its code is for code.py."""
     needed = ("format", "package", "version", "name", "about")
-    return _of_every(spec, needed, {*needed, "permissions", "keeps", "scripts", "fetches"}) or plugin_checking.problems(
-        spec
-    )
+    allowed = {*needed, "permissions", "keeps", "scripts", "fetches", "sees"}
+    return _of_every(spec, needed, allowed) or plugin_checking.problems(spec)
 
 
 def problems(spec) -> list[str]:
@@ -540,7 +539,8 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     """What a package says, and its translations by language. Raises Problems."""
     main = SECTIONS[section]
     allowed = rf"{re.escape(main)}|README\.md|"
-    in_plugin = rf"templates(/[a-z_]+\.html)?|files(/{plugin_checking.FILE.pattern})?|[a-z_]+\.py"
+    in_plugin = rf"templates(/[a-z_]+\.html)?|files(/{plugin_checking.FILE.pattern})?|"
+    in_plugin += r"data(/[a-z0-9-]+\.npz)?|[a-z_]+\.py"
     allowed += in_plugin if section == "features" else r"locale(/[a-z-]+\.json)?"
     found, allowed = [], re.compile(allowed)
     for path in sorted(folder.rglob("*")):

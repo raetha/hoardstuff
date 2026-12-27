@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageFilter
 
-from hoardstuff.seeing.model import np  # there, so that it never takes every core
+from hoardstuff.numbers import np
 
 COARSE = 320  # pixels of the longer side, to find it
 FINE = 1000  # and to put its edges in the right place

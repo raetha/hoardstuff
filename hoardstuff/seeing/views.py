@@ -13,10 +13,10 @@ from hoardstuff.accounts.access import admin_required
 from hoardstuff.inventory.access import open_to_change, shelve
 from hoardstuff.inventory.finding import Found
 from hoardstuff.inventory.models import Item
+from hoardstuff.plugins import running
 from hoardstuff.siteconfig.views import rows, save_rows
 
-from . import fetching, keeping, looking, on, phrases
-from .words import shown
+from . import fetching, keeping, looking, on, phrases, shown
 
 
 def of_item(item, *, can_edit: bool) -> dict:
@@ -48,10 +48,10 @@ def _asked_for(request) -> list[fetching.Model]:
         return siteconfig.get(key) if siteconfig.OPTIONS[key].pinned else request.POST.get(key, "")
 
     size = given("keywords_model")
-    size = size if size in fetching.MODELS else siteconfig.get("keywords_model")
+    size = size if size in fetching.models() else siteconfig.get("keywords_model")
     if not siteconfig.on(given("keywords")):
         return []
-    return [fetching.MODELS[size], *([fetching.READERS[size]] if siteconfig.on(given("picture_search")) else [])]
+    return [fetching.models()[size], *([fetching.readers()[size]] if siteconfig.on(given("picture_search")) else [])]
 
 
 def _short_of(models: list[fetching.Model]) -> str:
@@ -77,6 +77,8 @@ def _told(model: fetching.Model) -> dict:
 @never_cache
 @admin_required
 def settings(request):
+    if not running.sight():
+        raise Http404
     if request.method == "POST":
         if request.POST.get("action") == "again":
             fetching.retry()
@@ -93,7 +95,7 @@ def settings(request):
     total = looking.pictures().count()
     page = {
         "rows": rows("keywords"), "on": on(), "total": total, "free": needs.size(needs.room(), up=False),
-        "needs": _rows(fetching.MODELS), "phrase_needs": _rows(fetching.READERS),
+        "needs": _rows(fetching.models()), "phrase_needs": _rows(fetching.readers()),
     }  # fmt: skip
     if page["on"]:
         page |= _told(fetching.chosen())

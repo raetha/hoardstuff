@@ -11,19 +11,21 @@ from PIL import Image
 from hoardstuff import jobs
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import HERE, Picture
+from hoardstuff.plugins import running
 
-from . import fetching, keeping, on, phrases, words
-from .models import Look
+from . import fetching, keeping, lookups, on, phrases, words_for
+from .models import FINE, Look
 
 log = logging.getLogger(__name__)
 DOWNLOADING = 5 * 60  # seconds at a time. That takes the machine little work
 AT_A_TIME = 30  # seconds. Other jobs wait for this one, and a small machine has more to do
 JUDGED_AT_ONCE = 200
+LOOKED_AT_ONCE = 8
 
 
 def pictures():
     """Those of things people have, in the types that get keywords."""
-    fitting = Q(item__collection__type__builtin=False) | Q(item__collection__type__slug__in=words.BUILT_IN)
+    fitting = Q(item__collection__type__builtin=False) | Q(item__collection__type__lookup__in=lookups())
     here = {f"item__{name}": value for name, value in HERE.items()}
     return keeping.telling().filter(fitting, item__collection__binned_at=None, **here)
 
@@ -57,13 +59,15 @@ def _open(picture) -> Image.Image | None:
 
 
 def _look(file, until: float) -> None:
-    from . import model
+    from hoardstuff.numbers import np
 
-    see, name = model.See(file), fetching.chosen().name
-    while time.monotonic() < until and (some := list(waiting().order_by("-pk")[: model.AT_ONCE])):
+    sight, name, file = running.sight().feature, fetching.chosen().name, fetching.opened(file)
+    side = sight.side(file)
+    while time.monotonic() < until and (some := list(waiting().order_by("-pk")[:LOOKED_AT_ONCE])):
         opened = {picture.pk: found for picture in some if (found := _open(picture))}
-        numbers = see.look(list(opened.values())) if opened else []
-        kept = model.np.rint(numbers * model.FINE).astype("<i2") if opened else []
+        # It sees each as a square, as it was taught to.
+        squares = [np.asarray(one.resize((side, side), Image.Resampling.BILINEAR)) for one in opened.values()]
+        kept = np.rint(sight.look(file, np.stack(squares)) * FINE).astype("<i2") if opened else []
         found = {pk: one.tobytes() for pk, one in zip(opened, kept, strict=True)}
         there = set(Picture.objects.filter(pk__in=[one.pk for one in some]).values_list("pk", flat=True))
         for picture in some:
@@ -80,14 +84,14 @@ def _judge(until: float) -> None:
     rows = Look.objects.filter(picture__in=pictures(), model=name).select_related("picture__item__collection__type")
     if not rows.exists():
         return
-    from . import judging, model
+    from hoardstuff.numbers import np
 
-    now = judging.version(name)
+    sight = running.sight().feature
+    now = sight.version(name)
     while time.monotonic() < until and (some := list(rows.exclude(judged=now)[:JUDGED_AT_ONCE])):
         for look in some:
-            kind = look.picture.item.collection.type
-            allowed = words.for_type(kind.slug if kind.builtin else None)
-            numbers = model.np.frombuffer(look.numbers, "<i2").astype("f4") / model.FINE
-            look.words, look.judged = judging.judge(name, numbers, allowed) if len(numbers) else [], now
+            allowed = words_for(look.picture.item.collection.type)
+            numbers = np.frombuffer(look.numbers, "<i2").astype("f4") / FINE
+            look.words, look.judged = sight.judge(name, numbers, allowed) if len(numbers) else [], now
         Look.objects.bulk_update(some, ["words", "judged"])
         keeping.settle({look.picture.item_id for look in some})

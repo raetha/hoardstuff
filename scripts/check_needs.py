@@ -73,9 +73,13 @@ def in_a_child(work) -> int:
 def look(file: Path) -> None:
     from PIL import Image
 
-    from hoardstuff.seeing import model
+    from hoardstuff.numbers import np
+    from hoardstuff.seeing.looking import LOOKED_AT_ONCE
 
-    model.See(file).look([Image.new("RGB", (900, 700), "#8fa0c8")] * model.AT_ONCE)
+    sight, weights = running.sight().feature, fetching.opened(file)
+    side = sight.side(weights)
+    square = np.asarray(Image.new("RGB", (900, 700), "#8fa0c8").resize((side, side)))
+    sight.look(weights, np.stack([square] * LOOKED_AT_ONCE))
 
 
 def measure_plugins() -> None:
@@ -92,16 +96,14 @@ def measure_plugins() -> None:
 
 
 def read(file: Path) -> None:
-    from hoardstuff.seeing import reading
-
-    reading.Read(file).read("a blue vase with a dragon")
+    running.sight().feature.read(fetching.opened(file), "a blue vase with a dragon")
 
 
 def measure_model(key: str, reads: bool = False) -> None:
-    from hoardstuff.seeing import reading  # noqa: F401  what every use needs isn't part of a model
+    from hoardstuff import numbers  # noqa: F401  what every use needs isn't part of a model
 
-    wanted = (fetching.READERS if reads else fetching.MODELS)[key]
-    fetching.chosen, fetching.reader = lambda: fetching.MODELS[key], lambda: fetching.READERS[key]
+    wanted = (fetching.readers() if reads else fetching.models())[key]
+    fetching.chosen, fetching.reader = lambda: fetching.models()[key], lambda: fetching.readers()[key]
     file = fetching.fetch(time.monotonic() + 3600, wanted)
     key += " reading" if reads else ""
     if not file:
@@ -115,18 +117,18 @@ def measure_model(key: str, reads: bool = False) -> None:
 def main() -> int:
     call_command("migrate", verbosity=0)
     measure_plugins()
-    for key, model in fetching.MODELS.items():
-        found = whole(fetching.ADDRESS.format(model.file))
+    for key, model in fetching.models().items():
+        found = whole(model.address)
         # Both halves have to be where they were: see fetching.Model.
-        there = found is not None and found >= model.size + fetching.READERS[key].size
+        there = found is not None and found >= model.size + fetching.readers()[key].size
         print(f"{'fine ' if there else 'WRONG'}  {key} model is still there")
         if not there:
             wrong.append(key)
-    for key in fetching.MODELS if "all" in sys.argv else sys.argv[1:]:
+    for key in fetching.models() if "all" in sys.argv else sys.argv[1:]:
         measure_model(key)
         measure_model(key, reads=True)
     if wrong:
-        print("\nPut the numbers in hoardstuff/needs.py right, and the table in docs/guide/settings.md.")
+        print("\nPut the numbers right in needs.py or a plugin.json, and the table in docs/guide/settings.md.")
     return bool(wrong)
 
 

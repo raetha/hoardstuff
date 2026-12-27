@@ -1,5 +1,7 @@
 from django.db import models
 
+FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
+
 
 class Look(models.Model):
     """What the model made of one picture. Its numbers are kept, so that a change to the words needs no new look."""

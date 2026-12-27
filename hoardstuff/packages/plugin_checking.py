@@ -19,6 +19,7 @@ CAN_ASK = {
     "places": (True,),  # where things are, as far as whoever looks may know
     "loans": (True,),  # who has what was lent
     "people": (True,),  # the names of who shares a collection
+    "pictures": (True,),  # to look at the pictures of things
     "camera": (True,),  # to run scripts on the pages with a camera, which see what it sees
 }
 FILE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}\.(js|bin)", re.ASCII)  # in its folder `files`, for browsers
@@ -116,12 +117,58 @@ def _fetches(given) -> list[str]:
     return found
 
 
+MODELS = ("small", "medium", "large")  # as people choose them in the settings
+SHA = re.compile("[0-9a-f]{64}", re.ASCII)
+
+
+def _half(half, reads: bool) -> bool:
+    """Whether this says where a part of a file is, and what is in it."""
+    if not isinstance(half, dict) or half.keys() != {"name", "address", "start", "size", "sha256"} | (
+        {"resting"} if reads else set()
+    ):
+        return False
+    numbers = (half["size"], half["start"] + 1 if type(half["start"]) is int else 0, half.get("resting", 1))
+    return (
+        isinstance(half["name"], str) and bool(re.fullmatch(r"[a-z0-9-]{1,40}", half["name"], re.ASCII))
+        and _source(half) and all(is_number(one, 1, 10 * 10**9) for one in numbers)
+    )  # fmt: skip
+
+
+def _source(file) -> bool:
+    right = all(isinstance(file.get(name), str) for name in ("address", "sha256"))
+    return right and bool(ADDRESS.fullmatch(file["address"]) and SHA.fullmatch(file["sha256"]))
+
+
+def _sees(given) -> list[str]:
+    if not isinstance(given, dict) or given.keys() != {"kept", "works", "models", "pieces"}:
+        return ["“sees” needs “kept”, “works”, “models” and “pieces”."]
+    models, pieces, found = given["models"], given["pieces"], []
+    share = given["kept"]
+    if type(share) not in (int, float) or not 0 < share <= 10 or not is_number(given["works"], 1, 10_000):
+        found.append("“sees”: “kept” is how much of a download stays, and “works” the megabytes of memory it works in.")
+    if not isinstance(models, dict) or models.keys() != {*MODELS}:
+        return [*found, f"“sees”: “models” has each of {', '.join(MODELS)}."]
+    for name, halves in models.items():
+        right = isinstance(halves, dict) and halves.keys() == {"looks", "reads"}
+        if not right or not _half(halves["looks"], False) or not _half(halves["reads"], True):
+            found.append(f"“sees”, “{name}”: “looks” and “reads” each say where a file is, its size and its sha256.")
+    if not isinstance(pieces, dict) or pieces.keys() != {"address", "size", "sha256"} or not _source(pieces) or (
+        not is_number(pieces["size"], 1, 50 * 10**6)
+    ):  # fmt: skip
+        found.append("“sees”: “pieces” says where a file is, its size and its sha256.")
+    return found
+
+
 def problems(spec: dict) -> list[str]:
     """What is wrong with what a plugin asks for and keeps. The rest is checked with every package."""
     found = _permissions(spec.get("permissions", {})) + _keeps(spec.get("keeps", {}))
     found += _scripts(spec.get("scripts", {})) + _fetches(spec.get("fetches", {}))
     if not found and "scripts" in spec and "camera" not in spec.get("permissions", {}):
         found.append("It has “scripts”, so it has to ask for “camera”.")
+    if "sees" in spec:
+        found += _sees(spec["sees"])
+    if ("sees" in spec) != ("pictures" in spec.get("permissions", {})):
+        found.append("“sees” and the permission “pictures” belong together.")
     if not KEY.fullmatch(str(spec["package"])):
         found.append("“package”, the name of a plugin, has 2 to 30 small letters, digits and dashes.")
     if any(kind.get("holds") for kind in spec.get("keeps", {}).values() if isinstance(kind, dict)):

@@ -123,6 +123,9 @@ def start(package: packages.Package) -> Installed:
     if classes[0].api != features.API:
         raise ValueError(f"it is written for version {classes[0].api} of plugins, and this server has {features.API}")
     installed = Installed(package.spec, package.folder, feature := classes[0]())
+    feature._folder = package.folder
+    if ("pictures" in installed.asks) != isinstance(feature, features.Sight):
+        raise ValueError("it has to ask for “pictures” to be a Sight, and the other way round")
     installed.kinds = {name: _kind(installed, name, says) for name, says in package.spec.get("keeps", {}).items()}
     for name in vars(classes[0]):
         method = getattr(feature, name)
@@ -159,6 +162,11 @@ def safely(key: str, otherwise, ask: Callable, *given):
 
 
 # ---- for the pages of HoardStuff
+
+
+def sight() -> Installed | None:
+    """The plugin that recognizes what is in pictures."""
+    return next((one for one in loaded().values() if "pictures" in one.asks), None)
 
 
 def camera_of(plugins: dict) -> Installed | None:

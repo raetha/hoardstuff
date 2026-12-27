@@ -45,7 +45,7 @@ def test_the_guide_says_the_same():
     guide = Path("docs/guide/settings.md").read_text()
     for name, model in (("Small", "small"), ("Medium", "medium"), ("Large", "large")):
         rows = re.findall(rf"^ *\| {name} \| (.*) \|$", guide, re.MULTILINE)
-        for row, half in zip(rows, (fetching.MODELS, fetching.READERS), strict=True):
+        for row, half in zip(rows, (fetching.models(), fetching.readers()), strict=True):
             row, said = row.split(" | "), half[model].needs.said
             assert row[:3] == [said["download"], said["kept"], said["during"]] and row[4] == said["memory"]
 

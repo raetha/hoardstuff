@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "package": "picture-keywords",
+  "version": "1.0.0",
+  "name": "Keywords from pictures",
+  "about": "Finds out what is in the pictures of art, jewelry, stamps and things of your own types, and makes them searchable. All on your own server.",
+  "permissions": {
+    "pictures": true
+  },
+  "sees": {
+    "kept": 0.26,
+    "works": 100,
+    "models": {
+      "small": {
+        "looks": {
+          "name": "siglip2-b32-256",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_b32_256.npz",
+          "start": 0,
+          "size": 378218220,
+          "sha256": "5618c8f6c957424ca431a9ce7478aad63ea9569a148d4c54f0a91588b2f76874"
+        },
+        "reads": {
+          "name": "siglip2-b32-256-reads",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_b32_256.npz",
+          "start": 378218220,
+          "size": 1129220185,
+          "sha256": "90487cfb04d64a934e35ed1a448e7ad3c0dd6d2d933863eff7433c36a0ed9527",
+          "resting": 196608000
+        }
+      },
+      "medium": {
+        "looks": {
+          "name": "siglip2-b16-256",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_b16_256.npz",
+          "start": 0,
+          "size": 371729962,
+          "sha256": "ef608bce500e252a34ff2fb8b6b3e2ec102245c693c53b1ef84ab665c0dac6c7"
+        },
+        "reads": {
+          "name": "siglip2-b16-256-reads",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_b16_256.npz",
+          "start": 371729962,
+          "size": 1129220379,
+          "sha256": "28ab467ac98f3a54a93f1af98439dece7a880e4f28d31c39ef77a726ed488366",
+          "resting": 196608000
+        }
+      },
+      "large": {
+        "looks": {
+          "name": "siglip2-so400m16-256",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_so400m16_256.npz",
+          "start": 0,
+          "size": 1711561002,
+          "sha256": "9944a94e9276d5ec6c8975449ef6c73db50cca825ee38ec53e941d3e2df08f15"
+        },
+        "reads": {
+          "name": "siglip2-so400m16-256-reads",
+          "address": "https://storage.googleapis.com/big_vision/siglip2/siglip2_so400m16_256.npz",
+          "start": 1711561002,
+          "size": 2831136987,
+          "sha256": "678b8ab84c71040272f4b796e7f37d1f54e4596671c033e379e476d7dee5f2dc",
+          "resting": 294912000
+        }
+      }
+    },
+    "pieces": {
+      "address": "https://storage.googleapis.com/big_vision/gemma_tokenizer.model",
+      "size": 4241111,
+      "sha256": "6969e64047744a44bb3abfb5c50f8de0f7ed8b571d5444426ef931f651d1a0ef"
+    }
+  }
+}
