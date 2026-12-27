@@ -100,6 +100,8 @@ def latest() -> Listing:
 def download(address: str, most: int) -> bytes:
     name = _("The marketplace")
     with reaching(name), getting(address, {"User-Agent": f"HoardStuff/{VERSION}"}, (10, 30)) as answer:
+        if address == ADDRESS and answer.status_code == requests.codes.not_found:  # before its first release
+            raise SourceError(_("The marketplace isn't open yet."))
         if answer.status_code != requests.codes.ok:
             raise SourceError(_("The marketplace answered with an error (%s).") % answer.status_code)
         return read(name, answer, most)

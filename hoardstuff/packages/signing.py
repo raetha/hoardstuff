@@ -12,7 +12,7 @@ from pathlib import Path
 
 # The other halves of the keys that the marketplace signs with. The first is in use; another can be here before it is,
 # so that servers know it by then.
-KEYS: tuple[str, ...] = ()
+KEYS: tuple[str, ...] = ("kWoOiRUAl/p16DIpTx0Eo6i2IQAb7A4/B5ZzdDZzUYM=",)
 
 SIGNED, SIGNATURE = "signed.json", "signed.sig"
 PACKAGE, LIST = b"hoardstuff package\n", b"hoardstuff list\n"  # so that one is never taken for the other

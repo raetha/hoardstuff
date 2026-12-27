@@ -4,6 +4,8 @@ import io
 import json
 import shutil
 import zipfile
+from contextlib import nullcontext
+from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -138,6 +140,14 @@ def test_without_a_key_nothing_is_asked(monkeypatch):
     monkeypatch.setattr(signing, "KEYS", ())
     with pytest.raises(SourceError, match="isn't open yet"):
         listing.get()
+
+
+def test_before_the_first_release_there_is_no_list(monkeypatch):
+    monkeypatch.setattr(listing, "getting", lambda *_args: nullcontext(SimpleNamespace(status_code=404)))
+    with pytest.raises(SourceError, match="isn't open yet"):
+        listing.get()
+    with pytest.raises(SourceError, match="404"):  # a package has to be where the list says
+        listing.download(f"{listing.HOME}download/1/decks-1.0.0.zip", 100)
 
 
 # ---- which version is used
