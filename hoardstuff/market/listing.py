@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import TESTS, VERSION
 from hoardstuff.lookup.http import SourceError, getting, reaching, read
-from hoardstuff.packages import checking, installed, signing
+from hoardstuff.packages import checking, icons, installed, signing
 
 log = logging.getLogger(__name__)
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/"
@@ -42,6 +42,7 @@ class Listed:
     section: str
     spec: dict  # what its newest version says, without what only matters once it is here
     versions: tuple[Version, ...]  # the newest first
+    icon: icons.Icon = ()
 
     @property
     def newest(self) -> Version | None:
@@ -76,7 +77,8 @@ def _read(content: bytes) -> Listing:
         if one["section"] not in checking.SECTIONS or any(not v.address.startswith(HOME) for v in versions):
             raise ValueError(f"something odd about {key}")
         versions.sort(key=lambda v: installed.number(v.number), reverse=True)
-        packages[key] = Listed(one["section"], one["spec"], tuple(versions))
+        icon = icons.known(one["icon"]) if "icon" in one else ()
+        packages[key] = Listed(one["section"], one["spec"], tuple(versions), icon)
     return Listing(int(found["number"]), str(found["made"]), packages)
 
 

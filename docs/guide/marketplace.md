@@ -11,6 +11,8 @@ It is under **Server settings → Marketplace**, for whoever runs the server. A 
 | Services | Where details and prices come from, and what you can import from or sync with | Yes |
 | Themes | Colours for light and dark | No |
 
+Everything has an icon, which also stands beside your collections and where you choose a type. A service has its own if it lets others show that, and otherwise the first letter of its name. A theme shows the top of a page in its colours, and opens with a sample page, both in light and in dark.
+
 ## Turn something on or off
 
 Search by name, by what it does or by the type it is for, open it and choose **Turn off** or **Turn on**. HoardStuff then starts again by itself, which takes a few seconds. Nobody is signed out.
