@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap" style="max-width:1040px">
   <p><a href="{% url 'types' %}">{% translate "Types" %}</a></p>
-  <div class="head"><h1>{{ kind.name|said }}</h1></div>
+  <div class="head"><h1 class="with-mark">{% type_mark kind %}{{ kind.name|said }}</h1></div>
   <h2>{% translate "Details it keeps" %}</h2>
   <p>{% for f in kind.fields %}{{ f.label|said }}{% if forloop.last %}. {% else %}, {% endif %}{% endfor %}{% translate "What everything has: title, year, barcode, place, condition, store, price, notes and picture." %}</p>
   <form method="post" style="margin-top:28px">{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}

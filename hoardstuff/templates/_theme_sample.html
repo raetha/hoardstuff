@@ -1,0 +1,2 @@
+{# A page in the colours of a theme, light and dark. It is drawn and not a picture, so it is always as the theme is. #}
+<div class="theme-samples" style="{{ one.colors }}" role="img" aria-label="{% blocktranslate trimmed with name=one.name %}A page in {{ name }}, light and dark{% endblocktranslate %}">{% include "_theme_page.html" with mode="light" %}{% include "_theme_page.html" with mode="dark" %}</div>

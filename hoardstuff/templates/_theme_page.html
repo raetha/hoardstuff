@@ -1,0 +1,10 @@
+<div class="theme-page" data-mode="{{ mode }}" aria-hidden="true">
+  <div class="masthead">{% include "_logo.html" %}<strong>HoardStuff</strong><span>{% translate "Shelves" %}</span><i class="face">{{ user.initial }}</i></div>
+  <div class="wall"><em>{{ "Books"|said }}</em><div>{% for spine in "abcdefghijkl" %}<i></i>{% endfor %}</div></div>
+  <div class="rest">
+    <em>{% translate "Statistics" %}</em><p>{{ one.about }}</p>
+    <div class="bars"><i></i><i></i><i></i></div>
+    <div class="panel"><u>{% translate "Search" %}</u></div>
+    <div class="buttons"><b>{% translate "Save" %}</b><b>{% translate "Cancel" %}</b><b>{% translate "Remove" %}</b></div>
+  </div>
+</div>

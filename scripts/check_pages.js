@@ -1,5 +1,5 @@
 // Opens every kind of page of a running HoardStuff in a browser and says what is wrong with it: errors of our scripts,
-// what the page policy stops, pages wider than the screen, buttons whose words don't fit, and what axe-core finds.
+// what the page policy stops, pages wider than the screen, what overlaps at the top, buttons whose words don't fit, and what axe-core finds.
 // It only looks and never sends a form. Needs Playwright with Chromium, and axe-core.
 //
 //   python manage.py demo && python manage.py runserver
@@ -80,12 +80,30 @@ const tooWide = () => {
   return said;
 };
 
+// What lies on top of something else at the top of the page, which differs by a few pixels of width.
+const onTop = () => {
+  const parts = [...document.querySelectorAll(".bar :is(.logo, input, .to-scan, nav > a, summary)")];
+  const boxes = parts.map((part) => [part.textContent.trim() || part.id || part.className, part.getBoundingClientRect()]);
+  return boxes.flatMap(([name, a], i) => boxes.slice(i + 1)
+    .filter(([, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+    .map(([other]) => `at the top of the page, ${name} and ${other} overlap`));
+};
+
 const judge = async (whole) => {
   const { violations } = await axe.run(document, whole ? {} : { runOnly: ["color-contrast"] });
   return violations.map(({ id, nodes }) => `${id}: ${nodes[0].html.replace(/\d+/g, "N").slice(0, 120)}`);
 };
 
 const wrong = new Map(); // what is wrong, and where it was seen first
+
+async function lookAtTheTop(text) {
+  const { browser, page } = await signedIn(PEOPLE[0], { width: 320, text });
+  for (let width = 320; width <= 1500; width += 10) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const what of await page.evaluate(onTop)) if (!wrong.has(what)) wrong.set(what, `${width} pixels${text ? ", large text" : ""}`);
+  }
+  await browser.close();
+}
 
 async function look(name, screen, paths) {
   const { browser, page: first } = await signedIn(name, screen);
@@ -124,6 +142,7 @@ async function look(name, screen, paths) {
 (async () => {
   const found = await Promise.all(PEOPLE.map(crawl));
   console.log(`${found.map((paths) => paths.length).join(" and ")} pages`);
+  await Promise.all([lookAtTheTop(), lookAtTheTop(32)]);
   for (const screen of SCREENS) await Promise.all(PEOPLE.map((name, i) => look(name, screen, found[i])));
   for (const [what, where] of wrong) console.log(`${where}\n    ${what}`);
   console.log(wrong.size ? `${wrong.size} to look at` : "Nothing wrong");

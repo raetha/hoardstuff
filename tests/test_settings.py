@@ -21,6 +21,13 @@ def test_who_runs_the_server_finds_its_settings_in_the_menu_and_the_account(clie
     assert page.count(f'<a href="{reverse("settings")}">Server settings</a>') == ways
 
 
+@pytest.mark.parametrize(("person", "ways"), [("alex", 1), ("robin", 0)])
+def test_who_runs_the_server_finds_the_marketplace_in_the_menu(client, people, person, ways):
+    client.force_login(people[person])
+    page = client.get(reverse("home")).text
+    assert page.count(f'<a href="{reverse("packages")}">Marketplace</a>') == ways
+
+
 def test_an_empty_key_box_keeps_the_key_and_forget_removes_it(client, people):
     client.force_login(people["alex"])
     siteconfig.save("tmdb_key", "secret")

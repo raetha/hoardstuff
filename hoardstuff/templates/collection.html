@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wall top" style="{{ wall_style }}">
   <div>
-    <h1>{{ shelf.name }}</h1>
+    <h1 class="with-mark">{% type_mark shelf.type %}{{ shelf.name }}</h1>
     <p>{{ shelf.type|counted:total }}{% if inside %}{% blocktranslate trimmed %}, and {{ inside }} more inside box sets{% endblocktranslate %}{% endif %}{% if along %}{% blocktranslate trimmed count along=along %}, and {{ along }} more that goes with one of them{% plural %}, and {{ along }} more that go with them{% endblocktranslate %}{% endif %}{% if shelf.role != "owner" %}{% blocktranslate trimmed with owner=shelf.owner %}, from {{ owner }}{% endblocktranslate %}{% if shelf.role == "viewer" or shelf.public %}. {% translate "You can look, but not change anything" %}{% endif %}{% elif shelf.shared_with %}{% blocktranslate trimmed with shared_with=shelf.shared_with|join:", " %}, shared with {{ shared_with }}{% endblocktranslate %}{% endif %}</p>
     {% if not shelf.public %}{% include "_signs.html" %}{% endif %}
   </div>

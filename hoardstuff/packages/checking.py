@@ -17,7 +17,7 @@ from pathlib import Path
 from hoardstuff.colors import READABLE, contrast
 from hoardstuff.inventory.features import SHAPES, Features
 
-from . import code, for_plugins, plugin_checking, service_checking
+from . import code, for_plugins, icons, plugin_checking, service_checking
 from .parts import is_number, text, texts
 
 FORMAT = 1  # raised when a package written for the one before would no longer be understood
@@ -559,6 +559,8 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     in_plugin += r"data(/[a-z0-9-]+\.npz)?|[a-z_]+\.py"
     more = {"features": in_plugin, "services": r"[a-z_]+\.py"}
     allowed += more.get(section, r"locale(/[a-z-]+\.json)?")
+    if section != "themes":  # those are shown by their colours
+        allowed += rf"|{re.escape(icons.FILE)}"
     found, allowed = [], re.compile(allowed)
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
@@ -587,6 +589,10 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
             found.append(f"“scripts” names files/{name}, which isn't there.")
     if spec["package"] != folder.name:
         raise Problems([f"The folder is called {folder.name}, but the package {spec['package']}."])
+    try:
+        icons.read(folder)
+    except ValueError as exc:
+        found.append(f"{icons.FILE}: {exc}.")
     locale = {}
     for path in sorted((folder / "locale").glob("*.json")):
         if not LANGUAGE.fullmatch(path.stem) or path.stem == "en":

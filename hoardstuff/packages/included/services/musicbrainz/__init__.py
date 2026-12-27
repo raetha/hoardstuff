@@ -19,14 +19,12 @@ from hoardstuff.plugins import (
 from hoardstuff.plugins import gettext_lazy as _
 
 # By the MetaBrainz Foundation, https://github.com/metabrainz/metabrainz-logos, CC BY-SA 4.0. Only made to fit.
-ICON = (("M11.6.8 2 6.4v11.2l9.6 5.6z", "#ba478f"), ("M12.4.8 22 6.4v11.2l-9.6 5.6z", "#eb743b"))
 
 
 class MusicBrainz(Plugin):
     key, name, kinds = "musicbrainz", "MusicBrainz", ("music",)
     about = _("Albums by barcode, title and artist, with their tracks.")
     rank = 10
-    icon = ICON
     VARIOUS = "89ad4ac3-39f7-470e-963a-56509c546377"  # "Various Artists", who aren't one
     TRIED, MOST_ALBUMS = 3, 500
     ADDRESS = "https://musicbrainz.org/ws/2/release"
