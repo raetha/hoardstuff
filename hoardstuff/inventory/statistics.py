@@ -246,6 +246,28 @@ class Page:
             "charts": charts if alone else charts[:8],
         }  # fmt: skip
 
+    def subtypes(self, kind, shelves, items, alone: bool, paid=()):
+        """What the packages of its subtypes add, such as the colors of Magic cards. Not for the only one there is:
+        then the page of the type says it all."""
+        scope = [("type", kind.slug)] if not alone else []
+        ways = {facet.key: facet for facet in facets.facets_of(shelves)}
+        for package in packages.SUBTYPES if kind.builtin else ():
+            asked, (way, names) = package.spec.get("statistics"), next(iter(package.spec["is"].items()))
+            if not asked or package.spec["of"] != kind.slug or way not in ways:
+                continue
+            known = {key for name in names for key in ways[way].piles_of(name)}
+            its = [item for item in items if known & ways[way].read(item).keys()]
+            if not its or len(its) == len(items):
+                continue
+            inside = [*scope, *((way, key) for key in sorted(known))]
+            left = {key: facet for key, facet in ways.items() if key != way}
+            charts = list(self.asked_for(asked.get("charts", ()), its, left, inside, paid))
+            if charts:
+                yield {
+                    "kind": kind, "name": said(package.spec["name"]), "total": len(its), "href": self.href(*inside),
+                    "facts": self.facts(its, asked["facts"], paid) if "facts" in asked else [], "charts": charts,
+                }  # fmt: skip
+
     def facts(self, items, sums=(), paid=()) -> list[dict]:
         """A few things worth knowing, as (label, item, what about it). *sums* are those of the type's package."""
         found, prices = [], []
@@ -322,10 +344,11 @@ def gather(items, shelves, *, viewer, scope, places, currency: str, by_year: boo
     kinds = {}
     for item in items:
         kinds.setdefault(item.collection.type, []).append(item)
-    sections = [
-        page.section(kind, [s for s in shelves if s.type_id == kind.pk], found, len(kinds) == 1, set(priced))
-        for kind, found in sorted(kinds.items(), key=lambda pair: -len(pair[1]))
-    ]
+    sections = []
+    for kind, found in sorted(kinds.items(), key=lambda pair: -len(pair[1])):
+        alone, its = len(kinds) == 1, [shelf for shelf in shelves if shelf.type_id == kind.pk]
+        sections.append(page.section(kind, its, found, alone, set(priced)))
+        sections += page.subtypes(kind, its, found, alone, set(priced))
     return {
         "total": len(items), "inside": sum(1 for item in items if item.box_id),
         "copies": sum(item.copies for item in items), "all": page.href(),

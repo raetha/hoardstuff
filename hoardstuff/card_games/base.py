@@ -75,7 +75,7 @@ class CardGame:
     # it is, decides.
     kinds: tuple[tuple[str, str], ...] = ()
     last: str = ""  # the word of the kind that players list after all others
-    extra: str = ""  # a pattern for what a card says it is, when it goes in the extra deck
+    extra: tuple[str, ...] = ()  # words for what a card says it is, when it goes in the extra deck
     styles: tuple[str, ...] = ()  # to suggest
     colors: dict[str, str] = field(default_factory=dict)  # in the order players say them, each with the paint of a dot
     colorless: str = ""  # which of them stands for none
@@ -102,7 +102,7 @@ class CardGame:
 
     def part_for(self, says: str) -> str:
         """The part of a deck that a card goes in unless someone says otherwise."""
-        return EXTRA if self.extra and re.search(self.extra, says, re.IGNORECASE) else MAIN
+        return EXTRA if set(self.extra) & set(re.findall(r"\w+", says.casefold())) else MAIN
 
     def kind_of(self, says: str) -> int:
         """Its place in `kinds`, or one past the end. Only the first side of a card counts, and what is before a dash:

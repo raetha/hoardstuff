@@ -4,12 +4,13 @@ import re
 
 from django.utils.translation import gettext as _
 
-from hoardstuff.inventory import identifiers
-from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
+from hoardstuff import packages
+from hoardstuff.inventory import features, identifiers
 from hoardstuff.plugins import BadFile, Record, Result, amount, day, number_comic, plain, rating, whole, year
 from hoardstuff.plugins.files import Table, day_form
 
-# What a Record keeps outside data, with other names for it. Earlier names are preferred.
+# What a Record keeps outside data, with other names for it. Earlier names are preferred. A type's package can add some
+# (called), and has those of its own details.
 NAMES = {
     "title": ["title", "full title", "name", "item", "album", "movie", "game"],
     "maker": ["maker", "creator", "creators", "primary author", "author", "authors"],
@@ -50,30 +51,6 @@ NAMES = {
     "rating": ["my rating", "rating"],
     "review": ["my review", "review"],
 }
-FIELD_NAMES = {
-    "format": ["binding", "media", "media type", "media format"],
-    "pages": ["number of pages", "page count"],
-    "runtime": ["runtime", "length", "running time"],
-    "cast": ["actors", "actor"],
-    "genre": ["genres"],
-    "studio": ["studios"],
-    "certificate": ["audience rating", "age rating"],
-    "catalogue_number": ["catalog number", "cat number", "catalog", "cat no"],
-    "summary": ["description", "plot", "synopsis"],
-    "published": ["publication date", "cover date"],
-    "publisher": ["publisher name"],
-    "graded_by": ["grading company"],
-    "set_number": ["set num", "number"],
-    "minifigs": ["minifigures", "minifigs"],
-    "medium": ["medium", "materials", "material", "technique"],
-    "shows": ["subject", "subjects"],
-    "size": ["dimensions", "measurements"],
-    "markings": ["markings", "hallmark", "hallmarks", "inscription"],
-    "metals": ["metals", "material"],
-    "stones": ["stone", "gemstone", "gemstones", "gems"],
-    "carats": ["carat", "carat weight"],
-    "certificate_number": ["slab certification number"],
-}
 
 
 class NoTitle(BadFile):
@@ -91,22 +68,17 @@ def simple(heading: str) -> str:
 
 def targets(kind: str) -> dict[str, list[str]]:
     """Everything a column can be for this kind of collection. data's fields are written data.<key>."""
-    known = next((found for found in BUILTIN_TYPES if found["lookup"] == kind), None)
+    known = packages.about(kind)
     if not known:
         return NAMES
-    label = simple(known["maker_label"])
-    found = {**NAMES, "maker": [label, f"{label}s", *NAMES["maker"]]}
-    if kind in ("cards", "sportscards"):
-        found["series"] = ["set", "set name", "edition name", "expansion", *NAMES["series"]]
-        found["series_number"] = ["card number", "collector number", "number", *NAMES["series_number"]]
-        found["title"] = ["card name", "card", *NAMES["title"]]
-    if kind == "lego":
-        found["title"] = ["set name", *NAMES["title"]]
-        found["copies"] = [*NAMES["copies"], "qty owned"]
+    label = simple(known.get("maker", ""))
+    found = {**NAMES, "maker": [label, f"{label}s", *NAMES["maker"]]} if label else dict(NAMES)
+    for target, names in known.get("called", {}).items():
+        found[target] = [*names, *found[target]]
     for field in known["fields"]:
         if field["key"] not in found:
             with_unit = simple(f"{field['label']} {field.get('unit', '')}")  # as our own export writes it
-            names = [simple(field["label"]), with_unit, simple(field["key"]), *FIELD_NAMES.get(field["key"], [])]
+            names = [simple(field["label"]), with_unit, simple(field["key"]), *field.get("called", [])]
             found[f"data.{field['key']}"] = names
     return found
 
@@ -131,13 +103,7 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
     if "title" not in columns.values():
         raise NoTitle(_("None of the columns looks like a title. Say below which one is."), table.headings)
     heading_of = {target: heading for heading, target in columns.items()}
-    numbers = {
-        f"data.{field['key']}"
-        for found in BUILTIN_TYPES
-        if found["lookup"] == kind
-        for field in found["fields"]
-        if field["kind"] == "number"
-    }
+    numbers = {f"data.{field['key']}" for field in packages.about(kind).get("fields", ()) if field["kind"] == "number"}
     dates = day_form([row.get(heading_of.get("acquired_on"), "") for _, row in table.rows])
     top = max((float(r) for r in _numbers(table, heading_of.get("rating"))), default=5)
 
@@ -179,7 +145,7 @@ def read_spreadsheet(table: Table, kind: str, columns: dict[str, str] | None = N
                 review=plain(value.get("review", "")),
             )
         )
-        if kind == "comics" and not (value.get("series") or value.get("series_number")):
+        if features.of(kind, "").issues and not (value.get("series") or value.get("series_number")):
             number_comic(result.records[-1])
     return result
 

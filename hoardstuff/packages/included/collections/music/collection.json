@@ -21,6 +21,26 @@
     "uncounted": "not albums",
     "one_maker": true
   },
+  "asks": {
+    "title": "Title",
+    "maker": "Artist",
+    "publisher": "Label",
+    "year": "Year"
+  },
+  "schema": {
+    "types": ["MusicAlbum", "MusicRelease", "Product"],
+    "names": {
+      "maker": "byArtist",
+      "format": "musicReleaseFormat",
+      "label": "recordLabel",
+      "catalogue_number": "catalogNumber"
+    }
+  },
+  "shop_words": ["maker", "title", "data.format"],
+  "shops": [
+    {"name": "Discogs", "url": "https://www.discogs.com/search/?type=all&q={q}"},
+    {"name": "Bandcamp", "url": "https://bandcamp.com/search?q={q}"}
+  ],
   "fields": [
     {
       "key": "format",
@@ -28,13 +48,19 @@
       "kind": "choice",
       "options": ["CD", "LP", "7\" single", "Cassette", "Digital"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {"key": "edition", "label": "Edition", "kind": "text"},
     {"key": "label", "label": "Label", "kind": "text", "column": true},
-    {"key": "catalogue_number", "label": "Catalogue number", "kind": "text"},
+    {
+      "key": "catalogue_number",
+      "label": "Catalogue number",
+      "kind": "text",
+      "called": ["catalog number", "cat number", "catalog", "cat no"]
+    },
     {"key": "country", "label": "Country", "kind": "text"},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
     {"key": "discs", "label": "Discs", "kind": "number"},
     {"key": "tracks", "label": "Tracks", "kind": "long"}
   ]

@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff import card_games
 from hoardstuff.inventory import identifiers, seasons
+from hoardstuff.packages import COLLECTIONS
 
 from . import doubt, pictures, platforms
 from .candidate import BadCandidate, Candidate
@@ -38,56 +39,8 @@ PAGE = 10  # results to a page
 COULD_BE = 20  # cards that the phone lays beside the one in hand
 WIDER = 75  # cards that look alike, among which the other printings of the first are
 MOST_EDITIONS = 5000  # of one work
-# What a search can be narrowed by, and what each is called.
-ASKS = {
-    "books": {
-        "title": gettext_lazy("Title"),
-        "maker": gettext_lazy("Author"),
-        "publisher": gettext_lazy("Publisher"),
-        "year": gettext_lazy("Year"),
-    },
-    "screen": {
-        "title": gettext_lazy("Title"),
-        "maker": gettext_lazy("Director or actor"),
-        "year": gettext_lazy("Year"),
-    },
-    "music": {
-        "title": gettext_lazy("Title"),
-        "maker": gettext_lazy("Artist"),
-        "publisher": gettext_lazy("Label"),
-        "year": gettext_lazy("Year"),
-    },
-    "boardgames": {
-        "title": gettext_lazy("Name"),
-        "maker": gettext_lazy("Designer"),
-        "publisher": gettext_lazy("Publisher"),
-        "year": gettext_lazy("Year"),
-    },
-    "videogames": {
-        "title": gettext_lazy("Title"),
-        "maker": gettext_lazy("Developer"),
-        "publisher": gettext_lazy("Publisher"),
-        "year": gettext_lazy("Year"),
-    },
-    "comics": {
-        "title": gettext_lazy("Series"),
-        "number": gettext_lazy("Number"),
-        "publisher": gettext_lazy("Publisher"),
-        "year": gettext_lazy("Year"),
-    },
-    "lego": {
-        "title": gettext_lazy("Name"),
-        "number": gettext_lazy("Set number"),
-        "maker": gettext_lazy("Theme"),
-        "year": gettext_lazy("Year"),
-    },
-    "cards": {
-        "title": gettext_lazy("Name"),
-        "maker": gettext_lazy("Game"),
-        "publisher": gettext_lazy("Set"),
-        "number": gettext_lazy("Number"),
-    },
-}
+# What a search can be narrowed by, and what each is called, in English.
+ASKS = {package.lookup: package.spec["asks"] for package in COLLECTIONS if "asks" in package.spec}
 
 
 @dataclass

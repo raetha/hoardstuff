@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "package": "pokemon",
+  "version": "1.0.0",
+  "name": "Pokémon",
+  "about": "Cards with their sets, holo finishes and types of deck.",
+  "of": "card-games",
+  "is": {"maker": ["Pokémon", "Pokémon TCG", "Pokémon Trading Card Game"]},
+  "choices": {
+    "finish": {
+      "options": {
+        "Regular": "Regular doesn't shine anywhere.",
+        "Foil": "Foil (holo) shines in the picture only.",
+        "Reverse holo": "Reverse holo shines everywhere but in the picture."
+      }
+    }
+  },
+  "plugins": {
+    "decks": {
+      "types": {
+        "standard": {"name": "Standard", "size": 60, "exactly": true},
+        "expanded": {"name": "Expanded", "size": 60, "exactly": true},
+        "gym-leader": {"name": "Gym Leader Challenge", "size": 60, "exactly": true}
+      },
+      "parts": ["main"],
+      "kinds": [
+        {"word": "pokemon", "name": "Pokémon"},
+        {"word": "trainer", "name": "Trainers"},
+        {"word": "energy", "name": "Energy"}
+      ]
+    },
+    "card-scanning": {"small_print": {"since": 1995}}
+  },
+  "services": {"tcgplayer": "pokemon"},
+  "statistics": {"charts": [{"count": "data.kind", "most": 10}, {"count": "series", "most": 10}]}
+}

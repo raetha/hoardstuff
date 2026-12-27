@@ -21,6 +21,11 @@
     "has_sets": true,
     "quiet": true
   },
+  "called": {
+    "title": ["card name", "card"],
+    "series": ["set", "set name", "edition name", "expansion"],
+    "series_number": ["card number", "collector number", "number"]
+  },
   "fields": [
     {
       "key": "sport",
@@ -38,9 +43,15 @@
       "key": "graded_by",
       "label": "Graded by",
       "kind": "choice",
-      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"]
+      "options": ["PSA", "BGS", "CGC", "SGC", "TAG", "Other"],
+      "called": ["grading company"]
     },
     {"key": "grade", "label": "Grade", "kind": "text", "column": true},
-    {"key": "certificate_number", "label": "Certificate number", "kind": "text"}
+    {
+      "key": "certificate_number",
+      "label": "Certificate number",
+      "kind": "text",
+      "called": ["slab certification number"]
+    }
   ]
 }

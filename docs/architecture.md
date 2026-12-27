@@ -28,7 +28,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types and themes as packages".
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
-- `card_games/` has a file for each card game, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
+- `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
@@ -164,7 +164,7 @@ A `Deck` belongs to one collection of cards and to who made it, and a `DeckCard`
 - The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.
 - Colors are Scryfall's `color_identity`: also those in the text of a card, since that decides which decks it can be in with a commander. They are shown as dots of our own beside the words, not with the game's signs.
 
-**What a game has** is in `hoardstuff/card_games/`, one file for each: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors. A new file there is found by itself (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
+**What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
 
 ## What goes with something else
 
@@ -233,6 +233,9 @@ A type is a folder with a `collection.json`: its name, its words for one and mor
 
 - **No code.** A package only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
 - **Statistics** are in it too: what to add up, such as pages (`facts`), and which charts come first (`charts`). There are four kinds of chart: things counted by a detail, a number added up by a detail, how things spread over sizes, and the years they came out in. After those come the other details, by themselves. `inventory/statistics.py` draws them.
+- **What others call things** is in it as well: which columns of a spreadsheet belong to which detail (`called`), what each is in the words of schema.org for exports (`schema`), what a search can be narrowed by (`asks`), and which shops may have one (`shops`, `shop_words`). A shop is only a link, over https, and nothing goes there until someone follows it.
+- **A subtype** is a package with `of`, such as Magic for card games. It adds to one type and changes nothing in it: details, choices, statistics and what plugins need to know. There is one level. `is` says which things it is about, by a detail they have anyway: a card's game is its maker. So nobody picks a subtype, no column holds one, and adding or removing a package never touches a thing. Its details become fields of the type that say in `of` which things have them, and the form hides them for others.
+- **What a plugin needs to know** about a kind of thing is under `plugins`, by the plugin's name, such as the types of deck of a game. `packages/for_plugins.py` checks it. Patterns can't have a repeat of something that repeats, since one of those can take forever.
 - **One check for everyone** (`packages/checking.py`): for ours, and later for what someone uploads or offers to the marketplace. What it doesn't know is refused, never skipped, so a mistake in a name shows at once. It needs nothing but Python: `python -m hoardstuff.packages <folder>`. What it says is in English, for whoever makes a package.
 - **JSON, not YAML.** Python reads it without another library, and it means one thing only: in YAML, `no` can be a word or a false.
 - **A copy comes with every version** (`packages/included/`), so a server without internet lacks nothing, and a page never waits for a package. It is made by `scripts/get_packages.py` and never changed by hand: `from.json` says which commit it is from and has the fingerprint of each file, and a test compares them.
@@ -666,7 +669,7 @@ The same picture is on many printings, and a fingerprint is too coarse for the s
 3. For the Magic sets up to 1999 a small network says how likely each is, from the border's colour, the corners, the edge of the frame, the lines at the top and bottom, and the sign (`early-sets.bin`, 140 KB). It learned from 17,500 photos made from Scryfall's scans. For these sets it is better than comparing, because it has seen many cards of each.
 4. It names one or two printings only when it is 96% or 92% sure, and says which part of the card spoke most for them. The others are in a fold below. When a picture didn't load, it names none. Only the order, that number and that part go to the server, which only sorts by it what it found itself.
 
-What only some games have, such as that network and the star on foils, is in the file of the game (`SmallPrint` in `card_games/base.py`). The page gets it with the printings, so the scripts know no game by name.
+What only some games have, such as that network and the star on foils, is in the package of the game (`SmallPrint` in `card_games/base.py`). The page gets it with the printings, so the scripts know no game by name.
 
 - **All before the list shows**, so that nothing moves afterwards. If it takes over 7 seconds, or fails, the list shows without it.
 - **The small print is read too** (`static/small-print.js`), by Tesseract in a worker, from six overlapping parts, since it makes something else of the same words each time. The set and number, the set alone, or the year then leave some printings, and the comparison only chooses among those. A number counts when it was read twice or with the set, a year when it was read twice, and a printing of the year after is kept as well, since a set that comes out in January can have the year before on it. A year never overrules a sure comparison. When nothing can be read, nothing is lost. The reader is 7 MB, comes from the server itself, and only loads when the camera opens for cards.

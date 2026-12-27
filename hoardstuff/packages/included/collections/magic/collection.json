@@ -1,0 +1,90 @@
+{
+  "format": 1,
+  "package": "magic",
+  "version": "1.0.0",
+  "name": "Magic: The Gathering",
+  "about": "Cards with their sets, finishes, colors and types of deck.",
+  "of": "card-games",
+  "is": {"maker": ["Magic: The Gathering", "Magic", "MTG"]},
+  "choices": {
+    "finish": {
+      "options": {
+        "Regular": "",
+        "Foil": "Foil shines in rainbow colours all over when you tilt the card.",
+        "Etched foil": "Etched foil has a fine metallic grain, mostly on the frame, that feels slightly rough and hardly mirrors."
+      },
+      "hint": "On newer cards the small print says it too: LTC ★ EN with a star is foil, LTC • EN with a dot isn't."
+    }
+  },
+  "plugins": {
+    "decks": {
+      "types": {
+        "commander": {"name": "Commander", "size": 100, "exactly": true},
+        "standard": {"name": "Standard", "size": 60},
+        "pioneer": {"name": "Pioneer", "size": 60},
+        "modern": {"name": "Modern", "size": 60},
+        "legacy": {"name": "Legacy", "size": 60},
+        "vintage": {"name": "Vintage", "size": 60},
+        "pauper": {"name": "Pauper", "size": 60},
+        "brawl": {"name": "Brawl", "size": 60, "exactly": true},
+        "oathbreaker": {"name": "Oathbreaker", "size": 60, "exactly": true},
+        "premodern": {"name": "Premodern", "size": 60},
+        "limited": {"name": "Draft or sealed", "size": 40}
+      },
+      "parts": ["commander", "main", "side"],
+      "kinds": [
+        {"word": "land", "name": "Lands"},
+        {"word": "creature", "name": "Creatures"},
+        {"word": "planeswalker", "name": "Planeswalkers"},
+        {"word": "battle", "name": "Battles"},
+        {"word": "instant", "name": "Instants"},
+        {"word": "sorcery", "name": "Sorceries"},
+        {"word": "artifact", "name": "Artifacts"},
+        {"word": "enchantment", "name": "Enchantments"}
+      ],
+      "last": "land",
+      "styles": ["Aggro", "Midrange", "Control", "Combo", "Tempo", "Ramp", "Tribal", "Artifacts", "Tokens"],
+      "colors": {
+        "White": "#f4ecc8",
+        "Blue": "#1b6fb3",
+        "Black": "#2b2523",
+        "Red": "#c93a26",
+        "Green": "#1d7a45",
+        "Colorless": "#b9b3ab"
+      },
+      "colorless": "Colorless"
+    },
+    "card-scanning": {
+      "look_alikes": [
+        {
+          "lea": "Black border and very round corners, rounder than on any later card. No year at the bottom.",
+          "leb": "Black border and corners like on later cards. No year at the bottom.",
+          "ced": "Black border and square corners. The back says Collectors' Edition in gold.",
+          "cei": "Black border and square corners. The back says International Edition in gold.",
+          "fbb": "Black border, 1994 at the bottom, and in French, German or Italian.",
+          "4bb": "Black border, 1995 at the bottom, and in a language such as Spanish, Portuguese or Japanese."
+        },
+        {
+          "2ed": "White border, and the frame inside it has a slanted edge, as if it stood out. No year at the bottom.",
+          "3ed": "White border, and a flat frame with a thin black line around it. Paler colours. No year at the bottom.",
+          "sum": "White border, and 1994 at the bottom. Darker colours than Revised.",
+          "4ed": "White border, and 1995 at the bottom.",
+          "5ed": "White border, and 1997 at the bottom."
+        }
+      ],
+      "small_print": {
+        "since": 1993,
+        "foil_mark": [2, 83.6, 18, 87],
+        "foil_since": 2014,
+        "promo_set": "p(\\w{3,})",
+        "copied_number": "(?=\\d*[A-Z])([A-Z\\d]{3,5})-(\\w+)",
+        "early_sets": "early-sets.bin"
+      },
+      "backs": ["d234827fffd661b26a52485491cfad732d4b7d88002d9e6f2deb7ca000089e6f"]
+    }
+  },
+  "services": {"tcgplayer": "magic"},
+  "statistics": {
+    "charts": [{"count": "data.colors"}, {"count": "data.kind", "most": 10}, {"count": "series", "most": 10}]
+  }
+}

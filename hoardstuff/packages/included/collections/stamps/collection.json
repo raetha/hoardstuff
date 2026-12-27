@@ -31,7 +31,8 @@
       "key": "format",
       "label": "Format",
       "kind": "choice",
-      "options": ["Single", "Pair or strip", "Block", "Sheet", "Booklet", "First day cover"]
+      "options": ["Single", "Pair or strip", "Block", "Sheet", "Booklet", "First day cover"],
+      "called": ["binding", "media", "media type", "media format"]
     },
     {"key": "face_value", "label": "Face value", "kind": "text", "column": true},
     {
@@ -39,7 +40,8 @@
       "label": "Catalogue number",
       "kind": "text",
       "hint": "Such as Scott 120 or Michel 45.",
-      "column": true
+      "column": true,
+      "called": ["catalog number", "cat number", "catalog", "cat no"]
     },
     {
       "key": "variety",

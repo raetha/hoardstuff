@@ -26,6 +26,25 @@
       "number": "number"
     }
   },
+  "asks": {
+    "title": "Series",
+    "number": "Number",
+    "publisher": "Publisher",
+    "year": "Year"
+  },
+  "schema": {
+    "types": ["ComicIssue", "Product"],
+    "names": {
+      "maker": "author",
+      "artists": "artist",
+      "series_number": "issueNumber",
+      "published": "datePublished",
+      "pages": "numberOfPages",
+      "language": "inLanguage",
+      "edition": "variantCover",
+      "characters": "character"
+    }
+  },
   "fields": [
     {
       "key": "format",
@@ -33,7 +52,8 @@
       "kind": "choice",
       "options": ["Single issue", "Paperback", "Hardcover", "Digital"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {
       "key": "file",
@@ -49,23 +69,41 @@
       "hint": "Such as a variant cover, or a second printing."
     },
     {"key": "artists", "label": "Art", "kind": "list", "work": true},
-    {"key": "publisher", "label": "Publisher", "kind": "text", "column": true},
-    {"key": "published", "label": "Published", "kind": "text", "column": true},
-    {"key": "pages", "label": "Pages", "kind": "number"},
+    {"key": "publisher", "label": "Publisher", "kind": "text", "column": true, "called": ["publisher name"]},
+    {
+      "key": "published",
+      "label": "Published",
+      "kind": "text",
+      "column": true,
+      "called": ["publication date", "cover date"]
+    },
+    {"key": "pages", "label": "Pages", "kind": "number", "called": ["number of pages", "page count"]},
     {"key": "grade", "label": "Grade", "kind": "text", "hint": "Such as 9.8.", "column": true},
     {
       "key": "graded_by",
       "label": "Graded by",
       "kind": "text",
-      "hint": "Such as CGC, for a comic sealed in a case."
+      "hint": "Such as CGC, for a comic sealed in a case.",
+      "called": ["grading company"]
     },
-    {"key": "certificate_number", "label": "Certificate number", "kind": "text"},
+    {
+      "key": "certificate_number",
+      "label": "Certificate number",
+      "kind": "text",
+      "called": ["slab certification number"]
+    },
     {"key": "arcs", "label": "Story arcs", "kind": "list", "work": true},
     {"key": "characters", "label": "Characters", "kind": "list", "work": true},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "called": ["genres"]},
     {"key": "age_rating", "label": "Age rating", "kind": "text"},
     {"key": "language", "label": "Language", "kind": "text"},
-    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+    {
+      "key": "summary",
+      "label": "Summary",
+      "kind": "long",
+      "work": true,
+      "called": ["description", "plot", "synopsis"]
+    }
   ],
   "statistics": {
     "facts": [

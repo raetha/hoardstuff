@@ -18,6 +18,16 @@
     "named_by_title": "never",
     "in_shops": false
   },
+  "schema": {
+    "types": ["Product"],
+    "names": {
+      "format": "category",
+      "metals": "material",
+      "size": "size",
+      "weight": "weight",
+      "serial_number": "serialNumber"
+    }
+  },
   "fields": [
     {
       "key": "format",
@@ -25,7 +35,8 @@
       "kind": "choice",
       "options": ["Ring", "Earrings", "Necklace", "Pendant", "Bracelet", "Brooch or pin", "Watch", "Cufflinks", "Set", "Other"],
       "filter": true,
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {
       "key": "metals",
@@ -34,7 +45,8 @@
       "hint": "Such as 18k gold, sterling silver.",
       "pick": true,
       "column": true,
-      "report": true
+      "report": true,
+      "called": ["metals", "material"]
     },
     {
       "key": "stones",
@@ -43,21 +55,24 @@
       "hint": "Such as diamond, pearl.",
       "pick": true,
       "column": true,
-      "report": true
+      "report": true,
+      "called": ["stone", "gemstone", "gemstones", "gems"]
     },
     {
       "key": "carats",
       "label": "Weight of the stones",
       "kind": "text",
       "hint": "Such as 0.5 ct in all.",
-      "report": true
+      "report": true,
+      "called": ["carat", "carat weight"]
     },
     {
       "key": "size",
       "label": "Size",
       "kind": "text",
       "hint": "Such as ring size 7, or 45 cm long.",
-      "report": true
+      "report": true,
+      "called": ["dimensions", "measurements"]
     },
     {"key": "weight", "label": "Weight", "kind": "number", "unit": "g"},
     {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
@@ -66,15 +81,23 @@
       "label": "Marks",
       "kind": "text",
       "hint": "Such as 925, 750 or a maker's mark.",
-      "report": true
+      "report": true,
+      "called": ["markings", "hallmark", "hallmarks", "inscription"]
     },
     {
       "key": "graded_by",
       "label": "Report or certificate from",
       "kind": "text",
-      "hint": "Such as GIA, for a diamond."
+      "hint": "Such as GIA, for a diamond.",
+      "called": ["grading company"]
     },
-    {"key": "certificate_number", "label": "Certificate number", "kind": "text", "report": true},
+    {
+      "key": "certificate_number",
+      "label": "Certificate number",
+      "kind": "text",
+      "report": true,
+      "called": ["slab certification number"]
+    },
     {
       "key": "serial_number",
       "label": "Serial number",
@@ -83,7 +106,13 @@
       "private": true,
       "report": true
     },
-    {"key": "summary", "label": "About it", "kind": "long", "hint": "What it looks like, or the story behind it."},
+    {
+      "key": "summary",
+      "label": "About it",
+      "kind": "long",
+      "hint": "What it looks like, or the story behind it.",
+      "called": ["description", "plot", "synopsis"]
+    },
     {
       "key": "provenance",
       "label": "Where it came from",

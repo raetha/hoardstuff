@@ -10,6 +10,7 @@ import pytest
 from django.utils import translation
 
 from hoardstuff import packages
+from hoardstuff.importing import spreadsheet
 from hoardstuff.inventory import features, wording
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.packages import checking
@@ -25,6 +26,9 @@ BOOKS = packages.INCLUDED / "collections" / "books"
 
 
 PAGES = {"sum": "pages", "label": "Pages in all", "largest": "The longest", "says": "{n} pages"}
+
+
+SHOP = {"name": "A", "url": "https://a.example/search?q={q}"}
 
 
 def _books(**changes) -> dict:
@@ -85,6 +89,24 @@ def test_the_check_knows_what_the_app_does():
         ({"fields": [{"key": "a", "label": "A", "kind": "number", "upto": ["b"]}]}, "goes up to"),
         ({"fields": [{"key": "a", "label": "A", "kind": "text", "work": False}]}, "can only be true"),
         ({"fields": [{"key": "a", "label": "A", "kind": "text", "run": "x"}]}, "“run”, which isn't known"),
+        ({"asks": {"colour": "Colour"}}, "“asks” can have"),
+        ({"asks": {"title": 3}}, "a name that can't be one"),
+        ({"called": {"pages": ["length"]}}, "“called” can have"),
+        ({"called": {"title": "name"}}, "a list of short texts"),
+        ({"schema": {"types": ["Book"]}}, "“types”, which is a list, and “names”"),
+        ({"schema": {"types": [["Book"]], "names": {}}}, "a name that can't be one"),
+        ({"schema": {"types": ["Book"], "names": {"pages": "@id"}}}, "a name that can't be one"),
+        ({"shop_words": ["colour"]}, "is a list of some of"),
+        ({"shops": {}}, "a list of at most 8"),
+        ({"shops": ["A"]}, "needs a name"),
+        ({"shops": [{"name": "A"}]}, "either “url” or “by_country”"),
+        ({"shops": [SHOP | {"by_country": {"com": SHOP["url"]}}]}, "either “url” or “by_country”"),
+        ({"shops": [SHOP | {"url": "javascript:alert({q})"}]}, "starts with https://"),
+        ({"shops": [SHOP | {"url": "https://{q}.example/"}]}, "starts with https://"),
+        ({"shops": [SHOP | {"url": "https://me@a.example/{q}"}]}, "starts with https://"),
+        ({"shops": [{"name": "A", "by_country": {"moon": SHOP["url"]}}]}, "for some of: com"),
+        ({"shops": [SHOP | {"only": {"data.weight": ["1"]}}]}, "“only” is about one of"),
+        ({"shops": [SHOP | {"only": {"data.format": "Ebook"}}]}, "a list of short texts"),
         ({"statistics": {"page": []}}, "can have “facts” and “charts”"),
         ({"statistics": {"facts": {}}}, "have to be lists"),
         ({"statistics": {"facts": [{"sum": "format"}]}}, "the key of a number"),
@@ -203,6 +225,15 @@ def test_the_command_says_which_are_fine(books, capsys):
     (books / NAME).write_text(json.dumps(_books(version="new")))
     assert main([str(books)]) == 1 and "three numbers" in capsys.readouterr().out
     assert main([str(packages.INCLUDED)]) == 0
+
+
+def test_other_names_of_columns_stay_out_of_the_database():
+    spec = next(spec for spec in packages.about("books")["fields"] if spec["key"] == "pages")
+    assert spec["called"] and not any("called" in field for one in packages.COLLECTIONS for field in one.row["fields"])
+
+
+def test_what_a_package_knows_of_a_common_column_is_known(db):
+    assert set(checking.COMMON) == set(spreadsheet.NAMES)
 
 
 # ---- themes

@@ -20,6 +20,24 @@
     "progress": "played through",
     "machine": true
   },
+  "asks": {
+    "title": "Title",
+    "maker": "Developer",
+    "publisher": "Publisher",
+    "year": "Year"
+  },
+  "schema": {
+    "types": ["VideoGame", "Product"],
+    "names": {
+      "platform": "gamePlatform",
+      "modes": "playMode",
+      "age_rating": "contentRating"
+    }
+  },
+  "shop_words": ["title", "data.platform"],
+  "shops": [
+    {"name": "Steam", "url": "https://store.steampowered.com/search/?term={q}", "only": {"data.platform": ["Windows", "Mac", "Linux"]}}
+  ],
   "fields": [
     {
       "key": "platform",
@@ -34,7 +52,8 @@
       "label": "Format",
       "kind": "choice",
       "options": ["Disc", "Cartridge", "Floppy disk", "Cassette", "Digital"],
-      "column": true
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
     },
     {
       "key": "shop",
@@ -53,12 +72,18 @@
       "column": true
     },
     {"key": "edition", "label": "Edition", "kind": "text"},
-    {"key": "publisher", "label": "Publisher", "kind": "text"},
+    {"key": "publisher", "label": "Publisher", "kind": "text", "called": ["publisher name"]},
     {"key": "region", "label": "Region", "kind": "text"},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
     {"key": "modes", "label": "Ways to play", "kind": "list", "work": true},
     {"key": "max_players", "label": "Most players", "kind": "number"},
     {"key": "age_rating", "label": "Age rating", "kind": "text"},
-    {"key": "summary", "label": "Summary", "kind": "long", "work": true}
+    {
+      "key": "summary",
+      "label": "Summary",
+      "kind": "long",
+      "work": true,
+      "called": ["description", "plot", "synopsis"]
+    }
   ]
 }

@@ -10,8 +10,8 @@ from django.db.models import Q
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
+from hoardstuff import card_games
 from hoardstuff.accounts.models import User
-from hoardstuff.card_games.magic import GAME as MAGIC
 from hoardstuff.decks.keeping import put as put_in_deck
 from hoardstuff.files import keeping
 from hoardstuff.groups.models import Group
@@ -24,6 +24,7 @@ from hoardstuff.plugins import Status, comic_title, series_name
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
+MAGIC = card_games.of("Magic").name
 PASSWORD = "look-around"
 
 # how far, and the rating | titles
@@ -709,11 +710,15 @@ class Command(BaseCommand):
 
     def _decks(self, cards) -> None:
         cards.decks.create(
-            owner=cards.owner, name="Artifact Deck", game=MAGIC.name, format="commander", style="Artifacts",
+            owner=cards.owner, name="Artifact Deck", game=MAGIC, format="commander", style="Artifacts",
             note="Needs more ways to draw cards.",
         )  # fmt: skip
         cards.decks.create(
-            owner=cards.owner, name="Old friends", game=MAGIC.name, format="custom", format_name="Kitchen table"
+            owner=cards.owner,
+            name="Old friends",
+            game=MAGIC,
+            format="custom",
+            format_name="Kitchen table",
         )
         for title, kind, colors, many, name, inside in rows(PLAYED):
             card = cards.items.get(title=title)

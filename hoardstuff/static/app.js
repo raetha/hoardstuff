@@ -127,6 +127,16 @@ window.interpolate ??= (words, values) => words.replace(/%\((\w+)\)s/g, (match, 
       format.addEventListener("change", fit);
       fit();
     }
+    // Details that only some kinds have, such as the cards of one game. packages.plain on the server is the same.
+    const plain = (text) => text.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]/gu, "");
+    for (const field of root.querySelectorAll("[data-of]")) {
+      const way = $(`[name=${field.dataset.way}]`, root);
+      const fit = () => {
+        field.hidden = !field.dataset.of.split(",").includes(plain(way.value)) && !$("input, select, textarea", field).value;
+      };
+      way?.addEventListener("input", fit);
+      if (way) fit();
+    }
   };
   wire(document);
   document.addEventListener("filled", (event) => wire(event.target));
