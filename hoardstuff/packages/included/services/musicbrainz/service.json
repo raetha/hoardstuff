@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "musicbrainz",
+  "version": "1.0.0",
+  "name": "MusicBrainz",
+  "about": "Albums by barcode, title and artist, with their tracks and pictures of spines.",
+  "kinds": [
+    "music"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "musicbrainz.org",
+    "archive.org"
+  ]
+}

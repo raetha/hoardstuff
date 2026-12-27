@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "package": "rebrickable",
+  "version": "1.0.0",
+  "name": "Rebrickable",
+  "about": "LEGO sets by name or number, with pictures and pieces, and your set lists there.",
+  "kinds": [
+    "lego"
+  ],
+  "does": [
+    "details",
+    "account"
+  ],
+  "websites": [
+    "rebrickable.com",
+    "cdn.rebrickable.com"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "google-books",
+  "version": "1.0.0",
+  "name": "Google Books",
+  "about": "Books by ISBN and title, when Open Library doesn't know them.",
+  "kinds": [
+    "books"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "www.googleapis.com"
+  ]
+}

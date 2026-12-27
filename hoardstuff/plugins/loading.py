@@ -1,7 +1,5 @@
-import importlib
 import importlib.util
 import logging
-import pkgutil
 import re
 import sys
 from dataclasses import dataclass, field
@@ -10,7 +8,10 @@ from pathlib import Path
 
 from django.conf import settings
 
-from . import included
+from hoardstuff import packages
+from hoardstuff.lookup import limits
+
+from . import our_export
 from .base import API, Plugin
 
 log = logging.getLogger(__name__)
@@ -31,9 +32,13 @@ def in_module(module) -> list[type[Plugin]]:
     ]
 
 
-def load(path: Path):
+def module_name(path: Path, what: str) -> str:
+    return f"hoardstuff_{what}_{path.stem.replace('-', '_')}"
+
+
+def load(path: Path, what: str = "plugin"):
     """A module that isn't part of HoardStuff's own code: a file, or a folder with an __init__.py."""
-    name = f"hoardstuff_plugin_{path.stem.replace('-', '_')}"
+    name = module_name(path, what)
     start = path / "__init__.py" if path.is_dir() else path
     spec = importlib.util.spec_from_file_location(
         name, start, submodule_search_locations=[str(path)] if path.is_dir() else None
@@ -45,6 +50,35 @@ def load(path: Path):
     except BaseException:
         del sys.modules[name]
         raise
+    return module
+
+
+def _does(plugins: list[Plugin]) -> set[str]:
+    """What the plugins of a package do, as its service.json has to say it."""
+    details = ("by_identifier", "in_shops", "search", "by_id", "whole_series", "everything_of", "additions")
+    does = {
+        "details": any(one.can(way) for one in plugins for way in details),
+        "prices": any(one.can("worth") for one in plugins),
+        "files": any(one.reads_files for one in plugins),
+        "account": any(one.pulls for one in plugins),
+    }
+    return {name for name, yes in does.items() if yes}
+
+
+@cache
+def _service(package: packages.Package):
+    """The module of a service, which is kept to what its package says."""
+    spec = package.spec
+    limits.keep(module_name(package.folder, "service"), spec["websites"])
+    module = load(package.folder, "service")
+    classes = in_module(module)
+    for cls in classes:
+        cls.family = frozenset(one.key for one in classes)
+    made = [cls() for cls in classes]
+    if (does := _does(made)) != {*spec["does"]}:
+        raise ValueError(f"its service.json says it does {', '.join(spec['does'])}, but it does {', '.join(does)}")
+    if (kinds := {kind for one in made for kind in one.kinds}) != {*spec["kinds"]}:
+        raise ValueError(f"its service.json has other “kinds” than its code, which has {', '.join(sorted(kinds))}")
     return module
 
 
@@ -66,10 +100,15 @@ def _add(found: Found, module) -> None:
 
 
 def find(folder: Path) -> Found:
-    """Our own plugins, then those in *folder*. One that doesn't work is left out and never stops the rest."""
+    """The services, then what is in *folder*. One that doesn't work is left out and never stops the rest."""
     found = Found()
-    for info in pkgutil.iter_modules(included.__path__):
-        _add(found, importlib.import_module(f"{included.__name__}.{info.name}"))
+    _add(found, our_export)
+    for package in packages.SERVICES.values():
+        try:
+            _add(found, _service(package))
+        except Exception as exc:
+            log.exception("the service %s was left out", package.key)
+            found.problems[package.key] = f"{type(exc).__name__}: {exc}"
     if not folder.is_dir():
         return found
     for path in sorted(folder.iterdir()):

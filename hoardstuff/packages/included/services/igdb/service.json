@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "igdb",
+  "version": "1.0.0",
+  "name": "IGDB",
+  "about": "Video games, with box art, platforms and series.",
+  "kinds": [
+    "videogames"
+  ],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "api.igdb.com",
+    "id.twitch.tv"
+  ]
+}

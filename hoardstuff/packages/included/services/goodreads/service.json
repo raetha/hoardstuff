@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "package": "goodreads",
+  "version": "1.0.0",
+  "name": "Goodreads",
+  "about": "Books from a list out of Goodreads, with shelves, ratings and reviews.",
+  "kinds": [
+    "books",
+    "comics"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

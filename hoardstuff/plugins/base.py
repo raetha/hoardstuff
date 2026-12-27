@@ -1,6 +1,8 @@
+import hashlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from django.core.cache import cache
 from django.utils.translation import gettext as _
 
 from hoardstuff import card_games, connections
@@ -36,7 +38,7 @@ class Plugin:
     key = ""  # names it in the database, so it can never change
     name = ""
     about = ""  # one line for the person choosing it
-    kinds: tuple[str, ...] = ()  # which collections it is for: see docs/plugins.md
+    kinds: tuple[str, ...] = ()  # which collections it is for: see the marketplace's docs/services.md
     # Its icon, if it lets others show that: the d of an SVG path, 24 by 24, drawn in black on white. Or several of
     # those, each with its colour. Without one, the first letter of its name shows.
     icon: str | tuple[tuple[str, str], ...] = ""
@@ -259,20 +261,44 @@ class Plugin:
     price_days = 7  # how old a price may get. Not less than it takes the service to have new ones
     prices_own = False  # whether it only knows what things are worth that were looked up with it
 
+    # What one package holds, such as looking things up and keeping an account in step. It only gets to the keys of
+    # those. None for what isn't a package, and can do anything.
+    family: frozenset[str] | None = None
+
+    @classmethod
+    def _its_own(cls, key: str) -> str:
+        if cls.family is not None and key not in cls.family:
+            raise PermissionError(f"{cls.key} asks for the key of {key}, which isn't in the same package")
+        return key
+
+    @classmethod
+    def remember(cls, name: str, value: str, seconds: int) -> None:
+        """Keeps something for a while, such as a token that a key was traded for. Whoever has the *name* gets it back,
+        so put the key itself in the name of what it gave."""
+        cache.set(cls._called(name), value, seconds)
+
+    @classmethod
+    def recall(cls, name: str) -> str | None:
+        return cache.get(cls._called(name))
+
+    @classmethod
+    def _called(cls, name: str) -> str:
+        return f"kept:{cls.key}:{hashlib.sha256(name.encode()).hexdigest()}"
+
     @classmethod
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""
         return connections.login(cls.key)
 
-    @staticmethod
-    def linked_secret(key: str) -> str:
+    @classmethod
+    def linked_secret(cls, key: str) -> str:
         """What lets whoever is asking into the account they linked with another plugin, or nothing."""
-        return connections.linked(key)
+        return connections.linked(cls._its_own(key))
 
-    @staticmethod
-    def server_login(key: str) -> tuple[str, str]:
+    @classmethod
+    def server_login(cls, key: str) -> tuple[str, str]:
         """The client id and secret that this server's owner entered for a plugin, whoever is asking."""
-        return connections.of_server(key)
+        return connections.of_server(cls._its_own(key))
 
     @classmethod
     def ready(cls) -> bool:

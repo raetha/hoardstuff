@@ -17,7 +17,7 @@ from pathlib import Path
 from hoardstuff.colors import READABLE, contrast
 from hoardstuff.inventory.features import SHAPES, Features
 
-from . import code, for_plugins, plugin_checking
+from . import code, for_plugins, plugin_checking, service_checking
 from .parts import is_number, text, texts
 
 FORMAT = 1  # raised when a package written for the one before would no longer be understood
@@ -27,6 +27,7 @@ SECTIONS = {
     "collections": "collection.json",
     "themes": "theme.json",
     "features": "plugin.json",
+    "services": "service.json",
 }  # the folder of each kind of package, and its file
 
 VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
@@ -398,6 +399,11 @@ def plugin_problems(spec) -> list[str]:
     return _of_every(spec, needed, allowed) or plugin_checking.problems(spec)
 
 
+def service_problems(spec) -> list[str]:
+    """What is wrong with what a service.json says. Its code is for code.py."""
+    return _of_every(spec, service_checking.NEEDED, {*service_checking.NEEDED}) or service_checking.problems(spec)
+
+
 def problems(spec) -> list[str]:
     """What is wrong with what a collection.json says."""
     if found := _of_every(spec, NEEDED, KNOWN):
@@ -541,7 +547,8 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
     allowed = rf"{re.escape(main)}|README\.md|"
     in_plugin = rf"templates(/[a-z_]+\.html)?|files(/{plugin_checking.FILE.pattern})?|"
     in_plugin += r"data(/[a-z0-9-]+\.npz)?|[a-z_]+\.py"
-    allowed += in_plugin if section == "features" else r"locale(/[a-z-]+\.json)?"
+    more = {"features": in_plugin, "services": r"[a-z_]+\.py"}
+    allowed += more.get(section, r"locale(/[a-z-]+\.json)?")
     found, allowed = [], re.compile(allowed)
     for path in sorted(folder.rglob("*")):
         name = path.relative_to(folder).as_posix()
@@ -559,9 +566,11 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
         check = theme_problems
     elif section == "features":
         check = plugin_problems
+    elif section == "services":
+        check = service_problems
     elif isinstance(spec, dict) and "of" in spec:
         check = subtype_problems
-    if found := check(spec) or (code.problems(folder) if section == "features" else []):
+    if found := check(spec) or (code.problems(folder, code.INTERFACES[section]) if section in code.INTERFACES else []):
         raise Problems(found)
     for name in {name for names in spec.get("scripts", {}).values() for name in names} if section == "features" else ():
         if not (folder / "files" / name).is_file():

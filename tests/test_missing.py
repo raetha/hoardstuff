@@ -7,6 +7,7 @@ import re
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from hoardstuff_service_metron import Metron
 
 from hoardstuff import connections, lookup
 from hoardstuff.connections.models import Connection
@@ -15,7 +16,6 @@ from hoardstuff.inventory.models import Collection, CollectionType, Item, Series
 from hoardstuff.lookup import Candidate, Member, WholeSeries
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.plugins import SignInNeeded, beyond
-from hoardstuff.plugins.included.metron import Metron
 
 from .conftest import Answer
 from .test_lego_and_cards import BOLT_2010, MAGICIAN, cards, lego  # noqa: F401
@@ -249,7 +249,7 @@ def link_hardcover(person):
 
 
 def test_hardcover_lists_books_for_who_linked_it(web, people, monkeypatch):
-    from hoardstuff.plugins.included import hardcover
+    import hoardstuff_service_hardcover as hardcover
 
     listed = [
         {"position": place, "compilation": several, "book": {
@@ -283,7 +283,7 @@ def test_hardcover_lists_books_for_who_linked_it(web, people, monkeypatch):
 
 
 def test_hardcover_that_wants_a_new_sign_in_leaves_it_to_others(web, people, monkeypatch):
-    from hoardstuff.plugins.included import hardcover
+    import hoardstuff_service_hardcover as hardcover
 
     def refuse(*_asked, **_more):
         raise SignInNeeded("Link it again")

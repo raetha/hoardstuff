@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "simkl",
+  "version": "1.0.0",
+  "name": "Simkl",
+  "about": "Marks the films and series you have as watched, when they are at Simkl.",
+  "kinds": [
+    "screen"
+  ],
+  "does": [
+    "account"
+  ],
+  "websites": [
+    "api.simkl.com"
+  ]
+}

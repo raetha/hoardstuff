@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "brickeconomy",
+  "version": "1.0.0",
+  "name": "BrickEconomy",
+  "about": "What LEGO sets are worth, sealed or opened.",
+  "kinds": [
+    "lego"
+  ],
+  "does": [
+    "prices"
+  ],
+  "websites": [
+    "www.brickeconomy.com"
+  ]
+}

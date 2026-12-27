@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "tcgdex",
+  "version": "1.0.0",
+  "name": "TCGdex",
+  "about": "Pokémon cards, by name, set and number, and what they are worth.",
+  "kinds": [
+    "cards"
+  ],
+  "does": [
+    "details",
+    "prices"
+  ],
+  "websites": [
+    "api.tcgdex.net"
+  ]
+}

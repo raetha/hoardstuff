@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "comic-files",
+  "version": "1.0.0",
+  "name": "Comic files (CBZ)",
+  "about": "Digital comics you have as files.",
+  "kinds": [
+    "comics"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

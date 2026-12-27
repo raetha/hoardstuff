@@ -440,7 +440,7 @@ THING = """<items><item type="{type}" id="{id}"><name type="primary" value="{nam
 
 
 def test_boardgamegeek_lists_expansions(monkeypatch):
-    from hoardstuff.plugins.included import boardgamegeek
+    import hoardstuff_service_boardgamegeek as boardgamegeek
 
     monkeypatch.setattr(boardgamegeek.BoardGameGeek, "ready", lambda: True)
 
@@ -476,7 +476,7 @@ def test_boardgamegeek_lists_expansions(monkeypatch):
 
 
 def test_igdb_lists_what_was_made_for_a_game(monkeypatch):
-    from hoardstuff.plugins.included.igdb import Igdb
+    from hoardstuff_service_igdb import Igdb
 
     games = [
         {"id": number, "name": name, "game_type": {"type": kind}, "first_release_date": 1_460_000_000}
@@ -532,7 +532,7 @@ def test_expansions_that_were_here_before_get_their_games(games, catan):
 
 def test_wikidata_knows_a_game_by_another_name_and_kind(monkeypatch):
     """Catan is "The Settlers of Catan" there, and a game can be filed as a kind that nobody thought of."""
-    from hoardstuff.plugins.included.wikidata import Wikidata
+    from hoardstuff_service_wikidata import Wikidata
 
     def entity(number, title, *also, year=None, of=""):
         claims = {"P577": {"time": f"+{year}-00-00T00:00:00Z"}} if year else {}

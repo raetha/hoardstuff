@@ -22,6 +22,9 @@ class Package:
     locale: dict[str, dict] = field(default_factory=dict)  # by language
     folder: Path | None = None
 
+    def __hash__(self):
+        return hash(self.key)
+
     @property
     def key(self) -> str:
         return self.spec["package"]
@@ -84,6 +87,7 @@ def _with_types(every: list[Package]) -> tuple[list[Package], list[Package]]:
 COLLECTIONS, SUBTYPES = _with_types(found(INCLUDED, "collections"))
 THEMES = {package.key: package for package in found(INCLUDED, "themes")}
 PLUGINS = {package.key: package for package in found(INCLUDED, "features")}  # plugins/running.py runs them
+SERVICES = {package.key: package for package in found(INCLUDED, "services")}  # and plugins/loading.py these
 
 
 @cache

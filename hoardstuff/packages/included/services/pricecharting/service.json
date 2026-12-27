@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "package": "pricecharting",
+  "version": "1.0.0",
+  "name": "PriceCharting",
+  "about": "What video games are worth, going by recent sales.",
+  "kinds": [
+    "videogames"
+  ],
+  "does": [
+    "prices"
+  ],
+  "websites": [
+    "www.pricecharting.com"
+  ]
+}

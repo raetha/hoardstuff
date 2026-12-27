@@ -4,6 +4,7 @@ with a real account."""
 import json
 import re
 
+import hoardstuff_service_rebrickable as rebrickable
 import pytest
 import requests
 from django.utils import timezone
@@ -14,7 +15,6 @@ from hoardstuff.importing.saving import Known
 from hoardstuff.importing.spreadsheet import guess
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.plugins import Record
-from hoardstuff.plugins.included import rebrickable
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link, OutsideId, Personal
 

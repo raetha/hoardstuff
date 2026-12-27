@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "brickset",
+  "version": "1.0.0",
+  "name": "Brickset",
+  "about": "LEGO sets with barcodes, minifigures and ages, and your collection there.",
+  "kinds": [
+    "lego"
+  ],
+  "does": [
+    "details",
+    "account"
+  ],
+  "websites": [
+    "brickset.com"
+  ]
+}

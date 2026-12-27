@@ -205,7 +205,7 @@ def test_a_list_without_any_of_their_things_is_another_series(web):
 
 
 def test_igdb_lists_whole_games_and_not_what_is_added_to_them(monkeypatch):
-    from hoardstuff.plugins.included.igdb import Igdb
+    from hoardstuff_service_igdb import Igdb
 
     asked = []
 
@@ -424,7 +424,7 @@ def test_a_series_that_is_gone_is_forgotten(shelf, earthsea):
 
 
 def test_a_plugin_with_a_mistake_doesnt_break_the_page(monkeypatch, shelf):
-    from hoardstuff.plugins.included.wikidata import Wikidata
+    from hoardstuff_service_wikidata import Wikidata
 
     monkeypatch.setattr(Wikidata, "whole_series", lambda *_: json.loads("{"))
     with pytest.raises(SourceError, match="can't be read"):

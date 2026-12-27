@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "upcitemdb",
+  "version": "1.0.0",
+  "name": "UPCitemdb",
+  "about": "What shops call the thing with a barcode.",
+  "kinds": [],
+  "does": [
+    "details"
+  ],
+  "websites": [
+    "api.upcitemdb.com"
+  ]
+}

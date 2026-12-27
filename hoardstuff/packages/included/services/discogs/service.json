@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "package": "discogs",
+  "version": "1.0.0",
+  "name": "Discogs",
+  "about": "Pressings of records, CDs and tapes, and your collection there.",
+  "kinds": [
+    "music"
+  ],
+  "does": [
+    "details",
+    "files",
+    "account"
+  ],
+  "websites": [
+    "api.discogs.com",
+    "musicbrainz.org"
+  ]
+}

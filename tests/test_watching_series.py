@@ -2,6 +2,8 @@
 
 from datetime import date
 
+import hoardstuff_service_simkl as simkl
+import hoardstuff_service_trakt as trakt
 import pytest
 from django.utils import timezone
 
@@ -9,7 +11,6 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.inventory import removing
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.plugins import ServiceError
-from hoardstuff.plugins.included import simkl, trakt
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link, Personal
 

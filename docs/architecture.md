@@ -28,7 +28,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `packages/` reads and checks types that come as packages, and has a copy of ours. See "Types, themes and plugins as packages".
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
-- `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](card-games.md)).
+- `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md)).
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
@@ -159,7 +159,7 @@ A deck is a bundle ([What plugins keep](#what-plugins-keep)) that belongs to one
 - The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.
 - Colors are Scryfall's `color_identity`: also those in the text of a card, since that decides which decks it can be in with a commander. They are shown as dots of our own beside the words, not with the game's signs.
 
-**The pages** are the plugin's, in the marketplace's `features/decks/`. **What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
+**The pages** are the plugin's, in the marketplace's `features/decks/`. **What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (the marketplace's [docs/card-games.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md)). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
 
 ## What plugins keep
 
@@ -173,7 +173,7 @@ Everything that a plugin stores is in two tables, whichever plugin it is. A `Bun
 
 ## Plugins with features
 
-A plugin that adds a feature, such as Decks, is a folder in the marketplace's `features/`: a `plugin.json` with what it asks for and keeps, its code, and its pages. A type's package names the plugins it is for. Services are still plugins of [another kind](plugins.md).
+A plugin that adds a feature, such as Decks, is a folder in the marketplace's `features/`: a `plugin.json` with what it asks for and keeps, its code, and its pages. A type's package names the plugins it is for. Services are packages with code too: see "Other services".
 
 - **One interface** (`plugins/features.py`). A plugin imports from there and from a short list of harmless parts of Python. It gets a `Here`, which stands for one person looking at one collection, and through it stand-ins for things and for what it keeps (`plugins/here.py`). So who may see and change what is decided in one place, and a plugin that forgets to ask can't show more than the person may see. Private details never get there.
 - **What it asks for** (`permissions`) is said in words to whoever installs it (`plugins/asking.py`), and using anything else fails.
@@ -637,7 +637,7 @@ A home server has little to spare, so what someone can take is limited, most of 
 - `lookup.again` asks a source for its own record of a thing it found before. A job does that for each thing every 30 days, or as Settings says, a few at a time and the longest unchecked first. UPCitemdb is left out: it only has shop names, and allows 100 requests a day.
 - **Keys and accounts** (`hoardstuff/connections/`) have one place each. A lookup key is the server's, for everyone. A `personal` one is each person's, because the service wants that, and an account with someone's own lists is too. A request uses the personal keys of whoever makes it, a refresh those of the collection's owner. People and families could once hold any key, and the nearest one counted. That showed three boxes for one key, and nobody could tell whether another was already filled in. Keys from then still work for whoever had them while the server has none (`connections.earlier`): nobody loses anything, and nobody's own key serves others unless they say so.
 - **The pages about sources** (`connections/sources.py`) list every plugin that finds details or prices, under the built-in type it is for, or under Several types, and say whether it is on for whoever looks. It is one page: administrators have the server's boxes on it, and everyone those for personal keys. What needs no key is there too. Choosing a type is a link, so it works without JavaScript, and Save then only touches the keys on the page. Each key links to its steps in the guide.
-- The sources are [plugins](plugins.md), so anyone can add one. A plugin's `rank` says when it is asked, and an unexpected failure in one is logged and shown as a source that couldn't answer. `lookup/` decides what to ask and keeps the requests; it never names a source.
+- The sources are [services](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md), so anyone can add one. A service's `rank` says when it is asked, and an unexpected failure in one is logged and shown as a source that couldn't answer. `lookup/` decides what to ask and keeps the requests; it never names a source.
 
 
 ### Cards by their picture
@@ -683,9 +683,12 @@ A function decorated with `@jobs.every(minutes=…)` runs in a thread of the web
 
 ## Other services
 
-Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a class that says what it can do, which is reading a file, or fetching from and writing to someone's account. Ours and other people's are the same kind of class. [plugins.md](plugins.md) is the guide, and [integrations.md](integrations.md) lists what each service allows.
+Every service to look things up at, import from or sync with is a package in the marketplace's `services/`: a `service.json` that says what it is for, what it does and which websites it asks, and its code, a class made from `Plugin` (`hoardstuff/plugins/base.py`). Ours and other people's are the same kind. [services.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md) is the guide, and [integrations.md](integrations.md) lists what each service allows.
 
-- Plugins only turn what a service has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
+- **A service is kept to what its package says,** since that is what people see before they install it. It asks only the websites it names (`lookup/limits.py`), also when it hands an address to our own code. Its code is checked like that of other plugins (`packages/code.py`), with an interface of its own. It gets only the keys and accounts of the classes in its own package (`Plugin._its_own`). `plugins/loading.py` compares the rest when it starts, and leaves out one that differs, or fails, without stopping others.
+- Pictures aren't kept to those websites: `covers.py` fetches them, from public addresses only, and re-encodes them.
+- A `.py` file in the folder `/plugins` is a service that nobody checked, for whoever makes one or needs one only for themselves.
+- Services only turn what a site has into records and back. They never touch the database, so who may see and change what is decided in one place, and a file can be shown before anything is saved.
 - A record keeps facts about the thing apart from what one person made of it: reading status, dates, progress, rating and review.
 - `importing/saving.py` puts records into a collection. A thing already there is recognised by its number at that service (`OutsideId`), then its barcode, then its title and maker, and each one answers for one record, so two copies stay two. Someone else's copy doesn't answer for one that the list says they own. What a file says counts as the person's own word, so no lookup replaces it.
 - Tags in a file become lists of whoever brings it in, if they want that.
@@ -715,7 +718,7 @@ Every service to import from or sync with is a plugin (`hoardstuff/plugins`): a 
 - `Export(mine=True)` holds only what belongs to whoever asks, from every collection they see, so each person in a group can leave with complete records of their own.
 - No standard file format exists for lists of things people own. What comes closest is the vocabulary of [schema.org](https://schema.org/), which has books, films, music and games. So JSON and YAML are JSON-LD: `exporting/linked.py` says which of our names are schema.org's, and the rest get an address of their own. For books, the CSV file that Goodreads writes is what other trackers read, so that is a format too.
 - `Export(whole=True)` also takes what isn't in any collection: all lists, wish lists and places. Gifts that others marked are left out without a word.
-- `plugins/included/hoardstuff.py` reads an export as one more list, for a collection of another type. Any other way in leads to the pages below.
+- `plugins/our_export.py` reads an export as one more list, for a collection of another type. Any other way in leads to the pages below.
 - `format_version` in the file goes up when something in it changes its name or meaning.
 - Column headings are ones that the spreadsheet import knows, so an exported CSV file can be read back.
 - A zip file is sent while it is being made, since pictures of a large collection fit neither in memory nor in the container's `/tmp`, which is memory too.

@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "package": "storygraph",
+  "version": "1.0.0",
+  "name": "StoryGraph",
+  "about": "Books from a list out of StoryGraph, with every time you read them.",
+  "kinds": [
+    "books"
+  ],
+  "does": [
+    "files"
+  ],
+  "websites": []
+}

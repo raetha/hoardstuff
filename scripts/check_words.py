@@ -44,11 +44,13 @@ LEFT_ALONE = {
     "siteconfig/copying.py",
     "env.py",
     "lookup/platforms.py",  # names
+    "lookup/limits.py",
     "packages/__main__.py",  # for whoever makes a package, in English like the guide for that
     "packages/checking.py",
     "packages/code.py",
     "packages/for_plugins.py",
     "packages/plugin_checking.py",
+    "packages/service_checking.py",
     "plugins/asking.py",  # the rest is for whoever makes a plugin
 }
 SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
@@ -211,7 +213,7 @@ def check() -> list[str]:
             or {"vendor", "fonts", "migrations", "management", "locale"} & set(inside.parts)
         ):
             continue
-        find = in_plugin if path.parent.name == "included" else KINDS[path.suffix]
+        find = in_plugin if "services" in inside.parts else KINDS[path.suffix]
         problems += [
             f"hoardstuff/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(path.read_text())
         ]

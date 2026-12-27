@@ -14,6 +14,9 @@ from hoardstuff.accounts.models import User
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.plugins.loading import loaded
+
+loaded()  # tests import services as hoardstuff_service_…, which are there from here on
 
 
 @pytest.fixture(autouse=True)

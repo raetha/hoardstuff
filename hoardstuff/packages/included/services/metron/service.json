@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "metron",
+  "version": "1.0.0",
+  "name": "Metron",
+  "about": "Comics with every cover and the full barcode, and your collection there.",
+  "kinds": [
+    "comics"
+  ],
+  "does": [
+    "details",
+    "account"
+  ],
+  "websites": [
+    "metron.cloud"
+  ]
+}

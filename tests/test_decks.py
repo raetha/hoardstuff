@@ -8,6 +8,7 @@ from django.apps import apps
 from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
+from hoardstuff_service_scryfall import Scryfall
 
 from hoardstuff import packages
 from hoardstuff.bundles import keeping as bundles
@@ -20,7 +21,6 @@ from hoardstuff.lookup import Candidate
 from hoardstuff.plugins import running
 from hoardstuff.plugins.here import Bundle as Deck
 from hoardstuff.plugins.here import Here, Row
-from hoardstuff.plugins.included.scryfall import Scryfall
 
 MAGIC, POKEMON, YUGIOH = "Magic: The Gathering", "Pokémon", "Yu-Gi-Oh!"
 pytestmark = pytest.mark.django_db

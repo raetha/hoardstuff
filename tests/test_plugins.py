@@ -5,13 +5,12 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
+import hoardstuff_service_hardcover as hardcover
 import pytest
-from django.conf import settings
 
 from hoardstuff import lookup, plugins
 from hoardstuff.importing import read
 from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
-from hoardstuff.plugins.included import hardcover
 from hoardstuff.plugins.loading import Found, find, loaded
 from hoardstuff.plugins.signin import GRANT, DeviceSignIn, Tokens, begin, finish, renew
 
@@ -113,7 +112,7 @@ def test_the_servers_own_plugins(tmp_path):
     found = find(tmp_path)
     assert {"shelfie", "boxed", "goodreads"} <= set(found.plugins)
     assert set(found.problems) == {"broken.py", "empty.py", "newer.py", "again.py", "badkey.py"}
-    assert type(found.plugins["goodreads"]).__module__.startswith("hoardstuff.")
+    assert type(found.plugins["goodreads"]).__module__ == "hoardstuff_service_goodreads"
 
 
 @pytest.fixture
@@ -322,9 +321,41 @@ def test_hardcover_says_no(service, plugin, account, monkeypatch):
         plugin.check(account)
 
 
-def test_the_guides_example(shelfie):
-    guide = (settings.BASE_DIR / "docs" / "plugins.md").read_text()
-    shelfie(guide.split("## Reading a file")[1].split("```python\n")[1].split("```")[0])
+READS_A_FILE = """
+from hoardstuff.plugins import Plugin, Record, amount, day, filled, identifier, read_rows, whole
+
+
+class Shelfie(Plugin):
+    key = "shelfie"
+    name = "Shelfie"
+    about = "Your books, and what you paid."
+    kinds = ("books",)
+    file_help = "In Shelfie: Settings, then Export."
+    file_link = "https://shelfie.example/settings/export"
+
+    def recognises(self, file):
+        return file.has("Shelfie ID", "Book")
+
+    def read_file(self, file):
+        return read_rows(self.key, file, record_of)
+
+
+def record_of(row, line):
+    return Record(
+        title=row["Book"],
+        line=line,
+        maker=row.get("Writer", ""),
+        identifier=identifier(row.get("ISBN", "")) or "",
+        data=filled(pages=whole(row.get("Pages", ""))),
+        acquired_on=day(row.get("Bought", "")),
+        price=amount(row.get("Paid", "")),
+        source_id=row["Shelfie ID"],
+    )
+"""
+
+
+def test_a_file_is_read_with_the_help_there_is(shelfie):
+    shelfie(READS_A_FILE)
     content = b"Shelfie ID,Book,Writer,ISBN,Pages,Bought,Paid\n9,Dune,Frank Herbert,0441013597,658,2024-01-02,$9.99\n"
     [dune] = read(content, "books").records
     assert (dune.identifier, dune.data, dune.price) == ("9780441013593", {"pages": 658}, Decimal("9.99"))

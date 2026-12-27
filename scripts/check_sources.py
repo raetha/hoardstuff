@@ -40,24 +40,27 @@ from hoardstuff.lookup import (  # noqa: E402
     whole_series,
 )
 from hoardstuff.lookup.http import SourceError, body_of  # noqa: E402
-from hoardstuff.plugins.included.boardgamegeek import BoardGameGeek  # noqa: E402
-from hoardstuff.plugins.included.brickset import Brickset  # noqa: E402
-from hoardstuff.plugins.included.discogs import Discogs  # noqa: E402
-from hoardstuff.plugins.included.google_books import GoogleBooks  # noqa: E402
-from hoardstuff.plugins.included.grand_comics_database import GrandComicsDatabase  # noqa: E402
-from hoardstuff.plugins.included.igdb import Igdb  # noqa: E402
-from hoardstuff.plugins.included.metron import Metron  # noqa: E402
-from hoardstuff.plugins.included.musicbrainz import MusicBrainz  # noqa: E402
-from hoardstuff.plugins.included.numista import Numista  # noqa: E402
-from hoardstuff.plugins.included.open_library import OpenLibrary  # noqa: E402
-from hoardstuff.plugins.included.rebrickable import Rebrickable  # noqa: E402
-from hoardstuff.plugins.included.scryfall import Scryfall  # noqa: E402
-from hoardstuff.plugins.included.tcgdex import TcgDex  # noqa: E402
-from hoardstuff.plugins.included.tmdb import Tmdb  # noqa: E402
-from hoardstuff.plugins.included.upcitemdb import UpcItemDb  # noqa: E402
-from hoardstuff.plugins.included.wikidata import Wikidata  # noqa: E402
-from hoardstuff.plugins.included.ygoprodeck import YgoProDeck  # noqa: E402
 from hoardstuff.plugins.loading import loaded  # noqa: E402
+
+loaded()  # each service can be imported from here on
+from hoardstuff_service_boardgamegeek import BoardGameGeek  # noqa: E402
+from hoardstuff_service_brickset import Brickset  # noqa: E402
+from hoardstuff_service_discogs import Discogs  # noqa: E402
+from hoardstuff_service_google_books import GoogleBooks  # noqa: E402
+from hoardstuff_service_grand_comics_database import GrandComicsDatabase  # noqa: E402
+from hoardstuff_service_igdb import Igdb  # noqa: E402
+from hoardstuff_service_metron import Metron  # noqa: E402
+from hoardstuff_service_musicbrainz import MusicBrainz  # noqa: E402
+from hoardstuff_service_numista import Numista  # noqa: E402
+from hoardstuff_service_open_library import OpenLibrary  # noqa: E402
+from hoardstuff_service_rebrickable import Rebrickable  # noqa: E402
+from hoardstuff_service_scryfall import Scryfall  # noqa: E402
+from hoardstuff_service_tcgdex import TcgDex  # noqa: E402
+from hoardstuff_service_tmdb import Tmdb  # noqa: E402
+from hoardstuff_service_upcitemdb import UpcItemDb  # noqa: E402
+from hoardstuff_service_wikidata import Wikidata  # noqa: E402
+from hoardstuff_service_ygoprodeck import YgoProDeck  # noqa: E402
+
 from hoardstuff.plugins.looking import Thing  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "hardcover",
+  "version": "1.0.0",
+  "name": "Hardcover",
+  "about": "Keeps books, reading dates, ratings and progress the same here and there, and knows series.",
+  "kinds": [
+    "books"
+  ],
+  "does": [
+    "details",
+    "account"
+  ],
+  "websites": [
+    "api.hardcover.app"
+  ]
+}

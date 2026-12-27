@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "package": "ygoprodeck",
+  "version": "1.0.0",
+  "name": "YGOPRODeck",
+  "about": "Yu-Gi-Oh! cards, with every set they are in and what they are worth.",
+  "kinds": [
+    "cards"
+  ],
+  "does": [
+    "details",
+    "prices"
+  ],
+  "websites": [
+    "db.ygoprodeck.com"
+  ]
+}

@@ -7,6 +7,8 @@ from datetime import date, datetime
 from decimal import Decimal
 from importlib import import_module
 
+import hoardstuff_service_open_library as open_library
+import hoardstuff_service_wikidata as wikidata
 import pytest
 import requests
 from django.core.cache import cache
@@ -20,7 +22,6 @@ from hoardstuff.lookup import Candidate, Member, WholeSeries, doubt, http
 from hoardstuff.lookup.comics import read as read_comic
 from hoardstuff.plugins import Record, ServiceError, Status, web
 from hoardstuff.plugins.files import whole
-from hoardstuff.plugins.included import open_library, wikidata
 from hoardstuff.plugins.looking import Worth
 from hoardstuff.tracking import syncing
 from hoardstuff.tracking.models import Link

@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import requests
 from django.utils.translation import gettext as _
 
+from hoardstuff.lookup import limits
 from hoardstuff.lookup.doubt import loads
 from hoardstuff.lookup.http import SourceError, reaching, read, user_agent
 
@@ -69,6 +70,7 @@ def send(
     that wants someone's token in the address itself."""
     if not url.startswith("https://"):
         raise ValueError("only https addresses")
+    limits.check(url)
     allowed = _allowed.get()
     if allowed and (time.monotonic() > allowed[0] or allowed[1] < 0):
         log.warning("%s goes on for too long", name)
