@@ -356,17 +356,17 @@ def _design_of(printed: printed_books.Printed, today: int) -> Design:
 
 
 def design(book) -> Design:
-    """What is in a SlotBook."""
-    if printed := printed_books.by_key().get(book.printed):
+    """What is in a coin book or stamp book, a bundle of the kind bundles.kinds.BOOK."""
+    if printed := printed_books.by_key().get(book.says("printed")):
         return design_of(printed)
     stamps = book.collection.type.has.places == "stamps"
-    slots = read(book.lines, stamps=stamps, us=country(book.maker) == "us")
-    return Design(slots, book.maker, book.face_value, book.name)
+    slots = read(book.says("lines"), stamps=stamps, us=country(book.says("maker")) == "us")
+    return Design(slots, book.says("maker"), book.says("face_value"), book.name)
 
 
 def name_of(book) -> str:
     """What it is called: ours in the language of whoever looks."""
-    printed = printed_books.by_key().get(book.printed)
+    printed = printed_books.by_key().get(book.says("printed"))
     return _(printed.name) if printed else book.name
 
 
@@ -381,7 +381,7 @@ class Laid:
     design: Design
     layout: Layout
     unsure: list = field(default_factory=list)  # things here that may belong in it, but don't say enough
-    book: object = None  # the SlotBook, unless nobody started it yet
+    book: object = None  # its bundle, unless nobody started it yet
 
     @property
     def percent(self) -> int:
@@ -446,7 +446,7 @@ def _held(shelf: int) -> dict[Facts, list[Held]]:
 
 
 def lay_out(user, shelf, books) -> list[Laid]:
-    """What is in these books and what is missing, as far as this person may know. *books* are rows of SlotBook, or
+    """What is in these books and what is missing, as far as this person may know. *books* are bundles, or
     the ones that come with HoardStuff. What fills the places is Held: see *show*."""
     shelves = shelves_of(user, type=shelf.type_id) | {shelf.pk: shelf}
     alike = defaultdict(list)
@@ -465,7 +465,7 @@ def lay_out(user, shelf, books) -> list[Laid]:
                 placed[at] += held
             if perhaps:
                 unsure += [one for one in held if one.collection_id == shelf.pk]
-        left_out, spots = set(row.left_out) if row else set(), []
+        left_out, spots = set(row.data.get("left_out", ())) if row else set(), []
         for at, slot in enumerate(each.slots):
             member = lookup.Member(_titled(slot), source_id=slot.key, date=str(slot.year or ""), beside=slot.beside)
             spot = spot_of(user, shelf, adds, member, placed.get(at, []), slot.key in left_out)

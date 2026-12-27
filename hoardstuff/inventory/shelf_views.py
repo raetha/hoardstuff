@@ -11,6 +11,8 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff import public_links
 from hoardstuff.asked import kept, page_of
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import BOOK
 from hoardstuff.decks import showing as decks
 from hoardstuff.lending import loans
 from hoardstuff.tracking.accounts import signs
@@ -188,6 +190,7 @@ def _collection_page(request, shelf):
     outside = shelf.items.filter(box=None)
     total, standing = outside.count(), additions.standing(outside, shelf).count() if shelf.type.additions else None
     standing = copies.piles(outside, shelf).count() if standing is None else standing
+    books = bundles.of_kind(BOOK, shelf).order_by("created_at", "pk")
     return render(
         request,
         "collection.html",
@@ -199,7 +202,7 @@ def _collection_page(request, shelf):
             "series": series, "sets": sets, "sets_in": sets_in if several_sets else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
-            "books": slots.lay_out(request.user, shelf, list(shelf.slot_books.all())) if view == "books" else [],
+            "books": slots.lay_out(request.user, shelf, books) if view == "books" else [],
             "decks": decks.laid_out(request.user, shelf) if view == "decks" else [],
             "has_books": "books" in views, "picks": picks,
             "sort": sort, "sorts": sorts, "query": query, "only": only, "field": field,

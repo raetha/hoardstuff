@@ -149,7 +149,7 @@ class Places:
     def can_delete(self, place) -> bool:
         """Anyone who sees a place may tidy it away once it is empty."""
         return self.manages(place) or not (
-            place.places.exists() or place.decks.exists() or Item.objects.filter(place=place).exists()
+            place.places.exists() or place.bundles.exists() or Item.objects.filter(place=place).exists()
         )
 
 
@@ -178,5 +178,5 @@ def take_away(place: Place) -> None:
     """Deletes a place. What was in it is then in the one around it, or nowhere."""
     place.places.update(parent=place.parent)
     Item.everything.filter(place=place).update(place=place.parent)
-    place.decks.update(place=place.parent)
+    place.bundles.update(place=place.parent)
     place.delete()

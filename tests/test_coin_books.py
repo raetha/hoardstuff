@@ -8,8 +8,11 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 from django.urls import reverse
 
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import BOOK
+from hoardstuff.bundles.models import Bundle
 from hoardstuff.inventory import printed_books, slots
-from hoardstuff.inventory.models import Collection, CollectionType, Item, SlotBook
+from hoardstuff.inventory.models import Collection, CollectionType, Item
 
 
 @pytest.fixture
@@ -70,7 +73,7 @@ def test_a_coin_that_never_changes_gets_a_place_for_a_new_year(robin, coins, mon
     cents = slots.design_of(printed_books.by_key()["us-cent-shield"]).slots
     assert max(slot.year for slot in cents) == 2025
 
-    book = coins.slot_books.create(printed=nickel.key, name=nickel.name)
+    book = bundles.start(BOOK, coins, nickel.name, {"printed": nickel.key})
     coin(coins, "Jefferson nickel", first, "D", value="5 cents")
     page = robin.get(reverse("book", args=[coins.pk, book.pk]))
     layout = page.context["laid"].layout
@@ -181,7 +184,7 @@ def test_a_book_page(robin, coins):
     assert "1955-P" not in robin.get(reverse("book_start", args=[coins.pk])).content.decode()
     made = robin.post(reverse("book_start", args=[coins.pk]), {"printed": "us-cent-wheat"})
     robin.post(reverse("book_start", args=[coins.pk]), {"printed": "us-cent-wheat"})
-    book = SlotBook.objects.get()
+    book = Bundle.objects.get()
     assert made.url == reverse("book", args=[coins.pk, book.pk])
     page = robin.get(made.url)
     layout = page.context["layout"]
@@ -194,7 +197,7 @@ def test_a_book_page(robin, coins):
 
 
 def test_an_empty_place_is_added_from(robin, coins):
-    book = coins.slot_books.create(name="Cents", printed="us-cent-wheat")
+    book = bundles.start(BOOK, coins, "Cents", {"printed": "us-cent-wheat"})
     layout = robin.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
     spot = next(spot for spot in layout.spots if spot.title == "1909-S VDB")
     form = robin.get(spot.add).context["form"]
@@ -207,7 +210,7 @@ def test_an_empty_place_is_added_from(robin, coins):
 
 @pytest.mark.parametrize("key", [book.key for book in printed_books.BOOKS])
 def test_whatever_is_added_from_a_place_fills_it(robin, coins, key):
-    book = coins.slot_books.create(name="Any", printed=key)
+    book = bundles.start(BOOK, coins, "Any", {"printed": key})
     layout = robin.get(reverse("book", args=[coins.pk, book.pk])).context["layout"]
     design = slots.design_of(printed_books.by_key()[key])
     for at, spot in enumerate(layout.spots):
@@ -220,7 +223,7 @@ def test_whatever_is_added_from_a_place_fills_it(robin, coins, key):
 
 
 def test_leaving_a_place_out(robin, coins, people):
-    book = coins.slot_books.create(name="Pennies", lines="1950-1953")
+    book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
     count = reverse("book_count", args=[coins.pk, book.pk])
     key = slots.design(book).slots[0].key
     robin.post(count, {"leave": key})
@@ -228,10 +231,10 @@ def test_leaving_a_place_out(robin, coins, people):
     page = robin.get(reverse("book", args=[coins.pk, book.pk]))
     assert page.context["layout"].total == 3
     book.refresh_from_db()
-    assert book.left_out == [key]
+    assert book.data["left_out"] == [key]
     robin.post(count, {"again": key})
     book.refresh_from_db()
-    assert book.left_out == []
+    assert "left_out" not in book.data
 
 
 def test_stamps(robin, stamps):
@@ -243,12 +246,12 @@ def test_stamps(robin, stamps):
     page = robin.get(made.url)
     assert [spot.member.title for spot in page.context["layout"].of("here")] == ["3", "Penny Black"]
     assert not page.context["laid"].unsure
-    edit = reverse("book_edit", args=[stamps.pk, SlotBook.objects.get().pk])
+    edit = reverse("book_edit", args=[stamps.pk, Bundle.objects.get().pk])
     assert robin.post(edit, form | {"lines": " "}).status_code == 200
     robin.post(edit, form | {"lines": "3"})
     assert robin.get(made.url).context["layout"].total == 1
-    robin.post(reverse("book_delete", args=[stamps.pk, SlotBook.objects.get().pk]))
-    assert not SlotBook.objects.exists() and stamps.items.count() == 3
+    robin.post(reverse("book_delete", args=[stamps.pk, Bundle.objects.get().pk]))
+    assert not Bundle.objects.exists() and stamps.items.count() == 3
 
 
 def test_starting_a_stamp_book_speaks_of_stamps(robin, stamps):
@@ -256,7 +259,7 @@ def test_starting_a_stamp_book_speaks_of_stamps(robin, stamps):
 
 
 def test_who_may_do_what(client, coins, people, shelf):
-    book = coins.slot_books.create(name="Pennies", lines="1950-1953")
+    book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
     client.force_login(people["sam"])
     page = reverse("book", args=[coins.pk, book.pk])
     assert client.get(page).status_code == 404
@@ -275,7 +278,7 @@ def test_who_may_do_what(client, coins, people, shelf):
 
 
 def test_books_stay_off_the_public_page(client, coins):
-    coins.slot_books.create(name="Pennies I am after", lines="1950-1953")
+    bundles.start(BOOK, coins, "Pennies I am after", {"lines": "1950-1953"})
     coin(coins, year=1950)
     Collection.objects.filter(pk=coins.pk).update(public_token="look")
     page = client.get("/shared/look/?view=books")
@@ -283,7 +286,7 @@ def test_books_stay_off_the_public_page(client, coins):
 
 
 def test_a_coin_elsewhere_counts_only_when_it_is_ones_own(client, coins, people):
-    book = coins.slot_books.create(name="Pennies", lines="1950-1953")
+    book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
     other = Collection.objects.create(owner=people["robin"], name="Doubles", type=coins.type)
     coin(other, year=1950)
     sams = Collection.objects.create(owner=people["sam"], name="Sam's", type=coins.type)

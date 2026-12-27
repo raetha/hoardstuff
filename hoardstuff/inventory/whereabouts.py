@@ -9,7 +9,7 @@ from typing import NamedTuple
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 
-from hoardstuff.decks import keeping as decks
+from hoardstuff.bundles import keeping as bundles
 
 from . import copies, history, places
 from .models import Item, Place
@@ -25,13 +25,14 @@ class Row(NamedTuple):
 
 
 def tell(user, items) -> None:
-    """Gives each of these `held`, what is in decks, as decks.holding() says it, `decked`, the names of those decks, and
+    """Gives each of these `held`, what is in bundles such as decks, as bundles.holding() says it, `decked`, their
+    names, and
     `free`, how many are in none. A card in a deck is there, and not also in its box."""
-    rows = decks.holding(user, items)
+    rows = bundles.holding(user, items)
     for item in items:
         item.held = rows.get(item.pk, [])
         item.free = item.copies - sum(many for _row, many in item.held)
-        item.decked = list(dict.fromkeys(str(row.deck) for row, _many in item.held if row))
+        item.decked = list(dict.fromkeys(str(row.bundle) for row, _many in item.held if row))
 
 
 def of(user, items, seen: places.Places) -> list[Row]:
@@ -40,7 +41,7 @@ def of(user, items, seen: places.Places) -> list[Row]:
     for item in items:
         for row, many in item.held:
             if row:
-                in_decks.setdefault(row.deck, []).append(row)
+                in_decks.setdefault(row.bundle, []).append(row)
             else:
                 without[_("In a deck")] = without.get(_("In a deck"), 0) + many
         if not item.free:
@@ -90,7 +91,7 @@ def move(item: Item, many: int, place: Place | None, *, by) -> Item:
     if many >= item.copies:
         places.put([item], place)
         return item
-    decks.tell(item)
+    bundles.tell(item)
     if many <= item.free and (there := copies.alike(item, many, place, by=by)):
         history.watch(there)
         copies.hand_over(item, there, many)

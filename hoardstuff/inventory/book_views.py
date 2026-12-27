@@ -13,9 +13,13 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import BOOK
+from hoardstuff.bundles.models import Bundle
+
 from . import looks, printed_books, slots
 from .access import open_collection
-from .models import ADDS, CHANGES_ALL, SlotBook
+from .models import ADDS, CHANGES_ALL
 
 
 def _open(request, pk: int, *roles: str):
@@ -30,25 +34,23 @@ def _to_books(shelf):
     return redirect(f"{reverse('collection', args=[shelf.pk])}?view=books")
 
 
-class BookForm(forms.ModelForm):
-    class Meta:
-        model = SlotBook
-        fields = ["name", "maker", "face_value", "lines"]
-        labels = {
-            "name": gettext_lazy("Name"),
-            "maker": gettext_lazy("Country"),
-            "face_value": gettext_lazy("Face value"),
-        }
-
+class BookForm(forms.Form):
+    name = forms.CharField(label=gettext_lazy("Name"), max_length=Bundle.LONGEST)
+    maker = forms.CharField(
+        label=gettext_lazy("Country"), max_length=BOOK.keeps["maker"]["text"], required=False,
+        help_text=gettext_lazy("Only things from there fill a place. Leave empty for any."),
+    )  # fmt: skip
+    face_value = forms.CharField(
+        label=gettext_lazy("Face value"), max_length=BOOK.keeps["face_value"]["text"], required=False,
+        help_text=gettext_lazy("Such as 1 cent. Leave empty for any."),
+    )  # fmt: skip
     lines = forms.CharField(
-        max_length=SlotBook.LONGEST_LINES, widget=forms.Textarea(attrs={"rows": 10, "spellcheck": "false"})
+        max_length=BOOK.keeps["lines"]["text"], widget=forms.Textarea(attrs={"rows": 10, "spellcheck": "false"})
     )
 
     def __init__(self, *args, stamps: bool, **kwargs):
         super().__init__(*args, **kwargs)
         self.stamps, lines = stamps, self.fields["lines"]
-        self.fields["maker"].help_text = _("Only things from there fill a place. Leave empty for any.")
-        self.fields["face_value"].help_text = _("Such as 1 cent. Leave empty for any.")
         if stamps:
             lines.label = _("Stamps with a place in it")
             lines.help_text = _(
@@ -78,9 +80,10 @@ def start(request, pk):
             raise Http404
         with transaction.atomic():
             type(shelf).objects.select_for_update().get(pk=pk)  # so that two clicks don't start two
-            book, _made = shelf.slot_books.get_or_create(printed=printed.key, defaults={"name": printed.name})
+            there = (one for one in bundles.of_kind(BOOK, shelf) if one.says("printed") == printed.key)
+            book = next(there, None) or bundles.start(BOOK, shelf, printed.name, {"printed": printed.key})
         return redirect("book", pk, book.pk)
-    started = {book.printed: book for book in shelf.slot_books.all()}
+    started = {book.says("printed"): book for book in bundles.of_kind(BOOK, shelf)}
     offered = [] if shelf.stamps else slots.lay_out(request.user, shelf, printed_books.BOOKS)
     for laid in offered:
         laid.printed = laid.design.printed
@@ -93,16 +96,21 @@ def start(request, pk):
 def edit(request, pk, book=None):
     """A book of one's own: what it is called, and what has a place in it."""
     shelf = _open(request, pk, *CHANGES_ALL)
-    row = get_object_or_404(shelf.slot_books, pk=book, printed="") if book else SlotBook(collection=shelf)
-    name = row.name
-    form = BookForm(request.POST or None, instance=row, stamps=shelf.stamps)
+    row = get_object_or_404(bundles.of_kind(BOOK, shelf), pk=book) if book else None
+    if row and row.says("printed"):
+        raise Http404
+    name = row.name if row else ""
+    form = BookForm(request.POST or None, initial=row and row.data | {"name": name}, stamps=shelf.stamps)
     if request.method == "POST" and form.is_valid():
-        row = form.save()
+        said = dict(form.cleaned_data)
+        called = said.pop("name")
+        if row:
+            bundles.change(row, name=called, data=row.data | said)
+        else:
+            row = bundles.start(BOOK, shelf, called, said)
         messages.success(request, _("Saved."))
         return redirect("book", pk, row.pk)
-    return render(
-        request, "book_form.html", {"form": form, "shelf": shelf, "book": row if book else None, "name": name}
-    )
+    return render(request, "book_form.html", {"form": form, "shelf": shelf, "book": row, "name": name})
 
 
 def _new(shelf, laid, slot) -> dict:
@@ -124,7 +132,7 @@ def _new(shelf, laid, slot) -> dict:
 
 def one(request, pk, book):
     shelf = _open(request, pk)
-    row = get_object_or_404(shelf.slot_books, pk=book)
+    row = get_object_or_404(bundles.of_kind(BOOK, shelf), pk=book)
     row.collection = shelf
     [laid] = slots.lay_out(request.user, shelf, [row])
     slots.show(request.user, shelf, laid)
@@ -159,22 +167,21 @@ def count(request, pk, book):
     """Leaves one place out, or counts it again."""
     shelf = _open(request, pk, *ADDS)
     with transaction.atomic():
-        row = get_object_or_404(shelf.slot_books.select_for_update(), pk=book)
+        row = get_object_or_404(bundles.of_kind(BOOK, shelf).select_for_update(), pk=book)
         row.collection = shelf
         known = {slot.key for slot in slots.design(row).slots}
-        left_out = set(row.left_out) & known
+        left_out = set(row.data.get("left_out", ())) & known
         if (leave := request.POST.get("leave")) in known:
             left_out.add(leave)
         left_out.discard(request.POST.get("again"))
-        row.left_out = sorted(left_out)
-        row.save(update_fields=["left_out"])
+        bundles.change(row, data=row.data | {"left_out": sorted(left_out)})
     return redirect(f"{reverse('book', args=[pk, book])}?show=missing")
 
 
 @require_POST
 def delete(request, pk, book):
     shelf = _open(request, pk, *CHANGES_ALL)
-    row = get_object_or_404(shelf.slot_books, pk=book)
+    row = get_object_or_404(bundles.of_kind(BOOK, shelf), pk=book)
     name = str(row)
     row.delete()
     messages.success(request, _("%(name)s is gone. What was in it is still in your collection.") % {"name": name})

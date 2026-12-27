@@ -18,7 +18,7 @@ from django.utils.text import slugify
 
 from hoardstuff import BUILD, lookup, siteconfig
 from hoardstuff.accounts.models import PREFERENCES, User
-from hoardstuff.decks import keeping as decks
+from hoardstuff.bundles import keeping as bundles
 from hoardstuff.files import keeping
 from hoardstuff.inventory import covers, details, places, private, undoing, values
 from hoardstuff.inventory.access import shelves_of
@@ -202,44 +202,32 @@ class Export:
             if (row.by, row.series_key) in keys
         ]
 
-    @staticmethod
-    def _slot_books(shelf) -> list[dict]:
-        """Coin books and stamp books. What fills them, the things say themselves."""
-        return [
-            _filled(
-                name=book.name, printed=book.printed, maker=book.maker, face_value=book.face_value, lines=book.lines,
-                left_out=book.left_out, made_at=book.created_at,
-            )
-            for book in shelf.slot_books.all()
-        ]  # fmt: skip
-
-    def _decks(self, shelf) -> list[dict]:
-        """Decks of cards, each with how many of which cards are in it."""
-        if not decks.has_decks(shelf):
-            return []
-        found = list(shelf.decks.select_related("owner", "place").order_by("pk"))
-        if self.mine:
-            found = [deck for deck in found if deck.owner_id == self.user.pk]
+    def _bundles(self, shelf) -> list[dict]:
+        """What plugins keep for a collection, such as decks with how many of which cards are in them. What fills a
+        coin book, the coins say themselves."""
+        found = [
+            bundle
+            for bundle in shelf.bundles.select_related("owner", "place").order_by("pk")
+            if not self.mine or bundle.owner_id in (None, self.user.pk)
+        ]
         self.places.tell(*found)
         told = []
-        for deck in found:
-            deck.collection = shelf
-            cards = sorted(decks.cards_of(deck), key=lambda row: (row.added_at, row.pk))
+        for bundle in found:
+            bundle.collection = shelf
+            things = sorted(bundles.inside_of(bundle), key=lambda row: (row.added_at, row.pk))
             place = {}
-            if deck.where:
-                place = {"place": [step.name for step in deck.where.trail], "place_id": deck.where.pk}
-                self.places_used.add(deck.where.pk)
+            if bundle.where:
+                place = {"place": [step.name for step in bundle.where.trail], "place_id": bundle.where.pk}
+                self.places_used.add(bundle.where.pk)
             told.append(
                 _filled(
-                    name=deck.name, owner=str(deck.owner), game=deck.game, type=deck.format,
-                    type_name=deck.format_name, style=deck.style, colors=deck.colors, note=deck.note,
-                    made_at=deck.created_at,
-                ) | place | {
-                    "cards": [
-                        {"id": row.item_id, "count": row.count, "part": row.board, "added_at": _plain(row.added_at)}
-                        for row in cards if row.item_id in self.told
-                    ]
-                }
+                    plugin=bundle.plugin, kind=bundle.kind, name=bundle.name,
+                    owner=str(bundle.owner) if bundle.owner else "", says=bundle.data, made_at=bundle.created_at,
+                    things=[
+                        _filled(id=row.item_id, count=row.count, part=row.part, added_at=_plain(row.added_at))
+                        for row in things if row.item_id in self.told
+                    ],
+                ) | place
             )  # fmt: skip
         return told
 
@@ -285,7 +273,7 @@ class Export:
             "made_at": _plain(shelf.created_at),
             **(_shared(shelf) if mine else {}),
             **_filled(left_out=left_out, series=self._series(shelf, items)),
-            **_filled(slot_books=self._slot_books(shelf), decks=self._decks(shelf)),
+            **_filled(bundles=self._bundles(shelf)),
             "fields": [
                 {
                     "name": _name(field.path), "label": field.label, "kind": field.kind,

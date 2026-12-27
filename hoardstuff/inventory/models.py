@@ -770,30 +770,6 @@ class Series(models.Model):
         )
 
 
-class SlotBook(models.Model):
-    """A coin book or a stamp book in a collection: which ones someone is after. What fills it is worked out when a
-    page asks: see slots.py."""
-
-    LONGEST_LINES = 20_000
-
-    collection = models.ForeignKey(Collection, models.CASCADE, related_name="slot_books")
-    printed = models.SlugField(max_length=40, blank=True)  # the key of one from printed_books.py. The rest says it here
-    name = models.CharField(max_length=120)
-    maker = models.CharField(max_length=300, blank=True)  # the country
-    face_value = models.CharField(max_length=60, blank=True)
-    lines = models.TextField(blank=True)  # what has a place in it, as someone wrote it
-    left_out = models.JSONField(default=list)  # the keys of places that nobody here wants to fill
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["created_at", "pk"]
-
-    def __str__(self):
-        from .slots import name_of
-
-        return name_of(self)
-
-
 class KeptPictures(models.Manager):
     """The pictures that nobody took away. What an item's `pictures` gives goes through this too."""
 

@@ -14,6 +14,9 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import card_games, popups
 from hoardstuff.asked import how_many, number, numbers
+from hoardstuff.bundles import keeping as bundles
+from hoardstuff.bundles.kinds import DECK
+from hoardstuff.bundles.models import Bundle, Inside
 from hoardstuff.inventory import copies, looks
 from hoardstuff.inventory.access import open_collection, open_to_change
 from hoardstuff.inventory.models import ADDS
@@ -23,7 +26,7 @@ from hoardstuff.lending import loans
 
 from . import keeping, showing
 from .forms import DeckForm
-from .models import Deck, DeckCard
+from .keeping import COMMANDER
 
 SHOWN = 100  # cards to pick from
 
@@ -35,21 +38,21 @@ def _shelf(request, pk: int, *roles: str):
     return shelf
 
 
-def _open(request, pk: int, deck: int, *roles: str) -> Deck:
+def _open(request, pk: int, deck: int, *roles: str):
     shelf = _shelf(request, pk, *roles)
-    found = get_object_or_404(shelf.decks.select_related("owner", "place"), pk=deck)
+    found = get_object_or_404(bundles.of_kind(DECK, shelf).select_related("owner", "place"), pk=deck)
     found.collection = shelf
     return found
 
 
-def _open_to_change(request, pk: int, deck: int) -> Deck:
+def _open_to_change(request, pk: int, deck: int):
     found = _open(request, pk, deck, *ADDS)
-    if not keeping.can_change(found, request.user):
+    if not bundles.can_change(found, request.user):
         raise PermissionDenied
     return found
 
 
-def _to(deck: Deck, view: str = "", at: int | None = None):
+def _to(deck, view: str = "", at: int | None = None):
     page = reverse("deck", args=[deck.collection_id, deck.pk])
     return redirect(f"{page}{'?view=pictures' if view == 'pictures' else ''}{f'#card-{at}' if at else ''}")
 
@@ -60,15 +63,15 @@ def _cards(total: int) -> str:
 
 def one(request, pk, deck):
     found = _open(request, pk, deck)
-    shelf, rows = found.collection, keeping.cards_of(found)
-    cards, can = {row.item_id: row.item for row in rows}, keeping.can_change(found, request.user)
+    shelf, rows = found.collection, bundles.inside_of(found)
+    cards, can = {row.item_id: row.item for row in rows}, bundles.can_change(found, request.user)
     loans.tell(request.user, *cards.values())
-    keeping.tell(*cards.values())
+    bundles.tell(*cards.values())
     showing.tell_size(found, rows)
-    boards = [(part, DeckCard.Board(part).label) for part in found.rules.parts]
+    boards = [(part, showing.PARTS[part]) for part in keeping.rules(found).parts]
     for row in rows:
         row.can_change = can and row.item.can_change(request.user)
-        row.others = [(value, label) for value, label in boards if value != row.board]
+        row.others = [(value, label) for value, label in boards if value != row.part]
     places = Places(request.user)
     places.tell(found)
     pictures = request.GET.get("view") == "pictures"
@@ -95,15 +98,15 @@ def edit(request, pk, deck=None):
         shelf = found.collection
     else:
         shelf = _shelf(request, pk, *ADDS)
-        found = Deck(collection=shelf, owner=request.user)
+        found = Bundle(collection=shelf, plugin=DECK.plugin, kind=DECK.key, owner=request.user)
     known, name = _games(shelf), found.name
-    known = list(dict.fromkeys([*known, found.game])) if found.game else known
+    known = list(dict.fromkeys([*known, found.says("game")])) if found.says("game") else known
     asked = request.POST.get("game") or request.GET.get("game")
-    game = asked if asked in known else found.game or known[0]
-    form = DeckForm(request.POST or None, instance=found, game=game, seen=Places(request.user))
+    game = asked if asked in known else found.says("game") or known[0]
+    form = DeckForm(request.POST or None, deck=found, game=game, seen=Places(request.user))
     if request.method == "POST" and form.is_valid():
-        if not deck and shelf.decks.count() >= keeping.MOST:
-            messages.error(request, _("A collection can have up to %(most)s decks.") % {"most": keeping.MOST})
+        if not deck and bundles.of_kind(DECK, shelf).count() >= DECK.most:
+            messages.error(request, _("A collection can have up to %(most)s decks.") % {"most": DECK.most})
             return redirect(f"{reverse('collection', args=[pk])}?view=decks")
         form.save()
         messages.success(request, _("Saved.") if deck else _("The deck is there. Now put cards in it."))
@@ -133,18 +136,18 @@ def fill(request, pk, deck):
             return _to(found)
         messages.error(request, _("Tick what to put in the deck."))
     items = shelf.items.select_related("owner")
-    if found.game:
-        items = items.filter(maker=found.game)
+    if found.says("game"):
+        items = items.filter(maker=found.says("game"))
     items = matching(items, query, Places(user), [shelf]).order_by("sort_title", "series_place", "pk")
     cards = []
     for card in items:
         card.collection = shelf
         if card.can_change(user):
             cards.append(card)
-    keeping.tell(*cards)
+    bundles.tell(*cards)
     for card in cards:
-        card.elsewhere_in = list(dict.fromkeys(row.deck for row in card.in_decks if row.deck_id != found.pk))
-        card.in_this = sum(row.count for row in card.in_decks if row.deck_id == found.pk)
+        card.elsewhere_in = list(dict.fromkeys(row.bundle for row in card.bundled if row.bundle_id != found.pk))
+        card.in_this = sum(row.count for row in card.bundled if row.bundle_id == found.pk)
         card.can_go = card.copies - card.in_this
     cards = [card for card in cards if (card.free if loose else card.can_go)]
     showing.counted(found)
@@ -177,34 +180,34 @@ def put(request, pk, deck):
 def change(request, pk, deck):
     """One more or one fewer of a card, out of the deck, to another part of it, or to another deck."""
     found = _open_to_change(request, pk, deck)
-    row = get_object_or_404(found.cards.here().select_related("item__owner"), pk=number(request.POST.get("row")))
-    row.deck, row.item.collection = found, found.collection
+    row = get_object_or_404(found.inside.here().select_related("item__owner"), pk=number(request.POST.get("row")))
+    row.bundle, row.item.collection = found, found.collection
     card, view = row.item, request.POST.get("view", "")
     if not card.can_change(request.user):
         raise PermissionDenied
     if "more" in request.POST:
-        if not keeping.put_any(found, card, 1, row.board):
-            keeping.tell(card)
-            others = ", ".join(dict.fromkeys(str(one.deck) for one in card.in_decks if one.deck_id != found.pk))
+        if not keeping.put_any(found, card, 1, row.part):
+            bundles.tell(card)
+            others = ", ".join(dict.fromkeys(str(one.bundle) for one in card.bundled if one.bundle_id != found.pk))
             says = _("You have no more of %(card)s that is in no deck.") % {"card": card.called}
             if others:
                 says += " " + _("The others are in %(decks)s.") % {"decks": others}
             messages.error(request, says)
     elif "fewer" in request.POST:
-        keeping.take_out(row, 1)
+        bundles.take_out(row, 1)
     elif "out" in request.POST:
-        keeping.take_out(row)
+        bundles.take_out(row)
         messages.success(request, _("%(card)s is out of %(deck)s.") % {"card": card.called, "deck": found})
-    elif board := request.POST.get("board"):
-        if board not in found.rules.parts:
+    elif part := request.POST.get("part"):
+        if part not in keeping.rules(found).parts:
             raise Http404
         # A deck has one of its commander, however many copies are in it.
-        keeping.shift(row, board, 1 if board == DeckCard.Board.COMMANDER else None)
+        bundles.shift(row, part, 1 if part == COMMANDER else None)
     elif to := request.POST.get("to"):
         other = _open_to_change(request, pk, number(to))
-        keeping.put(other, card, keeping.take_out(row))
+        keeping.put(other, card, bundles.take_out(row))
         messages.success(request, _("%(card)s is in %(deck)s now.") % {"card": card.called, "deck": other})
-    still = found.cards.filter(item=card).order_by("pk").first()
+    still = found.inside.filter(item=card).order_by("pk").first()
     return _to(found, view, still.pk if still else None)
 
 
@@ -213,7 +216,7 @@ def delete(request, pk, deck):
     """Takes a deck apart. With `keep` it stays, without cards."""
     found = _open_to_change(request, pk, deck)
     if "keep" in request.POST:
-        found.cards.all().delete()
+        found.inside.all().delete()
         messages.success(request, _("%(deck)s is empty now. Its cards are still in your collection.") % {"deck": found})
         return _to(found)
     found.delete()
@@ -229,16 +232,16 @@ def item_decks(request, pk):
     if out := numbers(request.POST.getlist("out")):
         # Several, when copies from more than one place are in one deck.
         its = Q(item=card) | (Q(item__card_key=card.card_key, item__collection=shelf) if card.card_key else Q())
-        rows = list(DeckCard.objects.here().filter(its, pk__in=out).select_related("deck__owner", "item__owner"))
+        rows = list(Inside.objects.here().filter(its, pk__in=out).select_related("bundle__owner", "item__owner"))
         if not rows:
             raise Http404
         for row in rows:
-            row.deck.collection = row.item.collection = shelf
-            if not keeping.can_change(row.deck, request.user) or not row.item.can_change(request.user):
+            row.bundle.collection = row.item.collection = shelf
+            if not bundles.can_change(row.bundle, request.user) or not row.item.can_change(request.user):
                 raise PermissionDenied
         for row in rows:
-            keeping.take_out(row)
-        messages.success(request, _("%(card)s is out of %(deck)s.") % {"card": card.called, "deck": row.deck})
+            bundles.take_out(row)
+        messages.success(request, _("%(card)s is out of %(deck)s.") % {"card": card.called, "deck": row.bundle})
         return redirect("item", pk)
     deck = _open_to_change(request, shelf.pk, number(request.POST.get("deck")))
     if keeping.put_any(deck, card, how_many(request.POST.get("count"), copies.MOST), from_others=True):

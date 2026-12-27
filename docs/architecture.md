@@ -15,7 +15,7 @@ What HoardStuff is built from, and why. Aim: easy to run at home today, without 
 
 ## Where things are in the code
 
-Each part of HoardStuff is a Django app with its own tables, such as `lending`, `lists` or `decks`. `inventory` holds collections and things, and the others build on it. `plugins` has the services: a file there is all that a new source or tracker needs.
+Each part of HoardStuff is a Django app with its own tables, such as `lending`, `lists` or `wishes`. `inventory` holds collections and things, and the others build on it. `plugins` has the services: a file there is all that a new source or tracker needs.
 
 A page is a view in a file named after its task: `inventory/shelf_views.py` is the page of a collection, `adding_views.py` everything between "Add" and a new thing. A view reads what was asked, calls other modules for the work, and picks a template. What more than one page needs isn't in a view:
 
@@ -132,7 +132,7 @@ Of a card people care about each copy: its corners, its finish, its grade. They 
 
 A series has a source that lists its parts. Coins have none that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books that come with HoardStuff are our own (`inventory/printed_books.py`), written from plain facts: which year was made at which mint.
 
-- **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored (`SlotBook`). So a corrected book, or a coin that gets its year, is right everywhere at once.
+- **What fills a place is worked out when a page asks**, in `inventory/slots.py`, from what each coin says: year, mint mark, country, face value, variety and title. Only which books someone started, the lines of their own and what they left out are stored, as a bundle ([What plugins keep](#what-plugins-keep)). So a corrected book, or a coin that gets its year, is right everywhere at once.
 - **A coin that doesn't say enough is asked about, not guessed.** It shows under "These may belong here". In a book of a US coin that has mint marks, no mark means Philadelphia, as collectors read it.
 - Two coins of one face value in one year (the Morgan and Peace dollar of 1921) are told apart by name: `Design.rivals`.
 - **A new year comes by itself only for a coin that stays the same** (`today` in its line), and doesn't count until someone checked that it was made (`printed_books.CHECKED`, `Slot.guessed`). No free source says which coins a mint makes, so designs and endings can't be automated: see "Coins of a new year" in [development.md](development.md).
@@ -154,17 +154,27 @@ A series on disc is one item for each set someone bought, with the numbers of it
 
 ## Decks
 
-A `Deck` belongs to one collection of cards and to who made it, and a `DeckCard` says how many copies of a card are in which part of it. It isn't a place: a card in a deck still has the place it goes back to, and a deck has a commander, colors and a type, which a box doesn't. It isn't a list either, since a copy can be in one deck only.
+A deck is a bundle ([What plugins keep](#what-plugins-keep)) that belongs to one collection of cards and to who made it, and an `Inside` says how many copies of a card are in which part of it. It isn't a place: a card in a deck still has the place it goes back to, and a deck has a commander, colors and a type, which a box doesn't. It isn't a list either, since a copy can be in one deck only.
 
-- **The numbers in the rows can be too high, and that is on purpose.** Someone can sell a card or lower its count anywhere. `decks/keeping.py` takes each row for as many copies as there are, the oldest rows first, so nothing has to be put right then, and undoing it brings the deck back too. Everything asks there, and never reads `DeckCard` by itself. `keeping.put` first writes the real numbers down, or an old row would take back later what is put in another deck now.
-- A card that is binned, sold or moved to another collection is out of the deck, but its row stays (`DeckCard.objects.here()`), for the same reason.
+- **The numbers in the rows can be too high, and that is on purpose.** Someone can sell a card or lower its count anywhere. `bundles/keeping.py` takes each row for as many copies as there are, the oldest rows first, so nothing has to be put right then, and undoing it brings the deck back too. Everything asks there, and never reads `Inside` by itself. `keeping.put` first writes the real numbers down, or an old row would take back later what is put in another deck now.
+- A card that is binned, sold or moved to another collection is out of the deck, but its row stays (`Inside.objects.here()`), for the same reason.
 - `keeping.put` takes copies of the one item it gets. `put_any` also takes those that are just as good but kept elsewhere (`copies.any_of`), the ones without a place first. The deck can then have two rows of Forests, since they go back to two boxes.
 - When some copies are set apart, those in decks stay with the pile, as long as it has enough. Copies counted together add up. `inventory/copies.py` calls `split` and `take_over` for that.
-- Who sees the collection sees its decks, but not where a deck is: `Places.tell` works for a deck as for a thing. Changing one takes `keeping.can_change`, and changing which cards are in it also takes the right to change each card. Nothing about decks is on a public page.
+- Who sees the collection sees its decks, but not where a deck is: `Places.tell` works for a deck as for a thing. Changing one takes `bundles.keeping.can_change`, and changing which cards are in it also takes the right to change each card. Nothing about decks is on a public page.
 - The deck someone fills while scanning is remembered in their session, and every form on that page names it. So a card never goes in a deck that the page didn't show, for example after another tab chose another one.
 - Colors are Scryfall's `color_identity`: also those in the text of a card, since that decides which decks it can be in with a commander. They are shown as dots of our own beside the words, not with the game's signs.
 
 **What a game has** is in its package, under `plugins`, `decks`: its types of deck with their usual size, the parts of a deck, the kinds of cards and its colors (`docs/card-games.md`). A deck stores the key of its type, so rules can be added beside each type later without touching a deck. A custom one has the key `custom` and a name.
+
+## What plugins keep
+
+Everything that a plugin stores is in two tables, whichever plugin it is. A `Bundle` is one thing of its own, such as a deck or a coin book: its collection, name, owner and place, and what only the plugin understands in `data`. An `Inside` says which things are in it, how many copies, and in which part.
+
+- **Why not tables of a plugin's own:** backups, exports, deleting an account and moving to another database then cover its data without knowing it, also while the plugin isn't there. A plugin can't leave a table behind, or break the database with a migration.
+- **What may be in `data`** is said by its kind (`bundles/kinds.py`), and `Kind.clean` goes over it each time it is written. The same goes for one that comes out of an export, which someone may have altered.
+- **A bundle belongs to one person, or to nobody.** Who may change it follows from that: its owner, or whoever manages the collection.
+- **Whether the things in it are really there** is up to the kind too (`holds`). A card in a deck isn't in its box, so everything that says where things are counts it there, without knowing what a deck is.
+- The names of a plugin and of a kind are stored, so they are never changed.
 
 ## What goes with something else
 
