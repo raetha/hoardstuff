@@ -29,6 +29,12 @@ You choose this for each person or group. When someone gets in more than one way
 
 You can also change the collection's settings, share it and delete it.
 
+## When two of you change the same thing
+
+You can all be busy at the same time. If you change the year of a book while someone else changes its publisher, both are kept, also when you had the page open for a while.
+
+If you both change the same detail, HoardStuff shows you what the other one saved and leaves what you typed. Save again to keep yours, or put theirs back first. Now and then a page says that someone else was quicker, such as when they removed the thing at that very moment. Then nothing of yours was saved, and you can try again.
+
 ## Who sees what you paid
 
 Everyone you share a collection with sees what is in it: titles, covers, editions, condition and the other details. Only a thing's owner and people who can change everything also see what it cost, what it is worth, when and where it was bought, its notes, and [files](collections.md#keep-the-receipt-the-rules-and-other-files) such as the receipt that nobody chose to show. The rest can't find it by those either, and they aren't in [an export](export.md) or the statistics.

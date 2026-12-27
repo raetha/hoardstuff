@@ -1,7 +1,9 @@
 from django.db import models
 
+from hoardstuff.together import Model
 
-class Job(models.Model):
+
+class Job(Model):
     """When a job runs next, and how its last run went."""
 
     name = models.CharField(max_length=60, primary_key=True)

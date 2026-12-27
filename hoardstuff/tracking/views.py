@@ -33,11 +33,12 @@ def shown(user, item) -> dict:
 def personal(request, pk):
     """Anyone who can see a thing may keep their own notes on it: that changes nothing for others."""
     item = open_item(request.user, pk)
-    form = PersonalForm(request.POST, instance=of(request.user, item))
-    if form.is_valid():
-        with history.doing(request.user, Action.Kind.YOURS) as done:
-            done.beside.watch_yours([item])
+    with history.doing(request.user, Action.Kind.YOURS) as done:
+        done.beside.watch_yours([item])
+        form = PersonalForm(request.POST, instance=of(request.user, item))
+        if valid := form.is_valid():
             form.save()
+    if valid:
         history.tell(request, _("Saved. Only you see this."), done)
     else:
         refused(request, form)

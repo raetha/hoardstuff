@@ -6,6 +6,6 @@
   {% if mine.review %}<dt>{% translate "Your review" %}</dt><dd>{{ mine.review|linebreaksbr }}</dd>{% endif %}
 </dl>{% endif %}
 <details class="yours"><summary>{% if mine.pk %}{% translate "Change this" %}{% else %}{{ yours_ask }}{% endif %}</summary>
-  <form method="post" action="{% url 'personal' item.pk %}" data-once>{% csrf_token %}
+  <form method="post" action="{% url 'personal' item.pk %}" data-once>{% csrf_token %}{{ yours.opened }}
     <div class="pair">{% for field in yours %}{% if field.name == "review" %}{% include "_field.html" with wide=1 %}{% else %}{% include "_field.html" %}{% endif %}{% endfor %}</div>
     <button class="btn">{% translate "Save" %}</button> <span class="soft">{% translate "Only you see this." %}</span></form></details>

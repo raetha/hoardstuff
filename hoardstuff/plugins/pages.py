@@ -14,6 +14,7 @@ from django.shortcuts import redirect, render
 from hoardstuff import popups
 from hoardstuff.inventory.access import open_collection
 from hoardstuff.packages import plugin_checking
+from hoardstuff.together import is_clash
 
 from . import running
 from .here import Here
@@ -65,7 +66,9 @@ def page(request, pk: int, plugin: str, rest: str):
                 return render(request, "plugin_page.html", context)
     except Http404, PermissionDenied, SuspiciousOperation:
         raise
-    except Exception:
+    except Exception as error:
+        if is_clash(request, error):
+            raise
         log.exception("the plugin %s failed at %s", plugin, rest)
         return render(request, "plugin_failed.html", {"name": installed.spec["name"], "shelf": shelf}, status=500)
     if not running.is_ours(answer.address):

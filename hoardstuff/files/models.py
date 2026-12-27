@@ -3,10 +3,12 @@ from django.db import models
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.together import Model
+
 from .reading import KINDS
 
 
-class StoredFile(models.Model):
+class StoredFile(Model):
     """A file in the data folder, for as long as something has it: see keeping.py. Its content never changes."""
 
     name = models.CharField(max_length=45, unique=True)  # what it is called there
@@ -20,7 +22,7 @@ class StoredFile(models.Model):
         indexes = [models.Index(fields=["added_by", "sha256"])]
 
 
-class Attachment(models.Model):
+class Attachment(Model):
     """A file with one thing. Several can have the same file, such as one receipt for five games."""
 
     class What(models.TextChoices):

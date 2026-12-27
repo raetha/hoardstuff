@@ -1,9 +1,11 @@
 from django.db import models
 
+from hoardstuff.together import Model
+
 FINE = 32767  # the numbers are kept as whole ones of two bytes, this times as large
 
 
-class Look(models.Model):
+class Look(Model):
     """What the model made of one picture. Its numbers are kept, so that a change to the words needs no new look."""
 
     picture = models.OneToOneField("inventory.Picture", models.CASCADE, primary_key=True, related_name="look")
@@ -13,7 +15,7 @@ class Look(models.Model):
     words = models.JSONField(default=list)
 
 
-class Keywords(models.Model):
+class Keywords(Model):
     """The words for one thing, from all its pictures together. Everyone who sees its pictures may see them."""
 
     item = models.OneToOneField("inventory.Item", models.CASCADE, primary_key=True, related_name="keywords")

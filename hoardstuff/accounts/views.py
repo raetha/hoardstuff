@@ -25,6 +25,7 @@ from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
 from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
+from hoardstuff.together import held
 
 from . import addresses, devices, guesses, two_step
 from .access import admin_required, confirm_and_redo, confirm_first
@@ -263,7 +264,7 @@ def account(request):
 def account_delete(request):
     with transaction.atomic():
         # One at a time, so that two people who run the server can't both leave it to the other.
-        list(User.objects.select_for_update().filter(is_staff=True).order_by("pk"))
+        list(held(User.objects.filter(is_staff=True).order_by("pk")))
         needed = only_admin(request.user)
         form = LeaveForm(request.POST or None, person=request.user)
         gone = not needed and form.is_valid()
@@ -326,6 +327,13 @@ def people(request):
     return _people_page(request, link_for=person)
 
 
+def _still_runs_it(user) -> None:
+    """One person at a time changes who runs the server, so that two of them can't take that from each other."""
+    running = held(User.objects.filter(is_staff=True, is_active=True).order_by("pk"))
+    if user.pk not in [one.pk for one in running]:
+        raise PermissionDenied
+
+
 @admin_required
 @confirm_first(back="people")
 @require_POST
@@ -344,13 +352,15 @@ def person_action(request, pk):
         addresses.tell(request, person, gettext_lazy("Two-step sign-in was turned off."))
         messages.success(request, _("%(person)s can sign in with just their password now.") % {"person": person})
         return redirect("people")
-    if action in ("admin", "member"):
-        person.is_staff = action == "admin"
-    elif action in ("disable", "enable"):
-        person.is_active = action == "enable"
-    else:
+    if action not in ("admin", "member", "disable", "enable"):
         raise Http404
-    person.save()
+    with transaction.atomic():
+        _still_runs_it(request.user)
+        if action in ("admin", "member"):
+            person.is_staff = action == "admin"
+        else:
+            person.is_active = action == "enable"
+        person.save()
     done = {
         "admin": _("%(person)s now helps run this server."),
         "member": _("%(person)s no longer runs this server."),
@@ -370,10 +380,7 @@ def person_delete(request, pk):
     if person == request.user:
         return redirect("account_delete")
     with transaction.atomic():
-        # One at a time, so that two people who run the server can't delete each other.
-        running = User.objects.select_for_update().filter(is_staff=True).order_by("pk")
-        if request.user.pk not in [one.pk for one in running]:
-            raise PermissionDenied
+        _still_runs_it(request.user)
         form = RemoveForm(request.POST or None, person=person)
         if gone := form.is_valid():
             form.leave()

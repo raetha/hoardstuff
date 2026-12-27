@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy
 
 from hoardstuff import lookup, packages, siteconfig
 from hoardstuff.accounts.models import User
+from hoardstuff.as_opened import AsOpened
 from hoardstuff.groups.models import Group
 
 from . import amazon, artwork, covers, cropping, details, looks, places, private, seasons, sections, spines
@@ -24,7 +25,7 @@ def _choose(field, choices) -> forms.ChoiceField:
     return forms.ChoiceField(label=field.label, help_text=field.help_text, choices=choices, required=False)
 
 
-class CollectionForm(forms.ModelForm):
+class CollectionForm(AsOpened, forms.ModelForm):
     class Meta:
         model = Collection
         fields = ["name", "type", "wall", "view", "sections", "joint"]
@@ -103,7 +104,7 @@ class ShareForm(forms.Form):
     def save(self, collection) -> str:
         who = self.found[self.cleaned_data["who"]]
         target = {"group": who} if isinstance(who, Group) else {"user": who}
-        collection.memberships.create(role=self.cleaned_data["role"], **target)
+        collection.memberships.update_or_create(**target, defaults={"role": self.cleaned_data["role"]})
         return str(who)
 
 
@@ -257,9 +258,10 @@ class ArtCutForm(CutForm):
         return self.picture if self.is_whole else cropping.flat(self.picture, corners)
 
 
-class ItemForm(forms.ModelForm):
+class ItemForm(AsOpened, forms.ModelForm):
     """The fields every item has, plus the ones its collection adds."""
 
+    not_compared = ("place_new",)
     cover_file = forms.FileField(
         label=gettext_lazy("Cover picture"), required=False, widget=forms.FileInput(attrs={"accept": "image/*"})
     )
@@ -470,7 +472,7 @@ class ItemForm(forms.ModelForm):
             self.instance.place = place
 
 
-class PlaceForm(forms.ModelForm):
+class PlaceForm(AsOpened, forms.ModelForm):
     """A place: what it's called, what it's inside, and who sees it."""
 
     class Meta:
@@ -538,14 +540,47 @@ class FieldRows:
         ("long", gettext_lazy("Long text")),
     ]
     MOST = 40
+    PARTS = ("key", "label", "kind", "options", "private", "column")
+    ROWS = "rows"  # all of them count as one field for as_opened.py
     key_prefix = ""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._saved = [{**f, "options": ", ".join(f.get("options", []))} for f in self.instance.fields]
+
+    def _compared(self) -> list[str]:
+        return [*super()._compared(), self.ROWS]
+
+    def _said_now(self, name: str):
+        return self._plain(self._saved) if name == self.ROWS else super()._said_now(name)
+
+    def _said_typed(self, name: str):
+        return self._plain(self.field_rows()) if name == self.ROWS else super()._said_typed(name)
+
+    def _leave(self, name: str) -> None:
+        if name != self.ROWS:
+            super()._leave(name)
+            return
+        for i, part in enumerate(self.PARTS):
+            self.data.setlist(f"field_{part}", [row[i] for row in self._plain(self._saved)])
+
+    def _ask_about(self, name: str) -> None:
+        if name != self.ROWS:
+            super()._ask_about(name)
+            return
+        fields = ", ".join(row["label"] for row in self._saved) or _("none")
+        says = _("Someone changed the fields while you had this open, to: %(fields)s. Save again to keep yours.")
+        self.add_error(None, says % {"fields": fields})
+
+    def _plain(self, rows: list[dict]) -> list[list[str]]:
+        """What a browser sends for each row."""
+        return [["1" if (said := row.get(part)) is True else said or "" for part in self.PARTS] for row in rows]
 
     def field_rows(self) -> list[dict]:
         """The rows to show: what was typed, or what is saved."""
         if not self.is_bound:
-            return [{**f, "options": ", ".join(f.get("options", []))} for f in self.instance.fields]
-        parts = ("key", "label", "kind", "options", "private", "column")
-        posted = zip_longest(*(self.data.getlist(f"field_{part}") for part in parts), fillvalue="")
+            return self._saved
+        posted = zip_longest(*(self.data.getlist(f"field_{part}") for part in self.PARTS), fillvalue="")
         return [
             {"key": k, "label": lb, "kind": kd, "options": o, "private": p == "1", "column": c == "1"}
             for k, lb, kd, o, p, c in posted
@@ -584,7 +619,7 @@ class FieldRows:
         return cleaned
 
 
-class OwnFieldsForm(FieldRows, forms.ModelForm):
+class OwnFieldsForm(FieldRows, AsOpened, forms.ModelForm):
     """Fields a person adds to a type for their own collections."""
 
     # Keys of a type's own fields never have a hyphen, so these can't meet one, or be filled by a lookup.
@@ -600,7 +635,7 @@ class OwnFieldsForm(FieldRows, forms.ModelForm):
         return saved
 
 
-class TypeForm(FieldRows, forms.ModelForm):
+class TypeForm(FieldRows, AsOpened, forms.ModelForm):
     class Meta:
         model = CollectionType
         fields = ["name", "noun", "maker_label", "shape", "view", "sections", "lookup", "additions", "signable"]

@@ -27,6 +27,10 @@ def save_options(request, options: dict) -> None:
         if option.pinned:
             continue
         value = request.POST.get(key, "").strip()
+        was = request.POST.get(f"{key}_was")
+        if was is not None and was == (value if option.kind != "switch" else "true" if key in request.POST else ""):
+            if _shown(option, siteconfig.values()[key]) != was:
+                continue  # someone else changed it while this page was open, and this person didn't
         if option.kind == "secret":
             # An empty box means "keep what is saved", since the page never shows it.
             if f"{key}_clear" in request.POST:
@@ -37,6 +41,11 @@ def save_options(request, options: dict) -> None:
             siteconfig.save(key, "true" if key in request.POST else "")
         elif option.kind != "choice" or value in dict(option.choices):
             siteconfig.save(key, value or option.default)
+
+
+def _shown(option, value: str) -> str:
+    """What the page sends for this value if nobody touches it."""
+    return value if option.kind != "switch" else "true" if siteconfig.on(value) else ""
 
 
 def rows(group: str) -> list[dict]:
@@ -51,6 +60,7 @@ def option_rows(options: dict) -> list[dict]:
             "option": option,
             "value": "" if option.kind == "secret" else current[key],
             "on": option.kind == "switch" and siteconfig.on(current[key]),
+            "was": "" if option.kind == "secret" else _shown(option, current[key]),
             "saved": bool(current[key]) and option.kind == "secret",
             "tail": current[key][-4:] if option.kind == "secret" and len(current[key]) > 12 else "",
         }

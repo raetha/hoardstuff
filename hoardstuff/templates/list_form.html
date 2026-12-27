@@ -20,7 +20,7 @@
   {% translate "Anyone with this link can look, without an account. They see your name, the list and what it's about, and of each thing its title, maker, cover and the type's details." as public_shows %}
   {% translate "Let anyone with a link look, without an account. What you add later shows there too. Which collection a thing is in, where it is, whose it is, what you paid, notes, barcodes and your own fields stay hidden." as public_offers %}
   {% include "_public_link.html" %}
-  <form method="post">{% csrf_token %}
+  <form method="post">{% csrf_token %}{{ form.opened }}
     <fieldset><legend>{% translate "The list" %}</legend>
     {% if form.name %}{% include "_field.html" with field=form.name %}{% endif %}
     {% include "_field.html" with field=form.note %}

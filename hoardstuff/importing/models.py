@@ -8,6 +8,7 @@ from django.db import models
 from django.utils import timezone
 
 from hoardstuff import jobs
+from hoardstuff.together import Model
 
 KEPT = timedelta(days=1)
 
@@ -16,7 +17,7 @@ def folder() -> Path:
     return Path(settings.MEDIA_ROOT) / "imports"
 
 
-class Waiting(models.Model):
+class Waiting(Model):
     """Files someone sent, in a folder of their own until they are used."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -93,7 +94,7 @@ def clear_uploads() -> None:
                 path.unlink() if path.is_file() else shutil.rmtree(path, ignore_errors=True)
 
 
-class Unfilled(models.Model):
+class Unfilled(Model):
     """A thing that was just added or came from a list, whose cover and missing details are still to be looked up."""
 
     MOST_TRIES = 5  # by itself. After that it waits for someone to ask.

@@ -58,7 +58,7 @@ def _answer(request, places: Places, here: Place, shelves: dict) -> Answer:
     if "undo" in asked:
         return _undo(request, places, here, number(asked["undo"]))
     if "inside" in asked:
-        return _put_inside(places, places.get(asked["inside"]), here)
+        return _put_inside(request.user, asked["inside"], here)
     if "item" in asked:
         thing = open_item(request.user, number(asked["item"]))
         return _move(request, places, here, thing, number(asked.get("count")) or thing.copies)
@@ -127,8 +127,10 @@ def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answ
     return Answer(_("%(called)s is in %(place)s now.") % values)
 
 
-def _put_inside(places: Places, moved: Place | None, here: Place) -> Answer:
+def _put_inside(user, inside: str, here: Place) -> Answer:
     """Puts a place in this one, by the rules of its own form."""
+    places = Places(user, change=True)  # as they are now
+    moved = places.get(inside)
     if moved is None:
         return Answer(_("Scan it again."), "problem")
     holder = str(moved.family_id) if moved.family_id else "me"

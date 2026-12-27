@@ -8,6 +8,9 @@ doing() reads the things before and after, and keeps what is different. So nothi
 what it did, and none of it can be forgotten. Only what a thing is, its details, comes from details.save(), which
 also writes that outside of doing(), for what a source changes by itself.
 
+Until it is over nobody else can change these things, and what others did since they were opened is in them: see
+together.py. So a thing is only changed inside it, and a form about one is filled in there too.
+
 What changed is kept by path, as in details.py, with a few more: `collection`, `box`, `same_as`, and these.
 
     made       it was added. [None, {}], or {"of": …, "place": …} for a copy that was set apart from another
@@ -28,11 +31,11 @@ from types import SimpleNamespace
 
 from django import template
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
-from hoardstuff import jobs, siteconfig
+from hoardstuff import jobs, siteconfig, together
 
 from .models import Action, Item, ItemChange, Picture
 
@@ -49,7 +52,6 @@ COPY = {
     "notes": "notes",
 }  # fmt: skip
 GONE = {"how": "gone", "on": "gone_on", "to": "gone_to", "got": "gone_for", "bin": "binned_at"}
-COLUMNS = [*COPY.values(), *GONE.values()]
 FOLLOWS = ("collection", "owner", "place", "copies", "removed")  # what a thing in a box does because its box does
 
 _now: ContextVar[Doing | None] = ContextVar("doing", default=None)
@@ -63,24 +65,48 @@ def plain(value):
     return None if value == "" else value
 
 
-def state(columns: dict) -> dict:
-    """What a thing's columns say, by path, as it is kept."""
-    removed = {name: plain(columns[column]) for name, column in GONE.items() if columns[column] not in (None, "")}
-    return {path: plain(columns[column]) for path, column in COPY.items()} | {"removed": removed or None}
-
-
 def state_of(item: Item) -> dict:
-    return state({column: getattr(item, column) for column in COLUMNS})
+    """What a thing's columns say, by path, as it is kept."""
+    removed = {name: plain(said) for name, column in GONE.items() if (said := getattr(item, column)) not in (None, "")}
+    return {path: plain(getattr(item, column)) for path, column in COPY.items()} | {"removed": removed or None}
 
 
-def _states(numbers) -> dict[int, dict]:
-    """The same for the things with these numbers and all that is in their boxes, as the database has them now. Nobody
-    else can change them until the transaction is over."""
+def _now_there(numbers) -> dict[int, Item]:
+    """The things with these numbers and all that is in their boxes, as the database has them now. Nobody else can
+    change them until the transaction is over."""
     found = {}
-    for some in batched(numbers, AT_A_TIME, strict=False):
-        rows = Item.everything.select_for_update().filter(Q(pk__in=some) | Q(box__in=some)).order_by("pk")
-        found |= {row["pk"]: state(row) for row in rows.values("pk", *COLUMNS)}
+    wanted = {*numbers} | _inside(numbers)
+    while wanted:
+        # Always by number, and from the lowest: two who want the same things would otherwise hold some each, and wait
+        # for each other. MariaDB does that to itself when it finds rows in two ways in one question.
+        for some in batched(sorted(wanted), AT_A_TIME, strict=False):
+            found |= {row.pk: row for row in together.held(Item.everything.filter(pk__in=some).order_by("pk"))}
+        wanted = _inside(numbers) - found.keys()  # what was put in a box just before that was held
     return found
+
+
+def _inside(numbers) -> set[int]:
+    """What is in the boxes among the things with these numbers."""
+    found = set()
+    for some in batched(numbers, AT_A_TIME, strict=False):
+        found.update(Item.everything.filter(box__in=some).order_by().values_list("pk", flat=True))
+    return found
+
+
+SAME = ("collection_id", "owner_id", "binned_at", "gone")  # what says who may do what with a thing
+
+
+def _bring_up_to_date(item: Item, now: Item | None) -> None:
+    """Someone may have changed a thing after it was opened and before it was ours. What they did stays. But when it
+    went elsewhere, whoever opened it may have no say in it any more."""
+    if now is None or any(getattr(now, name) != getattr(item, name) for name in SAME if name not in item.altered):
+        raise together.Clash
+    if not item.withheld:
+        together.take_over(item, now)
+        for known in ("look", "_prefetched_objects_cache"):
+            item.__dict__.pop(known, None)
+        if Item.box.is_cached(item):
+            Item.box.field.delete_cached_value(item)
 
 
 class Beside:
@@ -114,7 +140,9 @@ class Beside:
         return rows
 
     def watch_yours(self, items) -> None:
-        """Before this person notes something for themselves about these."""
+        """Before this person notes something for themselves about these. Until it is over they can't do so from
+        another device, so read what they noted after this."""
+        list(together.held(get_user_model().objects.filter(pk=self.person.pk)))
         items = [item.pk for item in items]
         self._yours |= {pk: {} for pk in items} | self._noted(items)
 
@@ -154,10 +182,18 @@ class Doing:
         self._sources: dict[int, str] = {}
 
     def watch(self, items) -> None:
-        """Before these things, or the ones with these numbers, are changed."""
-        numbers = (getattr(item, "pk", item) for item in items)
-        if new := [pk for pk in numbers if pk not in self._before and pk not in self._made]:
-            self._before = _states(new) | self._before
+        """Before these things, or the ones with these numbers, are changed. A thing that was read earlier now says
+        what others did to it since."""
+        new = {
+            pk: item for item in items if (pk := getattr(item, "pk", item)) not in self._before and pk not in self._made
+        }
+        if not new:
+            return
+        there = _now_there(new)
+        for pk, item in new.items():
+            if isinstance(item, Item):
+                _bring_up_to_date(item, there.get(pk))
+        self._before = {pk: state_of(now) for pk, now in there.items()} | self._before
 
     def made(self, item: Item, **more) -> None:
         self._made[item.pk] = self._made.get(item.pk, {}) | more
@@ -174,7 +210,8 @@ class Doing:
             self._sources[item.pk] = source
 
     def finish(self) -> None:
-        after = _states({*self._before, *self._made, *self._told})
+        there = _now_there({*self._before, *self._made, *self._told})
+        after = {pk: state_of(now) for pk, now in there.items()}
         moves = {
             pk: {path: [old[path], now[path]] for path in old if old[path] != now[path]}
             for pk, old in self._before.items()
@@ -230,6 +267,11 @@ def doing(person, kind: str, *items):
         finally:
             _now.reset(token)
         done.finish()
+
+
+def hold(item: Item) -> None:
+    """The same for one thing whose changes nobody keeps, such as when it is deleted. In a transaction."""
+    _bring_up_to_date(item, _now_there([item.pk]).get(item.pk))
 
 
 # ---- for what changes things, whether anyone keeps it or not
@@ -304,8 +346,10 @@ def kept_for():
 def forget() -> None:
     """Deletes what is too old, and the pictures that were taken away long enough ago."""
     now = timezone.now()
-    for picture in Picture.everything.filter(dropped_at__lt=now - DROPPED_FOR)[:AT_A_TIME]:
-        picture.delete()
+    old = Picture.everything.filter(dropped_at__lt=now - DROPPED_FOR)
+    with transaction.atomic():
+        for picture in together.held(old)[:AT_A_TIME]:  # held, so that none comes back while it goes
+            picture.delete()
     if (age := kept_for()) is None:
         return
     for model in (ItemChange, Action):

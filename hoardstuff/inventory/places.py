@@ -5,12 +5,15 @@ it doesn't know stays unsaid. An item's own `place` says nothing about who is as
 
 import re
 
+from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff.asked import number
 from hoardstuff.groups.models import Group, GroupMember
+from hoardstuff.together import Clash, held
 
 from .models import Item, Place
 
@@ -33,11 +36,28 @@ def split(text: str) -> list[str]:
     return names
 
 
+def hold(*holders) -> None:
+    """Nobody else can change the places of these people and families until the transaction is over. What is inside
+    what is only right when one person at a time says so: two could each put a place inside the other's."""
+    for model in (Group, get_user_model()):  # always in this order, so that two don't wait for each other
+        numbers = {holder.pk for holder in holders if isinstance(holder, model)}
+        if numbers:
+            list(held(model.objects.filter(pk__in=numbers).order_by("pk")))
+
+
+@transaction.atomic
 def from_text(text: str, holder, inside: Place | None = None) -> Place | None:
     """The place a text names, made where it is missing. *holder*, a person or a family, only counts for one
     that isn't inside another."""
+    names = split(text)
+    if names:
+        hold((inside.family or inside.user) if inside else holder)
+        if inside:
+            inside = Place.objects.filter(pk=inside.pk).first()  # as it is now
+            if inside is None:
+                raise Clash
     found = inside
-    for name in split(text):
+    for name in names:
         whose = found.whose if found else Place.held_by(holder)
         same = Place.objects.filter(parent=found, name__iexact=name, **whose).first()
         found = same or Place.objects.create(parent=found, name=name, **whose)
@@ -64,10 +84,13 @@ def usual_holder(user):
 
 
 class Places:
-    """The places one person may see: their own, and those of the families they are in."""
+    """The places one person may see: their own, and those of the families they are in. With *change*, they are held
+    until the transaction is over, for changing what is inside what."""
 
-    def __init__(self, user):
+    def __init__(self, user, *, change: bool = False):
         self.user = user
+        if change:
+            hold(user, *Group.objects.filter(kind=Group.Kind.FAMILY, people__user=user))
         self._known = {place.pk: place for place in Place.objects.visible_to(user).select_related("family", "user")}
         self._inside: dict[int | None, list[Place]] = {}
         for place in self._known.values():
@@ -167,7 +190,10 @@ def move(place: Place, parent: Place | None, holder) -> None:
 
 
 def put(items, place: Place | None) -> int:
-    """Puts things in a place, each with all that is in its box, and says how many. The caller asked can_put()."""
+    """Puts things in a place, each with all that is in its box, and says how many. The caller asked can_put(), and is
+    in a transaction."""
+    if place and not held(Place.objects.filter(pk=place.pk)).first():
+        raise Clash
     chosen = [item.pk for item in items]
     moved = Item.objects.filter(Q(pk__in=chosen) | Q(box__in=chosen))
     moved.update(place=place, changed_at=timezone.now())
@@ -175,7 +201,8 @@ def put(items, place: Place | None) -> int:
 
 
 def take_away(place: Place) -> None:
-    """Deletes a place. What was in it is then in the one around it, or nowhere."""
+    """Deletes a place. What was in it is then in the one around it, or nowhere. The caller holds the places."""
+    list(held(Place.objects.filter(pk=place.pk)))  # so that nothing is put in it meanwhile
     place.places.update(parent=place.parent)
     Item.everything.filter(place=place).update(place=place.parent)
     place.bundles.update(place=place.parent)

@@ -2,8 +2,10 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from hoardstuff.together import Model
 
-class Connection(models.Model):
+
+class Connection(Model):
     """A person's account at a service, or their key for one that wants everyone to have their own. The server's keys
     are in siteconfig. A family only has one from when that was still possible."""
 

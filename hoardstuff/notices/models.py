@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff.together import Model
+
 
 class Kind(models.TextChoices):
     """What people can get an email about. Each says it to the person who chooses."""
@@ -13,7 +15,7 @@ class Kind(models.TextChoices):
     GROUPS = "groups", _("Someone asks you to join a family, or adds you to a group")
 
 
-class Muted(models.Model):
+class Muted(Model):
     """A kind of email that someone doesn't want. Without a row they get it, also a kind that is new."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, related_name="muted")
