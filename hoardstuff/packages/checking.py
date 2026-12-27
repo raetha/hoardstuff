@@ -35,7 +35,7 @@ KIND = ("text", "long", "number", "choice", "date", "list")
 # What there can be at the top of a collection.json: the longest text, or another kind of value.
 WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
 NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
-KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features"}
+KNOWN = {*NEEDED, *WORDS, "view", "sections", "lookup", "signable", "features", "statistics"}
 # What a field can say beside its key, label and kind.
 TICKS = ("work", "filter", "pick", "private", "report", "spans")
 OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "upto": ("number",), "spans": ("list",)}
@@ -47,7 +47,6 @@ CHOICES = {  # of a feature that is one of some words
     "uncounted": ("past the set", "no pieces", "not albums"),
     "named_by_title": ("always", "titled", "never"),
     "numbered": ("number", "set and number"),
-    "charts": ("lego",),
 }
 SEARCHED = ("title", "maker", "publisher", "number", "year")
 FOUND = ("title", "maker", "year", "number", "within")
@@ -183,6 +182,76 @@ def _features(given) -> list[str]:
     return found
 
 
+def _names(entry, words: tuple[str, ...], known: set[str], what: str) -> list[str]:
+    """What is wrong with the names and the texts of a part of the statistics."""
+    found = [f"{what} has “{name}”, which isn't known." for name in sorted(entry.keys() - known - set(words))]
+    return found + [f"{what}: “{name}” {wrong}." for name in words if (wrong := _text(entry.get(name), 60))]
+
+
+def _is_number(value, least: int, most: int) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and least <= value <= most
+
+
+def _fact(fact, numbers: set[str]) -> list[str]:
+    if not isinstance(fact, dict) or fact.get("sum") not in tuple(numbers):
+        return ["Each of the “facts” needs a “sum”: the key of a number that isn't private."]
+    what = f"The sum of “{fact['sum']}”"
+    words = ("label", "largest", "says", *(["paid"] if "paid" in fact else []))
+    found = _names(fact, words, {"sum", "per", "copies"}, what)
+    if not found and "{n}" not in fact["says"]:
+        found.append(f"{what}: “says” has to have {{n}} in it.")
+    if "per" in fact and not _is_number(fact["per"], 2, 1_000_000):
+        found.append(f"{what}: “per” has to be a whole number from 2 up.")
+    if "copies" in fact and fact["copies"] is not True:
+        found.append(f"{what}: “copies” can only be true. Leave it out otherwise.")
+    return found
+
+
+def _chart(chart, numbers: set[str], ways: set[str]) -> list[str]:
+    kinds = {"count", "add", "spread", "years"} & chart.keys() if isinstance(chart, dict) else ()
+    if len(kinds) != 1:
+        return ["Each of the “charts” is one of: count, add, spread, years."]
+    kind = min(kinds)
+    what, numbers, ways = f"The chart with “{kind}”", tuple(numbers), tuple(ways)
+    if kind == "years":
+        return _names(chart, ("years",), set(), what)
+    if kind == "count":
+        found = _names(chart, ("label",) if "label" in chart else (), {"count", "most", "singles"}, what)
+        if chart["count"] not in ways:
+            found.append(f"{what} is about one of: {', '.join(sorted(ways))}.")
+        if "most" in chart and not _is_number(chart["most"], 1, 30):
+            found.append(f"{what}: “most” has to be a whole number up to 30.")
+        if "singles" in chart and chart["singles"] is not True:
+            found.append(f"{what}: “singles” can only be true. Leave it out otherwise.")
+        return found
+    found = _names(chart, ("label",), {kind, "by" if kind == "add" else "from"}, what)
+    if chart[kind] not in numbers:
+        found.append(f"{what} needs the key of a number that isn't private.")
+    if kind == "add" and chart.get("by") not in ways:
+        found.append(f"{what}: “by” is one of: {', '.join(sorted(ways))}.")
+    if kind == "spread":
+        starts = chart.get("from")
+        right = isinstance(starts, list) and 2 <= len(starts) <= 15 and all(_is_number(n, 1, 10**9) for n in starts)
+        if not right or sorted(set(starts)) != starts:
+            found.append(f"{what}: “from” has to be 2 to 15 whole numbers, each higher than the one before.")
+    return found
+
+
+def _statistics(given, specs) -> list[str]:
+    if not isinstance(given, dict) or not given.keys() <= {"facts", "charts"}:
+        return ["“statistics” can have “facts” and “charts”."]
+    facts, charts = given.get("facts", []), given.get("charts", [])
+    if not all(isinstance(those, list) and len(those) <= 12 for those in (facts, charts)):
+        return ["“facts” and “charts” have to be lists of at most 12."]
+    told = [spec for spec in specs if "private" not in spec]
+    numbers = {spec["key"] for spec in told if spec["kind"] == "number"}
+    ways = {
+        f"data.{spec['key']}" for spec in told if spec["kind"] in ("text", "choice", "list") and "spans" not in spec
+    }
+    found = [wrong for fact in facts for wrong in _fact(fact, numbers)]
+    return found + [wrong for chart in charts for wrong in _chart(chart, numbers, ways | {"maker", "series", "decade"})]
+
+
 def problems(spec) -> list[str]:
     """What is wrong with what a collection.json says."""
     if not isinstance(spec, dict):
@@ -211,6 +280,8 @@ def problems(spec) -> list[str]:
     if "signable" in spec and spec["signable"] is not True:
         found.append("“signable” can only be true. Leave it out otherwise.")
     found += _features(spec.get("features", {})) + (wrong := _fields(spec["fields"]))
+    if "statistics" in spec and not wrong:
+        found += _statistics(spec["statistics"], spec["fields"])
     if "sections" in spec and not wrong:
         open_to_all = [
             f"data.{f['key']}" for f in spec["fields"] if f["kind"] in ("text", "choice") and "private" not in f
@@ -224,6 +295,9 @@ def words_of(spec: dict) -> set[str]:
     """Everything in a package that a translation can say in another language."""
     found = {spec[name] for name in WORDS if name in spec}
     found |= {value for name, value in spec.get("features", {}).items() if name == "by_maker"}
+    for part in ("facts", "charts"):
+        for entry in spec.get("statistics", {}).get(part, ()):
+            found |= {entry[name] for name in ("label", "largest", "says", "paid", "years") if name in entry}
     for field in spec["fields"]:
         found |= {field[name] for name in ("label", "hint", "unit", "column") if isinstance(field.get(name), str)}
         found |= set(field.get("options", ()))

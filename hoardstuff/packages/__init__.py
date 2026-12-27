@@ -6,7 +6,7 @@ without internet lacks nothing. Never change that copy: change the marketplace a
 Nothing here imports from the rest of HoardStuff beside the names of features, since most of that needs this."""
 
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cache, cached_property
 from pathlib import Path
 
 from . import checking
@@ -49,3 +49,17 @@ def found(folder: Path) -> list[Package]:
 
 
 COLLECTIONS = found(INCLUDED)
+
+
+@cache
+def statistics(lookup: str) -> dict:
+    """What the statistics of a type show, by what its things are looked up as. A type that someone made with a detail
+    called as in a package, such as its pages, gets the sums of that one."""
+    for package in COLLECTIONS:
+        if package.lookup == lookup:
+            return package.spec.get("statistics", {})
+    facts = {}
+    for package in COLLECTIONS:
+        for fact in package.spec.get("statistics", {}).get("facts", ()):
+            facts.setdefault(fact["sum"], fact)
+    return {"facts": list(facts.values())}

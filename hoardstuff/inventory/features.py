@@ -42,7 +42,6 @@ class Features:
     in_shops: bool = True  # more than one was made, so a shop may have it under its name
     seasons: bool = False  # it can be a season of a series
     one_maker: bool = False  # people name who made it with it, and what is in a box is by whoever the box is by
-    charts: str = ""  # charts of its own on the statistics page
     # What a search for a missing one is filled in with: a field of the search, and where that comes from: missing.py
     found_by: dict = field(default_factory=lambda: PLAIN_SEARCH, hash=False)
     numbered: str = ""  # what goes behind its title where only its number makes clear which it is

@@ -20,7 +20,6 @@
     "by_maker": "Theme",
     "in_parts": true,
     "uncounted": "no pieces",
-    "charts": "lego",
     "set_number": true,
     "found_by": {
       "number": "number"
@@ -42,5 +41,18 @@
     {"key": "minifigs", "label": "Minifigures", "kind": "number", "column": true},
     {"key": "subtheme", "label": "Subtheme", "kind": "text"},
     {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years"}
-  ]
+  ],
+  "statistics": {
+    "facts": [
+      {"sum": "pieces", "copies": true, "label": "Pieces in all", "largest": "The largest", "says": "{n} pieces", "paid": "Paid per piece"},
+      {"sum": "minifigs", "copies": true, "label": "Minifigures in all", "largest": "The most minifigures", "says": "{n} of them"}
+    ],
+    "charts": [
+      {"count": "maker", "most": 15, "singles": true},
+      {"add": "pieces", "by": "maker", "label": "Pieces in each theme"},
+      {"spread": "pieces", "from": [1, 100, 250, 500, 1000, 2000, 4000], "label": "Size, in pieces"},
+      {"years": "Came out in"},
+      {"count": "data.subtheme", "singles": true}
+    ]
+  }
 }

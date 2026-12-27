@@ -23,6 +23,9 @@ import get_packages  # noqa: E402
 BOOKS = packages.INCLUDED / "collections" / "books"
 
 
+PAGES = {"sum": "pages", "label": "Pages in all", "largest": "The longest", "says": "{n} pages"}
+
+
 def _books(**changes) -> dict:
     return json.loads((BOOKS / checking.NAME).read_text()) | changes
 
@@ -81,6 +84,22 @@ def test_the_check_knows_what_the_app_does():
         ({"fields": [{"key": "a", "label": "A", "kind": "number", "upto": ["b"]}]}, "goes up to"),
         ({"fields": [{"key": "a", "label": "A", "kind": "text", "work": False}]}, "can only be true"),
         ({"fields": [{"key": "a", "label": "A", "kind": "text", "run": "x"}]}, "“run”, which isn't known"),
+        ({"statistics": {"page": []}}, "can have “facts” and “charts”"),
+        ({"statistics": {"facts": {}}}, "have to be lists"),
+        ({"statistics": {"facts": [{"sum": "format"}]}}, "the key of a number"),
+        ({"statistics": {"facts": [{"sum": ["pages"]}]}}, "the key of a number"),
+        ({"statistics": {"facts": [PAGES | {"says": "pages"}]}}, "has to have {n}"),
+        ({"statistics": {"facts": [PAGES | {"per": 0}]}}, "“per” has to be"),
+        ({"statistics": {"facts": [PAGES | {"run": "x"}]}}, "“run”, which isn't known"),
+        ({"statistics": {"charts": ["count"]}}, "is one of: count"),
+        ({"statistics": {"charts": [{"count": "maker", "add": "pages"}]}}, "is one of: count"),
+        ({"statistics": {"charts": [{"count": "data.pages"}]}}, "is about one of"),
+        ({"statistics": {"charts": [{"count": ["maker"]}]}}, "is about one of"),
+        ({"statistics": {"charts": [{"count": "maker", "most": 1000}]}}, "up to 30"),
+        ({"statistics": {"charts": [{"add": "pages", "label": "Pages"}]}}, "“by” is one of"),
+        ({"statistics": {"charts": [{"spread": "pages", "from": [1, 1], "label": "Size"}]}}, "each higher than"),
+        ({"statistics": {"charts": [{"spread": "pages", "from": 7, "label": "Size"}]}}, "each higher than"),
+        ({"statistics": {"charts": [{"years": 1999}]}}, "“years” has to be a text"),
     ],
 )
 def test_what_is_wrong_is_said(changes, says):

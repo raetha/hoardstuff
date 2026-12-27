@@ -46,5 +46,10 @@
     {"key": "language", "label": "Language", "kind": "text"},
     {"key": "subjects", "label": "Subjects", "kind": "list", "work": true},
     {"key": "summary", "label": "Summary", "kind": "long", "work": true}
-  ]
+  ],
+  "statistics": {
+    "facts": [
+      {"sum": "pages", "label": "Pages in all", "largest": "The longest", "says": "{n} pages"}
+    ]
+  }
 }
