@@ -12,9 +12,8 @@ from itertools import zip_longest
 
 from django.utils.translation import gettext as _
 
-from hoardstuff import card_games
+from hoardstuff import card_games, packages
 from hoardstuff.inventory import identifiers, seasons
-from hoardstuff.packages import COLLECTIONS
 
 from . import doubt, platforms
 from .candidate import BadCandidate, Candidate
@@ -26,7 +25,7 @@ from .words import Words
 __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "card_sources", "credit", "details_from", "editions",
-    "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series",
+    "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series", "knows",
     "numbers_between", "ready", "set_of", "source_name", "spine", "whole_series",
     "with_spines", "series_with_a_key", "small_print",
 ]  # fmt: skip
@@ -35,7 +34,7 @@ log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
 MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called, in English.
-ASKS = {package.lookup: package.spec["asks"] for package in COLLECTIONS if "asks" in package.spec}
+ASKS = packages.of_each("asks")
 
 
 @dataclass
@@ -86,6 +85,11 @@ def _sources(how: str, kind: str = "") -> list:
     """The plugins that can be asked in this way, the one that knows most first."""
     found = [p for p in every_source().values() if p.can(how) and (not kind or kind in p.kinds) and p.ready()]
     return sorted(found, key=lambda p: p.rank)
+
+
+def knows(kind: str) -> bool:
+    """Whether any source is for these, ready or not."""
+    return any(kind in plugin.kinds for plugin in every_source().values())
 
 
 def asked_again() -> list[str]:

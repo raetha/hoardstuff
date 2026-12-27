@@ -72,6 +72,9 @@ CHOICES = {  # of a feature that is one of some words
     "named_by_title": ("always", "titled", "never"),
     "numbered": ("number", "set and number"),
 }
+# How things without a source of their own are looked up. Many types share these, so nothing is said about them all.
+GENERAL = ("none", "barcode")
+IN_ITS_NAME = ("features", "asks", "called", "schema", "shops", "shop_words", "plugins")
 SEARCHED = ("title", "maker", "publisher", "number", "year")
 # What everything has beside its details, as it can be a column in a list that someone brings in.
 COMMON = (
@@ -420,6 +423,8 @@ def problems(spec) -> list[str]:
         found.append(f"“view” is one of: {', '.join(VIEW)}.")
     if "lookup" in spec and (not isinstance(spec["lookup"], str) or not re.fullmatch(r"[a-z]{2,12}", spec["lookup"])):
         found.append("“lookup” has to be 2 to 12 small letters.")
+    elif spec.get("lookup", "none") in GENERAL and (given := [name for name in IN_ITS_NAME if name in spec]):
+        found.append(f"“{given[0]}” needs a “lookup” with a name of its own, such as teapots.")
     if "signable" in spec and spec["signable"] is not True:
         found.append("“signable” can only be true. Leave it out otherwise.")
     found += for_plugins.problems(spec.get("plugins", {}))

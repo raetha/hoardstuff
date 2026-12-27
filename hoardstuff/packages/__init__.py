@@ -189,13 +189,20 @@ def subtype(of: str, says) -> Package | None:
     return None
 
 
-# Several types can be looked up alike, such as manga and comics. Ours says most about them.
-_BY_LOOKUP = {
-    package.lookup: package.spec
-    for package in sorted(COLLECTIONS, key=lambda one: one.origin == "included")
-    if package.lookup != "none"
-}
+def _by_lookup(types: list[Package]) -> dict[str, dict]:
+    """What is said about things that are looked up alike. Several types can be, such as manga and comics: then ours
+    says it, also after an update from the marketplace."""
+    ours_last = sorted(types, key=lambda one: one.key in INCLUDED_VERSIONS)
+    return {package.lookup: package.spec for package in ours_last if package.lookup not in checking.GENERAL}
+
+
+_BY_LOOKUP = _by_lookup(COLLECTIONS)
 _BY_SLUG = {package.key: package.spec for package in COLLECTIONS}
+
+
+def of_each(part: str) -> dict[str, dict]:
+    """One part of what the packages say, such as their features, by what things are looked up as."""
+    return {lookup: spec[part] for lookup, spec in _BY_LOOKUP.items() if part in spec}
 
 
 def about(lookup: str) -> dict:

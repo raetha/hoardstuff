@@ -61,9 +61,9 @@ SHAPES = {
 def _packaged() -> dict[str, dict]:
     """What each package says it has, by what its things are looked up as. A type that someone made to be looked up
     the same way has it too."""
-    from hoardstuff.packages import COLLECTIONS
+    from hoardstuff import packages
 
-    return {package.lookup: package.spec.get("features", {}) for package in COLLECTIONS}
+    return packages.of_each("features")
 
 
 @cache

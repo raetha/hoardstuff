@@ -76,7 +76,7 @@ def test_a_card_is_only_asked_what_its_game_has(client, people, lorcana):
         ({"choices": {"finish": {"options": ["Foil"]}}}, "need “options”"),
         ({"choices": {"finish": {"options": {"Foil": 3}}}}, "how to tell one is a text"),
         ({"services": {"tcgplayer": "a/b"}}, "“services” says"),
-        ({"plugins": {"games": {}}}, "no plugin “games”"),
+        ({"plugins": {"../games": {}}}, "can't be the name of a plugin"),
         ({"plugins": {"decks": {"types": {"custom": {"name": "Own"}}}}}, "each of the “types”"),
         ({"plugins": {"decks": {"parts": ["side"]}}}, "“parts” has main"),
         ({"plugins": {"decks": {"kinds": [{"word": "Song", "name": "Songs"}]}}}, "each of the “kinds”"),
