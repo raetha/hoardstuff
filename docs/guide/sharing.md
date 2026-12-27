@@ -45,6 +45,10 @@ For things that belong to all of you, that is everyone who can add to the collec
 
 In a shared collection, each thing belongs to someone. Set it under **Edit**, or for a whole pile while adding. When a collection belongs to all of you, a thing without a name on it is everyone's.
 
+If you can change everything in a collection, you can give a thing in it to someone else at any time: choose them under **Whose it is** on **Edit**, or tick many with **Change several**. That goes for your own collections, and for a family's managers where the family can add things. Running the server isn't enough. The names to pick from are those who can add things there, so share the collection with someone first.
+
+That also works for someone who doesn't sign in, such as a small child. Whoever runs the server [makes an account](signing-in.md#accounts) for them, and nobody has to open its link. Share the collection with them by name, since only they could say yes to being in a family. When they are old enough, send them a new link, and their things are there.
+
 Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
 
 ## Leaving, and taking your things along

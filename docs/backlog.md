@@ -10,6 +10,7 @@ Known work for later, most useful first within each group.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are [services](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md) in the marketplace. Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
 - Undo more kinds of changes: removed receipts and files, deleted places, copies counted together, spines, tags, loans and wishes (`docs/architecture.md`, "Undoing").
+- Family members without an email address or password, such as small children: a family's manager adds them by name, things can be theirs, and they get a full account later that keeps those things. Until then an account whose link nobody opens does it (`docs/guide/sharing.md`, "Whose is it"), but that takes an address and someone who runs the server, and it can't be in the family.
 - Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Recognize cards without a connection to the server, and those that lie on their side or upside down.
