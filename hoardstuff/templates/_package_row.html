@@ -1,0 +1,3 @@
+{# One package in the marketplace. The subtypes of a type stand under it, and one whose type isn't shown says which that is. #}
+<li>{% include "_package_icon.html" %}<a href="{% url 'package' one.key %}">{{ one.name }}</a>{% include "_package_mark.html" %}<p class="soft">{{ one.about }}{% if one.section != "collections" and one.kinds %}<br>{{ one.kinds|join:", " }}{% elif one.kinds and not under %}<br>{% blocktranslate trimmed with type=one.kinds.0 %}Part of {{ type }}{% endblocktranslate %}{% endif %}</p>
+{% if one.within %}<ul class="plain" aria-label="{% blocktranslate with name=one.name %}Within {{ name }}{% endblocktranslate %}">{% for other in one.within %}{% include "_package_row.html" with one=other under=1 %}{% endfor %}</ul>{% endif %}</li>
