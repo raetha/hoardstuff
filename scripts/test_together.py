@@ -233,6 +233,27 @@ def boxes(home):
 
 
 @trying
+def putting_back(home):
+    """Two books that were removed from a box come back, one with Undo and one from the bin, while the box moves and is
+    counted."""
+    box, one, two = home.book("Box"), home.book(), home.book("Emma")
+    home.alex.post("item_contents", box.pk, item=[one.pk, two.pk])
+    home.alex.post("item_remove", two.pk, why="bin")
+    home.alex.post("item_remove", one.pk, why="bin")
+    together(
+        home.alex.does("undo", Action.objects.first().pk),
+        home.sam.does("item_put_back", two.pk),
+        home.robin.does("item_move", box.pk, to=home.other.pk),
+        home.sam.does("item_one_more", box.pk),
+    )
+    box = now(box)
+    for book in (now(one), now(two)):
+        beside = book.binned_at or book.box_id is None
+        check(beside or book.collection_id == box.collection_id, "a thing isn't where its box is")
+        check(beside or book.copies == box.copies, "a thing isn't there as often as its box")
+
+
+@trying
 def deleting(home):
     """Someone deletes a book for good while others edit it or put it back."""
     book = home.book()

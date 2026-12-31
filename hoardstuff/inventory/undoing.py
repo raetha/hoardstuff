@@ -118,8 +118,8 @@ def open_things(user, changes, shelves) -> dict[int, Item]:
         found |= {thing.pk: thing for thing in shelve(rows, shelves)}
     for thing in found.values():
         thing.box = found.get(thing.box_id, thing.box)  # the very same, so that it follows what is about to change
-        if thing.box:
-            thing.box.collection = thing.collection
+        if thing.box and thing.box.collection_id in shelves:  # not always this thing's: it may have moved without it
+            thing.box.collection = shelves[thing.box.collection_id]
     return found
 
 
