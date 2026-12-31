@@ -2,9 +2,11 @@
 
 import re
 from dataclasses import replace
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.http import Http404
+from django.urls import reverse
 from django.utils.csp import CSP
 from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
@@ -13,7 +15,8 @@ from hoardstuff import lookup, packages
 from hoardstuff.lookup import by_picture
 from hoardstuff.plugins import fetched, recognizing, running
 
-from . import seasons
+from . import identifiers, seasons
+from .models import ADDS
 
 
 def may_scan(view):
@@ -89,3 +92,20 @@ def _unsigned(value: str) -> lookup.Candidate:
         return lookup.Candidate.unsign(value)
     except lookup.BadCandidate as exc:
         raise Http404(_("This result is too old. Search again.")) from exc
+
+
+def could_hold(shelves: dict, code: str, tag: str) -> list:
+    """The collections this person may add it to, the likely ones first: books for an ISBN, comics for a
+    barcode with a small one beside it, and the others for anything else. A tag doesn't say what it is on, so it
+    only waits for what is added next."""
+    fitting = [shelf for shelf in shelves.values() if shelf.role in ADDS]
+    for shelf in fitting:
+        address, name = ("item_new", "identifier") if shelf.type.by_hand else ("item_find", "q")
+        asked = {name: code} if code else {"tag": tag}
+        shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode(asked)}"
+    if not code:
+        return fitting
+    if len(code) > 13:
+        return sorted(fitting, key=lambda shelf: not shelf.type.has.issues)
+    isbn = identifiers.is_isbn(code)
+    return sorted(fitting, key=lambda shelf: shelf.type.has.isbn != isbn)

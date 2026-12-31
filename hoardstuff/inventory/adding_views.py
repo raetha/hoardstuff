@@ -118,6 +118,11 @@ def item_find(request, pk):
         elif result.of:
             by_hand |= {"title": result.of.title, "maker": result.of.maker}
         by_hand["box"], by_hand["into"] = box and box.pk, into and into.pk
+        if result.identifier and not result.candidates and not box:
+            # Scanned into the wrong collection? One that asks the same sources knows no more.
+            elsewhere = {pk: other for pk, other in shelves_of(request.user).items() if pk != shelf.pk}
+            could = looking_up.could_hold(elsewhere, result.identifier, "")
+            context["adding"] = [other for other in could if other.type.lookup != shelf.type.lookup]
         context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = owners_for(shelf, request.user) if not box else []
     context |= {"whose": adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}

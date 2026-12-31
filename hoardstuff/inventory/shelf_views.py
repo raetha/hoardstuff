@@ -15,7 +15,7 @@ from hoardstuff.lending import loans
 from hoardstuff.plugins import running
 from hoardstuff.tracking.accounts import signs
 
-from . import additions, boxes, columns, copies, facets, looks, narrowing, private, sections
+from . import additions, boxes, columns, copies, facets, looks, namesakes, narrowing, private, sections
 from . import series as whole_series
 from .access import open_collection, open_public, shelve, shelves_of
 from .models import Collection, Item
@@ -172,6 +172,9 @@ def _collection_page(request, shelf):
         narrowed = query or only or whose or where or picked
         gaps = not (shelf.public or narrowed or whole_series.is_quiet(shelf))
         sets = _in_sets(request.user, shelf, page, sizes, gaps=gaps)
+    about = None
+    if series and not shelf.public and shelf.type.series_label != "Set" and page.object_list:
+        about = namesakes.of(request.user, page[0].series, shelf.type)
     own_view = view in running.views_of(shelf.type)
     landing = parts and not own_view and not picked and not any(name in request.GET for name in NARROWS)
     # The same things as a search, which says some of it in other words. See facets.py.
@@ -195,7 +198,7 @@ def _collection_page(request, shelf):
             "quiet": whole_series.is_quiet(shelf),
             "set_view": shelf.usual_view if shelf.usual_view in ("covers", "album", "shelf") else "covers",
             "has_missing": not shelf.public and whole_series.way_of(shelf) is not None,
-            "series": series, "sets": sets, "sets_in": sets_in if several_sets else [],
+            "series": series, "namesakes": about, "sets": sets, "sets_in": sets_in if several_sets else [],
             "sections": parts, "part": part,
             "landing": parts.with_things() if landing else [],
             "own_view": own_view, "shown": running.view(request, shelf, view) if own_view else "",
