@@ -295,6 +295,9 @@ td a, .what a { font-weight: 650; }
 :is(.books, .shelf, .grid) > li { display: contents; }
 .bay .books { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; height: 204px; overflow: hidden; }
 .bay .books .spine { margin-top: calc(204px - var(--h)); }
+/* One row with everything in it, however long. */
+.bay .books.all { flex-wrap: nowrap; height: auto; overflow: auto hidden; scrollbar-width: thin; }
+.bay .books.all .btn { flex: none; align-self: center; margin: 0 12px; }
 .bay .none { align-self: end; padding-bottom: 26px; }
 /* What isn't a collection stands on a shelf without paint, some of it with the cover to the front. */
 .plain-wall { --wall: var(--panel); --board: var(--field); --on-wall: var(--ink); background: var(--wall); color: var(--on-wall); }

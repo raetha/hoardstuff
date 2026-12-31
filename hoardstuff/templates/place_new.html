@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Add a place" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% if around %}{% blocktranslate trimmed %}Add a place in {{ around }}{% endblocktranslate %}{% else %}{% translate "Add a place" %}{% endif %}</h1></div>
+  <form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}{% include "_field.html" %}{% endfor %}
+    <div class="row"><button class="btn go">{% translate "Add it" %}</button><a class="btn" href="{% if around %}{% url 'place' around.pk %}{% else %}{% url 'places' %}{% endif %}" data-cancel>{% translate "Cancel" %}</a></div></form>
+</div>
+{% endblock %}

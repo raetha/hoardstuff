@@ -135,6 +135,7 @@ urlpatterns = [
     path("items/<int:pk>/files/<int:file>/", files.change, name="file_change"),
     path("items/<int:pk>/files/<int:file>.<slug:kind>", files.open_file, name="file"),
     path("places/", places.everywhere, name="places"),
+    path("places/new/", places.place_new, name="place_new"),
     path("places/labels/", labels.labels, name="labels"),
     path("places/labels/things/", tagging.label_things, name="label_things"),
     path("at/<slug:code>", places.at, name="at"),

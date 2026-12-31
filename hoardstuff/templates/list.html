@@ -31,7 +31,7 @@
 <div class="wrap">{% if total %}<h2>{% translate "Nothing matches" %}</h2><p><a href="?">{% translate "Show everything" %}</a></p>{% else %}<h2>{% translate "Nothing on this list yet" %}</h2>{% if mine or adds %}<p>{% if list.favorites %}{% blocktranslate trimmed %}Open a thing and choose <strong>Favorite</strong>.{% endblocktranslate %}{% else %}{% url 'search' as search_url %}{% blocktranslate trimmed %}Open a thing and choose <strong>Add to a list</strong>, or <a href="{{ search_url }}">search</a> and put everything it finds in here.{% endblocktranslate %}{% endif %}</p>{% endif %}{% endif %}</div>
 {% elif view == "shelf" %}
 <div class="floor" style="{{ wall_style }}">
-  <ul class="shelf">{% for item in page %}<li>{% include "_spine.html" %}</li>{% endfor %}</ul>
+  <ul class="shelf">{% for item in page %}<li>{% include "_stands.html" %}</li>{% endfor %}</ul>
   {% include "_pages.html" %}
 </div>
 {% elif view == "covers" %}
