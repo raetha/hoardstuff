@@ -11,7 +11,7 @@ import pytest
 import requests
 from django.urls import reverse
 
-from hoardstuff import needs, siteconfig
+from hoardstuff import needs, packages, siteconfig
 from hoardstuff.inventory import covers, history, undoing
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item
 from hoardstuff.lists.keeping import favorites_of, put
