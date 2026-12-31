@@ -142,6 +142,7 @@ What is in a box is an item of its own that points to the box (`Item.box`), one 
 
 - Whose it is, where it is, its collection and the number of copies are the box's: `Item.FOLLOWS`. Saving a box copies them to what is in it, and saving something in a box takes them from it, so every rule about access and places works without knowing about boxes. A bulk `.update()` of one of these columns has to include what is inside (`Q(pk__in=...) | Q(box__in=...)`).
 - Pages that show a shelf as it stands ask for `box=None`. Search, statistics, series and editions look at everything, since they are about what someone has rather than what stands there. Price is on the box, or on each thing in it for who knows it, and never worked out from the other.
+- What is in the bin stays as it is while its box moves, and only follows again once it is put back or its removal is undone. So a thing and the box it names can be in two collections: give each its own (`undoing.open_things`), never one the other's. A box that seems to be where the thing was leaves the two apart, or moves back when it is saved.
 - All changes to what is in a box go through `inventory/boxes.py`. Removing a box and bringing it back is in `inventory/removing.py`: what is in it goes to the bin at the very same time as the box, which tells it from what was removed before.
 - Lending a box lends what is in it (`lending.loans.out`), while a box that lacks one thing is still at home.
 

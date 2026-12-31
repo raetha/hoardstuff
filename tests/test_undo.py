@@ -3,9 +3,12 @@
 import re
 from datetime import timedelta
 from decimal import Decimal
+from importlib import import_module
 
 import pytest
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -218,6 +221,47 @@ def test_what_is_in_a_box_goes_along(robin, more, people):
     robin.post(reverse("item_remove", args=[book.pk]), {"why": "bin"})
     undo(robin)
     assert Item.objects.filter(box=book).get() == dune
+
+
+def test_what_was_removed_comes_back_to_where_its_box_is_now(robin, more, people):
+    """What is in the bin doesn't move or count along with its box."""
+    box, dune, _emma = more
+    boxes.fill(box, [dune], by=people["robin"])
+    other = Collection.objects.create(owner=people["robin"], name="More", type=box.collection.type)
+    robin.post(reverse("item_remove", args=[dune.pk]), {"why": "bin"})
+    removed = Action.objects.first()
+    robin.post(reverse("item_move", args=[box.pk]), {"to": other.pk})
+    robin.post(reverse("item_one_more", args=[box.pk]))
+    assert (fresh(dune).collection, fresh(dune).copies) == (dune.collection, 1)
+    undo(robin, removed)
+    back = fresh(dune)
+    assert (back.binned_at, back.box, back.collection, back.copies) == (None, box, other, 2)
+
+
+def test_undoing_an_edit_leaves_a_box_where_it_was_moved_to(robin, more, people):
+    """Also when something that was changed with it still is where the box was, in the bin."""
+    box, dune, _emma = more
+    boxes.fill(box, [dune], by=people["robin"])
+    other = Collection.objects.create(owner=people["robin"], name="More", type=box.collection.type)
+    several(robin, [box, dune], year=1999)
+    changed = Action.objects.first()
+    assert fresh(box).year == 1999
+    robin.post(reverse("item_remove", args=[dune.pk]), {"why": "bin"})
+    robin.post(reverse("item_move", args=[box.pk]), {"to": other.pk})
+    undo(robin, changed)
+    assert (fresh(box).year, fresh(box).collection) == (1937, other)
+
+
+def test_the_migration_puts_things_beside_their_box(more, people):
+    box, dune, emma = more
+    boxes.fill(box, [dune, emma], by=people["robin"])
+    other = Collection.objects.create(owner=people["robin"], name="More", type=box.collection.type)
+    Item.objects.filter(pk=box.pk).update(collection=other)
+    Item.objects.filter(pk=emma.pk).update(binned_at=timezone.now())
+    fix = import_module("hoardstuff.inventory.migrations.0025_beside_their_box").put_things_beside_their_box
+    fix(apps, connection.schema_editor())
+    # What is in the bin goes there once it comes back.
+    assert (fresh(dune).collection, fresh(emma).collection) == (other, emma.collection)
 
 
 def test_a_picture_that_was_taken_away_comes_back(robin, book, picture, media):
