@@ -1,22 +1,25 @@
 {% extends "base.html" %}
-{% block title %}{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %} · {% endblock %}
+{% block title %}{% if person.looked_after %}{% blocktranslate trimmed %}Delete {{ person }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %}{% endif %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <p><a href="{% url 'people' %}">{% translate "People" %}</a></p>
-  <div class="head"><h1>{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %}</h1></div>
-  <p>{% blocktranslate trimmed %}This can't be undone, and {{ person }} isn't told. To only keep them out, block them on the People page: that can be undone, and everything of theirs stays.{% endblocktranslate %}</p>
+  <p><a href="{{ back }}">{% translate "People" %}</a></p>
+  <div class="head"><h1>{% if person.looked_after %}{% blocktranslate trimmed %}Delete {{ person }}{% endblocktranslate %}{% else %}{% blocktranslate trimmed %}Delete {{ person }}'s account{% endblocktranslate %}{% endif %}</h1></div>
+  {% if kept %}<p>{% blocktranslate trimmed %}Nobody else in their family could look after {{ kept }}. Under People, let them sign in or delete them first.{% endblocktranslate %}</p>
+  {% else %}
+  <p>{% if person.looked_after %}{% translate "This can't be undone." %}{% else %}{% blocktranslate trimmed %}This can't be undone, and {{ person }} isn't told. To only keep them out, block them on the People page: that can be undone, and everything of theirs stays.{% endblocktranslate %}{% endif %}</p>
   <form method="post">{% csrf_token %}
     {% for field in form.questions %}{% include "_field.html" %}{% endfor %}
     <fieldset><legend>{% translate "What happens" %}</legend>
       <ul class="plain">
         <li>{% if form.total %}{% if form.questions %}{% blocktranslate trimmed count total=form.total %}{{ total }} thing of theirs, and the collections with only their things in them, are deleted, apart from what you leave to their family.{% plural %}{{ total }} things of theirs, and the collections with only their things in them, are deleted, apart from what you leave to their family.{% endblocktranslate %}{% else %}{% blocktranslate trimmed count total=form.total %}{{ total }} thing of theirs, and the collections with only their things in them, are deleted.{% plural %}{{ total }} things of theirs, and the collections with only their things in them, are deleted.{% endblocktranslate %}{% endif %}{% else %}{% translate "They have no things of their own." %}{% endif %}</li>
-        <li>{% translate "So are their lists, ratings, reviews, private places, lookup keys, linked accounts and ways to sign in." %}</li>
-        <li>{% translate "What belongs to others or to everyone stays. A collection or group that they looked after goes to someone else in it." %}</li>
+        {% if not person.looked_after %}<li>{% translate "So are their lists, ratings, reviews, private places, lookup keys, linked accounts and ways to sign in." %}</li>{% endif %}
+        <li>{% if person.looked_after %}{% translate "What belongs to others or to everyone stays." %}{% else %}{% translate "What belongs to others or to everyone stays. A collection or group that they looked after goes to someone else in it." %}{% endif %}</li>
         <li>{% translate "Backups still have all of it, until newer ones take their place." %}</li>
       </ul>
     </fieldset>
     {% include "_field.html" with field=form.confirm %}
-    <div class="row"><button class="btn bad">{% translate "Delete the account" %}</button><a class="btn" href="{% url 'people' %}">{% translate "Keep it" %}</a></div>
+    <div class="row"><button class="btn bad">{% if person.looked_after %}{% translate "Delete them" %}{% else %}{% translate "Delete the account" %}{% endif %}</button><a class="btn" href="{{ back }}">{% if person.looked_after %}{% translate "Keep them" %}{% else %}{% translate "Keep it" %}{% endif %}</a></div>
   </form>
+  {% endif %}
 </div>
 {% endblock %}

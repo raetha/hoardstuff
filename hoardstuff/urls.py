@@ -8,6 +8,7 @@ from hoardstuff.bundles import views as bundles
 from hoardstuff.connections import views as connections
 from hoardstuff.exporting import views as exporting
 from hoardstuff.files import views as files
+from hoardstuff.groups import looking_after_views as looking_after
 from hoardstuff.groups import views as groups
 from hoardstuff.health import health
 from hoardstuff.https import views as https
@@ -198,6 +199,10 @@ urlpatterns = [
     path("groups/<int:pk>/answer/", groups.group_answer, name="group_answer"),
     path("groups/<int:pk>/leave/", groups.group_leave, name="group_leave"),
     path("groups/<int:pk>/delete/", groups.group_delete, name="group_delete"),
+    path("groups/<int:pk>/looked-after/", looking_after.kept_add, name="kept_add"),
+    path("looked-after/<int:pk>/", looking_after.kept, name="kept"),
+    path("looked-after/<int:pk>/sign-in/", looking_after.kept_open, name="kept_open"),
+    path("looked-after/<int:pk>/delete/", looking_after.kept_delete, name="kept_delete"),
     path("people/", accounts.people, name="people"),
     path("people/<int:pk>/", accounts.person_action, name="person_action"),
     path("people/<int:pk>/delete/", accounts.person_delete, name="person_delete"),

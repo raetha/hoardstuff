@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.accounts.forms import PersonForm
 from hoardstuff.accounts.models import User
 from hoardstuff.as_opened import AsOpened
 from hoardstuff.asked import number
@@ -31,12 +32,36 @@ class GroupForm(AsOpened, forms.ModelForm):
                         " Make a new group for the family instead."
                     )
                 )
+        if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.people.filter(user__looked_after=True):
+            raise forms.ValidationError(
+                _("Only a family looks after people who don't sign in. Let them sign in first, or delete them.")
+            )
         if self.instance.pk and kind != Group.Kind.FAMILY and self.instance.places.exists():
             # Friends never see where things are, so nobody would see these any more.
             raise forms.ValidationError(
                 _("This family has places. Delete them, or make them yours, before it's friends.")
             )
         return kind
+
+
+class KeptForm(AsOpened, forms.ModelForm):
+    """Someone in a family who doesn't sign in."""
+
+    class Meta:
+        model = User
+        fields = ["name"]
+        labels = {"name": gettext_lazy("Name")}
+        help_texts = {"name": gettext_lazy("What others see beside their things.")}
+
+
+class LetInForm(PersonForm):
+    """What they need to sign in. The username they have for now is only for the database."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        del self.fields["name"]  # it has a page of its own
+        self.initial["username"] = ""
+        self.fields["address"].help_text = _("For getting back in when they forget their password.")
 
 
 class PeopleField(forms.ModelMultipleChoiceField):

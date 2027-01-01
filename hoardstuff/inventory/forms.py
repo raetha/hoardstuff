@@ -95,11 +95,15 @@ class ShareForm(forms.Form):
         shared = [s.group_id for s in shares if s.group_id]
         groups = Group.objects.filter(people__user=collection.owner_id).exclude(pk__in=shared)
         taken = [collection.owner_id, *(s.user_id for s in shares if s.user_id)]
-        people = User.objects.filter(is_active=True).exclude(pk__in=taken).order_by("name")
+        people = self.whom(collection.owner).exclude(pk__in=taken).order_by("name")
         self.found = {f"g{group.pk}": group for group in groups} | {f"u{person.pk}": person for person in people}
         halves = ((_("Groups"), "g"), (_("People"), "u"))
         offered = [(name, [(k, str(v)) for k, v in self.found.items() if k[0] == letter]) for name, letter in halves]
         self.fields["who"].choices = [("", _("Choose who")), *(half for half in offered if half[1])]
+
+    @staticmethod
+    def whom(owner):
+        return User.objects.to_pick(owner)
 
     def save(self, collection) -> str:
         who = self.found[self.cleaned_data["who"]]

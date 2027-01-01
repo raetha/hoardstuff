@@ -4,7 +4,9 @@
 <div class="wrap narrow">
   <p><a href="{% url 'account' %}">{% translate "Your account" %}</a></p>
   <div class="head"><h1>{% translate "Delete your account" %}</h1></div>
-  {% if only_admin %}
+  {% if kept %}
+  <p>{% url 'groups' as groups_url %}{% blocktranslate trimmed %}Nobody else could look after {{ kept }}. Under <a href="{{ groups_url }}">People</a>, let them sign in or delete them first. Then come back here.{% endblocktranslate %}</p>
+  {% elif only_admin %}
   <p>{% url 'people' as people_url %}{% blocktranslate trimmed %}You are the only one who runs this server, and other people have accounts on it. Under <a href="{{ people_url }}">People</a>, let someone else run it first. Then come back here.{% endblocktranslate %}</p>
   {% else %}
   <p>{% url 'export_mine' as export_mine_url %}{% blocktranslate trimmed %}Your account and everything that is yours are deleted straight away. This can't be undone. The server's backups still have it until newer ones take their place. You can <a href="{{ export_mine_url }}">export your things</a> first.{% endblocktranslate %}</p>

@@ -180,7 +180,7 @@ class Sharing:
 
     def __init__(self, person):
         self.groups = _by_name(list(Group.objects.filter(people__user=person)))
-        self.people = _by_name(list(User.objects.filter(is_active=True).exclude(pk=person.pk)))
+        self.people = _by_name(list(User.objects.to_pick(person).exclude(pk=person.pk)))
 
     def of(self, part: Part) -> list[tuple]:
         """Each with what the file says about it."""

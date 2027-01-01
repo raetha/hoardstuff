@@ -17,6 +17,11 @@ class CaseInsensitiveUserManager(UserManager):
     def get_by_natural_key(self, username):
         return super().get_by_natural_key((username or "").lower())
 
+    def to_pick(self, person):
+        """Whom this person can choose by name: who signs in here, and who doesn't but is in a family with them."""
+        near = self.filter(looked_after=True, group_memberships__group__people__user=person).order_by()
+        return self.filter(models.Q(is_active=True) | models.Q(pk__in=near.values("pk")))
+
 
 class User(AbstractUser, Model):
     class Theme(models.TextChoices):
@@ -51,6 +56,10 @@ class User(AbstractUser, Model):
     # The authenticator app's key, and the time step of the last code used, since each works once.
     totp_secret = models.CharField(max_length=32, blank=True, default="", editable=False)
     totp_step = models.BigIntegerField(default=0, editable=False)
+
+    # Someone in a family who doesn't sign in, such as a small child. Then is_active is off, and there is neither a
+    # password nor an address (groups/looking_after.py).
+    looked_after = models.BooleanField(default=False, editable=False)
 
     objects = CaseInsensitiveUserManager()
     REQUIRED_FIELDS = ["name", "new_email"]  # what createsuperuser asks for

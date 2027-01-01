@@ -15,6 +15,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.bundles import keeping as bundles
 from hoardstuff.bundles.kinds import named
 from hoardstuff.files import keeping
+from hoardstuff.groups import looking_after
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory import additions, boxes, copies, covers, details, places, removing, spines
 from hoardstuff.inventory.models import AdditionList, Collection, CollectionType, Item
@@ -422,6 +423,7 @@ class Command(BaseCommand):
         family = Group.objects.create(name="The household")
         family.people.create(user=alex, manager=True)
         family.people.create(user=robin)
+        kim = looking_after.add(family, "Kim")  # four years old
         self.family = family
 
         def shelf(owner, name, slug, wall):
@@ -509,6 +511,7 @@ class Command(BaseCommand):
             shared.memberships.create(group=family, role="member")
             shared.joint = True
             shared.save()
+        films.items.filter(title__in=["My Neighbor Totoro", "Paddington 2"]).update(owner=kim)
 
         attic = shelf(alex, "Kits in the attic", "lego", "moss")
         for title, number, year, theme, pieces, state, built in rows(SETS):

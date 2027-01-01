@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% blocktranslate trimmed %}Let {{ person }} sign in{% endblocktranslate %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{{ back }}">{% translate "Back" %}</a></p>
+  <div class="head"><h1>{% blocktranslate trimmed %}Let {{ person }} sign in{% endblocktranslate %}</h1></div>
+  {% if link %}{% include "_password_link.html" %}{% endif %}
+  {% if form %}
+  <p>{% blocktranslate trimmed %}From then on {{ person }} has an account like everyone else, and decides about their own things. They stay in the family and keep what is theirs. This can't be turned back.{% endblocktranslate %}</p>
+  <p>{% if can_send %}{% translate "They get an email with a link to choose their own password." %}{% else %}{% translate "You get a link to send them, so they can choose their own password." %}{% endif %}</p>
+  <form method="post">{% csrf_token %}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">{% translate "Let them sign in" %}</button></form>
+  {% else %}
+  <p>{% blocktranslate trimmed with username=person.username %}{{ person }} can sign in as “{{ username }}” once they have chosen a password. Until then you can get them a new link here.{% endblocktranslate %}</p>
+  <form class="row" method="post">{% csrf_token %}{% if can_send %}<button class="btn" name="action" value="email">{% translate "Email a password link" %}</button>{% endif %}<button class="btn" name="action" value="link">{% translate "Password link" %}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

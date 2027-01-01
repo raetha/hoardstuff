@@ -21,11 +21,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, languages, mail, siteconfig
+from hoardstuff.groups import looking_after
 from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
 from hoardstuff.sso import services, ways_left
 from hoardstuff.sso import views as sso
-from hoardstuff.together import held
+from hoardstuff.together import Clash, held
 
 from . import addresses, devices, guesses, two_step
 from .access import admin_required, confirm_and_redo, confirm_first
@@ -265,9 +266,10 @@ def account_delete(request):
     with transaction.atomic():
         # One at a time, so that two people who run the server can't both leave it to the other.
         list(held(User.objects.filter(is_staff=True).order_by("pk")))
+        kept = looking_after.alone_with(request.user)
         needed = only_admin(request.user)
         form = LeaveForm(request.POST or None, person=request.user)
-        gone = not needed and form.is_valid()
+        gone = not kept and not needed and form.is_valid()
         if gone:
             form.leave()
     if gone:
@@ -275,14 +277,15 @@ def account_delete(request):
         messages.success(request, _("Your account and everything that was yours are deleted."))
         return redirect("login")
     alone = not User.objects.exclude(pk=request.user.pk).exists()
-    return render(request, "account_delete.html", {"form": form, "only_admin": needed, "alone": alone})
+    page = {"form": form, "kept": looking_after.says_who(kept), "only_admin": needed, "alone": alone}
+    return render(request, "account_delete.html", page)
 
 
 def _everyone():
     return User.objects.order_by("name", "username").prefetch_related("passkeys", "identities")
 
 
-def _password_link(request, user) -> str:
+def password_link(request, user) -> str:
     uid = urlsafe_base64_encode(str(user.pk).encode())
     return request.build_absolute_uri(reverse("welcome", args=[uid, addresses.SHOWN.make_token(user)]))
 
@@ -293,7 +296,7 @@ def _people_page(request, form=None, link_for=None):
         "people.html",
         {
             "form": form or PersonForm(),
-            "link": link_for and _password_link(request, link_for),
+            "link": link_for and password_link(request, link_for),
             "person": link_for,
             "people": _everyone(),
             "can_send": mail.ready(),
@@ -340,10 +343,12 @@ def _still_runs_it(user) -> None:
 def person_action(request, pk):
     person = get_object_or_404(User, pk=pk)
     action = request.POST.get("action")
-    if action == "link":
+    if action == "link" and not person.looked_after:
         return _people_page(request, link_for=person)
     if action == "email_link" and person.is_active and person.reachable_at:
         return _send_link(request, person)
+    if person.looked_after:
+        raise Http404  # they have nothing to block or to send a link for: see groups/looking_after.py
     if person == request.user:
         messages.error(request, _("You can't change your own access. Ask another person who runs this server."))
         return redirect("people")
@@ -379,16 +384,29 @@ def person_delete(request, pk):
     person = get_object_or_404(User, pk=pk)
     if person == request.user:
         return redirect("account_delete")
+    return delete_someone(request, person, back=reverse("people"))
+
+
+def delete_someone(request, person, *, back: str):
+    """The page for that, for whoever runs the server or looks after this person."""
     with transaction.atomic():
-        _still_runs_it(request.user)
+        if not person.looked_after:
+            _still_runs_it(request.user)
+        elif not held(User.objects.filter(pk=person.pk, looked_after=True)).first():
+            raise Clash  # someone else let them sign in just now, or deleted them
+        kept = looking_after.alone_with(person)
         form = RemoveForm(request.POST or None, person=person)
-        if gone := form.is_valid():
+        if gone := not kept and form.is_valid():
             form.leave()
     if gone:
         signing_in.warning("%r deleted the account %r", request.user.username, person.username)
-        messages.success(request, _("%(person)s's account is deleted.") % {"person": person})
-        return redirect("people")
-    return render(request, "person_delete.html", {"form": form, "person": person})
+        if person.looked_after:
+            messages.success(request, _("%(person)s is deleted.") % {"person": person})
+        else:
+            messages.success(request, _("%(person)s's account is deleted.") % {"person": person})
+        return redirect(back)
+    page = {"form": form, "person": person, "kept": looking_after.says_who(kept), "back": back}
+    return render(request, "person_delete.html", page)
 
 
 # ---- where someone is signed in

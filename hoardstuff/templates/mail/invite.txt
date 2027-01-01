@@ -1,12 +1,12 @@
 {% autoescape off %}{% blocktranslate trimmed %}Your account on {{ server_name }}{% endblocktranslate %}
 
-{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+{% if named %}{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}{% else %}{% translate "Hello," %}{% endif %}
 
 {% blocktranslate trimmed %}Someone made an account for you on {{ server_name }}, where people here keep track of what they collect. Choose a password to go in:{% endblocktranslate %}
 
 {{ link }}
 
-{% blocktranslate trimmed with username=person.username %}The link works once, for three days. After that you sign in as “{{ username }}”, or with this email address.{% endblocktranslate %}
+{% if named %}{% blocktranslate trimmed with username=person.username %}The link works once, for three days. After that you sign in as “{{ username }}”, or with this email address.{% endblocktranslate %}{% else %}{% translate "The link works once, for three days. After that you sign in with this email address." %}{% endif %}
 
 {% translate "If you don't know what this is about, you don't have to do anything." %}
 

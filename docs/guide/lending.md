@@ -24,7 +24,7 @@ The thing stays in its collection and keeps its [place](places.md), which its pa
 
 When someone shares a collection with you, open a thing in it and choose **Ask to borrow it**. Its owner sees that on their first page and under **Loans**, and says yes or no there, with a day to have it back by and a message if they like. The answer is on your first page until you choose **OK**.
 
-Saying yes notes the loan as starting that day. If the thing is out already, the request waits. A thing that belongs to everyone in a collection can be lent by anyone who adds to that collection, so they don't need to ask.
+Saying yes notes the loan as starting that day. If the thing is out already, the request waits. A thing that belongs to everyone in a collection can be lent by anyone who adds to that collection, so they don't need to ask. For a thing of [a child who doesn't sign in](sharing.md#children-and-others-who-dont-sign-in), whoever manages the family answers.
 
 People who only see a thing in a [shared list](lists.md) or through a public link can't ask for it.
 
