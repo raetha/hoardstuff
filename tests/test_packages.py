@@ -46,7 +46,9 @@ def test_the_check_knows_what_the_app_does():
     assert set(checking.CHOICES["progress"]) == set(WORDS)
     assert set(features.PLAIN_SEARCH) <= set(checking.SEARCHED)
     lookups = {package.lookup for package in packages.COLLECTIONS}
-    assert lookups <= set(CollectionType.Lookup.values) and len(lookups) == len(packages.COLLECTIONS)
+    assert len(lookups) == len(packages.COLLECTIONS)
+    # One with a name of its own needs no change to the database: nothing looks it up.
+    assert all(CollectionType(lookup=own).by_hand for own in lookups - set(CollectionType.Lookup.values))
     for name, longest in (("name", 60), ("noun", 30), ("maker_label", 30), ("additions", 40)):
         assert CollectionType._meta.get_field(name).max_length >= longest
 

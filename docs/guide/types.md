@@ -17,6 +17,7 @@ A type says what a collection holds and which details each thing has. Everything
 | Stamps | Country, state (such as mint, never hinged), format, face value, variety or error, catalogue number, colour, perforation, watermark |
 | Art | Artist, kind (such as painting, print or sculpture), original, limited edition or reproduction, numbering such as 12/50, what it's made with, subject, size, framed, style or period, whether it was made for you, marks, certificate of authenticity, about it, where it came from |
 | Jewelry | Maker, kind (such as ring, necklace or watch), metal, stones and their weight, size, weight, style or period, marks such as 925, report or certificate, serial number, about it, where it came from |
+| Furniture | Maker or brand, kind (such as chair, table or bookcase), model or line, material, color or finish, size, style or period, marks, article number, warranty until, about it, where it came from |
 
 Each type opens in the view that suits it, such as a binder for cards. You can [choose another](collections.md#choose-how-it-opens) for each collection.
 
@@ -45,8 +46,14 @@ A photo of art on your wall is [cut out for you](collections.md#cut-out-a-painti
 - **Subject**, **Metal** and **Stones** take several, with commas between them. Pick one above the collection to see everything with it, such as each painting with flowers or each piece with a diamond.
 - **Size** is text, so use centimetres or inches as you like.
 - **Where it came from**, and the **serial number** of a watch, only show to its owner and the collection's managers, like the price.
-- Things called **Untitled**, and pieces of jewelry with the same name, are never taken for copies of each other.
+- Things called **Untitled**, and pieces of jewelry or furniture with the same name, are never taken for copies of each other.
 - The [insurance report](values.md#the-insurance-report) names the metal, stones, size, marks and numbers, and what an artwork is made with. Keep an appraisal or certificate [with the thing](collections.md#keep-the-receipt-the-rules-and-other-files).
+
+## Furniture
+
+You fill this in yourself too, with your own photos. Most of it is worth noting for when you need it: the **Size** before you move, the **Article number** when a part breaks, and the day the **Warranty** ends. A piece from your grandparents has room for its story under **About it**, and **Where it came from** only shows to its owner and the collection's managers.
+
+Pick a kind or material above the collection to see every chair, or everything in oak. The [insurance report](values.md#the-insurance-report) names the material, size, marks and article number, and a receipt or manual stays [with the thing](collections.md#keep-the-receipt-the-rules-and-other-files).
 
 ## Your own types
 

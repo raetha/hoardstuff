@@ -1,8 +1,9 @@
 {
   "format": 1,
   "package": "coin-books",
-  "version": "1.0.0",
-  "name": "Coin books",
+  "version": "1.0.1",
+  "changes": "Called what it is: books for coins and for stamps.",
+  "name": "Coin and stamp books",
   "about": "Books with a place for every coin of a series, or every stamp you are after: what you have fills its place, and the rest shows what is missing.",
   "permissions": {
     "things": "read",

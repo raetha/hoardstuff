@@ -10,7 +10,7 @@
 | Video games | Wikidata: facts, no box art | [IGDB](keys.md#igdb): box art, series, summary; free for personal use |
 | LEGO sets | [Rebrickable](https://rebrickable.com): picture, theme, pieces, minifigures | [Brickset](keys.md#brickset): barcode, age, larger pictures; free for 100 lookups a day |
 | Card games | [Scryfall](https://scryfall.com) for Magic, [TCGdex](https://tcgdex.dev) for Pokémon, [YGOPRODeck](https://ygoprodeck.com) for Yu-Gi-Oh! | |
-| Sports cards, coins, stamps, art, jewelry | Nothing: you fill these in yourself | |
+| Sports cards, coins, stamps, art, jewelry, furniture | Nothing: you fill these in yourself | |
 | Any barcode | UPCitemdb, 100 lookups a day | |
 
 What things are worth comes from other places: see [market prices](values.md#market-prices).
@@ -67,9 +67,9 @@ There are databases for these, but we found none whose terms let an app keep the
 
 For US and euro coins there are [coin books](collections.md#coin-books-and-stamp-books), which know the years and mints and fill in a coin's details when you add it from an empty place.
 
-## Art and jewelry
+## Art, jewelry and furniture
 
-These are filled in by hand, with [your own pictures](types.md#art-and-jewelry): most of it was only made once.
+These are filled in by hand, with [your own pictures](types.md#art-and-jewelry). Most art and jewelry was only made once, and no free source knows furniture.
 
 ## Details stay up to date
 
