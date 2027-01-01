@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "lego",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "LEGO sets",
   "about": "Sets by theme, with their pieces and whether they are built or sealed.",
   "one": "a set",
@@ -16,6 +16,7 @@
   "lookup": "lego",
   "signable": true,
   "features": {
+    "maker_is_subject": true,
     "quiet": true,
     "by_maker": "Theme",
     "in_parts": true,
@@ -67,7 +68,7 @@
       "column": true,
       "called": ["minifigures", "minifigs"]
     },
-    {"key": "subtheme", "label": "Subtheme", "kind": "text"},
+    {"key": "subtheme", "label": "Subtheme", "kind": "text", "subject": true},
     {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years"}
   ],
   "statistics": {

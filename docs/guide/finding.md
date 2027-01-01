@@ -16,9 +16,20 @@ The search page then helps you narrow it down. Beside the results it lists what 
 - **Box sets** finds your boxes, or only what is in one. **Seasons** finds the series you don't have all of.
 - What you picked shows above the results. Click one to take it out again.
 
-To start from one collection, open it and choose **More filters**. On a thing's page, an author, genre or publisher leads to everything else that has it.
+To start from one collection, open it and choose **More filters**. On a thing's page, an author or publisher leads to everything else that has it.
 
-A LEGO theme, a card game or a series shows more than its own kind. Follow **Star Wars** from a LEGO set, and below the sets stands **More of Star Wars**: the books, films and games with that in their title or series. **Everything with “Star Wars”** shows all of it together.
+### Everything about Star Wars
+
+On a thing's page, choose its series, genre, subject, character, LEGO theme, card game or team, or a keyword seen in its pictures. You get everything that matches in all the collections you can see, by type: the LEGO sets, then the films, the books and the games.
+
+- What has exactly that series, genre or theme comes first, then what has it as part of a longer one, such as **Star Wars: Thrawn**. Things with the name only in their title come last. Under each thing it says why it is there.
+- A single word, such as **City**, only counts in a title that begins with it.
+- **Narrow it down** opens the same things as a search, to filter them or put them in [a list](lists.md).
+- **See what's missing** leads to the series or theme in one of your collections.
+
+Your own types and fields join in with each field of the kind **Several, with commas**.
+
+The page of one theme, card game or series in a collection also ends with some of this, under **More of Star Wars**.
 
 ### One coin out of thousands
 

@@ -63,8 +63,15 @@ KNOWN = {
     "shops",
 }
 # What a field can say beside its key, label and kind.
-TICKS = ("work", "filter", "pick", "private", "report", "spans")
-OF_KIND = {"options": ("choice",), "filter": ("choice",), "unit": ("number",), "upto": ("number",), "spans": ("list",)}
+TICKS = ("work", "filter", "pick", "private", "report", "spans", "subject")
+OF_KIND = {
+    "options": ("choice",),
+    "filter": ("choice",),
+    "unit": ("number",),
+    "upto": ("number",),
+    "spans": ("list",),
+    "subject": ("text", "list", "choice"),
+}
 IN_FIELD = {"called", "key", "label", "kind", "hint", "unit", "options", "only", "column", "upto", *TICKS}
 CHOICES = {  # of a feature that is one of some words
     "progress": ("read", "watched", "played", "played through"),
@@ -157,7 +164,7 @@ def _field(spec, number: int) -> list[str]:
             found.append(f"{called}: “{name}” can only be true. Leave it out otherwise.")
     for name, kinds in OF_KIND.items():
         if name in spec and kind not in kinds:
-            found.append(f"{called}: “{name}” is only for a field of the kind {kinds[0]}.")
+            found.append(f"{called}: “{name}” is only for a field of the kind {', '.join(kinds)}.")
     if "column" in spec and spec["column"] is not True and text(spec["column"], 40):
         found.append(f"{called}: “column” is true, or a shorter name for above the column.")
     for name in ("options", "only", "called"):

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import needs, packages, siteconfig
 from hoardstuff.accounts.access import admin_required
+from hoardstuff.inventory import subjects
 from hoardstuff.inventory.access import open_to_change, shelve
 from hoardstuff.inventory.finding import Found
 from hoardstuff.inventory.models import Item
@@ -25,9 +26,8 @@ def of_item(item, *, can_edit: bool) -> dict:
     row = getattr(item, "keywords", None) if on() else None
     if not row:
         return {}
-    search = reverse("search")
     return {
-        "keywords": [(key, shown(key), f"{search}?{urlencode({'seen': key.casefold()})}") for key in row.listed],
+        "keywords": [(key, shown(key), subjects.href(key)) for key in row.listed],
         "keywords_dropped": [(key, shown(key)) for key in row.dropped] if can_edit else [],
     }
 

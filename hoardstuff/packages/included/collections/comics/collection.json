@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "comics",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Comics",
   "about": "Single issues, collected editions and digital comics, graded ones too.",
   "one": "a comic",
@@ -92,9 +92,9 @@
       "kind": "text",
       "called": ["slab certification number"]
     },
-    {"key": "arcs", "label": "Story arcs", "kind": "list", "work": true},
-    {"key": "characters", "label": "Characters", "kind": "list", "work": true},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "called": ["genres"]},
+    {"key": "arcs", "label": "Story arcs", "kind": "list", "subject": true, "work": true},
+    {"key": "characters", "label": "Characters", "kind": "list", "subject": true, "work": true},
+    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "called": ["genres"]},
     {"key": "age_rating", "label": "Age rating", "kind": "text"},
     {"key": "language", "label": "Language", "kind": "text"},
     {

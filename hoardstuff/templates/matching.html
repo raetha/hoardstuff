@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ name|said }} · {% endblock %}
+{% block main %}
+<div class="wrap matching">
+  <div class="head"><h1>{{ name|said }}</h1>{% if groups %}<a class="btn" href="{{ everything }}">{% translate "Narrow it down" %}</a>{% endif %}</div>
+  {% if groups %}<p>{% blocktranslate trimmed count number=total %}{{ number }} thing that matches,{% plural %}{{ number }} things that match,{% endblocktranslate %} {% blocktranslate trimmed count number=collections %}in {{ number }} collection.{% plural %}in {{ number }} collections.{% endblocktranslate %}</p>
+  {% if groups|length > 1 %}<ul class="narrowed to-types" aria-label="{% translate "Types" %}">{% for group in groups %}<li><a href="#{{ group.kind.slug }}">{% type_mark group.kind %}{{ group.kind.name|said }} <span class="soft">{{ group.total }}</span></a></li>{% endfor %}</ul>{% endif %}
+  {% for group in groups %}<section class="part" id="{{ group.kind.slug }}"><h2 class="with-mark">{% type_mark group.kind %}{{ group.kind.name|said }}</h2>
+    <ul class="grid">{% for item in group.items %}<li><a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong>{% if item.match.path != "maker" %}<small>{{ item.maker }}</small>{% endif %}<small>{% include "_place_of.html" %}</small><small class="why">{{ item.match.says }}</small></span></a></li>{% endfor %}</ul>
+    {% if group.more %}<p class="onward"><a class="btn" href="{{ group.href }}">{% blocktranslate trimmed with number=group.total type=group.kind.name|said %}All {{ number }} in {{ type }}{% endblocktranslate %}</a></p>{% endif %}
+    {% if group.lists %}<p class="onward">{% translate "See what's missing:" %} {% for shelf, href in group.lists %}<a href="{{ href }}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}</section>{% endfor %}
+  {% else %}<p>{% translate "Nothing you can see matches this." %}</p>{% endif %}
+</div>
+{% endblock %}

@@ -33,6 +33,7 @@ class Features:
     quiet: bool = False  # what is missing only shows to someone who goes and looks: series.py
     by_maker: str = ""  # what a maker is called on the page What's missing, if that goes by maker
     in_parts: bool = False  # what one maker made is divided, such as a theme into subthemes
+    maker_is_subject: bool = False  # its maker says what it is about, such as a theme: subjects.py
     uncounted: str = ""  # why some of what a source lists doesn't count: series_views.py
     few_additions: bool = False  # what goes with one is seldom much, so what is missing of it is shown at once
     named_by_title: str = "always"  # whether a title tells which one it is: "always", "titled" or "never"

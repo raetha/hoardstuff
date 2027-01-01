@@ -70,10 +70,14 @@ class Demo:
 
     @staticmethod
     def file_for(address: str) -> str | None:
+        from django.utils.text import slugify
+
         parts = urlsplit(address)
         query = parse_qsl(parts.query)
         if parts.path == "/search/":  # one page, which demo.js narrows by what the address asks for
             return "search/index.html"
+        if parts.path == "/matching/":  # a name can have anything in it, which a file's can't
+            return f"matching/{slugify(dict(query).get('name', ''), allow_unicode=True) or '-'}/index.html"
         followed = {"series", "by", "part", "page"} if parts.path.endswith("/series/") else FOLLOWED
         if parts.path.startswith(SKIPPED) or not {key for key, _ in query} <= followed:
             return None
@@ -238,7 +242,7 @@ class Demo:
         """Writes down every thing for the search page, with what demo.js needs to narrow and sort them."""
         from hoardstuff.asked import PER_PAGE
         from hoardstuff.bundles import keeping as bundles
-        from hoardstuff.inventory import facets, finding, things
+        from hoardstuff.inventory import facets, finding, subjects, things
         from hoardstuff.inventory.models import Item
         from hoardstuff.inventory.places import Places
         from hoardstuff.lending.loans import out
@@ -258,10 +262,13 @@ class Demo:
                                held=bundles.by_kind(shelves))  # fmt: skip
         ranges = facets.ranges_of(shelves.values())
         orders = {sort: [i.pk for i in finding.in_order(items, sort)] for sort in finding.SORTS}
+        names = {dict(parse_qsl(urlsplit(page).query))["name"] for page in self.pages if page.startswith("/matching/")}
+        about = {name: subjects.Finder(name) for name in names}
         found = [
             {
                 "text": texts[item.pk], "card": cards[item.pk],
-                "in": {way.key: values for way in ways if (values := way.read(item))},
+                "in": {way.key: values for way in ways if (values := way.read(item))}
+                | {"matching": {name: name for name, finder in about.items() if finder.match(item)}},
                 "at": {r.key: str(value) for r in ranges if (value := r.read(item)) is not None},
                 "order": {sort: order.index(item.pk) for sort, order in orders.items()},
             }

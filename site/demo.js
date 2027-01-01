@@ -121,6 +121,8 @@
       }
 
       const chips = query ? [[`“${query}”`, link([["q", query]])]] : [];
+      const about = asked.get("matching");
+      if (about) chips.push([`Matches ${about}`, link([["matching", about]])]);
       for (const facet of facets) {
         const key = facet.dataset.facet;
         const pool = fits.filter((thing) => keys.every((other) => other === key || has(thing, other)));

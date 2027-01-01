@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "music",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Music",
   "about": "CDs, records, cassettes and downloads.",
   "one": "an album",
@@ -60,7 +60,7 @@
       "called": ["catalog number", "cat number", "catalog", "cat no"]
     },
     {"key": "country", "label": "Country", "kind": "text"},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "column": true, "called": ["genres"]},
     {"key": "discs", "label": "Discs", "kind": "number"},
     {"key": "tracks", "label": "Tracks", "kind": "long"}
   ]

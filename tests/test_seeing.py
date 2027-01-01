@@ -247,7 +247,7 @@ def test_pictures_get_keywords_that_search_and_statistics_use(client, people, wa
     assert {"Flowers", "Lake"} <= set(listed(pond)) and "Ships" in listed(ship)
     client.force_login(people["robin"])
     page = client.get(reverse("item", args=[pond.pk])).content.decode()
-    assert "Seen in its pictures" in page and "seen=flowers" in page
+    assert "Seen in its pictures" in page and "matching/?name=Flowers" in page
     for asked in ({"q": "flower"}, {"q": "flower pond"}, {"seen": "flowers"}):
         assert [thing.pk for thing in client.get(reverse("search"), asked).context["page"]] == [pond.pk]
     assert "Seen in pictures" in client.get(reverse("search")).content.decode()

@@ -785,6 +785,10 @@ h1.with-mark { gap: 0.3em; }
 .seen form { display: flex; }
 .seen button { min-width: 40px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .seen button:hover { background: var(--line); }
+.to-types { margin-top: 18px; }
+.to-types a { min-height: 44px; }
+.matching .part { scroll-margin-top: 20px; }
+.onward { margin-top: 22px; }
 .narrowed .clear { background: none; text-decoration: underline; }
 
 /* ---- statistics: columns stand on a shelf, bars lie beside a name */

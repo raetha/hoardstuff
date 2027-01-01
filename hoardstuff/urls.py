@@ -59,6 +59,7 @@ urlpatterns = [
     path("search/", finding.search, name="search"),
     path("search/pictures/", seeing.pictures, name="search_pictures"),
     path("search/pick/", finding.pick, name="pick"),
+    path("matching/", finding.matching, name="matching"),
     path("search/list/", lists.search_to_list, name="search_to_list"),
     path("several/", several.pick, name="several"),
     path("several/change/", several.change, name="several_change"),

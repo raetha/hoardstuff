@@ -92,6 +92,7 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 - Search and statistics read `things.seen_by(person)`. Its things only have some columns and are shared: fetch an `Item` to show or change one.
 - A link that leaves HoardStuff has `target="_blank" rel="noreferrer"`, or the tests fail. `app.css` gives it its arrow. Only signing in or linking somewhere that sends people back stays in the same tab.
 - A link or form that only downloads has `data-stays`, or the line that says a page is on its way stays.
+- What a thing is about (its series, a genre, a theme) leads to `subjects.href`, which finds all that matches, of every type. Which details those are comes only from `subjects.fields_of` and the feature `maker_is_subject`, set in each type's package (`docs/architecture.md`, "Finding and counting").
 - A way to filter or count things is a facet in `inventory/facets.py`, which search and statistics share. Statistics never count what a friend paid.
 - How far someone is with many things comes only from `tracking/progress.py`, as `item.far` and `item.rated`. A `Personal` is only ever read for the person who asks.
 - Coin books are the plugin `coin-books` in raetha/hoardstuff-marketplace, whose `docs/coin-books.md` has the rules for them. Never rename a key in its `printed.py` or change a line's place that is there: books and left out places are stored by them. Never add a catalogue's numbers.
