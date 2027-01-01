@@ -20,7 +20,7 @@ To start from one collection, open it and choose **More filters**. On a thing's 
 
 ### One coin out of thousands
 
-Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Art has its **subject** there, and jewelry its **metal** and **stones**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
+Above a collection of coins you can pick a **year**, a **mint mark** and a **variety or error**, and above stamps a **year** and a **variety or error**. Art has its **subject** there, jewelry its **metal** and **stones**, and furniture its **kind** and **material**. Each only offers what is in the collection. **Has one**, under variety or error, shows everything that is special.
 
 You can also search for a coin the way collectors write it: **1909-S** finds the coins of 1909 with an S, and **1909-S VDB** the one with the initials.
 
@@ -28,7 +28,7 @@ The address of a search holds all of it, so you can bookmark one. **Put all of t
 
 ### What is in the picture
 
-On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship, a turtle or a coffee cup, whether it is abstract or impressionist, whether there is writing in it, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too. HoardStuff knows some 750 words. Where it is sure of the kind, a robin is found by **robin** and by **birds**. Where it isn't, only by **birds**.
+On a server where [this is turned on](settings.md#keywords-from-pictures), art, jewelry, furniture, stamps and things of your own types get keywords from their pictures: what a painting shows, such as flowers, a ship, a turtle or a coffee cup, whether it is abstract or impressionist, whether there is writing in it, how it was made, and what a piece of jewelry is and seems to be made of. **Seen in pictures**, on the search page and in statistics, puts those together, and searching for **flowers** or **earrings** finds them too. HoardStuff knows some 750 words. Where it is sure of the kind, a robin is found by **robin** and by **birds**. Where it isn't, only by **birds**.
 
 A thing's page lists them under **Seen in its pictures**. A computer guessed them, so some will be wrong or missing. It can't tell a diamond from glass, for example. Anyone who can change the thing can take one away with **×**, and it doesn't come back unless you bring it back there.
 
@@ -36,7 +36,7 @@ A thing's page lists them under **Seen in its pictures**. A computer guessed the
 
 Where whoever runs the server also turned on [searching for any phrase](settings.md#keywords-from-pictures), type what you remember of a picture in the search box: **a woman reading a book**, **boat in a storm** or **coffee cup**. **In your pictures**, under the other results, shows up to 24 more things whose pictures look like it, the best first. The first time you search for a phrase takes a second or more.
 
-- It works for the same things as the keywords: art, jewelry, stamps and things of your own types.
+- It works for the same things as the keywords: art, jewelry, furniture, stamps and things of your own types.
 - It is best at things, animals, people and scenes, in English. It is weak at colors, counting and feelings: **a red rose** also finds yellow ones.
 - When few or none clearly look like it, it adds some under **Perhaps one of these**. Something wrong still slips in now and then.
 - For something that many of your pictures show, such as flowers, the keywords find more.
