@@ -139,7 +139,7 @@ def wall(people, settings, tmp_path, monkeypatch, picture):
             walls[0].read.append(phrase)
             return np.ones(768, "f4")
 
-    monkeypatch.setattr(running.sight().feature, "fit", fit)  # not SIGHT: another test may have loaded it again
+    monkeypatch.setattr(SIGHT, "fit", fit)
     monkeypatch.setattr(reading, "Read", Read)
     return walls[0]
 

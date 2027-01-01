@@ -3,6 +3,7 @@
 import gzip
 import json
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,11 @@ def write(folder: Path, spec=SPEC, text=CODE, **pages) -> Path:
     return folder
 
 
+def _load_again(monkeypatch):
+    """For this test only: other tests hold on to the plugins that were loaded first."""
+    monkeypatch.setattr(running, "loaded", cache(running.loaded.__wrapped__))
+
+
 @pytest.fixture
 def shelfie(tmp_path, monkeypatch):
     """A plugin that books have, on this server only."""
@@ -78,9 +84,8 @@ def shelfie(tmp_path, monkeypatch):
     package = packages.Package(*checking.look(folder, "features"), folder)
     monkeypatch.setitem(packages.PLUGINS, "shelfie", package)
     monkeypatch.setitem(packages.about("books"), "plugins", {"shelfie": {}})
-    running.loaded.cache_clear()
-    yield package
-    running.loaded.cache_clear()
+    _load_again(monkeypatch)
+    return package
 
 
 @pytest.fixture
@@ -372,9 +377,6 @@ def test_an_empty_collection_has_what_a_plugin_offers(robin, shelf, shelfie, mon
 def test_one_that_cannot_run_is_left_out(tmp_path, monkeypatch, caplog):
     folder = write(tmp_path, SPEC | {"package": "broken"}, "raise ValueError('not today')")
     monkeypatch.setitem(packages.PLUGINS, "broken", packages.Package(SPEC | {"package": "broken"}, {}, folder))
-    running.loaded.cache_clear()
-    try:
-        assert "broken" not in running.loaded() and "decks" in running.loaded()
-        assert "not today" in caplog.text and kinds.named("decks", "deck")
-    finally:
-        running.loaded.cache_clear()
+    _load_again(monkeypatch)
+    assert "broken" not in running.loaded() and "decks" in running.loaded()
+    assert "not today" in caplog.text and kinds.named("decks", "deck")
