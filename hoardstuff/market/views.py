@@ -49,7 +49,7 @@ def every(request):
     state = request.GET.get("state", "") if request.GET.get("state") in catalog.STATES else ""
     found = [one for one in entries if one.matches(asked.split()) and one.is_now(state)]
     parts = [
-        (label, [one for one in found if one.section == key])
+        (label, catalog.nested([one for one in found if one.section == key]))
         for key, label in catalog.SECTIONS.items()
         if section in ("", key)
     ]
@@ -110,7 +110,8 @@ def one(request, key):
         "one": entry, "along": catalog.going_along(entry), "versions": _versions(entry),
         "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS,
         "number": entry.here.spec["version"] if entry.here else getattr(entry.listed.newest, "number", ""),
-        "changes": entry.update.changes if entry.update else "",
+        "changes": entry.update.changes if entry.update else "", "needs": catalog.needed_by(entry),
+        "within": [other for other in catalog.every() if other.of == key],
     }  # fmt: skip
     return render(request, "package.html", about)
 
@@ -125,6 +126,16 @@ def _turn(entry: catalog.Entry, on: bool) -> None:
 def _get(entry: catalog.Entry, number: str = "") -> None:
     package = arriving.from_marketplace(entry.key, number)
     log.warning("version %s of the package %s was added", package.spec["version"], package.key)
+
+
+def _use(entry: catalog.Entry) -> None:
+    """Turns it on, and gets it first when it isn't here."""
+    if entry.here:
+        _turn(entry, True)
+        return
+    _get(entry)
+    CollectionType.objects.filter(slug=entry.key, builtin=True).update(offered=True)
+    installed.choose(off={entry.key: False})
 
 
 def _to_version(entry: catalog.Entry, number: str) -> None:
@@ -156,13 +167,10 @@ def change(request, key):
     what = request.POST.get("do", "")
     try:
         if what in ("on", "get"):
-            if not entry.here:
-                _get(entry)
-                CollectionType.objects.filter(slug=key, builtin=True).update(offered=True)
-            _turn(entry, True) if entry.here else installed.choose(off={key: False})
-            for other in catalog.going_along(entry):
-                if other.key in request.POST.getlist("along"):
-                    _turn(other, True) if other.here else _get(other)
+            ticked = [one for one in catalog.going_along(entry) if one.key in request.POST.getlist("along")]
+            needed = catalog.needed_by(entry)
+            for one in [*([needed] if needed else []), entry, *ticked]:
+                _use(one)
             messages.success(request, _("%s is in use.") % entry.name)
         elif what == "off" and entry.here:
             _turn(entry, False)

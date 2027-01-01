@@ -1,6 +1,6 @@
 """Every package there is, on this server or only in the marketplace, as the pages show them."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
 
 from django.utils.translation import gettext as _
@@ -31,6 +31,7 @@ class Entry:
     listed: listing.Listed | None  # in the marketplace
     on: bool
     held: str = ""  # the version that someone went back to
+    within: list = field(default_factory=list, compare=False)  # the subtypes to show under a type: see nested()
 
     @cached_property
     def spec(self) -> dict:
@@ -60,6 +61,11 @@ class Entry:
     @property
     def is_type(self) -> bool:
         return self.section == "collections" and "of" not in self.spec
+
+    @property
+    def of(self) -> str:
+        """The type that a subtype adds to, by its key."""
+        return self.spec.get("of", "")
 
     @property
     def update(self) -> listing.Version | None:
@@ -130,14 +136,27 @@ def entry(key: str) -> Entry | None:
     return next((one for one in every() if one.key == key), None)
 
 
+def nested(entries: list[Entry]) -> list[Entry]:
+    """The same with each subtype under its type, when that is among them too."""
+    types, alone = {one.key: one for one in entries if one.is_type}, []
+    for one in entries:
+        (types[one.of].within if one.of in types else alone).append(one)
+    return alone
+
+
+def needed_by(one: Entry) -> Entry | None:
+    """The type that a subtype adds to, when it isn't in use: without that, there is nothing to add to."""
+    type_ = entry(one.of) if one.of else None
+    return type_ if type_ and not type_.on else None
+
+
 def going_along(one: Entry) -> list[Entry]:
-    """What goes with a type or a subtype and isn't in use yet: the features it names and the services for it. And the
-    type that a subtype adds to."""
+    """What goes with a type or a subtype and isn't in use yet: the features it names and the services for it."""
     if one.section != "collections":
         return []
     entries = every()
-    type_ = next((other for other in entries if other.key == one.spec.get("of")), one)
-    named = {*one.spec.get("plugins", {}), *type_.spec.get("plugins", {}), type_.key}
+    type_ = next((other for other in entries if other.key == one.of), one)
+    named = {*one.spec.get("plugins", {}), *type_.spec.get("plugins", {})}
     lookup = type_.spec.get("lookup")
     return [
         other
