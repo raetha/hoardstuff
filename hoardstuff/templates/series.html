@@ -48,5 +48,6 @@
   {% include "_pages.html" %}
   {% if elsewhere %}<section class="part"><h2>{% translate "In your other collections" %}</h2>
     <ul class="plain">{% for spot in elsewhere %}{% for other in spot.others %}<li>{% blocktranslate trimmed with href=other.href title=other.title collection=other.collection %}<a href="{{ href }}">{{ title }}</a> in {{ collection }}{% endblocktranslate %}</li>{% endfor %}{% endfor %}</ul></section>{% endif %}
+  {% include "_namesakes.html" %}
 </div>
 {% endblock %}

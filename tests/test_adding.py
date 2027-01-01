@@ -11,6 +11,7 @@ from hoardstuff import jobs, lookup
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 from hoardstuff.inventory import covers
+from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup import http
 from tests.conftest import Answer
 
@@ -162,3 +163,18 @@ def test_soon_goes_on_after_a_mistake(monkeypatch):
     jobs.soon(wrong)
     jobs.soon(done.set)
     assert done.wait(5) and names == ["soon"]
+
+
+def test_what_nobody_knows_may_be_for_another_collection(client, people, shelf, web):
+    """Such as a book scanned into the films."""
+    client.force_login(people["robin"])
+    films, _more, _friend = (
+        Collection.objects.create(owner=people[who], name=name, type=CollectionType.objects.get(slug=slug))
+        for who, name, slug in (("robin", "Films", "dvds"), ("robin", "More films", "dvds"), ("sam", "Songs", "music"))
+    )
+    page = client.get(reverse("item_find", args=[films.pk]), {"q": "9780441013593"})
+    assert [one.name for one in page.context["adding"]] == ["Robin's books"]  # more films know no more
+    there = f"{reverse('item_find', args=[shelf.pk])}?q=9780441013593"
+    assert "Look it up for another collection" in page.text and there in page.text
+    # A name says nothing about what it is.
+    assert "another collection" not in client.get(reverse("item_find", args=[films.pk]), {"q": "Dune"}).text

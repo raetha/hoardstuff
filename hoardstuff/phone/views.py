@@ -14,8 +14,8 @@ from hoardstuff import languages, siteconfig
 from hoardstuff.accounts import two_step
 from hoardstuff.inventory import boxes, copies, identifiers, looks, tags
 from hoardstuff.inventory.access import collections_of, shelve, shelves_of
-from hoardstuff.inventory.looking_up import may_scan
-from hoardstuff.inventory.models import ADDS, Item, Tag
+from hoardstuff.inventory.looking_up import could_hold, may_scan
+from hoardstuff.inventory.models import Item, Tag
 from hoardstuff.inventory.places import Places
 from hoardstuff.lending import loans
 from hoardstuff.siteconfig import branding
@@ -54,7 +54,7 @@ def scan(request):
     context |= {
         "asked": asked, "code": code, "tag": tag, "found": found, "spots": spots, "tagged": tagged,
         "issues": issues, "unknown": unknown,
-        "adding": _could_hold(shelves, code or "", tag) if code or unknown else [],
+        "adding": could_hold(shelves, code or "", tag) if code or unknown else [],
     }  # fmt: skip
     return render(request, "scan.html", context)
 
@@ -62,23 +62,6 @@ def scan(request):
 def _has_comics(shelves) -> bool:
     """Whether the camera should look for the small barcode of a comic too. That takes a moment longer."""
     return any(shelf.type.has.issues for shelf in shelves)
-
-
-def _could_hold(shelves: dict, code: str, tag: str) -> list:
-    """The collections this person may add it to, the likely ones first: books for an ISBN, comics for a
-    barcode with a small one beside it, and the others for anything else. A tag doesn't say what it is on, so it
-    only waits for what is added next."""
-    fitting = [shelf for shelf in shelves.values() if shelf.role in ADDS]
-    for shelf in fitting:
-        address, name = ("item_new", "identifier") if shelf.type.by_hand else ("item_find", "q")
-        asked = {name: code} if code else {"tag": tag}
-        shelf.adding_href = f"{reverse(address, args=[shelf.pk])}?{urlencode(asked)}"
-    if not code:
-        return fitting
-    if len(code) > 13:
-        return sorted(fitting, key=lambda shelf: not shelf.type.has.issues)
-    isbn = identifiers.is_isbn(code)
-    return sorted(fitting, key=lambda shelf: shelf.type.has.isbn != isbn)
 
 
 # ---- installing it

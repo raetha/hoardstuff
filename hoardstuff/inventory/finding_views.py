@@ -14,7 +14,7 @@ from hoardstuff.lists.keeping import open_lists
 from hoardstuff.seeing import phrases
 from hoardstuff.tracking import progress
 
-from . import boxes, columns, copies, facets, picking, private, statistics
+from . import boxes, columns, copies, facets, namesakes, picking, private, statistics
 from . import things as all_things
 from .access import shelve
 from .finding import SORTS, Found, in_order
@@ -57,9 +57,20 @@ def search(request):
         "sort": sort, "sorts": [(key, label) for key, (label, _) in SORTS.items()],
         "asked": request.GET.urlencode(), "your_lists": open_lists(request.user),
         "bundles": bundles.called(mine, query) if page.number == 1 else [],
+        "namesakes": _namesakes(request.user, found, choices) if len(chips) == 1 and page.number == 1 else None,
         "in_pictures": page.number == 1 and len(chips) == 1 and phrases.can_find(query),
     }  # fmt: skip
     return render(request, "search.html", context)
+
+
+def _namesakes(user, found: Found, choices):
+    """What other types have of the one theme, game or series that was asked for, and nothing else."""
+    kind = found.items[0].collection.type if found.items else None
+    for facet, options in choices if kind else ():
+        chosen = [option.name for option in options if option.on]
+        if chosen and (facet.key == "series" or facet.key == "maker" and namesakes.is_subject(kind)):
+            return namesakes.of(user, chosen[0], kind, but={item.pk for item in found.items})
+    return None
 
 
 def pick(request):
