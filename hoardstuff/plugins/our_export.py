@@ -4,6 +4,7 @@ from decimal import Decimal
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff import packages
 from hoardstuff.lookup.doubt import clean, refuse
 from hoardstuff.plugins import BadFile, Plugin, Read, Record, Result, Status, day
 
@@ -13,10 +14,7 @@ MOST = 100 * 1024 * 1024
 
 class HoardStuff(Plugin):
     key, name = "hoardstuff", "HoardStuff"
-    kinds = (
-        "books", "screen", "music", "boardgames", "videogames", "lego", "cards", "sportscards", "coins", "stamps",
-        "art", "jewelry", "barcode", "none",
-    )  # fmt: skip
+    kinds = tuple(dict.fromkeys(["barcode", "none", *(one.lookup for one in packages.COLLECTIONS)]))
     about = gettext_lazy(
         "An export from this server or another one. Everything in it comes back, with the pictures and files "
         "when it is the zip file."
