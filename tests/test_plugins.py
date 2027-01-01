@@ -54,6 +54,7 @@ def test_included_plugins(tmp_path):
 def test_our_own_export_goes_into_every_type():
     """Also into one with a lookup name of its own, which packages can have."""
     assert {one.lookup for one in packages.COLLECTIONS} <= {*loaded().plugins["hoardstuff"].kinds}
+    assert lookup.knows("books") and not lookup.knows("jewelry")  # bringing in a file isn't looking something up
 
 
 LOOKS_UP = """
