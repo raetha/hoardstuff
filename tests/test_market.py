@@ -455,7 +455,7 @@ def test_subtypes_stand_under_their_type(boss):
     assert [one.key for one in types["card-games"].within] == ["magic", "pokemon", "yu-gi-oh"]
     assert "magic" not in types and "Part of" not in page.text
     # By itself it says what it belongs to.
-    alone = boss.get(reverse("packages"), {"q": "magic", "section": "collections"})
+    alone = boss.get(reverse("packages"), {"q": "gathering"})
     assert [one.key for one in alone.context["parts"][0][1]] == ["magic"] and "Part of Collectible" in alone.text
     assert reverse("package", args=["magic"]) in boss.get(reverse("package", args=["card-games"])).text
 
