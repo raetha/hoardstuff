@@ -437,11 +437,11 @@ def test_every_form_about_something_shared_says_what_it_showed():
         return {kind, *(one for sub in kind.__subclasses__() for one in below(sub))}
 
     # Only for something new, or for one choice that is made in place.
-    fine = {"PersonForm", "NewAccountForm", "SyncedForm"}
+    fine = {"PersonForm", "NewAccountForm", "SyncedForm", "LetInForm"}
     ours = {one for one in below(ModelForm) if one.__module__.startswith("hoardstuff.")}
     assert {one.__name__ for one in ours if not issubclass(one, AsOpened)} == fine
     pages = Path(hoardstuff.__file__).parent / "templates"
-    assert sum("opened }}" in page.read_text() for page in pages.glob("*.html")) == 12
+    assert sum("opened }}" in page.read_text() for page in pages.glob("*.html")) == 13
 
 
 def test_marks_are_small(robin, book):

@@ -11,7 +11,8 @@ from hoardstuff.inventory.parting import PartingForm, left_behind, lost_without
 from hoardstuff.notices import telling
 from hoardstuff.together import held
 
-from .forms import AddPersonForm, GroupForm, NewGroupForm
+from . import looking_after
+from .forms import AddPersonForm, GroupForm, KeptForm, NewGroupForm
 from .models import Group, Invitation
 
 
@@ -91,7 +92,7 @@ def group(request, pk):
             messages.success(request, _("Saved."))
             return redirect("group", pk)
         found.refresh_from_db()
-    context = {"group": found, "form": form, "add": AddPersonForm(group=found)}
+    context = {"group": found, "form": form, "add": AddPersonForm(group=found), "add_kept": KeptForm(prefix="kept")}
     context["people"] = found.people.select_related("user")
     context["asked"] = found.invitations.select_related("user") if found.managed else []
     return render(request, "group.html", context)
@@ -164,6 +165,8 @@ def group_person(request, pk):
 
 def _change_member(request, found, number: int):
     member, pk = get_object_or_404(found.people, pk=number), found.pk
+    if member.user.looked_after:
+        raise PermissionDenied  # they would be nobody's: they are deleted instead, or start to sign in
     manages = "remove" not in request.POST and request.POST.get("manager") == "1"
     if not manages and _is_needed(request, found, member):
         return redirect("group", pk)
@@ -184,6 +187,13 @@ def _change_member(request, found, number: int):
 def group_delete(request, pk):
     with transaction.atomic():
         found = _open(request.user, pk, manage=True, change=True)
+        if kept := [member.user for member in found.people.filter(user__looked_after=True).select_related("user")]:
+            messages.error(
+                request,
+                _("%(group)s looks after %(people)s. Let them sign in first, or delete them.")
+                % {"group": found, "people": looking_after.says_who(kept)},
+            )
+            return redirect("group", pk)
         found.places.update(user=request.user, family=None)
         found.connections.all().delete()  # first, since MariaDB won't have them without a holder
         found.delete()

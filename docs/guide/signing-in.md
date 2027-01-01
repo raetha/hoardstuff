@@ -4,9 +4,11 @@
 
 Whoever runs the server adds people under **People → Accounts on this server**, and each gets a link to choose their own password. With [email set up](settings.md#email), HoardStuff sends it. Without, whoever runs the server copies the link and passes it on. It works once, for three days.
 
+A small child doesn't need an account to have things of their own: see [Children, and others who don't sign in](sharing.md#children-and-others-who-dont-sign-in).
+
 ## Your email address
 
-Every account has an email address, so that you can get back in when you forget your password. If your account is from before that, HoardStuff asks for one the next time you open it.
+Every account that someone signs in with has an email address, so that you can get back in when you forget your password. If your account is from before that, HoardStuff asks for one the next time you open it.
 
 Open the link that HoardStuff sends there to confirm the address. From then on:
 

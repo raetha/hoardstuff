@@ -13,6 +13,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
 from hoardstuff import kept, packages
+from hoardstuff.groups.looking_after import acts_for
 from hoardstuff.groups.models import Group, GroupMember
 from hoardstuff.plugins import running
 from hoardstuff.together import Model
@@ -593,8 +594,8 @@ class Item(Model):
         return role in ADDS and whose is None and self.added_by_id == user.pk
 
     def can_move(self, user) -> bool:
-        """Moving can take a thing out of others' sight, so only its owner may."""
-        return self.belongs_to == user if self.belongs_to else self.can_change(user)
+        """Moving can take a thing out of others' sight, so only its owner may, or who looks after them."""
+        return acts_for(user, self.belongs_to) if self.belongs_to else self.can_change(user)
 
     @property
     def href(self) -> str:

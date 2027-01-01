@@ -4,7 +4,8 @@
   and for everyone's things whoever adds to the collection. They see who has it, and since when.
 - The person who has it sees that too, also when they can't open its collection. They hold it, after all.
 - Everyone else who sees the thing only learns that it is lent out. A public page says nothing.
-- A request to borrow goes to whoever the thing belongs to, and only they answer it.
+- A request to borrow goes to whoever the thing belongs to, and only they answer it. For someone who doesn't sign in,
+  that is who looks after them.
 - Lending a box set lends what is in it. The other way round the box is still at home, just not complete."""
 
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from hoardstuff.groups.looking_after import acts_for
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Item
 from hoardstuff.together import Clash, held
@@ -31,13 +33,13 @@ class NotFree(ValueError):
 def is_theirs(item, user) -> bool:
     """Whether it is this person who says if a thing may be borrowed."""
     whose, role = item.belongs_to, item.collection.role_of(user)
-    return role in ADDS if whose is None else role is not None and whose == user
+    return role in ADDS if whose is None else role is not None and acts_for(user, whose)
 
 
 def who_answers(item) -> list:
-    """Everyone for whom is_theirs is true. The thing has to have its collection."""
+    """Everyone for whom is_theirs is true and who can answer. The thing has to have its collection."""
     shelf = item.collection
-    return [person for person in [shelf.owner, *shelf.roles] if is_theirs(item, person)]
+    return [one for one in [shelf.owner, *shelf.roles] if not one.looked_after and is_theirs(item, one)]
 
 
 def can_ask(item, user) -> bool:
@@ -45,6 +47,8 @@ def can_ask(item, user) -> bool:
     shelf, whose = item.collection, item.belongs_to
     if shelf.role_of(user) is None or is_theirs(item, user):
         return False
+    if whose and whose.looked_after:
+        return bool(who_answers(item))
     return whose is None or (whose.is_active and shelf.role_of(whose) is not None)
 
 

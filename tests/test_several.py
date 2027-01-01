@@ -137,7 +137,7 @@ def test_notes_are_added_once_and_emptying(client, people, shared):
 
 def test_values_that_cannot_be_are_said_and_nothing_changes(client, people, shared):
     client.force_login(people["robin"])
-    for wrong in ({"year": "soon"}, {"price": "-1"}, {"data_format": "Scroll"}, {"copies": "0"}, {"owner": "999"}):
+    for wrong in ({"year": "soon"}, {"price": "-1"}, {"data_format": "Scroll"}, {"copies": "0"}, {"owner": "99999999"}):
         answer = _send(client, [shared["dune"]], condition="good", **wrong)
         assert answer.context["form"].errors, wrong
         assert _fresh(shared["dune"]).condition == ""

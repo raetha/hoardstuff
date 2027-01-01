@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed on 27 December 2026.
+Last changed on 1 January 2027.
 
 HoardStuff is software that people run on their own servers. **Its makers don't run those servers, and nothing you put in one is sent to them.** There are no statistics, no ads and no trackers in it.
 
@@ -13,6 +13,7 @@ This page says what the software itself keeps and sends. It is about HoardStuff 
 | What | Why | How long |
 | --- | --- | --- |
 | Your username, the name others see, the theme, language, time zone and clock you picked, how you arranged your home page, and your password as a hash that can't be turned back | To let you in | As long as your account exists |
+| The name of someone in your family who doesn't sign in, such as a small child, and which things are theirs. No address or password | To say whose things are | Until someone who manages the family, or your server's owner, deletes them |
 | Your email address | To sign you in, to get you a new password, to tell you when how you sign in was changed, and to write to you about loans and invitations unless you turn that off | Until you change it or delete your account |
 | Which emails you don't want | To not send them | Until you turn them on again |
 | An authenticator key, passkeys and hashes of recovery codes, if you use them | Two-step sign-in | Until you remove or use them |
@@ -49,7 +50,7 @@ If you mark a gift on a public wish list without an account, a cookie remembers 
 
 ## Who sees it
 
-- **Other people on your server** can see your name. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What you add to someone else's list shows to everyone they share it with, now or later, by the same rule, and people with an account see that you added it. What a thing cost, what it is worth, where you got it, its notes, who borrowed it, whom it went to, and its receipt or other files show only to its owner and those who manage the collection, or to everyone who adds to it if the thing belongs to all of you. You can choose to show a file to everyone who sees the thing there. A borrower with an account sees what they have, and others you share with see only that it is lent out. Those who can change a thing see what others changed on it, but not prices or notes from before it was theirs. [Sharing](sharing.md) and [Places](places.md) say who sees what.
+- **Other people on your server** can see your name. Someone who doesn't sign in, such as a child, can only be picked by people in their family, but their name is beside their things for everyone who sees those in a collection. They see a collection only when you share it, and never your side of a thing. Your favorites and lists are yours alone until you share one, and a shared list shows only what is yours to show. What you add to someone else's list shows to everyone they share it with, now or later, by the same rule, and people with an account see that you added it. What a thing cost, what it is worth, where you got it, its notes, who borrowed it, whom it went to, and its receipt or other files show only to its owner and those who manage the collection, or to everyone who adds to it if the thing belongs to all of you. You can choose to show a file to everyone who sees the thing there. A borrower with an account sees what they have, and others you share with see only that it is lent out. Those who can change a thing see what others changed on it, but not prices or notes from before it was theirs. [Sharing](sharing.md) and [Places](places.md) say who sees what.
 - **Whoever you share a wish list with** sees everything on it, and what others marked as a gift, with their names. The person whose list it is isn't shown those marks. With a public link that is anyone who has the link.
 - **Anyone with a public link** you make, to a collection or a list, sees titles, makers, covers, spines and the type's details, until you stop the link. They also see your name, and what you wrote about the list. They never see files.
 - **Your server's owner** sees your email address on the page for accounts. They have no page that opens your collections, but can read the database and the files, and download backups. They can also delete your account. Keys and linked accounts are in there without encryption of their own, so use a server whose owner you trust.

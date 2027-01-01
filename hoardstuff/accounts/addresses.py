@@ -128,11 +128,12 @@ def ask_and_say(request, user) -> None:
         )
 
 
-def invite(user) -> str:
-    """Sends a link to choose a password, on behalf of someone who runs the server, and says where it went.
-    Raises mail.Unsent."""
+def invite(user, *, named: bool = True) -> str:
+    """Sends a link to choose a password, on behalf of someone who runs the server or looks after them, and says where
+    it went. Not *named*, it has nothing that anybody typed. Raises mail.Unsent."""
     to = user.reachable_at
-    mail.send(to, "invite" if user.invited else "password", person=user, link=_password_link(user, INVITE))
+    template = "invite" if user.invited else "password"
+    mail.send(to, template, person=user, named=named, link=_password_link(user, INVITE))
     return to
 
 

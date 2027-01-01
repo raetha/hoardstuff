@@ -13,6 +13,7 @@ from operator import or_
 from django.contrib.auth import get_user_model
 from django.db.models import Q, QuerySet
 
+from hoardstuff.groups.looking_after import kept_by
 from hoardstuff.inventory.access import shelves_of
 from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item
 
@@ -46,7 +47,7 @@ def may_open(user, shelves) -> Q:
     joint = [shelf.pk for shelf in shelves if shelf.joint and shelf.role_of(user) in ADDS]
     return (
         Q(collection__in=own)
-        | Q(collection__in=[shelf.pk for shelf in shelves], owner=user)
+        | Q(collection__in=[shelf.pk for shelf in shelves], owner__in=[user.pk, *kept_by(user.pk)])
         | Q(collection__in=managed, owner=None)
         | Q(collection__in=joint, owner=None, added_by=user)
     )

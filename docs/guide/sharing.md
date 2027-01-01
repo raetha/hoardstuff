@@ -47,9 +47,23 @@ In a shared collection, each thing belongs to someone. Set it under **Edit**, or
 
 If you can change everything in a collection, you can give a thing in it to someone else at any time: choose them under **Whose it is** on **Edit**, or tick many with **Change several**. That goes for your own collections, and for a family's managers where the family can add things. Running the server isn't enough. The names to pick from are those who can add things there, so share the collection with someone first.
 
-That also works for someone who doesn't sign in, such as a small child. Whoever runs the server [makes an account](signing-in.md#accounts) for them, and nobody has to open its link. Share the collection with them by name, since only they could say yes to being in a family. When they are old enough, send them a new link, and their things are there.
+That also works for [a child who doesn't sign in](#children-and-others-who-dont-sign-in).
 
-Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
+Only its owner can move a thing to another collection, because that can take it out of everyone else's sight. For a child who doesn't sign in, whoever manages the family can. If someone [deletes their account](signing-in.md#delete-your-account), their things go with it, unless they leave them to someone in the family.
+
+## Children, and others who don't sign in
+
+A small child can have things of their own without an account to sign in with. If you manage a family, open it under **People**, and give their name under **Add someone who doesn't sign in**. No password, no email address.
+
+- **Things can be theirs** in every collection that the family adds to. Pick them under **Whose it is**, or filter by them. For a collection that isn't shared with the family, share it with them by name first. Only people in the family can pick them.
+- **You look after their things.** Everyone who manages the family can move them to another collection, and answers when someone asks to borrow one.
+- **Nobody can sign in as them,** and they get no invitations or emails.
+
+When they are old enough, choose **Look after** beside their name, then **Let them sign in**. Give them a username and an email address. They get a link to choose their own password, by email if the server can send it, or from you. From then on it is an account like any other: they stay in the family, all that was theirs still is, and they decide about it themselves. That can't be turned back. If the link runs out before they used it, get a new one with **Password link** beside their name.
+
+Whoever runs the server can do the same under **People → Accounts on this server**.
+
+Someone always looks after them. So a family with someone like that in it can't be deleted, and its last other member can't delete their own account, until they can sign in or are deleted too. Deleting them asks whether their things go, or stay with the family.
 
 ## Leaving, and taking your things along
 

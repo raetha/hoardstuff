@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ person }} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <p><a href="{{ back }}">{% translate "Back" %}</a></p>
+  <div class="head"><h1>{{ person }}</h1></div>
+  <p>{% blocktranslate trimmed %}{{ person }} doesn't sign in. Those who manage the family can give them things, move those and answer who wants to borrow them.{% endblocktranslate %}</p>
+  <form method="post">{% csrf_token %}{{ form.opened }}{% for field in form %}{% include "_field.html" %}{% endfor %}<button class="btn go">{% translate "Save" %}</button></form>
+  <fieldset style="margin-top:36px"><legend>{% translate "When they are old enough" %}</legend>
+    <p>{% translate "Give them a username and an email address, and they choose their own password. Everything that is theirs stays theirs." %}</p>
+    <a class="btn" href="{% url 'kept_open' person.pk %}">{% translate "Let them sign in" %}</a></fieldset>
+  <p style="margin-top:36px"><a class="btn bad" href="{% url 'kept_delete' person.pk %}">{% blocktranslate %}Delete {{ person }}{% endblocktranslate %}</a></p>
+</div>
+{% endblock %}

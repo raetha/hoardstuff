@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from hoardstuff.accounts.models import User
 from hoardstuff.as_opened import AsOpened
 from hoardstuff.groups.models import Group
 from hoardstuff.inventory.forms import ShareForm
@@ -42,6 +43,10 @@ class ListShareForm(ShareForm):
     def __init__(self, *args, found: NamedList, **kwargs):
         super().__init__(*args, collection=found, **kwargs)
         del self.fields["role"]
+
+    @staticmethod
+    def whom(owner):
+        return User.objects.filter(is_active=True)  # a list is only to look at, and nothing in it is anyone's
 
     def save(self, found: NamedList, **more) -> str:
         who = self.found[self.cleaned_data["who"]]

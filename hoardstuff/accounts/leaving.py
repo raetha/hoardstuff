@@ -54,6 +54,8 @@ class Stake:
             if share.group and share.group.is_family and person in [member.user for member in share.group.people.all()]
         ]
         family = {member.user for group in self.families for member in group.people.all() if member.user.is_active}
+        if person.looked_after and shelf.owner.is_active:
+            family.add(shelf.owner)  # who shared it with them by name
         self.heirs = sorted(family - {person}, key=lambda one: (str(one).lower(), one.pk)) if self.mine else []
         self.next = self._next(person, adding) if self.runs and self.left else None
 
@@ -62,8 +64,12 @@ class Stake:
         having = User.objects.filter(owned_items__collection=self.shelf).exclude(pk=person.pk).distinct()
         steps = Membership.Role.values
         role = self.shelf.roles.get
+        found = adding | set(having)
+        for one in [one for one in found if one.looked_after]:  # they can't open it, so it goes to their family
+            found |= set(User.objects.filter(group_memberships__group__people__user=one, is_active=True))
+            found -= {one, person}
         return max(
-            adding | set(having),
+            found or adding | set(having),
             key=lambda one: (one.is_active, steps.index(role(one)) if role(one) else -1, -one.pk),
         )
 
@@ -101,7 +107,8 @@ class Stake:
 
 
 def _unmanaged(person) -> dict:
-    """The groups that nobody would manage without this person, and who could."""
+    """The groups that nobody would manage without this person, and who could. Who doesn't sign in never could:
+    looking_after.alone_with() asks for something else first when only they are left."""
     found = {}
     for group in Group.objects.filter(people__user=person).prefetch_related("people__user"):
         others = [member for member in group.people.all() if member.user_id != person.pk]
@@ -125,7 +132,7 @@ class LeaveForm(forms.Form):
         self.ask()
         self.questions = [self[name] for name in self.fields]
         self.fields["confirm"] = forms.CharField(
-            label=self.confirm_label % {"username": person.username},
+            label=self.confirm_label % {"username": person if person.looked_after else person.username},
             widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "none", "spellcheck": "false"}),
         )
 
@@ -144,6 +151,11 @@ class LeaveForm(forms.Form):
         """Who gets what is theirs in this collection, or None when it is deleted."""
         chosen = self.cleaned_data.get(f"things-{stake.shelf.pk}", DELETE)
         return None if chosen == DELETE else next(one for one in stake.heirs if str(one.pk) == chosen)
+
+    @property
+    def typed(self) -> str:
+        """What confirms it, in lower case."""
+        return self.person.username
 
     # What happens without asking, for the page.
 
@@ -169,7 +181,7 @@ class LeaveForm(forms.Form):
         return [(group, members[0].user) for group, members in self.groups.items() if len(members) == 1]
 
     def clean_confirm(self):
-        if self.cleaned_data["confirm"].strip().lower() != self.person.username:
+        if self.cleaned_data["confirm"].strip().lower() != self.typed:
             raise forms.ValidationError(self.not_it)
         return self.cleaned_data["confirm"]
 
@@ -203,7 +215,14 @@ class RemoveForm(LeaveForm):
     not_it = gettext_lazy("That isn't their username.")
     KEEP = "keep"
 
+    @property
+    def typed(self) -> str:
+        return str(self.person).strip().lower() if self.person.looked_after else self.person.username
+
     def ask(self) -> None:
+        if self.person.looked_after:  # nobody knows their username
+            self.confirm_label = gettext_lazy("Type their name, “%(username)s”, to confirm")
+            self.not_it = gettext_lazy("That isn't their name.")
         if any(stake.heirs for stake in self.stakes):
             self.fields["things"] = forms.ChoiceField(
                 label=_("Their things in collections they share with their family"),

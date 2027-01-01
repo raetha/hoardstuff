@@ -411,7 +411,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 | Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
 
 - The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them. People join a family only by saying yes (`Invitation`), because a family shares where things are, and new places are its own by default. Nothing counts them as in it before that. A group of friends can't be turned into a family once others are in it or share with it, since they weren't asked.
-- Only its owner can move a thing that has one, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
+- Only its owner can move a thing that has one, or who looks after them, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
 - What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it. A type's private field is never what a collection is narrowed by. Whatever is shown without `withhold`, such as a format on a list, is read with `item.open_value`.
 - Running the server opens nobody's collections or groups.
 - A public page is made from the same templates with `Collection.public` set. It leaves out places, prices, notes, barcodes, owners and added fields, and searches only titles and makers, so a search can't uncover the rest. The address holds a random token, and `public_links` in Settings stops all of them.
@@ -496,6 +496,17 @@ A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark.
 - The order is: the page someone chose, the ISBN-10 of a printed book, then a source's number. Only the last gets a search beside it, since that product may have another number in the server's country.
 - Sources give a number only for an edition, never for a work: MusicBrainz' releases, Open Library's editions, and the product UPCitemdb has for a barcode. Wikidata has some for whole films and games, which would lead to another edition than the one someone has. IGDB has some too, not used since that couldn't be tried without a key.
 - Short links (`amzn.to`) are refused, because finding out where they lead means asking Amazon.
+
+## People who don't sign in
+
+A small child has things, but no use for a password. Such a person is a row in `User` like everyone, with `looked_after` on, so owners, filters and exports need nothing of their own (`groups/looking_after.py`).
+
+- **`is_active` is off for them,** so whatever signs people in, invites them, emails them or sends them links leaves them out by itself, also what is written later. A flag that each of those had to ask for would be forgotten somewhere. They have no password or address, and a random username that no page shows.
+- **Each is in one family, the one that added them.** They can't say yes to another. Its managers look after them: they move their things (`acts_for`) and answer who wants to borrow one. What those things cost is still only for the collection's managers, who in a family's own collections are the same people.
+- **Only their family can pick them by name** (`User.objects.to_pick`). Everyone else on the server isn't shown who has children here. Whoever runs the server sees them on the page with all accounts.
+- **A family's manager can let them sign in,** also on a server where only whoever runs it adds accounts: a parent decides when. It needs a fresh sign-in, as everything about signing in does. The email for that has no name in it that someone typed, and one person can send five in a quarter of an hour, or an open sign-up could be used to send strangers a message. It is for good: once it is their account, nobody takes it back.
+- **Nobody is left without someone.** They can't be taken out of the family, it can't be deleted or become a group of friends, and the last other person in it can't delete their account. Each time the page asks to let them sign in or delete them first, since either is for a person to choose.
+- A collection whose owner leaves never goes to one of them, since they couldn't open it. It goes to someone in their family.
 
 ## When someone leaves
 
@@ -592,7 +603,7 @@ The steps on a new server (`setup/`) are open until there is an account.
 Sending is optional, since many homes have no mail server to use. Everything it does can also be done by whoever runs the server, with a link they pass on.
 
 - `User.email` is only ever a confirmed address, and unique, because a password can be reset through it. One that was typed waits in `new_email`. That isn't unique, and nothing on a page says that someone else has it: only whoever opens the link sent there learns that. `addresses.confirm` is the one way from the second to the first.
-- Every account has an address, or a forgotten password always ends at whoever runs the server. A typed one is enough: many servers never send email, and a confirmation that got lost must not lock anyone out. So an account has `email` or `new_email`, and the home page reminds people to confirm.
+- Every account that someone signs in with has an address, or a forgotten password always ends at whoever runs the server. A typed one is enough: many servers never send email, and a confirmation that got lost must not lock anyone out. So an account has `email` or `new_email`, and the home page reminds people to confirm.
 - `AddressMiddleware` asks people whose account has neither, on the next page they open. A form that was open already still goes through. It doesn't ask for their password, which they may have forgotten. Confirming does ask, or someone at an open browser could add an address of their own and choose a new password through it.
 - An address that another service has checked is used only for an account that has none, or typed the same one.
 - Links start with the address in Settings, never the request's host. Anyone can ask for someone else's link and send a made-up host along, and the link would lead there.
