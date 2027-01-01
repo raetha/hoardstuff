@@ -1,0 +1,37 @@
+name: Looks
+# One-off, on a branch that is never merged: pictures of the pages that the try/ branches change.
+on:
+  push:
+    branches: [try/looks]
+permissions:
+  contents: read
+jobs:
+  looks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - run: pip install -r requirements.txt
+      - run: npm install --no-save playwright axe-core && npx playwright install --with-deps chromium
+      - name: Pictures and the page check
+        run: |
+          export HOARDSTUFF_DEBUG=true
+          python manage.py migrate
+          python manage.py demo
+          python manage.py runserver --noreload > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:8000/login/ > /dev/null && break; sleep 1; done
+          node scripts/readme_picture.js
+          node scripts/check_pages.js node_modules/axe-core/axe.min.js > check.txt 2>&1 || true
+          python manage.py shell < scripts/look_setup.py
+          node scripts/look.js > look.txt 2>&1 || true
+          cat look.txt check.txt; tail -50 server.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: looks
+          path: |
+            shots
+            *.txt
