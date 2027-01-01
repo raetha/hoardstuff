@@ -19,11 +19,11 @@ const site = "http://localhost:8000";
       await page.waitForTimeout(400);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       console.log(answer.status(), width, scheme, name, path, wide > 0 ? `WIDER by ${wide}` : "");
-      await page.screenshot({ path: `shots/${name}-${width}-${scheme}.png`, fullPage: true });
+      await page.screenshot({ path: `shots/${name}-${width}-${scheme}.jpg`, type: "jpeg", quality: 60, fullPage: true });
       if (name === "place" && scheme === "light") {
         const button = page.getByText("Add a place inside").first();
         console.log("button", await button.count());
-        if (await button.count()) { await button.click(); await page.waitForTimeout(700); await page.screenshot({ path: `shots/place-popup-${width}.png` }); }
+        if (await button.count()) { await button.click(); await page.waitForTimeout(700); await page.screenshot({ path: `shots/place-popup-${width}.jpg`, type: "jpeg", quality: 60 }); }
       }
     }
     await context.close();

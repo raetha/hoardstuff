@@ -17,6 +17,11 @@ Item.objects.filter(pk__in=[i.pk for i in made]).update(added_at=timezone.now())
 Item.objects.filter(collection=lego).update(added_at=timezone.now() - timedelta(hours=1))
 mixed = ThingList.objects.create(owner=alex, name="Mixed")
 keeping.put(mixed, [i.pk for i in made] + list(lego.items.values_list("pk", flat=True)[:4]))
+kind = CollectionType.objects.get(slug="furniture")
+rooms = Collection.objects.create(owner=alex, name="Furniture", type=kind, wall="moss")
+desk = Item.objects.create(collection=rooms, title="Writing desk", maker="Lane", added_by=alex, data={"format": "Desk", "material": ["Oak", "Brass"], "size": "120 x 60 x 76 cm", "warranty": "2028-01-01"})
+Item.objects.create(collection=rooms, title="Billy bookcase", maker="IKEA", added_by=alex, data={"format": "Bookcase or shelves", "model": "Billy"})
+Item.objects.create(collection=rooms, title="Armchair", added_by=alex, data={"format": "Chair"})
 place = Place.objects.filter(parent__isnull=False).first() or Place.objects.first()
 xwing = lego.items.filter(maker="Star Wars").first()
 looks = {
@@ -28,6 +33,8 @@ looks = {
   "books-series": r("collection", args=[books.pk]) + "?series=star+wars",
   "series-page": r("series", args=[books.pk]) + "?series=star+wars",
   "list-shelf": r("list", args=[mixed.pk]) + "?view=shelf", "lists": r("lists"),
+  "wishes": r("wishes"), "furniture": r("collection", args=[rooms.pk]), "desk": r("item", args=[desk.pk]),
+  "desk-new": r("item_new", args=[rooms.pk]), "type-page": r("collection_new"),
   "item": r("item", args=[made[0].pk]), "lego-item": r("item", args=[xwing.pk]),
   "not-found": r("item_find", args=[books.pk]) + "?q=5702010000016",
 }
