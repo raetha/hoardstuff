@@ -449,6 +449,46 @@ def test_each_package_has_a_page(boss):
     assert boss.get(reverse("package", args=["nothing"])).status_code == 404
 
 
+def test_subtypes_stand_under_their_type(boss):
+    page = boss.get(reverse("packages"))
+    types = {one.key: one for one in page.context["parts"][0][1]}
+    assert [one.key for one in types["card-games"].within] == ["magic", "pokemon", "yu-gi-oh"]
+    assert "magic" not in types and "Part of" not in page.text
+    # By itself it says what it belongs to.
+    alone = boss.get(reverse("packages"), {"q": "gathering"})
+    assert [one.key for one in alone.context["parts"][0][1]] == ["magic"] and "Part of Collectible" in alone.text
+    assert reverse("package", args=["magic"]) in boss.get(reverse("package", args=["card-games"])).text
+
+
+def test_a_subtype_turns_its_type_on(boss, sure):
+    CollectionType.objects.filter(slug="card-games").update(offered=False)
+    installed.choose(off={"magic": True})
+    page = boss.get(reverse("package", args=["magic"]))
+    assert "which is off, so that is turned on too" in page.text
+    assert 'value="card-games"' not in page.text  # nobody can leave it out
+    boss.post(reverse("package_change", args=["magic"]), {"do": "on"})
+    assert installed.choices()["off"] == [] and CollectionType.objects.get(slug="card-games").offered
+    assert "turned on too" not in boss.get(reverse("package", args=["magic"])).text
+
+
+def test_a_subtype_gets_a_type_that_is_not_here(market, db, monkeypatch, boss, sure):
+    for key in ("card-games", "magic"):
+        shutil.copytree(packages.INCLUDED / "collections" / key, market.source / "collections" / key)
+    market()
+    listing.get()
+    here = {key: one for key, one in packages.EVERY.items() if key not in ("card-games", "magic")}
+    monkeypatch.setattr(packages, "EVERY", here)
+    boss.post(reverse("package_change", args=["magic"]), {"do": "get"})
+    assert {"card-games", "magic"} <= set(installed.there())
+
+
+def test_there_is_one_way_to_the_marketplace(boss):
+    """In the menu. It isn't one of the settings, so it has no way back to them either."""
+    main = boss.get(reverse("settings")).text.partition("<main")[2]
+    assert reverse("packages") not in main
+    assert "All settings" not in boss.get(reverse("packages")).text
+
+
 def test_turning_one_off(boss, sure):
     answer = boss.post(reverse("package_change", args=["tmdb"]), {"do": "off"})
     assert answer.url == reverse("packages_wait") and installed.choices()["off"] == ["tmdb"]

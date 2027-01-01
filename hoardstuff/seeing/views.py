@@ -8,15 +8,16 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import needs, siteconfig
+from hoardstuff import needs, packages, siteconfig
 from hoardstuff.accounts.access import admin_required
 from hoardstuff.inventory.access import open_to_change, shelve
 from hoardstuff.inventory.finding import Found
 from hoardstuff.inventory.models import Item
+from hoardstuff.inventory.wording import said
 from hoardstuff.plugins import running
 from hoardstuff.siteconfig.views import rows, save_rows
 
-from . import fetching, keeping, looking, on, phrases, shown
+from . import fetching, keeping, looking, lookups, on, phrases, shown
 
 
 def of_item(item, *, can_edit: bool) -> dict:
@@ -96,6 +97,7 @@ def settings(request):
     page = {
         "rows": rows("keywords"), "on": on(), "total": total, "free": needs.size(needs.room(), up=False),
         "needs": _rows(fetching.models()), "phrase_needs": _rows(fetching.readers()),
+        "kinds": [said(one.spec["name"]) for one in packages.COLLECTIONS if one.lookup in lookups()],
     }  # fmt: skip
     if page["on"]:
         page |= _told(fetching.chosen())

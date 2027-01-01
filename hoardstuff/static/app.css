@@ -904,7 +904,9 @@ legend h2 { font: inherit; }
 .source { padding-bottom: 14px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .source:last-child { border-bottom: 0; }
 .packages li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
-.packages li p { grid-column: 2 / -1; margin: 0; }
+.packages li :is(p, ul) { grid-column: 2 / -1; margin: 0; }
+.packages li ul { margin-top: 8px; }
+.packages li ul li:last-child { padding-bottom: 0; }
 .packages li > a { font-weight: 650; }
 .packages li > .strip { grid-row: 1 / 3; }
 /* The top of a page in the colours of a theme, light beside dark. */

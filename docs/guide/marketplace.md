@@ -2,7 +2,7 @@
 
 HoardStuff is made of packages: the types of collections, the themes, the services that details come from, and features such as decks and the card scanner. All of ours come with it, so there is nothing to install first. The marketplace is where you turn off what nobody here needs, and where newer versions and new packages come from.
 
-Whoever runs the server finds it as **Marketplace** in the menu that opens from their initial at the top right of every page, and under **Server settings**. A new server also asks what you collect in its setup steps.
+Whoever runs the server finds it as **Marketplace** in the menu that opens from their initial at the top right of every page. A new server also asks what you collect in its setup steps.
 
 | Section | What is in it | Holds code |
 | --- | --- | --- |
@@ -23,6 +23,8 @@ Search by name, by what it does or by the type it is for, open it and choose **T
 - Whoever uses a **theme** that is off gets the one of the server.
 
 Turn on a type, and HoardStuff offers the features and services that go with it.
+
+Some types have more within them: Magic, Pokémon and Yu-Gi-Oh! stand under **Card games**. Each can be on or off by itself. Turn one on, and the type it adds to comes on with it.
 
 ## What a package can do
 

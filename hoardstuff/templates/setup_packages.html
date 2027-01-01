@@ -1,7 +1,7 @@
 {% extends "_setup.html" %}
 {% block step %}
 <h1>{% translate "What do you collect?" %}</h1>
-<p>{% translate "Leave out what nobody here has. You can change all of this later, in the marketplace under Server settings." %}</p>
+<p>{% translate "Leave out what nobody here has. You can change all of this later, in the marketplace." %}</p>
 <form method="post" data-tick>{% csrf_token %}
   <div data-things>
   <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button></div>
