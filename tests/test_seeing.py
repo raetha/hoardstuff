@@ -11,7 +11,7 @@ import pytest
 import requests
 from django.urls import reverse
 
-from hoardstuff import needs, siteconfig
+from hoardstuff import needs, packages, siteconfig
 from hoardstuff.inventory import covers, history, undoing
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item
 from hoardstuff.lists.keeping import favorites_of, put
@@ -358,6 +358,15 @@ def test_the_page_for_administrators(client, people, wall, hang, settings, tmp_p
     assert "looked at 1 of 1 picture." in client.get(reverse("keywords")).content.decode()
     client.post(reverse("keywords"), {})
     assert not siteconfig.enabled("keywords")
+
+
+def test_the_page_says_which_types_it_is_for(client, people, monkeypatch):
+    """By what their packages say, so that a new type needs no word here."""
+    client.force_login(people["alex"])
+    assert "These types have it: Art, Jewelry, Stamps." in client.get(reverse("keywords")).text
+    books = next(one for one in packages.COLLECTIONS if one.key == "books")
+    monkeypatch.setitem(books.spec, "plugins", {"picture-keywords": {"words": ["subjects"]}})
+    assert "These types have it: Art, Books, Jewelry, Stamps." in client.get(reverse("keywords")).text
 
 
 def test_a_model_there_is_no_room_for_is_not_turned_on(client, people, settings, tmp_path, monkeypatch):
