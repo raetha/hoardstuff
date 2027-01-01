@@ -300,7 +300,7 @@ def test_a_thing_stands_on_every_shelf_as_its_collection_opens(robin, people, ma
     books = make("books", {"title": "The Hobbit"})
     favorites = ThingList.objects.create(owner=people["robin"], name="Favorites")
     for item in Item.objects.all():
-        keeping.put(favorites, [item])
+        keeping.put(favorites, [item.pk])
     here, thing = reverse("list", args=[favorites.pk]), sets.items.first()
     mixed = [("/", "Added lately"), (reverse("lists"), "Favorites"), (f"{here}?view=shelf", 'class="shelf"')]
     for page, start in mixed:
