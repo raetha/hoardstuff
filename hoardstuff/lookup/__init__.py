@@ -88,8 +88,9 @@ def _sources(how: str, kind: str = "") -> list:
 
 
 def knows(kind: str) -> bool:
-    """Whether any source is for these, ready or not."""
-    return any(kind in plugin.kinds for plugin in every_source().values())
+    """Whether any source looks these up, ready or not. One that only reads files, such as our own exports, doesn't."""
+    asked = ("search", "by_identifier")
+    return any(kind in plugin.kinds and any(map(plugin.can, asked)) for plugin in every_source().values())
 
 
 def asked_again() -> list[str]:
