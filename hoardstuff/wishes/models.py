@@ -103,8 +103,16 @@ class Wish(Model):
         return self.title
 
     @property
+    def cover_words(self) -> str:
+        """What its spine or cover is called for a screen reader, which can't see a picture."""
+        return ", ".join(filter(None, (self.title, self.maker)))
+
+    spine_words = cover_words
+
+    @property
     def collection(self):
-        return SimpleNamespace(type=self.type or SimpleNamespace(shape="box", lookup="", has=features.of("", "box")))
+        kind = self.type or SimpleNamespace(shape="box", lookup="", has=features.of("", "box"), usual_view="shelf")
+        return SimpleNamespace(type=kind, usual_view=kind.usual_view)
 
     def open_value(self, key: str):
         return self.found.get("data", {}).get(key)
