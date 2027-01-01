@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "art",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": "Art",
   "about": "Paintings, prints, sculpture and more, with your own photos.",
   "one": "an artwork",
@@ -68,6 +68,7 @@
       "key": "shows",
       "label": "Subject",
       "kind": "list",
+      "subject": true,
       "hint": "Such as flowers, a harbour or a portrait.",
       "pick": true,
       "called": ["subject", "subjects"]
@@ -81,7 +82,7 @@
       "called": ["dimensions", "measurements"]
     },
     {"key": "framed", "label": "Framed", "kind": "choice", "options": ["Yes", "No"]},
-    {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
+    {"key": "period", "label": "Style or period", "kind": "text", "subject": true, "hint": "Such as Art Deco, or about 1890."},
     {
       "key": "commissioned",
       "label": "Made for you",

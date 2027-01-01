@@ -78,6 +78,10 @@ def test_the_check_knows_what_the_app_does():
         ({"fields": [{"key": "a", "label": "A", "kind": ["text"]}]}, "needs a kind"),
         ({"fields": [{"key": "a", "label": "A", "kind": "choice"}]}, "needs options"),
         (
+            {"fields": [{"key": "a", "label": "A", "kind": "number", "subject": True}]},
+            "of the kind text, list, choice",
+        ),
+        (
             {"fields": [{"key": "a", "label": "A", "kind": "text", "options": ["B"]}]},
             "only for a field of the kind choice",
         ),
@@ -221,7 +225,7 @@ def test_a_package_brings_its_own_translations(books, db, monkeypatch):
 
 
 def test_the_command_says_which_are_fine(books, capsys):
-    assert main([str(books)]) == 0 and "books 1.0.0 is fine." in capsys.readouterr().out
+    assert main([str(books)]) == 0 and "books 1.0.1 is fine." in capsys.readouterr().out
     (books / NAME).write_text(json.dumps(_books(version="new")))
     assert main([str(books)]) == 1 and "three numbers" in capsys.readouterr().out
     assert main([str(packages.INCLUDED)]) == 0

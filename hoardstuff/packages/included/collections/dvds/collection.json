@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "dvds",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "DVDs & Blu-rays",
   "about": "Films and series on DVD, Blu-ray and 4K, or digital, down to which seasons you have.",
   "one": "a disc",
@@ -74,7 +74,7 @@
       "called": ["runtime", "length", "running time"]
     },
     {"key": "cast", "label": "Cast", "kind": "list", "work": true, "called": ["actors", "actor"]},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "column": true, "called": ["genres"]},
     {"key": "studio", "label": "Studio", "kind": "text", "called": ["studios"]},
     {"key": "certificate", "label": "Certificate", "kind": "text", "called": ["audience rating", "age rating"]},
     {"key": "region", "label": "Region", "kind": "text"},

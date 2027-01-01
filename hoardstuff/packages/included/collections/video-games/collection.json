@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "video-games",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "Video games",
   "about": "Games for any console or computer, with their add-ons.",
   "one": "a game",
@@ -74,7 +74,7 @@
     {"key": "edition", "label": "Edition", "kind": "text"},
     {"key": "publisher", "label": "Publisher", "kind": "text", "called": ["publisher name"]},
     {"key": "region", "label": "Region", "kind": "text"},
-    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "column": true, "called": ["genres"]},
     {"key": "modes", "label": "Ways to play", "kind": "list", "work": true},
     {"key": "max_players", "label": "Most players", "kind": "number"},
     {"key": "age_rating", "label": "Age rating", "kind": "text"},

@@ -14,7 +14,7 @@ from hoardstuff.lists.keeping import open_lists
 from hoardstuff.seeing import phrases
 from hoardstuff.tracking import progress
 
-from . import boxes, columns, copies, facets, namesakes, picking, private, statistics
+from . import boxes, columns, copies, facets, namesakes, picking, private, statistics, subjects
 from . import things as all_things
 from .access import shelve
 from .finding import SORTS, Found, in_order
@@ -23,6 +23,7 @@ from .places import Places
 
 FEW = 6  # choices to show of each facet before "more"
 MOST = 200
+OF_A_TYPE, OF_ONE = 12, 60  # things to show of each type that matches, and when there is only one type
 
 
 def search(request):
@@ -63,12 +64,38 @@ def search(request):
     return render(request, "search.html", context)
 
 
+def matching(request):
+    """Everything that matches a keyword, a theme or a series, by type."""
+    name = subjects.name_of(request.GET.get("name", "").strip())
+    if not name:
+        return redirect("search")
+    groups = subjects.groups(request.user, name)
+    most = OF_ONE if len(groups) == 1 else OF_A_TYPE
+    shown = [thing.pk for group in groups for thing in group.things[:most]]
+    whole = Item.objects.select_related("box", "owner").in_bulk(shown)  # one can have been removed since
+    items = shelve(whole.values(), all_things.seen_by(request.user).shelves)
+    copies.tell_whose(request.user, *items)
+    boxes.tell(*items)
+    everything = f"{reverse('search')}?{urlencode({'matching': name})}"
+    for group in groups:
+        group.items = [whole[thing.pk] for thing in group.things[:most] if thing.pk in whole]
+        for item in group.items:
+            item.match = group.matches[item.pk]
+        group.more = group.total > most
+        group.href = f"{everything}&{urlencode({'type': group.kind.slug})}"
+    context = {
+        "name": name, "groups": groups, "total": sum(group.total for group in groups), "everything": everything,
+        "collections": len({thing.collection_id for group in groups for thing in group.things}),
+    }  # fmt: skip
+    return render(request, "matching.html", context)
+
+
 def _namesakes(user, found: Found, choices):
     """What other types have of the one theme, game or series that was asked for, and nothing else."""
     kind = found.items[0].collection.type if found.items else None
     for facet, options in choices if kind else ():
         chosen = [option.name for option in options if option.on]
-        if chosen and (facet.key == "series" or facet.key == "maker" and namesakes.is_subject(kind)):
+        if chosen and (facet.key == "series" or facet.key == "maker" and subjects.is_subject(kind)):
             return namesakes.of(user, chosen[0], kind, but={item.pk for item in found.items})
     return None
 

@@ -77,6 +77,13 @@ The Hobbit|J. R. R. Tolkien|1937|310|Hardcover|
 The Hobbit|J. R. R. Tolkien|2012|300|Ebook|
 The Hobbit|J.R.R. Tolkien|2020||Audiobook|
 """
+# What some of those are about: subject | titles
+SUBJECTS = """
+Science fiction|Dune, The Left Hand of Darkness, The Dispossessed, Neuromancer, Snow Crash, Hyperion, The Martian
+Fantasy|A Wizard of Earthsea, The Fifth Season, Guards! Guards!, Small Gods, Piranesi, The Hobbit
+Dragons|The Hobbit, Guards! Guards!, A Wizard of Earthsea
+Artificial intelligence|Neuromancer, Hyperion
+"""
 # What sources list in some of those series: name | things, each with its year
 WHOLE_SERIES = """
 Dune|Dune, 1965; Dune Messiah, 1969; Children of Dune, 1976; God Emperor of Dune, 1981; Heretics of Dune, 1984; Chapterhouse: Dune, 1985
@@ -432,10 +439,21 @@ class Command(BaseCommand):
             )
 
         books = shelf(alex, "Alex's books", "books", "petrol")
+        about = {subject: titles.split(", ") for subject, titles in rows(SUBJECTS)}
         for i, (title, maker, year, pages, fmt, series) in enumerate(rows(BOOKS)):
+            subjects = ", ".join(subject for subject, titles in about.items() if title in titles)
             where = "Bedroom > Tall bookcase" if i % 3 else "Hallway > Bookcase"
             self._add(
-                books, alex, title, maker, year, where, format=fmt, pages=int(pages) if pages else "", series=series
+                books,
+                alex,
+                title,
+                maker,
+                year,
+                where,
+                format=fmt,
+                pages=int(pages) if pages else "",
+                series=series,
+                subjects=subjects,
             )
         hers = shelf(robin, "Robin's books", "books", "rose")
         for title, maker, year, pages, fmt, series in rows(COOKBOOKS):
@@ -751,8 +769,9 @@ class Command(BaseCommand):
         item.series = data.pop("series", "") or ("Ghostbusters" if "Ghostbusters" in title else "")
         item.series_number = data.pop("number", "")
         item.data = {key: value for key, value in data.items() if value not in ("", [])}
-        if "genre" in data:
-            item.data["genre"] = details.split(data["genre"])
+        for key in ("genre", "subjects"):
+            if data.get(key):
+                item.data[key] = details.split(data[key])
         if item.seed % 5:
             item.store, usual = STORES[item.seed % len(STORES)]
             item.price = usual + item.seed % 7 + 0.5

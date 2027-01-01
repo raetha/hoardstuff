@@ -10,7 +10,7 @@ from hoardstuff.lending.loans import out
 from hoardstuff.lists.keeping import by_item
 from hoardstuff.tracking import progress
 
-from . import facets, identifiers, tags
+from . import facets, identifiers, subjects, tags
 from . import things as all_things
 from .models import Item
 from .places import Places
@@ -48,6 +48,10 @@ class Found(facets.Narrowed):
                 items = matching(items, self.query, places, self.shelves.values())
             fitting = set(items.values_list("pk", flat=True)) | set(tags.things_tagged(self.query))
             things = [thing for thing in things if thing.pk in fitting]
+        self.about = subjects.name_of(asked.get("matching", "").strip())
+        if self.about:
+            finder = subjects.Finder(self.about)
+            things = [thing for thing in things if finder.match(thing)]
         self.lent = out(user, things)
         named, kinds = asked.getlist("in"), asked.getlist("type")
         near = [
@@ -62,10 +66,20 @@ class Found(facets.Narrowed):
         )  # fmt: skip
         super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
 
+    def chips(self, choices) -> list[tuple[str, str]]:
+        shown = super().chips(choices)
+        if self.about:
+            without = self.address(without=[("matching", self.asked["matching"])])
+            shown.insert(bool(self.query), (_("Matches %(name)s") % {"name": self.about}, without))
+        return shown
+
 
 def linked(item) -> dict:
-    """The details of a thing that others can share, each with a link to everything that has it."""
-    page = reverse("search")
+    """The details of a thing that others can share, each with a link to everything that has it. What it is about leads
+    to all that matches it, of any type (subjects.py)."""
+    page, about = reverse("search"), {f"data.{key}" for key in subjects.fields_of(item.collection)}
+    if subjects.is_subject(item.collection.type):
+        about.add("maker")
     found = {}
     for facet in facets.facets_of([item.collection]):
         if facet.key == "maker" or facet.key.startswith("data."):
@@ -73,4 +87,8 @@ def linked(item) -> dict:
                 {"name": name, "href": f"{page}?{urlencode({facet.key: key})}"}
                 for key, name in facet.read(item).items()
             ]
+        if facet.key in about:
+            value = item.data.get(facet.key.removeprefix("data."))  # a choice is kept in English, whatever is shown
+            for one in found[facet.key]:
+                one["href"] = subjects.href(value if isinstance(value, str) else one["name"])
     return found

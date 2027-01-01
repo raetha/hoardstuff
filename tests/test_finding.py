@@ -577,13 +577,20 @@ def _more(page) -> list[str]:
     return [item.title for item in found.items] if found else []
 
 
+def _matching(page) -> dict[str, list[str]]:
+    """What is on the page of everything that matches, by type, in its order."""
+    return {group.kind.name: [item.title for item in group.items] for group in page.context["groups"]}
+
+
 def test_a_theme_shows_what_else_has_its_name(ask, star_wars):
     page = ask("maker=starwars")
     assert _titles(page) == ["X-Wing"]
     assert sorted(_more(page)) == ["Heir to the Empire", "Star Wars: A New Hope"]
     assert "More of Star Wars" in page.text
-    everything = ask(urlsplit(page.context["namesakes"].href).query)
-    assert {"Heir to the Empire", "Star Wars: A New Hope", "X-Wing"} <= set(_titles(everything))
+    everything = ask(urlsplit(page.context["namesakes"].href).query, page="matching")
+    assert _matching(everything) == {
+        "Books": ["Heir to the Empire"], "LEGO sets": ["X-Wing"], "DVDs & Blu-rays": ["Star Wars: A New Hope"]
+    }  # fmt: skip
     # A single word is in too many titles, unless they begin with it.
     assert _more(ask("maker=city")) == ["City of Glass"]
     # With anything else picked too, or by someone who can't see them, there is nothing more to say.

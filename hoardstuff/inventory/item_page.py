@@ -16,7 +16,7 @@ from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes import stores
 
-from . import additions, boxes, columns, copies, looks, missing, private, seasons, values, whereabouts
+from . import additions, boxes, columns, copies, looks, missing, private, seasons, subjects, values, whereabouts
 from . import series as whole_series
 from .access import open_item, open_public_item, shelve, shelves_of, targets_for
 from .finding import linked
@@ -61,6 +61,8 @@ def item(request, pk):
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall),
         "makers": links["maker"],
+        # A set of cards isn't what they are about, so it leads to that set here.
+        "series_href": subjects.href(thing.series) if thing.collection.type.series_label != "Set" else "",
         "facts": [{**fact, "linked": links.get(f"data.{fact['key']}")} for fact in thing.details],
         "others": others, "source_name": lookup.source_name(thing.source),
         "credit": lookup.credit(thing.source), "can_edit": can_edit,
