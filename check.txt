@@ -1,0 +1,18 @@
+190 and 172 pages
+robin, 1280 pixels: 172 pages
+alex, 1280 pixels: 190 pages
+robin, 390 pixels: 172 pages
+alex, 390 pixels: 190 pages
+robin, 320 pixels: 172 pages
+alex, 320 pixels: 190 pages
+robin, 1280 pixels, large text: 172 pages
+alex, 1280 pixels, large text: 190 pages
+robin, 390 pixels, large text: 172 pages
+alex, 390 pixels, large text: 190 pages
+/collections/1/series/?series=hainish%20cycle (alex, 1280)
+    label-content-name-mismatch: <a target="_blank" href="https://www.wikidata.org/wiki/QN" rel="noreferrer" aria-label="The Dowry of Angyar at Wikidata,
+/collections/8/add/?number=10307 (alex, 1280)
+    heading-order: <hN id="found-N">Eiffel Tower</hN>
+/collections/8/add/?number=10316 (alex, 1280)
+    heading-order: <hN id="found-N">Lord of the Rings: Rivendell</hN>
+3 to look at
