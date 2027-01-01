@@ -76,6 +76,15 @@ def _addresses(xmas, dune):
     ]
 
 
+def test_wishes_stand_as_things_of_their_type_do(client, people, xmas, dune):
+    Wish.objects.create(list=xmas, type=CollectionType.objects.get(slug="lego"), title="X-Wing", maker="Star Wars")
+    Wish.objects.create(list=xmas, title="Kettle")
+    client.force_login(people["robin"])
+    page = client.get(reverse("wishes")).text
+    assert page.count('class="front box"') == 1 and page.count('class="spine') == 2
+    assert 'aria-label="X-Wing, Star Wars"' in page and 'aria-label="Dune, Frank Herbert"' in page
+
+
 @pytest.mark.parametrize("given", [False, True])
 def test_others_only_look_and_only_when_shared(client, people, xmas, dune, given):
     if given:

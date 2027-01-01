@@ -30,6 +30,7 @@ from .models import HERE, Collection, Item
 ON_SHELF = 60
 FACING = 12  # things that show their cover in a section
 LATELY = timedelta(days=30)
+LATEST = 300  # of those: whoever brought in a long list finds the rest through the search
 
 SECTIONS = {
     "going": (gettext_lazy("In progress"), gettext_lazy("What you are reading, watching or playing")),
@@ -99,11 +100,12 @@ def _going(user, shelves: dict) -> list[Personal]:
     return found
 
 
-def _lately(shelves: dict) -> list[Item]:
-    found = Item.objects.filter(collection__in=list(shelves), box=None, added_at__gte=timezone.now() - LATELY)
-    found = shelve(found.order_by("-added_at", "-pk")[:ON_SHELF], shelves)
+def _lately(shelves: dict) -> tuple[list[Item], int]:
+    """What came in lately, and how many more there are than fit."""
+    new = Item.objects.filter(collection__in=list(shelves), box=None, added_at__gte=timezone.now() - LATELY)
+    found = shelve(new.order_by("-added_at", "-pk")[:LATEST], shelves)
     boxes.tell(*found)
-    return found
+    return found, new.count() - LATEST if len(found) == LATEST else 0
 
 
 def _on_loan(user, shelves: dict) -> list:
@@ -129,7 +131,7 @@ def home(request):
         if part.key == "going":
             part.has = _going(user, {shelf.pk: shelf for shelf in shelves})
         elif part.key == "lately":  # not from the shelves they left out
-            part.has = _lately({one.shelf.pk: one.shelf for one in shown if one.shelf})
+            part.has, part.more = _lately({one.shelf.pk: one.shelf for one in shown if one.shelf})
         elif part.key == "loans":
             part.has = _on_loan(user, {shelf.pk: shelf for shelf in shelves})
     context = {

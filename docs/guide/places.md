@@ -4,7 +4,7 @@ Keep track of where things are: a house, a room, a shelf, a box. Any place can b
 
 ## Make your places
 
-Open **Places** and add one. **Inside** says what it is in, and **Address or note** is for anything that helps you find it.
+Open **Places** and add one. **Inside** says what it is in, and **Address or note** is for anything that helps you find it. To add a shelf to a room, open the room and choose **Add a place inside**.
 
 You can also make places as you go. When you edit a thing, type something like `Study > Shelf 2` under **A new place in there**, and what's missing is made.
 

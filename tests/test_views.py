@@ -11,6 +11,8 @@ from django.utils import timezone
 from hoardstuff import kept
 from hoardstuff.inventory import looks, machines
 from hoardstuff.inventory.models import Collection, CollectionType, Item
+from hoardstuff.lists import keeping
+from hoardstuff.lists.models import ThingList
 from hoardstuff.lookup import platforms
 
 
@@ -290,3 +292,38 @@ def test_flat_things_show_their_front_beside_spines(robin, make):
     make("coins", {"title": "Penny"}, {"title": "Pound note", "data": {"kind": "Banknote"}})
     page = robin.get("/").content.decode()
     assert 'class="front coin"' in page and 'class="front note"' in page and 'class="spine' not in page
+
+
+def test_a_thing_stands_on_every_shelf_as_its_collection_opens(robin, people, make):
+    """LEGO sets are known by their picture, books by their spine, also side by side."""
+    sets = make("lego", *({"title": f"X-Wing {n}", "series": "Star Wars", "maker": "LEGO"} for n in (1, 2)))
+    books = make("books", {"title": "The Hobbit"})
+    favorites = ThingList.objects.create(owner=people["robin"], name="Favorites")
+    for item in Item.objects.all():
+        keeping.put(favorites, [item.pk])
+    here, thing = reverse("list", args=[favorites.pk]), sets.items.first()
+    mixed = [("/", "Added lately"), (reverse("lists"), "Favorites"), (f"{here}?view=shelf", 'class="shelf"')]
+    for page, start in mixed:
+        text = robin.get(page).text.partition(start)[2].partition("</ul>")[0]
+        assert text.count('class="front box"') == 2, page
+        assert text.count('class="spine book') == 1, page
+    for page in (_at(thing), f"{_at(sets)}?view=series", f"{reverse('series', args=[sets.pk])}?series=star%20wars"):
+        text = robin.get(page).text
+        assert 'class="front box"' in text and 'class="spine' not in text, page
+    assert 'class="spine box' in robin.get(f"{_at(sets)}?view=shelf").text
+    sets.view, books.view = "shelf", "covers"  # what their owner says counts
+    sets.save()
+    books.save()
+    text = robin.get("/").text
+    assert text.count('class="spine box') == 4 and text.count('class="front book"') == 2
+
+
+def test_gaps_in_a_series_look_like_what_is_beside_them(robin, make):
+    films = [{"title": f"Part {n}", "series": "The Parts", "series_number": str(n)} for n in (1, 3)]
+    shelf = make("dvds", *films)
+    page = f"{reverse('series', args=[shelf.pk])}?series=parts"
+    assert 'class="front gap' in robin.get(page).text
+    shelf.view = "shelf"
+    shelf.save()
+    text = robin.get(page).text
+    assert 'class="spine gap' in text and 'class="front' not in text

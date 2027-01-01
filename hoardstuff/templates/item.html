@@ -92,7 +92,7 @@
 {% if others %}
 <section class="bay wall" style="{{ wall_style }}">
   <div class="plate"><h2>{% blocktranslate trimmed with maker=item.maker %}More by {{ maker }}{% endblocktranslate %}</h2>{% if made_by %}<p><a href="{% url 'series' shelf.pk %}?by=maker&amp;series={{ made_by|urlencode:"" }}">{% translate "See what's missing" %}</a></p>{% endif %}</div>
-  <ul class="books">{% for item in others %}<li>{% include "_spine.html" %}</li>{% endfor %}</ul>
+  <ul class="books">{% for item in others %}<li>{% include "_stands.html" %}</li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

@@ -1,0 +1,2 @@
+{# A thing on a shelf, with its spine or its front to the room: whichever its collection opens with. #}
+{% if item.collection.usual_view == "shelf" %}{% include "_spine.html" %}{% else %}{% include "_front.html" %}{% endif %}

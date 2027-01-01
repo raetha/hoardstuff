@@ -7,6 +7,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from hoardstuff.inventory import home_views
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.lending.models import Loan
 from hoardstuff.tracking.models import Personal
@@ -111,6 +112,17 @@ def test_added_lately_leaves_out_what_someone_doesnt_want_here(robin, people, sh
     Item.objects.filter(pk=alien.pk).update(binned_at=timezone.now())
     robin.post(ARRANGE, {"reset": "1"})
     assert lately() == ["The Hobbit"]
+
+
+def test_added_lately_has_all_of_it_up_to_a_point(robin, shelf, monkeypatch):
+    Item.objects.bulk_create(Item(collection=shelf, title=f"Book {n}", sort_title=f"{n}") for n in range(70))
+    new = reverse("search") + "?sort=new"
+    text = robin.get("/").text
+    assert text.count('title="Book ') == 70 + 60  # and as many as fit on their own shelf
+    assert "more</a>" not in text and new in text
+    monkeypatch.setattr(home_views, "LATEST", 50)
+    text = robin.get("/").text
+    assert text.count('title="Book ') == 50 + 60 and f'href="{new}">20 more</a>' in text
 
 
 def test_in_progress_is_only_ones_own(robin, client, people, shelf, book):
