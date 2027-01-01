@@ -10,6 +10,7 @@
     <dt>{% translate "Now" %}</dt><dd>{% include "_package_mark.html" %}</dd>
     <dt>{% translate "Version" %}</dt><dd>{% if number %}{{ number }}{% else %}{% translate "It needs a newer HoardStuff." %}{% endif %}{% if one.held %} · {% translate "It stays at this one until you update it." %}{% endif %}</dd>
     {% if one.kinds %}<dt>{% if one.section == "collections" %}{% translate "Part of" %}{% else %}{% translate "For" %}{% endif %}</dt><dd>{{ one.kinds|join:", " }}</dd>{% endif %}
+    {% if within %}<dt>{% translate "Within it" %}</dt><dd>{% for other in within %}<a href="{% url 'package' other.key %}">{{ other.name }}</a>{% if not other.on %} ({% if other.here %}{% translate "Off" %}{% else %}{% translate "Not on this server" %}{% endif %}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     {% if one.does %}<dt>{% translate "What it does" %}</dt><dd>{{ one.does }}</dd>{% endif %}
     {% if one.is_type %}<dt>{% translate "Collections" %}</dt><dd>{{ collections }}</dd>{% endif %}
   </dl>
@@ -24,6 +25,7 @@
     <button class="btn" name="do" value="off">{% translate "Turn off" %}</button>
   {% else %}
     {% if along %}<fieldset><legend>{% translate "Goes well with it" %}</legend>{% for other in along %}<label class="tick"><input type="checkbox" name="along" value="{{ other.key }}" checked>{% package_mark other %}<span>{{ other.name }}<br><small class="soft">{{ other.about }}{% for ask in other.asks %} {{ ask }}{% endfor %}</small></span></label>{% endfor %}</fieldset>{% endif %}
+    {% if needs %}<p>{% blocktranslate trimmed with type=needs.name %}It adds to {{ type }}, which is off, so that is turned on too.{% endblocktranslate %}</p>{% endif %}
     <button class="btn go" name="do" value="{% if one.here %}on{% else %}get{% endif %}">{% if one.here %}{% translate "Turn on" %}{% else %}{% translate "Add to this server" %}{% endif %}</button>
   {% endif %}
   {% if one.here and not is_ours %}<button class="btn" name="do" value="remove">{% translate "Remove from this server" %}</button>{% endif %}

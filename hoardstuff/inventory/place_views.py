@@ -58,6 +58,21 @@ def everywhere(request):
     return render(request, "places.html", context)
 
 
+def place_new(request):
+    """Adds a place, inside the one whose page it was started from."""
+    with transaction.atomic():
+        saving = request.method == "POST"
+        places = Places(request.user, change=saving)
+        around = places.get(request.GET.get("in"))
+        given = (request.POST,) if saving else ()
+        form = PlaceForm(*given, seen=places, instance=Place(), initial={"parent": around.pk if around else ""})
+        if saving and form.is_valid():
+            made = form.save()
+            messages.success(request, _("%(made)s added.") % {"made": made})
+            return redirect("place", made.parent_id) if made.parent_id else redirect("places")
+    return render(request, "place_new.html", {"form": form, "around": around})
+
+
 def place(request, pk):
     places, here = open_place(request.user, pk)
     shelves = shelves_of(request.user)

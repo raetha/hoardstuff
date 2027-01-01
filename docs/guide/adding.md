@@ -22,7 +22,7 @@ Film and game databases don't know barcodes. For those, the barcode gives the pr
 
 A book's own barcode starts with 978 or 979. Older paperbacks often have a shop's barcode on the back, and their own inside the front cover.
 
-If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick.
+If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick. Did you scan it into the wrong collection? Your collections of other types are offered there too, and one tap looks it up for one of those.
 
 ### A card without a barcode
 
@@ -142,7 +142,7 @@ In the binder, all copies someone has of a card are one card with a number, such
 
 ## Comics
 
-Each issue is a thing of its own, and so is each cover you have of it. A collected edition is one thing, with **Paperback** or **Hardcover** as the format.
+Each issue is a thing of its own, and so is each cover you have of it. A collected edition is one thing, with **Paperback** or **Hardcover** as the format. So is a graphic novel: it belongs here rather than among your books, and is found by its ISBN all the same.
 
 The series carries the year it began, such as **Batman (2016)**, so that two runs with one name stay apart. The **Series** view shows each in order.
 

@@ -355,3 +355,29 @@ def test_a_label_leads_to_the_address_people_open(client, people, monkeypatch, d
         f"{site}{_at(den)}" for site in ("http://testserver", "http://localhost:8000", "https://hoard.example.org")
     ]
     assert "Only this computer" not in page.text
+
+
+def test_adding_a_place_inside_another(client, people, family, den):
+    """From the page of a place, already filled in. It is the family's, as the one around it."""
+    client.force_login(people["sam"])
+    room = den.parent
+    address = f"{reverse('place_new')}?in={room.pk}"
+    assert f'href="{address}"' in client.get(reverse("place", args=[room.pk])).text
+    page = client.get(address)
+    assert page.context["form"]["parent"].value() == room.pk and "Add a place in Den" in page.text
+    answer = client.post(address, {"name": "Bottom shelf", "parent": room.pk, "holder": "me"})
+    assert answer.url == reverse("place", args=[room.pk])
+    made = Place.objects.get(name="Bottom shelf")
+    assert (made.parent, made.family, made.user) == (room, family, None)
+    again = client.post(address, {"name": "bottom shelf", "parent": room.pk, "holder": "me"})
+    assert "There is already a bottom shelf there." in again.text
+    # It can also stand on its own after all.
+    assert client.post(address, {"name": "Garage", "parent": "", "holder": "me"}).url == reverse("places")
+    assert Place.objects.get(name="Garage").user == people["sam"]
+
+
+def test_a_place_someone_cannot_see_is_not_named(robin, den):
+    page = robin.get(f"{reverse('place_new')}?in={den.pk}")
+    assert page.context["around"] is None and "Top shelf" not in page.text
+    robin.post(f"{reverse('place_new')}?in={den.pk}", {"name": "Mine", "parent": den.pk, "holder": "me"})
+    assert not Place.objects.filter(name="Mine").exists()

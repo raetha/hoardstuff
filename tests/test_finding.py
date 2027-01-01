@@ -549,3 +549,64 @@ def test_the_buttons_stay_when_only_one_thing_is_left(ask, client, people, some)
 def test_a_public_collection_has_no_way_into_picking(client, shelf, book):
     Collection.objects.update(public_token="open")
     assert reverse("pick") not in client.get(reverse("public", args=["open"])).text
+
+
+# ---- more of the same name
+
+
+@pytest.fixture
+def star_wars(people, shelf):
+    """LEGO sets, books and a film."""
+    made = {}
+    for slug, rows in {
+        "lego": [("X-Wing", {"maker": "Star Wars"}), ("Fire Station", {"maker": "City"})],
+        "dvds": [("Star Wars: A New Hope", {}), ("Star Warsaw", {}), ("Sin City", {})],
+        "card-games": [("Pikachu", {"maker": "Pokémon"})],
+    }.items():
+        kind = CollectionType.objects.get(slug=slug)
+        made[slug] = Collection.objects.create(owner=people["robin"], name=f"Robin's {slug}", type=kind)
+        for title, more in rows:
+            Item.objects.create(collection=made[slug], title=title, **more)
+    Item.objects.create(collection=shelf, title="Heir to the Empire", series="Star Wars: Thrawn")
+    Item.objects.create(collection=shelf, title="City of Glass")
+    return made
+
+
+def _more(page) -> list[str]:
+    found = page.context["namesakes"]
+    return [item.title for item in found.items] if found else []
+
+
+def test_a_theme_shows_what_else_has_its_name(ask, star_wars):
+    page = ask("maker=starwars")
+    assert _titles(page) == ["X-Wing"]
+    assert sorted(_more(page)) == ["Heir to the Empire", "Star Wars: A New Hope"]
+    assert "More of Star Wars" in page.text
+    everything = ask(urlsplit(page.context["namesakes"].href).query)
+    assert {"Heir to the Empire", "Star Wars: A New Hope", "X-Wing"} <= set(_titles(everything))
+    # A single word is in too many titles, unless they begin with it.
+    assert _more(ask("maker=city")) == ["City of Glass"]
+    # With anything else picked too, or by someone who can't see them, there is nothing more to say.
+    assert _more(ask("maker=starwars&q=wing")) == []
+    assert _more(ask("maker=starwars", "sam")) == []
+
+
+def test_an_author_is_not_what_a_thing_is_about(ask, star_wars, shelf):
+    Item.objects.create(collection=shelf, title="Emma", maker="Jane Austen")
+    Item.objects.create(collection=star_wars["dvds"], title="Miss Austen Regrets: Jane Austen in love")
+    page = ask("maker=janeausten")
+    assert _titles(page) == ["Emma"] and _more(page) == []
+
+
+def test_a_series_shows_it_on_each_of_its_pages(client, people, star_wars, shelf):
+    client.force_login(people["robin"])
+    films = star_wars["dvds"]
+    Item.objects.create(collection=films, title="Ewoks", series="Star Wars")
+    for page in (reverse("collection", args=[films.pk]), reverse("series", args=[films.pk])):
+        assert sorted(_more(client.get(f"{page}?series=star wars"))) == ["Heir to the Empire", "X-Wing"], page
+    assert _more(client.get(reverse("collection", args=[films.pk]))) == []
+    films.public_token = "look"
+    films.save()
+    client.logout()
+    page = client.get("/shared/look/?series=star wars")
+    assert "Ewoks" in page.text and "X-Wing" not in page.text and "Heir" not in page.text

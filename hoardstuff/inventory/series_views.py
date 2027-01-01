@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup
 from hoardstuff.asked import kept, page_of
 
-from . import looks, missing, series
+from . import looks, missing, namesakes, series
 from .access import open_collection
 from .models import ADDS, Collection, Item
 from .wording import said
@@ -135,8 +135,16 @@ def series_page(request, pk):
         "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.has.uncounted),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,
         "source_name": layout.row and lookup.source_name(layout.row.source) or _("the source"),
+        "namesakes": _namesakes(request.user, shelf, layout, by) if page.number == 1 else None,
     }  # fmt: skip
     return render(request, "series.html", context)
+
+
+def _namesakes(user, shelf, layout, by: str):
+    """What other types have of it. The name of a set of cards, or of an artist, isn't what something is about."""
+    if by and not namesakes.is_subject(shelf.type) or shelf.type.series_label == "Set":
+        return None
+    return namesakes.of(user, layout.name, shelf.type)
 
 
 @require_POST

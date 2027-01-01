@@ -1,0 +1,3 @@
+{% if namesakes %}<section class="part"><h2>{% blocktranslate trimmed with name=namesakes.name %}More of {{ name }}{% endblocktranslate %}</h2>
+  <ul class="grid">{% for item in namesakes.items %}<li><a href="{{ item.href }}">{% include "_cover.html" with small=1 %}<span><strong>{{ item.called }}</strong><small>{{ item.maker }}</small><small>{% include "_place_of.html" %}</small></span></a></li>{% endfor %}</ul>
+  <p style="margin-top:22px"><a class="btn" href="{{ namesakes.href }}">{% blocktranslate trimmed with name=namesakes.name %}Everything with “{{ name }}”{% endblocktranslate %}</a></p></section>{% endif %}
