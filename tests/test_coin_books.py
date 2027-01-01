@@ -79,6 +79,7 @@ def test_our_books_have_what_was_made():
 
 def test_a_coin_that_never_changes_gets_a_place_for_a_new_year(robin, coins, monkeypatch):
     nickel = printed.by_key()["us-nickel-jefferson"]
+    monkeypatch.setattr(places, "today", lambda: date(printed.CHECKED, 12, 31))
     before = places.design_of(nickel).slots
     monkeypatch.setattr(places, "today", lambda: date(printed.CHECKED + 2, 1, 1))
     new = [slot for slot in places.design_of(nickel).slots if slot not in before]
