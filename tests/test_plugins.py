@@ -8,7 +8,7 @@ from decimal import Decimal
 import hoardstuff_service_hardcover as hardcover
 import pytest
 
-from hoardstuff import lookup, plugins
+from hoardstuff import lookup, packages, plugins
 from hoardstuff.importing import read
 from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
 from hoardstuff.plugins.loading import Found, find, loaded
@@ -49,6 +49,11 @@ def test_included_plugins(tmp_path):
         assert plugin.about and (plugin.kinds or plugin.can("in_shops"))
         assert plugin.file_help or not plugin.reads_files
         assert plugin.key_help or plugin.signin or not plugin.pulls
+
+
+def test_our_own_export_goes_into_every_type():
+    """Also into one with a lookup name of its own, which packages can have."""
+    assert {one.lookup for one in packages.COLLECTIONS} <= {*loaded().plugins["hoardstuff"].kinds}
 
 
 LOOKS_UP = """
