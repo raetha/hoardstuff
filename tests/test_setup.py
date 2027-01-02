@@ -19,6 +19,7 @@ from hoardstuff import env, packages, siteconfig
 from hoardstuff.accounts import access
 from hoardstuff.accounts.models import User
 from hoardstuff.inventory.models import CollectionType
+from hoardstuff.market import catalog
 from hoardstuff.packages import installed
 from hoardstuff.setup import databases
 
@@ -350,6 +351,7 @@ def test_going_on_without_choosing_leaves_everything_on(inside, tmp_path, monkey
     monkeypatch.setattr(installed, "data", lambda: tmp_path)
     monkeypatch.setattr(packages, "USED", "")
     every = list(packages.EVERY)
-    assert inside.post(reverse("setup_packages"), {"shown": every, "ticked": every}).url == reverse("setup_account")
+    ticked = [one.key for one in catalog.every() if one.on]  # as the page has them
+    assert inside.post(reverse("setup_packages"), {"shown": every, "ticked": ticked}).url == reverse("setup_account")
     assert installed.choices()["off"] == [] and not packages.changing()
     assert not CollectionType.objects.filter(builtin=True, offered=False).exists()

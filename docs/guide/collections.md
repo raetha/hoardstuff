@@ -12,13 +12,15 @@ A collection keeps the type it started with. If what you collect isn't in the li
 
 Choose **Arrange this page** at the bottom of your home page. Drag a row by its dots, or use the arrows, and untick what you don't want there. Then choose **Save**. Only you see it that way, also when you share the collections. Links at the bottom of your home page still open the collections you left out.
 
-Besides your collections, there are three parts you can move or leave out. Each only shows when there is something in it.
+Besides your collections, there are parts that you can move or leave out. Each only shows when there is something in it.
 
 - **In progress** has what you are reading, watching or playing, and how far you are. Say so on a thing's own page. Nobody else sees it.
 - **Added lately** has what came in the last 30 days in the collections you show, also what others added. Scroll it sideways to see all of it, or choose its name for everything you have, the newest first.
 - **On loan** has what you [lent](lending.md) and what you have from others, with what is due first in front.
+- **Round years** has what turns 25, 50, 75 or 100 this year, such as an album from 50 years ago.
+- **Birthdays this week** has the writers, musicians, directors and artists of what you have. It is there once whoever runs your server turned on [About the makers](marketplace.md#features-that-start-off).
 
-A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the collections by name, then what is on loan.
+A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the collections by name, then what is on loan and the rest.
 
 ## Look at it
 

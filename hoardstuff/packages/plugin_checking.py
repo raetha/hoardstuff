@@ -1,8 +1,10 @@
-"""What the plugin.json of a plugin can say: what it asks for, and what it keeps. See checking.py."""
+"""What the plugin.json of a plugin can say: what it asks for, what it keeps, and what it does by itself. See
+checking.py."""
 
 import re
 
 from .parts import is_number, odd_names, text
+from .service_checking import WEBSITE, names
 
 KEY = re.compile(r"[a-z][a-z0-9-]{1,29}", re.ASCII)  # as Bundle.plugin and Bundle.kind have it
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}", re.ASCII)
@@ -20,10 +22,14 @@ CAN_ASK = {
     "loans": (True,),  # who has what was lent
     "people": (True,),  # the names of who shares a collection
     "pictures": (True,),  # to look at the pictures of things
+    "everywhere": (True,),  # to be for every type, also for those whose package doesn't name it
     "camera": (True,),  # to run scripts on the pages with a camera, which see what it sees
 }
 FILE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}\.(js|bin)", re.ASCII)  # in its folder `files`, for browsers
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9/._~-]+", re.ASCII)
+SHOWS = ("things", "home")  # where it can add a part: to the page of each thing, and to the home page
+JOB = re.compile(r"[a-z][a-z0-9_]{0,24}", re.ASCII)  # short, since Job.name has to hold it with the plugin's
+MOST_HOURS, MOST_DAYS = 24 * 31, 365
 FETCHES = {  # how large each number can be
     "days": 365,  # after which it is fetched anew
     "usual": 1000,  # megabytes, said when the other server doesn't
@@ -52,6 +58,10 @@ def _rule(rule) -> bool:
     return rule.keys() == {"words", "each"} and is_number(rule["words"], 1, 5000) and is_number(rule["each"], 1, 500)
 
 
+def _says(given) -> bool:
+    return isinstance(given, dict) and all(NAME.fullmatch(name) and _rule(rule) for name, rule in given.items())
+
+
 def _keeps(given) -> list[str]:
     if not isinstance(given, dict) or len(given) > 10:
         return ["“keeps” has to be between braces, with at most 10 kinds."]
@@ -67,7 +77,7 @@ def _keeps(given) -> list[str]:
             continue
         found += odd_names(kind, ("says", "parts", "owned", "open", "holds", "most"), what)
         says = kind.get("says", {})
-        if not isinstance(says, dict) or not all(NAME.fullmatch(name) and _rule(rule) for name, rule in says.items()):
+        if not _says(says):
             found.append(f"{what}: each of what it “says” has a length, or how many words of which length.")
             continue
         parts = kind.get("parts", [])
@@ -80,6 +90,34 @@ def _keeps(given) -> list[str]:
             found.append(f"{what}: “owned” and “holds” are true, or left out.")
         if not is_number(kind.get("most", 1), 1, 1000):
             found.append(f"{what}: “most” is a number up to 1000.")
+    return found
+
+
+def _by_itself(spec: dict) -> list[str]:
+    """What is wrong with where it shows something, and with what it does when nobody asks."""
+    found, shows, jobs = [], spec.get("shows", []), spec.get("jobs", {})
+    learns, websites = spec.get("learns", {}), spec.get("websites", ["example.org"])
+    if not isinstance(shows, list) or any(one not in SHOWS for one in shows) or len({*shows}) != len(shows):
+        found.append(f"“shows” is a list of where it adds a part: {' or '.join(SHOWS)}, each once.")
+    if not isinstance(jobs, dict) or len(jobs) > 5 or not all(JOB.fullmatch(name) for name in jobs):
+        return [*found, "“jobs” has to be between braces, with at most 5 names of up to 25 small letters and digits."]
+    if not all(is_number(hours, 1, MOST_HOURS) for hours in jobs.values()):
+        found.append(f"“jobs” says for each after how many hours it starts again, up to {MOST_HOURS}.")
+    if not websites or not names(websites, WEBSITE, 10):
+        found.append("“websites” is a list of the names of servers its jobs ask, such as api.example.org, each once.")
+    if not isinstance(learns, dict) or len(learns) > 5:
+        return [*found, "“learns” has to be between braces, with at most 5 kinds."]
+    for key, kind in learns.items():
+        what = f"“learns”, “{key}”"
+        if not KEY.fullmatch(key):
+            found.append(f"{what}: a name has 2 to 30 small letters, digits and dashes.")
+        if not isinstance(kind, dict) or kind.keys() != {"says", "days"} or not is_number(kind["days"], 1, MOST_DAYS):
+            found.append(f"{what} needs what it “says”, and for how many “days” it stays, up to {MOST_DAYS}.")
+        elif not _says(kind["says"]):
+            found.append(f"{what}: each of what it “says” has a length, or how many words of which length.")
+    found += [f"It has “{name}”, so it needs “jobs”." for name in ("learns", "websites") if name in spec and not jobs]
+    if "things" in shows and "things" not in spec.get("permissions", {}):
+        found.append("It “shows” something about things, so it has to ask for “things”.")
     return found
 
 
@@ -163,6 +201,7 @@ def problems(spec: dict) -> list[str]:
     """What is wrong with what a plugin asks for and keeps. The rest is checked with every package."""
     found = _permissions(spec.get("permissions", {})) + _keeps(spec.get("keeps", {}))
     found += _scripts(spec.get("scripts", {})) + _fetches(spec.get("fetches", {}))
+    found = found or _by_itself(spec)
     if not found and "scripts" in spec and "camera" not in spec.get("permissions", {}):
         found.append("It has “scripts”, so it has to ask for “camera”.")
     if "sees" in spec:

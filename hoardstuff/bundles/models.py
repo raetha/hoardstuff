@@ -1,5 +1,7 @@
 """The two tables that hold everything a plugin keeps, such as a deck and the cards in it. So backups, exports,
-deleting an account and moving to another database cover it all, also while the plugin isn't there."""
+deleting an account and moving to another database cover it all, also while the plugin isn't there.
+
+Learned is another matter: what a plugin's job found out somewhere, which is about nobody here."""
 
 from django.conf import settings
 from django.db import models
@@ -82,3 +84,18 @@ class Inside(Model):
     class Meta:
         ordering = ["added_at", "pk"]
         constraints = [models.UniqueConstraint(fields=["bundle", "item", "part"], name="once_in_a_part_of_a_bundle")]
+
+
+class Learned(Model):
+    """What a job of a plugin found out, such as when a writer was born. Only learning.py reads and writes it. It can be
+    asked again, so it is in no export, and it goes by itself after a while."""
+
+    plugin = models.SlugField(max_length=30)
+    kind = models.SlugField(max_length=30)
+    key = models.CharField(max_length=200)  # what it is about, by the letters and digits of its name
+    data = models.JSONField(default=dict, blank=True)  # empty when there was nothing to find
+    learned_at = models.DateTimeField()
+    until = models.DateTimeField(db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["plugin", "kind", "key"], name="learned_once")]

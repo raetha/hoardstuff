@@ -185,6 +185,12 @@ Everything that a plugin stores is in two tables, whichever plugin it is. A `Bun
 - **Whether the things in it are really there** is up to the kind too (`holds`). A card in a deck isn't in its box, so everything that says where things are counts it there, without knowing what a deck is.
 - The names of a plugin and of a kind are stored, so they are never changed.
 
+What a plugin finds out elsewhere by itself is kept apart, in `Learned`: about a name, such as when a writer was born, and for as many days as its `plugin.json` says.
+
+- **It is about nobody here.** It has no collection and no person, so it is in backups but in no export, and deleting an account leaves it. Half the time before it runs out it is asked for again, and a job clears what ran out, also of a plugin that is gone.
+- **It is never listed.** The names together tell what people on the server have. So a page has to ask about names that it has already (`Around.learned`), and only a job can go over them all. Everything goes through `bundles/learning.py`.
+- **Finding nothing is noted too,** or the same unknown names would be asked about every time.
+
 ## Plugins with features
 
 A plugin that adds a feature, such as Decks, is a folder in the marketplace's `features/`: a `plugin.json` with what it asks for and keeps, its code, and its pages. A type's package names the plugins it is for. Services are packages with code too: see "Other services".
@@ -195,6 +201,11 @@ A plugin that adds a feature, such as Decks, is a folder in the marketplace's `f
 - **Its pages** are filled in by a template engine of their own, which finds none of our templates and gets nothing but what the plugin gives. No scripts, and no text marked as safe. `plugins/pages.py` puts the result in a page of ours, at `/collections/<number>/<plugin>/…`, last in `urls.py` so that no plugin can stand in for one of our pages.
 - **A page that is only opened changes nothing:** writing fails without a form. All that a form changes is one transaction, so a fault halfway leaves nothing behind.
 - **HoardStuff's own pages stay whole.** What they ask a plugin (`plugins/running.py`) is left out when it fails, and one that can't be loaded is left out altogether.
+- **For every type:** a plugin that asks for `everywhere` needs no type that names it (`packages.EVERYWHERE`). `CollectionType.plugins` has those too, so the code that asks it knows no difference.
+- **Parts on our own pages** (`plugins/parts.py`): with `shows`, a plugin adds to the page of a thing (`on_things`) and to the home page (`on_home`). It gets an `Around`, which is one person and all the collections they can see that the plugin is for, and only looks. HoardStuff decides where a part stands and who gets to see it: never on a public page, and never about a thing that this person can't see. Each person can move or leave out the one on the home page, like any other.
+- **The same for other programs:** what a part shows is HTML, so it also says the same as plain data (`Shown.data`). `parts.data_of` and `parts.home_data` collect that, of many things at once.
+- **Jobs** (`plugins/working.py`): with `jobs`, a plugin has work done every so many hours. It gets a `Work`, which has what things say but not whose they are, asks only the `websites` that its description names, and can write nothing but what it learned. One run asks at most 200 questions in at most five minutes, and the next goes on from there, since all jobs of the server wait for each other.
+- **A plugin that asks websites by itself is off until an administrator turns it on** (`installed.is_off`). Ours come with HoardStuff, and an update must never start to tell someone else what people have.
 - **What holds things is shown by HoardStuff itself**, with the words of the plugin (`Words` in `bundles/kinds.py`): where copies are, putting a thing in while scanning or from its page, places, and the search. So a plugin for something else that holds things gets all of that by describing it.
 
 ## What goes with something else
@@ -278,14 +289,14 @@ Plugins should in time be able to add to all of HoardStuff, not only to a collec
 | What a plugin would need | Who needs it | Today |
 | --- | --- | --- |
 | A switch, with what it hides | all | There, for plugins too |
-| Work that happens by itself | loans, wish lists | `of=` knows plugins, but they can't start a job yet |
+| Work that happens by itself | loans, wish lists | Jobs that find something out elsewhere. They can't change what people have, or write to anyone |
 | Pages that belong to no collection | all | Pages are at `/collections/<number>/<plugin>/` only |
 | An entry in the menu | all | `Extra.menu`. Needs pages first, and a limit: a phone has room for seven |
 | To keep something for a person, not a collection | lists, wish lists | `Bundle` always has a collection |
 | To keep several rows about a thing, with days and people | loans | `Inside` only has a count and a part |
-| A part on the page of a thing | all | Fixed in `item_page.py` and `item.html` |
+| A part on the page of a thing | all | There, to look at. What people do there, such as lending, is fixed in `item_page.py` and `item.html` |
 | A mark on things everywhere, and a filter for it | loans | Fixed in `Item.lent` and `facets.py`. Bundles that hold things have a filter |
-| A part on the home page | loans | Fixed in `home_views.SECTIONS` |
+| A part on the home page | loans | There |
 | Something to do with many things at once | lists | Fixed in `several_views.py` and `search.html` |
 | Kinds of email that people can turn off | loans | Fixed in `notices.models.Kind` |
 | Sharing with people and groups, and public links | lists, wish lists | `NamedList` and `public_links.py`, for our own code only |
@@ -803,6 +814,8 @@ Opening the page with `?q=` only looks. That is how the other pages lead to it w
 ## Work that happens by itself
 
 A function decorated with `@jobs.every(minutes=…)` runs in a thread of the web process, which looks for work once a minute. That needs no second process to start, watch and stop, and it shares the memory that paces outside requests. With several workers, the database lets one of them take each job.
+
+The jobs of plugins come along through `jobs.MORE`, each with a name that starts with the plugin's.
 
 `jobs.soon(work, …)` does something right after the page that asked for it, in one more thread and one thing at a time, so a small machine still answers pages meanwhile. A restart forgets what was waiting.
 

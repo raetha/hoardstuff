@@ -98,7 +98,7 @@ NOT_BACK = {
 ELSEWHERE = {
     "seeing.Look": "worked out from the pictures",
     "inventory.Action": "holds numbers of people, places and lists here, and its changes are in the history",
-    "inventory.OldPicture": "only for undoing",
+    "inventory.OldPicture": "only for undoing", "bundles.Learned": "asked again, and about nobody here",
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from hoardstuff import needs
 
@@ -23,9 +24,26 @@ def in_words(spec: dict, translated: Callable[[str], str] = str) -> list[str]:
         ("loans", True): _("Reads who has what you lent out."),
         ("people", True): _("Reads the names of the people who share a collection."),
         ("pictures", True): _("Looks at the pictures of things, on this server."),
+        ("everywhere", True): _("Is for every collection, of whichever type."),
         ("camera", True): _("Runs its own script in the browser, and sees what the camera sees while it is open."),
     }
     found = [text for (name, value), text in said.items() if asks.get(name) == value]
+    shows = {"things": _("Adds something to the page of a thing."), "home": _("Adds a part to the home page.")}
+    found += [text for name, text in shows.items() if name in spec.get("shows", ())]
+    if jobs := spec.get("jobs"):
+        hours = min(jobs.values())
+        found.append(
+            ngettext(
+                "Works by itself every hour, and then goes over everyone's things in the collections it is for.",
+                "Works by itself every %(hours)s hours, and then goes over everyone's things in the collections it is"
+                " for.",
+                hours,
+            )
+            % {"hours": hours}
+            if "things" in asks
+            else ngettext("Works by itself every hour.", "Works by itself every %(hours)s hours.", hours)
+            % {"hours": hours}
+        )
     found += [
         _("Lets this server download a file from %(site)s: %(name)s, up to %(size)s MB.")
         % {"site": urlsplit(one["address"]).hostname, "name": translated(one["name"]), "size": one["most"]}

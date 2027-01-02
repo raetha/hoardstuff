@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "package": "round-years",
+  "version": "1.0.0",
+  "name": "Round years",
+  "about": "Shows what in your collections turns 25, 50, 75 or 100 this year, on the home page and with the thing itself.",
+  "hoardstuff": "0.1.0",
+  "permissions": {
+    "things": "read",
+    "everywhere": true
+  },
+  "shows": ["things", "home"]
+}

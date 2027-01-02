@@ -93,7 +93,7 @@ def _names(texts) -> list[tuple[str, str]]:
 
 
 @lru_cache(maxsize=65536)
-def _makers(text: str) -> list[tuple[str, str]]:
+def makers_in(text: str) -> list[tuple[str, str]]:
     return _names(details.split(text))
 
 
@@ -259,7 +259,7 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None, held=None)
         Facet("far", _("How far you are"), of("far"), _far_piles(asked or shelves), chosen=True),
         Facet("stars", _("Your rating, out of 5"), of("rated"), _stars, ordered="down", chosen=True, some=True),
         *(fields.pop(key) for key in kinds),
-        Facet("maker", maker_label(shelves), of("maker"), _makers),
+        Facet("maker", maker_label(shelves), of("maker"), makers_in),
         *(fields.pop(key) for key in lists),
         Facet("series", _("Series"), of("series_key", "series"), lambda pair: [pair] if pair[0] else []),
         Facet("decade", _("Decade"), of("year"), _decade, ordered="down"),

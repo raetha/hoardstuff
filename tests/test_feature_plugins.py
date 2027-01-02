@@ -267,7 +267,8 @@ def test_ours_ask_for_what_is_said_in_words():
     for package in packages.PLUGINS.values():
         asks = package.spec.get("permissions", {})
         downloads = len(package.spec.get("fetches", {})) + ("sees" in package.spec)
-        assert len(asking.in_words(package.spec)) == max(1, len(asks) + downloads)
+        more = len(package.spec.get("shows", ())) + ("jobs" in package.spec) + ("websites" in package.spec)
+        assert len(asking.in_words(package.spec)) == max(1, len(asks) + downloads + more)
 
 
 # ---- what it gets to do

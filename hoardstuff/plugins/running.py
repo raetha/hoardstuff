@@ -20,6 +20,7 @@ from django.utils.translation import ngettext
 
 from hoardstuff import packages
 from hoardstuff.bundles.kinds import Kind, Words
+from hoardstuff.lookup import limits
 from hoardstuff.packages import texts
 
 from . import speaking
@@ -45,6 +46,7 @@ class Installed:
     words: speaking.Words
     kinds: dict[str, Kind] = field(default_factory=dict)
     pages: list[Page] = field(default_factory=list)
+    learns: dict[str, Kind] = field(default_factory=dict)  # what its jobs find out: bundles/learning.py
 
     @property
     def key(self) -> str:
@@ -138,6 +140,18 @@ def start(package: packages.Package) -> Installed:
     if ("pictures" in installed.asks) != isinstance(feature, features.Sight):
         raise ValueError("it has to ask for “pictures” to be a Sight, and the other way round")
     installed.kinds = {name: _kind(installed, name, says) for name, says in package.spec.get("keeps", {}).items()}
+    installed.learns = {
+        name: Kind(package.key, name, says["says"]) for name, says in package.spec.get("learns", {}).items()
+    }
+    limits.keep(module.__name__, package.spec.get("websites", ()))
+    for name in package.spec.get("jobs", {}):
+        if name not in vars(classes[0]):
+            raise ValueError(f"its plugin.json has the job “{name}”, which its class doesn't")
+    ways = {"things": "on_things", "home": "on_home"}
+    if {where for where, way in ways.items() if way in vars(classes[0])} != {*package.spec.get("shows", ())}:
+        raise ValueError("what it “shows” in its plugin.json has to be what its class has: on_things and on_home")
+    if "home" in package.spec.get("shows", ()) and not (isinstance(feature.home, tuple) and len(feature.home) == 2):
+        raise ValueError("its part of the home page needs “home”, with its name and what is in it")
     for name in vars(classes[0]):
         method = getattr(feature, name)
         if callable(method) and (page := getattr(method, "page", None)):

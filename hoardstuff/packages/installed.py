@@ -58,18 +58,27 @@ def number(version: str) -> tuple[int, ...]:
 
 
 def choices() -> dict:
-    """`off` has the packages that are turned off, and `held` the version of those that someone went back with."""
+    """`off` has the packages that are turned off, `on` those that someone turned on, which only counts for what starts
+    off, and `held` the version of those that someone went back with."""
     try:
         said = json.loads((root() / CHOICES).read_text())
         return {
             "off": [str(key) for key in said["off"]],
+            "on": [str(key) for key in said.get("on", ())],
             "held": {str(key): str(version) for key, version in said["held"].items()},
         }
     except FileNotFoundError:
         pass
     except (OSError, ValueError, LookupError, AttributeError, TypeError) as exc:
         log.warning("%s can't be read, so every package is on: %s", CHOICES, exc)
-    return {"off": [], "held": {}}
+    return {"off": [], "on": [], "held": {}}
+
+
+def is_off(spec: dict, chosen: dict) -> bool:
+    """Whether a package is turned off. One that asks a website by itself is until someone turns it on, so that no
+    update ever starts telling others what people have."""
+    starts_off = bool(spec.get("websites") and spec.get("jobs"))
+    return spec["package"] in chosen["off"] or starts_off and spec["package"] not in chosen["on"]
 
 
 def choose(*, off: dict[str, bool] | None = None, held: dict[str, str | None] | None = None) -> None:
@@ -78,7 +87,8 @@ def choose(*, off: dict[str, bool] | None = None, held: dict[str, str | None] | 
     turned = {key: True for key in now["off"]} | (off or {})
     kept = now["held"] | (held or {})
     said = {
-        "off": sorted(key for key, is_off in turned.items() if is_off),
+        "off": sorted(key for key, off_now in turned.items() if off_now),
+        "on": sorted({*now["on"], *(off or {})} - {key for key, off_now in turned.items() if off_now}),
         "held": {key: version for key, version in sorted(kept.items()) if version},
     }
     if said == now:
