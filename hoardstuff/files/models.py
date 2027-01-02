@@ -22,6 +22,13 @@ class StoredFile(Model):
         indexes = [models.Index(fields=["added_by", "sha256"])]
 
 
+class KeptAttachments(models.Manager):
+    """Without what someone removed, which waits for a while in case they want it back."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(dropped_at=None)
+
+
 class Attachment(Model):
     """A file with one thing. Several can have the same file, such as one receipt for five games."""
 
@@ -39,6 +46,10 @@ class Attachment(Model):
     # Shown to everyone who sees the thing in its collection. If not, only to those whom private.knows() names.
     shared = models.BooleanField(default=False)
     added_at = models.DateTimeField(auto_now_add=True)
+    dropped_at = models.DateTimeField(null=True, db_index=True)  # removed, but it can still come back
+
+    objects = KeptAttachments()
+    everything = models.Manager()
 
     class Meta:
         ordering = ["pk"]

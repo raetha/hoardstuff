@@ -255,10 +255,11 @@ For something from earlier, open the menu under your initial and choose **Recent
 - You can only undo what you could also change by hand. In a [shared collection](sharing.md), what isn't yours to change stays.
 - Undoing something that was added puts it in [the bin](removing.md), so it isn't gone at once.
 - It also covers putting things in your [lists](lists.md), and what you say about reading, watching or playing something. Nobody else sees those two.
+- Files such as receipts, codes, spines, loans and your wish lists are covered as well. A [gift](wishes.md) that someone marked on a wish you removed stays marked when the wish is back, and you aren't told.
 
-Changes are kept for a year. Whoever runs the server can choose [another number of days](settings.md). A picture you took away can come back for 30 days.
+Changes are kept for a year. Whoever runs the server can choose [another number of days](settings.md). A picture, a file or a wish that you took away can come back for 30 days.
 
-Some things can't be undone this way: bringing back an export, taking your things along when you leave a collection, removing a receipt or another file, deleting a place or a collection's fields, counting copies together, and changes to spines, tags, loans, wish lists and settings. A collection you removed is in [the bin](removing.md#whole-collections).
+Some things can't be undone this way: bringing back an export, taking your things along when you leave a collection, deleting a place, a wish list or a collection's fields, counting copies together, and changing settings. A collection you removed is in [the bin](removing.md#whole-collections).
 
 ## Move a thing
 

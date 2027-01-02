@@ -851,6 +851,16 @@ class Picture(Model):
         return self.name.replace(".jpg", "-m.jpg")
 
 
+class OldPicture(Model):
+    """A file that nothing shows any more: a spine that a thing had, or the picture of a wish. It stays as long as a
+    picture that was taken away, so that it can come back. Written by old_pictures.py."""
+
+    name = models.CharField(max_length=40, unique=True)
+    item = models.ForeignKey(Item, models.CASCADE, null=True, related_name="+")
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")  # whose wish
+    dropped_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+
 class Action(Model):
     """One thing that someone did, to one item or to many, so that all of it can be undone. See history.py."""
 
@@ -866,6 +876,10 @@ class Action(Model):
         APART = "apart", _("Set apart from other copies")
         JOIN = "join", _("Counted together with another copy")
         PICTURE = "picture", _("Changed the pictures")
+        FILES = "files", _("Changed the files")
+        TAGS = "tags", _("Changed the codes")
+        LOAN = "loan", _("Changed a loan")
+        WISHES = "wishes", _("Changed a wish list")
         SOURCE = "source", _("Updated from its source")
         LISTS = "lists", _("Changed what is in a list")
         YOURS = "yours", _("Changed what you noted for yourself")

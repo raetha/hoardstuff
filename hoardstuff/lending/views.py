@@ -1,8 +1,9 @@
 """Lending things, asking for them, and the page that shows who has what."""
 
+from contextlib import contextmanager
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -12,8 +13,9 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff import extras
 from hoardstuff.asked import page_of, refused
-from hoardstuff.inventory import additions, copies, private
+from hoardstuff.inventory import additions, copies, history, private
 from hoardstuff.inventory.access import open_item, shelves_of
+from hoardstuff.inventory.models import Action
 from hoardstuff.notices import telling
 from hoardstuff.together import held
 
@@ -43,6 +45,15 @@ def _open_loan(user, pk: int) -> Loan:
     loan = get_object_or_404(Loan.objects.select_related("borrower"), pk=pk)
     loan.item = _open_to_lend(user, loan.item_id)
     return loan
+
+
+@contextmanager
+def _changing(request, *items):
+    """What is done to the loans of these things, and to who asked for them, can be undone."""
+    with history.doing(request.user, Action.Kind.LOAN, *items) as done:
+        history.watch_rows("loans", *items)
+        history.watch_rows("asked", *items)
+        yield done
 
 
 def _back(request, loan):
@@ -85,10 +96,11 @@ def _loan_page(request, loan: Loan):
     form = LoanForm(request.POST or None, instance=loan, item=item, along=along)
     if form.is_valid():
         try:
-            if new:
-                lending.lend(form.save(commit=False), by=request.user, along=form.chosen)
-            else:
-                lending.keep(form.save(commit=False))
+            with _changing(request, item, *(form.chosen if new else ())) as done:
+                if new:
+                    lending.lend(form.save(commit=False), by=request.user, along=form.chosen)
+                else:
+                    lending.keep(form.save(commit=False))
         except lending.NotFree:
             free = lending.free_of(item, but=None if new else loan)
             form.add_error(
@@ -100,9 +112,10 @@ def _loan_page(request, loan: Loan):
         else:
             if new:
                 telling.lent(loan, request.user)
-            messages.success(
+            history.tell(
                 request,
                 _("%(called)s is lent to %(who)s.") % {"called": item.called, "who": loan.who} if new else _("Saved."),
+                done,
             )
             return redirect("item", item.pk)
     earlier = {loan.name for loan in lending.lent_by(request.user, shelves_of(request.user))}
@@ -127,11 +140,12 @@ def loan_edit(request, pk):
 @require_POST
 def loan_back(request, pk):
     loan = _open_loan(request.user, pk)
-    if not loan.returned_on:
-        loan.returned_on = max(loan.lent_on, timezone.localdate())
-        loan.save(update_fields=["returned_on"])
+    with _changing(request, loan.item) as done:
+        if not loan.returned_on:
+            loan.returned_on = max(loan.lent_on, timezone.localdate())
+            loan.save(update_fields=["returned_on"])
     where = _(" It goes in %(path)s.") % {"path": place.path} if (place := _place_of(request.user, loan.item)) else ""
-    messages.success(request, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where})
+    history.tell(request, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where}, done)
     return _back(request, loan)
 
 
@@ -145,8 +159,9 @@ def _place_of(user, item):
 @require_POST
 def loan_delete(request, pk):
     loan = _open_loan(request.user, pk)
-    loan.delete()
-    messages.success(request, _("The loan to %(who)s is deleted.") % {"who": loan.who})
+    with _changing(request, loan.item) as done:
+        loan.delete()
+    history.tell(request, _("The loan to %(who)s is deleted.") % {"who": loan.who}, done)
     return redirect("loans_past") if loan.returned_on else redirect("loans")
 
 
@@ -182,7 +197,7 @@ def request_answer(request, pk):
     reply, no = form.cleaned_data["reply"], "yes" not in request.POST
     loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
     try:
-        with transaction.atomic():
+        with _changing(request, item) as done:
             # Several can answer it, and the first answer counts.
             if not held(BorrowRequest.objects.filter(pk=pk, answer="")).first():
                 messages.error(request, _("Someone else answered that already."))
@@ -197,10 +212,11 @@ def request_answer(request, pk):
         return redirect("loans")
     if no:
         telling.refused(asked)
-        messages.success(request, _("%(user)s will see that you said no.") % {"user": asked.user})
+        history.tell(request, _("%(user)s will see that you said no.") % {"user": asked.user}, done)
     else:
         telling.lent(loan, request.user, reply=reply, asked=True)
-        messages.success(request, _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user})
+        said = _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user}
+        history.tell(request, said, done)
     return redirect("loans")
 
 

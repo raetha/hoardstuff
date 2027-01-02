@@ -18,6 +18,10 @@ What changed is kept by path, as in details.py, with a few more: `collection`, `
     removed    None while someone has it, or how it went and when it was put in the bin
     picture    [taken away, added]: the name of a picture, or a list when it is more than one. Read it with names()
     goes_with  the numbers of what it belongs with, when someone said so by hand: see additions.py
+    spine      None for a drawn one, or what spines.state_of() says
+
+Files, codes and loans are in tables of their own. They are only read for what may change them, which says so with
+watch_rows(). belongings.py has what is kept of them, by the names in its KINDS.
 
 undoing.py does the opposite."""
 
@@ -37,7 +41,8 @@ from django.utils import timezone
 
 from hoardstuff import jobs, siteconfig, together
 
-from .models import Action, Item, ItemChange, Picture
+from . import belongings
+from .models import Action, Item, ItemChange, OldPicture, Picture
 
 register = template.Library()  # settings.py makes its filter known to every template
 DROPPED_FOR = timedelta(days=30)  # as long as what is in the bin
@@ -110,13 +115,13 @@ def _bring_up_to_date(item: Item, now: Item | None) -> None:
 
 
 class Beside:
-    """What changed that isn't about the things themselves: what is in lists, and what this person noted for
-    themselves. Only they are told of it."""
+    """What changed that isn't about the things themselves: what is in lists and on wish lists, and what this person
+    noted for themselves. Only they are told of it."""
 
     NOTED = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
 
     def __init__(self, person):
-        self.person, self._lists, self._yours = person, {}, {}
+        self.person, self._lists, self._yours, self._wishes = person, {}, {}, {}
 
     def _entries(self, found, items) -> dict[int, list]:
         rows = {}
@@ -146,9 +151,23 @@ class Beside:
         items = [item.pk for item in items]
         self._yours |= {pk: {} for pk in items} | self._noted(items)
 
+    def watch_wishes(self, *wishes) -> None:
+        """Before things on this person's own wish lists are changed or removed."""
+        from hoardstuff.wishes import undoing
+
+        self._wishes |= undoing.states(wish.pk for wish in wishes)
+
+    def made_wish(self, wish) -> None:
+        self._wishes[wish.pk] = None
+
+    def _wished(self) -> dict:
+        from hoardstuff.wishes import undoing
+
+        return undoing.changes(self._wishes, undoing.states(self._wishes)) if self._wishes else {}
+
     def changed(self) -> dict | None:
-        """{"lists": {number: {item: [old, new]}}, "yours": {item: [old, new]}}, without what is as it was. In JSON
-        every number is a text."""
+        """{"lists": {number: {item: [old, new]}}, "yours": {item: [old, new]}, "wishes": {wish: {path: [old, new]}}},
+        without what is as it was. In JSON every number is a text."""
         lists = {}
         for found, items, before in self._lists.values():
             after = self._entries(found, items)
@@ -156,7 +175,8 @@ class Beside:
                 lists[str(found.pk)] = rows
         after = self._noted(self._yours) if self._yours else {}
         yours = {str(pk): [old, after.get(pk, {})] for pk, old in self._yours.items() if old != after.get(pk, {})}
-        return {name: rows for name, rows in (("lists", lists), ("yours", yours)) if rows} or None
+        found = (("lists", lists), ("yours", yours), ("wishes", self._wished()))
+        return {name: rows for name, rows in found if rows} or None
 
 
 def names(pictures: str | list | None) -> list[str]:
@@ -180,6 +200,7 @@ class Doing:
         self._made: dict[int, dict] = {}
         self._told: dict[int, dict] = {}  # by thing, {path: [old, new]}
         self._sources: dict[int, str] = {}
+        self._rows: dict[str, dict[int, dict]] = {}  # by what they are and by thing: see belongings.py
 
     def watch(self, items) -> None:
         """Before these things, or the ones with these numbers, are changed. A thing that was read earlier now says
@@ -194,6 +215,13 @@ class Doing:
             if isinstance(item, Item):
                 _bring_up_to_date(item, there.get(pk))
         self._before = {pk: state_of(now) for pk, now in there.items()} | self._before
+
+    def watch_rows(self, path: str, items) -> None:
+        """Before the files, codes or loans of these things are changed."""
+        self.watch(items)
+        known = self._rows.setdefault(path, {})
+        new = [item.pk for item in items if item.pk not in known]
+        known |= {pk: {} for pk in new} | _rows_of(path, new)
 
     def made(self, item: Item, **more) -> None:
         self._made[item.pk] = self._made.get(item.pk, {}) | more
@@ -217,6 +245,12 @@ class Doing:
             for pk, old in self._before.items()
             if (now := after.get(pk))
         }
+        belong: dict[int, dict] = {}
+        for path, before in self._rows.items():
+            now = _rows_of(path, before)
+            for pk, old in before.items():
+                if pair := belongings.differ(old, now.get(pk, {})):
+                    belong.setdefault(pk, {})[path] = pair
         rows = []
         for pk in dict.fromkeys(chain(self._before, self._made, self._told)):
             if (now := after.get(pk)) is None:
@@ -233,6 +267,7 @@ class Doing:
                         del values[path]
                 told = self._told.get(pk, {})
                 values |= {path: pair for path, pair in told.items() if pair[0] != pair[1]}
+            values |= belong.get(pk, {})
             if values:
                 rows.append((pk, values))
         also = self.beside.changed()
@@ -248,6 +283,13 @@ class Doing:
             ],
             batch_size=AT_A_TIME,
         )
+
+
+def _rows_of(path: str, numbers) -> dict[int, dict]:
+    found = {}
+    for some in batched(numbers, AT_A_TIME, strict=False):
+        found |= belongings.KINDS[path].read(some)
+    return found
 
 
 @contextmanager
@@ -280,6 +322,16 @@ def hold(item: Item) -> None:
 def watch(*items) -> None:
     if done := _now.get():
         done.watch(items)
+
+
+def watch_rows(path: str, *items) -> None:
+    if done := _now.get():
+        done.watch_rows(path, items)
+
+
+def is_kept() -> bool:
+    """Whether what changes now is part of something that can be undone."""
+    return _now.get() is not None
 
 
 def made(item: Item, **more) -> None:
@@ -344,12 +396,15 @@ def kept_for():
 
 @jobs.every(minutes=60)
 def forget() -> None:
-    """Deletes what is too old, and the pictures that were taken away long enough ago."""
+    """Deletes what is too old, and what was taken away long enough ago."""
+    from hoardstuff.files.models import Attachment
+    from hoardstuff.wishes.models import Wish
+
     now = timezone.now()
-    old = Picture.everything.filter(dropped_at__lt=now - DROPPED_FOR)
-    with transaction.atomic():
-        for picture in together.held(old)[:AT_A_TIME]:  # held, so that none comes back while it goes
-            picture.delete()
+    for rows in (Picture.everything, OldPicture.objects, Attachment.everything, Wish.everything):
+        with transaction.atomic():
+            for one in together.held(rows.filter(dropped_at__lt=now - DROPPED_FOR))[:AT_A_TIME]:
+                one.delete()  # held, so that none comes back while it goes
     if (age := kept_for()) is None:
         return
     for model in (ItemChange, Action):

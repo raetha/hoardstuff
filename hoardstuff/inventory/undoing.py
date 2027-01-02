@@ -19,13 +19,13 @@ from django.utils.translation import ngettext
 
 from hoardstuff.seeing import keeping
 
-from . import additions, boxes, copies, covers, details, history, removing, several
+from . import additions, belongings, boxes, copies, covers, details, history, removing, several, spines
 from .access import owners_for, shelve, shelves_of
 from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture
 from .places import Places
 
 DAYS, MONEY = ("acquired_on", "valued_on"), ("price", "value")
-PRIVATE = {"acquired_on", "store", "price", "value", "valued_on", "notes", "removed"}
+PRIVATE = {"acquired_on", "store", "price", "value", "valued_on", "notes", "removed", "files", "tags", "loans", "asked"}
 
 
 class Outcome(several.Outcome):
@@ -49,6 +49,29 @@ class Outcome(several.Outcome):
             ),
             "whole": ngettext(
                 "%(total)s can't go back in its box.", "%(total)s can't go back in their box.", self.kept["whole"]
+            ),
+            "file": ngettext(
+                "%(total)s can't have its file back: it is gone for good, or there are too many.",
+                "%(total)s can't have their files back: they are gone for good, or there are too many.",
+                self.kept["file"],
+            ),
+            "tag": ngettext(
+                "%(total)s can't have its code back, since that is on something else now.",
+                "%(total)s can't have their codes back, since those are on something else now.",
+                self.kept["tag"],
+            ),
+            "lent": ngettext(
+                "%(total)s is lent to someone else now.", "%(total)s are lent to someone else now.", self.kept["lent"]
+            ),
+            "borrower": ngettext(
+                "%(total)s was lent to someone who has no account any more.",
+                "%(total)s were lent to someone who has no account any more.",
+                self.kept["borrower"],
+            ),
+            "wish": ngettext(
+                "%(total)s is gone from its wish list for good.",
+                "%(total)s are gone from their wish list for good.",
+                self.kept["wish"],
             ),
             "picture": ngettext(
                 "%(total)s has a picture that is gone for good.",
@@ -132,8 +155,14 @@ class _Undoing:
 
     def one(self, thing: Item, values: dict) -> tuple[bool, set]:
         """Puts back the old one of each of these [old, new], and says whether that did anything, and why not."""
-        if not thing.can_change(self.user):
+        known = belongings.KINDS
+        may = thing.can_change(self.user)
+        allowed = {
+            path: pair for path, pair in values.items() if (known[path].may(self.user, thing) if path in known else may)
+        }
+        if not allowed and (values or not may):
             return False, {"theirs"}
+        values = allowed
         why, was = set(), history.state_of(thing)
         described = {field.path for field in details.fields_of(thing.collection) if field.described} | {"cover"}
         todo = {}
@@ -151,7 +180,9 @@ class _Undoing:
                 continue
             todo[path] = old
         if (thing.binned_at or thing.gone) and "removed" not in todo:
-            return False, why | ({"removed"} if todo or {"picture", "goes_with"} & set(values) else set())
+            return False, why | (
+                {"removed"} if todo or ({"picture", "goes_with", "spine", *known} & set(values)) else set()
+            )
         can_put, moves = self.places.can_put(thing), thing.can_move(self.user)
         done = False
         if "removed" in todo:
@@ -174,7 +205,42 @@ class _Undoing:
         if any(written) or done and before != details.snapshot(thing):
             details.save(thing, before, by=self.user)
             done = True
+        if "spine" in values:
+            done |= self._spine(thing, *values["spine"], why)
+        for path in known:
+            if path in values:
+                done |= self.rows(thing, path, *values[path], why)
         return done, why
+
+    def _spine(self, thing, old, new, why) -> bool:
+        now = spines.state_of(thing)
+        if now == old:
+            return False
+        if now != new and not self.force:
+            why.add("since")
+        elif spines.as_it_was(thing, old):
+            return True
+        else:
+            why.add("picture")
+        return False
+
+    def rows(self, thing, path: str, old: dict, new: dict, why) -> bool:
+        """Its files, codes or loans. Each row is asked about by itself."""
+        kind, done = belongings.KINDS[path], False
+        history.watch_rows(path, thing)
+        now = kind.read([thing.pk]).get(thing.pk, {})
+        # What came goes first, so that what went has room again.
+        for key in sorted({**old, **new}, key=lambda key: key in old):
+            is_now, was = now.get(key), old.get(key)
+            if is_now == was or path == "asked" and is_now is None:  # whoever asked doesn't any more
+                continue
+            if is_now != new.get(key):
+                why.add("since")
+            elif reason := kind.put_back(self.user, thing, key, was):
+                why.add(reason)
+            else:
+                done = True
+        return done
 
     def _picture(self, thing, old, new, why) -> bool:
         done = False
@@ -297,6 +363,9 @@ class _Undoing:
                 return False, {"place"}
             apart.place = item.place
             apart.save()
+        for path in belongings.KINDS:
+            if path in values:  # what it got since it was set apart isn't for the others
+                self.rows(apart, path, *values[path], set())
         if not copies.may_join(item, apart, self.user) or copies.join(item, apart, by=self.user):
             return False, {"apart"}
         return True, set()
@@ -394,7 +463,7 @@ def _apart_from_new(work: _Undoing, things: dict, changes, unseen: dict, only: s
                 back.append(thing)
                 outcome.note(True, set())
                 continue
-        left_out = unseen.get(change.pk, ())
+        left_out = unseen.get(change.pk, set()) | belongings.off()
         values = {path: pair for path, pair in change.values.items() if path not in left_out}
         outcome.note(*work.one(thing, {only: values[only]} if only and only in values else {} if only else values))
     removing.put_all_in_bin(new, by=work.user)
@@ -433,6 +502,11 @@ def _beside(user, also: dict, shelves, beside: history.Beside, outcome: Outcome)
                 if pk not in there:  # where it was in the list
                     found.entries.filter(item=pk).update(added_at=parse_datetime(at))
                     changed.add(pk)
+    if "wishes" in also:
+        from hoardstuff.wishes import undoing as wishes
+
+        beside.watch_wishes(*wishes.of(user, also["wishes"]))
+        changed |= {("wish", pk) for pk in wishes.undo(user, also["wishes"], outcome)}
     yours = {int(pk): pair for pk, pair in also.get("yours", {}).items() if int(pk) in seen}
     beside.watch_yours([seen[pk] for pk in yours])
     known = {mine.item_id: mine for mine in Personal.objects.filter(user=user, item__in=yours)}

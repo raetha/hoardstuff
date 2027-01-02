@@ -412,8 +412,9 @@ def item_spine(request, pk):
     thing = open_to_change(request.user, pk)
     form = PictureForm(request.POST or None, request.FILES or None)
     if "remove" in request.POST:
-        spines.drop(thing)
-        messages.success(request, _("The spine is drawn again."))
+        with history.doing(request.user, Action.Kind.PICTURE, thing) as done:
+            spines.drop(thing)
+        history.tell(request, _("The spine is drawn again."), done)
         return redirect("item", pk)
     full = thing.pictures.count() >= covers.MOST
     if request.method == "POST" and not full and form.is_valid():
@@ -442,8 +443,9 @@ def spine_cut(request, pk, picture):
     corners = guesses[which] if guesses else NO_GUESS
     form = CutForm(request.POST if request.method == "POST" else None, picture=whole, corners=corners)
     if form.is_valid():
-        spines.keep(thing, form.part, own=True)
-        messages.success(request, _("That's its spine on the shelf now."))
+        with history.doing(request.user, Action.Kind.PICTURE, thing) as done:
+            spines.keep(thing, form.part, own=True)
+        history.tell(request, _("That's its spine on the shelf now."), done)
         return redirect("item_spine", pk)
     context = {
         "item": thing, "shelf": thing.collection, "wall_style": looks.wall_style(thing.collection.wall), "form": form,

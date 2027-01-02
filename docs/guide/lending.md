@@ -16,7 +16,7 @@ The thing stays in its collection and keeps its [place](places.md), which its pa
 
 **Loans**, at the top of every page, is one list of everything that is out: what, who has it, since when and when it should be back. What is late or due first is on top, and each heading sorts the list. Below it is what you have from others.
 
-- **Earlier loans** keeps what came back. To undo **It's back**, open the loan there with **Change** and empty **Came back on**.
+- **Earlier loans** keeps what came back. **Undo** after **It's back** lends it again. Later you can also open the loan there with **Change** and empty **Came back on**.
 - Your first page tells you when something should be back.
 - In a [search](finding.md), **Lending** narrows to what is lent out, or what should be back. Covers and lists mark it too.
 

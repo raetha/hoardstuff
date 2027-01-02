@@ -14,10 +14,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import asked, clock, lookup, siteconfig
+from hoardstuff import asked, clock, extras, lookup, siteconfig
 from hoardstuff.lists.models import ThingList
+from hoardstuff.wishes.models import Wish
 
-from . import additions, details, history, undoing
+from . import additions, belongings, details, history, spines, undoing
 from .access import open_to_change, shelves_of
 from .models import CHANGES_ALL, Action, Item, ItemChange
 from .places import Places
@@ -25,6 +26,7 @@ from .wording import said
 
 SHOWN = 100  # things of one action
 PER_PAGE = 30
+OF = {"loans": Action.Kind.LOAN, "wish-lists": Action.Kind.WISHES}  # what isn't shown while that is off
 
 
 class _Rows:
@@ -33,7 +35,7 @@ class _Rows:
     def __init__(self, user, shelves: dict, changes):
         self.user, self.shelves, self.places = user, shelves, Places(user)
         self.currency = siteconfig.get("currency")
-        self._fields = {}
+        self._fields, self._rows = {}, {}
         people, boxes = set(), set()
         for change in changes:
             people.update(change.values.get("owner", ()))
@@ -52,7 +54,8 @@ class _Rows:
         names = {
             "collection": _("Collection"), "box": _("In the box set"), "same_as": _("Which work it is"),
             "made": _("Added"), "apart": _("Copies"), "removed": _("Removed"), "picture": _("Picture"),
-            "goes_with": _("Goes with"),
+            "goes_with": _("Goes with"), "spine": _("Its spine on the shelf"), "files": _("Files"),
+            "tags": _("Codes on it"), "loans": _("Loans"), "asked": _("Asked to borrow it"),
         }  # fmt: skip
         if path in names:
             return names[path]
@@ -81,6 +84,12 @@ class _Rows:
                 return _("On its own") if value.startswith("apart|") else _("Chosen by hand")
             case "made":
                 return (_("A copy set apart from the others") if value else _("New here")) if value is not None else ""
+            case "spine":
+                if not value:
+                    return _("Drawn")
+                return _("A picture") if value["name"] else _("Drawn, as someone chose")
+            case "files" | "tags" | "loans" | "asked":
+                return belongings.KINDS[path].said(value)
             case "apart":
                 return _("Some were set apart, as a thing of their own") if value else ""
             case "removed":
@@ -95,6 +104,12 @@ class _Rows:
                 return clock.day(value) if value else ""
         return self._known(thing.collection)[path].shown(value)
 
+    def _there(self, path: str, thing) -> dict:
+        """The files, codes or loans that it has now."""
+        if (path, thing.pk) not in self._rows:
+            self._rows[path, thing.pk] = belongings.KINDS[path].read([thing.pk]).get(thing.pk, {})
+        return self._rows[path, thing.pk]
+
     def _gone(self, value: dict) -> str:
         found = [_("In the bin")] if "bin" in value else []
         if how := value.get("how"):
@@ -106,12 +121,16 @@ class _Rows:
 
     def of(self, thing, change, hidden=()) -> list[dict]:
         """Each detail that changed, with the value before and after."""
-        now, rows = history.state_of(thing), []
+        now, rows = history.state_of(thing) | {"spine": spines.state_of(thing)}, []
+        hidden = {*hidden, *belongings.off()}
         pictures = {picture.name for picture in thing.pictures.all()}
         final = bool(change.action and change.action.final)
         here = not (thing.binned_at or thing.gone)
         for path, (old, new) in change.values.items():
             if path in hidden or not (label := self._label(thing, path)):
+                continue
+            belongs = belongings.KINDS.get(path)
+            if belongs and not belongs.may(self.user, thing):
                 continue
             if path in ("cover", "picture"):
                 went, came = ([name for name in history.names(side) if name in pictures] for side in (old, new))
@@ -121,9 +140,12 @@ class _Rows:
                 row = {"old": self._said(thing, path, old), "new": self._said(thing, path, new)}
                 if path == "goes_with":
                     now[path] = additions.bases(thing)
+                if belongs:
+                    there = self._there(path, thing)
+                    now[path] = new if any(there.get(key) == new.get(key) for key in {**old, **new}) else None
                 is_now = now[path] if path in now else None if path in ("made", "apart") else details.read(thing, path)
             row |= {"path": path, "label": label, "still": is_now == new and (here or path == "removed")}
-            alone = path not in ("made", "apart", "removed", "picture") and here and not final
+            alone = not belongs and path not in ("made", "apart", "removed", "picture", "spine") and here and not final
             row["can_restore"] = alone and is_now != old and (path != "cover" or old is None or bool(row["old"]))
             if path in ("made", "apart"):
                 row["still"] = here
@@ -212,7 +234,8 @@ def changes(request):
     found = Q(by=user) & (Q(also__isnull=False) | Exists(there.filter(item__collection__in=list(shelves))))
     if others and not mine:
         found |= Q(by__in=others) & Exists(there.filter(_within(user, shelves)))
-    page = asked.page_of(request, Action.objects.filter(found).select_related("by"), PER_PAGE)
+    off = [kind for key, kind in OF.items() if not extras.is_on(key)]
+    page = asked.page_of(request, Action.objects.filter(found).exclude(kind__in=off).select_related("by"), PER_PAGE)
     rows = ItemChange.objects.filter(_reach(user, shelves), action__in=[action.pk for action in page]).order_by()
     counts = {row["action"]: row for row in rows.values("action").annotate(total=Count("pk"), first=Min("item"))}
     things = Item.everything.in_bulk([row["first"] for row in counts.values()])
@@ -221,6 +244,7 @@ def changes(request):
         action.thing = things.get(row.get("first"))
         action.more = 0 if action.kind == Action.Kind.APART else row["total"] - 1
         action.beside = len(_beside_things(action)) if action.by_id == user.pk and not action.thing else 0
+        action.wishes = _wishes(action) if action.beside else []
     context = {
         "page": page, "days": (age := history.kept_for()) and age.days, "others": bool(others), "mine": mine,
         "kept": asked.kept(request, "page"),
@@ -228,9 +252,24 @@ def changes(request):
     return render(request, "changes.html", context)
 
 
+def _wishes(action) -> list[Wish]:
+    """The things on wish lists that it was about, which only whoever did it is shown."""
+    numbers = [int(pk) for pk in (action.also or {}).get("wishes", {})]
+    if not numbers or not extras.is_on("wish-lists"):
+        return []
+    found = list(Wish.everything.filter(pk__in=numbers).select_related("list"))
+    for wish in found:
+        values = action.also["wishes"][str(wish.pk)]
+        wish.was_put, wish.was_removed = (values.get("here") == pair for pair in ([False, True], [True, False]))
+        wish.was_got = "got" in values and values["got"][1] is not None
+        wish.was_back = "got" in values and values["got"][1] is None
+    return found
+
+
 def _beside_things(action) -> set[str]:
     also = action.also or {}
-    return {pk for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
+    found = {pk for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
+    return found | {f"wish-{pk}" for pk in also.get("wishes", {})}
 
 
 def _open(request, pk):
@@ -260,7 +299,7 @@ def change(request, pk):
         thing.has_page = not (thing.binned_at or thing.gone)
     context = {"action": action, "found": found, "total": total, "more": total - len(shown)}
     if action.by == user and action.also:
-        context |= _said_beside(action.also)
+        context |= _said_beside(action.also) | {"wishes": _wishes(action)}
     return render(request, "change.html", context)
 
 
