@@ -285,7 +285,7 @@ def test_https_is_tls_1_3_and_post_quantum(serve, monkeypatch, settings, tmp_pat
             assert trusting.wrap_socket(connect(), server_hostname=HOST).group().lower() == "x25519"
         old = ssl.create_default_context()
         old.check_hostname, old.verify_mode = False, ssl.CERT_NONE
-        old.maximum_version = ssl.TLSVersion.TLSv1_2
+        old.minimum_version = old.maximum_version = ssl.TLSVersion.TLSv1_2
         with pytest.raises((ssl.SSLError, ConnectionError)):
             old.wrap_socket(connect())
 
