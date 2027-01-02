@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import lookup, public_links
+from hoardstuff import extras, lookup, public_links
 from hoardstuff.asked import kept, number, page_of
 from hoardstuff.inventory import boxes, columns, history, looks, private
 from hoardstuff.inventory.access import open_item
@@ -271,6 +271,8 @@ def list_delete(request, pk):
 
 def of_item(user, item: Item) -> dict:
     """What a thing's page shows of the lists of whoever looks at it."""
+    if not extras.is_on("lists"):
+        return {}
     there = set(removable(user, item).values_list("list_id", flat=True))
     # Also one that they could add to once, for what they added then.
     lists = open_lists(user)

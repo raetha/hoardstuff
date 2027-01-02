@@ -111,6 +111,10 @@ OPTIONS = {
             "true",
             kind="switch",
         ),
+        # Features that are part of HoardStuff (extras/). Their switches are in the marketplace.
+        Option("lists", _("Lists and favorites"), default="true", kind="switch", group="extras"),
+        Option("wish_lists", _("Wish lists"), default="true", kind="switch", group="extras"),
+        Option("loans", _("Loans"), default="true", kind="switch", group="extras"),
         Option(
             "files_mb",
             _("Room for each person's files, in MB"),

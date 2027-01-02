@@ -1,0 +1,3 @@
+{% extends "base.html" %}
+{% block title %}{{ extra.name }} · {% endblock %}
+{% block main %}<div class="wrap"><h1>{{ extra.is_off }}</h1><p style="margin-top:14px">{% translate "Nothing is deleted. What was there is back when it is turned on again." %}</p>{% if user.is_staff %}<a class="btn" href="{% url 'package' extra.key %}">{% blocktranslate trimmed with name=extra.name %}{{ name }} in the marketplace{% endblocktranslate %}</a>{% else %}<p>{% translate "Whoever runs this server can do that." %}</p>{% endif %} <a class="btn" href="{% url 'home' %}">{% translate "Back to the shelves" %}</a></div>{% endblock %}

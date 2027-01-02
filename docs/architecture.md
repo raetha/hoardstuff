@@ -29,6 +29,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md)).
+- `extras/` has the features that are part of HoardStuff and can be turned off: loans, wish lists and lists. See "Features that can be off".
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
@@ -245,6 +246,41 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
 - **The built-in types** are compared with their packages, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
 
+## Features that can be off
+
+Loans, wish lists and lists are apps of HoardStuff's own, and a server can do without each. They aren't plugins: they have tables of their own, and the page of a thing, the search and the exports know them. Their switches are in the marketplace beside the plugins, so that there is one place for what a server has.
+
+- **Each app describes its feature in `extra.py`** (an `Extra`): its name, what turning it off does, what the menu shows, and what there is now. `extras/` reads those, and the menu, the marketplace, the setup steps and the jobs go by them.
+- **Off only hides.** No row is changed, so turning it on brings all of it back, public links too. Exports, backups and deleting an account never ask whether a feature is on: what people wrote down is still theirs.
+- **Its own pages close by themselves.** `ExtrasMiddleware` goes by the app that a page is from, so a new page there can't be forgotten. Someone who is signed in reads that it is off. A public link says only that there is nothing.
+- **Elsewhere the page asks** `extras.is_on("loans")`, as near to the source as possible: with loans off `loans.out` finds nothing, so no shelf, search or plugin shows that something is lent out.
+- **Jobs name their feature:** `@every(minutes=60, of="loans")` waits while it is off, and is due at once when it is on again. Nothing is noted as told meanwhile, so what is late by then still gets its reminder.
+- **A setting in the database,** since this code is loaded either way. So it counts at once, and the container's configuration can fix it. Packages need a file and a new start.
+- **What there is now** is said before someone turns it off, by number only. An administrator may not see everyone's loans. Gifts on their own wish lists aren't counted, and the page says so whether there are any or not.
+- **Plugins share this where they can already:** `is_on` and `of=` take the name of a plugin too, and the page of a plugin says how many bundles there are of each of its kinds.
+
+### Towards plugins for the whole platform
+
+Plugins should in time be able to add to all of HoardStuff, not only to a collection. These three features are the measure for that: a place where a plugin can add something is good enough once one of them could use it. What each needs, and what there is:
+
+| What a plugin would need | Who needs it | Today |
+| --- | --- | --- |
+| A switch, with what it hides | all | There, for plugins too |
+| Work that happens by itself | loans, wish lists | `of=` knows plugins, but they can't start a job yet |
+| Pages that belong to no collection | all | Pages are at `/collections/<number>/<plugin>/` only |
+| An entry in the menu | all | `Extra.menu`. Needs pages first, and a limit: a phone has room for seven |
+| To keep something for a person, not a collection | lists, wish lists | `Bundle` always has a collection |
+| To keep several rows about a thing, with days and people | loans | `Inside` only has a count and a part |
+| A part on the page of a thing | all | Fixed in `item_page.py` and `item.html` |
+| A mark on things everywhere, and a filter for it | loans | Fixed in `Item.lent` and `facets.py`. Bundles that hold things have a filter |
+| A part on the home page | loans | Fixed in `home_views.SECTIONS` |
+| Something to do with many things at once | lists | Fixed in `several_views.py` and `search.html` |
+| Kinds of email that people can turn off | loans | Fixed in `notices.models.Kind` |
+| Sharing with people and groups, and public links | lists, wish lists | `NamedList` and `public_links.py`, for our own code only |
+| Exports and bringing them back | all | There for bundles, by themselves |
+
+The order that makes sense is in the backlog. Whether the three ever become plugins is open. They needn't: what counts is that someone else's could do as much. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
+
 ## Types, themes and plugins as packages
 
 A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`, and plugins with features under `features/`.
@@ -368,7 +404,7 @@ What is in a picture is recognized by a plugin with the permission `pictures`, s
 
 - **It is off at first,** since it downloads 380 MB or more and uses a small machine's time. One thread, half a minute at a time. Without the plugin the settings don't mention it, and what was found is kept for when it comes back.
 - **The model** is three sizes, each in two halves: one looks at pictures, the other reads a phrase. The plugin's `plugin.json` says under `sees` where each is, how long, and its hash. `fetching.py` gets it a piece at a time and compares the hash before the plugin sees any of it. The plugin then writes what it needs of it to a file that HoardStuff opened, so it never opens one itself.
-- **Which things:** the types whose package names the plugin, with the groups of words that fit (art, jewelry and stamps), and people's own with all words. Those are the ones whose details people fill in themselves. A book's or film's genre says more than its cover.
+- **Which things:** the types whose package names the plugin, with the groups of words that fit (art, jewelry, furniture and stamps), and people's own with all words. Those are the ones whose details people fill in themselves. A book's or film's genre says more than its cover.
 - **Running again:** `Look` has each picture's numbers and which model they are from. Another model or size (`fetching.chosen()`) means looking again. Other words or limits (`version` of the plugin) only mean judging the same numbers again, which takes seconds. The old keywords stay until a picture had its turn.
 - **Kept apart from what people say.** `Keywords` is a table that only this writes, and nothing here writes a detail, a tag or a list. What someone took away is in `dropped`, which no model or update changes. It goes along in an export; the keywords themselves don't come back from one, because they are worked out again.
 - **Who sees them:** whoever sees the thing in HoardStuff, since they see its pictures too. Never a public page.
@@ -794,7 +830,7 @@ Controls are plain and the same everywhere: ink, paper, and one strong colour fo
 
 **Sections** are the level between a collection and its things, for collections of thousands: cards by game, coins by country. A field says it (`maker`, `series` or `data.` and a key), on the type or the collection. One collection for each game was the other way to do this. It would have made people choose before they add anything, and move cards afterwards. The first page of a collection shows them only when there are two or more, and any filter or search goes past them. Everyone who opens a collection sees its sections, also on a public link, so a private field never is one. They are counted in one pass over the collection and kept in memory until something changes. A page of a binder of 6,000 cards took 0.1 to 0.2 seconds where this was built.
 
-**Art and jewelry** are filled in by hand. Their fields follow [Object ID](https://icom.museum/en/resources/standards-guidelines/objectid/), the short list museums, police and insurers use to describe an object: kind, materials, measurements, marks, subject, period, maker and a description. Sizes are text, since people measure in centimetres or inches and a sculpture has three of them. The kind is in `format`, as for board games. `copies.title_tells` keeps their titles from joining things: a name like "pearl earrings" or "Untitled" says nothing about being the same one. Keywords found in pictures by a program never go in these fields.
+**Art and jewelry** are filled in by hand. Their fields follow [Object ID](https://icom.museum/en/resources/standards-guidelines/objectid/), the short list museums, police and insurers use to describe an object: kind, materials, measurements, marks, subject, period, maker and a description. Sizes are text, since people measure in centimetres or inches and a sculpture has three of them. The kind is in `format`, as for board games. `copies.title_tells` keeps their titles from joining things: a name like "pearl earrings" or "Untitled" says nothing about being the same one. **Furniture** is much the same, with what its owner needs later: a model, an article number and the end of its warranty. Its `lookup` is a name of its own, so it needed no change to the database. Keywords found in pictures by a program never go in these fields.
 
 **Sets of cards** can have hundreds of cards, so the Sets view fetches the first of each and pages by set. Other series are short, and are shown whole.
 
