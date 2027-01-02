@@ -13,6 +13,7 @@ import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
@@ -66,6 +67,7 @@ class Door:
     takes: dict | None  # what has to be sent along
     as_form: bool  # whether that comes as a form, for a file, instead of JSON
     makes: bool  # whether something new comes of it
+    asks_first: bool  # whether another service is asked for something first: see door()
 
     @property
     def changes(self) -> bool:
@@ -77,13 +79,16 @@ DOORS: dict[str, dict[str, Door]] = {}  # by address, and then by method
 
 def door(
     method: str, address: str, *, gives, about: str, group: str, more: str = "", asks=(), of: str = "",
-    takes: dict | None = None, as_form: bool = False, makes: bool = False,
+    takes: dict | None = None, as_form: bool = False, makes: bool = False, asks_first: bool = False,
 ):  # fmt: skip
-    """The function gets the numbers in its address, and what was sent when it *takes* something."""
+    """The function gets the numbers in its address, and what was sent when it *takes* something. One that *asks first*
+    gives a function that does the rest: nobody else can save anything while a request that is only done once
+    (once.py) is busy, and another service can take long."""
 
     def register(work):
         DOORS.setdefault(address, {})[method] = Door(
-            method, address, work, gives, about, more, group, tuple(asks), of, takes, as_form, makes
+            method, address, work, gives, about, more, group, tuple(asks), of, takes, as_form, makes,
+            asks_first,
         )  # fmt: skip
         return work
 
@@ -174,7 +179,8 @@ def _answer(request, doors: dict[str, Door], given: dict):
 
 
 def _changed(request, door: Door, given: dict) -> JsonResponse:
-    status, found = once(request, lambda: (201 if door.makes else 200, door.work(request, **given)))
+    work = door.work(request, **given) if door.asks_first else partial(door.work, request, **given)
+    status, found = once(request, lambda: (201 if door.makes else 200, work()))
     return _plain(found, status)
 
 
@@ -213,6 +219,7 @@ def _sent(request, door: Door) -> dict:
             raise Wrong(415, "not_a_form", _("Send this as multipart/form-data."))
         found = request.POST.dict() | request.FILES.dict()
         wrong = {name: [_("There is no such part.")] for name in found if name not in door.takes["properties"]}
+        wrong |= {name: [_("This is needed.")] for name in door.takes["required"] if name not in found}
     else:
         found = _json(request)
         wrong = shapes.wrong_in(door.takes, found)
@@ -241,7 +248,7 @@ def _json(request) -> dict:
 
 def addresses() -> list:
     """For urls.py."""
-    from . import changing, describing, reading  # noqa: F401, they have the doors
+    from . import changing, describing, lending, listing, reading, wishing  # noqa: F401, they have the doors
 
     return [
         *(path(f"{ROOT}{address}", _view(doors)) for address, doors in DOORS.items()),

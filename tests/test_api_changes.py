@@ -1,6 +1,7 @@
 """Programs that change things: what may be changed, by whom, and what happens when someone else did too."""
 
 import json
+import re
 import uuid
 from datetime import date, timedelta
 from io import BytesIO
@@ -49,7 +50,7 @@ def test_a_token_for_looking_changes_nothing(people, book):
     looks = Program(people["robin"])
     for address, found in doors.DOORS.items():
         for method in found.keys() - {"GET"}:
-            address = address.replace("<int:pk>", str(book.pk)).replace("<str:name>", "x")
+            address = re.sub(r"<int:\w+>", str(book.pk), address).replace("<str:name>", "x")
             assert looks.send(method, address, status=403)["code"] == "only_looks"
 
 
@@ -213,7 +214,8 @@ def test_saying_where_something_of_the_family_is(program, sams, book, shelf, peo
         family.people.create(user=people[one])
     shelf.memberships.create(group=family, role="member")
     hall, mine = places.from_text("Hall", family), places.from_text("Den", people["sam"])
-    assert sams.get(f"items/{book.pk}")["can"] == {"change": False, "move": False, "place": True}
+    can = sams.get(f"items/{book.pk}")["can"]
+    assert can == {"change": False, "move": False, "place": True, "lend": False, "ask": True}
     found = sams.send("POST", f"items/{book.pk}/place", {"place": hall.pk})
     assert found["item"]["place"]["id"] == hall.pk
     sams.send("POST", f"items/{book.pk}/place", {"place": hall.pk}, status=422)

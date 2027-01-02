@@ -176,6 +176,9 @@ def _thing(user, places, item, rows, along, lists) -> dict:
     found |= {"added_at": plain(item.added_at), "added_by": person(item.added_by), "changed_at": plain(item.changed_at)}
     found["can"] = {"change": item.can_change(user), "move": item.can_move(user)}
     found["can"]["place"] = item.box_id is None and places.can_tell(item)
+    lending = extras.is_on("loans")
+    found["can"]["lend"] = lending and known and (item.lent is None or item.lent.free > 0)
+    found["can"]["ask"] = lending and loans.can_ask(item, user)
     found["page"] = reverse("item", args=[item.pk])
     found["version"] = _version(found)
     return found
@@ -208,6 +211,25 @@ def _loan(loan) -> dict:
     }  # fmt: skip
 
 
+def loan(one, *, kept: bool, seen: bool = True) -> dict:
+    """*kept* for who keeps track of it, and *seen* when they can open the thing."""
+    found = {
+        "id": one.pk, "item": one.item_id if seen else None, "title": one.item.called,
+        "owner": person(one.item.belongs_to), "borrower": person(one.borrower), "name": one.name, "copies": one.copies,
+        "lent_on": plain(one.lent_on), "due_on": plain(one.due_on), "returned_on": plain(one.returned_on),
+        "days_late": one.late,
+    }  # fmt: skip
+    return found | ({"note": one.note} if kept else {})
+
+
+def borrow_request(one) -> dict:
+    return {
+        "id": one.pk, "item": one.item_id, "title": one.item.called, "person": person(one.user),
+        "message": one.message, "asked_at": plain(one.asked_at), "answer": one.answer or None,
+        "answered_by": person(one.answered_by), "reply": one.reply,
+    }  # fmt: skip
+
+
 def _yours(item) -> dict:
     mine = item.of_asker[0] if item.of_asker else Personal()
     return {
@@ -234,6 +256,69 @@ def versions(user, number: int) -> dict[str, str]:
     isn't there was removed or moved, or isn't for them any more. The caller made sure that they can open it."""
     shelves = shelves_of(user)
     return {str(one["id"]): one["version"] for one in things(user, Item.objects.filter(collection=number), shelves)}
+
+
+# ---- lists
+
+
+def _sizes(name: str, address) -> dict | None:
+    """The addresses of a cover in its three sizes. *address* makes one from the name of a file."""
+    if not name:
+        return None
+    stem = name.removesuffix(".jpg")
+    return {size: address(f"{stem}{end}.jpg") for size, end in (("address", ""), ("medium", "-m"), ("small", "-s"))}
+
+
+def _named_list(one, user) -> dict:
+    """What a list and a wish list have in common."""
+    found = {
+        "id": one.pk, "name": one.name, "note": one.note, "color": one.wall, "owner": person(one.owner),
+        "created_at": plain(one.created_at), "page": one.href,
+    }  # fmt: skip
+    if one.owner_id == user.pk:
+        found |= {"shared_with": [str(who) for who in one.shared_with], "has_public_link": bool(one.public_token)}
+    return found
+
+
+def thing_list(one, user, things: int, *, adds: bool) -> dict:
+    role = "owner" if one.owner_id == user.pk else "add" if adds else "look"
+    return _named_list(one, user) | {"favorites": bool(one.favorites), "role": role, "things": things}
+
+
+def listed(one, number: int) -> dict:
+    """A thing in a list, once Showing has made it ready and told who added it."""
+    return {
+        "item": one.pk, "type": one.collection.type.slug, "title": one.called, "maker": one.maker, "year": one.year,
+        "cover": _sizes(one.cover, lambda name: f"/{ROOT}lists/{number}/items/{one.pk}/pictures/{name}"),
+        "added_by": person(one.listed_by), "only_here": bool(one.door), "can_take_out": one.can_take_out,
+        "page": one.href,
+    }  # fmt: skip
+
+
+def wish_list(one, user, wishes: int) -> dict:
+    return _named_list(one, user) | {"gifts": one.gifts, "wishes": wishes}
+
+
+def wish(one, *, marks: bool) -> dict:
+    """*marks* says whether gifts.tell() was asked what others will give. It never is for the list's owner."""
+    found = {
+        "id": one.pk, "type": one.type.slug if one.type else None, "title": one.title, "maker": one.maker,
+        "year": one.year, "identifier": one.identifier, "edition": one.summary, "copies": one.count, "note": one.note,
+        "most_wanted": one.most_wanted,
+        "cover": _sizes(one.cover, lambda name: f"/{ROOT}wish-lists/{one.list_id}/wishes/{one.pk}/pictures/{name}"),
+        "links": [_wish_link(link) for link in one.links.all()], "added_at": plain(one.added_at),
+        "got_at": plain(one.got_at), "page": one.href,
+    }  # fmt: skip
+    if marks:
+        found["gifts"] = {"taken": one.taken, "left": one.left, "yours": one.yours, "others": one.givers}
+    return found
+
+
+def _wish_link(link) -> dict:
+    return {
+        "id": link.pk, "name": link.name, "url": link.url, "price": plain(link.price),
+        "currency": link.currency or None, "priced_at": plain(link.priced_at),
+    }  # fmt: skip
 
 
 # ---- what plugins keep

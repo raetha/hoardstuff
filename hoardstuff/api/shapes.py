@@ -294,7 +294,13 @@ ITEM = named(
         added_at=MOMENT,
         added_by=maybe(PERSON),
         changed_at=MOMENT,
-        can=thing(change=YES, move=YES, place=said(YES, "Say where it is, with `/items/{pk}/place`.")),
+        can=thing(
+            change=YES,
+            move=YES,
+            place=said(YES, "Say where it is, with `/items/{pk}/place`."),
+            lend=said(YES, "Note that someone borrows it, with `/items/{pk}/lend`. False while every copy is out."),
+            ask=said(YES, "Ask to borrow it, with `/items/{pk}/ask`."),
+        ),
         page=said(TEXT, "Its page for people, on this server."),
         version=said(TEXT, "Another one as soon as anything above is different for you."),
     ),
@@ -364,6 +370,146 @@ ABOUT = named(
 VERSIONS = thing(
     versions=said(
         {"type": "object", "additionalProperties": TEXT}, "The `version` of each thing, by its number as a text."
+    ),
+)
+
+LOAN = named(
+    "Loan",
+    thing(
+        "A thing that someone else has for a while.",
+        sometimes=("note",),
+        id=NUMBER,
+        item=maybe(NUMBER, "The thing, or null when you have it from someone whose collection you can't open."),
+        title=TEXT,
+        owner=maybe(PERSON, "Whose it is, or null when it is everyone's who shares the collection."),
+        borrower=maybe(PERSON, "Who has it, when that is someone with an account here."),
+        name=said(TEXT, "Who has it otherwise."),
+        copies=NUMBER,
+        lent_on=DAY,
+        due_on=maybe(DAY),
+        returned_on=maybe(DAY, "Null while it is out."),
+        days_late=NUMBER,
+        note=said(TEXT, "Only there for who keeps track of the loan. The borrower doesn't see it."),
+    ),
+)
+BORROW_REQUEST = named(
+    "BorrowRequest",
+    thing(
+        "Someone asks to borrow a thing.",
+        id=NUMBER,
+        item=NUMBER,
+        title=TEXT,
+        person=said(PERSON, "Who asks."),
+        message=TEXT,
+        asked_at=MOMENT,
+        answer=maybe({"type": "string"}, "`yes` or `no`, or null while it waits."),
+        answered_by=maybe(PERSON),
+        reply=TEXT,
+    ),
+)
+LOANS = thing(
+    lent=many(LOAN, "What you keep track of and others have now."),
+    borrowed=many(LOAN, "What you have from others."),
+    asked_of_you=many(BORROW_REQUEST, "What waits for your answer."),
+    asked_by_you=many(BORROW_REQUEST, "What you asked for, until you put the answer away."),
+)
+
+ROLE_IN_LIST = said(TEXT, "What you may do: `owner`, `add` (put things in, and take out what you put in) or `look`.")
+LIST = named(
+    "List",
+    thing(
+        "Things that someone put together, from any collection. A tag is a list too.",
+        sometimes=("shared_with", "has_public_link"),
+        id=NUMBER,
+        name=TEXT,
+        note=TEXT,
+        color=said(TEXT, "The name of the colour of its wall."),
+        favorites=said(YES, "Whether it is the one that the heart on a thing fills."),
+        owner=PERSON,
+        role=ROLE_IN_LIST,
+        things=said(NUMBER, "How many of the things in it you can see."),
+        shared_with=many(TEXT, "The people and groups who see it. Only there for its owner."),
+        has_public_link=said(YES, "Only there for its owner."),
+        created_at=MOMENT,
+        page=said(TEXT, "Its page for people, on this server."),
+    ),
+)
+COVER = thing(address=TEXT, medium=TEXT, small=TEXT)
+LISTED = named(
+    "Listed",
+    thing(
+        "A thing in a list. Fetch the whole of it with `/items?ids=`, unless `only_here` is true: then you can't open "
+        "its collection, and this is all there is.",
+        item=NUMBER,
+        type=said(TEXT, "The key of its type."),
+        title=TEXT,
+        maker=TEXT,
+        year=maybe(NUMBER),
+        cover=maybe(COVER),
+        added_by=PERSON,
+        only_here=YES,
+        can_take_out=YES,
+        page=TEXT,
+    ),
+)
+
+WISH_LIST = named(
+    "WishList",
+    thing(
+        "What someone would like to have. Nothing in it counts as owned.",
+        sometimes=("shared_with", "has_public_link"),
+        id=NUMBER,
+        name=TEXT,
+        note=TEXT,
+        color=said(TEXT, "The name of the colour of its wall."),
+        owner=PERSON,
+        gifts=said(YES, "Whether others can mark what they will give. Its owner is never told what is marked."),
+        wishes=said(NUMBER, "How many things are on it."),
+        shared_with=many(TEXT, "The people and groups who see it. Only there for its owner."),
+        has_public_link=said(YES, "Only there for its owner."),
+        created_at=MOMENT,
+        page=said(TEXT, "Its page for people, on this server."),
+    ),
+)
+WISH_LINK = named(
+    "WishLink",
+    thing(
+        "Where to buy it.",
+        id=NUMBER,
+        name=said(TEXT, "Of the shop."),
+        url=TEXT,
+        price=maybe(MONEY),
+        currency=maybe(TEXT, "What the shop says, such as EUR, or null for a price that someone typed in the server's "
+                             "currency."),
+        priced_at=maybe(MOMENT),
+    ),
+)  # fmt: skip
+WISH = named(
+    "Wish",
+    thing(
+        sometimes=("gifts",),
+        id=NUMBER,
+        type=maybe(TEXT, "The key of its type, or null for anything else."),
+        title=TEXT,
+        maker=TEXT,
+        year=maybe(NUMBER),
+        identifier=said(TEXT, "Its barcode, ISBN or number."),
+        edition=said(TEXT, "Which one it is, in words, so that nobody buys another."),
+        copies=said(NUMBER, "How many they would like."),
+        note=TEXT,
+        most_wanted=YES,
+        cover=maybe(COVER),
+        links=many(WISH_LINK),
+        added_at=MOMENT,
+        got_at=maybe(MOMENT, "When its owner said that they have it."),
+        gifts=thing(
+            "What is marked. Only there for others than the owner, in a list with `gifts`. Never show it to the owner.",
+            taken=said(NUMBER, "How many someone will give, you included."),
+            left=NUMBER,
+            yours=said(NUMBER, "How many of those you marked."),
+            others=said(TEXT, "Who else marked some, as far as they gave a name."),
+        ),
+        page=TEXT,
     ),
 )
 
@@ -473,13 +619,81 @@ PLACED = {
 }  # fmt: skip
 NEW_PLACE = named("NewPlace", some_of("A place to keep things in.", PLACED, needs=["name"]))
 PLACE_CHANGES = named("PlaceChanges", some_of("Only what you send changes.", with_was(PLACED)))
+LENT = {
+    "borrower": maybe(NUMBER, "The number of someone with an account, from `/loans/people`."),
+    "name": said(TEXT, "Or the name of someone without one."),
+    "copies": said(NUMBER, "One, unless you say otherwise. Only for a thing with several."),
+    "lent_on": said(DAY, "Today, unless you say otherwise."),
+    "due_on": maybe(DAY, "When it should be back, or null when there is no hurry."),
+    "note": TEXT,
+}
+NEW_LOAN = named(
+    "NewLoan",
+    some_of(
+        "Who borrows it, with `borrower` or `name`.",
+        LENT | {"along": many(NUMBER, "What goes along with it, such as expansions of a game. Each is a loan of its "
+                              "own.")},
+    ),
+)  # fmt: skip
+LOAN_CHANGES = named(
+    "LoanChanges",
+    some_of(
+        "Only what you send changes.",
+        with_was(LENT | {"returned_on": maybe(DAY, "For one that is back: when, or null when it is still out.")}),
+    ),
+)
+ANSWER = named(
+    "Answer",
+    thing(
+        sometimes=("due_on", "message"),
+        lend=said(YES, "Yes notes that they have it from today."),
+        due_on=maybe(DAY, "When it should be back."),
+        message=said(TEXT, "They see this."),
+    ),
+)
+NAMED_LIST = {"name": TEXT, "note": TEXT, "color": TEXT}
+NEW_LIST = named("NewList", some_of("Nobody but you sees it until you share it on its page.", NAMED_LIST,
+                                    needs=["name"]))  # fmt: skip
+LIST_CHANGES = named("ListChanges", some_of("Only what you send changes.", with_was(NAMED_LIST)))
+NUMBERS = thing(items=many(NUMBER, "The numbers of things that you can see, up to 200."))
+WISH_LISTED = NAMED_LIST | {"gifts": said(YES, "Whether others can mark what they will give.")}
+NEW_WISH_LIST = named("NewWishList", some_of("Nobody but you sees it until you share it on its page.", WISH_LISTED,
+                                             needs=["name"]))  # fmt: skip
+WISH_LIST_CHANGES = named("WishListChanges", some_of("Only what you send changes.", with_was(WISH_LISTED)))
+WISHED = {
+    "title": TEXT,
+    "maker": TEXT,
+    "type": maybe(TEXT, "The key of a type, so that it can go in a collection later."),
+    "year": maybe(NUMBER),
+    "identifier": TEXT,
+    "copies": NUMBER,
+    "note": said(TEXT, "Everyone who sees the list can read this."),
+    "most_wanted": YES,
+}
+LINK = {
+    "url": said(TEXT, "The address of a page at a shop."),
+    "price": maybe(MONEY, "In the server's currency. Without it, the page is asked for its price."),
+}
+NEW_WISH = named("NewWish", some_of("What someone would like.", WISHED | {"link": some_of("", LINK, needs=["url"])},
+                                    needs=["title"]))  # fmt: skip
+WISH_CHANGES = named("WishChanges", some_of("Only what you send changes.", with_was(WISHED)))
+NEW_LINK = some_of("", LINK, needs=["url"])
+WISH_PICTURE = thing("A form, as a browser sends one with a file.", picture=PICTURE_SENT["properties"]["picture"])
 
 CHANGE = {
     "says": said(TEXT, "What happened, in words, for whoever the program is there for."),
     "change": maybe(NUMBER, "Send this to `/changes/{pk}/undo` to undo it. Null when nothing changed, or it can't be."),
 }
+SAYS = thing(says=CHANGE["says"])
 DONE = named("Done", thing(**CHANGE))
 ITEM_DONE = named("ItemDone", thing(item=ITEM, **CHANGE))
 PICTURE_DONE = named("PictureDone", thing(item=ITEM, picture=said(TEXT, "The name of the picture."), **CHANGE))
 REMOVED = named("Removed", thing(removed=said(NUMBER, "The thing that is gone. That is another number than you "
                                              "sent when some copies stay."), **CHANGE))  # fmt: skip
+LOAN_DONE = named("LoanDone", thing(loan=LOAN, says=CHANGE["says"]))
+LIST_DONE = named("ListDone", thing(list=LIST, says=CHANGE["says"]))
+WISH_LIST_DONE = named("WishListDone", thing(list=WISH_LIST, says=CHANGE["says"]))
+WISH_DONE = named("WishDone", thing(wish=WISH, says=CHANGE["says"]))
+WISH_GOT = thing(
+    item=maybe(NUMBER, "What it is in the collection now, or null when it went in none."), says=CHANGE["says"]
+)

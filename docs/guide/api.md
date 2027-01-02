@@ -52,6 +52,9 @@ curl -H "Authorization: Bearer hoard_your-token" https://hoard.example.org/api/v
 | `/api/v1/items/filters` | What you can filter by, with how many things each value leaves |
 | `/api/v1/items/12` | One thing, with its pictures |
 | `/api/v1/places` | Your places, and how much is in each |
+| `/api/v1/loans` | Who has what now, what you have from others, and who asks for something |
+| `/api/v1/lists` | Your lists and favorites, and those that others share with you. `/lists/4/items` has what is in one |
+| `/api/v1/wish-lists` | Wish lists, yours and others'. `/wish-lists/2/wishes` has what is on one |
 | `/api/v1/types` | The types on this server, and their fields |
 
 [Every address, with all it takes and gives](https://raetha.github.io/hoardstuff/guide/api-reference.html), is made from the code, so it is never behind. The same is on your own server as an [OpenAPI](https://www.openapis.org/) 3.1 description, at `/api/v1/openapi.json`. Programs such as Postman, Bruno and Swagger UI read it, and can make code from it in most languages.
@@ -102,6 +105,12 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/items/12/pictures` | Adds a picture, sent as a form with a file |
 | `PATCH` | `/api/v1/items/12/yours` | Notes how far you are, and what you think of it |
 | `POST` | `/api/v1/places` | Adds a place |
+| `POST` | `/api/v1/items/12/lend` | Notes who borrows it. `/loans/7/back` says that it is home again |
+| `POST` | `/api/v1/items/12/ask` | Asks its owner to lend it |
+| `PUT` | `/api/v1/items/12/favorite` | Puts it in your favorites |
+| `POST` | `/api/v1/lists/4/items` | Puts things in a list |
+| `POST` | `/api/v1/wish-lists/2/wishes` | Puts something on your wish list |
+| `POST` | `/api/v1/wish-lists/2/wishes/9/gift` | Marks that you will give it. The list's owner isn't told, not even that the list has any |
 | `POST` | `/api/v1/changes/845/undo` | Undoes a change |
 
 What you can't do on the pages, a program can't do for you either. It shows among the recent changes, under your name.
@@ -131,6 +140,7 @@ People see the app under **Other programs** in Your account, and can remove it t
 - **What isn't there.** When you may not know what a thing cost, `price` is left out and `withheld` is true. That is different from `null`, which means that nobody filled it in.
 - **Errors** have a `code` that always stays the same, and a `detail` for people.
 - **A filter that doesn't exist** is an error. It is never left out without a word, since you would then get everything.
+- **What a server doesn't have.** Loans, lists and wish lists can each be turned off. Then their addresses answer 404 with the code `turned_off`, and `features` at `/api/v1/` leaves them out.
 - **Asking often.** Send the `ETag` of an answer back as `If-None-Match`. While nothing changed, you get an empty answer with the status 304.
 - **New versions.** Answers can get more parts at any time, so ignore what you don't know. What is there stays as it is for as long as the address says `v1`.
 - **Not from a web page.** The API doesn't let scripts on other websites in, and being signed in in your browser counts for nothing there.

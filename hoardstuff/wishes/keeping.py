@@ -1,16 +1,18 @@
 """Putting things on wish lists, and into a collection once someone has them."""
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.http import Http404
 from django.utils import timezone
 
 from hoardstuff.inventory import amazon, covers, details
 from hoardstuff.inventory.models import Item
+from hoardstuff.inventory.picture_views import send
 from hoardstuff.lists.keeping import tidy
 
-from . import arriving, prices
+from . import arriving, pages, prices
 from .models import Wish, WishLink, WishList
 
 
@@ -49,30 +51,47 @@ def from_lookup(found: WishList, kind, candidate) -> Wish:
     return wish
 
 
-def from_page(found: WishList, url: str) -> Wish | None:
-    """What a shop's page sells, or None when the page doesn't say."""
-    link = WishLink(url=url)
+@dataclass
+class Shown:
+    """What a shop's page says, before anything of it is saved: a shop can take long to answer."""
+
+    link: WishLink
+    page: pages.Page | None
+    picture: object = None
+
+
+def look_at(url: str, price=None, *, picture: bool = True) -> Shown:
+    """Asks the page for what it sells. A *price* that is given stays."""
+    link = WishLink(url=url, price=price, priced_at=timezone.now() if price is not None else None)
     page = prices.look(link)
+    fetched = covers.fetch([page.picture]) if picture and page and page.picture else None
+    return Shown(link, page, fetched and fetched[1])
+
+
+@transaction.atomic
+def from_page(found: WishList, shown: Shown) -> Wish | None:
+    """What a shop's page sells, or None when the page doesn't say."""
+    page = shown.page
     if not page or not page.title:
         return None
     wish = Wish(list=found, title=page.title, maker=page.maker, identifier=page.identifier)
-    if page.picture and (fetched := covers.fetch([page.picture])):
-        wish.show(fetched[1])
+    if shown.picture:
+        wish.show(shown.picture)
     wish.save()
-    link.wish = wish
-    link.save()
+    shown.link.wish = wish
+    shown.link.save()
     return wish
 
 
-def link(wish: Wish, url: str, price=None) -> WishLink:
-    """Adds where to buy it. Without a *price*, the shop's page is asked for it."""
-    made = WishLink(wish=wish, url=url, price=price, priced_at=timezone.now() if price is not None else None)
-    page = prices.look(made)
-    made.save()
-    if page and page.picture and not wish.cover and (fetched := covers.fetch([page.picture])):
-        wish.show(fetched[1])
+@transaction.atomic
+def link(wish: Wish, shown: Shown) -> WishLink:
+    """Adds where to buy it, and its picture from there when it has none."""
+    shown.link.wish = wish
+    shown.link.save()
+    if shown.picture and not wish.cover:
+        wish.show(shown.picture)
         wish.save(update_fields=["cover", "cover_color"])
-    return made
+    return shown.link
 
 
 @transaction.atomic
@@ -104,3 +123,12 @@ def _bring_cover(item: Item, wish: Wish, person) -> None:
         return
     covers.choose(item, covers.add(item, picture, by=person))
     item.save()
+
+
+def cover_of(wish: Wish, name: str):
+    """The file with this name, for someone who sees the wish."""
+    stem = wish.cover.removesuffix(".jpg")
+    sizes = {f"{stem}{size}.jpg": size for size in ("", "-m", "-s")} if stem else {}
+    if name not in sizes:
+        raise Http404
+    return send(wish.cover, sizes[name])

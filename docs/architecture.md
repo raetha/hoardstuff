@@ -43,7 +43,7 @@ Something that a person does can come from a page or from a program. So it is a 
 - What someone filled in is read by a form, for a page and for a program. A program sends only some fields, so a form takes `only`, and has just those. What can be put in a field is then said once.
 - An action gets the form as a function that makes it, and calls that once the thing is held. So a form always lies beside what others saved until then.
 
-Adding, changing, moving and removing a thing, its pictures, its places and someone's own notes work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it: loans, lists, wishes, box sets, copies, and several things at once.
+Adding, changing, moving and removing a thing, its pictures, its places, someone's own notes, loans, lists and wish lists work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it: box sets, copies, and several things at once. Sharing stays with the pages, since no program may change it.
 
 ## Data
 
@@ -542,7 +542,7 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 A `Wish` (`hoardstuff/wishes`) is a table of its own, not an `Item` with a mark. Everything that reads items, such as search, statistics, export, sync and copies, would otherwise have to leave wishes out, and one place that forgot would show a birthday present as owned. A wish keeps the `Candidate` it was found as, so that it becomes a full item without asking the source again.
 
 - A wish list belongs to one person and shares its base (`NamedList`) and sharing form with lists. Unlike a list it holds nothing of anyone else's, so whoever may see it sees all of it.
-- **Gifts** are read only in `_marks` and `_give` in `wishes/views.py`, which turn the list's owner away, on the public page too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
+- **Gifts** are read only in `wishes/gifts.py`, which turns the list's owner away, on the public page and in the API too. The owner isn't told that something is marked, nor stopped from deleting it: a warning would tell. Someone without an account is known by a random key in their session.
 - **Shop searches** (`stores.py`) are plain links by a type's lookup, so nothing is asked at a shop. The link to a product's own page at Amazon is described below. **Prices** come from pages that people linked to, when they have schema.org or Open Graph data (`pages.py`), fetched like covers: public https addresses only, with limits on size. Amazon's product API is only for members of its partner programme with sales, and its conditions of use rule out programs that gather data from the pages, so those are never asked for.
 
 ## Pages at Amazon
@@ -851,7 +851,8 @@ Every service to look things up at, import from or sync with is a package in the
 - **`was`** has what a program last saw in the parts it changes. If one is different by now, nothing is saved and it hears what is there. That goes part by part: two people who change the title and the place of one thing don't get in each other's way. A version of the whole thing (`If-Match`) would refuse the second.
 - **`Idempotency-Key`** makes sure that what is sent twice is done once (`once.py`). The key is saved in the same transaction as what was made, so there is never one without the other, and another request with the same key waits for that. Nothing is kept of what went wrong.
 - **A part that doesn't exist is an error,** also one that this very thing can't have. Nobody should think that something was saved when it wasn't.
-- **Every change says how to undo it,** except those to places, which can't be undone on the pages either.
+- **Every change says how to undo it,** except what can't be undone on the pages either, such as places, loans and wishes.
+- **Another service is asked first,** before the transaction that saves (`asks_first` in `doors.py`), such as a shop for its price. On SQLite nobody else could save anything meanwhile.
 
 **Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
 

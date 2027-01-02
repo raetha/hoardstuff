@@ -1,65 +1,36 @@
-"""The pages of wish lists. Every one gets its list through _open, _open_own or _open_public.
+"""The pages of wish lists. Every one gets its list through open_list, open_own or _open_public, and what others mark
+as a gift through gifts.py, which tells its owner nothing."""
 
-The list's owner must not find out what others mark as a gift, or that they did. So gifts are only read in _marks
-and _give, which both turn the owner away, also from the public page."""
-
-import secrets
 from dataclasses import asdict
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
-from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup, popups, public_links, siteconfig
+from hoardstuff.actions import Refused
 from hoardstuff.asked import kept, number, page_of
-from hoardstuff.importing import filling
-from hoardstuff.inventory import collecting, copies, looking_up, looks, values
+from hoardstuff.inventory import copies, looking_up, looks
 from hoardstuff.inventory.access import collections_of, shelves_of
-from hoardstuff.inventory.models import ADDS, CollectionType
-from hoardstuff.inventory.picture_views import send
+from hoardstuff.inventory.models import ADDS
 from hoardstuff.lists.forms import ListShareForm
-from hoardstuff.lists.keeping import seen_by, tidy
 
-from . import keeping, prices, stores
+from . import actions, gifts, keeping, stores
+from .actions import open_list, open_own, wish_of
 from .forms import LinkForm, WishForm, WishListForm
-from .models import Gift, Wish, WishList
+from .models import Wish, WishList
 
 PER_PAGE = 60
 IN_INDEX = 60
 ANYTHING = "any"  # a search for whatever has a barcode, without a type
 
 
-def _open(user, pk: int) -> WishList:
-    """The list, if *user* made it or was given it. Others are told it doesn't exist."""
-    lists = WishList.objects.visible_to(user).select_related("owner")
-    return get_object_or_404(lists.prefetch_related("memberships__user", "memberships__group"), pk=pk)
-
-
-def _open_own(user, pk: int) -> WishList:
-    found = _open(user, pk)
-    if found.owner_id != user.pk:
-        raise PermissionDenied
-    return found
-
-
 def _open_public(token: str) -> WishList:
     return public_links.opened(WishList.objects, token)
-
-
-def _wish(found: WishList, pk: int) -> Wish:
-    """A thing on a list. What its owner has got by now is gone for others."""
-    wishes = found.wishes.select_related("type")
-    wish = get_object_or_404(wishes, pk=pk)
-    wish.list = found
-    return wish
 
 
 # ---- looking
@@ -90,28 +61,6 @@ def index(request):
     return render(request, "wishes.html", context)
 
 
-def _marks(request, found: WishList, wishes) -> None:
-    """Says of each thing how many of it are taken, by whom, and whether by whoever looks. Never for its owner."""
-    if found.owner_id == request.user.pk or not found.gifts:
-        return
-    marked = {}
-    for gift in Gift.objects.filter(wish__in=wishes).select_related("person"):
-        marked.setdefault(gift.wish_id, []).append(gift)
-    mine = _is_mine(request)
-    for wish in wishes:
-        gifts = marked.get(wish.pk, [])
-        wish.taken, wish.left = len(gifts), max(0, wish.count - len(gifts))
-        wish.yours = sum(map(mine, gifts))
-        names = [str(gift.person) if gift.person else gift.name for gift in gifts if not mine(gift)]
-        wish.givers = ", ".join(dict.fromkeys(filter(None, names)))
-
-
-def _is_mine(request):
-    keys = request.session.get("gifts", [])
-    person = request.user.pk
-    return lambda gift: bool(person and gift.person_id == person or gift.key and gift.key in keys)
-
-
 def _list_page(request, found: WishList):
     mine = found.owner_id == request.user.pk and not found.public
     wishes = found.wishes.filter(got_at=None).select_related("type").prefetch_related("links")
@@ -121,11 +70,11 @@ def _list_page(request, found: WishList):
     for wish in page.object_list:
         wish.list = found
         wish.amazon_page, wish.shops = stores.of_wish(wish, amazon_site)
-    _marks(request, found, page.object_list)
+    gifts.tell(found, request.user, page.object_list, request.session.get("gifts", []))
     context = {
         "list": found, "mine": mine, "page": page, "total": page.paginator.count,
         "wall_style": looks.wall_style(found.wall), "own_public": found.public and found.owner_id == request.user.pk,
-        "marks": found.gifts and found.owner_id != request.user.pk,
+        "marks": gifts.shows_to(found, request.user),
     }  # fmt: skip
     if mine:
         targets = [shelf for shelf in collections_of(request.user) if shelf.role_of(request.user) in ADDS]
@@ -136,7 +85,7 @@ def _list_page(request, found: WishList):
 
 
 def one(request, pk):
-    return _list_page(request, _open(request.user, pk))
+    return _list_page(request, open_list(request.user, pk))
 
 
 @login_not_required
@@ -144,22 +93,13 @@ def public(request, token):
     return public_links.unlisted(_list_page(request, _open_public(token)))
 
 
-def _cover(found: WishList, wish: int, name: str):
-    thing = _wish(found, wish)
-    stem = thing.cover.removesuffix(".jpg")
-    sizes = {f"{stem}{size}.jpg": size for size in ("", "-m", "-s")} if stem else {}
-    if name not in sizes:
-        raise Http404
-    return send(thing.cover, sizes[name])
-
-
 def cover(request, pk, wish, name):
-    return _cover(_open(request.user, pk), wish, name)
+    return keeping.cover_of(wish_of(open_list(request.user, pk), wish), name)
 
 
 @login_not_required
 def public_cover(request, token, wish, name):
-    return public_links.unlisted(_cover(_open_public(token), wish, name))
+    return public_links.unlisted(keeping.cover_of(wish_of(_open_public(token), wish), name))
 
 
 # ---- giving
@@ -167,40 +107,25 @@ def public_cover(request, token, wish, name):
 
 def _give(request, found: WishList, pk: int):
     """Marks a thing as someone's gift, or takes that back."""
-    if found.owner_id == request.user.pk or not found.gifts:
-        raise PermissionDenied
-    wish = _wish(found, pk)
-    back = redirect(wish.href)
-    if "undo" in request.POST:
-        mine = [gift for gift in wish.gifts.all() if _is_mine(request)(gift)]
-        if mine:
-            mine[-1].delete()
-            messages.success(request, _("%(wish)s is free for someone else to give.") % {"wish": wish})
-        return back
-    with transaction.atomic():
-        wish = Wish.objects.select_for_update().get(pk=wish.pk)  # so that two people can't both give the last one
-        free = wish.got_at is None and wish.gifts.count() < wish.count
-        if free:
-            gift = Gift(wish=wish)
-            if request.user.is_authenticated:
-                gift.person = request.user
-            else:
-                gift.key, gift.name = secrets.token_hex(16), tidy(request.POST.get("name", ""))
-                request.session["gifts"] = [*request.session.get("gifts", []), gift.key]
-            gift.save()
-    if free:
-        messages.success(
-            request,
-            _("%(wish)s is marked as your gift. %(owner)s doesn't see that.") % {"wish": wish, "owner": found.owner},
-        )
+    wish, keys = wish_of(found, pk), request.session.get("gifts", [])
+    try:
+        if "undo" in request.POST:
+            did = gifts.take_back(found, wish, request.user, keys)
+        else:
+            did = gifts.give(found, wish, request.user, name=request.POST.get("name", ""))
+            if did.beside.key:
+                request.session["gifts"] = [*keys, did.beside.key]
+    except Refused as no:
+        messages.error(request, no.says)
     else:
-        messages.error(request, _("Someone was before you with %(wish)s.") % {"wish": wish})
-    return back
+        if did:
+            messages.success(request, did.says)
+    return redirect(wish.href)
 
 
 @require_POST
 def gift(request, pk, wish):
-    return _give(request, _open(request.user, pk), wish)
+    return _give(request, open_list(request.user, pk), wish)
 
 
 @login_not_required
@@ -213,14 +138,19 @@ def public_gift(request, token, wish):
 
 
 def settings(request, pk):
-    found = _open_own(request.user, pk)
-    form = WishListForm(request.POST or None, instance=found)
-    if form.is_valid():
-        form.save()
-        messages.success(request, _("Saved."))
-        return redirect("wish_list", pk)
+    form = WishListForm(instance=open_own(request.user, pk))
+    if request.method == "POST":
+        try:
+            did = actions.change(request.user, pk, lambda found: WishListForm(request.POST, instance=found))
+        except Refused as no:
+            form = no.form
+        else:
+            messages.success(request, did.says)
+            return redirect("wish_list", pk)
+    # A form that was refused has changed the list in memory, and the rest of the page shouldn't show that.
+    found = open_own(request.user, pk)
     context = {
-        "form": form, "list": WishList.objects.get(pk=pk), "share": ListShareForm(found=found), "walls": looks.WALLS,
+        "form": form, "list": found, "share": ListShareForm(found=found), "walls": looks.WALLS,
         **public_links.shown(request, found, "public_wishes"),
     }  # fmt: skip
     return render(request, "wish_list_form.html", context)
@@ -228,7 +158,7 @@ def settings(request, pk):
 
 @require_POST
 def sharing(request, pk):
-    found = _open_own(request.user, pk)
+    found = open_own(request.user, pk)
     if member := request.POST.get("member"):
         share = get_object_or_404(found.memberships, pk=number(member))
         share.delete()
@@ -246,26 +176,18 @@ def sharing(request, pk):
 
 @require_POST
 def public_link(request, pk):
-    found = _open_own(request.user, pk)
+    found = open_own(request.user, pk)
     public_links.change(request, found)
     return redirect("wish_list_settings", pk)
 
 
 @require_POST
 def delete(request, pk):
-    found = _open_own(request.user, pk)
-    found.delete()
-    messages.success(request, _("%(list)s deleted.") % {"list": found})
+    messages.success(request, actions.delete(request.user, pk).says)
     return redirect("wishes")
 
 
 # ---- what is on it
-
-
-def _kinds(user) -> list[CollectionType]:
-    """The types to offer: what someone collects first, then the others, since a wish can be the first."""
-    mine = collecting.types_of(user)
-    return mine + [kind for kind in collecting.offered_to(user) if kind not in mine]
 
 
 STARTS = ("title", "maker", "year", "identifier", "type")  # what a link to the form can fill in
@@ -287,19 +209,15 @@ def start(request):
 @looking_up.may_scan
 def add(request, pk):
     """Finding something to add: by barcode or name, by a link to a shop, or by hand."""
-    found = _open_own(request.user, pk)
-    kinds = [kind for kind in _kinds(request.user) if not kind.by_hand]
+    found = open_own(request.user, pk)
+    kinds = [kind for kind in actions.types_for(request.user) if not kind.by_hand]
     asked = request.POST.get("type") or request.GET.get("type") or request.session.get("wishing-for", "")
     kind = next((kind for kind in kinds if kind.slug == asked), None)
     if not kind and asked != ANYTHING:
         kind = kinds[0] if kinds else None
     if request.method == "POST":
         if "candidate" in request.POST:
-            wish = keeping.from_lookup(found, kind, looking_up.picked(request))
-            messages.success(
-                request,
-                _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found),
-            )
+            messages.success(request, actions.add_found(request.user, pk, kind, looking_up.picked(request)).says)
             return redirect(f"{reverse('wish_add', args=[pk])}?{urlencode({'type': kind.slug if kind else ANYTHING})}")
         return _add_link(request, found)
     looks_for = kind.lookup if kind else "barcode"
@@ -328,114 +246,86 @@ def _add_link(request, found: WishList):
     if not form.is_valid():
         messages.error(request, _("Give the whole address of a page, starting with https://."))
         return redirect("wish_add", found.pk)
-    wish = keeping.from_page(found, form.cleaned_data["url"])
-    if wish is None:
-        messages.error(
-            request, _("That shop doesn't tell other programs what it sells. Fill it in, and the link stays.")
-        )
-        return redirect(
-            f"{reverse('wish_new', args=[found.pk])}?{urlencode({'url': form.cleaned_data['url']})}"
-        )  # fmt: skip
-    messages.success(request, _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found))
-    return redirect("wish_edit", found.pk, wish.pk)
+    url = form.cleaned_data["url"]
+    try:
+        did = actions.add_from_shop(request.user, found.pk, keeping.look_at(url))
+    except Refused as no:
+        messages.error(request, no.says)
+        return redirect(f"{reverse('wish_new', args=[found.pk])}?{urlencode({'url': url})}")
+    messages.success(request, did.says)
+    return redirect("wish_edit", found.pk, did.thing.pk)
 
 
 def edit(request, pk, wish=None):
     """The full form, for a new thing or one that is there."""
-    found = _open_own(request.user, pk)
-    thing = _wish(found, wish) if wish else Wish(list=found)
-    kinds = _kinds(request.user)
-    start = {}
-    if not wish:
-        start = {name: request.GET.get(name, "")[:300] for name in ("title", "maker", "year", "identifier")}
-        start["url"] = request.GET.get("url", "")[:1000]
-        start["type"] = next((kind for kind in kinds if kind.slug == request.GET.get("type")), None)
-    form = WishForm(request.POST or None, request.FILES or None, instance=thing, kinds=kinds, initial=start)
-    if request.method == "POST" and form.is_valid():
-        thing = form.save(commit=False)
-        if "type" in form.changed_data:
-            thing.found, thing.ask_at = {}, None  # what a source said about another kind of thing
-        if form.cleaned_data["cover_file"]:
-            thing.show(form.cleaned_data["cover_file"])
-        elif "cover_clear" in request.POST:
-            thing.show(None)
-        thing.save()
-        if url := form.cleaned_data.get("url"):
-            keeping.link(thing, url)
-        messages.success(
-            request,
-            _("Saved.") if wish else _("%(thing)s is on %(list)s.") % {"thing": thing, "list": found} + seen_by(found),
-        )
-        return redirect("wish_list", pk)
-    # A form that was refused has changed the thing in memory, and the page's heading shouldn't.
-    title = Wish.objects.values_list("title", flat=True).get(pk=wish) if wish else ""
-    context = {"form": form, "list": found, "wish": thing if wish else None, "title": title, "link": LinkForm()}
+    found = open_own(request.user, pk)
+    thing = wish_of(found, wish) if wish else Wish(list=found)
+
+    def fill(one, kinds) -> WishForm:
+        given = (request.POST, request.FILES) if request.method == "POST" else ()
+        return WishForm(*given, instance=one, kinds=kinds, initial={} if wish else _started(request, kinds))
+
+    if request.method == "POST":
+        try:
+            if wish:
+                did = actions.edit(request.user, pk, wish, fill, clear="cover_clear" in request.POST)
+            else:
+                did = actions.add(request.user, pk, fill)
+        except Refused as no:
+            form = no.form
+        else:
+            messages.success(request, did.says)
+            return redirect("wish_list", pk)
+    else:
+        form = fill(thing, actions.types_for(request.user))
+    context = {"form": form, "list": found, "wish": thing if wish else None, "title": thing.title, "link": LinkForm()}
     return render(request, "wish_form.html", context)
+
+
+def _started(request, kinds) -> dict:
+    """What a link to the form fills in."""
+    start = {name: request.GET.get(name, "")[:300] for name in ("title", "maker", "year", "identifier")}
+    start["type"] = next((kind for kind in kinds if kind.slug == request.GET.get("type")), None)
+    return start | {"url": request.GET.get("url", "")[:1000]}
 
 
 @require_POST
 def links(request, pk, wish):
     """Adds a link to a shop, asks one for its price again, or takes one away."""
-    thing = _wish(_open_own(request.user, pk), wish)
-    if chosen := request.POST.get("remove") or request.POST.get("again"):
-        link = get_object_or_404(thing.links, pk=number(chosen))
-        if "remove" in request.POST:
-            link.delete()
-            messages.success(request, _("The link to %(name)s is gone.") % {"name": link.name})
-        else:
-            page = prices.look(link)
-            link.save()
-            if page and page.price is not None:
-                messages.success(
-                    request, _("%(name)s asks %(amount)s now.") % {"name": link.name, "amount": link.amount}
-                )
-            else:
-                messages.error(request, _("%(name)s doesn't tell other programs its price.") % {"name": link.name})
-        return redirect("wish_edit", pk, wish)
-    form = LinkForm(request.POST)
-    if form.is_valid():
-        made = keeping.link(thing, form.cleaned_data["url"], form.cleaned_data["price"])
-        messages.success(request, _("The link to %(name)s is saved.") % {"name": made.name})
+    user, form = request.user, None
+    if chosen := number(request.POST.get("remove") or request.POST.get("again")):
+        work = actions.remove_link if "remove" in request.POST else actions.ask_price
     else:
-        messages.error(request, _("Give the whole address of a page, starting with https://, and a price as a number."))
+        wish_of(open_own(user, pk), wish)  # before a shop is asked for anything
+        form = LinkForm(request.POST)
+    try:
+        if form is None:
+            did = work(user, pk, wish, chosen)
+        elif form.is_valid():
+            shown = keeping.look_at(form.cleaned_data["url"], form.cleaned_data["price"])
+            did = actions.add_link(user, pk, wish, shown)
+        else:
+            raise Refused(_("Give the whole address of a page, starting with https://, and a price as a number."))
+    except Refused as no:
+        messages.error(request, no.says)
+    else:
+        messages.success(request, did.says)
     return redirect("wish_edit", pk, wish)
 
 
 @require_POST
 def got(request, pk, wish):
     """Takes a thing off the list because they have it now, and puts it in a collection if they want."""
-    thing = _wish(_open_own(request.user, pk), wish)
     if "undo" in request.POST:
-        Wish.objects.filter(pk=wish).update(got_at=None)
-        messages.success(request, _("%(thing)s is on the list again.") % {"thing": thing})
-        return redirect("wish_list", pk)
-    shelf = None
-    if to := request.POST.get("to"):
-        shelves = collections_of(request.user).filter(type=thing.type_id)
-        shelf = get_object_or_404(shelves, pk=number(to))
-        if shelf.role_of(request.user) not in ADDS:
-            raise PermissionDenied
-    with transaction.atomic():
-        # Asked twice, it still becomes one thing.
-        if not Wish.objects.filter(pk=wish, got_at=None).update(got_at=timezone.now()):
-            return redirect("wish_list", pk)
-        item = keeping.into(shelf, thing, request.user) if shelf else None
-    if item and thing.candidate and (thing.ask_at or thing.ask_tries):  # its picture hasn't come
-        filling.complete_soon(item, thing.candidate, by=request.user)
-    elif item:
-        values.soon(item)
-    messages.success(
-        request,
-        _("%(thing)s is in %(collection)s now.") % {"thing": thing, "collection": item.collection}
-        if item
-        else _("%(thing)s is off the list.") % {"thing": thing},
-    )
-    return redirect("item", item.pk) if item else redirect("wish_list", pk)
+        did = actions.not_got(request.user, pk, wish)
+    else:
+        to = request.POST.get("to")
+        did = actions.got(request.user, pk, wish, number(to) if to else None)
+    messages.success(request, did.says)
+    return redirect("item", did.beside.pk) if did.beside else redirect("wish_list", pk)
 
 
 @require_POST
 def wish_delete(request, pk, wish):
-    thing = _wish(_open_own(request.user, pk), wish)
-    thing.delete()
-    messages.success(request, _("%(thing)s removed.") % {"thing": thing})
+    messages.success(request, actions.remove(request.user, pk, wish).says)
     return redirect("wish_list", pk)

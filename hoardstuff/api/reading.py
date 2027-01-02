@@ -176,6 +176,25 @@ def _number(request, name: str, usual: int, most: int) -> int:
     return found
 
 
+PAGES = (
+    Asked("page", "Which page.", NUMBER | {"default": 1}),
+    Asked("per_page", "How many things on a page.", NUMBER | {"maximum": MOST, "default": USUAL}),
+)
+
+
+def paged(request, rows, tell) -> dict:
+    """One page of these rows, in the shape of shapes.page_of(). *tell* says what an answer has of some of them."""
+    page, many = _number(request, "page", 1, 10**9), _number(request, "per_page", USUAL, MOST)
+    total = len(rows) if isinstance(rows, list) else rows.count()
+    pages = max(1, -(-total // many))
+    onward = request.GET.copy()
+    onward["page"] = page + 1
+    return {
+        "items": tell(rows[(page - 1) * many : page * many]), "total": total, "page": page, "pages": pages,
+        "next": f"{request.path}?{onward.urlencode()}" if page < pages else None,
+    }  # fmt: skip
+
+
 SEARCH = (
     Asked("q", "Words to look for, in any order, or a barcode."),
     Asked("collection", "The number of a collection. Say it again for more than one.", NUMBER),
@@ -195,8 +214,7 @@ SEARCH = (
             Asked("ids", f"The numbers of up to {MOST} things, with commas between them. What you can't see isn't in "
                   "the answer. This goes by itself: it can't be combined with a search."),
             Asked("sort", "The order.", {"type": "string", "enum": sorted(SORTS), "default": "title"}),
-            Asked("page", "Which page.", NUMBER | {"default": 1}),
-            Asked("per_page", "How many things on a page.", NUMBER | {"maximum": MOST, "default": USUAL})))  # fmt: skip
+            *PAGES))  # fmt: skip
 def items(request):
     if "ids" in request.GET:
         return _by_number(request)
@@ -204,17 +222,10 @@ def items(request):
     if sort not in SORTS:
         says = _("There is no such order.")
         raise Wrong(400, "no_such_order", says, fields={"sort": [says]})
-    page, many = _number(request, "page", 1, 10**9), _number(request, "per_page", USUAL, MOST)
     found = _found(request, "sort", "page", "per_page")
-    ordered = in_order(found.items, sort)
-    wanted = [thing.pk for thing in ordered[(page - 1) * many : page * many]]
-    pages = max(1, -(-len(ordered) // many))
-    onward = request.GET.copy()
-    onward["page"] = page + 1
-    return {
-        "items": _told(request.user, wanted, found.shelves), "total": len(ordered), "page": page, "pages": pages,
-        "next": f"{request.path}?{onward.urlencode()}" if page < pages else None,
-    }  # fmt: skip
+    return paged(
+        request, in_order(found.items, sort), lambda some: _told(request.user, [one.pk for one in some], found.shelves)
+    )
 
 
 def _told(user, wanted: list[int], shelves) -> list[dict]:
