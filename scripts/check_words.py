@@ -36,9 +36,12 @@ MARKERS = {"_", "gettext", "gettext_lazy", "ngettext", "ngettext_lazy", "pgettex
 MARKERS |= {"npgettext_lazy", "gettext_noop"}
 SHOWN_ARGUMENTS = {"label", "help_text", "help", "placeholder", "empty_label", "verbose_name"}
 SHOWN_CALLS = {"ValidationError", "add_error", "success", "error", "warning", "info", "Refused", "Unsent", "BadLook"}
+DESCRIBING = {"door", "Asked"}  # what an address of the API says to whoever writes a program
 LOGGERS = {"log", "logger", "logging"}
 # These have nothing to translate.
 LEFT_ALONE = {
+    "api/describing.py",  # for whoever writes a program, in English like the guide for that
+    "api/shapes.py",
     "templates/500.html",  # shown when nothing works, translations included
     "backups/restoring.py",  # for commands, which are in English like the log
     "siteconfig/copying.py",
@@ -148,7 +151,7 @@ class _Code(ast.NodeVisitor):
                 if isinstance(given, ast.JoinedStr):
                     self.found.append((given.lineno, f"{ast.unparse(given)}: put values in after translating"))
             return
-        if owner in LOGGERS:
+        if owner in LOGGERS or name in DESCRIBING:
             return
         shown = name in SHOWN_CALLS and owner in (
             "",

@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.contrib.auth.views import redirect_to_login
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -29,6 +29,8 @@ class FirstRunMiddleware:
         if not self.ready:
             self.ready = User.objects.exists()
         allowed = (reverse("setup"), reverse("health"), "/words/", f"/{settings.STATIC_URL.strip('/')}/")
+        if not self.ready and request.path.startswith("/api/"):
+            return JsonResponse({"status": 503, "code": "not_set_up"}, status=503)
         if not self.ready and not request.path.startswith(allowed):
             return redirect("setup")
         return self.get_response(request)
@@ -43,6 +45,8 @@ class DeviceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if getattr(request, "token", None):  # a program, which isn't signed in in any browser
+            return self.get_response(request)
         before = request.user.is_authenticated
         if before and not devices.still_signed_in(request):
             logout(request)

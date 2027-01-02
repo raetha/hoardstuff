@@ -22,6 +22,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/access.py` opens collections and things for a person, and says what they may do. Every page starts there.
 - `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish. `inventory/arrivals.py` saves what they found.
+- `api/` has the same things for other programs. See "The API".
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
@@ -425,7 +426,7 @@ Anything else that needs a picture's numbers uses the ones in `Look`, or `look` 
 
 People look around far more than they change something, and ask the same again: the next page of a search, another filter, a hundred covers. `kept.until_changed` (`hoardstuff/kept.py`) keeps what a function answers until something in the database changes.
 
-- **Every write makes all of it old,** whatever table it is in, because `kept.py` sees each statement on its way to the database. Nothing has to say what an answer depends on, or remember to throw it away. Some answers that were still right go too, but a stale one could show someone what isn't shared with them any more. Only sessions, the list of devices and the times of jobs don't count (`QUIET`), so nothing that is kept may read those.
+- **Every write makes all of it old,** whatever table it is in, because `kept.py` sees each statement on its way to the database. Nothing has to say what an answer depends on, or remember to throw it away. Some answers that were still right go too, but a stale one could show someone what isn't shared with them any more. Only sessions, the list of devices, tokens of programs and the times of jobs don't count (`QUIET`), so nothing that is kept may read those.
 - **Nothing is kept inside a transaction,** which may never be finished, and what others kept becomes old once it is.
 - **A word that each change replaces** tells whether something changed. It is in `.changes` in the data folder, so other workers and commands such as `demo` count too. With Valkey it is there instead, for several containers. When it can't be written, nothing is kept.
 - **One answer is worked out at a time.** Python runs one thread at a time, and SQLite gives way to another thread at every row. Four people who searched at once made each other wait: 40 seconds for what takes 10 one after the other. The second person now waits for the first, and often finds the answer there.
@@ -814,6 +815,29 @@ Every service to look things up at, import from or sync with is a package in the
 - Rebrickable and Brickset only give a token to a program that sends someone's username and password. Such a plugin fills in `log_in`, which gets them once and returns what to keep, so the password is in no table, no address and no log. The key they also want can be the server's (`Plugin.server_key`): then what is kept has no key in it, and a new one for the server counts for everyone at once. Rebrickable then wants the token in the address: `ask` takes `hide` to keep it out of the log.
 - A LEGO set is matched by its number (`saving.lego_number`), never by name alone: several are called Millennium Falcon.
 - Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
+
+## The API
+
+`hoardstuff/api` lets other programs in, at `/api/v1/`: a phone app later, Home Assistant, or someone's own script. [The guide](guide/api.md) says how to use it.
+
+- **It is a second way in to the same rooms.** Collections and things come from `inventory/access.py`, and `telling.py` takes away what someone may not know with the modules that the pages use, in the same order: places, private details, values, loans. No rule about who sees what is written down in `api/`.
+- **No framework.** What a thing has is up to its collection, and most of the rules are in code that the pages have already. A library that makes an API from the tables would know neither. What we need of one, reading a request and describing the answers, is in `doors.py` and `describing.py`.
+- **One place says it all.** Each address is a function with `@door` above it, which has its shape and a description. The OpenAPI description, the page on the website and the tests come from that. The tests hold every answer against its shape, and fail for a part that isn't described.
+- **For types that nobody knows yet.** A collection says which fields its things have, and their kinds. A thing has them under `details`, by the same names as in an export. What plugins keep (`Bundle`, `Inside`) is there without the plugin doing anything.
+- **Words are given as they are kept,** in English, with what people read beside them (`label`). So a program can compare them, whatever language someone has.
+- **A mistake is an error.** A filter that doesn't exist, left out without a word, would give a program everything.
+
+**Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
+
+- Only a SHA-256 of it is kept. That is enough for 256 random bits, where a password needs something slow. It starts with `hoard_`, so that people and programs that look for lost secrets recognize it.
+- It only works in a header: an address ends up in logs. It only works at `/api/`, and a browser's session never works there. So no other website can have someone's browser ask something, and nothing there needs protection against forged forms.
+- It goes on after a password is changed, since whoever changes one seldom means all their programs. The account page lists them, an email says when one is made, and making one asks for the password or passkey again.
+- A server that asks for two-step sign-in lets in nobody's token who hasn't set that up. A backup that is put back leaves tokens out, since one that was removed since would work again.
+- Apps that people sign in to will get their tokens with OAuth 2.0, as RFC 9700 and RFC 8252 advise: the app opens HoardStuff in a browser, where signing in works as always, and never sees a password. What a token may do stays the same either way.
+
+**A program with a copy** has to learn what changed, what went, and what it may not know any more. Dates of changes can't tell: many things are changed at once without one, and a collection that is no longer shared changes nothing on its things. So each thing has a `version`, a hash of all that this person is told about it, and `/collections/<number>/versions` lists them. For 10,000 things that takes 2.4 seconds the first time and 6 ms until something changes ("What is kept in memory").
+
+`/api/v1/` changes its number only for what would break a program. Adding something doesn't.
 
 ## Export
 

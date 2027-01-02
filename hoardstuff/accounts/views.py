@@ -207,6 +207,7 @@ def _ways_in(request) -> dict:
         "devices": devices.current(request.user),
         "this_device": request.session[devices.TOKEN],
         "codes_left": request.user.recovery_codes.count(),
+        "programs": request.user.tokens.all(),
         **sso.for_account(request.user),
     }
 

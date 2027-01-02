@@ -342,6 +342,59 @@ def section(text: str, heading: str) -> str:
     return found[1]
 
 
+def _shape(shape: dict) -> str:
+    """What a value is, in a few words."""
+    if "$ref" in shape:
+        name = shape["$ref"].rpartition("/")[2]
+        return f"[{name}](#{name.lower()})"
+    if "anyOf" in shape:
+        return " or ".join(_shape(one) for one in shape["anyOf"])
+    kinds = shape.get("type", "anything")
+    said = " or ".join([kinds] if isinstance(kinds, str) else kinds)
+    if "array" in said:
+        return f"list of {_shape(shape['items'])}"
+    if "object" in said and "properties" in shape:
+        return said + " with " + ", ".join(f"`{name}`" for name in shape["properties"])
+    return f"{said} ({shape['format']})" if "format" in shape else said
+
+
+def _table(names: tuple[str, str], rows) -> list[str]:
+    cells = [" | ".join(str(cell).replace("|", "\\|") for cell in row) for row in rows]
+    return ["", f"| {names[0]} | {names[1]} | |", "| --- | --- | --- |", *(f"| {row} |" for row in cells), ""]
+
+
+def reference(told: dict) -> str:
+    """The description of the API as a page of the guide, in Markdown."""
+    lines = ["# Every address of the API", "", "Made from the code by itself. [The guide](api.md) has the first steps."]
+    lines += ["", f"The same for programs: [openapi.json]({URL}openapi.json), in OpenAPI {told['openapi']}.", ""]
+    for group in told["tags"]:
+        lines += [f"## {group['name']}", "", group["description"], ""]
+        for address, ways in told["paths"].items():
+            for method, work in ways.items():
+                if group["name"] not in work["tags"]:
+                    continue
+                lines += [f"### {method.upper()} {told['servers'][0]['url']}{address}", "", work["summary"], ""]
+                lines += [work["description"], ""] if "description" in work else []
+                if asks := [one for one in work["parameters"] if one["in"] == "query"]:
+                    lines += _table(
+                        ("Ask", "As"), [(f"`{a['name']}`", _shape(a["schema"]), a["description"]) for a in asks]
+                    )
+                content = work["responses"]["200"]["content"].get("application/json")
+                if content:
+                    lines += [f"Gives: {_shape(content['schema'])}.", ""]
+    lines += ["## What the answers have", ""]
+    for name, shape in told["components"]["schemas"].items():
+        lines += [f"### {name}", "", shape.get("description", ""), ""]
+        parts = shape.get("properties", {})
+        sometimes = set(parts) - set(shape.get("required", ()))
+        rows = []
+        for part, its in parts.items():
+            about = ("Not always there. " if part in sometimes else "") + its.get("description", "")
+            rows.append((f"`{part}`", _shape(its), about))
+        lines += _table(("Part", "Is"), rows)
+    return "\n".join(lines)
+
+
 def build_pages(out: Path, demo_home: str) -> None:
     from django.template import engines
 
@@ -371,6 +424,15 @@ def build_pages(out: Path, demo_home: str) -> None:
         parts = toc[0]["children"] if toc and file != "index.html" else []
         title = re.match(r"# (.+)", text)[1]
         render("guide.html", f"guide/{file}", body=body, title=title, menu=menu, file=file, parts=parts)
+
+    from hoardstuff.api.describing import description
+
+    (out / "openapi.json").write_text(json.dumps(description(), ensure_ascii=False, indent=1))
+    body, toc = to_html(reference(description()), f"{GUIDE}/api.md", "guide/api-reference.html")
+    render(
+        "guide.html", "guide/api-reference.html", body=body, title="Every address of the API", menu=menu,
+        file="api-reference.html", parts=toc[0]["children"],
+    )  # fmt: skip
 
     readme = (ROOT / "README.md").read_text()
     features = re.search(r"(?:^- .+\n)+", readme, re.MULTILINE)[0]

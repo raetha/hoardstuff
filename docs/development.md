@@ -22,6 +22,7 @@
 | `hoardstuff/lending/` | Loans, and asking to borrow |
 | `hoardstuff/notices/` | Emails about what others did, and who wants which |
 | `hoardstuff/phone/` | Installing it on a phone, and the offline copy |
+| `hoardstuff/api/` | HoardStuff for other programs, and the tokens that let them in |
 | `hoardstuff/wishes/` | Wish lists, gifts, links to shops and their prices |
 | `hoardstuff/lookup/` | Finding a thing's details: what to ask which source, and the requests. The sources are plugins |
 | `hoardstuff/connections/` | Keys and accounts for them, per person, family or server |

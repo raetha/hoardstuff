@@ -41,6 +41,7 @@ This describes what HoardStuff is made for. What you may do with it is in its [l
 - [Removing things](removing.md): the bin, and what you sold, gave away or lost
 - [Sharing](sharing.md): families, friends, single people and public links
 - [Export](export.md): take your collections with you, in Excel, CSV, JSON, YAML or as a Goodreads list, and bring them back
+- [Your own programs](api.md): let a dashboard, a script or an app read your collections, with the API
 - [Signing in](signing-in.md): authenticator apps, passkeys, recovery codes and deleting your account
 - [Themes and screen readers](themes.md): colours, light and dark, high contrast, and using HoardStuff with a keyboard or a screen reader
 
