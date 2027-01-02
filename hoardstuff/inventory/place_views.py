@@ -139,7 +139,7 @@ def place_fill(request, pk):
     if loose:
         items = items.filter(place=None)
     items = matching(items, query, places, shelves.values()).order_by("sort_title", "pk")
-    found = [item for item in shelve(items, shelves) if places.can_put(item)]
+    found = [item for item in shelve(items, shelves) if places.can_put_in(item, here)]
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
         chosen = [item for item in found if "all" in request.POST or str(item.pk) in ticked]

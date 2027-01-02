@@ -132,6 +132,16 @@ class Outcome:
                 "%(total)s are somewhere you can't see, and stay there.",
                 self.kept["place"],
             ),
+            "only place": ngettext(
+                "%(total)s is someone else's, so only its place changed.",
+                "%(total)s are someone else's, so only their place changed.",
+                self.kept["only place"],
+            ),
+            "family": ngettext(
+                "%(total)s is someone else's, so it can only go in one of your family's places.",
+                "%(total)s are someone else's, so they can only go in one of your family's places.",
+                self.kept["family"],
+            ),
             "owner": ngettext(
                 "%(total)s can't be given to someone else by you.",
                 "%(total)s can't be given to someone else by you.",
@@ -194,7 +204,7 @@ def change(user, wanted: list[int], changes: Changes) -> Outcome:
     owners = {shelf.pk: owners_for(shelf, user) for shelf in collections_with(things)}
     for thing in things:
         if not thing.can_change(user):
-            outcome.note(False, {"theirs"})
+            outcome.note(*_only_put(seen, thing, changes, by=user))
             continue
         before, why = details.snapshot(thing), set()
         done, follows = False, thing.box_id is not None
@@ -228,6 +238,23 @@ def change(user, wanted: list[int], changes: Changes) -> Outcome:
             details.save(thing, before, by=user)
         outcome.note(done, why)
     return outcome
+
+
+def _only_put(seen: Places, thing, changes: Changes, *, by) -> tuple[bool, set]:
+    """Puts a thing that isn't this person's to change where they say it is, if they may say that."""
+    if not changes.put or not seen.can_tell(thing):
+        return False, {"theirs"}
+    if thing.box_id:
+        return False, {"box"}
+    if not seen.can_put_in(thing, changes.place):
+        return False, {"family"}
+    more = changes.new or changes.give
+    if thing.place_id == changes.place.pk:
+        return False, {"theirs"} if more else set()
+    before = details.snapshot(thing)
+    thing.place = changes.place
+    details.save(thing, before, by=by)
+    return True, {"only place"} if more else set()
 
 
 def _write(thing, path: str, value) -> None:
