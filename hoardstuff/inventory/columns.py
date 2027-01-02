@@ -9,6 +9,8 @@ from urllib.parse import urlencode
 
 from django.utils.translation import gettext as _
 
+from hoardstuff import clock
+
 from . import seasons
 from .wording import said
 
@@ -53,6 +55,7 @@ def _text(item, field: dict) -> str:
     if most and most != value:
         value = f"{value}–{most}"
     value = said(value) if field["kind"] == "choice" else value
+    value = clock.day(value) if field["kind"] == "date" else value
     return f"{value} {said(field.get('unit', ''))}".strip()
 
 

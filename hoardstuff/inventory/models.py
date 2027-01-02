@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
-from hoardstuff import kept, packages
+from hoardstuff import clock, kept, packages
 from hoardstuff.groups.looking_after import acts_for
 from hoardstuff.groups.models import Group, GroupMember
 from hoardstuff.plugins import running
@@ -694,6 +694,7 @@ class Item(Model):
                     value = seasons.shown(seasons.read(self.data))
                 value = ", ".join(value) if isinstance(value, list) else value
                 value = wording.said(value) if field["kind"] == "choice" else value
+                value = clock.day(value) if field["kind"] == "date" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown
 

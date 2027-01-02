@@ -1,8 +1,10 @@
 """Which day and time it is for someone: their own time zone and clock, or the server's.
 
-Use the filter `moment` for a day with a time. A day alone is `|date`, which knows the time zone too."""
+Use the filter `moment` for a day with a time. A day alone is `|date`, which knows the time zone too, and the
+function `day` is for one kept as text, such as in a field of a type."""
 
 import os
+from datetime import date
 from itertools import groupby
 from zoneinfo import ZoneInfo, available_timezones
 
@@ -81,3 +83,11 @@ def moment(value, person=None) -> str:
     else:
         value = timezone.localtime(value)
     return f"{date_format(value, gettext('j F Y'))}, {date_format(value, FORMATS[hours])}"
+
+
+def day(value) -> str:
+    """A day kept as text, such as 2030-05-01, in words. What isn't one, such as from a list, stays as it is."""
+    try:
+        return date_format(date.fromisoformat(value), gettext("j F Y"))
+    except TypeError, ValueError:
+        return str(value)
