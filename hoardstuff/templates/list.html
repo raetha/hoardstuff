@@ -17,7 +17,7 @@
     <label class="hide" for="q">{% translate "Search this list" %}</label>
     <input id="q" type="search" name="q" value="{{ query }}" placeholder="{% blocktranslate %}Search {{ list }}{% endblocktranslate %}">
     {% if kinds %}<label class="hide" for="type">{% translate "Type" %}</label>
-    <select id="type" name="type"><option value="">{% translate "Type: any" %}</option>{% for kind in kinds %}<option value="{{ kind.slug }}"{% if kind.slug == only %} selected{% endif %}>{{ kind.name|said }}</option>{% endfor %}</select>{% endif %}
+    <select id="type" name="type"><option value="">{% translate "Type: any" %}</option>{% for kind in kinds %}<option value="{{ kind.slug }}"{% if kind.slug == only %} selected{% endif %}>{{ kind.name|said:kind }}</option>{% endfor %}</select>{% endif %}
     <label class="hide" for="sort">{% translate "Sort by" %}</label>
     <select id="sort" name="sort">{% for key, label in sorts %}<option value="{{ key }}"{% if key == sort %} selected{% endif %}>{% blocktranslate trimmed %}By {{ label }}{% endblocktranslate %}</option>{% endfor %}</select>
     <button class="btn" data-go>{% translate "Show" %}</button>

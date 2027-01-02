@@ -126,6 +126,11 @@ def open_things(user, changes, shelves) -> dict[int, Item]:
     return found
 
 
+def may(user, places: Places, thing: Item, values: dict) -> bool:
+    """Whether someone could change all this by hand. In a family, others may say where a thing is, and only that."""
+    return thing.can_change(user) or set(values) == {"place"} and places.can_tell(thing)
+
+
 @dataclass
 class _Undoing:
     user: object
@@ -135,7 +140,7 @@ class _Undoing:
 
     def one(self, thing: Item, values: dict) -> tuple[bool, set]:
         """Puts back the old one of each of these [old, new], and says whether that did anything, and why not."""
-        if not thing.can_change(self.user):
+        if not may(self.user, self.places, thing, values):
             return False, {"theirs"}
         why, was = set(), history.state_of(thing)
         described = {field.path for field in details.fields_of(thing.collection) if field.described} | {"cover"}
@@ -155,7 +160,7 @@ class _Undoing:
             todo[path] = old
         if (thing.binned_at or thing.gone) and "removed" not in todo:
             return False, why | ({"removed"} if todo or {"picture", "goes_with"} & set(values) else set())
-        can_put, moves = self.places.can_put(thing), thing.can_move(self.user)
+        can_tell, moves = self.places.can_tell(thing), thing.can_move(self.user)
         done = False
         if "removed" in todo:
             removing.as_it_was(thing, todo.pop("removed"), by=self.user)
@@ -166,7 +171,7 @@ class _Undoing:
         if "goes_with" in values:
             done |= self._goes_with(thing, *values["goes_with"], why)
         written = [self._box(thing, todo, why), self._shelf(thing, todo, moves, why)]
-        written.append(self._place(thing, todo, can_put, why))
+        written.append(self._place(thing, todo, can_tell, why))
         for path, old in todo.items():
             if path in ("box", "collection", "owner", "place"):
                 continue
@@ -255,14 +260,15 @@ class _Undoing:
                 thing.owner, done = owner, True
         return done
 
-    def _place(self, thing, todo, can_put: bool, why) -> bool:
+    def _place(self, thing, todo, can_tell: bool, why) -> bool:
         if "place" not in todo:
             return False
         if thing.box_id:
             why.add("box")
             return False
         place = self.places.get(todo["place"])
-        if not can_put or todo["place"] and not place:
+        # Who said where it is may also take that back when it had no place.
+        if not can_tell or todo["place"] and not (place and self.places.can_put_in(thing, place)):
             why.add("place")
             return False
         thing.place = place

@@ -1,4 +1,4 @@
-{% if shelf.type.additions %}{% if additions.had or additions.spots or can_edit and not goes_with %}<h2 id="additions">{{ shelf.type.additions|said }}</h2>
+{% if shelf.type.additions %}{% if additions.had or additions.spots or can_edit and not goes_with %}<h2 id="additions">{{ shelf.type.additions|said:shelf.type }}</h2>
 {% if additions.had %}<ul class="plain">{% for one in additions.had %}<li><a href="{{ one.href }}">{{ one.called }}</a> <span class="soft">{{ one.year|default:"" }}{% if one.collection_id != shelf.pk %}{% if one.year %}, {% endif %}{% blocktranslate trimmed with collection=one.collection %}in {{ collection }}{% endblocktranslate %}{% endif %}{% if one.whose %}{% if one.year or one.collection_id != shelf.pk %}, {% endif %}{{ one.whose }}{% endif %}</span></li>{% endfor %}</ul>
 {% elif not shelf.public %}<p class="soft">{% translate "None here yet." %}</p>{% endif %}
 {% if not shelf.public %}

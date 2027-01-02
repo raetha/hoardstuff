@@ -7,11 +7,11 @@
 {% elif has_it %}
 <h2>{% translate "You have borrowed it" %}</h2>
 {% for loan in item.lent.loans %}<p>{% translate "You have it" %} {% include "_loan_since.html" %}.</p>{% endfor %}
-{% elif can_ask or item.lent %}
+{% elif can_ask or asked or item.lent %}
 <h2>{% translate "Borrowing" %}</h2>
 {% if item.lent %}<p>{% if item.lent.free %}{{ item.lent.says }}.{% else %}{% translate "It is lent out now." %}{% if can_ask %} {% translate "You can ask for it already." %}{% endif %}{% endif %}</p>{% endif %}
-{% if can_ask %}{% if asked and not asked.answer %}<p>{% blocktranslate trimmed with asked_at=asked.asked_at|date:_("j F Y") %}You asked for it on {{ asked_at }}. There is no answer yet.{% endblocktranslate %}</p>
+{% if can_ask or asked %}{% if asked and not asked.answer %}<p>{% blocktranslate trimmed with asked_at=asked.asked_at|date:_("j F Y") %}You asked for it on {{ asked_at }}. There is no answer yet.{% endblocktranslate %}</p>
 <form method="post" action="{% url 'item_ask' item.pk %}">{% csrf_token %}<input type="hidden" name="from_item" value="1"><button class="btn" name="drop" value="1">{% translate "I don't need it any more" %}</button></form>
 {% else %}{% if asked.answer == "no" %}<p>{% if asked.reply %}{% blocktranslate trimmed with who=asked.answered_by|default:_("Its owner") reply=asked.reply %}{{ who }} said no: “{{ reply }}”{% endblocktranslate %}{% else %}{% blocktranslate trimmed with who=asked.answered_by|default:_("Its owner") %}{{ who }} said no.{% endblocktranslate %}{% endif %}</p>{% endif %}
-<details class="yours"><summary>{% translate "Ask to borrow it" %}</summary><form method="post" action="{% url 'item_ask' item.pk %}" data-once style="margin-top:12px">{% csrf_token %}<div class="f"><label for="ask">{% blocktranslate trimmed %}Message <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="ask" name="message" maxlength="300" placeholder="{% translate "Could I have it for the weekend?" %}"></div><button class="btn go">{% blocktranslate trimmed with belongs_to=item.belongs_to|default:_("for it") %}Ask {{ belongs_to }}{% endblocktranslate %}</button></form></details>{% endif %}{% endif %}
+{% if can_ask %}<details class="yours"><summary>{% translate "Ask to borrow it" %}</summary><form method="post" action="{% url 'item_ask' item.pk %}" data-once style="margin-top:12px">{% csrf_token %}<div class="f"><label for="ask">{% blocktranslate trimmed %}Message <span class="soft">(optional)</span>{% endblocktranslate %}</label><input id="ask" name="message" maxlength="300" placeholder="{% translate "Could I have it for the weekend?" %}"></div><button class="btn go">{% blocktranslate trimmed with belongs_to=item.belongs_to|default:_("for it") %}Ask {{ belongs_to }}{% endblocktranslate %}</button></form></details>{% endif %}{% endif %}{% endif %}
 {% endif %}

@@ -10,3 +10,5 @@ __pycache__/
 .env
 docker-compose.yml
 /build/
+# of scripts/made_up_language.py
+/hoardstuff/packages/included/*/*/locale/xx.po

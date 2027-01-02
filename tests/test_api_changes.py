@@ -11,6 +11,7 @@ from PIL import Image
 
 from hoardstuff.api import doors, once, shapes
 from hoardstuff.api.models import Answered
+from hoardstuff.groups.models import Group
 from hoardstuff.inventory import places
 from hoardstuff.inventory.models import Action, Item, Place
 
@@ -204,6 +205,20 @@ def test_moving(program, shelf, book, people):
     assert found["item"]["collection"] == other.pk
     program.send("POST", f"changes/{found['change']}/undo")
     assert now(book).collection_id == shelf.pk
+
+
+def test_saying_where_something_of_the_family_is(program, sams, book, shelf, people):
+    family = Group.objects.create(name="Home", kind=Group.Kind.FAMILY)
+    for one in ("robin", "sam"):
+        family.people.create(user=people[one])
+    shelf.memberships.create(group=family, role="member")
+    hall, mine = places.from_text("Hall", family), places.from_text("Den", people["sam"])
+    assert sams.get(f"items/{book.pk}")["can"] == {"change": False, "move": False, "place": True}
+    found = sams.send("POST", f"items/{book.pk}/place", {"place": hall.pk})
+    assert found["item"]["place"]["id"] == hall.pk
+    sams.send("POST", f"items/{book.pk}/place", {"place": hall.pk}, status=422)
+    sams.send("POST", f"items/{book.pk}/place", {"place": mine.pk}, status=403)
+    sams.send("POST", f"items/{book.pk}/place", {"place": 10**30}, status=404)
 
 
 # ---- removing

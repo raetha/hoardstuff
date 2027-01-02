@@ -165,6 +165,14 @@ def item_move(request, pk, sent):
     return _with_item(request, actions.move(user, pk, sent["collection"], along=sent.get("along", False)))
 
 
+@door("POST", "items/<int:pk>/place", takes=shapes.thing(place=shapes.NUMBER), gives=shapes.ITEM_DONE, group="Things",
+      about="Say that a thing is in a place now.",
+      more="In a family, anyone who adds things to a collection can do this, also for what isn't theirs. Its owner can "
+      "also change `place` with the rest of it, and empty it.")  # fmt: skip
+def item_place(request, pk, sent):
+    return _with_item(request, actions.put_in(request.user, pk, sent["place"]))
+
+
 def _remove(user, pk: int, sent: dict) -> dict:
     values = {name: value for name, value in sent.items() if name not in ("copies", "keep_contents")}
     values |= {"count": sent["copies"]} if "copies" in sent else {}

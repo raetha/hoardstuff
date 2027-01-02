@@ -108,10 +108,26 @@ Text that people see is marked where it is written:
 - **Scripts:** `gettext("…")`, which `app.js` provides.
 - **Not marked:** the log, commands, what is saved in the database, and the column names in exported files, which have to be read back in by a server in any language.
 
-- **The words of the built-in types**, their fields and their choices are in their packages, and so are their translations: `locale/de.json` in the folder of a package, in the marketplace's repository. They are compared with, and people can type their own. So they are kept in English everywhere, and translated where they are shown: `{{ field.label|said }}` in a page, `said(…)` in Python (`hoardstuff/inventory/wording.py`). `{{ kind|counted:total }}` says “1 book” or “3 books”.
+- **The words of the built-in types**, their fields and their choices are in their packages, and so are their translations. They are compared with, and people can type their own. So they are kept in English everywhere, and translated where they are shown: `{{ name|said:type }}` in a page, `said(name, type)` in Python (`hoardstuff/inventory/wording.py`), and `{{ field.called }}` for the name of a field. Always say which type it is about, where that is known: two types can use one English word for things that other languages tell apart. `{{ kind|counted:total }}` says “1 book” or “3 books”.
 - **Days** are written as `|date:_("j F Y")`, so that a translation can put the parts in another order.
 
-`scripts/check_words.py` finds text that isn't marked, and the tests run it. What it takes for text and isn't gets `# not shown` at the end of its line.
+`scripts/check_words.py` finds text that isn't marked, and the tests run it. What it takes for text and isn't gets `# not shown` at the end of its line. Given the folder of a plugin or a service, it looks there.
+
+### Translations of packages
+
+Each type, theme, plugin and service brings its own, so that they can change without a new version of HoardStuff: `locale/de.po` in its folder, in the marketplace's repository. That is the same form as HoardStuff's own, so every tool for translators opens it, but nobody compiles it. This makes the file, or brings it up to date:
+
+```sh
+python -m hoardstuff.packages --language de ../hoardstuff-marketplace/features/decks
+```
+
+It works on all packages of a repository at once too, and without a code after `--language` it renews every file that is there. A translation that would break a page is refused when the package is checked. The packages' texts aren't in HoardStuff's own files, and `scripts/translate.sh` leaves them out. How it works is in [the architecture](architecture.md#languages).
+
+A language shows up in the lists once HoardStuff itself has it. Packages can have theirs before that.
+
+### Trying it without a translation
+
+`python scripts/made_up_language.py` makes a language called “Xx”, for a server that you start after it. HoardStuff's own texts then stand between ⟦ and ⟧ and those of packages between ⟪ and ⟫, so whatever has neither can't be translated. Add `--remove` to take it away again. Git ignores what it writes.
 
 ## The built-in types and themes
 

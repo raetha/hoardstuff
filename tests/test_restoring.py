@@ -180,7 +180,9 @@ def hoard(people, picture, shelf):
             {"key": "my-pages", "label": "Best pages", "kind": "list"},
         ],
     )  # fmt: skip
-    Collection.objects.filter(pk=shelf.pk).update(wall="petrol", view="list", sections="maker", created_at=LONG_AGO)
+    Collection.objects.filter(pk=shelf.pk).update(
+        wall="petrol", view="list", sections="maker", not_for_lending=True, created_at=LONG_AGO
+    )
     shelf.refresh_from_db()
     shelf.memberships.create(user=sam, role="member")
     shelf.memberships.create(group=club, role="viewer")

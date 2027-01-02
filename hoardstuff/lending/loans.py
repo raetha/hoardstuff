@@ -44,9 +44,10 @@ def who_answers(item) -> list:
 
 
 def can_ask(item, user) -> bool:
-    """Whether they can ask to borrow it: they see it, and someone else is there to say yes or no."""
+    """Whether they can ask to borrow it: they see it, its collection isn't marked as not for lending, and someone else
+    is there to say yes or no."""
     shelf, whose = item.collection, item.belongs_to
-    if shelf.role_of(user) is None or is_theirs(item, user):
+    if shelf.not_for_lending or shelf.role_of(user) is None or is_theirs(item, user):
         return False
     if whose and whose.looked_after:
         return bool(who_answers(item))

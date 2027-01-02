@@ -10,10 +10,12 @@ from django.utils.translation import gettext as _
 from hoardstuff.actions import Did, Refused, checked
 from hoardstuff.importing import filling
 from hoardstuff.scans import waiting
+from hoardstuff.together import Clash
 
 from . import additions, boxes, copies, covers, details, history, photo_views, removing, tags, undoing, values
 from .access import move_to, open_item, open_to_change, targets_for
 from .models import Action, Item
+from .places import Places, put
 
 # ---- adding and changing
 
@@ -86,6 +88,25 @@ def move(person, pk: int, to: int, *, along: bool = False) -> Did:
         for one in [thing, *(one for one in more if one.can_move(person))]:
             move_to(one, target, by=person)
     return Did(done, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name}, thing)
+
+
+def put_in(person, pk: int, to: int) -> Did:
+    """Says that a thing is in a place now. In a family that isn't only for its owner to say."""
+    thing, seen = open_item(person, pk), Places(person)
+    if thing.box_id or not seen.can_tell(thing):
+        raise PermissionDenied
+    if not (place := seen.get(to)):
+        raise Http404
+    if not seen.can_put_in(thing, place):
+        raise PermissionDenied
+    about = {"called": thing.called, "place": place}
+    if thing.place_id == place.pk:
+        raise Refused(_("%(called)s is in %(place)s already.") % about)
+    with history.doing(person, Action.Kind.PLACE, thing) as done:
+        if thing.box_id or not seen.can_put_in(thing, place):  # as it is now
+            raise Clash
+        put([thing], place)
+    return Did(done, _("%(called)s is in %(place)s now.") % about, thing)
 
 
 # ---- removing

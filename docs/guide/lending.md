@@ -28,6 +28,10 @@ Saying yes notes the loan as starting that day. If the thing is out already, the
 
 People who only see a thing in a [shared list](lists.md) or through a public link can't ask for it.
 
+### Things you don't lend
+
+Open the collection, choose **Sharing and settings**, and tick **Not for lending**. Nobody can ask to borrow anything in it then. You can still note a loan yourself, and answer what someone asked before.
+
 ## Get an email about it
 
 If your server can [send email](settings.md#email) and your [address is confirmed](signing-in.md#your-email-address), you also hear by email when:

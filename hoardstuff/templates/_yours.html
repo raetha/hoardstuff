@@ -1,4 +1,4 @@
-<h2>{% blocktranslate trimmed with noun=shelf.type.noun|said %}You and this {{ noun }}{% endblocktranslate %}</h2>
+<h2>{% blocktranslate trimmed with noun=shelf.type.noun|said:shelf.type %}You and this {{ noun }}{% endblocktranslate %}</h2>
 {% if mine.pk %}<dl>
   {% if mine.status_name %}<dt>{% translate "How far you are" %}</dt><dd>{{ mine.status_name }}{% if mine.progress %}, {{ mine.progress }}{% endif %}{% if mine.times > 1 %}{% blocktranslate trimmed with times=mine.times %}, {{ times }} times{% endblocktranslate %}{% endif %}</dd>{% endif %}
   {% for read in reads %}<dt>{% if read.finished %}{% translate "Finished" %}{% else %}{% translate "Started" %}{% endif %}</dt><dd>{% if read.finished %}{{ read.finished|date:_("j F Y") }}{% if read.started %}{% blocktranslate trimmed with started=read.started|date:_("j F Y") %}, started {{ started }}{% endblocktranslate %}{% endif %}{% else %}{{ read.started|date:_("j F Y") }}{% endif %}</dd>{% endfor %}

@@ -126,6 +126,7 @@ urlpatterns = [
     path("items/<int:pk>/one-more/", things.item_one_more, name="item_one_more"),
     path("items/<int:pk>/apart/", things.item_apart, name="item_apart"),
     path("items/<int:pk>/spread/", things.item_spread, name="item_spread"),
+    path("items/<int:pk>/place/", things.item_place, name="item_place"),
     path("items/<int:pk>/photo/", photos.copy_photo, name="copy_photo"),
     path("items/<int:pk>/together/", things.item_join, name="item_join"),
     path("items/<int:pk>/refresh/", things.item_refresh, name="item_refresh"),

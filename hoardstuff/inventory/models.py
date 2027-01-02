@@ -59,7 +59,7 @@ class CollectionType(Model):
         BOARDGAMES = "boardgames", _("Board games")
         VIDEOGAMES = "videogames", _("Video games")
         COMICS = "comics", _("Comics")
-        LEGO = "lego", "LEGO sets"
+        LEGO = "lego", _("LEGO sets")
         CARDS = "cards", _("Collectible card games")
         # Nothing looks these up. Their name says which fields a list can fill, and what may know their price.
         SPORTSCARDS = "sportscards", _("Sports cards, by hand")
@@ -197,6 +197,8 @@ class Collection(Model):
     sections = models.CharField(max_length=100, blank=True)
     # Whose a thing is when it has no owner of its own: everyone's here, or else the collection's owner's.
     joint = models.BooleanField("belongs to everyone who shares it", default=False)
+    # Nobody may ask to borrow what is in it. Its owner can still note a loan.
+    not_for_lending = models.BooleanField(default=False)
     # Whoever has this may look without an account. Empty when there is no public link.
     public_token = models.CharField(max_length=43, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -660,7 +662,7 @@ class Item(Model):
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
-        return wording.said(self.data.get(field["key"], "")) if field else ""
+        return wording.said(self.data.get(field["key"], ""), self.collection.type) if field else ""
 
     @property
     def which(self) -> str:
@@ -675,7 +677,8 @@ class Item(Model):
     @property
     def told_apart(self) -> str:
         """What sets a copy of a card apart from another one of the same printing, for who sees the thing."""
-        said = [wording.said(self.open_value("finish") or ""), self.open_value("edition"), self.open_value("language")]
+        finish = wording.said(self.open_value("finish") or "", self.collection.type)
+        said = [finish, self.open_value("edition"), self.open_value("language")]
         if grade := self.open_value("grade"):
             said.append(" ".join(filter(None, (self.open_value("graded_by"), str(grade)))))
         said.append(self.get_condition_display())
@@ -693,7 +696,7 @@ class Item(Model):
                 if field.get("spans"):
                     value = seasons.shown(seasons.read(self.data))
                 value = ", ".join(value) if isinstance(value, list) else value
-                value = wording.said(value) if field["kind"] == "choice" else value
+                value = wording.said(value, self.collection.type) if field["kind"] == "choice" else value
                 value = clock.day(value) if field["kind"] == "date" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown

@@ -89,6 +89,9 @@ def item(request, pk):
     # What was made once isn't for sale there under its name.
     context |= {"amazon_page": page, "amazon_search": search if thing.collection.type.has.in_shops else ""}
     context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | bundled.of_item(user, thing)
+    away = thing.lent and not thing.lent.free
+    if not thing.box_id and not context.get("movable") and not away:
+        context["open_places"] = places.open_to(thing)
     return render(request, "item.html", context)
 
 

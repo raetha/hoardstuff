@@ -81,7 +81,7 @@ def _scanned(request, places: Places, here: Place, shelves: dict, text: str) -> 
     if not things:
         says = _("Nothing you can see has the code %(code)s.") % {"code": code}
         return Answer(says, "problem", unknown=code, barcode=bool(identifiers.parse(code)))
-    can = [thing for thing in _wholes(things, shelves) if places.can_put(thing)]
+    can = [thing for thing in _wholes(things, shelves) if places.can_put_in(thing, here)]
     if not can:
         says = _("%(called)s isn't yours to move.") % {"called": things[0].called}
         return Answer(says, "problem")
@@ -89,9 +89,11 @@ def _scanned(request, places: Places, here: Place, shelves: dict, text: str) -> 
     if not away:
         return Answer(_("%(called)s is in %(place)s already.") % {"called": can[0].called, "place": here}, "problem")
     # A tag on several copies is on the bag they are in.
-    if len(away) == 1 and (tagged or away[0].copies == 1):
+    if len(away) == 1 and (tagged or away[0].copies == 1 or not places.can_put(away[0])):
         return _move(request, places, here, away[0], away[0].copies)
     places.tell(*away)
+    for thing in away:
+        thing.can_split = thing.copies > 1 and places.can_put(thing)
     copies.tell_whose(request.user, *away)
     if len(away) > 1:
         return Answer(_("Which one is it?"), "ask", things=away)
@@ -109,11 +111,13 @@ def _wholes(things, shelves: dict) -> list[Item]:
 
 
 def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answer:
-    if thing.box_id or not places.can_put(thing):
+    if thing.box_id or not places.can_put_in(thing, here):
         return Answer(_("%(called)s isn't yours to move.") % {"called": thing.called}, "problem")
     if thing.place_id == here.pk:
         return Answer(_("%(called)s is in %(place)s already.") % {"called": thing.called, "place": here}, "problem")
     with history.doing(request.user, Action.Kind.PLACE, thing) as done:
+        if not places.can_put(thing):
+            count = thing.copies  # only who may change it can make two things of it
         places.tell(thing)
         was, shelf = thing.where, thing.collection
         came_from = thing.place_id

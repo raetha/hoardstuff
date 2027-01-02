@@ -344,6 +344,18 @@ def item_spread(request, pk):
 
 
 @require_POST
+def item_place(request, pk):
+    """Says where a thing is now, which in a family isn't only for its owner to say."""
+    try:
+        did = actions.put_in(request.user, pk, number(request.POST.get("to")))
+    except Refused as no:
+        messages.success(request, no.says)
+    else:
+        history.tell(request, did.says, did.done)
+    return redirect("item", pk)
+
+
+@require_POST
 def item_join(request, pk):
     """Counts another copy together with this one."""
     thing = open_to_change(request.user, pk)

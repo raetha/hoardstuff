@@ -94,6 +94,7 @@ The answer has the thing as it is now, what happened in words, and the number of
 | --- | --- | --- |
 | `POST` | `/api/v1/collections/3/items` | Adds a thing |
 | `PATCH` | `/api/v1/items/12` | Changes it, also whose it is and where |
+| `POST` | `/api/v1/items/12/place` | Says where it is, in a family also for what isn't yours |
 | `POST` | `/api/v1/items/12/move` | Moves it to another collection |
 | `DELETE` | `/api/v1/items/12` | Puts it in the bin |
 | `POST` | `/api/v1/items/12/remove` | Says that it was sold, given away or lost |

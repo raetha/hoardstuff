@@ -372,7 +372,8 @@ class Restorer:
         kind = type_here(part.part("type"), specs) or _make_type(part.part("type"), specs, self.person)
         shelf = Collection.objects.create(
             name=part.text("name", 80) or kind.name, type=kind, owner=self.person,
-            joint=part.true("belongs_to_everyone"), **({"wall": wall} if wall in looks.WALLS else {}),
+            joint=part.true("belongs_to_everyone"), not_for_lending=part.true("not_for_lending"),
+            **({"wall": wall} if wall in looks.WALLS else {}),
             **_shown(part),
         )  # fmt: skip
         if made := part.moment("made_at"):

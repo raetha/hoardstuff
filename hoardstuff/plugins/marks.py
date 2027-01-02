@@ -55,4 +55,4 @@ def package_mark(one):
 def type_mark(kind):
     """The mark of a CollectionType. One that someone made has a letter."""
     package = packages.EVERY.get(kind.slug) if kind.builtin else None
-    return _drawn(package.icon if package else (), said(kind.name))
+    return _drawn(package.icon if package else (), said(kind.name, kind))

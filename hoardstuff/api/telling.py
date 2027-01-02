@@ -45,8 +45,8 @@ def person(one) -> dict | None:
     return {"id": one.pk, "name": str(one)} if one else None
 
 
-def labelled(word: str) -> dict:
-    return {"value": word, "label": said(word)}
+def labelled(word: str, label: str) -> dict:
+    return {"value": word, "label": label}
 
 
 def name_of(path: str) -> str:
@@ -59,9 +59,9 @@ def name_of(path: str) -> str:
 
 def field(one: details.Field) -> dict:
     return {
-        "name": name_of(one.path), "label": labelled(one.label), "kind": one.kind,
+        "name": name_of(one.path), "label": labelled(one.label, one.called), "kind": one.kind,
         "options": [_option(one, word) for word in one.options],
-        "unit": labelled(one.unit) if one.unit else None,
+        "unit": labelled(one.unit, one.unit_called) if one.unit else None,
         "private": one.private, "about_copy": not one.described,
     }  # fmt: skip
 
@@ -69,7 +69,7 @@ def field(one: details.Field) -> dict:
 def _option(one: details.Field, word: str) -> dict:
     if one.path == "condition":  # the only one of our own, which is kept as a key
         return {"value": word, "label": str(Item.Condition(word).label)}
-    return labelled(word)
+    return labelled(word, one.choice(word))
 
 
 def fields_of(shelf) -> list[dict]:
@@ -82,7 +82,8 @@ def kind(one) -> dict:
     bare.fields = one.fields  # without what some owner added
     statuses = [{"value": key, "label": str(word)} for key, word in WORDS.get(one.has.progress, {}).items()]
     return {
-        "key": one.slug, "name": labelled(one.name), "noun": one.noun, "built_in": one.builtin, "lookup": one.lookup,
+        "key": one.slug, "name": labelled(one.name, said(one.name, one)),
+        "noun": one.noun, "built_in": one.builtin, "lookup": one.lookup,
         "shape": one.shape, "offered": one.offered, "statuses": statuses, "fields": fields_of(bare),
     }  # fmt: skip
 
@@ -123,7 +124,8 @@ def things(user, items, shelves: dict) -> list[dict]:
     found = shelve(_with_all(items.filter(collection__in=list(shelves)), user), shelves)
     if not found:
         return []
-    Places(user).tell(*found)
+    places = Places(user)
+    places.tell(*found)
     private.withhold(user, *found)
     values.tell(user, *found)
     loans.tell(user, *found)
@@ -135,10 +137,13 @@ def things(user, items, shelves: dict) -> list[dict]:
         if item in numbers:
             along.setdefault(item, []).append(base)
     lists = by_item(user) if extras.is_on("lists") else {}
-    return [_thing(user, item, rows.get(item.pk, ()), along.get(item.pk, []), lists.get(item.pk, ())) for item in found]
+    return [
+        _thing(user, places, item, rows.get(item.pk, ()), along.get(item.pk, []), lists.get(item.pk, ()))
+        for item in found
+    ]
 
 
-def _thing(user, item, rows, along, lists) -> dict:
+def _thing(user, places, item, rows, along, lists) -> dict:
     known = private.knows(item, user)
     found = {"id": item.pk, "collection": item.collection_id, "type": item.collection.type.slug}
     found |= {name: getattr(item, name) for name in OPEN}
@@ -170,6 +175,7 @@ def _thing(user, item, rows, along, lists) -> dict:
         found["source"] = {"key": item.source, "name": name, "id": item.source_id, "url": item.source_url}
     found |= {"added_at": plain(item.added_at), "added_by": person(item.added_by), "changed_at": plain(item.changed_at)}
     found["can"] = {"change": item.can_change(user), "move": item.can_move(user)}
+    found["can"]["place"] = item.box_id is None and places.can_tell(item)
     found["page"] = reverse("item", args=[item.pk])
     found["version"] = _version(found)
     return found

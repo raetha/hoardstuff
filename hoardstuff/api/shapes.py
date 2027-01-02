@@ -294,7 +294,7 @@ ITEM = named(
         added_at=MOMENT,
         added_by=maybe(PERSON),
         changed_at=MOMENT,
-        can=thing(change=YES, move=YES),
+        can=thing(change=YES, move=YES, place=said(YES, "Say where it is, with `/items/{pk}/place`.")),
         page=said(TEXT, "Its page for people, on this server."),
         version=said(TEXT, "Another one as soon as anything above is different for you."),
     ),
