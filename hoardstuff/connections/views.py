@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from hoardstuff import needs, packages, siteconfig
@@ -152,7 +153,7 @@ def sources(request):
     if request.method == "POST":
         if _save(request, rows):
             messages.success(request, _("Settings saved."))
-        return redirect(request.get_full_path())
+        return redirect(reverse("sources", query={"type": kind} if kind else None))
     page = {
         "parts": parts, "kind": kind, "kinds": kinds,
         "all": option_rows({key: siteconfig.OPTIONS[key] for key in ALL}) if request.user.is_staff else [],

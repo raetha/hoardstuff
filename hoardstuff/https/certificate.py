@@ -181,6 +181,7 @@ def note(**changes) -> None:
 
 def _context(certificate: Path, key: Path) -> ssl.SSLContext:
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2  # as Python does by itself, whatever it does later
     context.load_cert_chain(certificate, key)
     return context
 

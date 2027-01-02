@@ -16,6 +16,22 @@ The general checklist is the owner's `repo-review` skill. This project adds:
 6. **Image:** the rules under "The image" in the [guide](development.md) still hold.
 7. **Audit exceptions:** each `--ignore-vuln` in `.github/workflows/build.yml` still applies, and so does each exception in `.grype.yaml`. Drop CVE-2026-137940 once Pillow has a fixed version.
 8. **Security, as a stranger on the internet:** run it with gunicorn as `docker/entrypoint.py` does, and try connections that send half a request, on both ports (`python scripts/test_floods.py`, and again with `--count 1500`); a huge upload to `/login/`; many names and addresses at the sign-in page; a public collection's page with odd and very long searches, page numbers and picture names; and a new server without its setup code. Then with an account: files, titles and lines made to take all memory or time.
+9. **Code scanning:** GitHub runs CodeQL on every push to `dev`, and its alerts can't be read from a session. The same scan in a session finds the same ones: CodeQL's `python-code-scanning.qls` and `javascript-code-scanning.qls` over the tracked files. Everything it finds is put right, also what does no harm, or stands in this table with the reason, and the owner dismisses it on GitHub. An open alert that is rated high holds the release pull request up.
+
+| Left as it is | Why it does no harm |
+| --- | --- |
+| Clear-text logging, `plugins/web.py`, twice | Rebrickable wants a token in the address. `hide` takes it out before the address is logged, and `test_a_token_in_an_address_stays_out_of_the_log` checks that. |
+| Prototype-polluting assignment, `static/vendor/tesseract-wasm/`, twice | A library, kept as its makers publish it. It takes messages only from our own page, which could do the same without it. |
+
+## 2027-01-02, GitHub's first code scanning alerts
+
+Not a full review: the 36 alerts of GitHub's first scan of `dev`, which began once `main` had a file in each language.
+
+- **The same scan in a session** (CodeQL 2.27.7) finds the same 36, in the same lines. Workflows and the marketplace have none.
+- **None could be used against anyone.** The slow patterns only get texts that were cut short before, old TLS versions were refused already, the redirects only led to pages of ours, and the tokens stayed out of the log.
+- **32 put right all the same,** so that a new alert stands out: patterns in titles, seasons and box sets take a time that grows only with the text, TLS 1.2 is asked for by name, tokens and what goes to the log are kept apart when signing in, redirects are made from names of pages, the demo's filters only ever set fields, and five tests check whole texts instead of a part. 700,000 made-up titles give the same answers as before, apart from non-breaking spaces between season numbers, which are understood now.
+- **4 left,** in the table above.
+- **Why earlier reviews didn't say so:** they ran CodeQL, and the code of 2026-12-26 already gives 32 of these. The record only said that nothing it found holds, which left out how many there were and that GitHub would show each one to the owner. The checklist above asks for all of them now.
 
 ## 2026-12-27, screen readers
 

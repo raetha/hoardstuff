@@ -53,7 +53,10 @@
       history.replaceState(null, "", `?${chosen}`);
       for (const link of document.querySelectorAll(".pick a")) link.search = chosen;
     };
-    for (const [name, value] of asked) if (form.elements[name]) form.elements[name].value = value;
+    for (const [name, value] of asked) {
+      const choice = form.elements.namedItem(name); // only ever a field, whatever the address says
+      if (choice) choice.value = value;
+    }
     if (asked.size) show();
     form.addEventListener("submit", show);
     // The headings of the table sort it, like the choice in the form.

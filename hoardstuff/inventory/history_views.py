@@ -301,8 +301,7 @@ def undo(request, pk):
 def _back(request, *usual):
     """The page someone was on, unless it was about something that isn't there now."""
     there = request.headers.get("Referer", "")
-    ours = url_has_allowed_host_and_scheme(there, {request.get_host()}, require_https=request.is_secure())
-    if not ours:
+    if not url_has_allowed_host_and_scheme(there, {request.get_host()}, require_https=request.is_secure()):
         return redirect(*usual).url
     parts = urlsplit(there)
     try:

@@ -43,7 +43,7 @@ def _page(request, holder, back: str):
             gone = get_object_or_404(holder.tags, pk=number(asked["remove"]))
             gone.delete()
             messages.success(request, _("%(code)s is off now.") % {"code": gone})
-            return redirect(request.path)
+            return redirect(_tags_of(holder))
         try:
             with transaction.atomic():
                 holder = _which(request, holder)

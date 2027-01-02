@@ -552,7 +552,7 @@ def test_an_update_says_what_is_new(boss, sure, market):
     market()
     listing.get()
     page = boss.get(reverse("packages")).content.decode()
-    assert "Finds the music too." in page and "music.example.org" in page
+    assert "Finds the music too." in page and ", music.example.org, and nothing else." in page
     assert "update in the marketplace" in boss.get(reverse("settings")).content.decode()
     boss.post(reverse("packages_update"), {"shown": "tmdb 1.4.0"})  # another came since
     assert "tmdb" not in installed.there()

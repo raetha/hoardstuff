@@ -152,6 +152,14 @@ def test_a_new_thing_goes_to_the_bin(robin, shelf):
     assert shelf.items.get() == ubik
 
 
+def test_undoing_never_leads_to_another_site(robin, book):
+    for elsewhere in ("https://evil.example/changes/", "http://testserver//evil.example/changes/"):
+        edit(robin, book, title=f"Hobbit {elsewhere[:5]}")
+        action = Action.objects.latest("pk")
+        answer = robin.post(reverse("undo", args=[action.pk]), headers={"Referer": elsewhere})
+        assert answer.url == reverse("changes")
+
+
 def test_one_more_copy(robin, book):
     robin.post(reverse("item_one_more", args=[book.pk]))
     undo(robin)
