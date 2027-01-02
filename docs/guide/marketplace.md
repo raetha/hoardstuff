@@ -18,7 +18,7 @@ Everything has an icon, which also stands beside your collections and where you 
 Search by name, by what it does or by the type it is for, open it and choose **Turn off** or **Turn on**. HoardStuff then starts again by itself, which takes a few seconds. Nobody is signed out.
 
 - A **type** that is off can't be chosen for a new collection. Collections of it stay as they are.
-- What people made with a **feature**, such as decks, stays and is there again when you turn it on.
+- What people made with a **feature**, such as decks, stays and is there again when you turn it on, unless you [choose to delete it](#delete-what-something-left).
 - A **service** that is off is never asked for anything. What it filled in before stays.
 - Whoever uses a **theme** that is off gets the one of the server.
 
@@ -29,6 +29,16 @@ To change many at once, choose **Turn several on or off**, tick what you want an
 Types that [someone here made](types.md#your-own-types) stand below the others, with a button of their own. They come with no versions, and whoever made one can always use it.
 
 Some types have more within them: Magic, Pokémon and Yu-Gi-Oh! stand under **Card games**. Each can be on or off by itself. Turn one on, and the type it adds to comes on with it.
+
+## Delete what something left
+
+When you turn off a feature or a service, its page says how much people kept with it, and asks what to do with that. **Keep it** is chosen for you: it is all there again once you turn it on. **Delete it, for everyone and for good** is for something you tried and don't want.
+
+- It deletes what everyone here kept with it, not only yours: decks, lists, loans, or the accounts people linked and the keys for a service. Files that it downloaded go too. Undo doesn't bring any of it back, only a [backup](upkeep.md) from before.
+- Your collections and what is in them stay as they are. So do the details and pictures that a service filled in, and collections of a type that you turn off.
+- If you kept it, you can still change your mind: open its page and choose **Delete what is left**.
+- **Turn several on or off** always keeps everything.
+- For something that was removed from the server, the marketplace says at the bottom what is left of it.
 
 ## Features that start off
 
@@ -42,7 +52,7 @@ Its page in the marketplace says when it last looked, and whether that went well
 
 [Lists and favorites](lists.md), [wish lists](wishes.md) and [loans](lending.md) are part of HoardStuff itself, so there is nothing to update or add. You can still turn off each of them for everyone on your server. It counts at once.
 
-Turning one off hides it and deletes nothing:
+Turning one off hides it, and deletes nothing unless you choose so:
 
 - It is gone from the menu, the home page, the pages of things and the search.
 - Public links to lists and wish lists stop working. The same links work again once it is on.

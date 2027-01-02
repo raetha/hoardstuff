@@ -43,4 +43,4 @@ Pick **Can look and add things** when you share a list, or change it later in th
 
 **Stop the link** ends a public link for good. Deleting a list leaves the things in it where they are.
 
-If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then.
+If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then, unless they choose so.

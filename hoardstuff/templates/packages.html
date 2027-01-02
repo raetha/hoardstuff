@@ -17,6 +17,9 @@
   {% for name, found, made in parts %}<section class="packages"><h2>{{ name }}</h2>
     <ul class="plain">{% for one in found %}{% include "_package_row.html" %}{% endfor %}{% for kind in made %}{% include "_made_row.html" %}{% endfor %}</ul></section>
   {% empty %}<p>{% translate "Nothing here is like that." %}</p>{% endfor %}
+  {% if left %}<section class="packages"><h2>{% translate "Left of what was removed" %}</h2>
+    <p>{% translate "These aren't on this server any more, and what people kept with them is. Add them again to use it, or delete it for everyone and for good." %}</p>
+    <ul class="plain">{% for key, lines in left.items %}<li><form method="post" action="{% url 'packages_clear' %}" class="row">{% csrf_token %}<input type="hidden" name="key" value="{{ key }}"><span class="grow">{{ key }}<br><small class="soft">{{ lines|join:" " }}</small></span><button class="btn" aria-label="{% blocktranslate %}Delete what is left of {{ key }}{% endblocktranslate %}">{% translate "Delete it" %}</button></form></li>{% endfor %}</ul></section>{% endif %}
   <form method="post" action="{% url 'packages_look' %}" class="row">{% csrf_token %}<button class="btn">{% translate "Look for new versions now" %}</button><span class="soft">{% if list.made_at %}{% blocktranslate trimmed with day=list.made_at|moment %}The marketplace's list is from {{ day }}.{% endblocktranslate %}{% else %}{% translate "What is here came with HoardStuff." %}{% endif %}{% if tests %} {% translate "This is a test build, so it gets the marketplace's test versions." %}{% endif %}{% if not looks %} {% translate "HoardStuff doesn't look by itself: that is off under Server settings." %}{% endif %}</span></form>
 </div>
 {% endblock %}

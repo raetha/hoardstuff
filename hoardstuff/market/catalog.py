@@ -10,9 +10,9 @@ from hoardstuff import VERSION, extras, lookup, packages
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.inventory.wording import of_package
 from hoardstuff.packages import icons, installed
-from hoardstuff.plugins import asking, running
+from hoardstuff.plugins import asking
 
-from . import listing
+from . import leftovers, listing
 
 SECTIONS = {
     "collections": gettext_lazy("Collections"),
@@ -67,7 +67,7 @@ class Entry:
 
     def kept(self, person) -> list[str]:
         """What people have that turning it off hides, or that comes back with it: how many, and no more."""
-        return self.extra.kept(person) if self.extra else running.kept(self.key) if self.section == "features" else []
+        return leftovers.of(self, person)
 
     @property
     def is_type(self) -> bool:

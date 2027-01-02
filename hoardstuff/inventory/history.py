@@ -32,13 +32,16 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import reduce
 from itertools import batched, chain
+from operator import or_
 from types import SimpleNamespace
 
 from django import template
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from hoardstuff import jobs, siteconfig, together
@@ -442,3 +445,26 @@ def forget() -> None:
     for model in (ItemChange, Action):
         while old := list(model.objects.filter(at__lt=now - age).order_by().values_list("pk", flat=True)[:AT_A_TIME]):
             model.objects.filter(pk__in=old).delete()
+
+
+def forget_all(*, kinds=(), beside=(), paths=()) -> None:
+    """Takes a feature out of all that was ever done, when its own rows are deleted for good: whole actions of these
+    *kinds*, what others did *beside* in it, and its *paths* in what changed about things. So nothing brings it back."""
+    Action.objects.filter(kind__in=kinds).delete()
+    gone = []
+    for change in ItemChange.objects.filter(reduce(or_, (Q(values__has_key=path) for path in paths), Q(pk=None))):
+        values = {path: pair for path, pair in change.values.items() if path not in paths}
+        if values:
+            ItemChange.objects.filter(pk=change.pk).update(values=values)
+        else:
+            gone.append(change.pk)
+    for some in batched(gone, AT_A_TIME, strict=False):
+        ItemChange.objects.filter(pk__in=some).delete()
+    for action in Action.objects.exclude(also__isnull=True) if beside else ():
+        if not action.also.keys() & {*beside}:
+            continue
+        also = {name: rows for name, rows in action.also.items() if name not in beside} or None
+        if also or action.changes.exists():
+            Action.objects.filter(pk=action.pk).update(also=also)
+        else:
+            action.delete()

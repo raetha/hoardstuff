@@ -32,6 +32,7 @@ class Extra:
     page: str  # the name of the address that leads to
     pages: frozenset[str]  # those of the pages that belong to it there
     kept: Callable[[object], list[str]] = field(hash=False)  # what is there now, in words, for this administrator
+    clear: Callable[[], None] = field(hash=False)  # deletes all of it, for when nobody wants it any more
 
     @cached_property
     def icon(self) -> packages.icons.Icon:

@@ -227,6 +227,7 @@ urlpatterns = [
     path("settings/marketplace/wait/", market.wait, name="packages_wait"),
     path("settings/marketplace/look/", market.look, name="packages_look"),
     path("settings/marketplace/update/", market.update_all, name="packages_update"),
+    path("settings/marketplace/left/", market.clear_left, name="packages_clear"),
     path("settings/marketplace/add/", market.add, name="package_add"),
     path("settings/marketplace/several/", market.several, name="packages_several"),
     path("settings/marketplace/types/<int:pk>/", market.own_type, name="packages_type"),
