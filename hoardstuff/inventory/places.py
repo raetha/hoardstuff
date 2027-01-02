@@ -202,8 +202,18 @@ def put(items, place: Place | None) -> int:
 
 def take_away(place: Place) -> None:
     """Deletes a place. What was in it is then in the one around it, or nowhere. The caller holds the places."""
-    list(held(Place.objects.filter(pk=place.pk)))  # so that nothing is put in it meanwhile
-    place.places.update(parent=place.parent)
-    Item.everything.filter(place=place).update(place=place.parent)
-    place.bundles.update(place=place.parent)
+    # Someone may be putting a thing in a box that stands here, which can't be seen until they are done. Moving the
+    # box waits for them. After that nobody can add anything, and the second time finds what they put here.
+    _empty(place)
+    list(held(Place.objects.filter(pk=place.pk), leaving=True))
+    _empty(place)
     place.delete()
+
+
+def _empty(place: Place) -> None:
+    """Moves all that is directly in a place to the one around it."""
+    here = Item.everything.filter(place=place)
+    list(held(here.order_by("pk")).values_list("pk"))  # always in this order, so that two don't wait for each other
+    here.update(place=place.parent)
+    place.places.update(parent=place.parent)
+    place.bundles.update(place=place.parent)
