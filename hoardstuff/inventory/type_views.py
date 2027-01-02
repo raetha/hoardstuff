@@ -1,14 +1,14 @@
 """The pages of collection types: which there are, what each keeps, and making one."""
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from . import collecting
+from hoardstuff.actions import Refused
+
+from . import collecting, type_actions
 from .forms import OwnFieldsForm, TypeForm
-from .models import CollectionType, PersonalType
+from .models import CollectionType
 
 
 def types(request):
@@ -22,25 +22,30 @@ def types(request):
 def type_fields(request, pk):
     """What a type keeps, and the fields this person adds to it for their own collections."""
     kind = get_object_or_404(CollectionType, pk=pk)
-    personal = PersonalType.objects.filter(user=request.user, type=kind).first()
-    form = OwnFieldsForm(request.POST or None, instance=personal or PersonalType(user=request.user, type=kind))
-    if form.is_valid():
-        form.save()
-        messages.success(request, _("Your fields are saved."))
-        return redirect("types")
+    form = OwnFieldsForm(instance=type_actions.theirs(request.user, kind))
+    if request.method == "POST":
+        try:
+            did = type_actions.add_fields(request.user, pk, lambda mine: OwnFieldsForm(request.POST, instance=mine))
+        except Refused as no:
+            form = no.form
+        else:
+            messages.success(request, did.says)
+            return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": form.KINDS}
     return render(request, "type_fields.html", context)
 
 
 def type_edit(request, pk=None):
-    kind = get_object_or_404(CollectionType, pk=pk) if pk else CollectionType(created_by=request.user)
-    if pk and not kind.can_edit(request.user):
-        raise PermissionDenied
-    form = TypeForm(request.POST or None, instance=kind)
-    if form.is_valid():
-        form.save()
-        messages.success(request, _("%(name)s saved.") % {"name": kind.name})
-        return redirect("types")
+    kind = type_actions.open_type(request.user, pk) if pk else CollectionType(created_by=request.user)
+    form = TypeForm(instance=kind)
+    if request.method == "POST":
+        try:
+            did = type_actions.save(request.user, pk, lambda now: TypeForm(request.POST, instance=now))
+        except Refused as no:
+            form = no.form
+        else:
+            messages.success(request, did.says)
+            return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": TypeForm.KINDS}
     context["in_use"] = bool(pk) and kind.collections(manager="everything").exists()
     return render(request, "type_form.html", context)
@@ -48,16 +53,10 @@ def type_edit(request, pk=None):
 
 @require_POST
 def type_delete(request, pk):
-    kind = get_object_or_404(CollectionType, pk=pk)
-    if not kind.can_edit(request.user):
-        raise PermissionDenied
-    if kind.collections(manager="everything").exists():
-        messages.error(
-            request,
-            _("%(name)s is used by a collection, perhaps one in the bin, so it can't be deleted.")
-            % {"name": kind.name},
-        )
+    try:
+        did = type_actions.delete(request.user, pk)
+    except Refused as no:
+        messages.error(request, no.says)
         return redirect("type_edit", pk)
-    kind.delete()
-    messages.success(request, _("%(name)s deleted.") % {"name": kind.name})
+    messages.success(request, did.says)
     return redirect("types")

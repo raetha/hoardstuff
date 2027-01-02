@@ -102,7 +102,7 @@ def place(one) -> dict:
     return {
         "id": one.pk, "name": one.name, "path": [step.name for step in one.trail],
         "inside": one.trail[-2].pk if len(one.trail) > 1 else None, "family": person(one.family), "note": one.note,
-        "code": one.code, "things": one.total,
+        "code": one.code, "tags": [tag.code for tag in one.tags.all()], "things": one.total,
     }  # fmt: skip
 
 
@@ -115,7 +115,10 @@ def _where(thing) -> dict | None:
 
 def _with_all(items, user):
     return items.select_related("owner", "added_by", "box", "keywords").prefetch_related(
-        "pictures", "tags", Prefetch("personal", Personal.objects.filter(user=user), to_attr="of_asker")
+        "pictures",
+        "tags",
+        "attachments__file",
+        Prefetch("personal", Personal.objects.filter(user=user), to_attr="of_asker"),
     )
 
 
@@ -172,6 +175,7 @@ def _thing(user, places, item, rows, along, lists, inside) -> dict:
         for row in rows
     ]  # fmt: skip
     found["pictures"] = [_picture(item, one) for one in item.pictures.all()]
+    found["files"] = [_file(item, one) for one in item.attachments.all() if known or one.shared]
     found["spine"] = {"address": _address(item, item.spine), "ratio": item.spine_ratio} if item.spine else None
     seen = getattr(item, "keywords", None)
     found["keywords"] = list(seen.listed) if seen else []
@@ -253,6 +257,13 @@ def _picture(item, one) -> dict:
         "name": one.name, "address": _address(item, one.name), "medium": _address(item, one.medium),
         "small": _address(item, one.small), "caption": one.caption, "width": one.width, "height": one.height,
         "cover": one.name == item.cover, "own": not one.source_url,
+    }  # fmt: skip
+
+
+def _file(item, one) -> dict:
+    return {
+        "id": one.pk, "title": one.title, "what": one.what, "kind": one.file.kind, "size": one.file.size,
+        "shared": one.shared, "address": f"/{ROOT}items/{item.pk}/files/{one.pk}", "added_at": plain(one.added_at),
     }  # fmt: skip
 
 

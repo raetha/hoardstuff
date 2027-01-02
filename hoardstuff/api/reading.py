@@ -4,6 +4,7 @@ import uuid
 from collections import Counter
 from decimal import Decimal
 
+from django.db.models import prefetch_related_objects
 from django.http import Http404
 from django.utils import translation
 from django.utils.translation import gettext as _
@@ -302,4 +303,6 @@ def picture(request, pk, name):
 def places(request):
     found = Places(request.user)
     found.count(Item.objects.filter(collection__in=access.shelves_of(request.user)))
-    return {"places": [telling.place(one) for one in found]}
+    every = list(found)
+    prefetch_related_objects(every, "tags")
+    return {"places": [telling.place(one) for one in every]}

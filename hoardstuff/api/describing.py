@@ -69,8 +69,9 @@ def _asks(door: Door) -> list[dict]:
 
 
 def _work(door: Door, parts: list[dict]) -> dict:
-    gives = {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
-    if door.gives is not None:
+    if door.gives is None or isinstance(door.gives, str):
+        gives = {door.gives or "image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+    else:
         gives = {"application/json": {"schema": door.gives}}
     wrong = {"application/problem+json": {"schema": shapes.PROBLEM}}
     return {

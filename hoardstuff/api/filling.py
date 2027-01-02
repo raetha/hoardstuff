@@ -12,6 +12,7 @@ from .doors import Wrong
 CALLED = {
     "reply": "message",
     "wall": "color",
+    "joint": "belongs_to_everyone",
     "cover_file": "picture",
     "parent": "inside",
     "holder": "family",
@@ -23,6 +24,7 @@ CALLED = {
 
 def _called(name: str) -> str:
     """What the API calls a field of a form."""
+    name = name.removeprefix("how-").removeprefix("empty-")  # of several things
     return CALLED.get(name, name.replace("data_", "details.", 1))
 
 

@@ -43,7 +43,7 @@ Something that a person does can come from a page or from a program. So it is a 
 - What someone filled in is read by a form, for a page and for a program. A program sends only some fields, so a form takes `only`, and has just those. What can be put in a field is then said once.
 - An action gets the form as a function that makes it, and calls that once the thing is held. So a form always lies beside what others saved until then.
 
-Adding, changing, moving and removing a thing, its pictures, its places, its copies, box sets, someone's own notes, loans, lists, wish lists and adding what a source found work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it, such as changing several things at once. Sharing stays with the pages, since no program may change it.
+Everything that someone does with things, collections, places, types of their own, loans, lists and wish lists works like this. What goes with what, files, codes, and changing several things at once are in files of their own in `inventory/`, each named `*_actions.py`. Not here, and only on the pages, are accounts, groups, who something is shared with, links that anyone can open, and the server's settings, since no program may change those. Bringing in a file and linking a service are only there too, since someone has to look and choose on the way.
 
 ## Data
 

@@ -1,22 +1,18 @@
 """The pages for putting codes on things and places. tags.py has the rules."""
 
-from contextlib import contextmanager
-
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff.actions import Refused
 from hoardstuff.asked import number, numbers
 
-from . import copies, history, labels, several, tags
-from .access import open_to_change, shelve, shelves_of
+from . import copies, history, labels, tag_actions, tags
+from .access import shelve, shelves_of
 from .looking_up import may_scan
-from .models import Action, Item, Place, Tag
-from .place_actions import open_place
+from .models import Item, Place, Tag
 from .places import Places
 from .searching import matching
 
@@ -26,13 +22,13 @@ SHOWN = 40
 @may_scan
 def item_tags(request, pk):
     """The codes on a thing, and another one for it."""
-    thing = open_to_change(request.user, pk)
+    thing = tag_actions.open_holder(request.user, item=pk)
     return _page(request, thing, reverse("item", args=[pk]))
 
 
 @may_scan
 def place_tags(request, pk):
-    here = open_place(request.user, pk)[1]
+    here = tag_actions.open_holder(request.user, place=pk)
     return _page(request, here, reverse("place", args=[pk]))
 
 
@@ -41,29 +37,22 @@ def _page(request, holder, back: str):
     code = tags.read(asked.get("code", "") or request.GET.get("code", ""))
     if request.method == "POST":
         if "remove" in asked:
-            gone = get_object_or_404(holder.tags, pk=number(asked["remove"]))
-            with _changing(request, holder) as done:
-                gone.delete()
-            history.tell(request, _("%(code)s is off now.") % {"code": gone}, done)
+            did = tag_actions.take_off(request.user, holder, number(asked["remove"]))
+            history.tell(request, did.says, did.done)
             return redirect(_tags_of(holder))
+        one = asked.get("which") == "one"
         try:
-            with _changing(request, holder) as done:
-                holder = _which(request, holder)
-                if "make" in asked:
-                    tags.label_of(holder)
-                    says = _("It has a code now.")
-                else:
-                    code = tags.put_on(request.user, holder, code, instead="instead" in asked)
-                    says = _("%(code)s is on %(called)s now.") % {"code": code, "called": tags.called(holder)}
-        except tags.BadTag as exc:
-            problem = str(exc)
-            if isinstance(exc, tags.Taken) and tags.can_take_off(request.user, exc.by, code):
-                taken = exc.by
-        else:
-            history.tell(request, says, done)
             if "make" in asked:
-                return redirect(_tags_of(holder))
-            return redirect("place", holder.pk) if isinstance(holder, Place) else redirect("item", holder.pk)
+                did = tag_actions.make(request.user, holder, one=one)
+            else:
+                did = tag_actions.put_on(request.user, holder, code, one=one, instead="instead" in asked)
+        except Refused as no:
+            problem, taken = no.says, getattr(no, "by", None)
+        else:
+            history.tell(request, did.says, did.done)
+            if "make" in asked:
+                return redirect(_tags_of(did.thing))
+            return redirect("place" if isinstance(did.thing, Place) else "item", did.thing.pk)
     is_place = isinstance(holder, Place)
     own = holder.code if is_place else next(filter(tags.OURS.fullmatch, map(str, holder.tags.all())), "")
     site = labels.site(request)
@@ -80,24 +69,8 @@ def _page(request, holder, back: str):
     return render(request, "tags.html", context)
 
 
-@contextmanager
-def _changing(request, *holders):
-    with history.doing(request.user, Action.Kind.TAGS) as done:
-        history.watch_rows("tags", *(holder for holder in holders if isinstance(holder, Item)))
-        done.beside.watch_places(*(holder for holder in holders if isinstance(holder, Place)))
-        yield done
-
-
 def _tags_of(holder) -> str:
     return reverse("place_tags" if isinstance(holder, Place) else "item_tags", args=[holder.pk])
-
-
-def _which(request, holder):
-    """What gets the code. A code names one copy, so of several that are counted together one is set apart for it,
-    unless someone says that it is for all of them, such as for a bag of cards."""
-    if isinstance(holder, Place) or request.POST.get("which") != "one":
-        return holder
-    return copies.set_apart(holder, by=request.user) or holder
 
 
 def put(request):
@@ -125,19 +98,12 @@ def put(request):
 @require_POST
 def label_things(request):
     """Gives each of these things a code from here, and shows their labels."""
-    wanted = numbers(request.POST.get("items", "").split(","))
-    things = [thing for thing in several.open_all(request.user, wanted) if thing.can_change(request.user)]
-    if not things:
-        raise PermissionDenied
-    if (left := len(things) - labels.MOST) > 0:
+    did = tag_actions.label_all(request.user, numbers(request.POST.get("items", "").split(",")))
+    if (left := len(did.thing) - labels.MOST) > 0:
         says = ngettext(
             "Only %(most)s labels fit at once. %(left)s thing is left out.",
             "Only %(most)s labels fit at once. %(left)s things are left out.",
             left,
         )
         messages.info(request, says % {"most": labels.MOST, "left": left})
-    things = things[: labels.MOST]
-    with _changing(request, *things):
-        for thing in things:
-            tags.label_of(thing)
-    return redirect(f"{reverse('labels')}?things={','.join(str(thing.pk) for thing in things)}")
+    return redirect(f"{reverse('labels')}?things={','.join(str(thing.pk) for thing in did.beside)}")

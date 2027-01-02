@@ -16,6 +16,7 @@ from hoardstuff.inventory import (
     identifiers,
     looking_up,
     seasons,
+    source_actions,
     tags,
 )
 from hoardstuff.inventory.models import ADDS, CollectionType
@@ -245,3 +246,11 @@ def box_fill(request, pk, sent):
       about="Take a thing out of the box set that it is in.")  # fmt: skip
 def box_out(request, pk):
     return _with_item(request, box_actions.take_out(request.user, pk))
+
+
+@look_door("POST", "items/<int:pk>/refresh", gives=shapes.ITEM_DONE, asks_first=True,
+           about="Ask the source of a thing again.",
+           more="What someone filled in themselves stays. For something without a source it is 404.")  # fmt: skip
+def item_refresh(request, pk):
+    did = source_actions.refresh(request.user, pk)
+    return lambda: {"item": item_told(request, pk), **told(did)}

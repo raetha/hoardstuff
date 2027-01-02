@@ -6,7 +6,6 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff.actions import Refused
@@ -17,9 +16,9 @@ from hoardstuff.lending import loans
 from . import history, place_actions, tags
 from .access import shelve, shelves_of
 from .forms import PlaceForm
-from .models import Action, Item, Place
+from .models import Item, Place
 from .place_actions import open_place
-from .places import Places, put
+from .places import Places
 from .searching import matching
 
 SHOWN = 100
@@ -135,18 +134,15 @@ def place_fill(request, pk):
     found = [item for item in shelve(items, shelves) if places.can_put_in(item, here)]
     if request.method == "POST":
         ticked = set(request.POST.getlist("item"))
-        chosen = [item for item in found if "all" in request.POST or str(item.pk) in ticked]
-        with history.doing(request.user, Action.Kind.PLACE, *chosen) as done:
-            put(chosen, here)
-        if chosen:
-            history.tell(
-                request,
-                ngettext("%(chosen)s thing put in %(path)s.", "%(chosen)s things put in %(path)s.", len(chosen))
-                % {"chosen": len(chosen), "path": here.path},
-                done,
+        try:
+            did = place_actions.fill_up(
+                request.user, pk, [item.pk for item in found if "all" in request.POST or str(item.pk) in ticked]
             )
+        except Refused as no:
+            messages.error(request, no.says)
+        else:
+            history.tell(request, did.says, did.done)
             return redirect("place", pk)
-        messages.error(request, _("Tick what to put here."))
     places.tell(*found[:SHOWN])
     context = {
         "place": here, "query": query, "only": only, "loose": loose, "shelves": shelves.values(),

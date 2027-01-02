@@ -10,11 +10,11 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
+from hoardstuff.actions import Refused
 from hoardstuff.asked import number
 
-from . import boxes, copies, history, identifiers, tags, undoing, whereabouts
+from . import actions, boxes, copies, identifiers, place_actions, tags, undoing
 from .access import open_item, shelve, shelves_of
-from .forms import PlaceForm
 from .looking_up import may_scan
 from .models import Action, Item, Place, Tag
 from .place_actions import open_place
@@ -115,35 +115,22 @@ def _move(request, places: Places, here: Place, thing: Item, count: int) -> Answ
         return Answer(_("%(called)s isn't yours to move.") % {"called": thing.called}, "problem")
     if thing.place_id == here.pk:
         return Answer(_("%(called)s is in %(place)s already.") % {"called": thing.called, "place": here}, "problem")
-    with history.doing(request.user, Action.Kind.PLACE, thing) as done:
-        if not places.can_put(thing):
-            count = thing.copies  # only who may change it can make two things of it
-        places.tell(thing)
-        was, shelf = thing.where, thing.collection
-        came_from = thing.place_id
-        thing = whereabouts.move(thing, count if count > 0 else thing.copies, here, by=request.user)
-        thing.collection = shelf
-    log = [entry for entry in _entries(request) if entry[0] != thing.pk]
-    request.session["moved"] = [[thing.pk, came_from, here.pk, done.action and done.action.pk], *log][:KEPT]
-    values = {"called": thing.called, "place": here, "was": was and was.path}
-    if was:
-        return Answer(_("%(called)s is in %(place)s now. It was in %(was)s.") % values)
-    return Answer(_("%(called)s is in %(place)s now.") % values)
+    came_from = thing.place_id
+    did = actions.put_in(request.user, thing.pk, here.pk, count)
+    log = [entry for entry in _entries(request) if entry[0] != did.thing.pk]
+    request.session["moved"] = [[did.thing.pk, came_from, here.pk, did.done.action and did.done.action.pk], *log][:KEPT]
+    return Answer(did.says)
 
 
 def _put_inside(user, inside: str, here: Place) -> Answer:
     """Puts a place in this one, by the rules of its own form."""
-    places = Places(user, change=True)  # as they are now
-    moved = places.get(inside)
+    moved = Places(user).get(inside)
     if moved is None:
         return Answer(_("Scan it again."), "problem")
-    holder = str(moved.family_id) if moved.family_id else "me"
-    told = {"name": moved.name, "note": moved.note, "parent": here.pk, "holder": holder}
-    form = PlaceForm(told, instance=moved, seen=places)
-    if not form.is_valid():
-        return Answer(" ".join(text for errors in form.errors.values() for text in errors), "problem")
-    form.save()
-    return Answer(_("%(moved)s is in %(place)s now, with all that is in it.") % {"moved": moved, "place": here})
+    try:
+        return Answer(place_actions.put_inside(user, moved.pk, here.pk).says)
+    except Refused as no:
+        return Answer(" ".join(text for errors in no.form.errors.values() for text in errors), "problem")
 
 
 # ---- what was moved, newest first, in the session: [thing, where it was, where it went, the action it was]
