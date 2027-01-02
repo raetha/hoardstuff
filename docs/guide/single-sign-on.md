@@ -39,7 +39,7 @@ Its address for HoardStuff is that of Authelia itself, such as `https://auth.exa
 
 ## Any other service
 
-Make a confidential or “web” client for the authorization code flow, with the redirect address and the scopes `openid`, `profile` and `email`. HoardStuff wants the issuer, the client ID and the client secret. The service has to sign with a key pair (RS256, ES256 or similar), not with the secret.
+Make a confidential or “web” client for the authorization code flow, with the redirect address and the scopes `openid`, `profile` and `email`. HoardStuff wants the issuer, the client ID and the client secret. The service has to sign with a key pair (RS256, ES256, ML-DSA-65 or similar), not with the secret.
 
 ## Google
 

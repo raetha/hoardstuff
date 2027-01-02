@@ -12,6 +12,10 @@
 
 {$DOMAIN} {
 	log
+	# With the post-quantum way to agree on keys (X25519MLKEM768), which Caddy offers by itself.
+	tls {
+		protocols tls1.3
+	}
 	header Strict-Transport-Security max-age=31536000
 
 	# Whoever makes the first account runs the server, so that can't be done from outside.

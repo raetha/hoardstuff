@@ -57,6 +57,7 @@ This describes what HoardStuff is made for. What you may do with it is in its [l
 - [Sign in with Authentik and others](single-sign-on.md): use the accounts people have at your own sign-in service, or at Google
 - [HTTPS and proxies](https.md): certificates, and running behind a reverse proxy
 - [Safely on the internet](internet.md): let others in without opening up your home
+- [Encryption](encryption.md): what is encrypted and how, also against quantum computers
 - [Where details come from](lookups.md): the sources, and the keys that get you more
 - [Getting keys](keys.md): step by step, for each source that wants one
 - [Updates and backups](upkeep.md): keep it current, and keep it safe

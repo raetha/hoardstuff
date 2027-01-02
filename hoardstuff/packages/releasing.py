@@ -188,6 +188,7 @@ def main() -> None:
         sys.exit(f"The last release is number {before['number']}.")
     if given.all and not given.test:
         asked.error("--all is only for test versions: a version that was released is never made again.")
+    print("Signed with", signing.other_half(os.environ["SIGNING_KEY"]), file=sys.stderr)  # no secret: it goes in KEYS
     try:
         key = os.environ["SIGNING_KEY"]
         if given.test:

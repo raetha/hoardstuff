@@ -107,7 +107,7 @@ Set these in your Compose file, or in a `.env` file next to it.
 | `HOARDSTUFF_ACME_DIRECTORY` | Let's Encrypt | Another certificate service that speaks ACME, such as your own step-ca. |
 | `HOARDSTUFF_BACKUPS_DIR` | `/data/backups` | Where [backups](upkeep.md#keep-backups-on-another-disk) go, such as a disk mounted in the container. |
 | `HOARDSTUFF_UNSIGNED_PLUGINS` | `false` | Lets an administrator add [services and features that nobody checked](marketplace.md#add-a-package-from-a-file). Their code can do anything on your server. |
-| `HOARDSTUFF_DATABASE_URL` | what you chose at the first start | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. |
+| `HOARDSTUFF_DATABASE_URL` | what you chose at the first start | `postgres://user:password@host/name` or `mariadb://user:password@host/name`. Write special characters in the password as `%40` and so on. For one on another machine, [have the connection encrypted](encryption.md#a-database-on-another-machine). |
 | `HOARDSTUFF_REDIS_URL` | | `redis://host:6379`, for Redis or Valkey. Only needed with more than one worker, whichever database you use: see [Workers and Valkey](install.md#workers-and-valkey). |
 | `HOARDSTUFF_ALLOWED_HOSTS` | `*` | Host names to answer to, separated by commas. |
 | `HOARDSTUFF_WORKERS`, `HOARDSTUFF_THREADS` | `1`, `16` | How many copies of HoardStuff answer people, and how many requests each takes at once. One worker is right for most homes, and more than one needs Redis or Valkey: see [Workers and Valkey](install.md#workers-and-valkey). |

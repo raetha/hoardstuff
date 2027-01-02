@@ -20,7 +20,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.lookup.doubt import LONGEST, address, clean
 from hoardstuff.plugins.web import ServiceError, send
 
-from . import WELL_KNOWN, Service
+from . import WELL_KNOWN, Service, post_quantum
 
 log = logging.getLogger("hoardstuff.signing_in")
 
@@ -32,7 +32,19 @@ KEEP_FAILURE = 30  # so that a service that is down can't hold up every worker h
 TIMEOUT = (5, 10)
 BAD_CLIENT = ("invalid_client", "unauthorized_client")
 # Only kinds with a public key. With the others the client secret signs, or nothing does.
-ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA")
+ALGORITHMS = (
+    "RS256",
+    "RS384",
+    "RS512",
+    "PS256",
+    "PS384",
+    "PS512",
+    "ES256",
+    "ES384",
+    "ES512",
+    "EdDSA",
+    *post_quantum.KINDS,
+)
 
 
 class Refused(Exception):
@@ -247,7 +259,7 @@ def _claims(service: Service, known: dict, token, nonce: str) -> dict:
         key = _key(service, header.get("kid"))
         claims = jwt.decode(
             token,
-            jwt.PyJWK(key, algorithm=algorithm),
+            key if algorithm in post_quantum.KINDS else jwt.PyJWK(key, algorithm=algorithm),
             algorithms=[algorithm],
             audience=service.client_id,
             issuer=known["issuer"],

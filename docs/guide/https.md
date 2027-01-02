@@ -6,7 +6,7 @@ Whoever runs the server finds all of this under **Server settings → HTTPS and 
 
 ## HoardStuff's own https
 
-It answers on port 8443 of the container as soon as it has a certificate. To open it without a port in the address, give it the usual ones in your `.env` file and start the container again:
+It speaks TLS 1.3 only, which every browser since 2020 knows, and [post-quantum encryption](encryption.md) with those that can. It answers on port 8443 of the container as soon as it has a certificate. To open it without a port in the address, give it the usual ones in your `.env` file and start the container again:
 
 ```sh
 PORT=80

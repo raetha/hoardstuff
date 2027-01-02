@@ -46,3 +46,5 @@ tls:
     default:
       # Nothing for visitors who don't know the name, such as those trying every address.
       sniStrict: true
+      # With the post-quantum way to agree on keys (X25519MLKEM768), which Traefik offers by itself.
+      minVersion: VersionTLS13

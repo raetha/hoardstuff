@@ -2,7 +2,7 @@ import logging
 
 import segno
 from django.contrib import messages
-from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth import HASH_SESSION_KEY, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.contrib.auth.views import LoginView
@@ -511,6 +511,9 @@ def confirm(request):
             if not request.user.check_password(request.POST.get("password", "")):
                 raise two_step.Refused(_("That password isn't right."))
             two_step.clear_tries(request.user)
+            # A password that was kept in an older way is now kept in today's, which would end this session too.
+            if request.user.get_session_auth_hash() != request.session.get(HASH_SESSION_KEY):
+                update_session_auth_hash(request, request.user)
             two_step.confirm(request)
             return redirect(request.session.pop("confirming", "account"))
         except two_step.Refused as refused:

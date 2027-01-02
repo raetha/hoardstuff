@@ -40,7 +40,11 @@ PENDING_FOR = 10 * 60  # how long a right password waits for the second step
 CHALLENGE_FOR = 5 * 60
 CONFIRMED_FOR = 15 * 60  # how long after signing in security settings can be changed
 MAX_TRIES = 5
+# What a new passkey may sign with, the best first: a device makes the first one it can. ML-DSA is post-quantum.
 ALGORITHMS = [
+    COSEAlgorithmIdentifier.ML_DSA_65,
+    COSEAlgorithmIdentifier.ML_DSA_87,
+    COSEAlgorithmIdentifier.ML_DSA_44,
     COSEAlgorithmIdentifier.EDDSA,
     COSEAlgorithmIdentifier.ECDSA_SHA_256,
     COSEAlgorithmIdentifier.RSASSA_PKCS1_v1_5_SHA_256,
