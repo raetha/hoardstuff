@@ -303,7 +303,7 @@ def add(request, pk):
             return redirect(f"{reverse('wish_add', args=[pk])}?{urlencode({'type': kind.slug if kind else ANYTHING})}")
         return _add_link(request, found)
     looks_for = kind.lookup if kind else "barcode"
-    words, result = looking_up.answer(request, looks_for)
+    words, result = looking_up.answer(request.GET, looks_for)
     if "type" in request.GET:
         request.session["wishing-for"] = kind.slug if kind else ANYTHING
     if result:

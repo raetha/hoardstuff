@@ -45,6 +45,7 @@
     {"name": "Bookshop.org", "by_country": {"com": "https://bookshop.org/search?keywords={q}", "co.uk": "https://uk.bookshop.org/search?keywords={q}"}},
     {"name": "AbeBooks", "url": "https://www.abebooks.com/servlet/SearchResults?kn={q}"}
   ],
+  "sold_as": {"categories": ["Books", "Print Books", "E-books", "Audiobooks"], "words": ["paperback", "hardcover", "hardback", "audiobook"]},
   "fields": [
     {
       "key": "format",
@@ -75,7 +76,7 @@
       "called": ["number of pages", "page count"]
     },
     {"key": "language", "label": "Language", "kind": "text"},
-    {"key": "subjects", "label": "Subjects", "kind": "list", "subject": true, "work": true},
+    {"key": "subjects", "label": "Subjects", "kind": "list", "work": true},
     {
       "key": "summary",
       "label": "Summary",

@@ -39,6 +39,7 @@
     }
   },
   "shop_words": ["title", "data.format"],
+  "sold_as": {"categories": ["DVDs & Videos", "DVDs & Blu-rays", "DVDs", "Blu-ray"], "words": ["DVD", "Blu-ray", "Blu ray", "Bluray", "4K Ultra HD", "UHD", "VHS", "LaserDisc"]},
   "fields": [
     {
       "key": "format",
@@ -74,7 +75,7 @@
       "called": ["runtime", "length", "running time"]
     },
     {"key": "cast", "label": "Cast", "kind": "list", "work": true, "called": ["actors", "actor"]},
-    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "column": true, "called": ["genres"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
     {"key": "studio", "label": "Studio", "kind": "text", "called": ["studios"]},
     {"key": "certificate", "label": "Certificate", "kind": "text", "called": ["audience rating", "age rating"]},
     {"key": "region", "label": "Region", "kind": "text"},

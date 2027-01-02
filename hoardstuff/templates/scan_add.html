@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Add by scanning" %} · {% endblock %}
+{% block head %}{% for script in kind.camera.camera_scripts %}<script src="{{ script }}" defer></script>
+{% endfor %}<script src="{% static 'scan.js' %}" defer></script>
+{% endblock %}
+{% block main %}
+<div class="wrap">
+  <h1>{% translate "Add by scanning" %}</h1>
+  {% include "_scan_ways.html" %}
+  <p style="margin-top:10px">{% translate "Scan one thing after another, whatever it is. Each goes in the collection it belongs in, and you are only asked when you have to choose or have it already." %}</p>
+  <form id="finder" class="scan" data-plain data-stream data-looks data-hint="{% if kind %}{% translate "Hold a barcode or a card in the frame." %}{% else %}{% translate "Hold a barcode in the frame." %}{% endif %}" action="{% url 'scan_add' %}" method="post" style="margin-top:20px">{% csrf_token %}
+    <label class="hide" for="scan">{% translate "Barcode or ISBN" %}</label>
+    <input id="scan" name="q" maxlength="{{ longest }}" placeholder="{% translate "Barcode or ISBN" %}" autocomplete="off"{% if not answer %} autofocus{% endif %}>
+    <button class="btn go">{% translate "Add" %}</button>
+    <button class="btn" type="button" id="open-camera"{% if not answer %} data-start{% endif %} hidden>{% translate "Scan with the camera" %}</button>
+  </form>
+  {% include "_camera.html" %}
+  <div id="results">{% include "_scanned_in.html" %}</div>
+</div>
+{% endblock %}

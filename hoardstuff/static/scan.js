@@ -167,6 +167,7 @@
     ready: (yes) => (closest.disabled = !yes),
     keepsPhoto: () => Boolean(keeps?.checked),
   });
+  const hint = () => finder.dataset.hint ?? seer?.hint ?? gettext("Hold a barcode in the frame.");
   // How much of the camera's height is on screen, in its own pixels.
   const shownHeight = () => video.clientHeight / Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
 
@@ -211,7 +212,7 @@
         last = { code, seen: now };
         waiting = true;
         navigator.vibrate?.(60);
-        tell(line, oneByOne ? gettext("Got it…") : gettext("Got it. Looking it up…"));
+        tell(line, oneByOne && !("looks" in finder.dataset) ? gettext("Got it…") : gettext("Got it. Looking it up…"));
         lookUp(code);
       }
       candidate = code ?? "";
@@ -257,7 +258,7 @@
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
       seer?.opened();
-      tell(line, seer?.hint ?? gettext("Hold a barcode in the frame."));
+      tell(line, hint());
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
     } catch (error) {
@@ -400,7 +401,7 @@
   if (oneByOne) {
     finder.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (input.value.trim()) send(finder);
+      if (input.value.trim() || pictured.isConnected) send(finder);
     });
     results.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -410,7 +411,7 @@
       if (!event.target.closest("[data-skip]")) return;
       event.preventDefault();
       $("[data-kind]", results)?.remove();
-      tell(line, gettext("Hold a barcode in the frame."));
+      tell(line, hint());
       goOn();
     });
   }

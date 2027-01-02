@@ -1,6 +1,23 @@
 # Adding things
 
-To see whether you have something already, use the [scan button at the top of every page](phone.md). To add things, open a collection and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.
+To see whether you have something already, use the [scan button at the top of every page](phone.md). To add things of any type, [scan them](#scan-anything). To add to one collection, open it and choose **Add**. There is one box for everything: scan a barcode, or type a barcode, an ISBN, a title or a name.
+
+## Scan anything
+
+Choose the scan button at the top of any page, then **Add it**. Scan one thing after another, whatever it is: HoardStuff works out which collection each belongs in, and puts it there. The list under it shows what was added, each with **Undo**.
+
+It stops and asks when:
+
+- **you have it already.** **One more copy** counts a second one, and **Add it separately** keeps it as a thing of its own. **Skip it** adds nothing.
+- **several of your collections fit.** Pick one. Tick **Put everything of this type there from now on** to go through a pile without being asked each time.
+- **it can't be told what it is for sure,** such as two films with the same name. Pick the right one.
+- **you have no collection for it.** It says what shops call the thing, and offers to start a collection of the right type.
+
+Someone else's copy doesn't stop it: you are only told that they have it too. In a shared collection, what you scan is yours.
+
+With a collection of card games, it also recognizes [a card held in front of the camera](#a-card-without-a-barcode), and always asks which printing it is.
+
+Books, comics and music are known by their number. For anything else HoardStuff asks UPCitemdb what shops call it, which answers 100 questions a day for free. After that, add things in their own collection by name, or go on the next day.
 
 ## Scan a barcode
 
@@ -22,7 +39,7 @@ Film and game databases don't know barcodes. For those, the barcode gives the pr
 
 A book's own barcode starts with 978 or 979. Older paperbacks often have a shop's barcode on the back, and their own inside the front cover.
 
-If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick. Did you scan it into the wrong collection? Your collections of other types are offered there too, and one tap looks it up for one of those.
+If nobody knows the barcode, look for the thing by name from there. The barcode is kept and saved with what you pick. Did you scan it into the wrong collection? **Find the right collection for it** looks the same barcode up again for all of them, so you don't have to scan it twice.
 
 ### A card without a barcode
 

@@ -154,7 +154,8 @@ class Plugin:
         raise NotImplementedError
 
     def in_shops(self, barcode: str) -> list[Candidate]:
-        """What shops call the thing with this barcode. That name is then looked for."""
+        """What shops call the thing with this barcode. That name is then looked for. What they sort it under goes in
+        `data["category"]`, and helps to find the collection for it."""
         raise NotImplementedError
 
     def search(self, words: Words, kind: str, page: int = 1) -> list[Candidate]:

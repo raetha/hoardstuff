@@ -30,6 +30,7 @@
     "types": ["Game", "Product"],
     "names": {}
   },
+  "sold_as": {"categories": ["Board Games", "Card Games", "Dice Games"], "words": ["board game", "card game", "dice game", "strategy game", "party game"]},
   "fields": [
     {
       "key": "format",
@@ -53,7 +54,7 @@
     {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years", "column": true},
     {"key": "complexity", "label": "Complexity (1 to 5)", "kind": "text", "column": "Complexity"},
     {"key": "publisher", "label": "Publisher", "kind": "text", "called": ["publisher name"]},
-    {"key": "mechanics", "label": "Mechanics", "kind": "list", "subject": true, "work": true},
+    {"key": "mechanics", "label": "Mechanics", "kind": "list", "work": true},
     {
       "key": "summary",
       "label": "Summary",

@@ -18,7 +18,6 @@
   "signable": true,
   "plugins": { "decks": {}, "card-scanning": {} },
   "features": {
-    "maker_is_subject": true,
     "one_card": true,
     "has_sets": true,
     "quiet": true,
@@ -52,6 +51,7 @@
   "shops": [
     {"name": "TCGplayer", "url": "https://www.tcgplayer.com/search/all/product?q={q}"}
   ],
+  "sold_as": {"categories": ["Collectible Trading Cards", "Trading Card Games"], "words": ["trading card", "trading cards", "trading card game", "booster pack"]},
   "fields": [
     {
       "key": "finish",

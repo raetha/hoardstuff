@@ -38,6 +38,7 @@
   "shops": [
     {"name": "Steam", "url": "https://store.steampowered.com/search/?term={q}", "only": {"data.platform": ["Windows", "Mac", "Linux"]}}
   ],
+  "sold_as": {"categories": ["Video Games", "Video Game Software"], "words": ["video game", "PlayStation", "PS1", "PS2", "PS3", "PS4", "PS5", "PSP", "Xbox", "Nintendo Switch", "Nintendo DS", "Nintendo 3DS", "Nintendo Wii", "Wii", "Wii U", "GameCube", "Game Boy", "Sega Genesis"]},
   "fields": [
     {
       "key": "platform",
@@ -74,7 +75,7 @@
     {"key": "edition", "label": "Edition", "kind": "text"},
     {"key": "publisher", "label": "Publisher", "kind": "text", "called": ["publisher name"]},
     {"key": "region", "label": "Region", "kind": "text"},
-    {"key": "genre", "label": "Genre", "kind": "list", "subject": true, "work": true, "column": true, "called": ["genres"]},
+    {"key": "genre", "label": "Genre", "kind": "list", "work": true, "column": true, "called": ["genres"]},
     {"key": "modes", "label": "Ways to play", "kind": "list", "work": true},
     {"key": "max_players", "label": "Most players", "kind": "number"},
     {"key": "age_rating", "label": "Age rating", "kind": "text"},

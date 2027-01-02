@@ -18,6 +18,7 @@ from hoardstuff.importing import filling
 
 from . import (
     additions,
+    arrivals,
     art_views,
     boxes,
     copies,
@@ -86,7 +87,7 @@ def item_find(request, pk):
     box = _box(request, shelf)
     can_fill = [] if box else into_bundle.open_to(shelf, request.user)
     into = into_bundle.filling(request, shelf, can_fill)
-    words, result = looking_up.answer(request, shelf.type.lookup)
+    words, result = looking_up.answer(request.GET, shelf.type.lookup)
     # A barcode nothing was found for stays with the thing when it is then found by name.
     code = identifiers.parse(request.GET.get("code", ""))
     if result:
@@ -118,11 +119,9 @@ def item_find(request, pk):
         elif result.of:
             by_hand |= {"title": result.of.title, "maker": result.of.maker}
         by_hand["box"], by_hand["into"] = box and box.pk, into and into.pk
-        if result.identifier and not result.candidates and not box:
-            # Scanned into the wrong collection? One that asks the same sources knows no more.
-            elsewhere = {pk: other for pk, other in shelves_of(request.user).items() if pk != shelf.pk}
-            could = looking_up.could_hold(elsewhere, result.identifier, "")
-            context["adding"] = [other for other in could if other.type.lookup != shelf.type.lookup]
+        if result.identifier and not box and looking_up.belongs_elsewhere(result, shelf.type, shelves_of(request.user)):
+            # Scanned into the wrong collection. The scanner that takes anything knows the right one.
+            context["elsewhere_href"] = f"{reverse('scan_add')}?{urlencode({'q': result.identifier})}"
         context["by_hand"] = urlencode({key: value for key, value in by_hand.items() if value})
     owners = owners_for(shelf, request.user) if not box else []
     context |= {"whose": adding_for(request, shelf), "owners": owners if len(owners) > 1 < len(shelf.people) else []}
@@ -161,16 +160,7 @@ def item_quick_add(request, pk):
 
     def new(many: int) -> Item:
         item = _begin(request, shelf, box, Places(request.user))
-        details.take(item, found)
-        if finish:
-            # The person's own word, which no source takes back.
-            details.write(item, "data.finish", finish)
-            item.edited = [*item.edited, "data.finish"]
-        if not box:
-            item.copies = many
-        item.save()
-        history.made(item)
-        additions.find_listed(item)
+        arrivals.take_in(item, found, finish=finish, copies=item.copies if box else many)
         return item
 
     many = 1 if box else asked.how_many(request.POST.get("copies"), copies.MOST)

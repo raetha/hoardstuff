@@ -173,8 +173,9 @@ def test_what_nobody_knows_may_be_for_another_collection(client, people, shelf, 
         for who, name, slug in (("robin", "Films", "dvds"), ("robin", "More films", "dvds"), ("sam", "Songs", "music"))
     )
     page = client.get(reverse("item_find", args=[films.pk]), {"q": "9780441013593"})
-    assert [one.name for one in page.context["adding"]] == ["Robin's books"]  # more films know no more
-    there = f"{reverse('item_find', args=[shelf.pk])}?q=9780441013593"
-    assert "Look it up for another collection" in page.text and there in page.text
+    assert f'href="{reverse("scan_add")}?q=9780441013593"' in page.text and "Is it something else?" in page.text
     # A name says nothing about what it is.
-    assert "another collection" not in client.get(reverse("item_find", args=[films.pk]), {"q": "Dune"}).text
+    assert "something else" not in client.get(reverse("item_find", args=[films.pk]), {"q": "Dune"}).text
+    # More films know no more.
+    shelf.delete()
+    assert "something else" not in client.get(reverse("item_find", args=[films.pk]), {"q": "9780441013593"}).text
