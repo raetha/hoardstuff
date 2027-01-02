@@ -15,7 +15,7 @@ from hoardstuff.inventory import boxes, covers, details
 from hoardstuff.inventory.models import Item, PersonalType
 from hoardstuff.inventory.refresh import refresh, refresh_details
 from hoardstuff.lookup import Candidate
-from hoardstuff.lookup.series import plain_name
+from hoardstuff.lookup.series import _titles, plain_name
 
 
 def _found(**more):
@@ -165,6 +165,35 @@ def test_a_long_text_takes_no_time(shelf, people):
     assert plain_name(gap) == "x"
     assert [item.title for item in boxes.add_titles(box, gap, by=people["alex"])] == ["x"]
     assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("name", "plain"),
+    [
+        ("The Dune saga", "dune"),
+        ("Dune  (Vol. 2) book series ", "dune"),
+        ("Ms. Marvel (2014)", "msmarvel2014"),
+        ("Ms. Marvel (2014) (Marvel Comics)", "msmarvel2014"),
+        ("Dune (never closed", "duneneverclosed"),
+        ("Series", "series"),
+    ],
+)
+def test_a_series_by_any_name(name, plain):
+    assert plain_name(name) == plain
+
+
+@pytest.mark.parametrize(
+    ("title", "found"),
+    [
+        ("Dune: A Novel", ["duneanovel", "dune", "novel"]),
+        ("Alien - Director's Cut", ["aliendirectorscut", "alien"]),
+        ("Dune: Messiah - Special Edition", ["dunemessiahspecialedition", "dune", "messiahspecialedition"]),
+        ("Dune (Dune #1) [Hardcover]", ["dunedune1hardcover", "dune"]),
+        ("Spider-Man: Blue", ["spidermanblue"]),
+    ],
+)
+def test_what_a_title_may_be_called(title, found):
+    assert _titles(title, "Dune") == found
 
 
 # ---- the job

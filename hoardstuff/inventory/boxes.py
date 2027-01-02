@@ -65,8 +65,8 @@ def add_titles(box: Item, text: str, *, by) -> list[Item]:
     has, made = box.collection.type.has, []
     for line in text.splitlines()[:MOST_LINES]:
         item, title = start(box, by=by), " ".join(line[:LONGEST_LINE].split())
-        if dated := re.fullmatch(r"(.+?)\s*\((\d{4})\)", title, re.ASCII):
-            title, item.year = dated[1], int(dated[2])
+        if (dated := re.search(r" ?\((\d{4})\)$", title, re.ASCII)) and dated.start():
+            title, item.year = title[: dated.start()], int(dated[1])
         if has.seasons:
             title, held, _ = seasons.from_shop(title)
             item.data |= {seasons.FIELD: held} if held else {}

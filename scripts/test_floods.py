@@ -56,6 +56,7 @@ WAYS = {
 
 def trusting() -> ssl.SSLContext:
     context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # the server made its own just now
     return context
 

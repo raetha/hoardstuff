@@ -391,8 +391,9 @@ def test_searches_at_shops(dune, people, xmas, books):
     assert "Amazon" not in urls(dune)  # its page is known
     dune.identifier = "9798640841732"
     assert urls(dune)["Amazon"] == "https://www.amazon.com/s?k=9798640841732"
-    assert "uk.bookshop.org" in urls(dune, "amazon.co.uk")["Bookshop.org"]
-    assert "ebay.co.uk" in urls(dune, "amazon.co.uk")["eBay"] and "Bookshop.org" not in urls(dune, "amazon.de")
+    assert urls(dune, "amazon.co.uk")["Bookshop.org"].startswith("https://uk.bookshop.org/")
+    assert urls(dune, "amazon.co.uk")["eBay"].startswith("https://www.ebay.co.uk/")
+    assert "Bookshop.org" not in urls(dune, "amazon.de")
     assert "Amazon" not in urls(dune, "none") and "Amazon" not in urls(dune, "amazon.com.evil.example")
     game = Wish.objects.create(list=xmas, title="Portal & 2", type=CollectionType.objects.get(slug="video-games"))
     game.found = {"data": {"platform": "Windows"}}

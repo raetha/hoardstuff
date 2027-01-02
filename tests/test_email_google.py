@@ -104,7 +104,7 @@ def test_connecting_an_account_and_sending_from_it(client, there):
     assert headers["Authorization"] == "Bearer for-an-hour"
     message = message_from_bytes(base64.urlsafe_b64decode(body["raw"]), policy=policy.default)
     assert message["To"] == "robin@example.org" and message["From"] == f"HoardStuff <{ACCOUNT}>"
-    assert "hoard.example.org" in message.get_content()
+    assert "HoardStuff at https://hoard.example.org can send" in message.get_content()
 
     siteconfig.save("mail_from", "things@example.org")
     mail.send("robin@example.org", "test")

@@ -115,35 +115,36 @@ def _reason(answer) -> str:
     )
 
 
-def _with_secret(name: str, signin: SecretSignIn, url: str, *held: str, **more):
-    """The status, and what was answered: a token and its secret when all is well."""
+def _send_signed(name: str, signin: SecretSignIn, url: str, *held: str, **more) -> tuple:
+    """The status, a token and its secret when all is well, and otherwise what was answered, for the log. Never both,
+    so that what goes to the log can't hold a token."""
     headers = {
         "Authorization": signed(signin.client_id, signin.client_secret, *held, **more),
         "Content-Type": "application/x-www-form-urlencoded",
     }
     status, answer = send(name, url, headers=headers, method="POST" if held else "GET", text=True)
     if status != 200:
-        return status, answer
+        return status, (), answer
     given = dict(parse_qsl(answer))
     if not given.get("oauth_token") or not given.get("oauth_token_secret"):
         raise ServiceError(_("%(name)s sent something that can't be read.") % {"name": name})
-    return status, (given["oauth_token"], given["oauth_token_secret"])
+    return status, (given["oauth_token"], given["oauth_token_secret"]), None
 
 
 def _begin_with_secret(name: str, signin: SecretSignIn, back: str) -> Pending:
-    status, answer = _with_secret(name, signin, signin.start, **({"oauth_callback": back} if back else {}))
+    status, tokens, refusal = _send_signed(name, signin, signin.start, **({"oauth_callback": back} if back else {}))
     if back and status in (400, 401, 403):  # it may not like the address of a server at home
-        status, answer = _with_secret(name, signin, signin.start)
+        status, tokens, refusal = _send_signed(name, signin, signin.start)
         back = ""
     if status == 200:
         return Pending(
             code="",
-            link=f"{signin.approve}?{urlencode({'oauth_token': answer[0]})}",
-            device_code=" ".join(answer),
+            link=f"{signin.approve}?{urlencode({'oauth_token': tokens[0]})}",
+            device_code=" ".join(tokens),
             expires_at=time.time() + 15 * 60,
             returns=bool(back),
         )
-    log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
+    log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(refusal))
     if status in (400, 401, 403):
         raise ServiceError(
             _("%(name)s doesn't know this server. Its owner has to check the key and secret under Services.")
@@ -158,10 +159,10 @@ def _finish_with_secret(name: str, signin: SecretSignIn, pending: Pending, code:
     if time.time() > pending.expires_at:
         raise SignInNeeded(_("That took too long. Start again for a new code."))
     token, _space, secret = pending.device_code.partition(" ")
-    status, answer = _with_secret(name, signin, signin.token, token, secret, oauth_verifier=code)
+    status, tokens, refusal = _send_signed(name, signin, signin.token, token, secret, oauth_verifier=code)
     if status == 200:
-        return Tokens(" ".join(answer))
-    log.warning("%s didn't finish a sign-in (%s, %s)", name, status, _reason(answer))
+        return Tokens(" ".join(tokens))
+    log.warning("%s didn't finish a sign-in (%s, %s)", name, status, _reason(refusal))
     if status in (400, 401, 403):
         raise ServiceError(_("%(name)s doesn't take that code. Check it, or start again.") % {"name": name})
     raise ServiceError(_("%(name)s couldn't finish signing in (%(status)s).") % {"name": name, "status": status})

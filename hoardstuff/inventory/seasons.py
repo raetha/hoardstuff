@@ -43,13 +43,13 @@ def parse(value) -> list[str]:
     """The numbers in "1-3, 5" or a list of them, in order and each once. Raises BadSeasons for anything else."""
     parts = value if isinstance(value, list | tuple) else re.split(r"[,;&+]|\band\b", str(value).lower())
     found = set()
-    for part in (str(part).strip().lower() for part in parts):
+    for part in (" ".join(str(part).lower().split()) for part in parts):
         if not part:
             continue
         if part == "specials":
             found.add(0)
             continue
-        span = re.fullmatch(r"(?:seasons?|s)?\s*(\d{1,4})(?:\s*(?:-|–|to)\s*(\d{1,4}))?", part, re.ASCII)
+        span = re.fullmatch(r"(?:seasons?|s)? ?(\d{1,4})(?: ?(?:-|–|to) ?(\d{1,4}))?", part, re.ASCII)
         if not span:
             raise BadSeasons(part)
         low, high = int(span[1]), int(span[2] or span[1])
@@ -151,7 +151,7 @@ def from_shop(title: str) -> tuple[str, list[str], bool]:
     before, after = title[: said.start()].rstrip(), title[said.end() :].lstrip()
     if before.endswith("("):
         after = after.removeprefix(")")
-    left = f"{re.sub(r'[-:|,–( ]+$', '', before)} {after}"
+    left = f"{before.rstrip('-:|,–( ')} {after}"
     return re.sub(r"\s+", " ", left).strip(), numbers, whole
 
 

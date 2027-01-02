@@ -7,10 +7,15 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 
 # What publishers and shops put behind a title: "Small Gods: A Discworld Novel", "Alien - Director's Cut".
-TAIL = r"\s*[:\-–]\s+[^:]*\b(novel|edition|book|volume|vol|part|cut|version|remastered|hd|4k)\b[^:]*$"
-SORT_OF_SERIES = (
-    r"\s+(book |film |novel |video game )?(series|collection|franchise|trilogy|saga|cycle|novels|books|films)\s*$"
+# Each of these is looked for in a time that only grows with the text. Two repeats that can take the same letters would
+# make it grow much faster (docs/architecture.md, "What one person can use up").
+TAIL_STARTS = re.compile(r"[:\-–]\s")
+IN_TAIL = re.compile(r"\b(novel|edition|book|volume|vol|part|cut|version|remastered|hd|4k)\b", re.IGNORECASE)
+SORT_OF_SERIES = re.compile(
+    r" (book |film |novel |video game )?(series|collection|franchise|trilogy|saga|cycle|novels|books|films)$",
+    re.IGNORECASE,
 )
+CLOSES = {"(": ")", "[": "]"}
 LONGEST = 300  # letters of a title or name that are looked at, since a source can send any number
 MOST = 2000  # things in one series that are kept. The largest theme of LEGO has about 1,500
 RUN = 500  # numbers in a row that are worth counting, when no source lists them
@@ -29,20 +34,37 @@ def plain_title(title: str) -> str:
     return _letters(re.sub(r"^(the|an?)\s+(?=\S)", "", title.strip().casefold()))
 
 
+def _without_brackets(text: str, *, years: bool = False) -> str:
+    """Without what is in brackets, or with *years* all but a year in them. A bracket that never closes stays."""
+    left, at = [], 0
+    for opened in re.finditer(r"[(\[]", text):
+        start, end = opened.start(), text.find(CLOSES[opened[0]], opened.end())
+        if start < at or end < 0 or (years and (opened[0] == "[" or re.fullmatch(r"\d{4}", text[start + 1 : end]))):
+            continue
+        left.append(text[at:start])
+        at = end + 1
+    return " ".join([*left, text[at:]])
+
+
+def _without_tail(text: str) -> str:
+    """Without an end such as ": A Novel" or " - Special Edition"."""
+    tail = TAIL_STARTS.search(text, max(text.rfind(":"), 0))
+    return text[: tail.start()] if tail and IN_TAIL.search(text, tail.end()) else text
+
+
 def plain_name(name: str) -> str:
     """A series' name without what only some sources add, so "The Dune saga" is "Dune".
 
     A year stays: "Ms. Marvel (2014)" and "Ms. Marvel (2016)" are two runs of a comic."""
     name = " ".join(name[:LONGEST].split())
-    name = re.sub(r"\((?!\d{4}\))[^)]*\)", " ", name)
-    return plain_title(re.sub(SORT_OF_SERIES, "", name, flags=re.IGNORECASE))
+    return plain_title(SORT_OF_SERIES.sub("", _without_brackets(name, years=True).rstrip()))
 
 
 def _titles(title: str, series: str) -> list[str]:
     """What it may be called in a list, the surest first."""
     title = " ".join(title[:LONGEST].split())
-    bare = re.sub(r"\([^)]*\)|\[[^]]*\]", " ", title).strip() or title
-    found = [title, bare, re.sub(TAIL, "", bare, flags=re.IGNORECASE)]
+    bare = _without_brackets(title).strip() or title
+    found = [title, bare, _without_tail(bare)]
     before, colon, after = bare.partition(":")
     if colon and plain_name(before) == plain_name(series):
         found.append(after)

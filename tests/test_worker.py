@@ -111,7 +111,9 @@ def certified(monkeypatch, settings, tmp_path, port):
     monkeypatch.setattr(certificate, "_seen", ())
     monkeypatch.setattr(https, "PORT", port)
     certificate.save(*make(HOST), certificate.UPLOADED)
-    yield ssl.create_default_context(cadata=certificate.saved().read_text().split("-----BEGIN PRIVATE")[0])
+    trusting = ssl.create_default_context(cadata=certificate.saved().read_text().split("-----BEGIN PRIVATE")[0])
+    trusting.minimum_version = ssl.TLSVersion.TLSv1_2
+    yield trusting
 
 
 def test_requests_one_after_another_and_all_at_once(serve):

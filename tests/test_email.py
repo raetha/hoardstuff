@@ -310,7 +310,7 @@ def test_setting_it_up_in_the_browser(client, people, outbox):
              "mail_password": "hunter2-hunter2", "mail_from": "me@example.net", "mail_through": "server"}  # fmt: skip
     client.post(reverse("mail"), given)
     page = client.get(reverse("mail")).text
-    assert "smtp.example.net" in page and "hunter2-hun" not in page and '<option value="tls" selected>' in page
+    assert 'value="smtp.example.net"' in page and "hunter2-hun" not in page and '<option value="tls" selected>' in page
     client.post(reverse("mail"), {**given, "mail_port": "many"})
     client.post(reverse("mail"), {**given, "mail_from": "me@example.net, you@example.net"})
     client.post(reverse("mail"), {**given, "mail_security": "maybe"})

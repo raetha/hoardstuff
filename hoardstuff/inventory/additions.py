@@ -24,7 +24,7 @@ from .models import ADDS, HERE, Addition, AdditionList, Collection, Item, _witho
 log = logging.getLogger(__name__)
 KINDS = ("Expansion", "Accessory")  # of a board game, that belong with another one
 # Where the name of the game ends in that of its expansion: "Catan: Seafarers", "Root – The Exiles".
-ENDS = re.compile(r"\s*[:–—(]|\s-\s")
+ENDS = re.compile(r"[:–—(]|\s-\s")
 AT_A_TIME = 10
 BASE_HERE = {f"base__{name}": value for name, value in HERE.items()}
 ITEM_HERE = {f"item__{name}": value for name, value in HERE.items()}

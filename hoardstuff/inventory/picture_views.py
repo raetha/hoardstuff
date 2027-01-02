@@ -32,7 +32,7 @@ def public_cover(request, token, pk, name):
 
 def cover_of(thing, name):
     """The picture of a thing with this file name, for someone who may open the thing."""
-    parts = re.fullmatch(r"(\w+)(-[sm])?\.jpg", name)
+    parts = re.fullmatch(r"(\w{1,40})(-[sm])?\.jpg", name)
     if not parts:
         raise Http404
     whole, size = f"{parts[1]}.jpg", parts[2] or ""

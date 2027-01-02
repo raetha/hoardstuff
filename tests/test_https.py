@@ -1,5 +1,6 @@
 """HTTPS with a certificate of our own, and who a request is from behind a reverse proxy."""
 
+import ssl
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -265,6 +266,7 @@ def test_a_new_certificate_is_used_without_a_restart():
     certificate.save(*make(HOST), certificate.UPLOADED)
     first = certificate.context()
     assert first is not None and certificate.context() is first
+    assert first.minimum_version == ssl.TLSVersion.TLSv1_2
     certificate.save(*make(HOST), certificate.UPLOADED)
     second = certificate.context()
     assert second is not first

@@ -140,7 +140,7 @@ def upload(request, pk):
         elif sum(file.size for file in files) > MOST_BYTES:
             problem = _("That is more than 200 MB. Bring in fewer files at a time.")
         elif len(files) == 1 and (back := restoring_views.take(request.user, files[0], shelf)):
-            return redirect(f"{reverse('bring_back_check', args=[back.pk])}?into={pk}")
+            return redirect(reverse("bring_back_check", args=[back.pk], query={"into": shelf.pk}))
         else:
             waiting = Upload(user=request.user, collection=shelf, names=[file.name[:200] for file in files])
             waiting.keep(files)

@@ -169,8 +169,8 @@ def _give(request, found: WishList, pk: int):
     """Marks a thing as someone's gift, or takes that back."""
     if found.owner_id == request.user.pk or not found.gifts:
         raise PermissionDenied
-    back = redirect(f"{found.href}#wish-{pk}")
     wish = _wish(found, pk)
+    back = redirect(wish.href)
     if "undo" in request.POST:
         mine = [gift for gift in wish.gifts.all() if _is_mine(request)(gift)]
         if mine:

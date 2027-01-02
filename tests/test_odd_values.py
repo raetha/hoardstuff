@@ -117,4 +117,5 @@ def test_where_next_leads(rf):
     for odd in ("nan", "//evil.example", "https://evil.example", "javascript:alert(1)", ""):
         assert asked.after(rf.get("/", {"next": odd})) == ""
     assert asked.after(rf.get("/", {"next": "/items/1/"})) == "/items/1/"
+    assert asked.after(rf.get("/", {"next": "http://testserver/items/1/"})) == ""
     assert asked.numbers(["1", "x", "1", "9" * 5000, "2", "-3"]) == [1, 2]
