@@ -40,7 +40,10 @@ def _unpack(content: bytes, to: Path) -> tuple[str, dict]:
         if len(members) > FILES or sum(one.file_size for one in members) > MOST:
             raise Refused(_("There is far more in this file than a package has."))
         paths = [PurePosixPath(one.filename) for one in members]
-        if any(path.is_absolute() or not all(PLAIN.fullmatch(part) for part in path.parts) for path in paths):
+        if any(
+            path.is_absolute() or not all(PLAIN.fullmatch(part) and part != "__pycache__" for part in path.parts)
+            for path in paths
+        ):
             raise Refused(_("There are files with odd names in this one."))
         mains = [path for path in paths if path.name in MAIN]
         if len(mains) != 1:

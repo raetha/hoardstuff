@@ -33,8 +33,10 @@
       <li>{% translate "HoardStuff can't be used meanwhile. That usually takes less than a minute." %}</li>
     </ul>
   </fieldset>
+  {% include "_backup_code.html" %}
   <p class="callout">{% translate "Only put back a backup that you made yourself, or that comes from someone you trust with this server. Whoever made it decides who can sign in here." %}</p>
   <form method="post" data-once>{% csrf_token %}<input type="hidden" name="key" value="{{ found.key }}">
+    {% include "_backup_code_tick.html" %}
     <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "Replace everything on this server, for everyone" %}</span></label>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
     <button class="btn bad">{% translate "Put it back" %}</button>
   </form>

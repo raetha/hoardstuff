@@ -20,9 +20,11 @@
 </tbody></table></div>
 <h2 style="margin-top:28px">{% translate "Was it changed since it was made?" %}</h2>
 {% include "_backup_seal.html" with new=True %}
+{% include "_backup_code.html" %}
 {% if found.only_at %}<p class="callout">{% blocktranslate trimmed with address=found.only_at %}This backup sends everyone to {{ address }}. Before you go on, make sure that this address leads to this server, or you can't open it from another computer.{% endblocktranslate %} <a target="_blank" href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-a-backup-back-on-a-new-server">{% translate "What if it doesn't?" %}</a></p>{% endif %}
 <p>{% translate "HoardStuff then starts again, which usually takes less than a minute. Sign in with the password you had when the backup was made." %}</p>
 <form method="post" data-once>{% csrf_token %}<input type="hidden" name="key" value="{{ found.key }}">
+  {% include "_backup_code_tick.html" %}
   <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "I made this backup, or I trust whoever did with this server" %}</span></label>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
   <button class="btn go">{% translate "Put it back" %}</button>
 </form>
