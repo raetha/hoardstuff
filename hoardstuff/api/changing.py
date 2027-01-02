@@ -273,20 +273,19 @@ def _place_form(seen: Places, here: Place, sent: dict) -> PlaceForm:
 
 def _place_told(request, did: Did) -> dict:
     found = next(one for one in reading.places(request)["places"] if one["id"] == did.thing.pk)
-    return {"place": found, "says": did.says}
+    return {"place": found, **_told(did)}
 
 
-PLACE_DONE = shapes.thing(place=shapes.PLACE, says=shapes.TEXT)
-
-
-@door("POST", "places", takes=shapes.NEW_PLACE, gives=PLACE_DONE, makes=True, group="Places", about="Add a place.")
+@door(
+    "POST", "places", takes=shapes.NEW_PLACE, gives=shapes.PLACE_DONE, makes=True, group="Places", about="Add a place."
+)
 def place_add(request, sent):
     return _place_told(
         request, _done(lambda: place_actions.add(request.user, lambda seen: _place_form(seen, Place(), sent)))
     )
 
 
-@door("PATCH", "places/<int:pk>", takes=shapes.PLACE_CHANGES, gives=PLACE_DONE, group="Places",
+@door("PATCH", "places/<int:pk>", takes=shapes.PLACE_CHANGES, gives=shapes.PLACE_DONE, group="Places",
       about="Change a place, or put it in another one with all that is in it.")  # fmt: skip
 def place_change(request, pk, sent):
     return _place_told(
@@ -294,7 +293,7 @@ def place_change(request, pk, sent):
     )
 
 
-@door("DELETE", "places/<int:pk>", gives=shapes.thing(says=shapes.TEXT), group="Places", about="Delete a place.",
-      more="What was in it is then in the place around it, or nowhere. This can't be undone.")  # fmt: skip
+@door("DELETE", "places/<int:pk>", gives=shapes.DONE, group="Places", about="Delete a place.",
+      more="What was in it is then in the place around it, or nowhere. Undoing it puts that back.")  # fmt: skip
 def place_remove(request, pk):
-    return {"says": place_actions.delete(request.user, pk).says}
+    return _told(place_actions.delete(request.user, pk))

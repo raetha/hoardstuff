@@ -16,7 +16,7 @@ from hoardstuff.connections.models import Connection
 from hoardstuff.groups.models import Group
 from hoardstuff.importing.models import Restoring, Upload
 from hoardstuff.inventory import private
-from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Membership, Place
+from hoardstuff.inventory.models import ADDS, HERE, Collection, CollectionType, Item, Membership, Place
 from hoardstuff.inventory.parting import bring_fields
 from hoardstuff.inventory.wording import counted
 from hoardstuff.lending.loans import keep_name_of
@@ -246,6 +246,7 @@ class RemoveForm(LeaveForm):
 def _settle(stake: Stake, heir) -> None:
     if heir:
         stake.things.filter(**HERE).update(owner=heir)
+    Item.joined.filter(collection=stake.shelf).delete()  # what only waited in case it is undone
     stake.things.delete()  # all of them, or what an heir didn't get: what they had removed or sold
     if not stake.runs:
         return

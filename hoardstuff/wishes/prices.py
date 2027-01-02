@@ -35,7 +35,10 @@ def look(link: WishLink) -> pages.Page | None:
 @jobs.every(minutes=60, of="wish-lists")
 def refresh_prices() -> None:
     due = WishLink.objects.exclude(currency="").filter(
-        wish__got_at=None, wish__list__owner__is_active=True, asked_at__lt=timezone.now() - EVERY
+        wish__got_at=None,
+        wish__dropped_at=None,
+        wish__list__owner__is_active=True,
+        asked_at__lt=timezone.now() - EVERY,
     )
     for link in due.order_by("asked_at", "pk")[:AT_A_TIME]:
         try:

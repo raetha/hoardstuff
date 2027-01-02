@@ -21,14 +21,14 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, popups, public_links, siteconfig
 from hoardstuff.asked import kept, number, page_of
 from hoardstuff.importing import filling
-from hoardstuff.inventory import collecting, copies, looking_up, looks, values
+from hoardstuff.inventory import collecting, copies, history, looking_up, looks, values
 from hoardstuff.inventory.access import collections_of, shelves_of
-from hoardstuff.inventory.models import ADDS, CollectionType
+from hoardstuff.inventory.models import ADDS, Action, CollectionType
 from hoardstuff.inventory.picture_views import send
 from hoardstuff.lists.forms import ListShareForm
 from hoardstuff.lists.keeping import seen_by, tidy
 
-from . import keeping, prices, stores
+from . import keeping, prices, stores, undoing
 from .forms import LinkForm, WishForm, WishListForm
 from .models import Gift, Wish, WishList
 
@@ -296,10 +296,7 @@ def add(request, pk):
     if request.method == "POST":
         if "candidate" in request.POST:
             wish = keeping.from_lookup(found, kind, looking_up.picked(request))
-            messages.success(
-                request,
-                _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found),
-            )
+            _tell_added(request, found, wish)
             return redirect(f"{reverse('wish_add', args=[pk])}?{urlencode({'type': kind.slug if kind else ANYTHING})}")
         return _add_link(request, found)
     looks_for = kind.lookup if kind else "barcode"
@@ -323,6 +320,13 @@ def add(request, pk):
     return render(request, "wish_add_popup.html" if popups.asked(request) else "wish_add.html", context)
 
 
+def _tell_added(request, found: WishList, wish: Wish) -> None:
+    """After it was saved, since asking a shop or a source for it takes a while."""
+    with history.doing(request.user, Action.Kind.WISHES) as done:
+        done.beside.made_wish(wish)
+    history.tell(request, _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found), done)
+
+
 def _add_link(request, found: WishList):
     form = LinkForm(request.POST)
     if not form.is_valid():
@@ -336,7 +340,7 @@ def _add_link(request, found: WishList):
         return redirect(
             f"{reverse('wish_new', args=[found.pk])}?{urlencode({'url': form.cleaned_data['url']})}"
         )  # fmt: skip
-    messages.success(request, _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found))
+    _tell_added(request, found, wish)
     return redirect("wish_edit", found.pk, wish.pk)
 
 
@@ -352,19 +356,27 @@ def edit(request, pk, wish=None):
         start["type"] = next((kind for kind in kinds if kind.slug == request.GET.get("type")), None)
     form = WishForm(request.POST or None, request.FILES or None, instance=thing, kinds=kinds, initial=start)
     if request.method == "POST" and form.is_valid():
-        thing = form.save(commit=False)
-        if "type" in form.changed_data:
-            thing.found, thing.ask_at = {}, None  # what a source said about another kind of thing
-        if form.cleaned_data["cover_file"]:
-            thing.show(form.cleaned_data["cover_file"])
-        elif "cover_clear" in request.POST:
-            thing.show(None)
-        thing.save()
-        if url := form.cleaned_data.get("url"):
-            keeping.link(thing, url)
-        messages.success(
+        picture, url = form.cleaned_data["cover_file"], form.cleaned_data.get("url")
+        shop = keeping.look_at(url, picture=not picture) if url else None
+        with history.doing(request.user, Action.Kind.WISHES) as done:
+            if wish:
+                done.beside.watch_wishes(thing)
+            thing = form.save(commit=False)
+            if "type" in form.changed_data:
+                thing.found, thing.ask_at = {}, None  # what a source said about another kind of thing
+            if picture:
+                thing.show(picture)
+            elif "cover_clear" in request.POST:
+                thing.show(None)
+            thing.save()
+            if shop:
+                keeping.link(thing, *shop)
+            if not wish:
+                done.beside.made_wish(thing)
+        history.tell(
             request,
             _("Saved.") if wish else _("%(thing)s is on %(list)s.") % {"thing": thing, "list": found} + seen_by(found),
+            done,
         )
         return redirect("wish_list", pk)
     # A form that was refused has changed the thing in memory, and the page's heading shouldn't.
@@ -380,8 +392,10 @@ def links(request, pk, wish):
     if chosen := request.POST.get("remove") or request.POST.get("again"):
         link = get_object_or_404(thing.links, pk=number(chosen))
         if "remove" in request.POST:
-            link.delete()
-            messages.success(request, _("The link to %(name)s is gone.") % {"name": link.name})
+            with history.doing(request.user, Action.Kind.WISHES) as done:
+                done.beside.watch_wishes(thing)
+                link.delete()
+            history.tell(request, _("The link to %(name)s is gone.") % {"name": link.name}, done)
         else:
             page = prices.look(link)
             link.save()
@@ -394,8 +408,11 @@ def links(request, pk, wish):
         return redirect("wish_edit", pk, wish)
     form = LinkForm(request.POST)
     if form.is_valid():
-        made = keeping.link(thing, form.cleaned_data["url"], form.cleaned_data["price"])
-        messages.success(request, _("The link to %(name)s is saved.") % {"name": made.name})
+        shop = keeping.look_at(form.cleaned_data["url"], form.cleaned_data["price"], picture=not thing.cover)
+        with history.doing(request.user, Action.Kind.WISHES) as done:
+            done.beside.watch_wishes(thing)
+            keeping.link(thing, *shop)
+        history.tell(request, _("The link to %(name)s is saved.") % {"name": shop[0].name}, done)
     else:
         messages.error(request, _("Give the whole address of a page, starting with https://, and a price as a number."))
     return redirect("wish_edit", pk, wish)
@@ -406,8 +423,10 @@ def got(request, pk, wish):
     """Takes a thing off the list because they have it now, and puts it in a collection if they want."""
     thing = _wish(_open_own(request.user, pk), wish)
     if "undo" in request.POST:
-        Wish.objects.filter(pk=wish).update(got_at=None)
-        messages.success(request, _("%(thing)s is on the list again.") % {"thing": thing})
+        with history.doing(request.user, Action.Kind.WISHES) as done:
+            done.beside.watch_wishes(thing)
+            Wish.objects.filter(pk=wish).update(got_at=None)
+        history.tell(request, _("%(thing)s is on the list again.") % {"thing": thing}, done)
         return redirect("wish_list", pk)
     shelf = None
     if to := request.POST.get("to"):
@@ -415,20 +434,24 @@ def got(request, pk, wish):
         shelf = get_object_or_404(shelves, pk=number(to))
         if shelf.role_of(request.user) not in ADDS:
             raise PermissionDenied
-    with transaction.atomic():
+    with history.doing(request.user, Action.Kind.ADD if shelf else Action.Kind.WISHES) as done:
+        done.beside.watch_wishes(thing)
         # Asked twice, it still becomes one thing.
         if not Wish.objects.filter(pk=wish, got_at=None).update(got_at=timezone.now()):
             return redirect("wish_list", pk)
         item = keeping.into(shelf, thing, request.user) if shelf else None
+        if item:
+            history.made(item)
     if item and thing.candidate and (thing.ask_at or thing.ask_tries):  # its picture hasn't come
         filling.complete_soon(item, thing.candidate, by=request.user)
     elif item:
         values.soon(item)
-    messages.success(
+    history.tell(
         request,
         _("%(thing)s is in %(collection)s now.") % {"thing": thing, "collection": item.collection}
         if item
         else _("%(thing)s is off the list.") % {"thing": thing},
+        done,
     )
     return redirect("item", item.pk) if item else redirect("wish_list", pk)
 
@@ -436,6 +459,8 @@ def got(request, pk, wish):
 @require_POST
 def wish_delete(request, pk, wish):
     thing = _wish(_open_own(request.user, pk), wish)
-    thing.delete()
-    messages.success(request, _("%(thing)s removed.") % {"thing": thing})
+    with history.doing(request.user, Action.Kind.WISHES) as done:
+        done.beside.watch_wishes(thing)
+        undoing.drop(thing)
+    history.tell(request, _("%(thing)s removed.") % {"thing": thing}, done)
     return redirect("wish_list", pk)

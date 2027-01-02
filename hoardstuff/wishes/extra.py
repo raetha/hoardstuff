@@ -14,7 +14,8 @@ def _kept(person) -> list[str]:
     not: nobody may find out that something is marked for them."""
     lists = WishList.objects.count()
     links = WishList.objects.exclude(public_token="").count() if public_links.allowed() else 0
-    gifts = Gift.objects.exclude(wish__list__owner=person).filter(wish__got_at=None, wish__list__gifts=True).count()
+    gifts = Gift.objects.exclude(wish__list__owner=person).filter(wish__got_at=None, wish__dropped_at=None)
+    gifts = gifts.filter(wish__list__gifts=True).count()
     found = [
         text % {"total": total}
         for total, text in (

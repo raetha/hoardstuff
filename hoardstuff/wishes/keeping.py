@@ -64,15 +64,22 @@ def from_page(found: WishList, url: str) -> Wish | None:
     return wish
 
 
-def link(wish: Wish, url: str, price=None) -> WishLink:
-    """Adds where to buy it. Without a *price*, the shop's page is asked for it."""
-    made = WishLink(wish=wish, url=url, price=price, priced_at=timezone.now() if price is not None else None)
+def look_at(url: str, price=None, *, picture: bool) -> tuple[WishLink, object]:
+    """What a shop's page says: a link for link(), and a *picture* when one is wanted. Without a *price*, the page is
+    asked for it."""
+    made = WishLink(url=url, price=price, priced_at=timezone.now() if price is not None else None)
     page = prices.look(made)
+    fetched = covers.fetch([page.picture]) if picture and page and page.picture else None
+    return made, fetched and fetched[1]
+
+
+def link(wish: Wish, made: WishLink, picture=None) -> None:
+    """Adds where to buy it, as look_at() gave it."""
+    made.wish = wish
     made.save()
-    if page and page.picture and not wish.cover and (fetched := covers.fetch([page.picture])):
-        wish.show(fetched[1])
+    if picture and not wish.cover:
+        wish.show(picture)
         wish.save(update_fields=["cover", "cover_color"])
-    return made
 
 
 @transaction.atomic

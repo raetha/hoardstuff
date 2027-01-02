@@ -479,6 +479,7 @@ CHANGE = {
     "change": maybe(NUMBER, "Send this to `/changes/{pk}/undo` to undo it. Null when nothing changed, or it can't be."),
 }
 DONE = named("Done", thing(**CHANGE))
+PLACE_DONE = named("PlaceDone", thing(place=PLACE, **CHANGE))
 ITEM_DONE = named("ItemDone", thing(item=ITEM, **CHANGE))
 PICTURE_DONE = named("PictureDone", thing(item=ITEM, picture=said(TEXT, "The name of the picture."), **CHANGE))
 REMOVED = named("Removed", thing(removed=said(NUMBER, "The thing that is gone. That is another number than you "

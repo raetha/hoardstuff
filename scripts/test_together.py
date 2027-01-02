@@ -399,6 +399,28 @@ def emptying(home):
     Place.objects.all().delete()
 
 
+@trying
+def undeleting(home):
+    """A deleted place comes back while someone moves what was in it, and someone else names a new one the same."""
+    room = home.place("Study")
+    shelf = home.place("Shelf", room)
+    book, other = home.book(place=shelf), home.book("Emma", place=shelf)
+    attic = home.place("Attic")
+    home.alex.does("place_delete", shelf.pk)()
+    action = Action.objects.filter(by=home.alex.user).first()
+    said = together(
+        home.alex.does("undo", action.pk),
+        home.robin.does("places", name="Shelf", note="", parent=room.pk, holder=str(home.family.pk)),
+        home.sam.saves("item_edit", book.pk, place=attic.pk),
+    )
+    check(said[0].status_code == 302, "a place could not come back")
+    check(Place.objects.filter(name="Shelf").count() == 1, "two places there have the same name")
+    came_back = Place.objects.filter(pk=shelf.pk).exists()
+    check(now(other).place_id == (shelf.pk if came_back else room.pk), "a thing isn't where its place is")
+    check(said[2].status_code != 302 or now(book).place_id == attic.pk, "a thing didn't stay where it was just put")
+    Place.objects.all().delete()
+
+
 # ---- people
 
 
