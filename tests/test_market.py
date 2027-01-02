@@ -166,6 +166,13 @@ def test_two_test_versions_in_a_minute(tmp_path, market):
     assert new == ["Decks 1.0.0-dev.2612271001"]
 
 
+def test_test_versions_of_everything_again(tmp_path, market):
+    releasing.test(market.source, tmp_path / "a", 1, TESTER, when=lambda _folder: "2612271000")
+    before = json.loads((tmp_path / "a" / "list.txt").read_bytes().partition(b"\n")[2])
+    new = releasing.test(market.source, tmp_path / "b", 2, TESTER, before, lambda _folder: "2612271000", every=True)
+    assert len(new) == 4 and "Decks 1.0.0-dev.2612271001" in new
+
+
 def test_a_test_version_is_never_released(market):
     say(market.source / "features/decks", "plugin.json", version="1.0.1-dev.2612271000")
     with pytest.raises(checking.Problems, match="three numbers"):

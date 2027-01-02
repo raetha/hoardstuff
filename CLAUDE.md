@@ -5,8 +5,9 @@ HoardStuff is a self-hosted web app for a household's collections: Django with s
 ## How we work
 
 - **Branches** (`docs/development.md`, "Branches and releases"): never push to `main`; it gets one squash-merged pull request per release, which the owner merges. Claude runs `dev`: small, settled changes go straight to it, anything else through a `try/<topic>` branch and pull request that Claude squash-merges once CI is green. `dev` must stay releasable.
+- Never open a draft pull request: a session can't mark one ready, and GitHub won't merge it. Open it ready, and say in its description when it waits for the owner.
 - After every push to `dev`, check that its CI run went green: `gh api "repos/raetha/hoardstuff/actions/runs?branch=dev&per_page=3"`.
-- Record each change users would notice under `## [Unreleased]` in `CHANGELOG.md`, written for people who run HoardStuff. Released sections are frozen.
+- Record each change users would notice under `## [Unreleased]` in `CHANGELOG.md`, written for people who run HoardStuff. What someone else contributed ends with `thanks to @login ([#N](link))`. Released sections are frozen.
 - A change to what people see or set also updates its page in `docs/guide/`, in the same pull request. That folder is the website's guide, and the demo there is built from the app (`docs/development.md`, "The website").
 - A change to what is stored, or to what goes to another service, also updates `docs/guide/privacy.md` and its date. Trakt's production access depends on that page and on the notice in the footer.
 - `VERSION` in `hoardstuff/__init__.py` holds the expected next version. Never date the changelog, remove `DRAFT` or open the release pull request unless asked.
