@@ -1017,6 +1017,7 @@ form > .cutting { margin: 0; padding: 0; border: 0; }
 .own-photos figcaption { margin-top: 4px; color: var(--soft); font-size: 0.9375rem; }
 .own-photo { display: flex; align-items: center; gap: 16px; min-height: 126px; margin: 0 0 18px; }
 .own-photo img { width: 90px; height: 126px; object-fit: contain; border-radius: 6px; }
+.answer .btn { white-space: normal; }
 .answer .own-photo { min-height: 0; margin: 12px 0; }
 .answer .own-photo img { width: auto; max-width: 100%; height: auto; max-height: 160px; }
 .own-photos p { margin: 0; }
