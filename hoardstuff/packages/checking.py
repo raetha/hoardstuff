@@ -32,6 +32,7 @@ SECTIONS = {
 
 RELEASE = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}", re.ASCII)
 VERSION = re.compile(rf"{RELEASE.pattern}(?:-dev\.\d{{1,12}})?", re.ASCII)  # or one made for testing: releasing.py
+TAKEN = ("lists", "wish-lists", "loans")  # by features of HoardStuff's own: hoardstuff/extras
 PACKAGE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
 KEY = re.compile(r"[a-z][a-z0-9_]*", re.ASCII)
 LANGUAGE = re.compile(r"[a-z]{2,3}(-[a-z]{2,8})?", re.ASCII)
@@ -382,6 +383,8 @@ def _of_every(spec, needed: tuple[str, ...], known: set[str]) -> list[str]:
         return found
     if not isinstance(spec["package"], str) or not PACKAGE.fullmatch(spec["package"]) or len(spec["package"]) > 60:
         found.append("“package” has to be of small letters, digits and dashes, and start with a letter.")
+    elif spec["package"] in TAKEN:
+        found.append(f"“{spec['package']}” is the name of a feature that HoardStuff has itself.")
     if not isinstance(spec["version"], str) or not VERSION.fullmatch(spec["version"]):
         found.append("“version” has to be three numbers, such as 1.0.0.")
     if "hoardstuff" in spec and (not isinstance(spec["hoardstuff"], str) or not RELEASE.fullmatch(spec["hoardstuff"])):

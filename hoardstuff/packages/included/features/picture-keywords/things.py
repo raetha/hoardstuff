@@ -91,8 +91,8 @@ NOTHING = (  # nobody's thing: what a camera sees when it isn't held at one
     "a photo of a person", "a selfie", "a group of people", "a photo of a dog", "a photo of a cat", "a wild animal",
     "a bird", "a photo of food", "a plate of food", "a house plant", "flowers in a garden", "a tree", "a landscape",
     "a city street", "a building", "a parked car", "the sky", "the sea", "a hand", "a floor", "an empty wall",
-    "a carpet", "a blurry photo", "a dark photo", "a blank sheet of paper", "a barcode", "a screenshot", "a sports match",
-    "a boat on the water", "a bicycle", "a crowd at a concert", "an airplane in the sky",
+    "a carpet", "a blurry photo", "a dark photo", "a blank sheet of paper", "a barcode", "a screenshot",
+    "a sports match", "a boat on the water", "a bicycle", "a crowd at a concert", "an airplane in the sky",
 )  # fmt: skip
 ASKED = [(key, text) for key, texts in {**THINGS, "": NOTHING}.items() for text in texts]
 SHARP = 110  # how much a small difference counts, which is how the models were taught

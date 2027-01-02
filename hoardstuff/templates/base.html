@@ -30,10 +30,8 @@
   </form>
   <nav aria-label="{% translate "Main" %}">
     <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>{% translate "Shelves" %}</a>
-    <a href="{% url 'lists' %}"{% if here == 'lists' or here == 'list' or here == 'list_settings' %} aria-current="page"{% endif %}>{% translate "Lists" %}</a>
-    <a href="{% url 'wishes' %}"{% if here == 'wishes' or here == 'wish_list' or here == 'wish_list_settings' or here == 'wish_add' or here == 'wish_edit' or here == 'wish_new' or here == 'wish_start' %} aria-current="page"{% endif %}>{% translate "Wishes" %}</a>
-    <a href="{% url 'loans' %}"{% if here == 'loans' or here == 'loans_past' or here == 'loan' %} aria-current="page"{% endif %}>{% translate "Loans" %}</a>
-    <a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>{% translate "Statistics" %}</a>
+    {% extra_links as links %}{% for link in links %}<a href="{% url link.page %}"{% if here in link.pages %} aria-current="page"{% endif %}>{{ link.menu }}</a>
+    {% endfor %}<a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>{% translate "Statistics" %}</a>
     <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>{% translate "Places" %}</a>
     <a href="{% url 'groups' %}"{% if here == 'groups' or here == 'group' or here == 'people' or here == 'kept' or here == 'kept_open' %} aria-current="page"{% endif %}>{% translate "People" %}</a>
   </nav>

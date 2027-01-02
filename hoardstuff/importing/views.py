@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
-from hoardstuff import lookup
+from hoardstuff import extras, lookup
 from hoardstuff.inventory import details, history
 from hoardstuff.inventory.access import open_collection, owners_for
 from hoardstuff.inventory.adding_views import adding_for
@@ -200,10 +200,14 @@ def check(request, pk, upload):
         "marked": _marked(found), "choices": _choices(shelf) if found.headings else [],
         "owners": owners if len(owners) > 1 < len(shelf.people) else [], "whose": adding_for(request, shelf),
         "looks_up": shelf.type.lookup in lookup.ASKS,
-        "wishable": [row for row in lists if row["fits"] and row["wanted"] and not row["ticked"]],
+        "wishable": [row for row in lists if row["fits"] and row["wanted"] and not row["ticked"]]
+        if extras.is_on("wish-lists")
+        else [],
         "wish_lists": WishList.objects.filter(owner=request.user),
         "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name)})[:60],
-        "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags}),
+        "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags})
+        if extras.is_on("lists")
+        else 0,
     }  # fmt: skip
     return render(request, "import_check.html", context)
 
@@ -217,7 +221,7 @@ def _marked(found: Found) -> int:
 def _save(request, shelf, waiting: Upload, found: Found):
     rows = _lists(found, _kind_of(shelf))
     lists = {row["key"] for row in rows}
-    wishes = set(request.POST.getlist("wish")) & lists
+    wishes = set(request.POST.getlist("wish")) & lists if extras.is_on("wish-lists") else set()
     if "ticking" in request.POST:
         ticked = set(request.POST.getlist("one"))
         records = [one for number, one in enumerate(found.records) if str(number) in ticked]
@@ -252,7 +256,9 @@ def _save(request, shelf, waiting: Upload, found: Found):
     else:
         owner = adding_for(request, shelf)
     with history.doing(request.user, Action.Kind.IMPORT) as done:
-        outcome = bring_in(shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST)
+        outcome = bring_in(
+            shelf, records, by=request.user, owner=owner, tagged="tagged" in request.POST and extras.is_on("lists")
+        )
     if "look_up" in request.POST and shelf.type.lookup in lookup.ASKS:
         Unfilled.objects.bulk_create(
             [Unfilled(item=item, user=request.user) for item in outcome.added if not item.gone]

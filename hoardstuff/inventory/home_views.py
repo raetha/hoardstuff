@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import mail
+from hoardstuff import extras, mail
 from hoardstuff.backups import schedule
 from hoardstuff.groups.views import invitations_for
 from hoardstuff.lending import loans
@@ -39,6 +39,7 @@ SECTIONS = {
     "lately": (gettext_lazy("Added lately"), gettext_lazy("What came in the last 30 days")),
     "loans": (gettext_lazy("On loan"), gettext_lazy("What you lent, and what you have from others")),
 }
+OF = {"loans": "loans"}  # the sections that are part of a feature, which can be off: extras/
 
 
 @dataclass
@@ -60,6 +61,10 @@ class Part:
         return looks.wall_style(self.shelf.wall) if self.shelf else ""
 
 
+def _off() -> set[str]:
+    return {key for key, feature in OF.items() if not extras.is_on(feature)}
+
+
 def _key(shelf) -> str:
     return f"shelf-{shelf.pk}"
 
@@ -68,6 +73,7 @@ def _parts(order, hidden, shelves) -> list[Part]:
     """Every part there is, in this order. The others follow as on a page that nobody arranged: the shelves by name,
     with what is on loan below them."""
     known = {"going": None, "lately": None} | {_key(shelf): shelf for shelf in shelves} | {"loans": None}
+    known = {key: shelf for key, shelf in known.items() if key not in _off()}
     keys = dict.fromkeys([key for key in order if key in known] + list(known))
     return [Part(key, key not in hidden, known[key]) for key in keys]
 
@@ -182,9 +188,12 @@ def arrange(request):
             context = {"moved": _moved(keys, request.POST["move"]), "way": way}
         parts = _parts(keys, set(keys) - set(ticked), shelves)
         if "move" not in request.POST:
-            user.home = {
-                "order": [part.key for part in parts], "hidden": [part.key for part in parts if not part.shown],
-            }  # fmt: skip
+            order, hidden = [part.key for part in parts], [part.key for part in parts if not part.shown]
+            was = user.home.get("order", [])
+            for key in _off() & {*was}:  # it is where they put it once its feature is on again
+                order.insert(was.index(key), key)
+                hidden += [key] if key in user.home.get("hidden", ()) else []
+            user.home = {"order": order, "hidden": hidden}
             user.save(update_fields=["home"])
             messages.success(request, _("Your home page is arranged."))
             return redirect("home")

@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from hoardstuff import TESTS, packages, siteconfig
+from hoardstuff import TESTS, extras, packages, siteconfig
 from hoardstuff.accounts.access import admin_required, confirm_first
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup.http import SourceError
@@ -109,7 +109,8 @@ def one(request, key):
     entry = _entry(key)
     about = {
         "one": entry, "along": catalog.going_along(entry), "versions": _versions(entry),
-        "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS,
+        "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS or entry.extra,
+        "kept": entry.kept(request.user),
         "number": entry.here.spec["version"] if entry.here else getattr(entry.listed.newest, "number", ""),
         "changes": entry.update.changes if entry.update else "", "needs": catalog.needed_by(entry),
         "within": [other for other in catalog.every() if other.of == key],
@@ -118,7 +119,11 @@ def one(request, key):
 
 
 def _turn(entry: catalog.Entry, on: bool) -> None:
-    if entry.is_type:
+    if entry.extra:
+        if entry.extra.pinned:
+            raise arriving.Refused(_("This server's configuration decides that."))
+        extras.turn(entry.key, on)
+    elif entry.is_type:
         CollectionType.objects.filter(slug=entry.key, builtin=True).update(offered=on)
     elif entry.on != on:
         installed.choose(off={entry.key: not on})
@@ -185,7 +190,7 @@ def change(request, key):
         elif what == "version" and entry.here:
             _to_version(entry, request.POST.get("number", ""))
             messages.success(request, _("%s is changed to that version.") % entry.name)
-        elif what == "remove" and entry.here and key not in packages.INCLUDED_VERSIONS:
+        elif what == "remove" and entry.here and not entry.extra and key not in packages.INCLUDED_VERSIONS:
             _remove(entry)
             messages.success(request, _("%s is removed.") % entry.name)
             to = ("packages",)

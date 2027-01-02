@@ -29,6 +29,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/features.py` names what HoardStuff can do for a type, such as decks or a page of what is missing. A type's package says which it has, and no code asks which type something is.
 - `inventory/looks.py` says how big a thing is drawn, whether it shows a spine or its front, and what the views are called. `inventory/machines.py` has the marks of consoles and computers.
 - `card_games/` makes what the package of each card game says into one object, with everything that differs between them: finishes, types of deck, kinds of cards, how to read one. No other code asks which game a card is from ([card-games.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md)).
+- `extras/` has the features that are part of HoardStuff and can be turned off: loans, wish lists and lists. See "Features that can be off".
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
 
@@ -244,6 +245,41 @@ Migrations bring a database up to date. `siteconfig/structure.py` finds what the
 - **SQLite copies a table to change it,** and Django would leave out the columns it doesn't know. So with one of those there, only what can be added without a copy is.
 - **A database of an old test build is refused** when a release has one migration in the place of several and only some of those ran. Django would leave that migration out and go on with the next (`structure.refuse_halfway`).
 - **The built-in types** are compared with their packages, and saved again when they differ. That also happens after every update. Someone's own type with the name of a new built-in one stays theirs.
+
+## Features that can be off
+
+Loans, wish lists and lists are apps of HoardStuff's own, and a server can do without each. They aren't plugins: they have tables of their own, and the page of a thing, the search and the exports know them. Their switches are in the marketplace beside the plugins, so that there is one place for what a server has.
+
+- **Each app describes its feature in `extra.py`** (an `Extra`): its name, what turning it off does, what the menu shows, and what there is now. `extras/` reads those, and the menu, the marketplace, the setup steps and the jobs go by them.
+- **Off only hides.** No row is changed, so turning it on brings all of it back, public links too. Exports, backups and deleting an account never ask whether a feature is on: what people wrote down is still theirs.
+- **Its own pages close by themselves.** `ExtrasMiddleware` goes by the app that a page is from, so a new page there can't be forgotten. Someone who is signed in reads that it is off. A public link says only that there is nothing.
+- **Elsewhere the page asks** `extras.is_on("loans")`, as near to the source as possible: with loans off `loans.out` finds nothing, so no shelf, search or plugin shows that something is lent out.
+- **Jobs name their feature:** `@every(minutes=60, of="loans")` waits while it is off, and is due at once when it is on again. Nothing is noted as told meanwhile, so what is late by then still gets its reminder.
+- **A setting in the database,** since this code is loaded either way. So it counts at once, and the container's configuration can fix it. Packages need a file and a new start.
+- **What there is now** is said before someone turns it off, by number only. An administrator may not see everyone's loans. Gifts on their own wish lists aren't counted, and the page says so whether there are any or not.
+- **Plugins share this where they can already:** `is_on` and `of=` take the name of a plugin too, and the page of a plugin says how many bundles there are of each of its kinds.
+
+### Towards plugins for the whole platform
+
+Plugins should in time be able to add to all of HoardStuff, not only to a collection. These three features are the measure for that: a place where a plugin can add something is good enough once one of them could use it. What each needs, and what there is:
+
+| What a plugin would need | Who needs it | Today |
+| --- | --- | --- |
+| A switch, with what it hides | all | There, for plugins too |
+| Work that happens by itself | loans, wish lists | `of=` knows plugins, but they can't start a job yet |
+| Pages that belong to no collection | all | Pages are at `/collections/<number>/<plugin>/` only |
+| An entry in the menu | all | `Extra.menu`. Needs pages first, and a limit: a phone has room for seven |
+| To keep something for a person, not a collection | lists, wish lists | `Bundle` always has a collection |
+| To keep several rows about a thing, with days and people | loans | `Inside` only has a count and a part |
+| A part on the page of a thing | all | Fixed in `item_page.py` and `item.html` |
+| A mark on things everywhere, and a filter for it | loans | Fixed in `Item.lent` and `facets.py`. Bundles that hold things have a filter |
+| A part on the home page | loans | Fixed in `home_views.SECTIONS` |
+| Something to do with many things at once | lists | Fixed in `several_views.py` and `search.html` |
+| Kinds of email that people can turn off | loans | Fixed in `notices.models.Kind` |
+| Sharing with people and groups, and public links | lists, wish lists | `NamedList` and `public_links.py`, for our own code only |
+| Exports and bringing them back | all | There for bundles, by themselves |
+
+The order that makes sense is in the backlog. Whether the three ever become plugins is open. They needn't: what counts is that someone else's could do as much. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
 
 ## Types, themes and plugins as packages
 
@@ -720,6 +756,12 @@ What only some games have, such as the star on foils, is in the package of the g
 A thing is only added without a question when `everywhere.clear` knows the one it is, one collection fits, and nobody would have it twice. A name found through a shop has to be the same as the result's, and the only one: shops know no better. So a wrong guess is rare, and every one has **Undo** in the list below. Something that no type is for never goes in a collection for any product by itself, or everything unknown would end up there.
 
 Opening the page with `?q=` only looks. That is how the other pages lead to it with a barcode that is scanned already, and how nothing is added by following a link.
+
+**A thing without a barcode** is shown to the plugin that finds keywords in pictures, if that is on and its model is here. Keywords say what is *in* a picture, and a painting of a chair has a chair in it, so the plugin has a second list: what the thing itself is (`Sight.things`, `seeing/naming.py`). Each type's package says which of those it is for (`looks_like`). It names up to three, and never adds anything by itself: a photo has no title. This takes the model's half that looks, which is there already, so it costs no second download. It runs in the request, one at a time, in 0.2 to 2 seconds depending on the model. The camera's picture is only sent when someone presses the button for it, and the page says so.
+
+**What is missing for it.** `catalog.missing_for` looks for types that are turned off here, and for those in the marketplace's list, which has `sold_as` and `looks_like` of each (`releasing.py`). That list is fetched once a day anyway, so nobody is asked about a scan. An administrator goes to the type's page in the marketplace and comes back to the scan (`waiting.back_to`).
+
+**What can't be added yet waits** as a `Scan` (`hoardstuff/scans`), with its barcode or photo and the type that it needs. It is a list of its own and not a collection of a made-up type: a thing in the wrong type would have to be moved to another later, with other fields, and would count in statistics until then. Anyone but an administrator can ask for the type. That shows on the home page of everyone who runs the server until they add it or say not now, and as an email to those who want it, since not every server sends any. Once the type is there, the home page of whoever asked says so. A photo is a `Scan` from the moment it is taken, and goes after a day if nobody kept it. None of this is in an export.
 
 ## On a phone
 

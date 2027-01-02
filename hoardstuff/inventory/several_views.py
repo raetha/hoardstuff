@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff import extras
 from hoardstuff.asked import numbers
 from hoardstuff.lists.keeping import Lists, open_lists, put, seen_by
 from hoardstuff.tracking.models import WORDS
@@ -77,9 +78,10 @@ class ChangeForm(forms.Form):
             )
         if theirs:
             self._ask_where()
-        self.lists = open_lists(user)
-        self.fields["list_in"] = forms.CharField(required=False, max_length=200)  # a label can be longer than a name
-        self.there = several.lists_with(user, things)
+        self.lists, self.there, self.has_lists = [], {}, extras.is_on("lists")
+        if self.has_lists:
+            self.lists, self.there = open_lists(user), several.lists_with(user, things)
+            self.fields["list_in"] = forms.CharField(required=False, max_length=200)  # a label can be longer
         if self.there:
             offered = [(key, getattr(one, "label", str(one))) for key, one in self.there.items()]
             self.fields["list_out"] = forms.ChoiceField(
@@ -304,7 +306,7 @@ def _tell(request, outcome, done: str, doing, **values) -> None:
 def _change(request, form: ChangeForm, things) -> bool:
     """Whether there was anything to do."""
     changes, cleaned, user = form.changes(), form.cleaned_data, request.user
-    named, out, status = cleaned["list_in"].strip(), cleaned.get("list_out"), cleaned.get("status")
+    named, out, status = cleaned.get("list_in", "").strip(), cleaned.get("list_out"), cleaned.get("status")
     if not (changes or named or out or status):
         messages.error(request, _("Fill in what to change."))
         return False

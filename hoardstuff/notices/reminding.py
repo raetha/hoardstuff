@@ -25,7 +25,7 @@ def _untold(column: str):
     return found.select_related("borrower", "item__owner")
 
 
-@every(minutes=60)
+@every(minutes=60, of="loans")
 def remind_of_loans() -> None:
     # Nothing is noted while there is no way to send, so whoever sets up email later still hears of it.
     if not mail.ready() or timezone.localtime().hour < MORNING:

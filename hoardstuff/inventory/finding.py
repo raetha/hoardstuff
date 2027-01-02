@@ -5,6 +5,7 @@ from urllib.parse import urlencode
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
+from hoardstuff import extras
 from hoardstuff.bundles import keeping as bundles
 from hoardstuff.lending.loans import out
 from hoardstuff.lists.keeping import by_item
@@ -61,7 +62,7 @@ class Found(facets.Narrowed):
         ]
         self.words = progress.words(near or self.shelves.values())
         ways = facets.facets_of(
-            self.shelves.values(), places, by_item(user), self.lent, asked=near,
+            self.shelves.values(), places, by_item(user) if extras.is_on("lists") else {}, self.lent, asked=near,
             held=bundles.by_kind(self.shelves),
         )  # fmt: skip
         super().__init__(things, ways, facets.ranges_of(self.shelves.values()), asked)
