@@ -180,7 +180,7 @@ Choose **Change several** at the top of a collection, a list or a [search](findi
 - For something with several values, such as subjects or genres, choose whether to add yours, take it out, or have only that. Notes get your text added at the end, unless you choose otherwise.
 - When the things are of different types, you see only the fields that all of them have.
 - On the same page you can put them in one of your [lists](lists.md) or take them out, say that you read or watched them, move them to another collection of the same type, or [remove](removing.md) them.
-- You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was.
+- You can change here what you can change on a thing's own page, and nothing else. In a [shared collection](sharing.md), what is someone else's stays as it is, and HoardStuff tells you how many things that was. Only [where it is](places.md#when-it-isnt-yours) can change, if you are in a family together.
 - What is in a [box set](adding.md#box-sets) stays with its box: move or place the box instead.
 
 Changed too much? Choose **Undo** in the line at the top. It takes back everything you filled in on that page, on all of the things. You can also do it [later](#undo-a-change).

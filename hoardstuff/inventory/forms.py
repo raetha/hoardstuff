@@ -7,7 +7,7 @@ from django.utils.text import Truncator, slugify
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import lookup, packages, siteconfig
+from hoardstuff import extras, lookup, packages, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.as_opened import AsOpened
 from hoardstuff.groups.models import Group
@@ -28,12 +28,13 @@ def _choose(field, choices) -> forms.ChoiceField:
 class CollectionForm(AsOpened, forms.ModelForm):
     class Meta:
         model = Collection
-        fields = ["name", "type", "wall", "view", "sections", "joint"]
+        fields = ["name", "type", "wall", "view", "sections", "joint", "not_for_lending"]
         labels = {
             "name": gettext_lazy("Name"),
             "type": gettext_lazy("What's in it"),
             "wall": gettext_lazy("Wall colour"),
             "joint": gettext_lazy("It belongs to all of us"),
+            "not_for_lending": gettext_lazy("Not for lending"),
             "view": gettext_lazy("Opens as"),
             "sections": gettext_lazy("Divided by"),
         }
@@ -43,6 +44,9 @@ class CollectionForm(AsOpened, forms.ModelForm):
                 "With more than one of these in it, the collection opens with a choice between them."
             ),
             "joint": gettext_lazy("Things in it are everyone's, unless they have someone's name on them."),
+            "not_for_lending": gettext_lazy(
+                "Nobody can ask to borrow things in it. You can still note who has something."
+            ),
         }
         widgets = {"wall": forms.RadioSelect}
 
@@ -65,9 +69,11 @@ class CollectionForm(AsOpened, forms.ModelForm):
             usual = by.get(kind.sections, _("Nothing"))
             by = [("", own % {"usual": usual}), (sections.NOTHING, _("Nothing")), *by.items()]
             self.fields["sections"] = _choose(self.fields["sections"], by)
+            if not extras.is_on("loans"):
+                del self.fields["not_for_lending"]
         else:
             del self.fields["view"], self.fields["sections"]
-            del self.fields["joint"]
+            del self.fields["joint"], self.fields["not_for_lending"]
             if groups:
                 self.groups = {str(group.pk): group for group in groups}
                 self.fields["group"] = forms.ChoiceField(
