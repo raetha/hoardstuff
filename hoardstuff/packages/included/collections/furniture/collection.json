@@ -15,6 +15,7 @@
   "view": "covers",
   "lookup": "furniture",
   "plugins": { "picture-keywords": { "words": ["subjects"] } },
+  "looks_like": ["Furniture", "Clock", "Lamp"],
   "sold_as": {"categories": ["Furniture"]},
   "features": {
     "named_by_title": "never",

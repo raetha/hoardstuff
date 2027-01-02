@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "maker",
   "lookup": "coins",
+  "looks_like": ["Coin", "Banknote"],
   "plugins": {
     "coin-books": {
       "of": "coins"

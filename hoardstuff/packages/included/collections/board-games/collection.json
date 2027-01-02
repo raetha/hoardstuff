@@ -15,6 +15,7 @@
   "shape": "box",
   "view": "shelf",
   "lookup": "boardgames",
+  "looks_like": ["Board game"],
   "signable": true,
   "features": {
     "progress": "played",

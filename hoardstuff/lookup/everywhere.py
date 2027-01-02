@@ -18,6 +18,7 @@ class Meant:
     kinds: list[str] = field(default_factory=list)  # what it can be, as a type's `lookup`, also without a collection
     results: dict[str, Result] = field(default_factory=dict)  # for each that was asked and knew something
     product: Candidate | None = None  # what a shop calls it
+    shop: tuple[str, str] = ("", "")  # its words, and how it sorts it
     problems: list[str] = field(default_factory=list)
 
     def ask(self, kind: str, code: str, *, shops: bool = True) -> bool:
@@ -44,7 +45,7 @@ def what_is(code: str, held: set[str]) -> Meant:
     shop = find("barcode", code)
     meant.problems += [problem for problem in shop.problems if problem not in meant.problems]
     meant.product = next(iter(shop.candidates), None)
-    meant.kinds = shop.sold_as
+    meant.kinds, meant.shop = shop.sold_as, shop.shop
     for kind in shop.sold_as:
         if kind in held:
             meant.ask(kind, code)

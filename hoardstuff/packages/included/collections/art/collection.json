@@ -31,6 +31,7 @@
       "size": "size"
     }
   },
+  "looks_like": ["Painting", "Drawing or print", "Poster", "Sculpture", "Framed photograph"],
   "sold_as": {"categories": ["Artwork", "Posters, Prints, & Visual Artwork"]},
   "fields": [
     {

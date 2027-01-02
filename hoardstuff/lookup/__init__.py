@@ -47,6 +47,7 @@ class Result:
     problems: list[str] = field(default_factory=list)
     product: str = ""  # what a shop calls the scanned thing, when that is all the barcode gave
     sold_as: list[str] = field(default_factory=list)  # the kinds of collection that the shop's words are about
+    shop: tuple[str, str] = ("", "")  # those words, and how the shop sorts it
     more: bool = False  # another page of results is likely
     of: Candidate | None = None  # the book or game these are editions of
     seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
@@ -240,18 +241,19 @@ def _by_shop_title(kind: str, shop_title: str, result: Result) -> list[Candidate
     return []
 
 
-def sold_as(words: str, category: str = "") -> list[str]:
-    """The kinds of collection that a shop's words for a thing are about, as the packages of the types say.
+def sold_as(words: str, category: str = "", signs: dict[str, dict] | None = None) -> list[str]:
+    """The kinds of collection that a shop's words for a thing are about, as the packages of the types say. Other
+    *signs* than those of the types that are here can be given, by any name.
 
     The *category* counts for more than the words, since a film or a game can have LEGO in its title. When the two
     have nothing in common, either can be wrong, and both are given."""
     parts = {part.strip().casefold() for part in category[:NAME].split(">")}
     sorted_, named = [], []
-    for kind, signs in packages.of_each("sold_as").items():
-        if parts & {one.casefold() for one in signs.get("categories", ())}:
+    for kind, says in (packages.of_each("sold_as") if signs is None else signs).items():
+        if parts & {one.casefold() for one in says.get("categories", ())}:
             sorted_.append(kind)
         if any(
-            re.search(rf"(?<!\w){re.escape(one)}(?!\w)", words[:NAME], re.IGNORECASE) for one in signs.get("words", ())
+            re.search(rf"(?<!\w){re.escape(one)}(?!\w)", words[:NAME], re.IGNORECASE) for one in says.get("words", ())
         ):
             named.append(kind)
     both = [kind for kind in sorted_ if kind in named]
@@ -267,7 +269,8 @@ def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     products = _first("", result, "in_shops", barcode)
     if products:
         category = products[0].data.pop("category", "")
-        result.sold_as = sold_as(f"{products[0].maker} {products[0].title}", str(category or ""))
+        result.shop = f"{products[0].maker} {products[0].title}", str(category or "")
+        result.sold_as = sold_as(*result.shop)
     if not products or kind == "barcode":
         return products
     shop_title = products[0].title[:300]

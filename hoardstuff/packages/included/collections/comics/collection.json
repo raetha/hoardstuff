@@ -14,6 +14,7 @@
   "shape": "book",
   "view": "covers",
   "lookup": "comics",
+  "looks_like": ["Comic book"],
   "signable": true,
   "features": {
     "progress": "read",

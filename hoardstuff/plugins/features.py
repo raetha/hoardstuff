@@ -145,8 +145,16 @@ class Sight(Feature):
         """The words in these groups, as the package of a type names them, or every word there is."""
         raise NotImplementedError
 
+    def things(self) -> tuple[str, ...]:
+        """What it can say that a photo is *of*, such as a coin or a chair. Packages of types name these."""
+        return ()
+
+    def name_thing(self, name: str, numbers) -> dict[str, float]:
+        """How likely a photo is of each of its things, from its numbers. "" stands for none of them."""
+        return {}
+
     def shown(self, word: str) -> str:
-        """A word in the language of whoever is looking."""
+        """A word or a thing in the language of whoever is looking."""
         return word
 
     def found_by(self, query: str) -> list[str]:

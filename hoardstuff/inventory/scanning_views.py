@@ -2,20 +2,44 @@
 
 When there is one answer to everything, a thing is in its collection at once, and the next can be scanned. It only asks
 when someone has to choose, or has the thing already. Like scanning into a place (moving_views.py), every scan is a
-form that answers with a page, and with static/scan.js the camera stays open and only the answer is loaded."""
+form that answers with a page, and with static/scan.js the camera stays open and only the answer is loaded.
+
+A thing without a barcode can be shown to the plugin that recognizes pictures. And what has no collection yet can wait
+here (hoardstuff/scans) until there is one, or until an administrator has added the type that it needs."""
 
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.shortcuts import redirect, render
+from django.core.exceptions import PermissionDenied
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from hoardstuff import asked as given
+from hoardstuff.accounts import guesses
+from hoardstuff.accounts.access import admin_required
 from hoardstuff.importing import filling
 from hoardstuff.lookup import everywhere
+from hoardstuff.market import catalog
+from hoardstuff.scans import waiting
+from hoardstuff.scans.models import Scan
+from hoardstuff.seeing import naming
 
-from . import arrivals, collecting, copies, history, identifiers, looking_up, looks, tags, undoing
+from . import (
+    arrivals,
+    collecting,
+    copies,
+    covers,
+    history,
+    identifiers,
+    looking_up,
+    looks,
+    picture_views,
+    tags,
+    undoing,
+)
 from .access import open_collection, open_to_change, shelves_of
 from .looking_up import may_scan
 from .models import ADDS, Action, Item, Tag
@@ -23,6 +47,7 @@ from .places import Places
 
 KEPT = 30  # things that were added, to undo
 MOST = 6  # results to choose from. The collection's own page has the rest
+PHOTOS = 60  # that one person can have looked at in a quarter of an hour
 
 
 @dataclass
@@ -39,6 +64,15 @@ class Answer:
     start: list = field(default_factory=list)  # types to start a collection of
     problems: list = field(default_factory=list)
     unknown: bool = False  # a code that no product has
+    scan: Scan | None = None  # a photo, or something that waited
+    missing: list = field(default_factory=list)  # types that an administrator can add for it
+    name: str = ""  # what it is, as far as anyone can tell
+    can_wait: bool = False
+
+    @property
+    def then(self) -> str:
+        """What a page needs to come back to this, once something was made or added."""
+        return urlencode({"scan": self.scan.pk} if self.scan else {"q": self.code})
 
 
 @may_scan
@@ -49,6 +83,8 @@ def scan_add(request):
         answer = scan.answer(request.POST)
     elif code := request.GET.get("q", "").strip():
         answer = scan.scanned(code[: Tag.LONGEST], ask=True)  # only looking: nothing is added by opening a page
+    elif "scan" in request.GET:
+        answer = scan.again(given.number(request.GET["scan"]))
     if request.method == "POST" and answer.kind == "done" and "X-Fragment" not in request.headers:
         messages.success(request, answer.says)
         return redirect("scan_add")
@@ -56,8 +92,23 @@ def scan_add(request):
     context = {
         "answer": answer, "log": scan.log(), "going": scan.going(), "longest": Tag.LONGEST, "labels": True,
         "small": any(shelf.type.has.issues for shelf in scan.adding.values()), "kind": camera, "any": scan.adding,
+        "waiting": waiting.of(request.user), "names": naming.can(), "could_name": request.user.is_staff,
     }  # fmt: skip
     return render(request, "_scanned_in.html" if "X-Fragment" in request.headers else "scan_add.html", context)
+
+
+def scan_photo(request, pk):
+    """The photo of something that someone scanned, for them alone."""
+    return picture_views.send(get_object_or_404(Scan.objects.exclude(photo=""), pk=pk, person=request.user).photo)
+
+
+@admin_required
+@require_POST
+def scan_refuse(request):
+    """A type that people asked for stays away, at least for now."""
+    waiting.refuse(request.POST.get("type", ""))
+    messages.success(request, _("You don't see that any more, until someone asks again."))
+    return redirect("home")
 
 
 class _Scan:
@@ -79,6 +130,13 @@ class _Scan:
             return self.put(asked)
         if asked.get("picture"):
             return self.seen(asked)
+        if photo := self.request.FILES.get("photo"):
+            return self.photographed(photo)
+        if "ask" in asked or "keep" in asked:
+            return self.wait(asked)
+        if "drop" in asked:
+            self.waits(given.number(asked["drop"])).delete()
+            return Answer(_("It doesn't wait here any more."))
         return self.scanned(asked.get("q", ""), again="again" in asked)
 
     # ---- what was scanned
@@ -100,8 +158,6 @@ class _Scan:
         here = [] if issues else here
         if not again and (own := self.own(here)):
             return Answer(_("You have this already. Is it another copy?"), "ask", code=code, here=self.told(own))
-        if not self.adding:
-            return Answer(_("You have no collection to add it to."), "ask", code=code, start=self.startable([]))
         meant = everywhere.what_is(code, {shelf.type.lookup for shelf in self.adding.values()})
         return self.sorted_out(code, meant, here, again=again, ask=ask)
 
@@ -162,16 +218,91 @@ class _Scan:
             if shelf.type.by_hand and name:
                 shelf.adding_href += f"&{urlencode({'title': name})}"
         start = [] if fitting else self.startable(meant.kinds)
+        missing = [] if fitting or start else catalog.missing_for(meant.kinds, meant.shop)
         if name:
             says = _("That barcode is sold as “%(product)s”.") % {"product": name}
-        elif start:
+        elif start or missing:
             says = _("Nobody knows that barcode, or you have no collection for it.")
         else:
             says = _("Nobody knows the barcode %(code)s.") % {"code": code}
+            start = [] if self.adding else self.startable()
         return Answer(
             says, "ask", code=code, found=self.ready([meant.product], general) if general else [], shelves=general,
-            likely=fitting, others=others, start=start, problems=meant.problems,
+            likely=fitting, others=others, start=start, problems=meant.problems, missing=missing, name=name,
+            can_wait=not fitting,
         )  # fmt: skip
+
+    # ---- without a barcode
+
+    def photographed(self, file) -> Answer:
+        """A photo of the thing itself. It stays here while someone decides where it goes."""
+        if not naming.can():
+            return Answer(_("This server can't recognize photos. Scan or type a barcode."), "problem")
+        if guesses.count(f"photo:{self.user.pk}") > PHOTOS:
+            return Answer(_("That were many photos. Wait a few minutes."), "problem")
+        if file.size > covers.MAX_BYTES:
+            return Answer(_("This photo is too large."), "problem")
+        try:
+            photo = covers.read(file.read())
+        except covers.BadPicture as exc:
+            return Answer(_("This photo can't be used: %(why)s.") % {"why": exc}, "problem")
+        name, photo = covers.keep(photo)
+        return self.looked(Scan.objects.create(person=self.user, photo=name), photo)
+
+    def looked(self, scan: Scan, photo) -> Answer:
+        things = naming.what_is(photo)
+        kinds, called = naming.kinds_of(things), naming.called(things)
+        fitting = self.fitting(kinds)
+        others = [shelf for shelf in self.adding.values() if shelf not in fitting]
+        for shelf in (*fitting, *others):
+            shelf.adding_href = f"{reverse('item_new', args=[shelf.pk])}?{urlencode({'scan': scan.pk})}"
+            shelf.finds = not shelf.type.by_hand
+        start = [] if fitting else self.startable(kinds)
+        missing = [] if fitting or start else catalog.missing_for(kinds, things=things)
+        if not (fitting or start or missing or self.adding):
+            start = self.startable()
+        if called:
+            says = _("This looks like: %(things)s.") % {"things": called}
+        else:
+            says = _("It isn't clear what this is.")
+        return Answer(
+            says, "ask", scan=scan, likely=fitting, others=others, start=start, missing=missing, name=called,
+            can_wait=not scan.kept,
+        )  # fmt: skip
+
+    # ---- what waits
+
+    def waits(self, pk: int) -> Scan:
+        return get_object_or_404(Scan, pk=pk, person=self.user)
+
+    def again(self, pk: int) -> Answer:
+        """Something that waited, or a photo after a collection was made for it."""
+        scan = self.waits(pk)
+        if not scan.photo:
+            answer = self.scanned(scan.code, ask=True)
+            answer.scan, answer.can_wait = scan, False
+            return answer
+        photo = covers.opened_as(scan.photo)
+        if not photo or not naming.can():
+            others = list(self.adding.values())
+            for shelf in others:
+                shelf.adding_href = f"{reverse('item_new', args=[shelf.pk])}?{urlencode({'scan': scan.pk})}"
+            return Answer(scan.name or _("Where does it go?"), "ask", scan=scan, likely=others)
+        return self.looked(scan, photo)
+
+    def wait(self, asked) -> Answer:
+        """Keeps it for later, and asks for the type it needs."""
+        scan = self.waits(given.number(asked["scan"])) if asked.get("scan") else None
+        code, name = identifiers.parse(asked.get("code", "")) or "", asked.get("name", "")
+        if not scan and not code:
+            raise PermissionDenied
+        entry = catalog.entry(asked["ask"]) if "ask" in asked else None
+        scan = waiting.keep(self.user, code=code, scan=scan, name=name)
+        if entry and entry.is_type and not entry.on:
+            waiting.ask(scan, entry)
+            says = _("Whoever runs this server is asked for %(type)s. This waits below until then.")
+            return Answer(says % {"type": entry.name})
+        return Answer(_("It waits below until you go on with it."))
 
     def seen(self, asked) -> Answer:
         """A card that the camera knows by its picture."""
@@ -223,8 +354,10 @@ class _Scan:
         there = {shelf.pk for shelf in without}
         return [shelf for shelf in looking_up.could_hold(self.shelves, code, "") if shelf.pk not in there]
 
-    def startable(self, kinds) -> list:
-        return [kind for kind in collecting.offered_to(self.user) if kind.builtin and kind.lookup in kinds]
+    def startable(self, kinds=None) -> list:
+        """The types to start a collection of for these kinds of things, or all there are."""
+        offered = [kind for kind in collecting.offered_to(self.user) if kind.builtin]
+        return offered if kinds is None else [kind for kind in offered if kind.lookup in kinds]
 
     def whose(self, shelf):
         """Whose a thing is that this person adds: their own, unless the collection is everyone's."""
@@ -267,6 +400,7 @@ class _Scan:
             item = Item(collection=shelf, added_by=self.user, owner=whose)
             arrivals.take_in(item, found, finish=finish, copies=many)
         filling.complete_soon(item, found, by=self.user)
+        waiting.found_its_place(self.user, item)
         self.note(item, done)
         says = _("%(called)s is in %(shelf)s now.") % {"called": item.called, "shelf": shelf.name}
         others = [one for one in also if one.belongs_to not in (self.user, None)]

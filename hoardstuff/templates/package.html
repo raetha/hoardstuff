@@ -19,7 +19,7 @@
     {% if changes %}<p>{{ changes }}</p>{% endif %}
     {% if one.new_asks %}<p>{% translate "New in what it can do:" %}</p><ul>{% for ask in one.new_asks %}<li><strong>{{ ask }}</strong></li>{% endfor %}</ul>{% endif %}
     <button class="btn go" name="do" value="update">{% translate "Update" %}</button></form>{% endif %}
-  <form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}
+  <form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}{% if request.GET.scan %}<input type="hidden" name="scan" value="{{ request.GET.scan }}">{% elif request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
   {% if one.on %}
     <p class="soft">{% if one.is_type %}{% translate "When it is off, nobody can start a collection of this type. Those that are there stay as they are." %}{% elif one.section == "themes" %}{% translate "When it is off, whoever uses it gets the theme of this server." %}{% else %}{% translate "When it is off, what people kept with it stays, and is there again when you turn it on." %}{% endif %}</p>
     <button class="btn" name="do" value="off">{% translate "Turn off" %}</button>

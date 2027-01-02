@@ -13,6 +13,12 @@ class Kind(models.TextChoices):
     BACK = "back", _("Something you borrowed should go back in two days, or is late")
     LATE = "late", _("Something you lent out is late")
     GROUPS = "groups", _("Someone asks you to join a family, or adds you to a group")
+    WANTED = "wanted", _("Someone asks for a type of collection that this server doesn't have yet")
+
+    @classmethod
+    def for_(cls, user) -> list[Kind]:
+        """Those that this person can get."""
+        return [kind for kind in cls if kind != cls.WANTED or user.is_staff]
 
 
 class Muted(Model):

@@ -1,0 +1,12 @@
+{% autoescape off %}{% blocktranslate trimmed %}{{ by }} would like to keep {{ type }} in HoardStuff{% endblocktranslate %}
+
+{% blocktranslate trimmed %}Hello {{ person }},{% endblocktranslate %}
+
+{% blocktranslate trimmed %}{{ by }} scanned something that goes in a collection of the type {{ type }}, and this server doesn't have that in use. What was scanned waits until then.{% endblocktranslate %}
+
+{% translate "You can see what it is and turn it on here:" %}
+
+{{ link }}
+
+{% include "mail/_choices.txt" %}
+{% endautoescape %}

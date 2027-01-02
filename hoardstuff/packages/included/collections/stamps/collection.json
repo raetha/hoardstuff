@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "maker",
   "lookup": "stamps",
+  "looks_like": ["Stamp"],
   "plugins": {
     "coin-books": { "of": "stamps" },
     "picture-keywords": { "words": ["subjects"] }

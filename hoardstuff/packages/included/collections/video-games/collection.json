@@ -15,6 +15,7 @@
   "shape": "case",
   "view": "covers",
   "lookup": "videogames",
+  "looks_like": ["Video game"],
   "signable": true,
   "features": {
     "progress": "played through",

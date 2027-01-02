@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "maker",
   "lookup": "cards",
+  "looks_like": ["Card of a card game"],
   "signable": true,
   "plugins": { "decks": {}, "card-scanning": {} },
   "features": {

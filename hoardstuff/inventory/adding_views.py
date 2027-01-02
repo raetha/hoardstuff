@@ -15,6 +15,8 @@ from hoardstuff.asked import number
 from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.bundles import showing as bundled
 from hoardstuff.importing import filling
+from hoardstuff.scans import waiting
+from hoardstuff.scans.models import Scan
 
 from . import (
     additions,
@@ -181,6 +183,7 @@ def item_quick_add(request, pk):
         into = into_bundle.put_new(request, rest, many - 1) or into
     for item in made:
         filling.complete_soon(item, found, by=request.user)
+        waiting.found_its_place(request.user, item)
     item = made[0]
     said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
     history.tell(request, said % {"copies": many, "called": item.called}, done)
@@ -215,6 +218,8 @@ def item_new(request, pk):
     places, box = Places(request.user), _box(request, shelf)
     item = _begin(request, shelf, box, places)
     found, picked = None, ""
+    waits = number(request.POST.get("scan") or request.GET.get("scan"))  # a photo from the scanner, or a barcode
+    scan = Scan.objects.filter(pk=waits, person=request.user).first() if waits else None
     if request.POST.get("candidate"):
         chosen = looking_up.picked(request)
         picked, found = chosen.signed, lookup.enrich(chosen)
@@ -253,22 +258,25 @@ def item_new(request, pk):
             filling.complete_soon(item, found, by=request.user)
         elif copied and not form.cleaned_data["cover_file"]:
             copies.copy_cover(item, copied)
-        if form.cleaned_data["cover_file"]:
-            photo = covers.add(item, form.cleaned_data["cover_file"], by=request.user)
+        if picture := form.cleaned_data["cover_file"] or scan and scan.photo and covers.opened_as(scan.photo):
+            photo = covers.add(item, picture, by=request.user)
             covers.choose(item, photo)
             item.save()
+        if scan:
+            scan.delete()
+        waiting.found_its_place(request.user, item)
         if not found:
             values.soon(item)
         if "another" in request.POST and not box:
             request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
             request.session[f"adding-to-{pk}"] = str(item.place_id or "")
         history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
-        if form.cleaned_data["cover_file"] and "another" not in request.POST and art_views.is_next(item):
+        if picture and "another" not in request.POST and art_views.is_next(item):
             return redirect("art_cut", item.pk, photo.pk)
         after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
         context = {"item": item, "many": 1 if box else item.copies, "into": into, "undo": history.button(done)}
         return popups.says(after, "_added.html", context)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
-    context["tag"] = tags.waiting(request)
+    context["tag"], context["scan"] = tags.waiting(request), scan
     context["copied"], context["into"] = copied, None if box else into_bundle.named(request, shelf)
     return render(request, "item_form.html", context)

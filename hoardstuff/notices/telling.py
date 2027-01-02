@@ -57,3 +57,11 @@ def brought_in(group, person, by) -> None:
     """Someone is asked to join a family, or is in a group of friends now."""
     link = mail.link("groups") if group.is_family else mail.link("group", group.pk)
     _tell(Kind.GROUPS, [person], by, "family" if group.is_family else "friends", group=str(group), link=link)
+
+
+def wanted(entry, by) -> None:
+    """Someone scanned a thing of a type that only an administrator can add."""
+    from hoardstuff.accounts.models import User
+
+    running = User.objects.filter(is_staff=True, is_active=True)
+    _tell(Kind.WANTED, running, by, "wanted", type=entry.name, link=mail.link("package", entry.key))

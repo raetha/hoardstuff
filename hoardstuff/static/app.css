@@ -601,6 +601,7 @@ h1.with-mark { gap: 0.3em; }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .answers label { display: block; font-weight: 650; margin-bottom: 4px; }
 .news { padding-bottom: 0; }
+.add-row { display: flex; justify-content: flex-end; padding-top: 16px; padding-bottom: 16px; }
 .news .plain { margin: 12px 0 16px; }
 
 .plain { list-style: ""; margin: 0 0 28px; padding: 0; }
@@ -683,6 +684,10 @@ h1.with-mark { gap: 0.3em; }
 .airy { margin: 36px 0 12px; }
 .scan { display: flex; gap: 10px; max-width: 760px; }
 .scan input { min-height: 60px; font-size: 1.375rem; }
+.of-it { max-width: 760px; margin-top: 18px; }
+.of-it .row { margin: 6px 0; }
+.of-it input { flex: 1; min-width: 0; }
+.tiny { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .wall .scan input { border-color: transparent; }
 .scan .btn { flex: none; min-height: 60px; }
 .camera { max-width: 760px; margin-top: 14px; }

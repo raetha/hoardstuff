@@ -146,11 +146,16 @@ def add(item, picture: Image.Image, *, by=None, source_url: str = "", caption: s
 
 def opened(picture) -> Image.Image | None:
     """A picture that is here already, in its largest size. None when its file is gone or damaged."""
+    return opened_as(picture.name)
+
+
+def opened_as(name: str) -> Image.Image | None:
+    """The same, by the name of its file."""
     try:
-        with default_storage.open(path(picture.name)) as stored:
+        with default_storage.open(path(name)) as stored:
             return read(stored.read())
     except (FileNotFoundError, BadPicture) as exc:  # fmt: skip
-        log.info("could not open %s: %s", picture.name, exc)
+        log.info("could not open %s: %s", name, exc)
         return None
 
 

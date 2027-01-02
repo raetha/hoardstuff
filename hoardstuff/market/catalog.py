@@ -6,7 +6,7 @@ from functools import cached_property
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import packages
+from hoardstuff import lookup, packages
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.inventory.wording import said
 from hoardstuff.packages import icons, installed
@@ -165,6 +165,26 @@ def going_along(one: Entry) -> list[Entry]:
         and other.key != one.key
         and (other.key in named or other.section == "services" and lookup in other.spec["kinds"])
     ]
+
+
+def missing_for(kinds, shop: tuple[str, str] = ("", ""), things=()) -> list[Entry]:
+    """The types that people can't start a collection of yet and that a scanned thing would go in: the ones turned off
+    here, by how they are looked up, and those in the marketplace, by what a shop says of it or what it looks like."""
+    away = [one for one in every() if one.is_type and not one.on]
+    signs = {one.key: one.spec["sold_as"] for one in away if "sold_as" in one.spec}
+    sold = set(lookup.sold_as(*shop, signs)) if any(shop) else set()
+    return [
+        one
+        for one in away
+        if (one.here or one.listed.newest)
+        and (one.key in sold or one.spec.get("lookup") in kinds or {*one.spec.get("looks_like", ())} & {*things})
+    ]
+
+
+def named(asked: list[dict]) -> list[dict]:
+    """What people asked for, by the key of the type, with what it is called."""
+    known = {one.key: one for one in every()} if asked else {}
+    return [one | {"entry": known[one["key"]]} for one in asked if one["key"] in known]
 
 
 def turned_off_for_offered() -> list[str]:

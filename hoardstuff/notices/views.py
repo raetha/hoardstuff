@@ -15,7 +15,7 @@ def choices(user) -> list[tuple]:
     if not mail.ready():
         return []
     muted = set(user.muted.values_list("kind", flat=True))
-    return [(kind.value, kind.label, kind.value not in muted) for kind in Kind]
+    return [(kind.value, kind.label, kind.value not in muted) for kind in Kind.for_(user)]
 
 
 @require_POST
@@ -23,7 +23,8 @@ def choose(request):
     wanted = request.POST.getlist("emails")
     request.user.muted.filter(kind__in=wanted).delete()
     Muted.objects.bulk_create(
-        [Muted(user=request.user, kind=kind) for kind in Kind.values if kind not in wanted], ignore_conflicts=True
+        [Muted(user=request.user, kind=kind) for kind in Kind.for_(request.user) if kind not in wanted],
+        ignore_conflicts=True,
     )
     messages.success(request, _("Saved."))
     return redirect(f"{reverse('account')}#emails")

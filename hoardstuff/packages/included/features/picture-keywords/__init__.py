@@ -4,7 +4,7 @@ from functools import cache
 
 from hoardstuff.plugins.features import Sight
 
-from . import words
+from . import things, words
 
 ASKED = ("{}", "a painting of {}", "a photo of {}", "a drawing of {}")  # and the numbers of a phrase are these together
 
@@ -55,8 +55,18 @@ class PictureKeywords(Sight):
     def words(self, groups=None):
         return words.of(groups)
 
+    def things(self):
+        return tuple(things.THINGS)
+
+    @cache  # noqa: B019  the same
+    def namer_of(self, name):
+        return things.Namer(name, self.data)
+
+    def name_thing(self, name, numbers):
+        return self.namer_of(name).chances(numbers)
+
     def shown(self, word):
-        return words.shown(word)
+        return words.shown(word) if word in words.ALL else things.shown(word)
 
     def found_by(self, query):
         return words.found_by(query)

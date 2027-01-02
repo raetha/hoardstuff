@@ -62,6 +62,7 @@ KNOWN = {
     "shop_words",
     "shops",
     "sold_as",
+    "looks_like",
 }
 # What a field can say beside its key, label and kind.
 TICKS = ("work", "filter", "pick", "private", "report", "spans", "subject")
@@ -83,7 +84,7 @@ CHOICES = {  # of a feature that is one of some words
 }
 # How things without a source of their own are looked up. Many types share these, so nothing is said about them all.
 GENERAL = ("none", "barcode")
-IN_ITS_NAME = ("features", "asks", "called", "schema", "shops", "shop_words", "sold_as", "plugins")
+IN_ITS_NAME = ("features", "asks", "called", "schema", "shops", "shop_words", "sold_as", "looks_like", "plugins")
 SEARCHED = ("title", "maker", "publisher", "number", "year")
 # What everything has beside its details, as it can be a column in a list that someone brings in.
 COMMON = (
@@ -358,6 +359,8 @@ def _elsewhere(spec) -> list[str]:
             found.append("“sold_as” has “categories”, “words” or both.")
         elif not all(texts(names) for names in sold.values()):
             found.append("“sold_as” has to give a list of short texts for each.")
+    if "looks_like" in spec and not texts(spec["looks_like"]):
+        found.append("“looks_like” has to be a list of short texts.")
     shops = spec.get("shops", [])
     if not isinstance(shops, list) or len(shops) > 8:
         return [*found, "“shops” has to be a list of at most 8."]

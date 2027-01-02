@@ -56,7 +56,9 @@ def _shown(section: str, spec: dict) -> dict:
     """What the pages of HoardStuff say about a package that isn't there yet."""
     if section != "collections":
         return {name: value for name, value in spec.items() if name not in checking.ABOUT_IT}
-    said = {name: spec[name] for name in ("package", "version", "name", "about", "of", "lookup") if name in spec}
+    # The last two are for the scanner, which suggests a type that isn't there for what someone holds in front of it.
+    names = ("package", "version", "name", "about", "of", "lookup", "sold_as", "looks_like")
+    said = {name: spec[name] for name in names if name in spec}
     return said | {"plugins": {key: {} for key in spec.get("plugins", {})}}
 
 

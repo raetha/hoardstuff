@@ -15,6 +15,8 @@
     <button class="btn" type="button" id="open-camera"{% if not answer %} data-start{% endif %} hidden>{% translate "Scan with the camera" %}</button>
   </form>
   {% include "_camera.html" %}
+  {% if names %}<form class="of-it" method="post" enctype="multipart/form-data" action="{% url 'scan_add' %}">{% csrf_token %}<label for="of-it">{% translate "No barcode? Take a photo of the thing itself" %}</label><div class="row"><input type="file" id="of-it" name="photo" accept="image/*" capture="environment" required><button class="btn">{% translate "What is this?" %}</button></div><small class="soft">{% translate "This server recognizes paintings, coins, furniture and more by itself. The photo goes nowhere else, and is deleted after a day unless you keep it." %}</small></form>
+  {% elif could_name %}<p class="soft">{% url 'keywords' as keywords_url %}{% blocktranslate trimmed %}With <a href="{{ keywords_url }}">recognizing pictures</a> turned on, it also knows things without a barcode, such as a painting or a coin.{% endblocktranslate %}</p>{% endif %}
   <div id="results">{% include "_scanned_in.html" %}</div>
 </div>
 {% endblock %}
