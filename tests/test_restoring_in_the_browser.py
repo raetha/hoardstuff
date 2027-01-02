@@ -660,7 +660,8 @@ def test_a_new_server_starts_with_a_backup(new, server, data, files_left):  # no
     assert SEND in client.get(CHOOSE).text
     assert client.post(SEND, _sent(content)).url == SETUP_RESTORE
     page = client.get(SETUP_RESTORE).text
-    assert "Alex" in page and "new server" in page and "https://things.example.org" in page
+    assert "Alex" in page and "new server" in page and "sends everyone to" in page
+    assert asking.now()["only_at"] == "https://things.example.org"
     assert client.get(CHOOSE).url == SETUP_RESTORE
     key = asking.now()["key"]
     assert "Tick the box" in client.post(SETUP_RESTORE, {"key": key}).text and not server
