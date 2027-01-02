@@ -320,13 +320,21 @@ def test_the_last_versions_stay(market, data):
 
 
 def test_what_someone_chose_survives_a_damaged_file(data):
-    installed.choose(off={"decks": True}, held={"tmdb": "1.0.0"})
-    assert installed.choices() == {"off": ["decks"], "on": [], "held": {"tmdb": "1.0.0"}}
-    installed.choose(off={"decks": False}, held={"tmdb": None})
-    assert installed.choices() == {"off": [], "on": ["decks"], "held": {}}
-    for text in ("[]", "{", '{"off": 3, "held": {}}', '{"off": [], "held": []}'):
+    installed.decide(keep=False)
+    installed.choose(on={"decks": True}, held={"tmdb": "1.0.0"})
+    assert installed.choices() == {"decided": True, "off": [], "on": ["decks"], "held": {"tmdb": "1.0.0"}}
+    installed.choose(on={"decks": False}, held={"tmdb": None})
+    assert installed.choices() == {"decided": True, "off": [], "on": [], "held": {}}
+    for text in (
+        "[]",
+        "{",
+        '{"on": 3, "held": {}}',
+        '{"on": [], "held": []}',
+        '{"held": {}}',
+        '{"off": 3, "held": {}}',
+    ):
         (data / "packages/choices.json").write_text(text)
-        assert installed.choices() == {"off": [], "on": [], "held": {}}
+        assert installed.choices() == {"decided": False, "off": [], "on": [], "held": {}}
 
 
 # ---- adding from a file
@@ -495,12 +503,12 @@ def test_subtypes_stand_under_their_type(boss):
 
 def test_a_subtype_turns_its_type_on(boss, sure):
     CollectionType.objects.filter(slug="card-games").update(offered=False)
-    installed.choose(off={"magic": True})
+    installed.choose(on={"magic": False})
     page = boss.get(reverse("package", args=["magic"]))
     assert "which is off, so that is turned on too" in page.text
     assert 'value="card-games"' not in page.text  # nobody can leave it out
     boss.post(reverse("package_change", args=["magic"]), {"do": "on"})
-    assert installed.choices()["off"] == [] and CollectionType.objects.get(slug="card-games").offered
+    assert "magic" in installed.choices()["on"] and CollectionType.objects.get(slug="card-games").offered
     assert "turned on too" not in boss.get(reverse("package", args=["magic"])).text
 
 
@@ -524,7 +532,7 @@ def test_there_is_one_way_to_the_marketplace(boss):
 
 def test_turning_one_off(boss, sure):
     answer = boss.post(reverse("package_change", args=["tmdb"]), {"do": "off"})
-    assert answer.url == reverse("packages_wait") and installed.choices()["off"] == ["tmdb"]
+    assert answer.url == reverse("packages_wait") and packages.usual().keys() - {*installed.choices()["on"]} == {"tmdb"}
     assert "Restart HoardStuff" in boss.get(answer.url).content.decode()
 
 
@@ -536,13 +544,13 @@ def test_turning_a_type_off_needs_no_new_start(boss, sure):
 
 def test_turning_several_on_or_off(boss, sure):
     CollectionType.objects.filter(slug__in=["card-games", "dvds"]).update(offered=False)
-    installed.choose(off={key: True for key in ("magic", "scryfall", "tcgdex", "tmdb")})
+    installed.choose(on=dict.fromkeys(("magic", "scryfall", "tcgdex", "tmdb"), False))
     page = boss.get(reverse("packages_several"))
     assert 'value="scryfall"' in page.text
     answer = boss.post(reverse("packages_several"), {"was": ["decks", "harbour"], "ticked": ["harbour", "magic"]})
     # Its type comes along, and what would go with it is only said, unless it was turned off just now.
     assert CollectionType.objects.get(slug="card-games").offered and not CollectionType.objects.get(slug="dvds").offered
-    assert installed.choices()["off"] == ["decks", "scryfall", "tcgdex", "tmdb"]
+    assert packages.usual().keys() - {*installed.choices()["on"]} == {"decks", "scryfall", "tcgdex", "tmdb"}
     assert answer.url == reverse("packages_wait")
     said = [str(one) for one in get_messages(answer.wsgi_request)]
     assert any("Scryfall" in one and "TMDB" not in one and "Decks" not in one for one in said)
@@ -567,7 +575,7 @@ def test_types_alone_need_no_new_start(boss, sure):
 def test_it_asks_who_it_is_first(boss, monkeypatch):
     monkeypatch.setattr(two_step, "confirmed", lambda request: False)
     assert boss.post(reverse("package_change", args=["tmdb"]), {"do": "off"}).url == reverse("confirm")
-    assert installed.choices()["off"] == []
+    assert not installed.choices()["decided"]
 
 
 def test_an_update_says_what_is_new(boss, sure, market):

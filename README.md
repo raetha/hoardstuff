@@ -40,6 +40,7 @@ To look around with sample collections instead, run this before making an accoun
 
 ```sh
 docker compose exec hoardstuff python3 entrypoint.py demo
+docker compose restart hoardstuff
 ```
 
 The sample accounts have a password everyone can read here, so don't put them on the internet. To start over, stop the container and empty its data folder.

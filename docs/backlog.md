@@ -33,6 +33,8 @@ Known work for later, most useful first within each group.
   1. Pages that belong to no collection, with what a plugin keeps for a person. After those, an entry in the menu, which needs room on a phone.
   2. Marks on things with a filter, and something to do with many things at once.
   3. Sharing what a plugin keeps, public links, and kinds of email.
+- Card services that say in their package which game they are for, as their code does in `only`. The setup steps and the marketplace suggest all three now to someone who ticked only Magic.
+- A footer that names only the sources that are on, and those whose details are still here. It names all of them now, also on a new server with none.
 - The marketplace for other people's packages (`docs/architecture.md`, "The marketplace"), once there are some:
   - Offer a type or theme that someone made in the app to everyone, as an issue or pull request at GitHub that the app fills in.
   - Point to packages in other people's own repositories, with a clear word that nobody here looked at them. Each version would need the same check first.

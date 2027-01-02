@@ -1,4 +1,4 @@
-"""The packages that came later than HoardStuff itself, in the data folder, and which are turned off.
+"""The packages that came later than HoardStuff itself, in the data folder, and which are turned on.
 
     /data/packages/decks-1.2.0/signed.json, signed.sig, features/decks/…
     /data/packages/choices.json
@@ -58,42 +58,68 @@ def number(version: str) -> tuple[int, ...]:
 
 
 def choices() -> dict:
-    """`off` has the packages that are turned off, `on` those that someone turned on, which only counts for what starts
-    off, and `held` the version of those that someone went back with."""
+    """`on` has the packages that are turned on, and `held` the version of those that someone went back with.
+
+    Until `decided`, which the first start takes care of (market/beginning.py), everything is on that doesn't wait for
+    someone's yes, except what is in `off`. That is how it was before servers started with nothing."""
     try:
         said = json.loads((root() / CHOICES).read_text())
         return {
-            "off": [str(key) for key in said["off"]],
-            "on": [str(key) for key in said.get("on", ())],
+            "decided": "off" not in said,
+            "off": [str(key) for key in said.get("off", ())],
+            "on": [str(key) for key in (said.get("on", ()) if "off" in said else said["on"])],
             "held": {str(key): str(version) for key, version in said["held"].items()},
         }
     except FileNotFoundError:
         pass
     except (OSError, ValueError, LookupError, AttributeError, TypeError) as exc:
         log.warning("%s can't be read, so every package is on: %s", CHOICES, exc)
-    return {"off": [], "on": [], "held": {}}
+    return {"decided": False, "off": [], "on": [], "held": {}}
 
 
-def is_off(spec: dict, chosen: dict) -> bool:
-    """Whether a package is turned off. One that asks a website by itself is until someone turns it on, so that no
-    update ever starts telling others what people have."""
-    starts_off = bool(spec.get("websites") and spec.get("jobs"))
-    return spec["package"] in chosen["off"] or starts_off and spec["package"] not in chosen["on"]
+def waits_for_yes(spec: dict) -> bool:
+    """Whether a package asks a website by itself. Only someone who picks that one turns it on, never anything that
+    turns on many, so that nothing starts telling others what people have."""
+    return bool(spec.get("websites") and spec.get("jobs"))
 
 
-def choose(*, off: dict[str, bool] | None = None, held: dict[str, str | None] | None = None) -> None:
-    """Turns packages off or on, and keeps them at a version, or no longer. Counts once HoardStuff has started again."""
+def is_on(spec: dict, chosen: dict) -> bool:
+    key = spec["package"]
+    if chosen["decided"]:
+        return key in chosen["on"]
+    return key not in chosen["off"] and (key in chosen["on"] or not waits_for_yes(spec))
+
+
+def choose(*, on: dict[str, bool] | None = None, held: dict[str, str | None] | None = None) -> None:
+    """Turns packages on or off, and keeps them at a version, or no longer. Counts once HoardStuff has started again."""
     now = choices()
-    turned = {key: True for key in now["off"]} | (off or {})
-    kept = now["held"] | (held or {})
-    said = {
-        "off": sorted(key for key, off_now in turned.items() if off_now),
-        "on": sorted({*now["on"], *(off or {})} - {key for key, off_now in turned.items() if off_now}),
-        "held": {key: version for key, version in sorted(kept.items()) if version},
-    }
-    if said == now:
-        return
-    write(root() / CHOICES, json.dumps(said, indent=1))
+    before = _on_now(now)
+    turned = dict.fromkeys(before, True) | (on or {})
+    after = [key for key, on_now in turned.items() if on_now]
+    kept = {key: version for key, version in (now["held"] | (held or {})).items() if version}
+    if {*after} != {*before} or kept != now["held"]:
+        _save(after, kept)
+
+
+def decide(*, keep: bool) -> bool:
+    """Writes down what is on, unless that was done before: with *keep* all that is now, or else nothing."""
+    now = choices()
+    if now["decided"]:
+        return False
+    _save(_on_now(now) if keep else [], now["held"])
+    return True
+
+
+def _on_now(now: dict) -> list[str]:
+    if now["decided"]:
+        return now["on"]
+    from . import EVERY
+
+    return [key for key, package in EVERY.items() if not package.is_type and is_on(package.spec, now)]
+
+
+def _save(on: list[str], held: dict[str, str]) -> None:
+    write(root() / CHOICES, json.dumps({"on": sorted(on), "held": dict(sorted(held.items()))}, indent=1))
     changed()
 
 

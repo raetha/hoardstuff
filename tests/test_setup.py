@@ -1,5 +1,6 @@
 """The steps on a new server. Making a database is tried on the server the tests use, when that isn't SQLite."""
 
+import json
 import os
 import re
 import sqlite3
@@ -15,16 +16,18 @@ from django.db import connection
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.urls import reverse
 
-from hoardstuff import env, packages, siteconfig
+from hoardstuff import env, extras, kept, packages, siteconfig
 from hoardstuff.accounts import access
 from hoardstuff.accounts.models import User
+from hoardstuff.inventory import builtin_types
 from hoardstuff.inventory.models import CollectionType
-from hoardstuff.market import catalog
+from hoardstuff.market import beginning, catalog
 from hoardstuff.packages import installed
 from hoardstuff.setup import databases
+from hoardstuff.siteconfig.models import Setting
 
 ACCOUNT = {"name": "Alex", "username": "Alex", "password": "a-long-secret", "address": "Alex@Example.org"}
-STEPS = ("setup_database", "setup_server", "setup_packages", "setup_account")
+STEPS = ("setup_database", "setup_server", "setup_packages", "setup_along", "setup_account")
 
 
 @pytest.fixture(autouse=True)
@@ -77,7 +80,7 @@ def test_nothing_is_left_open_once_there_is_an_account(inside, people):
 
 
 def test_from_the_code_to_the_first_account(inside):
-    assert "Step 1 of 4" in inside.get(reverse("setup_database")).text
+    assert "Step 1 of 5" in inside.get(reverse("setup_database")).text
     assert inside.post(reverse("setup_database"), {"kind": ""}).url == reverse("setup_server")
     page = inside.get(reverse("setup_server")).text
     assert 'data-guess="language time_zone hours"' in page and '<optgroup label="Europe">' in page
@@ -117,7 +120,7 @@ def test_a_database_set_in_the_container_is_not_asked_about(inside, monkeypatch)
     monkeypatch.setattr(settings, "DATABASE_ADDRESS", "postgres://a:b@db/hoard")
     assert inside.get(reverse("setup_database")).url == reverse("setup_server")
     assert inside.get(reverse("setup_other_database", args=["postgres"])).status_code == 404
-    assert "Step 1 of 3" in inside.get(reverse("setup_server")).text
+    assert "Step 1 of 4" in inside.get(reverse("setup_server")).text
 
 
 # ---- the choice
@@ -331,27 +334,118 @@ class TestAnother:
             databases.choose("")
 
 
-def test_what_people_here_collect(inside, tmp_path, monkeypatch):
+@pytest.fixture
+def first_start(inside, tmp_path, monkeypatch):
+    """What docker/entrypoint.py does on a new server."""
     monkeypatch.setattr(installed, "data", lambda: tmp_path)
-    monkeypatch.setattr(packages, "USED", "")
+    beginning.settle()
+    monkeypatch.setattr(packages, "USED", installed.word())
+
+
+def _offered() -> set[str]:
+    return {*CollectionType.objects.filter(offered=True).values_list("slug", flat=True)}
+
+
+def _ticked(page: str) -> set[str]:
+    """What goes along with the form as it is, in a ticked box or a hidden one."""
+    return {
+        re.search(r'value="([^"]+)"', box)[1]
+        for box in re.findall(r'<input[^>]* name="ticked"[^>]*>', page)
+        if "hidden" in box or " checked" in box
+    }
+
+
+def test_nothing_is_ticked_and_going_on_leaves_everything_off(inside, first_start):
     page = inside.get(reverse("setup_packages")).text
-    every = [key for key, one in packages.EVERY.items() if f'value="{key}"' in page]
-    assert set(every) == set(packages.EVERY)
-    games = [key for key in every if key not in ("card-games", "video-games", "harbour", "decks")]
-    inside.post(reverse("setup_packages"), {"shown": every, "ticked": games})
-    assert (
-        not CollectionType.objects.get(slug="card-games").offered and CollectionType.objects.get(slug="books").offered
-    )
-    off = installed.choices()["off"]
-    assert {"harbour", "decks", "scryfall", "igdb"} <= {*off}  # the last two are only for types that were left out
-    assert not {"tmdb", "wikidata", "library"} & {*off}
+    assert " checked" not in page
+    for key in ("books", "magic", "loans", "round-years", "harbour"):
+        assert f'value="{key}"' in page
+    assert 'value="tmdb"' not in page  # it goes with films, so the next step has it
+    to = inside.post(reverse("setup_packages")).url
+    page = inside.get(to).text
+    assert 'value="upcitemdb"' in page and " checked" not in page and 'value="tmdb"' not in page
+    assert inside.post(to).url == reverse("setup_account")
+    assert not _offered() and installed.choices()["on"] == [] and not packages.changing()
+    assert not any(extras.is_on(key) for key in extras.APPS)
 
 
-def test_going_on_without_choosing_leaves_everything_on(inside, tmp_path, monkeypatch):
+def test_what_people_here_collect(inside, first_start):
+    to = inside.post(reverse("setup_packages"), {"ticked": ["books", "magic", "loans", "nothing-we-know"]}).url
+    assert not _offered()  # the next step saves it
+    page = inside.get(to).text
+    assert {"books", "card-games", "magic", "loans", "open-library", "scryfall", "decks"} <= _ticked(page)
+    assert "nothing-we-know" not in page and 'value="tmdb"' not in page
+    back = inside.get(re.search(r'href="([^"]+\?back[^"]+)"', page)[1].replace("&amp;", "&")).text
+    assert _ticked(back) == {"books", "card-games", "magic", "loans"}
+    chosen = _ticked(page) - {"decks"}
+    assert inside.post(to, {"ticked": sorted(chosen)}).url == reverse("setup_account")
+    assert _offered() == {"books", "card-games"}
+    assert {*installed.choices()["on"]} == chosen - {"books", "card-games", "loans"}
+    assert extras.is_on("loans") and not extras.is_on("lists")
+    # Whoever goes back finds what they left out still left out.
+    page = inside.get(inside.post(reverse("setup_packages"), {"ticked": ["books", "magic", "comics"]}).url).text
+    assert "decks" not in _ticked(page) and "metron" in _ticked(page)
+
+
+def test_a_server_without_types_is_ready_for_ones_own(inside, first_start):
+    inside.post(reverse("setup_account"), ACCOUNT)
+    home = inside.get("/").text
+    assert "Start your first collection" in home and "Types in the marketplace" in home
+    page = inside.get(reverse("collection_new")).text
+    assert "Make a type of your own" in page and "Start it" not in page
+    made = {"name": "Fountain pens", "noun": "pen", "shape": "box", "lookup": "none"}
+    form = inside.get(reverse("type_new")).context["form"]
+    sent = {name: form[name].value() or "" for name in form.fields} | made
+    to = inside.post(f"{reverse('type_new')}?start=1", sent).url
+    assert to == reverse("collection_new", query={"type": "fountain-pens"})
+    page = inside.get(to).text
+    assert "Start it" in page and "checked" in page
+
+
+# ---- servers that were there before, and backups of them
+
+
+@pytest.fixture
+def before(people, tmp_path, monkeypatch):
     monkeypatch.setattr(installed, "data", lambda: tmp_path)
-    monkeypatch.setattr(packages, "USED", "")
-    every = list(packages.EVERY)
-    ticked = [one.key for one in catalog.every() if one.on]  # as the page has them
-    assert inside.post(reverse("setup_packages"), {"shown": every, "ticked": ticked}).url == reverse("setup_account")
-    assert installed.choices()["off"] == [] and not packages.changing()
-    assert not CollectionType.objects.filter(builtin=True, offered=False).exists()
+    return tmp_path
+
+
+@pytest.mark.parametrize("said", [None, {"off": ["decks"], "on": ["about-makers"], "held": {"tmdb": "1.0.0"}}])
+def test_a_server_that_people_use_keeps_what_it_has(before, said):
+    CollectionType.objects.filter(slug="stamps").update(offered=False)
+    siteconfig.save("lists", "")
+    if said:
+        installed.write(before / "packages/choices.json", json.dumps(said))
+    beginning.settle()
+    now = installed.choices()
+    assert now["decided"] and {*now["on"]} == (
+        packages.usual().keys() - {"decks"} | {"about-makers"} if said else packages.usual().keys()
+    )
+    assert now["held"] == ({"tmdb": "1.0.0"} if said else {})
+    assert "stamps" not in _offered() and "books" in _offered()
+    assert extras.is_on("loans") and not extras.is_on("lists")
+    word = installed.word()
+    beginning.settle()
+    assert installed.word() == word
+
+
+def test_a_later_start_changes_nothing(inside, first_start):
+    catalog.choose({"books", "open-library", "loans"})
+    beginning.settle()
+    assert _offered() == {"books"} and installed.choices()["on"] == ["open-library"] and extras.is_on("loans")
+
+
+def test_another_database_before_the_setup_starts_empty_too(inside, first_start):
+    """Such as one that the container's configuration names since."""
+    Setting.objects.all().delete()
+    kept.clear()
+    beginning.settle()
+    assert not any(extras.is_on(key) for key in extras.APPS)
+
+
+def test_a_type_that_an_update_brings_is_off(inside, first_start):
+    CollectionType.objects.filter(slug__in=["furniture", "stamps"]).delete()
+    installed.choose(on={"stamps": True})  # as for one that someone gets from the marketplace
+    builtin_types.save("default")
+    assert _offered() == {"stamps"}

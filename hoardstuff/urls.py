@@ -279,6 +279,7 @@ urlpatterns = [
     path("setup/database/<slug:kind>/", setup.other_database, name="setup_other_database"),
     path("setup/server/", setup.server, name="setup_server"),
     path("setup/collect/", setup.choose_packages, name="setup_packages"),
+    path("setup/collect/more/", setup.choose_along, name="setup_along"),
     path("setup/account/", setup.account, name="setup_account"),
     path("setup/backup/", setup.backup, name="setup_backup"),
     path("setup/backup/send/", setup.send_backup, name="setup_backup_send"),

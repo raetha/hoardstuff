@@ -341,8 +341,11 @@ def test_a_server_can_offer_nothing(client, people, sure):
     client.force_login(people["alex"])
     _offer(client)
     page = client.get(reverse("collection_new"))
-    assert page.status_code == 200 and "offers no types" in page.text
+    assert "Make a type of your own" in page.text and "Types in the marketplace" in page.text
     assert client.get("/").status_code == 200
+    client.force_login(people["sam"])
+    page = client.get(reverse("collection_new")).text
+    assert "offers no types" in page and "Types in the marketplace" not in page
 
 
 def test_only_what_someone_changed_is_saved(client, people, sure):

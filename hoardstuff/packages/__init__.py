@@ -38,6 +38,10 @@ class Package:
         return self.spec["package"]
 
     @property
+    def is_type(self) -> bool:
+        return self.section == "collections" and "of" not in self.spec
+
+    @property
     def lookup(self) -> str:
         return self.spec.get("lookup", "none")
 
@@ -172,8 +176,7 @@ def _on(section: str) -> list[Package]:
     return [
         package
         for package in EVERY.values()
-        if package.section == section
-        and (not installed.is_off(package.spec, _CHOSEN) or section == "collections" and "of" not in package.spec)
+        if package.section == section and (package.is_type or installed.is_on(package.spec, _CHOSEN))
     ]
 
 
@@ -182,6 +185,18 @@ THEMES = {package.key: package for package in _on("themes")}
 PLUGINS = {package.key: package for package in _on("features")}  # plugins/running.py runs them
 EVERYWHERE = {key for key, package in PLUGINS.items() if "everywhere" in package.spec.get("permissions", {})}
 SERVICES = {package.key: package for package in _on("services")}  # and plugins/loading.py these
+
+
+def usual() -> dict[str, bool]:
+    """All that can be turned on without asking, for installed.choose. Types are in the database."""
+    return {
+        key: True for key, package in EVERY.items() if not package.is_type and not installed.waits_for_yes(package.spec)
+    }
+
+
+def lacks(keys) -> bool:
+    """Whether this process started without some of these."""
+    return any(not installed.is_on(EVERY[key].spec, _CHOSEN) for key in keys)
 
 
 def changing() -> bool:

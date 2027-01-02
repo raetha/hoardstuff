@@ -169,6 +169,9 @@ def main() -> None:
     hold()
     wait_for_database()
     bring_up_to_date()
+    from hoardstuff.market import beginning
+
+    beginning.settle()
     if env.database_address(DATA) and left_behind():
         from hoardstuff.accounts.models import User
 

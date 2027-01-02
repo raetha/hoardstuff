@@ -1,0 +1,1 @@
+<label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if checked or one.key in ticked %} checked{% endif %}>{% include "_package_icon.html" %}<span>{{ one.name }}{% if about %}<br><small class="soft">{{ one.about }}{% for ask in one.asks %} {{ ask }}{% endfor %}</small>{% endif %}</span></label>
