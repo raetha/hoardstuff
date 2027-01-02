@@ -167,7 +167,7 @@ def _found(request, *ours: str) -> Found:
     return found
 
 
-def _number(request, name: str, usual: int, most: int) -> int:
+def number_of(request, name: str, usual: int, most: int) -> int:
     text = request.GET.get(name, "")
     found = asked.number(text) if text else usual
     if not 1 <= found <= most:
@@ -184,7 +184,7 @@ PAGES = (
 
 def paged(request, rows, tell) -> dict:
     """One page of these rows, in the shape of shapes.page_of(). *tell* says what an answer has of some of them."""
-    page, many = _number(request, "page", 1, 10**9), _number(request, "per_page", USUAL, MOST)
+    page, many = number_of(request, "page", 1, 10**9), number_of(request, "per_page", USUAL, MOST)
     total = len(rows) if isinstance(rows, list) else rows.count()
     pages = max(1, -(-total // many))
     onward = request.GET.copy()

@@ -39,7 +39,8 @@ MARKERS = {"_", "gettext", "gettext_lazy", "ngettext", "ngettext_lazy", "pgettex
 MARKERS |= {"npgettext_lazy", "gettext_noop"}
 SHOWN_ARGUMENTS = {"label", "help_text", "help", "placeholder", "empty_label", "verbose_name"}
 SHOWN_CALLS = {"ValidationError", "add_error", "success", "error", "warning", "info", "Refused", "Unsent", "BadLook"}
-DESCRIBING = {"door", "loan_door", "list_door", "wish_door", "Asked"}  # what an address of the API says to whoever writes a program
+# What an address of the API says to whoever writes a program.
+DESCRIBING = {"door", "look_door", "loan_door", "list_door", "wish_door", "Asked"}
 LOGGERS = {"log", "logger", "logging"}
 # These have nothing to translate.
 LEFT_ALONE = {

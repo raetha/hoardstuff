@@ -248,7 +248,7 @@ def _json(request) -> dict:
 
 def addresses() -> list:
     """For urls.py."""
-    from . import changing, describing, lending, listing, reading, wishing  # noqa: F401, they have the doors
+    from . import changing, describing, lending, listing, looking_up, reading, wishing  # noqa: F401, they have the doors
 
     return [
         *(path(f"{ROOT}{address}", _view(doors)) for address, doors in DOORS.items()),

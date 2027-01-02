@@ -137,13 +137,19 @@ def things(user, items, shelves: dict) -> list[dict]:
         if item in numbers:
             along.setdefault(item, []).append(base)
     lists = by_item(user) if extras.is_on("lists") else {}
+    inside: dict[int, list[int]] = {}
+    for box, item in Item.objects.filter(box__in=numbers).order_by("pk").values_list("box", "pk"):
+        inside.setdefault(box, []).append(item)
     return [
-        _thing(user, places, item, rows.get(item.pk, ()), along.get(item.pk, []), lists.get(item.pk, ()))
+        _thing(
+            user, places, item, rows.get(item.pk, ()), along.get(item.pk, []), lists.get(item.pk, ()),
+            inside.get(item.pk, []),
+        )
         for item in found
-    ]
+    ]  # fmt: skip
 
 
-def _thing(user, places, item, rows, along, lists) -> dict:
+def _thing(user, places, item, rows, along, lists, inside) -> dict:
     known = private.knows(item, user)
     found = {"id": item.pk, "collection": item.collection_id, "type": item.collection.type.slug}
     found |= {name: getattr(item, name) for name in OPEN}
@@ -155,7 +161,7 @@ def _thing(user, places, item, rows, along, lists) -> dict:
         found["tags"] = [tag.code for tag in item.tags.all()]
     found["place"] = _where(item)
     found["box"] = {"id": item.box_id, "title": item.box.title} if item.box else None
-    found["goes_with"] = along
+    found["contents"], found["goes_with"] = inside, along
     found["lent"] = {"copies": item.lent.out, "loans": [_loan(loan) for loan in item.lent.loans]} if item.lent else None
     found["yours"] = _yours(item) | {"lists": [{"id": one.pk, "name": one.name} for one in lists]}
     found["held_in"] = [
@@ -256,6 +262,23 @@ def versions(user, number: int) -> dict[str, str]:
     isn't there was removed or moved, or isn't for them any more. The caller made sure that they can open it."""
     shelves = shelves_of(user)
     return {str(one["id"]): one["version"] for one in things(user, Item.objects.filter(collection=number), shelves)}
+
+
+# ---- what the sources know
+
+
+def found(one, *, of: str = "") -> dict:
+    """What a source found. *of* is the key of the type that its details are for, when that is known."""
+    owned = getattr(one, "owned", None)
+    return {
+        "found": one.signed, "type": of or None, "title": one.called, "maker": one.maker, "year": one.year,
+        "identifier": one.identifier, "series": one.series, "series_number": one.series_number, "edition": one.summary,
+        "details": one.data, "picture": one.cover_url or None,
+        "source": {"key": one.source, "name": one.source_name, "credit": one.credit, "url": one.source_url},
+        "exact": one.exact, "finishes": list(one.finishes), "is_series": one.show, "has_editions": one.has_editions,
+        "how_to_tell": one.how_to_tell, "owned": owned.pk if owned else None,
+        "others": [other.pk for other in getattr(one, "others", ())],
+    }  # fmt: skip
 
 
 # ---- lists

@@ -12,7 +12,21 @@ from hoardstuff.importing import filling
 from hoardstuff.scans import waiting
 from hoardstuff.together import Clash
 
-from . import additions, boxes, copies, covers, details, history, photo_views, removing, tags, undoing, values
+from . import (
+    additions,
+    arrivals,
+    boxes,
+    copies,
+    copy_actions,
+    covers,
+    details,
+    history,
+    photo_views,
+    removing,
+    tags,
+    undoing,
+    values,
+)
 from .access import move_to, open_item, open_to_change, targets_for
 from .models import Action, Item
 from .places import Places, put
@@ -53,6 +67,51 @@ def add(person, form, *, box=None, found=None, like=None, photo=None, cover=None
     if not found:
         values.soon(item)
     did.says = _("%(called)s added.") % {"called": item.called}
+    return did
+
+
+def add_found(
+    person, shelf, found, *, whose=None, place=None, box=None, finish: str = "", many: int = 1, there=None,
+    photo=None, tag: str = "",
+) -> Did:  # fmt: skip
+    """Adds what a source found to a collection where they can add things. The rest of what the source knows comes
+    later. *there* is a copy to count it with, if there is one (copies.counts_with). One in a *photo* is a copy of its
+    own. What was added is beside it, as copy_actions.Added."""
+    if there and not photo:
+        return copy_actions.one_more(person, there.pk, many)
+    many = 1 if box else many
+
+    def new(count: int) -> Item:
+        if box:
+            item = boxes.start(box, by=person)
+        else:
+            item = Item(collection=shelf, added_by=person, owner=whose, place=place)
+        arrivals.take_in(item, found, finish=finish, copies=item.copies if box else count)
+        return item
+
+    did = Did(None, "")
+    with history.doing(person, Action.Kind.ADD, *([box] if box else [])) as did.done:
+        # The one in the photo is a copy of its own. The rest are only counted, with those that are there already.
+        made = [new(1 if photo else many)]
+        piles = [(made[0], made[0].copies)]
+        if photo:
+            photo_views.keep(made[0], photo, by=person, caption=_("The front"))
+        if photo and many > 1:
+            if there:
+                copies.count_more(there, many - 1)
+            else:
+                made.append(new(many - 1))
+            piles.append((there or made[-1], many - 1))
+        if tag:
+            try:
+                tags.put_on(person, made[0], tag)
+            except tags.BadTag as exc:
+                did.but.append(str(exc))
+    for item in made:
+        filling.complete_soon(item, found, by=person)
+        waiting.found_its_place(person, item)
+    did.says = copy_actions.says_added(made[0], many)
+    did.thing, did.beside = made[0], copy_actions.Added(piles)
     return did
 
 

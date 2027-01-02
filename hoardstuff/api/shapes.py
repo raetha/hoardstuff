@@ -260,6 +260,7 @@ ITEM = named(
         ),
         place=maybe(thing(id=NUMBER, path=many(TEXT)), "Where it is, or null when it has no place that you can see."),
         box=maybe(thing(id=NUMBER, title=TEXT), "The box set that it is in."),
+        contents=many(NUMBER, "For a box set: the things in it, each of which is a thing of its own."),
         goes_with=many(NUMBER, "The things that it belongs with, such as the game of an expansion."),
         lent=maybe(
             thing(
@@ -513,6 +514,67 @@ WISH = named(
     ),
 )
 
+FOUND = named(
+    "Found",
+    thing(
+        "What a source knows that it may be.",
+        found=said(TEXT, "Send this back to add it, or to ask for its editions. It is signed by this server, and works "
+                         "for a day."),
+        type=maybe(TEXT, "The key of the type that its details are for."),
+        title=TEXT,
+        maker=TEXT,
+        year=maybe(NUMBER),
+        identifier=TEXT,
+        series=TEXT,
+        series_number=TEXT,
+        edition=said(TEXT, "Which one it is, in words."),
+        details=said({"type": "object"}, "Those that the source gave so far. The rest comes once it is added."),
+        picture=maybe(TEXT, "The address of its cover, at the source."),
+        source=thing(
+            key=TEXT, name=TEXT, url=TEXT, credit=said(TEXT, "Words that the source wants shown beside what it gave."),
+        ),
+        exact=said(YES, "Found by its own barcode or ISBN."),
+        finishes=many(TEXT, "For a card: how it came, such as Foil. Send the right one along as `finish`."),
+        is_series=said(YES, "It is a whole series. Ask for its editions, and say which `seasons` it is."),
+        has_editions=said(YES, "Only the work is known, not which one. Ask for its editions, or add it like this."),
+        how_to_tell=said(TEXT, "What to look for on the thing itself, when it is easily taken for another one."),
+        owned=maybe(NUMBER, "The thing in the collection that it is another copy of."),
+        others=many(NUMBER, "Some other things that you see, and that are this too."),
+    ),
+)  # fmt: skip
+LOOKUP = named(
+    "Lookup",
+    thing(
+        found=many(FOUND),
+        page=NUMBER,
+        more=said(YES, "Whether there is likely another page."),
+        certain=said(YES, "It is the one that was found, so nobody has to choose."),
+        sold_as=said(TEXT, "What a shop calls it, when that is all that the barcode gave. Have someone check."),
+        seasons=many(
+            thing(number=TEXT, year=maybe(NUMBER)), "For the editions of a series: its seasons. Send some as `seasons`."
+        ),
+        other_sources=many(thing(key=TEXT, name=TEXT), "More that can be asked, with `source`."),
+        problems=many(TEXT, "Sources that couldn't answer, in words."),
+    ),
+)
+BARCODE = named(
+    "Barcode",
+    thing(
+        "What a barcode is on.",
+        kinds=many(
+            thing(
+                found=many(FOUND),
+                collections=many(NUMBER, "Where you can add it."),
+                certain=said(YES, "It is the first one, and nobody has to choose."),
+            ),
+            "What it can be, for the types that you have a collection of. Mostly one.",
+        ),
+        yours=many(NUMBER, "The things with this barcode that you see."),
+        sold_as=said(TEXT, "What a shop calls it, or empty."),
+        problems=many(TEXT, "Sources that couldn't answer, in words."),
+    ),
+)
+
 
 # ---- what is sent
 
@@ -679,6 +741,33 @@ NEW_WISH = named("NewWish", some_of("What someone would like.", WISHED | {"link"
 WISH_CHANGES = named("WishChanges", some_of("Only what you send changes.", with_was(WISHED)))
 NEW_LINK = some_of("", LINK, needs=["url"])
 WISH_PICTURE = thing("A form, as a browser sends one with a file.", picture=PICTURE_SENT["properties"]["picture"])
+FROM_LOOKUP = named(
+    "FromLookup",
+    some_of(
+        "Something that was looked up. Its cover and the last details come by themselves, a little later.",
+        {
+            "found": said(TEXT, "As the lookup gave it."),
+            "seasons": many(TEXT, "For a series: the numbers of the seasons in the set."),
+            "finish": said(TEXT, "For a card: one of its `finishes`."),
+            "copies": said(NUMBER, "One, unless you say otherwise."),
+            "owner": maybe(NUMBER, "As for a new thing."),
+            "place": maybe(NUMBER, "The number of a place."),
+            "box": said(NUMBER, "The box set in this collection that it is in."),
+            "apart": said(YES, "Make it a thing of its own. Otherwise a card that is there already in this finish is "
+                               "only counted."),
+        },
+        needs=["found"],
+    ),
+)  # fmt: skip
+WISH_FROM_LOOKUP = thing(
+    sometimes=("type", "seasons"),
+    found=said(TEXT, "As the lookup gave it."),
+    seasons=many(TEXT, "For a series: the numbers of its seasons."),
+    type=said(TEXT, "The key of its type, as the lookup was for."),
+)
+MORE_COPIES = thing(copies=said(NUMBER, "How many more there are."))
+OTHER_COPY = thing(other=said(NUMBER, "The thing that is counted with this one. It is gone then."))
+SPREAD = thing(copies=said(NUMBER, "How many of them."), place=maybe(NUMBER, "Where they go, or null for nowhere."))
 
 CHANGE = {
     "says": said(TEXT, "What happened, in words, for whoever the program is there for."),

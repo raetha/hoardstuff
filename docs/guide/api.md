@@ -55,6 +55,8 @@ curl -H "Authorization: Bearer hoard_your-token" https://hoard.example.org/api/v
 | `/api/v1/loans` | Who has what now, what you have from others, and who asks for something |
 | `/api/v1/lists` | Your lists and favorites, and those that others share with you. `/lists/4/items` has what is in one |
 | `/api/v1/wish-lists` | Wish lists, yours and others'. `/wish-lists/2/wishes` has what is on one |
+| `/api/v1/lookup?collection=3&q=9780261102217` | What the sources know, by barcode, ISBN or words |
+| `/api/v1/lookup/barcode?code=9780261102217` | What a barcode is on, and which of your collections it fits |
 | `/api/v1/types` | The types on this server, and their fields |
 
 [Every address, with all it takes and gives](https://raetha.github.io/hoardstuff/guide/api-reference.html), is made from the code, so it is never behind. The same is on your own server as an [OpenAPI](https://www.openapis.org/) 3.1 description, at `/api/v1/openapi.json`. Programs such as Postman, Bruno and Swagger UI read it, and can make code from it in most languages.
@@ -96,6 +98,7 @@ The answer has the thing as it is now, what happened in words, and the number of
 | Ask with | Address | What it does |
 | --- | --- | --- |
 | `POST` | `/api/v1/collections/3/items` | Adds a thing |
+| `POST` | `/api/v1/collections/3/items/from-lookup` | Adds something that was looked up |
 | `PATCH` | `/api/v1/items/12` | Changes it, also whose it is and where |
 | `POST` | `/api/v1/items/12/place` | Says where it is, in a family also for what isn't yours |
 | `POST` | `/api/v1/items/12/move` | Moves it to another collection |
@@ -104,6 +107,8 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/items/12/put-back` | Takes it out of the bin, or back after it was let go |
 | `POST` | `/api/v1/items/12/pictures` | Adds a picture, sent as a form with a file |
 | `PATCH` | `/api/v1/items/12/yours` | Notes how far you are, and what you think of it |
+| `POST` | `/api/v1/items/12/copies` | Counts more copies. `/apart` takes one out, to say how it differs |
+| `POST` | `/api/v1/items/12/contents` | Puts things in a box set |
 | `POST` | `/api/v1/places` | Adds a place |
 | `POST` | `/api/v1/items/12/lend` | Notes who borrows it. `/loans/7/back` says that it is home again |
 | `POST` | `/api/v1/items/12/ask` | Asks its owner to lend it |
@@ -114,6 +119,16 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/changes/845/undo` | Undoes a change |
 
 What you can't do on the pages, a program can't do for you either. It shows among the recent changes, under your name.
+
+To add something by its barcode, look it up first. Each result has a `found`, a text that you send back to add it:
+
+```sh
+curl -X POST https://hoard.example.org/api/v1/collections/3/items/from-lookup \
+  -H "Authorization: Bearer hoard_your-token" -H "Content-Type: application/json" \
+  -d '{"found": "the text from the lookup"}'
+```
+
+Its cover and the last details come by themselves, a little later. A lookup asks other websites, so it can take some seconds.
 
 A part that doesn't exist, or a value that can't be used, is an error, and then nothing is saved. `fields` says what is wrong with each part.
 

@@ -8,7 +8,6 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
@@ -16,16 +15,14 @@ from hoardstuff.actions import Refused
 from hoardstuff.asked import number
 from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.bundles import showing as bundled
-from hoardstuff.importing import filling
-from hoardstuff.scans import waiting
 from hoardstuff.scans.models import Scan
 
 from . import (
     actions,
-    arrivals,
     art_views,
     boxes,
     copies,
+    copy_actions,
     covers,
     details,
     history,
@@ -35,10 +32,9 @@ from . import (
     tags,
 )
 from . import photo_views as photos
-from .access import open_collection, open_item, owners_for, shelves_of
+from .access import open_collection, open_item, open_to_change, owners_for, shelves_of
 from .forms import ItemForm
-from .item_views import item_one_more
-from .models import ADDS, Action, Item
+from .models import ADDS, Item
 from .places import Places
 from .wording import said
 
@@ -155,41 +151,44 @@ def item_quick_add(request, pk):
     finish = request.POST.get("finish", "")
     if finish not in found.finishes:
         finish = ""
-    there, photo = None, photos.scanned(request, shelf)
+    whose, there = adding_for(request, shelf), None
     if found.finishes and not box and "apart" not in request.POST:
-        there = copies.in_finish(request.user, shelf, found, finish, adding_for(request, shelf))
-        if there and not photo:
-            return item_one_more(request, there.pk)
+        there = copies.in_finish(request.user, shelf, found, finish, whose)
+    did = actions.add_found(
+        request.user, shelf, found, whose=whose, place=_adding_to(request, shelf, Places(request.user)), box=box,
+        finish=finish, many=asked.how_many(request.POST.get("copies"), copies.MOST), there=there,
+        photo=photos.scanned(request, shelf), tag=tags.waiting(request),
+    )  # fmt: skip
+    if not did.beside.counted:
+        tags.wait(request, "")
+    return tell_added(request, did, _find_again(pk, box))
 
-    def new(many: int) -> Item:
-        item = _begin(request, shelf, box, Places(request.user))
-        arrivals.take_in(item, found, finish=finish, copies=item.copies if box else many)
-        return item
 
-    many = 1 if box else asked.how_many(request.POST.get("copies"), copies.MOST)
-    with history.doing(request.user, Action.Kind.ADD, *([box] if box else [])) as done:
-        # The one in the photo is a copy of its own. The rest are only counted, with those that are there already.
-        made, rest = [new(1 if photo else many)], None
-        if photo:
-            photos.keep(made[0], photo, by=request.user, caption=_("The front"))
-            if many > 1 and there:
-                copies.count_more(there, many - 1)
-                rest = there
-            elif many > 1:
-                rest = new(many - 1)
-                made.append(rest)
-        tags.take_waiting(request, made[0])
-    into = into_bundle.put_new(request, made[0], made[0].copies)
-    if rest:
-        into = into_bundle.put_new(request, rest, many - 1) or into
-    for item in made:
-        filling.complete_soon(item, found, by=request.user)
-        waiting.found_its_place(request.user, item)
-    item = made[0]
-    said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
-    history.tell(request, said % {"copies": many, "called": item.called}, done)
-    context = {"item": item, "many": many, "into": into, "undo": history.button(done)}
-    return popups.says(_find_again(pk, box), "_added.html", context)
+def tell_added(request, did, after):
+    """Says what was added, in a popup or on the page *after* this, and puts it in the deck that is being filled."""
+    for says in did.but:
+        messages.error(request, says)
+    into = None
+    for item, many in did.beside.piles:
+        into = into_bundle.put_new(request, item, many) or into
+    history.tell(request, did.says, did.done)
+    context = {
+        "item": did.thing, "many": sum(many for _item, many in did.beside.piles), "counted": did.beside.counted,
+        "into": into, "undo": history.button(did.done),
+    }  # fmt: skip
+    return popups.says(after, "_added.html", context)
+
+
+@require_POST
+def item_one_more(request, pk):
+    """Counts one more copy that is just like this one, or as many as it says."""
+    photo = photos.scanned(request, open_to_change(request.user, pk).collection)
+    did = copy_actions.one_more(
+        request.user, pk, asked.how_many(request.POST.get("copies"), copies.MOST), photo=photo
+    )  # fmt: skip
+    adding = {"adding", "candidate"} & set(request.POST)
+    after = redirect("item_find", did.thing.collection_id) if adding else redirect("item", did.thing.pk)
+    return tell_added(request, did, after)
 
 
 def _begin(request, shelf, box: Item | None, places: Places) -> Item:

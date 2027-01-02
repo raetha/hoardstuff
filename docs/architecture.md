@@ -43,7 +43,7 @@ Something that a person does can come from a page or from a program. So it is a 
 - What someone filled in is read by a form, for a page and for a program. A program sends only some fields, so a form takes `only`, and has just those. What can be put in a field is then said once.
 - An action gets the form as a function that makes it, and calls that once the thing is held. So a form always lies beside what others saved until then.
 
-Adding, changing, moving and removing a thing, its pictures, its places, someone's own notes, loans, lists and wish lists work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it: box sets, copies, and several things at once. Sharing stays with the pages, since no program may change it.
+Adding, changing, moving and removing a thing, its pictures, its places, its copies, box sets, someone's own notes, loans, lists, wish lists and adding what a source found work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it, such as changing several things at once. Sharing stays with the pages, since no program may change it.
 
 ## Data
 
@@ -853,6 +853,8 @@ Every service to look things up at, import from or sync with is a package in the
 - **A part that doesn't exist is an error,** also one that this very thing can't have. Nobody should think that something was saved when it wasn't.
 - **Every change says how to undo it,** except what can't be undone on the pages either, such as places, loans and wishes.
 - **Another service is asked first,** before the transaction that saves (`asks_first` in `doors.py`), such as a shop for its price. On SQLite nobody else could save anything meanwhile.
+
+**Looking things up** (`looking_up.py`) gives what the sources said, signed as on the pages (`Candidate.signed`). Adding takes that text and nothing else, so a program can't pass off a title or an address of a picture as a source's word, and a server is never sent to an address that a program made up. A program that knows better adds the thing by hand, with its own details.
 
 **Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
 
