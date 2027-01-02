@@ -95,7 +95,7 @@ def test_only_collections_they_can_see_are_kept(robin, people, shelf):
 def test_with_every_shelf_left_out_nobody_is_told_to_start_one(robin, shelf):
     robin.post(ARRANGE, {"part": [key(shelf)]})
     page = robin.get("/").text
-    assert "Put up your first shelf" not in page
+    assert "Start your first collection" not in page
     assert ARRANGE in page
 
 

@@ -4,7 +4,7 @@ What changes for people who run HoardStuff. The format follows [Keep a Changelog
 
 ## [Unreleased]
 
-HoardStuff keeps track of what your household collects, on your own server. Start the container, open it in a browser, make your account and put up your first shelf.
+HoardStuff keeps track of what your household collects, on your own server. Start the container, open it in a browser, make your account and start your first collection.
 
 ### Added
 
@@ -97,7 +97,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Cards:** search Magic, Pokémon and Yu-Gi-Oh! at once, by name, set or number, and pick the printing you have. Keep the finish and the grade, and see a set in order. Statistics show each game by itself. Other games, sports cards, coins and stamps have their own fields to fill in.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **One key for everyone:** whoever runs the server enters the keys for TMDB, IGDB, BoardGameGeek and others once, and they work for everybody. Metron and three services with market prices want each person to use their own, so those have a box that is only yours.
-- **Data sources by type:** see where your details and prices come from, with icons, and which of them are on, for every type or just one. Each key has a step-by-step guide for people who have never made one.
+- **Services by type:** see where your details and prices come from, with icons, and which of them are on, for every type or just one. Each key has a step-by-step guide for people who have never made one.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Children have things too:** whoever manages a family adds a small child by name, without a password or email address. Things can be theirs, and the parents look after them. When the child is old enough, let them sign in, and everything that was theirs still is.

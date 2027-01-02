@@ -23,7 +23,7 @@ This describes what HoardStuff is made for. What you may do with it is in its [l
 
 ## Using it
 
-- [Collections](collections.md): put up a shelf, find things on it, and move them
+- [Collections](collections.md): start one, find things in it, and move them
 - [Finding things and statistics](finding.md): narrow a search, and see your collections in numbers
 - [What things are worth](values.md): current values, market prices and a report for your insurer
 - [Favorites and lists](lists.md): group things across your collections, and share just those

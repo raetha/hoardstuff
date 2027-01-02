@@ -36,9 +36,9 @@ After that, each service is asked again as often as suits it:
 - A price always shows the day it was found. If a service can't answer, or has no price any more, the last one stays with its date. It only goes when you change the thing itself, such as its grade or finish, since that price was for something else.
 - **Today's price at …** on a thing's page opens the price at TCGplayer, Cardmarket, YGOPRODeck, PriceCharting, BrickEconomy or Numista, where it can be newer than the one here. It asks nothing of your key, and works without one.
 
-Whoever runs the server can set one number of days for all of them under **Data sources**, or 0 to turn prices off.
+Whoever runs the server can set one number of days for all of them under **Services**, or 0 to turn prices off.
 
-The others need a key of your own, under **Your account → Data sources**. [Getting keys](keys.md) has the steps for each:
+The others need a key of your own, under **Your account → Services**. [Getting keys](keys.md) has the steps for each:
 
 | Type | Service | What it needs |
 | --- | --- | --- |

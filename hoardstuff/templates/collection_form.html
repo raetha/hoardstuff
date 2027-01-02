@@ -29,7 +29,7 @@
     {% if form.view %}<div class="pair">{% include "_field.html" with field=form.view %}{% include "_field.html" with field=form.sections %}</div>{% endif %}
     {% if form.joint %}<div class="f"><label class="tick">{{ form.joint }}<span>{{ form.joint.label }}</span></label><small>{{ form.joint.help_text }}</small></div>{% endif %}
     {% include "_walls.html" %}
-    <button class="btn go">{% if shelf %}{% translate "Save" %}{% else %}{% translate "Put it up" %}{% endif %}</button>
+    <button class="btn go">{% if shelf %}{% translate "Save" %}{% else %}{% translate "Start it" %}{% endif %}</button>
     </fieldset>
   </form>
   {% if not shelf %}<p style="margin-top:16px">{% url 'type_new' as type_new_url %}{% blocktranslate trimmed %}Collecting something else? <a href="{{ type_new_url }}">Make your own type</a>.{% endblocktranslate %}</p>{% endif %}

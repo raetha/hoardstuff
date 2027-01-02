@@ -36,6 +36,10 @@ Known work for later, most useful first within each group.
   - Offer a type or theme that someone made in the app to everyone, as an issue or pull request at GitHub that the app fills in.
   - Point to packages in other people's own repositories, with a clear word that nobody here looked at them. Each version would need the same check first.
   - Services that are only a description, for sites that answer plain questions in JSON, so that a simple one needs no code.
+- Birthdays and a timeline, as the owner thought of them (2026-12-31). Neither is needed for anything else:
+  - A birthday that anyone can fill in and nobody has to, for children who don't sign in too. Only the family sees it, and never another group, a public page or an export that others make. It changes the privacy page (`docs/guide/privacy.md`).
+  - With it, a thing with a day it was acquired says "You were 9 when you got this" to whom it belongs, and the child's name to the family.
+  - Later, a timeline of what came when, for a person or a collection.
 - Lists that fill themselves from a search.
 - What a collection was worth over time. Only the last value and market price are kept.
 - Market prices for books, comics, music, films, board games, sports cards and stamps. None of the services looked at has them on terms that fit (`docs/integrations.md`, "What things are worth").

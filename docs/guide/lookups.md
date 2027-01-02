@@ -21,7 +21,7 @@ Film and game databases don't know barcodes, so those are looked up as a product
 
 [Getting keys](keys.md) has the steps for each source, for people who have never done this.
 
-Whoever runs the server pastes keys under **Data sources**, which is in **Your account** and in **Server settings**. They work for everyone on the server.
+Whoever runs the server pastes keys under **Services**, which is in **Your account** and in **Server settings**. They work for everyone on the server.
 
 Everyone can open that page. It lists every source by the type it is for, also those that need no key, and says what each one gives and whether it is on.
 
@@ -33,7 +33,7 @@ If you collect films, the TMDB key is the one worth getting. For comics, it's th
 
 Metron is a database that comic readers keep together. It wants [a token](keys.md#metron).
 
-It asks that everyone has their own, also on a self-hosted server: enter yours under **Your account → Data sources**. An account can make 20 requests a minute and 5,000 a day.
+It asks that everyone has their own, also on a self-hosted server: enter yours under **Your account → Services**. An account can make 20 requests a minute and 5,000 a day.
 
 Without a token, HoardStuff asks the Grand Comics Database. It knows comics from all over the world and from every time, but gives other programs no lasting covers, and answers only 30 requests an hour. A search takes two to four of those. You can always [add your own picture](collections.md#add-pictures).
 
@@ -73,7 +73,7 @@ These are filled in by hand, with [your own pictures](types.md#art-and-jewelry):
 
 ## Details stay up to date
 
-Each thing's source is asked again every 30 days, and what is new is filled in. Whoever runs the server can change how often, or turn it off, under **Server settings → Data sources**. To do it now, open a thing and choose **Check for newer details**.
+Each thing's source is asked again every 30 days, and what is new is filled in. Whoever runs the server can change how often, or turn it off, under **Server settings → Services**. To do it now, open a thing and choose **Check for newer details**.
 
 What you filled in or changed yourself is never overwritten. See [what you changed](collections.md#see-what-changed).
 

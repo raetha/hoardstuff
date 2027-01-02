@@ -3,7 +3,7 @@
 {% block main %}
 <div class="wrap narrow">
   <div class="head"><h1>{% translate "Arrange your home page" %}</h1></div>
-  <p>{% translate "Move what matters most to the top, and untick what you don't want there. Only you see it this way. Nothing is deleted, and search still finds what is on a shelf you leave out." %}</p>
+  <p>{% translate "Move what matters most to the top, and untick what you don't want there. Only you see it this way. Nothing is deleted, and search still finds what is in a collection you leave out." %}</p>
   <form method="post" data-arrange>{% csrf_token %}<button hidden></button>
   <ol class="arrange">{% for part in parts %}<li data-name="{{ part.name }}"><input type="hidden" name="part" value="{{ part.key }}">
     <span class="grip" data-grip aria-hidden="true" hidden></span>

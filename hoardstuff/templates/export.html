@@ -32,6 +32,6 @@
   </form>
   <p style="margin-top:28px">{% if one %}<a href="{% url 'export' %}">{% translate "Export several collections at once" %}</a>{% else %}<a href="{% url 'bring_back' %}">{% translate "Bring an export back" %}</a>{% endif %}</p>
   {% elif mine %}<p>{% translate "Nothing is yours alone yet." %}</p>
-  {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collections yet. <a href="{{ collection_new_url }}">Put up your first shelf</a>.{% endblocktranslate %}</p>{% endif %}
+  {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collections yet. <a href="{{ collection_new_url }}">Start your first collection</a>.{% endblocktranslate %}</p>{% endif %}
 </div>
 {% endblock %}
