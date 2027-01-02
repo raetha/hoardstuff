@@ -99,12 +99,17 @@ class AboutMakers(Feature):
                 for name in names_in(maker):
                     made.setdefault((key(kind, name), name), []).extend(some)
         known = around.learned("maker", [one for one, _name in made])
-        rows = []
+        people = {}  # by who it is there, since a name can be spelled in more than one way
         for (one, name), some in made.items():
             born = day_of(known.get(one, {}).get("born", ""))
-            if born and (day := coming(born)):
-                first = min(some, key=lambda thing: (not thing.mine, thing.n)).n
-                rows.append((day, -len(some), name, born, first))
+            if born and coming(born):
+                people.setdefault((born, known[one].get("item")), []).append((name, some))
+        rows = []
+        for (born, _item), spelled in people.items():
+            name = max(spelled, key=lambda one: len(one[1]))[0]
+            things = {thing.n: thing for _name, some in spelled for thing in some}.values()
+            first = min(things, key=lambda thing: (not thing.mine, thing.n)).n
+            rows.append((coming(born), -len(things), name, born, first))
         rows = sorted(rows)[:MOST]
         things = around.known(row[4] for row in rows)
         people = [

@@ -312,6 +312,7 @@ PEOPLE = {
         ("Q2", "Ursula K. Le Guin Prize", "award for a writer"),
     ],
     "Two Alike": [("Q3", "Two Alike", "Irish writer"), ("Q4", "Two Alike", "Scottish poet")],
+    "Ursula K Le Guin": [("Q1", "Ursula K. Le Guin", "American science fiction author (1929–2018)")],
     "Foot Baller": [("Q5", "Foot Baller", "association football player")],
     "Breaks It": None,
 }
@@ -349,7 +350,8 @@ def makers(monkeypatch):
 def test_about_the_makers(robin, people, makers, monkeypatch):
     shelf = Collection.objects.create(owner=people["robin"], name="B", type=CollectionType.objects.get(slug="books"))
     book = shelf.items.create(title="The Dispossessed", maker="Ursula K. Le Guin")
-    others = [shelf.items.create(title=name, maker=name) for name in PEOPLE if name != "Ursula K. Le Guin"]
+    others = [shelf.items.create(title=name, maker=name) for name in PEOPLE if "Ursula" not in name]
+    shelf.items.create(title="The Lathe of Heaven", maker="Ursula K Le Guin")
     both = shelf.items.create(title="Both", maker="Ursula K. Le Guin, Two Alike")
     run(monkeypatch)
     assert {row.key: bool(row.data) for row in Learned.objects.all()} == {
@@ -362,7 +364,8 @@ def test_about_the_makers(robin, people, makers, monkeypatch):
     for other in others:
         assert "Found by name" not in robin.get(other.href).text
     home = robin.get(reverse("home")).text
-    assert "Birthdays this week" in home and "1928" in home and "2 things" in home
+    assert "Birthdays this week" in home and "3 things" in home
+    assert home.count("1928") == 1  # one person, though their name is spelled in two ways
     many = len(makers)
     Job.objects.update(due_at=timezone.now())
     run(monkeypatch)
