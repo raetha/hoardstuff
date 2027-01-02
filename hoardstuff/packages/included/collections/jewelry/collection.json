@@ -77,7 +77,7 @@
       "called": ["dimensions", "measurements"]
     },
     {"key": "weight", "label": "Weight", "kind": "number", "unit": "g"},
-    {"key": "period", "label": "Style or period", "kind": "text", "hint": "Such as Art Deco, or about 1890."},
+    {"key": "period", "label": "Style or period", "kind": "text", "subject": true, "hint": "Such as Art Deco, or about 1890."},
     {
       "key": "markings",
       "label": "Marks",

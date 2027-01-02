@@ -1,6 +1,5 @@
 """What changed, and undoing it: the history of one thing, what people did lately, and one of those actions."""
 
-from datetime import date
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -10,13 +9,12 @@ from django.db.models import Count, Exists, Min, OuterRef, Q, prefetch_related_o
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve
-from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import asked, lookup, siteconfig
+from hoardstuff import asked, clock, lookup, siteconfig
 from hoardstuff.lists.models import ThingList
 
 from . import additions, details, history, undoing
@@ -94,19 +92,15 @@ class _Rows:
             case "price" | "value":
                 return f"{self.currency}{value}" if value is not None else ""
             case "acquired_on" | "valued_on":
-                return self._day(value) if value else ""
+                return clock.day(value) if value else ""
         return self._known(thing.collection)[path].shown(value)
-
-    @staticmethod
-    def _day(text: str) -> str:
-        return date_format(date.fromisoformat(text), _("j F Y"))
 
     def _gone(self, value: dict) -> str:
         found = [_("In the bin")] if "bin" in value else []
         if how := value.get("how"):
             found.append(str(Item.Gone(how).label))
             found += [value["to"]] if value.get("to") else []
-            found += [self._day(value["on"])] if value.get("on") else []
+            found += [clock.day(value["on"])] if value.get("on") else []
             found += [f"{self.currency}{value['got']}"] if value.get("got") else []
         return ", ".join(found)
 

@@ -16,6 +16,7 @@
   "lookup": "lego",
   "signable": true,
   "features": {
+    "maker_is_subject": true,
     "quiet": true,
     "by_maker": "Theme",
     "in_parts": true,
@@ -68,7 +69,7 @@
       "column": true,
       "called": ["minifigures", "minifigs"]
     },
-    {"key": "subtheme", "label": "Subtheme", "kind": "text"},
+    {"key": "subtheme", "label": "Subtheme", "kind": "text", "subject": true},
     {"key": "min_age", "label": "Age from", "kind": "number", "unit": "years"}
   ],
   "statistics": {

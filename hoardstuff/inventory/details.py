@@ -15,6 +15,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_noop as _
 
+from hoardstuff import clock
+
 from . import additions, amazon, history, identifiers, seasons, wording
 
 LONGEST_TEXT = 500
@@ -43,7 +45,7 @@ class Field:
         if self.spans:
             return seasons.shown(value)
         text = ", ".join(value) if isinstance(value, list) else str(value)
-        text = wording.said(text) if self.kind == "choice" else text
+        text = wording.said(text) if self.kind == "choice" else clock.day(text) if self.kind == "date" else text
         return f"{text} {wording.said(self.unit)}".strip()
 
     @property

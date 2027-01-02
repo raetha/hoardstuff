@@ -32,11 +32,12 @@
       "key": "sport",
       "label": "Sport",
       "kind": "choice",
+      "subject": true,
       "options": ["Baseball", "Basketball", "Football", "Hockey", "Soccer", "Racing", "Wrestling", "Other"],
       "filter": true,
       "column": true
     },
-    {"key": "team", "label": "Team", "kind": "text", "column": true},
+    {"key": "team", "label": "Team", "kind": "text", "subject": true, "column": true},
     {"key": "parallel", "label": "Parallel or insert", "kind": "text", "hint": "Such as Refractor."},
     {"key": "rookie", "label": "Rookie card", "kind": "choice", "options": ["Yes", "No"]},
     {"key": "print_run", "label": "Numbered", "kind": "text", "hint": "Such as 17/99."},

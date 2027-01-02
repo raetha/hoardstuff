@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "package": "furniture",
+  "version": "1.0.0",
+  "name": "Furniture",
+  "about": "Chairs, tables, cabinets and more, with their material, size and marks.",
+  "one": "a piece of furniture",
+  "counted": [
+    "{n} piece of furniture",
+    "{n} pieces of furniture"
+  ],
+  "noun": "piece of furniture",
+  "maker": "Maker or brand",
+  "shape": "object",
+  "view": "covers",
+  "lookup": "furniture",
+  "plugins": { "picture-keywords": { "words": ["subjects"] } },
+  "sold_as": {"categories": ["Furniture"]},
+  "features": {
+    "named_by_title": "never",
+    "in_shops": false
+  },
+  "called": {
+    "maker": ["brand", "manufacturer", "designer"]
+  },
+  "schema": {
+    "types": ["Product"],
+    "names": {
+      "maker": "manufacturer",
+      "format": "category",
+      "model": "model",
+      "material": "material",
+      "color": "color",
+      "size": "size",
+      "article_number": "mpn"
+    }
+  },
+  "fields": [
+    {
+      "key": "format",
+      "label": "Kind",
+      "kind": "choice",
+      "options": ["Chair", "Sofa", "Table", "Desk", "Bed", "Cabinet or dresser", "Bookcase or shelves", "Lamp", "Mirror", "Rug", "Clock", "Outdoor", "Other"],
+      "filter": true,
+      "column": true,
+      "called": ["binding", "media", "media type", "media format"]
+    },
+    {
+      "key": "model",
+      "label": "Model or line",
+      "kind": "text",
+      "hint": "What its maker calls it, such as Billy.",
+      "column": true,
+      "called": ["model name", "product line"]
+    },
+    {
+      "key": "material",
+      "label": "Material",
+      "kind": "list",
+      "hint": "Such as oak, leather, brass.",
+      "pick": true,
+      "column": true,
+      "report": true,
+      "called": ["materials", "wood", "fabric"]
+    },
+    {
+      "key": "color",
+      "label": "Color or finish",
+      "kind": "text",
+      "hint": "Such as white, or stained walnut.",
+      "called": ["colour", "finish"]
+    },
+    {
+      "key": "size",
+      "label": "Size",
+      "kind": "text",
+      "hint": "Such as 80 × 28 × 202 cm, or 31 × 11 × 80 in. Width, depth and height.",
+      "column": true,
+      "report": true,
+      "called": ["dimensions", "measurements"]
+    },
+    {"key": "period", "label": "Style or period", "kind": "text", "subject": true, "hint": "Such as Art Deco, or about 1890."},
+    {
+      "key": "markings",
+      "label": "Marks",
+      "kind": "text",
+      "hint": "A label, stamp or signature, and where it is.",
+      "report": true,
+      "called": ["markings", "hallmark", "hallmarks", "inscription"]
+    },
+    {
+      "key": "article_number",
+      "label": "Article number",
+      "kind": "text",
+      "hint": "On its label or in its manual, for when you need a part.",
+      "report": true,
+      "called": ["model number", "item number", "sku"]
+    },
+    {"key": "warranty", "label": "Warranty until", "kind": "date"},
+    {
+      "key": "summary",
+      "label": "About it",
+      "kind": "long",
+      "hint": "What it looks like, or the story behind it.",
+      "called": ["description", "plot", "synopsis"]
+    },
+    {
+      "key": "provenance",
+      "label": "Where it came from",
+      "kind": "long",
+      "hint": "Who had it before you. Only its owner and the collection's managers see this.",
+      "private": true
+    }
+  ]
+}

@@ -53,7 +53,7 @@ def _titles(page) -> list[str]:
         ("books", "shelf"), ("board-games", "shelf"), ("dvds", "covers"), ("music", "covers"),
         ("video-games", "covers"), ("comics", "covers"), ("lego", "covers"), ("card-games", "album"),
         ("sports-cards", "album"), ("coins", "album"), ("stamps", "album"),
-        ("art", "covers"), ("jewelry", "covers"),
+        ("art", "covers"), ("jewelry", "covers"), ("furniture", "covers"),
     ],
 )  # fmt: skip
 def test_a_collection_opens_as_suits_its_type(robin, make, slug, view):
@@ -61,12 +61,12 @@ def test_a_collection_opens_as_suits_its_type(robin, make, slug, view):
     page = robin.get(_at(shelf))
     assert page.context["view"] == view
     # Only what has a spine can stand on a shelf, and only what is flat goes in an album.
-    spine = view != "album" and slug not in ("art", "jewelry")
+    spine = view != "album" and slug not in ("art", "jewelry", "furniture")
     assert ("shelf" in page.context["views"], "album" in page.context["views"]) == (spine, not spine)
 
 
 def test_every_built_in_type_has_a_case_above(db):
-    assert CollectionType.objects.filter(builtin=True).count() == 13
+    assert CollectionType.objects.filter(builtin=True).count() == 14
 
 
 def test_an_own_type_opens_as_suits_its_shape(people):

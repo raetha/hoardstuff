@@ -18,6 +18,7 @@
   "signable": true,
   "plugins": { "decks": {}, "card-scanning": {} },
   "features": {
+    "maker_is_subject": true,
     "one_card": true,
     "has_sets": true,
     "quiet": true,
