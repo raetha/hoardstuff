@@ -5,7 +5,7 @@ change without raising API."""
 
 from xml.etree.ElementTree import Element
 
-from django.utils.translation import gettext, gettext_lazy, gettext_noop
+from django.utils.translation import gettext_noop
 
 from hoardstuff.inventory.identifiers import is_isbn
 from hoardstuff.inventory.identifiers import parse as identifier
@@ -22,6 +22,7 @@ from hoardstuff.lookup.spine import Spine
 from hoardstuff.lookup.words import Words
 from hoardstuff.lookup.words import plain as terms
 
+from . import speaking
 from .base import API, Account, Plugin, read_rows
 from .books import BOOK_STATUSES, book_format, language
 from .comics import comic_format, comic_title, number_comic
@@ -66,8 +67,15 @@ __all__ = [
     "Season", "SecretSignIn", "ServiceError", "SignInNeeded", "SourceError", "Spine", "Status", "Thing",
     "WholeSeries", "Words", "Worth", "amount", "as_priced", "ask", "ask_once", "at_tcgplayer", "beyond",
     "book_format", "card_words", "comic_format", "comic_title", "comics_in", "day", "day_form", "fetch",
-    "filled", "gettext", "gettext_lazy", "gettext_noop", "identifier", "is_isbn", "joined", "language",
+    "filled", "gettext_noop", "identifier", "is_isbn", "joined", "language",
     "listed", "number_comic", "on_platform", "on_platforms", "packed_lines", "plain", "plain_name",
     "platform_name", "rating", "read_json", "read_rows", "seasons_in", "seasons_of", "series_name", "several",
     "signed", "terms", "unpacked", "whole", "xml_of", "year",
+    "gettext", "gettext_lazy", "ngettext", "pgettext", "pgettext_lazy",  # noqa: F822  from __getattr__
 ]  # fmt: skip
+
+
+def __getattr__(name: str):
+    if name in speaking.MARKS:
+        return speaking.mark(name)  # of the plugin that imports it
+    raise AttributeError(name)

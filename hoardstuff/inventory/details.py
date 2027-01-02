@@ -9,7 +9,8 @@ the second, and going back copies the source's value over."""
 
 import re
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from dataclasses import field as one_field
 
 from django.db import transaction
 from django.utils import timezone
@@ -33,6 +34,16 @@ class Field:
     unit: str = ""
     spans: bool = False  # the seasons of a series: see seasons.py
     private: bool = False  # only for its owner and the collection's managers: see private.py
+    of: object = one_field(default=None, compare=False)  # the CollectionType, for what its words mean
+
+    @property
+    def called(self) -> str:
+        """Its label in the language of whoever is looking."""
+        return wording.said(self.label, self.of)
+
+    @property
+    def unit_called(self) -> str:
+        return wording.said(self.unit, self.of)
 
     @property
     def key(self) -> str:
@@ -45,8 +56,12 @@ class Field:
         if self.spans:
             return seasons.shown(value)
         text = ", ".join(value) if isinstance(value, list) else str(value)
-        text = wording.said(text) if self.kind == "choice" else clock.day(text) if self.kind == "date" else text
-        return f"{text} {wording.said(self.unit)}".strip()
+        text = self.choice(text) if self.kind == "choice" else clock.day(text) if self.kind == "date" else text
+        return f"{text} {self.unit_called}".strip()
+
+    def choice(self, value: str) -> str:
+        """One of its options."""
+        return wording.said(value, self.of)
 
     @property
     def described(self) -> bool:
@@ -107,7 +122,8 @@ def fields_of(collection) -> list[Field]:
         )
         for spec in collection.fields
     ]  # fmt: skip
-    return [*_thing(collection.type), *details, *_copy(collection.type)]
+    every = [*_thing(collection.type), *details, *_copy(collection.type)]
+    return [replace(one, of=collection.type) for one in every]
 
 
 # ---- values

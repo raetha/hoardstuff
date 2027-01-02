@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ kind.name|said }} · {% endblock %}
+{% block title %}{{ kind.name|said:kind }} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
   <p><a href="{% url 'types' %}">{% translate "Types" %}</a></p>
-  <div class="head"><h1 class="with-mark">{% type_mark kind %}{{ kind.name|said }}</h1></div>
+  <div class="head"><h1 class="with-mark">{% type_mark kind %}{{ kind.name|said:kind }}</h1></div>
   <h2>{% translate "Details it keeps" %}</h2>
-  <p>{% for f in kind.fields %}{{ f.label|said }}{% if forloop.last %}. {% else %}, {% endif %}{% endfor %}{% translate "What everything has: title, year, barcode, place, condition, store, price, notes and picture." %}</p>
+  <p>{% for f in kind.fields %}{{ f.label|said:kind }}{% if forloop.last %}. {% else %}, {% endif %}{% endfor %}{% translate "What everything has: title, year, barcode, place, condition, store, price, notes and picture." %}</p>
   <form method="post" style="margin-top:28px">{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}
     <fieldset><legend>{% translate "Your own fields" %}</legend>
-      <p>{% blocktranslate trimmed with name=kind.name|said %}These show in every “{{ name }}” collection you own, for you and whoever you share it with. Make one private to keep it for whoever owns the thing and the collection's managers. You fill them in yourself: lookups leave them empty.{% endblocktranslate %}{% if rows %} {% translate "Removing one hides what was entered in it." %}{% endif %}</p>
+      <p>{% blocktranslate trimmed with name=kind.name|said:kind %}These show in every “{{ name }}” collection you own, for you and whoever you share it with. Make one private to keep it for whoever owns the thing and the collection's managers. You fill them in yourself: lookups leave them empty.{% endblocktranslate %}{% if rows %} {% translate "Removing one hides what was entered in it." %}{% endif %}</p>
       {% include "_type_rows.html" %}
     </fieldset>
     <button class="btn go">{% translate "Save your fields" %}</button>

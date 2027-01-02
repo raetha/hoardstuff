@@ -22,7 +22,6 @@ from django.utils.translation import gettext as _
 from . import additions, covers, details, history, identifiers, seasons
 from .access import shelve
 from .models import Item, Place, _plain
-from .wording import said
 
 MOST = 9999
 # What tells two editions of a work apart, when both say it. None of these is ever private in a built-in type.
@@ -498,7 +497,7 @@ def differences(item, other) -> list[str]:
         if field.part in ("thing", "details") and field.path not in typed and not field.private:
             continue
         if one not in (None, False) and two not in (None, False) and one != two:
-            found.append(said(field.label))
+            found.append(field.called)
     if (item.value is None) != (other.value is None):  # the sum would be of only some of them
         found.append(_("Worth now"))
     return found

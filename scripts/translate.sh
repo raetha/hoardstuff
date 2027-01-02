@@ -17,7 +17,7 @@ elif compgen -G "locale/*/LC_MESSAGES" > /dev/null; then
     languages=(--all)
 fi
 if ((${#languages[@]})); then
-    "${manage[@]}" makemessages "${languages[@]}" --extension html,txt,py --add-location file
-    "${manage[@]}" makemessages "${languages[@]}" --domain djangojs --ignore "vendor/*" --add-location file
+    "${manage[@]}" makemessages "${languages[@]}" --extension html,txt,py --ignore "packages/included/*" --add-location file
+    "${manage[@]}" makemessages "${languages[@]}" --domain djangojs --ignore "vendor/*" --ignore "packages/included/*" --add-location file
 fi
 "${manage[@]}" compilemessages

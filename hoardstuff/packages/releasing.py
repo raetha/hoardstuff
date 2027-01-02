@@ -23,7 +23,7 @@ import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import checking, icons, installed, signing
+from . import checking, icons, installed, po, signing, texts
 
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/download"
 TESTING = "testing"  # the release with the test versions
@@ -62,9 +62,18 @@ def _shown(section: str, spec: dict) -> dict:
     return said | {"plugins": {key: {} for key in spec.get("plugins", {})}}
 
 
-def _said(section: str, folder: Path, spec: dict, versions: list[dict], **more) -> dict:
+def _in_languages(shown: dict, locale: dict[str, po.Catalog]) -> dict[str, dict[str, str]]:
+    """What the list says of a package in other languages, so that people can read it before the package is there."""
+    words = sorted(texts.words_of(shown))
+    found = {code: {word: said for word in words if (said := one.get(word))} for code, one in locale.items()}
+    return {code: said for code, said in found.items() if said}
+
+
+def _said(section: str, folder: Path, spec: dict, locale: dict, versions: list[dict], **more) -> dict:
     """What the list says of a package."""
     said = {"section": section, "spec": _shown(section, spec), **more, "versions": versions}
+    if found := _in_languages(said["spec"], locale):
+        said["locale"] = found
     return said | ({"icon": icon} if (icon := icons.read(folder)) else {})
 
 
@@ -102,7 +111,7 @@ def test(
     known, packages, new = (before or {}).get("packages", {}), {}, []
     out.mkdir(parents=True, exist_ok=True)
     for section, folder in _folders(source):
-        spec, _locale = checking.look(folder, section)
+        spec, locale = checking.look(folder, section)
         name = spec["package"]
         mark = hashlib.sha256(json.dumps(signing.fingerprints(folder)).encode()).hexdigest()
         versions = known.get(name, {}).get("versions", [])
@@ -116,7 +125,7 @@ def test(
                 _pack(section, copy, spec, to, key)
             versions = [_entry(to, TESTING, spec, mark), *versions][: installed.KEPT]
             new.append(f"{spec['name']} {spec['version']}")
-        packages[name] = _said(section, folder, spec, versions)
+        packages[name] = _said(section, folder, spec, locale, versions)
     _write_list(out, number, packages, key)
     return new
 
@@ -137,7 +146,7 @@ def release(source: Path, out: Path, number: int, key: str, before: dict | None 
     known, packages, new, wrong = (before or {}).get("packages", {}), {}, [], []
     out.mkdir(parents=True, exist_ok=True)
     for section, folder in _folders(source):
-        spec, _locale = checking.look(folder, section)
+        spec, locale = checking.look(folder, section)
         name, version, old = spec["package"], spec["version"], known.get(folder.name, {})
         mark = hashlib.sha256(json.dumps(signing.fingerprints(folder)).encode()).hexdigest()
         versions, keys = old.get("versions", []), _keys(section, spec)
@@ -157,7 +166,7 @@ def release(source: Path, out: Path, number: int, key: str, before: dict | None 
             _pack(section, folder, spec, to, key)
             versions = [_entry(to, number, spec, mark), *versions]
             new.append(f"{spec['name']} {version}" + (f": {spec['changes']}" if "changes" in spec else ""))
-        packages[name] = _said(section, folder, spec, versions, keys=keys)
+        packages[name] = _said(section, folder, spec, locale, versions, keys=keys)
     if wrong:
         raise checking.Problems(wrong)
     _write_list(out, number, packages, key)

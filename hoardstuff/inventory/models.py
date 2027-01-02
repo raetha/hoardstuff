@@ -59,7 +59,7 @@ class CollectionType(Model):
         BOARDGAMES = "boardgames", _("Board games")
         VIDEOGAMES = "videogames", _("Video games")
         COMICS = "comics", _("Comics")
-        LEGO = "lego", "LEGO sets"
+        LEGO = "lego", _("LEGO sets")
         CARDS = "cards", _("Collectible card games")
         # Nothing looks these up. Their name says which fields a list can fill, and what may know their price.
         SPORTSCARDS = "sportscards", _("Sports cards, by hand")
@@ -679,7 +679,7 @@ class Item(Model):
     def kind_value(self) -> str:
         """Its value for the field its collection is filtered by."""
         field = self.collection.type.filter_field
-        return wording.said(self.data.get(field["key"], "")) if field else ""
+        return wording.said(self.data.get(field["key"], ""), self.collection.type) if field else ""
 
     @property
     def which(self) -> str:
@@ -694,7 +694,8 @@ class Item(Model):
     @property
     def told_apart(self) -> str:
         """What sets a copy of a card apart from another one of the same printing, for who sees the thing."""
-        said = [wording.said(self.open_value("finish") or ""), self.open_value("edition"), self.open_value("language")]
+        finish = wording.said(self.open_value("finish") or "", self.collection.type)
+        said = [finish, self.open_value("edition"), self.open_value("language")]
         if grade := self.open_value("grade"):
             said.append(" ".join(filter(None, (self.open_value("graded_by"), str(grade)))))
         said.append(self.get_condition_display())
@@ -712,7 +713,7 @@ class Item(Model):
                 if field.get("spans"):
                     value = seasons.shown(seasons.read(self.data))
                 value = ", ".join(value) if isinstance(value, list) else value
-                value = wording.said(value) if field["kind"] == "choice" else value
+                value = wording.said(value, self.collection.type) if field["kind"] == "choice" else value
                 value = clock.day(value) if field["kind"] == "date" else value
                 shown.append({**field, "value": value, "lines": str(value).splitlines()})
         return shown

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from hoardstuff import TESTS
 
-from . import checking, icons, installed, signing
+from . import checking, icons, installed, po, signing, texts
 
 log = logging.getLogger(__name__)
 INCLUDED = Path(__file__).parent / "included"
@@ -25,7 +25,7 @@ INCLUDED = Path(__file__).parent / "included"
 @dataclass(frozen=True)
 class Package:
     spec: dict
-    locale: dict[str, dict] = field(default_factory=dict)  # by language
+    locale: dict[str, po.Catalog] = field(default_factory=dict)  # by language
     folder: Path | None = None
     section: str = "collections"
     origin: str = "included"  # or "signed", from the marketplace, or "own", which nobody checked
@@ -47,7 +47,12 @@ class Package:
 
     @cached_property
     def words(self) -> set[str]:
-        return checking.words_of(self.spec)
+        return texts.words_of(self.spec)
+
+    def catalogs(self, language: str) -> tuple[po.Catalog, ...]:
+        """Its translations for someone who reads this language, the best first: one for Portuguese will do in Brazil
+        for what has none of its own."""
+        return catalogs_in(self.locale, language)
 
     @cached_property
     def row(self) -> dict:
@@ -59,6 +64,10 @@ class Package:
             "additions": spec.get("additions", ""), "lookup": self.lookup, "signable": spec.get("signable", False),
             "fields": _fields(spec),
         }  # fmt: skip
+
+
+def catalogs_in(locale: dict[str, po.Catalog], language: str) -> tuple[po.Catalog, ...]:
+    return tuple(locale[code] for code in dict.fromkeys((language, language.partition("-")[0])) if code in locale)
 
 
 def _fields(spec: dict) -> list[dict]:
