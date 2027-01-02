@@ -104,6 +104,12 @@ def _files() -> Iterator[Path]:
         yield from (path.relative_to(root) for name in names if not (path := place / name).is_symlink())
 
 
+def has_files() -> bool:
+    """Whether people put anything in the data folder, apart from its database."""
+    media = Path(settings.MEDIA_ROOT).relative_to(settings.DATA_DIR)
+    return any(path.is_relative_to(media) for path in _files())
+
+
 def _same(one: Path, other: Path) -> bool:
     a, b = one.stat(), other.stat()
     return (a.st_size, a.st_mtime_ns) == (b.st_size, b.st_mtime_ns)

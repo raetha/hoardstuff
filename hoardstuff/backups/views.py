@@ -14,7 +14,7 @@ from hoardstuff.accounts.models import User
 from hoardstuff.asked import number
 from hoardstuff.inventory.models import Item
 
-from . import Failed, asking, every, folder, locking, making, schedule, zipped
+from . import asking, locking, making, schedule, stepping, zipped
 
 log = logging.getLogger(__name__)
 KEYS = ("backup_every", "backup_hour", "backup_keep")
@@ -37,10 +37,6 @@ def _save(request) -> str:
     for key, value in found.items():
         siteconfig.save(key, value)
     return ""
-
-
-def _named(name: str):
-    return next((one for one in every() if one.name == name), None)
 
 
 @never_cache
@@ -68,16 +64,13 @@ def backups(request):
         {
             "options": [{"option": siteconfig.OPTIONS[key], "value": current[key]} for key in KEYS],
             "fixed": all(siteconfig.OPTIONS[key].pinned for key in KEYS),
-            "backups": every(),
-            "folder": folder(),
             "beside": making.beside_the_data(),
             "under_way": schedule.under_way(),
             "backup_worry": schedule.worry(),
             "restoring": restoring,
             "before": asking.before(),
-            "possible": asking.possible(),
-            "files": asking.files(),
-            "room": asking.room(),
+            "aside": asking.aside(),
+            **stepping.choices(),
         },
     )
 
@@ -87,7 +80,7 @@ def backups(request):
 @admin_required
 @confirm_first(back="backups")
 def download(request, name):
-    backup = _named(name)
+    backup = stepping.named(name)
     if backup is None:
         raise Http404
     password = request.POST.get("password", "")
@@ -108,32 +101,13 @@ def download(request, name):
     return StreamingHttpResponse(content, content_type=kind, headers=headers)
 
 
-def _refused() -> str:
-    """Why nothing can be put back now, or nothing."""
-    if not asking.possible():
-        return _("HoardStuff can't restart itself here. Use the command.")
-    if asking.busy():
-        return _("Another backup is being put back already.")
-    return ""
-
-
 @admin_required
 @require_POST
 def send(request):
     """Takes in a backup from someone's computer. BodyLimitMiddleware asked whether they may, before it came in."""
     if not getattr(request, "may_send_backup", False):
         return confirm_and_redo(request, "backups")
-    file = request.FILES.get("file")
-    if getattr(request, "no_room", False):
-        problem = _("There isn't enough room on the server's disk for this file.")
-    else:
-        problem = _refused() or ("" if file else _("Choose a file first."))
-    if problem:
-        messages.error(request, problem)
-        return redirect("backups")
-    log.warning("%r sent a backup from %s", request.user.username, request.META.get("REMOTE_ADDR"))
-    asking.take(file, str(request.user))
-    return redirect("backup_restore")
+    return stepping.take_in(request, str(request.user), here="backup_restore", back="backups")
 
 
 @never_cache
@@ -141,53 +115,7 @@ def send(request):
 @admin_required
 @confirm_first(back="backups")
 def restore(request):
-    """From choosing a backup to HoardStuff starting again with it."""
-    now = asking.now()
-    step, problem = now.get("step"), ""
-    if request.method == "POST":
-        if "name" in request.POST or "file" in request.POST:
-            return _choose(request)
-        if "stop" in request.POST:
-            asking.stop()
-            return redirect("backups")
-        if step == "locked" and "password" in request.POST:
-            try:
-                asking.unlock(request.POST["password"])
-                return redirect("backup_restore")
-            except (Failed, OSError) as error:
-                problem = str(error)
-        elif step == "ready" and "sure" not in request.POST:
-            problem = _("Tick the box first.")
-        elif step == "ready" and not _refused() and asking.go(request.POST.get("key", ""), str(request.user)):
-            step = "go"
-        else:
-            return redirect("backup_restore")
-    if step not in ("locked", "opening", "ready", "go"):
-        return redirect("backups")
-    about = {
-        "step": step,
-        "found": now,
-        "problem": problem,
-        "things": Item.everything.count(),
-        "people": User.objects.count(),
-    }
-    # 503 tells closed.js to go on waiting.
-    status = 503 if step == "go" else 400 if problem else 200
-    return render(request, "backup_closing.html" if step == "go" else "backup_restore.html", about, status=status)
-
-
-def _choose(request):
-    if problem := _refused():
-        messages.error(request, problem)
-        return redirect("backups")
-    if "name" in request.POST:
-        backup = _named(request.POST["name"])
-        source = backup and backup.path
-    else:
-        name = request.POST["file"]
-        source = folder() / name if name in asking.files() else None
-    if source is None:
-        raise Http404
-    asking.stop()
-    asking.choose(source, str(request.user))
-    return redirect("backup_restore")
+    return stepping.go_on(
+        request, str(request.user), here="backup_restore", back="backups", template="backup_restore.html",
+        things=Item.everything.count(), people=User.objects.count(),
+    )  # fmt: skip

@@ -9,12 +9,7 @@
   <p data-fresh="3">{% translate "Checking the backup and getting it ready… The page updates by itself." %}</p>
   <p class="soft">{% translate "Nothing is changed yet, and everyone can go on using HoardStuff. A large backup takes a few minutes." %}</p>
   {% elif step == "locked" %}
-  <p>{% translate "This backup is locked. Fill in the password it got when it was downloaded." %}</p>
-  <form method="post" data-once>{% csrf_token %}
-    <div class="f"><label for="password">{% translate "Password of the backup" %}</label><input id="password" name="password" type="password" autocomplete="off" required autofocus{% if problem %} aria-describedby="problem" aria-invalid="true"{% endif %}>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
-    <button class="btn go">{% translate "Open it" %}</button>
-  </form>
-  <form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Don't put it back" %}</button></form>
+  {% include "_backup_password.html" %}
   {% else %}
   <p>{% translate "The backup is checked and ready. Nothing is changed yet." %}</p>
   <div class="table"><table aria-label="{% translate "What's in the backup" %}">
@@ -27,9 +22,7 @@
     </tbody>
   </table></div>
   <fieldset><legend>{% translate "Was it changed since it was made?" %}</legend>
-  {% if found.seal == "as made" %}<p>{% translate "No. It is exactly as this server made it." %}</p>
-  {% elif found.locked %}<p>{% translate "Not since it was locked with your password. HoardStuff can't tell about before that." %}</p>
-  {% else %}<p>{% translate "HoardStuff can't tell. It knows the backups that this server made itself, and this isn't one of those, or it is from before HoardStuff could tell. If you expected one that this server made lately, somebody may have changed it: don't put it back." %}</p>{% endif %}
+  {% include "_backup_seal.html" %}
   {% if found.new_admins %}<p class="callout">{% blocktranslate trimmed with names=found.new_admins|join:", " %}These people run the server in the backup, and don't run this server now: {{ names }}. Go on only if you know why.{% endblocktranslate %}</p>{% endif %}
   </fieldset>
   <fieldset><legend>{% translate "What happens" %}</legend>

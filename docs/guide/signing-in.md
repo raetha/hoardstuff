@@ -59,6 +59,10 @@ Whoever runs the server can make it a must, for everyone or for those who help r
 
 A password manager, such as 1Password, is asked to help only where you sign in or change how you do: signing in, making an account, and the pages for your password, email address and second step. HoardStuff asks 1Password, Bitwarden, LastPass and Dashlane to leave every other box alone, such as those for searching. They decide themselves whether to listen, and others may still offer to fill something in.
 
+## Other programs
+
+A token lets a program in as you, such as Home Assistant or a script. [Your own programs](api.md) says how to make one. An app can also ask you itself: it opens a page of HoardStuff where you sign in and say yes, and never sees your password. Your account lists the ones there are, with when and from where each was last used, and you can remove them there.
+
 ## Where you're signed in
 
 **Your account** lists every browser and device you are signed in with, when each was last used and from which address. Sign out one of them, or everywhere else at once. If you don't recognise one, sign it out and change your password. Changing your password also signs out every other device, and one you haven't used for 60 days is signed out by itself. Only you see this list.

@@ -22,6 +22,8 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/access.py` opens collections and things for a person, and says what they may do. Every page starts there.
 - `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish. `inventory/arrivals.py` saves what they found.
+- `actions.py` in an app has what people can do there, one function for each thing. A page calls it, and so does the API. See "What people do".
+- `api/` has the same things for other programs. See "The API".
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
@@ -32,6 +34,16 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `extras/` has the features that are part of HoardStuff and can be turned off: loans, wish lists and lists. See "Features that can be off".
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
+
+### What people do
+
+Something that a person does can come from a page or from a program. So it is a function in the `actions.py` of its app, which gets the person, the number of what they mean, and what they want. It checks what they may do, does it so that it can be undone, starts what follows, such as asking for a price, and gives back a `Did` with what to tell them. It raises `Refused` when it can't be done like that. `hoardstuff/actions.py` has both.
+
+- A page reads the request, calls the action, and says what came of it: a message, and where to go next. It changes nothing by itself.
+- What someone filled in is read by a form, for a page and for a program. A program sends only some fields, so a form takes `only`, and has just those. What can be put in a field is then said once.
+- An action gets the form as a function that makes it, and calls that once the thing is held. So a form always lies beside what others saved until then.
+
+Adding, changing, moving and removing a thing, its pictures, its places and someone's own notes work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it: loans, lists, wishes, box sets, copies, and several things at once.
 
 ## Data
 
@@ -438,7 +450,7 @@ Anything else that needs a picture's numbers uses the ones in `Look`, or `look` 
 
 People look around far more than they change something, and ask the same again: the next page of a search, another filter, a hundred covers. `kept.until_changed` (`hoardstuff/kept.py`) keeps what a function answers until something in the database changes.
 
-- **Every write makes all of it old,** whatever table it is in, because `kept.py` sees each statement on its way to the database. Nothing has to say what an answer depends on, or remember to throw it away. Some answers that were still right go too, but a stale one could show someone what isn't shared with them any more. Only sessions, the list of devices and the times of jobs don't count (`QUIET`), so nothing that is kept may read those.
+- **Every write makes all of it old,** whatever table it is in, because `kept.py` sees each statement on its way to the database. Nothing has to say what an answer depends on, or remember to throw it away. Some answers that were still right go too, but a stale one could show someone what isn't shared with them any more. Only sessions, the list of devices, tokens of programs and the times of jobs don't count (`QUIET`), so nothing that is kept may read those.
 - **Nothing is kept inside a transaction,** which may never be finished, and what others kept becomes old once it is.
 - **A word that each change replaces** tells whether something changed. It is in `.changes` in the data folder, so other workers and commands such as `demo` count too. With Valkey it is there instead, for several containers. When it can't be written, nothing is kept.
 - **One answer is worked out at a time.** Python runs one thread at a time, and SQLite gives way to another thread at every row. Four people who searched at once made each other wait: 40 seconds for what takes 10 one after the other. The second person now waits for the first, and often finds the answer there.
@@ -614,6 +626,8 @@ This replaces everything for everyone, so nothing may be half done, whatever hap
 - **A changed backup is told by its seal** (`sealing.py`). `files.sha256` has what each file comes to, and `backup.json` a seal (HMAC) over that list and itself, made with `backup_key` from the data folder. That key and `secret_key` are never in a backup, or whoever changes one could seal it again, or make links that sign them in. A seal that is wrong refuses the backup; no seal, or another server's, says that HoardStuff can't tell, as an attacker can always take a seal off. Whoever can write to the data folder has the key, but also everything else. We didn't sign with a public key: a new server wouldn't know whose it is, and a password on the download already answers that.
 - **Everyone is signed out,** since a browser that was signed out after the backup was made would be let in again.
 - **An upload goes straight to the data folder,** like an export. `BodyLimitMiddleware` asks for the confirmation before it comes in, since a large one takes longer than a confirmation lasts.
+- **A new server does the same from its setup steps** (`setup_backup` and after). `backups/stepping.py` has the steps, and the Backups page and the setup only say who may use them: an administrator who confirmed it's them, or whoever gave the setup code while there is no account. `BodyLimitMiddleware` asks the same before it takes in a large file. While it is put back, every setup page waits, so that nobody makes an account that is gone a moment later. `closed.js` says that it only looks, or what there is to say about the outcome would go to it and not to the page.
+- **Files without an account are set aside.** A backup of them couldn't be put back, since nobody in it runs the server. They may be from a server that only lost its database, so they stay in `before-restore-…`, as with the command.
 - The `restore` command does the same while HoardStuff is stopped, for when it doesn't start any more. It leaves the old files in `before-restore-…`.
 
 ## Setting up
@@ -625,6 +639,7 @@ The steps on a new server (`setup/`) are open until there is an account.
 - **HoardStuff always starts with SQLite,** and that serves the steps. When another database is chosen, it is checked, brought up to date and given the settings so far, and only then is the file written. Then gunicorn gets a HUP and replaces its workers, which read the settings anew. Its main process must never load them, which is why `worker.py` imports so little (a test checks that). So the container doesn't stop. A process that sees that the file isn't what it uses shows a page that waits.
 - **An administrator's password is used once** and is in no file, page or log. The user that HoardStuff makes with it can only use its own database. If anything fails halfway, what was made is taken away again; a name that is taken is refused, so nothing of anyone else's is ever changed.
 - A database with something else's tables, or from a newer version, is refused. One with HoardStuff accounts needs a tick.
+- **A backup can take the place of the steps after the database,** since it has all that they ask for. The database comes first because that is where it goes. Without that, someone whose server died had to make an account only for the backup to replace it. See "Putting one back".
 - The language, time zone and clock are filled in from the browser, unless someone chose them already.
 - `clock.py` has each person's time zone and clock, and `ClockMiddleware` puts them in place for each request. Work that happens by itself goes by the server's.
 
@@ -832,6 +847,45 @@ Every service to look things up at, import from or sync with is a package in the
 - Rebrickable and Brickset only give a token to a program that sends someone's username and password. Such a plugin fills in `log_in`, which gets them once and returns what to keep, so the password is in no table, no address and no log. The key they also want can be the server's (`Plugin.server_key`): then what is kept has no key in it, and a new one for the server counts for everyone at once. Rebrickable then wants the token in the address: `ask` takes `hide` to keep it out of the log.
 - A LEGO set is matched by its number (`saving.lego_number`), never by name alone: several are called Millennium Falcon.
 - Facts from Discogs are CC0. Its pictures and what is in someone's collection aren't, and may not be used commercially. So a release's cover comes from the Cover Art Archive, through MusicBrainz' link to the same release, and no picture of Discogs is kept.
+
+## The API
+
+`hoardstuff/api` lets other programs in, at `/api/v1/`: a phone app later, Home Assistant, or someone's own script. [The guide](guide/api.md) says how to use it.
+
+- **It is a second way in to the same rooms.** Collections and things come from `inventory/access.py`, and `telling.py` takes away what someone may not know with the modules that the pages use, in the same order: places, private details, values, loans. No rule about who sees what is written down in `api/`.
+- **No framework.** What a thing has is up to its collection, and most of the rules are in code that the pages have already. A library that makes an API from the tables would know neither. What we need of one, reading a request and describing the answers, is in `doors.py` and `describing.py`.
+- **One place says it all.** Each address is a function with `@door` above it, which has its shape and a description. The OpenAPI description, the page on the website and the tests come from that. The tests hold every answer against its shape, and fail for a part that isn't described.
+- **For types that nobody knows yet.** A collection says which fields its things have, and their kinds. A thing has them under `details`, by the same names as in an export. What plugins keep (`Bundle`, `Inside`) is there without the plugin doing anything.
+- **Words are given as they are kept,** in English, with what people read beside them (`label`). So a program can compare them, whatever language someone has.
+- **A mistake is an error.** A filter that doesn't exist, left out without a word, would give a program everything.
+
+**Changing things** goes through the same actions as the pages ("What people do"), so the API has no rules of its own for it. What it adds is for programs that can't look at a page:
+
+- **`was`** has what a program last saw in the parts it changes. If one is different by now, nothing is saved and it hears what is there. That goes part by part: two people who change the title and the place of one thing don't get in each other's way. A version of the whole thing (`If-Match`) would refuse the second.
+- **`Idempotency-Key`** makes sure that what is sent twice is done once (`once.py`). The key is saved in the same transaction as what was made, so there is never one without the other, and another request with the same key waits for that. Nothing is kept of what went wrong.
+- **A part that doesn't exist is an error,** also one that this very thing can't have. Nobody should think that something was saved when it wasn't.
+- **Every change says how to undo it,** except those to places, which can't be undone on the pages either.
+
+**Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
+
+- Only a SHA-256 of it is kept. That is enough for 256 random bits, where a password needs something slow. It starts with `hoard_`, so that people and programs that look for lost secrets recognize it.
+- It only works in a header: an address ends up in logs. It only works at `/api/`, and a browser's session never works there. So no other website can have someone's browser ask something, and nothing there needs protection against forged forms.
+- It goes on after a password is changed, since whoever changes one seldom means all their programs. The account page lists them, an email says when one is made, and making one asks for the password or passkey again.
+- A server that asks for two-step sign-in lets in nobody's token who hasn't set that up. A backup that is put back leaves tokens out, since one that was removed since would work again.
+- An app that people sign in to gets its token with OAuth 2.0 (`oauth.py`), as RFC 9700 and RFC 8252 advise: a code with PKCE, and no secret, which an app can't keep. What a token may do stays the same either way.
+
+**Letting an app in** is the same trip on every server, without anyone setting something up first.
+
+- **No list of apps.** Every server is somewhere else, so an app can't be known to it. It registers by itself (RFC 7591), and its `client_id` is what it said, signed. So nothing is kept for an app that nobody lets in, and nobody can fill the disk with them.
+- **An app can call itself anything,** and no server can check that. So the page that asks says where the answer goes, and that address has to be one that the app registered, letter for letter (but for the port on the same machine). An address with a scheme of the app itself needs a dot in it, as RFC 8252 has it, so that it can't be `javascript:`.
+- **The page is a page of HoardStuff,** so passkeys, a second step and signing in elsewhere work there by themselves. It asks for the password again after a while, like making a token does. The browser may go to the app's address from there and nowhere else (`form-action`).
+- **A code works once,** for 5 minutes. A second time takes the token away too, since nobody can tell who of the two stole it.
+- **Tokens last an hour,** and a refresh token works once. An old one that comes back means that someone has a copy, and locks the app out. But on a phone the answer with the new one gets lost now and then. So the old one goes on working until the new token was used for something (`Grant.arrived`).
+- **An app that nobody uses for 180 days** has to ask again.
+
+**A program with a copy** has to learn what changed, what went, and what it may not know any more. Dates of changes can't tell: many things are changed at once without one, and a collection that is no longer shared changes nothing on its things. So each thing has a `version`, a hash of all that this person is told about it, and `/collections/<number>/versions` lists them. For 10,000 things that takes 2.4 seconds the first time and 6 ms until something changes ("What is kept in memory").
+
+`/api/v1/` changes its number only for what would break a program. Adding something doesn't.
 
 ## Export
 

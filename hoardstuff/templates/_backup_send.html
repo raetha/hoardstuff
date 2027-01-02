@@ -1,0 +1,6 @@
+<form method="post" action="{% url send %}" enctype="multipart/form-data" data-once>{% csrf_token %}
+  <div class="f"><label for="file">{% translate "A backup you downloaded" %}</label><input id="file" type="file" name="file" accept=".zip,.age" required aria-describedby="file-help">
+    <small id="file-help">{% blocktranslate trimmed with room=room|filesizeformat %}There is room for one of up to {{ room }}. A large one takes a while to send, so leave this page open.{% endblocktranslate %}</small></div>
+  <button class="btn">{% translate "See what's in it" %}</button></form>
+<p style="margin-top:20px">{% blocktranslate trimmed %}If it is too large to send, for example through Cloudflare, copy the file to the folder with the backups, which is <code>{{ folder }}</code> in the container. It then shows up here.{% endblocktranslate %}</p>
+{% if files %}<ul class="keys">{% for name in files %}<li><strong>{{ name }}</strong><form method="post" action="{% url onward %}">{% csrf_token %}<button class="btn" name="file" value="{{ name }}" aria-label="{% blocktranslate trimmed %}Put back {{ name }}{% endblocktranslate %}">{% translate "Put back…" %}</button></form></li>{% endfor %}</ul>{% endif %}

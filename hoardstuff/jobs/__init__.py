@@ -11,6 +11,8 @@ import threading
 from collections.abc import Callable
 from datetime import timedelta
 
+from django.db import transaction
+
 log = logging.getLogger(__name__)
 JOBS: dict[str, tuple[timedelta, Callable]] = {}
 OF: dict[str, str] = {}  # the feature that a job is part of, by the job's name
@@ -87,6 +89,10 @@ def soon(work: Callable, *given) -> None:
     that a small machine still answers pages meanwhile.
 
     A restart forgets what was still to be done, so note in the database what must not be lost."""
+    transaction.on_commit(lambda: _begin(work, given))  # which is at once, unless what it is about isn't saved yet
+
+
+def _begin(work: Callable, given: tuple) -> None:
     global _helper
     _asked.put((work, given))
     with _starting:

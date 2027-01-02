@@ -84,6 +84,6 @@ def test_value_from_a_secret_file(tmp_path, monkeypatch):
 
 def test_the_guide_names_every_variable():
     guide = Path("docs/guide/settings.md").read_text()
-    only_in_the_browser = {"light_logo", "dark_logo", "mail_google_token", "mail_google_address"}
+    only_in_the_browser = {"light_logo", "dark_logo", "mail_google_token", "mail_google_address", "server_id"}
     names = {f"`HOARDSTUFF_{key.upper()}`" for key in siteconfig.OPTIONS.keys() - only_in_the_browser}
     assert not {name for name in names if name not in guide}

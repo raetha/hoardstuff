@@ -77,3 +77,28 @@ class PersonalForm(AsOpened, forms.ModelForm):
             mine.times = max(mine.times, sum("finished" in read for read in mine.reads))
         mine.save()
         return mine
+
+
+class SentForm(PersonalForm):
+    """The same from a program, which sends *only* some of it, and seconds instead of minutes."""
+
+    class Meta(PersonalForm.Meta):
+        fields = [*PersonalForm.Meta.fields, "seconds_heard"]
+
+    def __init__(self, *args, only, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.pop("heard", None)
+        kind = self.instance.item.collection.type.has
+        if kind.page_count:
+            self.fields.setdefault("pages_read", forms.IntegerField(required=False, min_value=0, max_value=1_000_000))
+        else:
+            del self.fields["seconds_heard"]
+        if {"started", "finished"} & set(only):  # one time of reading, of which the other day stays
+            only = {*only, "started", "finished"}
+        self.fields = {name: field for name, field in self.fields.items() if name in only}
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("finished") and "status" not in self.fields and self.instance.status in ("", Status.READING):
+            cleaned["status"] = Status.READ
+        return cleaned

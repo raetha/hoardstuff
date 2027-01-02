@@ -1,0 +1,17 @@
+{% extends "_door.html" %}
+{% block title %}{% translate "Put a backup back" %} · {% endblock %}
+{% block door %}
+<p class="soft"><a href="{% url 'setup_server' %}">{% translate "Back" %}</a></p>
+<h1>{% translate "Put a backup back" %}</h1>
+{% include "_notes.html" %}
+{% if restoring.step == "failed" %}<div class="callout" role="alert"><h2>{% translate "The backup wasn't put back" %}</h2><p>{{ restoring.error }}</p></div>{% endif %}
+<p>{% translate "This server becomes what the other one was when the backup was made: collections, pictures, files, accounts and settings. You see what is in it before anything happens." %}</p>
+{% if possible %}
+{% if backups %}<h2>{% translate "Backups on this server" %}</h2>
+<ul class="keys">{% for backup in backups %}<li><div><strong>{{ backup.made|moment }}</strong><br><span class="soft">{% blocktranslate trimmed count things=backup.things %}{{ things }} thing{% plural %}{{ things }} things{% endblocktranslate %}, {% blocktranslate trimmed count people=backup.people %}{{ people }} person{% plural %}{{ people }} people{% endblocktranslate %}</span></div><form method="post" action="{% url 'setup_restore' %}">{% csrf_token %}<button class="btn" name="name" value="{{ backup.name }}" aria-label="{% blocktranslate trimmed with when=backup.made|moment %}Put back the backup of {{ when }}{% endblocktranslate %}">{% translate "Put back…" %}</button></form></li>{% endfor %}</ul>
+<h2 style="margin-top:28px">{% translate "Another backup" %}</h2>{% endif %}
+{% include "_backup_send.html" with send='setup_backup_send' onward='setup_restore' %}
+{% else %}
+<p>{% blocktranslate trimmed %}HoardStuff can't restart itself here, so it takes a command while it is stopped. <a target="_blank" href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-one-back-without-the-browser">The guide</a> has the steps.{% endblocktranslate %}</p>
+{% endif %}
+{% endblock %}
