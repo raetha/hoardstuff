@@ -11,9 +11,12 @@ from dataclasses import dataclass, field
 from functools import cache, cached_property, partial
 from pathlib import Path
 
+from django.db.models import Count
 from django.middleware.csrf import get_token
 from django.template import Context, Engine
 from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from hoardstuff import packages
 from hoardstuff.bundles.kinds import Kind, Words
@@ -162,6 +165,23 @@ def safely(key: str, otherwise, ask: Callable, *given):
 
 
 # ---- for the pages of HoardStuff
+
+
+def kept(key: str) -> list[str]:
+    """How many bundles people have of a plugin, by kind, also while it is off."""
+    from hoardstuff.bundles.models import Bundle
+
+    found, names = [], {kind.key: kind.words.many for kind in kinds() if kind.plugin == key and kind.words}
+    rows = Bundle.objects.filter(plugin=key, collection__binned_at=None).order_by("kind").values_list("kind")
+    for name, total in rows.annotate(total=Count("pk")):
+        if many := names.get(name):
+            found.append(_("%(many)s: %(total)s") % {"many": many, "total": total})
+        else:
+            found.append(
+                ngettext("%(total)s thing that people made with it", "%(total)s things that people made with it", total)
+                % {"total": total}
+            )
+    return found
 
 
 def sight() -> Installed | None:

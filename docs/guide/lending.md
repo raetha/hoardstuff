@@ -52,3 +52,5 @@ Reminders come in the morning, after eight on the server's clock, with everythin
 A borrower with an account sees the name of what they have even if you don't share its collection with them. They can't open it.
 
 If a borrower deletes their account, the loan stays with their name on it until the thing is back.
+
+If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then.

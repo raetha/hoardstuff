@@ -95,7 +95,7 @@ def _take(wish: Wish, before, found) -> None:
     wish.found = asdict(found)
 
 
-@jobs.every(minutes=5)
+@jobs.every(minutes=5, of="wish-lists")
 def fetch_wishes() -> None:
     """What was cut off, or is due to be tried again."""
     due = Wish.objects.filter(ask_at__lte=timezone.now(), got_at=None, list__owner__is_active=True)

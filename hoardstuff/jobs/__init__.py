@@ -13,6 +13,7 @@ from datetime import timedelta
 
 log = logging.getLogger(__name__)
 JOBS: dict[str, tuple[timedelta, Callable]] = {}
+OF: dict[str, str] = {}  # the feature that a job is part of, by the job's name
 CHECK = 60  # seconds between looking for work
 # A run that was cut off, by a restart say, is taken over after this long. Keep runs well under it.
 LONGEST = timedelta(hours=1)
@@ -22,9 +23,13 @@ _starting = threading.Lock()
 _helper: threading.Thread | None = None
 
 
-def every(*, minutes: int):
+def every(*, minutes: int, of: str = ""):
+    """*of* names the feature that it is part of (extras/). While that is off, the job waits."""
+
     def register(work: Callable) -> Callable:
         JOBS[work.__name__] = (timedelta(minutes=minutes), work)
+        if of:
+            OF[work.__name__] = of
         return work
 
     return register
@@ -41,13 +46,13 @@ def _claim(name: str, now) -> bool:
 def run_due() -> None:
     from django.utils import timezone
 
-    from hoardstuff import clock
+    from hoardstuff import clock, extras
 
     from .models import Job
 
     clock.set_for(None)
     for name, (interval, work) in JOBS.items():
-        if not _claim(name, timezone.now()):
+        if name in OF and not extras.is_on(OF[name]) or not _claim(name, timezone.now()):
             continue
         problem = ""
         try:

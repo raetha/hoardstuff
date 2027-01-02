@@ -15,6 +15,9 @@ class Kind(models.TextChoices):
     GROUPS = "groups", _("Someone asks you to join a family, or adds you to a group")
 
 
+OF_LOANS = {Kind.ASKED, Kind.LENT, Kind.BACK, Kind.LATE}
+
+
 class Muted(Model):
     """A kind of email that someone doesn't want. Without a row they get it, also a kind that is new."""
 

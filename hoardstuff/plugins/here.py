@@ -15,7 +15,7 @@ from django.db.models import Count
 from django.http import Http404
 from django.urls import reverse
 
-from hoardstuff import asked, packages
+from hoardstuff import asked, extras, packages
 from hoardstuff.bundles import keeping
 from hoardstuff.bundles.models import Bundle as Kept
 from hoardstuff.bundles.models import Inside
@@ -468,7 +468,10 @@ class Here:
         return f"{reverse('item_new', args=[self._shelf.pk])}?{_filled(known | {f'data.{k}': data[k] for k in data})}"
 
     def wish_address(self, title: str, maker: str = "", year: int | None = None) -> str:
-        """That of the page where someone puts something on a wish list of their own."""
+        """That of the page where someone puts something on a wish list of their own, or nothing where the server has
+        none."""
+        if not extras.is_on("wish-lists"):
+            return ""
         known = {"title": title, "maker": maker, "year": year, "type": self._shelf.type.slug}
         return f"{reverse('wish_start')}?{_filled(known)}"
 

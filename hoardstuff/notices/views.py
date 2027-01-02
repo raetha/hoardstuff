@@ -4,9 +4,14 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from hoardstuff import mail
+from hoardstuff import extras, mail
 
-from .models import Kind, Muted
+from .models import OF_LOANS, Kind, Muted
+
+
+def _offered() -> list[Kind]:
+    """Without those about a feature that is turned off. What someone chose for them stays."""
+    return [kind for kind in Kind if kind not in OF_LOANS or extras.is_on("loans")]
 
 
 def choices(user) -> list[tuple]:
@@ -15,7 +20,7 @@ def choices(user) -> list[tuple]:
     if not mail.ready():
         return []
     muted = set(user.muted.values_list("kind", flat=True))
-    return [(kind.value, kind.label, kind.value not in muted) for kind in Kind]
+    return [(kind.value, kind.label, kind.value not in muted) for kind in _offered()]
 
 
 @require_POST
@@ -23,7 +28,7 @@ def choose(request):
     wanted = request.POST.getlist("emails")
     request.user.muted.filter(kind__in=wanted).delete()
     Muted.objects.bulk_create(
-        [Muted(user=request.user, kind=kind) for kind in Kind.values if kind not in wanted], ignore_conflicts=True
+        [Muted(user=request.user, kind=kind) for kind in _offered() if kind not in wanted], ignore_conflicts=True
     )
     messages.success(request, _("Saved."))
     return redirect(f"{reverse('account')}#emails")
