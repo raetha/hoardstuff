@@ -36,6 +36,8 @@ class Option:
 OPTIONS = {
     option.key: option
     for option in (
+        # By which other programs know it, also at another address: api/reading.py.
+        Option("server_id", _("Number of this server"), kind="kept", group="programs"),
         Option("site_name", _("Name of this server"), _("Shown at the top of every page."), "HoardStuff"),
         Option(
             "language",

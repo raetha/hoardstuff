@@ -132,10 +132,18 @@ def use_recovery_code(user, code: str) -> None:
 # ---- turning it on and off
 
 
+def both_steps_elsewhere(request) -> bool:
+    """Whether they came from a service that asks for the second step itself. A program came by the token of someone
+    who did."""
+    if token := getattr(request, "token", None):
+        return token.both_steps
+    return bool(request.session.get("sso_both_steps"))
+
+
 def must_add(request) -> bool:
     """Whether this server asks two-step sign-in of someone who doesn't have it. Coming from a service that is
     trusted with the second step is enough, for as long as it is trusted."""
-    if request.session.get("sso_both_steps") and siteconfig.enabled("sso_both_steps"):
+    if both_steps_elsewhere(request) and siteconfig.enabled("sso_both_steps"):
         return False
     user, who = request.user, siteconfig.get("require_two_step")
     return (who == "everyone" or who == "admins" and user.is_staff) and not user.two_step

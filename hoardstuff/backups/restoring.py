@@ -27,6 +27,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import env, kept, siteconfig
 from hoardstuff.accounts.models import Device, User
+from hoardstuff.api.models import Token
 from hoardstuff.siteconfig import copying, structure
 from hoardstuff.siteconfig.models import Setting
 
@@ -123,6 +124,7 @@ def _bring_up_to_date(there) -> None:
     # A browser that was signed out since would be let in again.
     Session.objects.using(ALIAS).all().delete()
     Device.objects.using(ALIAS).all().delete()
+    Token.objects.using(ALIAS).all().delete()  # one that was removed since would work again
 
 
 def _write_anew(database: Path) -> None:

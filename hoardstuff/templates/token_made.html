@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Your new token" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Your new token" %}</h1></div>
+  <p>{% blocktranslate trimmed with name=token.name %}Put this in {{ name }} now. It isn't shown again. Anyone who has it gets in as you, so keep it like a password.{% endblocktranslate %}</p>
+  <div class="f"><label for="token">{% translate "Token" %}</label><textarea class="codes" id="token" rows="2" readonly data-1p-ignore>{{ text }}</textarea></div>
+  <div class="f"><label for="address">{% translate "Address, if it asks for one" %}</label><input id="address" readonly value="{{ address }}"></div>
+  <div class="row"><button type="button" class="btn" data-copy="token">{% translate "Copy" %}</button><a class="btn go" href="{% url 'account' %}#programs">{% translate "I've put it in" %}</a></div>
+</div>
+{% endblock %}

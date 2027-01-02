@@ -3,20 +3,13 @@ from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from hoardstuff.actions import Refused
 from hoardstuff.asked import refused
 from hoardstuff.inventory import history
-from hoardstuff.inventory.access import open_item
-from hoardstuff.inventory.models import Action
 
+from . import actions
+from .actions import of
 from .forms import PersonalForm
-from .models import Personal
-
-
-def of(user, item) -> Personal:
-    """What this person makes of a thing. Not saved yet when they never said."""
-    mine = Personal.objects.filter(user=user, item=item).first() or Personal(user=user, item=item)
-    mine.item = item
-    return mine
 
 
 def shown(user, item) -> dict:
@@ -31,15 +24,11 @@ def shown(user, item) -> dict:
 
 @require_POST
 def personal(request, pk):
-    """Anyone who can see a thing may keep their own notes on it: that changes nothing for others."""
-    item = open_item(request.user, pk)
-    with history.doing(request.user, Action.Kind.YOURS) as done:
-        done.beside.watch_yours([item])
-        form = PersonalForm(request.POST, instance=of(request.user, item))
-        if valid := form.is_valid():
-            form.save()
-    if valid:
-        history.tell(request, _("Saved. Only you see this."), done)
+    """Anyone who can see a thing may keep their own notes on it."""
+    try:
+        did = actions.note(request.user, pk, lambda mine: PersonalForm(request.POST, instance=mine))
+    except Refused as no:
+        refused(request, no.form)
     else:
-        refused(request, form)
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)

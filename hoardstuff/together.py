@@ -127,7 +127,7 @@ def _is_stuck(error: OperationalError) -> bool:
 def is_clash(request, error: Exception) -> bool:
     """Whether something went wrong because another was quicker, as far as that can be told."""
     if isinstance(error, (IntegrityError, ObjectDoesNotExist)):
-        return request.method == "POST"
+        return request.method not in ("GET", "HEAD")
     return isinstance(error, (Clash, ObjectNotUpdated)) or (isinstance(error, OperationalError) and _is_stuck(error))
 
 

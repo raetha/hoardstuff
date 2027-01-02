@@ -3,6 +3,7 @@
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
+from hoardstuff.actions import Refused
 from hoardstuff.asked import number
 from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.bundles import showing as bundled
@@ -19,7 +21,7 @@ from hoardstuff.scans import waiting
 from hoardstuff.scans.models import Scan
 
 from . import (
-    additions,
+    actions,
     arrivals,
     art_views,
     boxes,
@@ -31,7 +33,6 @@ from . import (
     looking_up,
     looks,
     tags,
-    values,
 )
 from . import photo_views as photos
 from .access import open_collection, open_item, owners_for, shelves_of
@@ -240,43 +241,39 @@ def item_new(request, pk):
         if request.GET.get("like", "").isdecimal():
             _start_like(item, open_item(request.user, number(request.GET["like"])))
     owners = owners_for(shelf, request.user)
-    before = details.snapshot(item)
     given = (request.POST, request.FILES) if saving else ()
     form = ItemForm(*given, instance=item, shelf=shelf, seen=places, owners=owners)
-    if saving and form.is_valid():
-        with history.doing(request.user, Action.Kind.ADD, *([box] if box else [])) as done:
-            form.put()
-            details.save(item, before, by=request.user)
-            additions.find_listed(item)
-            tags.take_waiting(request, item)
-            if copied and not box:
-                boxes.copy_contents(item, copied, by=request.user)
-            if photo := photos.scanned(request, shelf):
-                photos.keep(item, photo, by=request.user, caption=_("The front"))
-        into = into_bundle.put_new(request, item, item.copies)
-        if found:
-            filling.complete_soon(item, found, by=request.user)
-        elif copied and not form.cleaned_data["cover_file"]:
-            copies.copy_cover(item, copied)
-        if picture := form.cleaned_data["cover_file"] or scan and scan.photo and covers.opened_as(scan.photo):
-            photo = covers.add(item, picture, by=request.user)
-            covers.choose(item, photo)
-            item.save()
-        if scan:
-            scan.delete()
-        waiting.found_its_place(request.user, item)
-        if not found:
-            values.soon(item)
-        if "another" in request.POST and not box:
-            request.session[f"adding-for-{pk}"] = str(item.owner_id or "")
-            request.session[f"adding-to-{pk}"] = str(item.place_id or "")
-        history.tell(request, _("%(called)s added.") % {"called": item.called}, done)
-        if picture and "another" not in request.POST and art_views.is_next(item):
-            return redirect("art_cut", item.pk, photo.pk)
-        after = _find_again(pk, box) if "another" in request.POST else redirect("item", item.pk)
-        context = {"item": item, "many": 1 if box else item.copies, "into": into, "undo": history.button(done)}
-        return popups.says(after, "_added.html", context)
+    if saving:
+        try:
+            did = actions.add(
+                request.user, form, box=box, found=found, like=copied, photo=photos.scanned(request, shelf),
+                cover=scan and scan.photo and covers.opened_as(scan.photo), tag=tags.waiting(request),
+            )  # fmt: skip
+        except Refused:
+            pass
+        else:
+            return _added(request, shelf, did, box, scan)
     context = {"form": form, "shelf": shelf, "found": found, "candidate": picked, "box": box}
     context["tag"], context["scan"] = tags.waiting(request), scan
     context["copied"], context["into"] = copied, None if box else into_bundle.named(request, shelf)
     return render(request, "item_form.html", context)
+
+
+def _added(request, shelf, did, box: Item | None, scan: Scan | None):
+    """Where to go once the full form is saved, and what it says there."""
+    item = did.thing
+    tags.wait(request, "")
+    for says in did.but:
+        messages.error(request, says)
+    into = into_bundle.put_new(request, item, item.copies)
+    if scan:
+        scan.delete()
+    if "another" in request.POST and not box:
+        request.session[f"adding-for-{shelf.pk}"] = str(item.owner_id or "")
+        request.session[f"adding-to-{shelf.pk}"] = str(item.place_id or "")
+    history.tell(request, did.says, did.done)
+    if did.beside and "another" not in request.POST and art_views.is_next(item):
+        return redirect("art_cut", item.pk, did.beside.pk)
+    after = _find_again(shelf.pk, box) if "another" in request.POST else redirect("item", item.pk)
+    context = {"item": item, "many": 1 if box else item.copies, "into": into, "undo": history.button(did.done)}
+    return popups.says(after, "_added.html", context)
