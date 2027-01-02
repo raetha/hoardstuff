@@ -106,10 +106,12 @@ def take_over(thing: Model, now: Model) -> None:
     thing._was = now._was
 
 
-def held(rows: models.QuerySet) -> models.QuerySet:
+def held(rows: models.QuerySet, *, leaving: bool = False) -> models.QuerySet:
     """The same rows, which nobody else can change until the transaction is over. PostgreSQL still lets others add
-    what belongs to them, such as a loan of a thing. SQLite lets one transaction at a time write anyway."""
-    return rows.select_for_update(no_key=connections[rows.db].features.has_select_for_no_key_update)
+    what belongs to them, such as a loan of a thing, unless they are *leaving*: about to be deleted. SQLite lets one
+    transaction at a time write anyway."""
+    can_add = connections[rows.db].features.has_select_for_no_key_update and not leaving
+    return rows.select_for_update(no_key=can_add)
 
 
 # ---- telling
