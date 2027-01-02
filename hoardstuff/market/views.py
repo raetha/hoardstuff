@@ -19,7 +19,7 @@ from hoardstuff.packages import installed
 from hoardstuff.plugins import working
 from hoardstuff.scans import waiting
 
-from . import arriving, catalog, listing, updates
+from . import arriving, catalog, leftovers, listing, updates
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ def every(request):
         "states": catalog.STATES.items(), "state": state, "asked": asked, "list": listing.latest(),
         "updates": [one for one in entries if one.update and one.on and not one.held],
         "looks": siteconfig.on(siteconfig.get("marketplace")), "changing": packages.changing(),
-        "tests": TESTS,
+        "tests": TESTS, "left": leftovers.of_nobody(entries),
     }  # fmt: skip
     return render(request, "packages.html", about)
 
@@ -128,8 +128,9 @@ def one(request, key):
     entry = _entry(key)
     about = {
         "one": entry, "along": catalog.going_along(entry), "versions": _versions(entry),
-        "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS or entry.extra,
-        "kept": entry.kept(request.user), "last_run": working.last_run(key) if entry.on else None,
+        "collections": _collections_of(entry),
+        "kept": entry.kept(request.user), "can_remove": _can_remove(entry),
+        "last_run": working.last_run(key) if entry.on else None,
         "number": entry.here.spec["version"] if entry.here else getattr(entry.listed.newest, "number", ""),
         "changes": entry.update.changes if entry.update else "", "needs": catalog.needed_by(entry),
         "within": [other for other in catalog.every() if other.of == key],
@@ -175,6 +176,25 @@ def _to_version(entry: catalog.Entry, number: str) -> None:
     installed.choose(held={entry.key: number if behind else None})
 
 
+def _can_remove(entry: catalog.Entry) -> bool:
+    """One that came with HoardStuff can only be turned off."""
+    return bool(entry.here and not entry.extra and entry.key not in packages.INCLUDED_VERSIONS)
+
+
+def _off(request, entry: catalog.Entry) -> str:
+    """Turns it off, and deletes what people kept with it only for whoever chose that. Says what was done."""
+    _turn(entry, False)
+    if request.POST.get("data") != "delete":
+        return _("%s is turned off. What people kept with it is still there.")
+    _clear(request, entry)
+    return _("%s is turned off, and what people kept with it is deleted.")
+
+
+def _clear(request, entry: catalog.Entry) -> None:
+    leftovers.clear(entry)
+    log.warning("%r deleted what was kept with %s", request.user.username, entry.key)
+
+
 def _remove(entry: catalog.Entry) -> None:
     if _collections_of(entry):
         raise arriving.Refused(_("There are still collections of this type, also in the bin. Delete those first."))
@@ -200,8 +220,10 @@ def change(request, key):
             if on_to := waiting.back_to(request.POST):
                 to = (on_to,)
         elif what == "off" and entry.here:
-            _turn(entry, False)
-            messages.success(request, _("%s is turned off. What people kept with it is still there.") % entry.name)
+            messages.success(request, _off(request, entry) % entry.name)
+        elif what == "clear" and not entry.on:
+            _clear(request, entry)
+            messages.success(request, _("What was left of %s is deleted.") % entry.name)
         elif what == "update" and entry.update:
             _get(entry)
             installed.choose(held={key: None})
@@ -209,13 +231,28 @@ def change(request, key):
         elif what == "version" and entry.here:
             _to_version(entry, request.POST.get("number", ""))
             messages.success(request, _("%s is changed to that version.") % entry.name)
-        elif what == "remove" and entry.here and not entry.extra and key not in packages.INCLUDED_VERSIONS:
+        elif what == "remove" and _can_remove(entry):
             _remove(entry)
+            if request.POST.get("data") == "delete":
+                _clear(request, entry)
             messages.success(request, _("%s is removed.") % entry.name)
             to = ("packages",)
     except (arriving.Refused, SourceError) as error:
         messages.error(request, " ".join([str(error), *getattr(error, "problems", ())]))
     return _go_on(request, *to)
+
+
+@admin_required
+@require_POST
+@confirm_first(back="packages")
+def clear_left(request):
+    """Deletes what is left of something that was removed from this server, and so has no page to do it on."""
+    entries, key = catalog.every(), request.POST.get("key", "")
+    if key in leftovers.of_nobody(entries):
+        leftovers.clear_of_nobody(key, entries)
+        log.warning("%r deleted what was left of %s", request.user.username, key)
+        messages.success(request, _("What was left of %s is deleted.") % key)
+    return redirect("packages")
 
 
 @admin_required

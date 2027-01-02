@@ -215,11 +215,11 @@ def in_scripts(language: str, numbers: list[int]) -> dict[str, str | list[str]]:
 
 
 def kept(key: str) -> list[str]:
-    """How many bundles people have of a plugin, by kind, also while it is off."""
+    """How many bundles people have of a plugin, by kind, also while it is off, and those of collections in the bin."""
     from hoardstuff.bundles.models import Bundle
 
     found, names = [], {kind.key: kind.words.many for kind in kinds() if kind.plugin == key and kind.words}
-    rows = Bundle.objects.filter(plugin=key, collection__binned_at=None).order_by("kind").values_list("kind")
+    rows = Bundle.objects.filter(plugin=key).order_by("kind").values_list("kind")
     for name, total in rows.annotate(total=Count("pk")):
         if many := names.get(name):
             found.append(_("%(many)s: %(total)s") % {"many": many, "total": total})

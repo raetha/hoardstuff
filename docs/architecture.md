@@ -280,6 +280,7 @@ Loans, wish lists and lists are apps of HoardStuff's own, and a server can do wi
 - **Jobs name their feature:** `@every(minutes=60, of="loans")` waits while it is off, and is due at once when it is on again. Nothing is noted as told meanwhile, so what is late by then still gets its reminder.
 - **A setting in the database,** since this code is loaded either way. So it counts at once, and the container's configuration can fix it. Packages need a file and a new start.
 - **What there is now** is said before someone turns it off, by number only. An administrator may not see everyone's loans. Gifts on their own wish lists aren't counted, and the page says so whether there are any or not.
+- **Deleting it is a choice, and never the one that is made for someone** (`market/leftovers.py`). Whoever turns something off is asked, can come back for it later, and can also do it for what was removed from the server, so nothing that somebody only tried stays for good. It takes the rows, the files it downloaded, its part of the home page, and its traces in what can be undone (`history.forget_all`), or Undo would bring some of it back. Each `Extra` has its own `clear`. A new table of a feature, or a new path in the history, belongs there too. What a service filled in belongs to the things by now and stays, and a type has nothing to clear: its collections are people's own.
 - **Plugins share this where they can already:** `is_on` and `of=` take the name of a plugin too, and the page of a plugin says how many bundles there are of each of its kinds.
 
 ### Towards plugins for the whole platform
@@ -302,7 +303,7 @@ Plugins should in time be able to add to all of HoardStuff, not only to a collec
 | Sharing with people and groups, and public links | lists, wish lists | `NamedList` and `public_links.py`, for our own code only |
 | Exports and bringing them back | all | There for bundles, by themselves |
 
-The order that makes sense is in the backlog. Whether the three ever become plugins is open. They needn't: what counts is that someone else's could do as much. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
+The order that makes sense is in the backlog. The three stay built in (decided January 2027): as plugins they would need to share things with others, show what someone can't open and ask any website, and then every plugin could ask for that, while only we change these three. What counts is that someone else's could do as much one day, with data of its own. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
 
 ## Types, themes and plugins as packages
 

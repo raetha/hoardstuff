@@ -5,6 +5,8 @@ from django.utils.translation import ngettext
 
 from hoardstuff import public_links
 from hoardstuff.extras import Extra
+from hoardstuff.inventory import history
+from hoardstuff.inventory.models import Action
 
 from .models import ListEntry, ThingList
 
@@ -27,6 +29,11 @@ def _kept(person) -> list[str]:
     ]
 
 
+def _clear() -> None:
+    ThingList.objects.all().delete()
+    history.forget_all(kinds=[Action.Kind.LISTS], beside=["lists"])
+
+
 EXTRA = Extra(
     key="lists",
     name=_("Lists and favorites"),
@@ -40,4 +47,5 @@ EXTRA = Extra(
     page="lists",
     pages=frozenset({"lists", "list", "list_settings"}),
     kept=_kept,
+    clear=_clear,
 )

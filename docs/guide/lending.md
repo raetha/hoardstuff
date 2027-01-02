@@ -57,4 +57,4 @@ A borrower with an account sees the name of what they have even if you don't sha
 
 If a borrower deletes their account, the loan stays with their name on it until the thing is back.
 
-If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then.
+If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then, unless they choose so.

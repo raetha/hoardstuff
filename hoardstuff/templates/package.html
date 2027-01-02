@@ -25,14 +25,20 @@
   {% else %}<form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}{% if request.GET.scan %}<input type="hidden" name="scan" value="{{ request.GET.scan }}">{% elif request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
   {% if one.on %}
     <p class="soft">{% if one.extra %}{{ one.extra.when_off }}{% elif one.is_type %}{% translate "When it is off, nobody can start a collection of this type. Those that are there stay as they are." %}{% elif one.section == "themes" %}{% translate "When it is off, whoever uses it gets the theme of this server." %}{% else %}{% translate "When it is off, what people kept with it stays, and is there again when you turn it on." %}{% endif %}</p>
+    {% if kept %}<fieldset><legend>{% translate "What people kept with it" %}</legend>
+      <label class="tick"><input type="radio" name="data" value="keep" checked><span>{% translate "Keep it" %}<br><small class="soft">{% translate "It is there again when this is turned on again." %}</small></span></label>
+      <label class="tick"><input type="radio" name="data" value="delete"><span>{% translate "Delete it, for everyone and for good" %}<br><small class="soft">{% translate "This can't be undone. Only a backup from before brings it back." %}</small></span></label></fieldset>{% endif %}
     <button class="btn" name="do" value="off">{% translate "Turn off" %}</button>
   {% else %}
     {% if along %}<fieldset><legend>{% translate "Goes well with it" %}</legend>{% for other in along %}<label class="tick"><input type="checkbox" name="along" value="{{ other.key }}" checked>{% package_mark other %}<span>{{ other.name }}<br><small class="soft">{{ other.about }}{% for ask in other.asks %} {{ ask }}{% endfor %}</small></span></label>{% endfor %}</fieldset>{% endif %}
     {% if needs %}<p>{% blocktranslate trimmed with type=needs.name %}It adds to {{ type }}, which is off, so that is turned on too.{% endblocktranslate %}</p>{% endif %}
     <button class="btn go" name="do" value="{% if one.here %}on{% else %}get{% endif %}">{% if one.here %}{% translate "Turn on" %}{% else %}{% translate "Add to this server" %}{% endif %}</button>
   {% endif %}
-  {% if one.here and not is_ours %}<button class="btn" name="do" value="remove">{% translate "Remove from this server" %}</button>{% endif %}
+  {% if can_remove %}<button class="btn" name="do" value="remove">{% translate "Remove from this server" %}</button>{% endif %}
   </form>{% endif %}
+  {% if kept and not one.on %}<details class="setup-more"><summary>{% translate "Delete what is left" %}</summary>
+    <form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}<p>{% translate "This deletes all of it, for everyone and for good. Only a backup from before brings it back." %}</p>
+    <button class="btn" name="do" value="clear">{% translate "Delete it" %}</button></form></details>{% endif %}
   {% if one.here and versions %}<h2>{% translate "Other versions" %}</h2>
   <ul class="plain">{% for other in versions %}<li><form method="post" action="{% url 'package_change' one.key %}" class="row">{% csrf_token %}<input type="hidden" name="number" value="{{ other.number }}"><span class="grow">{{ other.number }}{% if other.changes %}<br><small class="soft">{{ other.changes }}</small>{% endif %}</span><button class="btn" name="do" value="version">{% blocktranslate trimmed with number=other.number %}Use {{ number }}{% endblocktranslate %}</button></form></li>{% endfor %}</ul>{% endif %}
 </div>
