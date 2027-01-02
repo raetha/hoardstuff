@@ -14,7 +14,7 @@ from hoardstuff import packages
 from hoardstuff.bundles import kinds
 from hoardstuff.bundles.models import Bundle
 from hoardstuff.inventory import facets
-from hoardstuff.inventory.models import Collection, CollectionType
+from hoardstuff.inventory.models import Collection, CollectionType, Place
 from hoardstuff.packages import checking, code, plugin_checking
 from hoardstuff.plugins import asking, features, running
 from hoardstuff.plugins.here import Here
@@ -133,6 +133,23 @@ def robin(client, people):
         ("'{0.__class__}'.format(1)", "not with .format()"),
         ("x = str.format_map", "not with .format()"),
         ("class A:\n    def __getattribute__(self, name): ...", "“__getattribute__”"),
+        ("def deep(self):\n    return self._item", "“_item” is a name of HoardStuff's own"),
+        ("class A:\n    def deep(self):\n        return self._here._user", "“_user” is a name of"),
+        ("class A:\n    _item: int", "“_item” is a name of"),
+        ("match x:\n    case object(_item=y): pass", "“_item” is the business"),
+        ("class A:\n    __match_args__ = ('_item',)", "“__match_args__”"),
+        ("import string\nstring.Formatter()", "“string.Formatter”"),
+        ("from functools import update_wrapper", "“update_wrapper”"),
+        ("from typing import evaluate_forward_ref", "“evaluate_forward_ref”"),
+        ("type('A', (), {'__getattr__': f})", "“type” only says"),
+        ("class A(type): ...", "“type” isn't"),
+        ("class A(metaclass=B): ...", "“metaclass” isn't"),
+        ("(x for x in y).gi_frame.f_globals", "“gi_frame”"),
+        ("form.renderer", "“renderer”"),
+        ("from . import games\ngames.re.enum.sys", "“games.re”"),
+        ("from . import games\nx = games", "something behind it"),
+        ("from . import games\ndef f(games):\n    def g():\n        global games\n        return games", "behind it"),
+        ("from .games import re\nre.enum.sys", "“re” is imported from where it is"),
         ("def f(:", "isn't Python"),
         ("(" * 5000, "read"),
     ],
@@ -146,6 +163,7 @@ def test_what_code_can_hold():
         "import re\nfrom datetime import date\nfrom . import games\nfrom .games import x\n"
         "from hoardstuff.plugins.features import _, forms\n\n\nclass A(forms.Form):\n    def __init__(self):\n"
         "        super().__init__()\n        self._own = re.sub('a', 'b', 'c') + _('Yes')\n"
+        "\n\ndef has(games):\n    return games, type(games)\n"
         "\n\ndef far(x):\n    from hoardstuff.plugins.features import np\n\n    return np.linalg.norm(np.ones(3) + x)\n"
     )
     assert code.in_code(fine, {"__init__", "games"}) == []
@@ -160,6 +178,8 @@ def test_what_code_can_hold():
         ("{{ name | safe }}", "“safe”"),
         ("{% autoescape off %}", "“autoescape”"),
         ("{% load static %}", "“load”"),
+        ('<img src="https://example.com/?t={{ thing }}">', "“src” with an address elsewhere"),
+        ('<form action="//example.com/">', "“action” with an address elsewhere"),
         ('{% extends "base.html" %}', "“extends”"),
     ],
 )
@@ -169,6 +189,37 @@ def test_what_a_page_cannot_hold(page, wrong):
 
 def test_what_a_page_can_hold():
     assert code.in_page('{% with one=two %}<a href="{{ one.href }}" data-popup>{{ one }}</a>{% endwith %}') == []
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [
+        '<img src="https://example.com/?t=Emma">', "<img src=//example.com/>",
+        "<img/src='&#104;ttps:/&#47;example.com'>",
+        '<img alt="a > b" srcset="/a.webp 1x, https://example.com/b 2x">', '<i style="background:url(//example.com)">',
+        '<i style="background:u\\72l(//example.com)">', '<button formaction="ht\ntps://example.com">',
+        '<meta http-equiv="refresh" content="0">', '<svg><image href="/a"></svg>', '<b onclick="x()">',
+        '<a href="/x" ping="https://example.com">', '<img src="/a',
+    ],
+)  # fmt: skip
+def test_what_a_page_cannot_have_once_it_is_filled_in(shown):
+    assert code.in_shown(shown)
+
+
+def test_what_a_page_can_have_once_it_is_filled_in():
+    """Also what people wrote, whatever that looks like."""
+    assert not code.in_shown(
+        '<a href="https://example.com/" title="src=//x on=1 once = 2">src=https://x &lt;script></a>'
+        '<img alt="" src="/media/a.webp"><form method="post" action="/collections/1/">'
+        '<i style="--wall:#123;width:5%">3 < 4</i><input hidden value="https://example.com">'
+    )
+
+
+def test_a_page_that_would_load_something_elsewhere_is_not_shown(robin, shelf, tmp_path, monkeypatch, shelfie, caplog):
+    shelf.items.create(title="https://example.com/?Emma", added_by=shelf.owner)
+    (shelfie.folder / "templates/notes.html").write_text('<img src="{{ things.0 }}">')
+    page = robin.get(reverse("collection", args=[shelf.pk]) + "?view=notes")
+    assert page.status_code == 200 and "example.com/?Emma" not in page.text and "leads out" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -338,6 +389,26 @@ def test_it_goes_over_only_what_the_person_can_see(rf, shelf, shelfie, people, m
     known = here.known(thing.pk for thing in things)
     assert set(known) == {thing.pk for thing in things[:3]}
     assert known[things[2].pk].data == {"pages": 5} and not known[things[2].pk].can_change
+
+
+def test_a_search_tells_it_nothing_of_what_is_private(rf, shelf, shelfie, people):
+    desk = Place.objects.create(user=people["robin"], name="Desk")
+    shelf.items.create(title="Emma", notes="From Grandma", place=desk, added_by=shelf.owner)
+    here = looking(rf, shelf, people["robin"])
+    assert len(here.things("emma")) == 1 and not here.things("grandma") and not here.things("desk")
+
+
+def test_a_place_is_only_a_name_to_it(rf, shelf, shelfie, people, monkeypatch):
+    desk = Place.objects.create(user=people["robin"], name="Desk")
+    monkeypatch.setitem(shelfie.spec["permissions"], "places", True)
+    here = looking(rf, shelf, people["robin"])
+    picked = here.place_field(None, empty="None").clean(str(desk.pk))
+    bundle = here.start("note", "First", {}, place=picked)
+    assert str(bundle.place) == "Desk" and not hasattr(bundle.place, "user")
+    here.change(bundle, place=None)
+    assert Bundle.objects.get().place is None and bundle.place is None
+    here.change(bundle, place=picked)
+    assert Bundle.objects.get().place == desk
 
 
 def test_what_everyone_who_adds_things_can_change(rf, shelf, shelfie, people, monkeypatch):

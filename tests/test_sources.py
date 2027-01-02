@@ -7,10 +7,12 @@ import pytest
 from django.urls import reverse
 from markdown.extensions.toc import slugify
 
-from hoardstuff import siteconfig
+from hoardstuff import packages, siteconfig
 from hoardstuff.connections import sources
-from hoardstuff.plugins.loading import find, loaded
+from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.marks import service_mark
+
+from .making_services import a_service
 
 GUIDE = Path(__file__).resolve().parent.parent / "docs/guide/keys.md"
 
@@ -78,8 +80,8 @@ class Shelfie(Plugin):
 
 @pytest.mark.django_db
 def test_a_plugin_that_someone_added_is_there_too(client, people, tmp_path, monkeypatch):
-    (tmp_path / "shelfie.py").write_text(PLUGIN)
-    found = find(tmp_path)
+    monkeypatch.setitem(packages.SERVICES, "shelf-ie", a_service(tmp_path, "shelf-ie", PLUGIN))
+    found = loaded.__wrapped__()
     monkeypatch.setattr("hoardstuff.plugins.loading.loaded", lambda: found)
     client.force_login(people["alex"])
     page = client.get(reverse("sources") + "?type=books").text

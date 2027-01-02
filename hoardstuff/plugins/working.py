@@ -38,12 +38,13 @@ class Work:
 
     def alike(self, how: Callable[[Told], Hashable], kinds: Iterable[str] = ()) -> dict[Hashable, int]:
         """How many things there are in all the collections of everyone that the plugin is for, by what *how* makes of
-        each, the most first. See Here.alike(). With *kinds*, such as "books", only in collections of those."""
+        each, the most first. See Here.alike(), but it is only told what `reads` in the plugin.json names: the rest is
+        empty. With *kinds*, such as "books", only in collections of those."""
         need(self._asks, "things")
-        found, kinds = Counter(), {*kinds}
+        found, kinds, reads = Counter(), {*kinds}, tuple(self._installed.spec["reads"])
         for shelf in Collection.objects.select_related("type"):
             if self._installed.key in shelf.type.plugins and (not kinds or shelf.type.lookup in kinds):
-                for key, some in _alike(shelf.pk, how).items():
+                for key, some in _alike(shelf.pk, how, reads).items():
                     found[key] += len(some)
         return dict(found.most_common())
 

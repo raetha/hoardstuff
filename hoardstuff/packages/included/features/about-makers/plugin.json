@@ -1,9 +1,10 @@
 {
   "format": 1,
   "package": "about-makers",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "name": "About the makers",
   "about": "Who the writers, musicians, directors and artists in your collections are, from Wikidata, and whose birthday it is this week.",
+  "changes": "It says that it only reads who made things.",
   "hoardstuff": "0.1.0",
   "permissions": {
     "things": "read",
@@ -11,6 +12,7 @@
   },
   "shows": ["things", "home"],
   "jobs": { "look_up": 6 },
+  "reads": ["maker"],
   "websites": ["www.wikidata.org"],
   "learns": {
     "maker": {

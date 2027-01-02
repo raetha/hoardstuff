@@ -69,7 +69,11 @@ A plugin that keeps something, such as Decks, says in the same way how much ther
 
 ## What a package can do
 
-Every feature and service says on its page what it can do, such as "Reads where things are kept" or "Asks api.scryfall.com, and nothing else". HoardStuff keeps it to that. Types and themes hold no code, so they can't do anything.
+Every feature and service says on its page what it can do, such as "Reads where things are kept" or "Asks these websites: api.scryfall.com". One that works by itself also says what it reads of everyone's things for that. Types and themes hold no code, so they can't do anything.
+
+**That is what it says of itself, and a check, not a wall.** Before something is signed, its code is checked against what it says, by a program and by whoever reads it. HoardStuff also refuses what a feature or service didn't ask for. But its code runs inside HoardStuff, so a dishonest one that got through could do anything HoardStuff can, such as reading everyone's collections. Only turn on what you want to use, and only add what you trust.
+
+Services can name a picture on any website, such as a cover. Your browser gets it there while you choose, and your server when you add the thing.
 
 What is in the marketplace has been checked and signed. HoardStuff looks at the signature when a package arrives, and again each time it starts. One that was changed isn't used.
 

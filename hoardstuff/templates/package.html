@@ -14,7 +14,8 @@
     {% if one.does %}<dt>{% translate "What it does" %}</dt><dd>{{ one.does }}</dd>{% endif %}
     {% if one.is_type %}<dt>{% translate "Collections" %}</dt><dd>{{ collections }}</dd>{% endif %}
   </dl>
-  {% if one.asks %}<h2>{% translate "What it can do" %}</h2><ul>{% for ask in one.asks %}<li>{{ ask }}</li>{% endfor %}</ul>{% endif %}
+  {% if one.asks %}<h2>{% translate "What it can do" %}</h2><ul>{% for ask in one.asks %}<li>{{ ask }}</li>{% endfor %}</ul>
+  {% if one.here.origin != "own" %}<p class="soft">{% translate "This is what it says of itself. It was checked before it was signed, but its code runs inside HoardStuff, so a dishonest one could do anything HoardStuff can." %}</p>{% endif %}{% endif %}
   {% if last_run %}<p class="soft">{% blocktranslate trimmed with when=last_run.finished_at|moment %}It last worked by itself on {{ when }}.{% endblocktranslate %}{% if last_run.problem %} {% translate "That went wrong, and is in the server's log. It tries again the next time." %}{% endif %}</p>{% endif %}
   {% if one.update %}<form method="post" action="{% url 'package_change' one.key %}" class="callout">{% csrf_token %}<h2>{% blocktranslate trimmed with number=one.update.number %}Version {{ number }} is out{% endblocktranslate %}</h2>
     {% if changes %}<p>{{ changes }}</p>{% endif %}

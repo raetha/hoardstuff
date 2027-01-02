@@ -19,6 +19,7 @@ from hoardstuff.asked import number, refused
 from hoardstuff.connections.models import Connection
 from hoardstuff.inventory.access import open_collection
 from hoardstuff.inventory.models import ADDS, Collection
+from hoardstuff.lookup import limits
 from hoardstuff.plugins import Account, Plugin, ServiceError, SignInNeeded
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Pending, begin, finish
@@ -300,7 +301,8 @@ def link(request, service):
             raise Http404
     try:
         if plugin.signin:
-            pending = begin(plugin.name, plugin.signin, request.build_absolute_uri(reverse("link_back")))
+            with limits.on_behalf_of(plugin):
+                pending = begin(plugin.name, plugin.signin, request.build_absolute_uri(reverse("link_back")))
             request.session[WAITING] = {
                 "service": plugin.key, "name": plugin.name, "shelf": shelf and shelf.pk, **asdict(pending)
             }  # fmt: skip
@@ -354,7 +356,8 @@ def _finish(request, waiting: dict, code: str, quietly: bool = False):
     try:
         if not plugin.signin:  # its key was taken out of the settings in the meantime
             raise SignInNeeded(_("That took too long. Start again for a new code."))
-        tokens = finish(plugin.name, plugin.signin, _pending(waiting), code)
+        with limits.on_behalf_of(plugin):
+            tokens = finish(plugin.name, plugin.signin, _pending(waiting), code)
         if tokens is None:
             if not quietly:
                 messages.error(

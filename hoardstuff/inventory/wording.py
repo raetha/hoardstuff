@@ -77,7 +77,7 @@ def said(word, kind=None) -> str:
     the type it is about, or the name of its package, if that is known."""
     if word not in _words():
         return word or ""
-    kind = getattr(kind, "_kind", kind)  # what a plugin has for it: see plugins/here.py
+    kind = getattr(kind, "_of_type", kind)  # what a plugin has for it: see plugins/here.py
     slug = kind if isinstance(kind, str) else kind.slug if kind is not None and kind.builtin else ""
     return _translated(get_language() or "en", slug).get(word) or gettext(word)
 

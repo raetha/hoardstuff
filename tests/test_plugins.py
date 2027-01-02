@@ -7,12 +7,15 @@ from decimal import Decimal
 
 import hoardstuff_service_hardcover as hardcover
 import pytest
+from django.conf import settings
 
 from hoardstuff import lookup, packages, plugins
 from hoardstuff.importing import read
 from hoardstuff.plugins import Account, Busy, Read, Record, ServiceError, SignInNeeded, Status, web
-from hoardstuff.plugins.loading import Found, find, loaded
+from hoardstuff.plugins.loading import Found, loaded
 from hoardstuff.plugins.signin import GRANT, DeviceSignIn, Tokens, begin, finish, renew
+
+from .making_services import a_service
 
 WORKING = """
 from hoardstuff.plugins import Plugin, Record, read_rows
@@ -28,8 +31,8 @@ class Shelfie(Plugin):
 """
 
 
-def test_included_plugins(tmp_path):
-    found = find(tmp_path / "missing")
+def test_included_plugins():
+    found = loaded()
     assert found.problems == {}
     reading = {key for key, plugin in found.plugins.items() if plugin.reads_files}
     assert reading == {"goodreads", "storygraph", "dvd-profiler", "discogs", "bgg", "epub", "hoardstuff"} | {
@@ -77,12 +80,12 @@ class Filmery(Plugin):
 
 @pytest.mark.django_db
 def test_someone_elses_plugin_looks_things_up(tmp_path, monkeypatch, client, people, web):
-    (tmp_path / "filmery.py").write_text(LOOKS_UP)
-    (tmp_path / "both.py").write_text(
-        LOOKS_UP.replace("film-ery", "both") + "    check = pull = lambda self, account: ''\n"
-    )
-    found = find(tmp_path)
-    assert set(found.problems) == {"both.py"}
+    both = LOOKS_UP.replace("film-ery", "both") + "    check = pull = lambda self, account: ''\n"
+    for key, code, does in (("film-ery", LOOKS_UP, ["details"]), ("both", both, ["details", "account"])):
+        package = a_service(tmp_path, key, code, kinds=["screen"], does=does)
+        monkeypatch.setitem(packages.SERVICES, key, package)
+    found = loaded.__wrapped__()
+    assert set(found.problems) == {"both"}
     monkeypatch.setattr("hoardstuff.plugins.loading.loaded", lambda: found)
     client.force_login(people["robin"])
     assert "Every film." in client.get("/sources/").text
@@ -98,34 +101,34 @@ def test_someone_elses_plugin_looks_things_up(tmp_path, monkeypatch, client, peo
     assert "film-ery" in lookup.asked_again() and lookup.again("film-ery", "7", "screen").title == "Again"
 
 
-def test_the_servers_own_plugins(tmp_path):
-    (tmp_path / "shelfie.py").write_text(WORKING)
-    (tmp_path / "folder").mkdir()
-    (tmp_path / "folder" / "helper.py").write_text("KEY = 'boxed'")
-    (tmp_path / "folder" / "__init__.py").write_text(
-        "from hoardstuff.plugins import Plugin\nfrom .helper import KEY\n"
-        "class Boxed(Plugin):\n    key, name = KEY, 'B'\n"
-    )
-    (tmp_path / "broken.py").write_text("import nothing_like_this")
-    (tmp_path / "empty.py").write_text("")
-    (tmp_path / "newer.py").write_text(
-        WORKING.replace("key, name", "api = 2\n    key, name").replace("shelfie", "newer")
-    )
-    (tmp_path / "again.py").write_text(WORKING.replace('"shelfie"', '"goodreads"'))
-    (tmp_path / "badkey.py").write_text(WORKING.replace('"shelfie"', '"Bad key"'))
-    (tmp_path / "notes.txt").write_text("not a plugin")
-    (tmp_path / "_draft.py").write_text("1 / 0")
-    found = find(tmp_path)
-    assert {"shelfie", "boxed", "goodreads"} <= set(found.plugins)
-    assert set(found.problems) == {"broken.py", "empty.py", "newer.py", "again.py", "badkey.py"}
+def test_services_that_do_not_work_are_left_out(tmp_path, monkeypatch):
+    codes = {
+        "shelfie": WORKING, "broken": "import nothing_like_this", "empty": "",
+        "newer": WORKING.replace("key, name", "api = 2\n    key, name").replace("shelfie", "newer"),
+        "again": WORKING.replace('"shelfie"', '"goodreads"'), "badkey": WORKING.replace('"shelfie"', '"Bad key"'),
+    }  # fmt: skip
+    for key, code in codes.items():
+        package = a_service(tmp_path, key, code, checked=False, does=["files"], websites=[])
+        monkeypatch.setitem(packages.SERVICES, key, package)
+    found = loaded.__wrapped__()
+    assert {"shelfie", "goodreads"} <= set(found.plugins)
+    assert set(found.problems) == {"broken", "empty", "newer", "again", "badkey"}
     assert type(found.plugins["goodreads"]).__module__ == "hoardstuff_service_goodreads"
+
+
+def test_no_folder_is_searched_for_code(tmp_path, monkeypatch):
+    """Code only comes as a package, which is signed or was allowed."""
+    (tmp_path / "shelfie.py").write_text(WORKING)
+    monkeypatch.setenv("HOARDSTUFF_PLUGINS_DIR", str(tmp_path))
+    assert "shelfie" not in loaded.__wrapped__().plugins and not hasattr(settings, "PLUGINS_DIR")
 
 
 @pytest.fixture
 def shelfie(tmp_path, monkeypatch):
     def install(code):
-        (tmp_path / "shelfie.py").write_text(code)
-        found = find(tmp_path)
+        package = a_service(tmp_path, "shelfie", code, does=["files"], websites=[])
+        monkeypatch.setitem(packages.SERVICES, "shelfie", package)
+        found = loaded.__wrapped__()
         monkeypatch.setattr("hoardstuff.importing.loaded", lambda: Found({"shelfie": found.plugins["shelfie"]}))
 
     return install

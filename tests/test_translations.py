@@ -368,7 +368,7 @@ def test_a_service_speaks_for_itself(tmp_path, german):
     with translation.override("de"):
         assert str(later) == "Auf Deutsch" and translation.gettext(words[0]) != "Auf Deutsch"
     assert str(later) == words[0]
-    assert loading.in_module(loading.load(folder, "trial", package))
+    assert loading.in_module(loading.load(package, "trial"))
 
 
 def test_numbers_in_scripts_go_by_the_languages_rule():

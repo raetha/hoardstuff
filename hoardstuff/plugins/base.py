@@ -261,12 +261,12 @@ class Plugin:
     prices_own = False  # whether it only knows what things are worth that were looked up with it
 
     # What one package holds, such as looking things up and keeping an account in step. It only gets to the keys of
-    # those. None for what isn't a package, and can do anything.
-    family: frozenset[str] | None = None
+    # those. loading.py fills it in.
+    _family: frozenset[str] = frozenset()
 
     @classmethod
     def _its_own(cls, key: str) -> str:
-        if cls.family is not None and key not in cls.family:
+        if key not in cls._family:
             raise PermissionError(f"{cls.key} asks for the key of {key}, which isn't in the same package")
         return key
 
@@ -287,7 +287,7 @@ class Plugin:
     @classmethod
     def lookup_login(cls) -> tuple[str, str]:
         """The client id and the key to use for whoever is asking. Either can be empty."""
-        return connections.login(cls.key)
+        return connections.login(cls._its_own(cls.key))
 
     @classmethod
     def linked_secret(cls, key: str) -> str:
