@@ -22,9 +22,10 @@ from pathlib import Path
 from django.conf import settings
 from django.utils.translation import gettext as _
 
+from hoardstuff.accounts.models import User
 from hoardstuff.jobs import every as each
 
-from . import RESTORE_STATE, Failed, folder, locking, note, read, restoring, state
+from . import RESTORE_STATE, Failed, folder, locking, making, note, read, restoring, state
 
 log = logging.getLogger(__name__)
 
@@ -97,6 +98,10 @@ def files() -> list[str]:
         return []
 
 
+def _who(by: str) -> str:
+    return repr(by) if by else "Someone with the setup code"  # not shown
+
+
 def take(sent, by: str) -> None:
     """Keeps a file that someone sent, and starts on it."""
     restoring.clear()
@@ -107,7 +112,7 @@ def take(sent, by: str) -> None:
 
 def choose(source: Path, by: str) -> None:
     """Makes a backup ready, or waits for its password first."""
-    log.warning("%r wants to put a backup back: %s", by, source.name)
+    log.warning("%s wants to put a backup back: %s", _who(by), source.name)
     if restoring.is_locked(source):
         _start_over(step="locked", source=str(source), by=by)
     else:
@@ -160,9 +165,12 @@ def go(key: str, by: str) -> bool:
     found = state(RESTORE_STATE)
     if found.get("step") != "ready" or not secrets.compare_digest(found["key"].encode(), key.encode()):
         return False
-    log.warning("%r puts back the backup of %s, which replaces everything here", by, found["made"])
+    log.warning("%s puts back the backup of %s, which replaces everything here", _who(by), found["made"])
     note(RESTORE_STATE, by=by, went=time.time())
-    restoring.begin()
+    # Files without any account are from a server whose database is gone or elsewhere. A backup of them couldn't be
+    # put back, so they stay as they are, in a folder of their own.
+    lost = not User.objects.exists() and making.has_files()
+    restoring.begin(**({"aside": restoring.dated()} if lost else {}))
     # Gunicorn finishes what is busy, stops, and starts docker/entrypoint.py again (hoardstuff/serving.py).
     os.kill(os.getppid(), signal.SIGTERM)
     return True
@@ -180,6 +188,12 @@ def before() -> datetime | None:
     name = state(RESTORE_STATE).get("before")
     found = read(folder() / name) if name else None
     return found.made if found else None
+
+
+def aside() -> str:
+    """The folder with what was here before, if it was kept as it was."""
+    name = state(RESTORE_STATE).get("aside", "")
+    return name if name.startswith(making.SET_ASIDE) and restoring.here(name).is_dir() else ""
 
 
 @each(minutes=60)

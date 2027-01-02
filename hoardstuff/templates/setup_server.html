@@ -1,6 +1,7 @@
 {% extends "_setup.html" %}
 {% block step %}
-<h1>{% translate "This server" %}</h1>
+{% url "setup_backup" as backup %}<h1>{% translate "This server" %}</h1>
 <p>{% translate "You can change all of this later, under Server settings." %}</p>
+<p>{% blocktranslate trimmed %}Do you have a backup of another HoardStuff, or of this one before something broke? <a href="{{ backup }}">Put a backup back</a> instead of starting anew.{% endblocktranslate %}</p>
 <form method="post"{% if guess %} data-guess="{{ guess }}"{% endif %}>{% csrf_token %}{% for row in rows %}{% include "_setting.html" %}{% endfor %}<button class="btn go">{% translate "Continue" %}</button></form>
 {% endblock %}

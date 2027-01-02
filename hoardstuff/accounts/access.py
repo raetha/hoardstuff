@@ -10,6 +10,11 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from . import two_step
+from .models import User
+
+# Shows that someone gave the setup code. In a signed cookie and not in the session, which is in the database that
+# may be about to change.
+SETTING_UP, SALT, LASTS = "setup", "hoardstuff: setting up", 24 * 60 * 60
 
 
 def admin_required(view):
@@ -61,3 +66,16 @@ def is_setup_code(given: str) -> bool:
     """However it is typed: capitals, spaces and dashes don't matter."""
     plain = "".join(c for c in given.lower() if c.isalnum())
     return hmac.compare_digest(plain.encode(), setup_code().replace("-", "").encode())
+
+
+def remember_code(answer) -> None:
+    answer.set_signed_cookie(SETTING_UP, "open", salt=SALT, max_age=LASTS, httponly=True, samesite="Lax")
+
+
+def gave_code(request) -> bool:
+    return request.get_signed_cookie(SETTING_UP, default="", salt=SALT, max_age=LASTS) == "open"
+
+
+def sets_up(request) -> bool:
+    """Whether whoever asks may do what the steps on a new server do, which ends with the first account."""
+    return gave_code(request) and not User.objects.exists()

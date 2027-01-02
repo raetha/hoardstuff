@@ -7,19 +7,24 @@ import logging
 from functools import wraps
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_POST
 
 from hoardstuff import env, packages, siteconfig
+from hoardstuff.accounts import access
 from hoardstuff.accounts.access import admin_required, setup_code
 from hoardstuff.accounts.forms import NewAccountForm
 from hoardstuff.accounts.models import User
+from hoardstuff.backups import asking, stepping
 from hoardstuff.market import catalog, updates
 from hoardstuff.siteconfig.views import option_rows, save_options
 
@@ -28,8 +33,6 @@ from .forms import CodeForm, HaveForm, MakeForm
 
 log = logging.getLogger("hoardstuff.setup")
 
-# Shows that someone gave the code. In a signed cookie and not in the session, which is in the database.
-COOKIE, SALT, LASTS = "setup", "hoardstuff: setting up", 24 * 60 * 60
 MORE = [
     ("collections", gettext_lazy("Within those types")),
     *((key, name) for key, name in catalog.SECTIONS.items() if key != "collections"),
@@ -37,13 +40,21 @@ MORE = [
 SETTINGS = ("site_name", "language", "time_zone", "hours", "currency", "currency_code")
 
 
-def _open(request) -> bool:
-    return request.get_signed_cookie(COOKIE, default="", salt=SALT, max_age=LASTS) == "open"
-
-
 def _steps() -> list[str]:
     """After the code. The container's own word on the database leaves nothing to choose."""
     return [*([] if env.get("DATABASE_URL") else ["setup_database"]), "setup_server", "setup_packages", "setup_account"]
+
+
+def _done(request):
+    """There are accounts. Whoever had them put back from here hears that, and how to go on."""
+    if not access.gave_code(request) or asking.now().get("step") != "done":
+        return redirect("home")
+    if "X-Only-Looking" in request.headers:  # closed.js, which opens the page after this answer
+        return redirect("backups")
+    messages.success(request, _("The backup is put back. Sign in with the password you had when it was made."))
+    answer = redirect("backups")
+    answer.delete_cookie(access.SETTING_UP)
+    return answer
 
 
 def step(view):
@@ -59,9 +70,11 @@ def step(view):
         if packages.changing() and updates.can_start_again():
             return render(request, "setup_wait.html")
         if User.objects.exists():
-            return redirect("home")
-        if view is not start_page and not _open(request):
+            return _done(request)
+        if view is not start_page and not access.gave_code(request):
             return redirect("setup")
+        if view is not start_page and asking.now().get("step") == "go":
+            return stepping.closing(request, back="setup_backup", new=True)
         return view(request, *args, **kwargs)
 
     return wrapped
@@ -75,12 +88,12 @@ def _page(request, template: str, here: str, **about):
 
 
 def start_page(request):
-    if _open(request):
+    if access.gave_code(request):
         return redirect(_steps()[0])
     form = CodeForm(request.POST or None)
     if form.is_valid():
         answer = redirect(_steps()[0])
-        answer.set_signed_cookie(COOKIE, "open", salt=SALT, max_age=LASTS, httponly=True, samesite="Lax")
+        access.remember_code(answer)
         return answer
     if request.method == "GET":
         log.warning("The first account runs this server. The setup code for it is %s", setup_code())
@@ -178,11 +191,37 @@ def account(request):
         with transaction.atomic():
             form.instance.is_staff = True
             user = form.save()
+        if not asking.busy():
+            asking.stop()  # they chose to start anew, so one that waits for a yes needn't take room for a day
         login(request, user)
         answer = redirect("setup_ready")
-        answer.delete_cookie(COOKIE)
+        answer.delete_cookie(access.SETTING_UP)
         return answer
     return _page(request, "setup_account.html", "setup_account", form=form)
+
+
+# Instead of the steps after the database: a backup has all that they ask for. It goes in the database in use.
+
+
+@step
+def backup(request):
+    """Which backup to put back. One that was made on another disk, or sent before, may be here already."""
+    now = asking.now()
+    if now.get("step") in ("locked", "opening", "ready"):
+        return redirect("setup_restore")
+    return render(request, "setup_backup.html", {**stepping.choices(), "restoring": now})
+
+
+@require_POST
+@step
+def send_backup(request):
+    """BodyLimitMiddleware let only whoever gave the code send something this large."""
+    return stepping.take_in(request, "", here="setup_restore", back="setup_backup")
+
+
+@step
+def restore(request):
+    return stepping.go_on(request, "", here="setup_restore", back="setup_backup", template="setup_restore.html")
 
 
 @admin_required

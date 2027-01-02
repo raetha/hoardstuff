@@ -10,4 +10,5 @@
 </form>
 {% if now %}<form method="post" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="kind" value="{{ now }}"><button class="btn" name="another">{% translate "Change its address" %}</button></form>{% endif %}
 <p class="soft" style="margin-top:24px">{% translate "You can move to another one later, but choosing now saves you that." %}</p>
+<p class="soft">{% translate "Do you want to put a backup back? You can on the next page. It goes in the database you choose here, whichever it came from." %}</p>
 {% endblock %}
