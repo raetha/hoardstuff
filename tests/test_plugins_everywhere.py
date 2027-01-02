@@ -20,7 +20,8 @@ from .test_feature_plugins import SPEC, _load_again, write
 
 EVERYWHERE = SPEC | {
     "permissions": {"things": "read", "everywhere": True}, "shows": ["things", "home"], "jobs": {"look": 2},
-    "websites": ["api.example.org"], "learns": {"maker": {"says": {"text": {"text": 10}}, "days": 10}},
+    "reads": ["maker"], "websites": ["api.example.org"],
+    "learns": {"maker": {"says": {"text": {"text": 10}}, "days": 10}},
 }  # fmt: skip
 CODE = """
 from hoardstuff.plugins.features import Feature, Shown
@@ -116,6 +117,9 @@ def run(monkeypatch):
         ({"jobs": ["look"]}, "“jobs” has to be"),
         ({"jobs": {}}, "so it needs “jobs”"),
         ({"websites": []}, "“websites” is a list"),
+        ({"reads": ["notes"]}, "“reads” is a list"),
+        ({"reads": ["maker", "maker"]}, "“reads” is a list"),
+        ({"permissions": {"everywhere": True}, "shows": ["home"]}, "and only then"),
         ({"websites": ["https://api.example.org"]}, "“websites” is a list"),
         ({"learns": {"maker": {"says": {}}}}, "for how many “days”"),
         ({"learns": {"maker": {"says": {"text": 5}, "days": 9}}}, "has a length"),
@@ -129,7 +133,10 @@ def test_what_it_cannot_say(change, wrong):
 
 def test_it_says_what_it_does():
     said = " ".join(asking.in_words(EVERYWHERE))
-    for part in ("whichever type", "page of a thing", "home page", "every 2 hours", "Asks api.example.org, and"):
+    for part in (
+        "whichever type", "page of a thing", "home page", "every 2 hours", "websites: api.example.org.",
+        "then reads: who made them.",
+    ):  # fmt: skip
         assert part in said
 
 
@@ -154,6 +161,23 @@ def test_one_that_asks_a_website_by_itself_waits_for_a_yes():
     assert installed.is_on({**EVERYWHERE, "websites": []}, before)
     assert "about-makers" not in packages.usual()
     assert "about-makers" in packages.EVERY and "about-makers" not in packages.PLUGINS
+
+
+def test_its_work_is_told_only_what_it_says_it_reads(monkeypatch, tmp_path, shelves):
+    install(monkeypatch, tmp_path)
+    shelves[1].items.update(data={"pages": 9}, series="Austen")
+    told = []
+    look = running.loaded()["shelfie"]
+    working.Work(look).alike(told.append, ["books"])
+    assert told == [("", "Jane Austen", None, "", {})]
+    monkeypatch.setitem(look.spec, "reads", ["title", "year", "details"])
+    working.Work(look).alike(told.append, ["books"])
+    assert told[1:] == [("Emma", "", 1815, "", {"pages": 9})]
+
+
+def test_a_plugin_that_works_by_itself_has_to_say_what_it_reads():
+    without = {name: value for name, value in EVERYWHERE.items() if name != "reads"}
+    assert "“reads” has to say" in " ".join(checking.plugin_problems(without))
 
 
 # ---- its parts

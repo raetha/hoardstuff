@@ -28,6 +28,7 @@ CAN_ASK = {
 FILE = re.compile(r"[a-z0-9][a-z0-9-]{0,40}\.(js|bin)", re.ASCII)  # in its folder `files`, for browsers
 ADDRESS = re.compile(r"https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9/._~-]+", re.ASCII)
 SHOWS = ("things", "home")  # where it can add a part: to the page of each thing, and to the home page
+READS = ("title", "maker", "year", "series", "details")  # what its jobs can see of everyone's things
 JOB = re.compile(r"[a-z][a-z0-9_]{0,24}", re.ASCII)  # short, since Job.name has to hold it with the plugin's
 MOST_HOURS, MOST_DAYS = 24 * 31, 365
 FETCHES = {  # how large each number can be
@@ -115,7 +116,13 @@ def _by_itself(spec: dict) -> list[str]:
             found.append(f"{what} needs what it “says”, and for how many “days” it stays, up to {MOST_DAYS}.")
         elif not _says(kind["says"]):
             found.append(f"{what}: each of what it “says” has a length, or how many words of which length.")
-    found += [f"It has “{name}”, so it needs “jobs”." for name in ("learns", "websites") if name in spec and not jobs]
+    found += [
+        f"It has “{name}”, so it needs “jobs”." for name in ("learns", "reads", "websites") if name in spec and not jobs
+    ]
+    if "reads" in spec and not names(spec["reads"], re.compile("|".join(READS)), len(READS)):
+        found.append(f"“reads” is a list of what its jobs read of things: {', '.join(READS)}, each once.")
+    if jobs and ("reads" in spec) != ("things" in spec.get("permissions", {})):
+        found.append("It has “jobs” and asks for “things”, so “reads” has to say what those read, and only then.")
     if "things" in shows and "things" not in spec.get("permissions", {}):
         found.append("It “shows” something about things, so it has to ask for “things”.")
     return found

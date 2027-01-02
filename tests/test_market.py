@@ -299,10 +299,10 @@ def test_compiled_code_never_runs(market, data):
     unchecked = (1).to_bytes(4, "little") + bytes(8)  # says that nobody has to compare it with the code
     hidden.write_bytes(importlib.util.MAGIC_NUMBER + unchecked + marshal.dumps(bad))
     with pytest.raises(SystemExit):
-        loading.load(code.parent, "tried")
+        loading.load(packages.Package({"package": "decks"}, folder=code.parent), "tried")
     package = packages._every()["decks"]
     assert package.origin == "signed" and not hidden.exists()
-    assert loading.load(package.folder, "tried")
+    assert loading.load(package, "tried")
 
 
 def test_compiled_code_in_a_file_is_refused(market):
@@ -514,9 +514,7 @@ def test_every_package_can_be_found(boss):
 def test_each_package_has_a_page(boss):
     for key in packages.EVERY:
         assert boss.get(reverse("package", args=[key])).status_code == 200
-    assert (
-        "Asks api.scryfall.com, and nothing else." in boss.get(reverse("package", args=["scryfall"])).content.decode()
-    )
+    assert "Asks these websites: api.scryfall.com." in boss.get(reverse("package", args=["scryfall"])).content.decode()
     assert boss.get(reverse("package", args=["nothing"])).status_code == 404
 
 
@@ -615,7 +613,7 @@ def test_an_update_says_what_is_new(boss, sure, market):
     market()
     listing.get()
     page = boss.get(reverse("packages")).content.decode()
-    assert "Finds the music too." in page and ", music.example.org, and nothing else." in page
+    assert "Finds the music too." in page and ", music.example.org." in page
     assert "update in the marketplace" in boss.get(reverse("settings")).content.decode()
     boss.post(reverse("packages_update"), {"shown": "tmdb 1.4.0"})  # another came since
     assert "tmdb" not in installed.there()

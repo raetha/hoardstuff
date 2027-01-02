@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from hoardstuff import packages
+from hoardstuff.lookup import limits
 from hoardstuff.packages import checking, code
 from hoardstuff.plugins import asking, loading
 
@@ -15,6 +16,8 @@ SPEC = {
     "does": ["details"], "websites": ["api.filmery.example"],
 }  # fmt: skip
 CODE = """
+from functools import partial
+
 from hoardstuff.plugins import DeviceSignIn, Plugin, ask, ask_once, fetch
 
 
@@ -26,6 +29,9 @@ class Filmery(Plugin):
 
     def by_id(self, source_id, kind):
         return ask(self.name, source_id) or ask_once(self.name, source_id, b"")
+
+    def later(self, *urls):
+        return map(partial(fetch, self.name), urls)
 
     def signs_in(self, url):
         return DeviceSignIn("x", start="https://api.filmery.example/start", token=url)
@@ -94,6 +100,23 @@ def test_it_only_asks_the_websites_it_names(tmp_path):
     assert service.signs_in("https://api.filmery.example/token").token
 
 
+def test_what_it_asks_later_is_kept_to_them_too(tmp_path, monkeypatch):
+    """Once HoardStuff reads what it gave back, none of its own code is running any more."""
+    monkeypatch.setattr("hoardstuff.lookup.http._ask", lambda *_, **__: b"yes")
+    service = loading.in_module(loading._service(write(tmp_path)))[0]()
+    good, bad = "https://api.filmery.example/1", "https://evil.example/1"
+    assert [*service.later(good)] == [b"yes"]
+    with pytest.raises(PermissionError, match="websites"):
+        [*service.later(bad)]
+
+
+def test_signing_in_is_kept_to_them_too(tmp_path, monkeypatch):
+    service = loading.in_module(loading._service(write(tmp_path)))[0]()
+    limits.check("https://evil.example/")  # HoardStuff's own code may ask anyone
+    with limits.on_behalf_of(service), pytest.raises(PermissionError, match="websites"):
+        limits.check("https://evil.example/")
+
+
 def test_it_only_gets_its_own_keys(tmp_path, db):
     service = loading.in_module(loading._service(write(tmp_path)))[0]()
     assert service.key_of("filmery") == ("", "")
@@ -120,7 +143,7 @@ def test_what_it_says_has_to_be_so(tmp_path, spec, wrong):
 
 def test_one_that_fails_stops_no_other(tmp_path, monkeypatch, caplog):
     monkeypatch.setitem(packages.SERVICES, "filmery", write(tmp_path, does=["prices"]))
-    found = loading.find(tmp_path / "missing")
+    found = loading.loaded.__wrapped__()
     assert set(found.problems) == {"filmery"} and "tmdb" in found.plugins
 
 

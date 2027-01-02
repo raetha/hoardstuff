@@ -28,6 +28,7 @@ from hoardstuff.inventory.places import Places
 from hoardstuff.inventory.searching import matching
 from hoardstuff.kept import until_changed
 from hoardstuff.lending import loans
+from hoardstuff.packages.plugin_checking import READS
 from hoardstuff.together import held
 
 from .asking import need
@@ -49,6 +50,9 @@ class Told(NamedTuple):
     data: dict  # without the private details
 
 
+NOTHING = {"title": "", "maker": "", "year": None, "series": "", "details": {}}  # for what a job doesn't read
+
+
 class Found(NamedTuple):
     """Something in one of the collections that a person can see."""
 
@@ -58,16 +62,21 @@ class Found(NamedTuple):
 
 
 @until_changed(most=400)  # each collection, by what each plugin makes of its things
-def _alike(shelf: int, how: Callable[[Told], Hashable]) -> dict[Hashable, list[tuple[int, int | None]]]:
+def _alike(
+    shelf: int, how: Callable[[Told], Hashable], reads: tuple[str, ...] = READS
+) -> dict[Hashable, list[tuple[int, int | None]]]:
     """The things of a collection by what *how* makes of them, each with whose it is. The same for whoever looks, so
-    nothing of a person can be in it."""
+    nothing of a person can be in it. *how* is only told what is in *reads*."""
     shelf = Collection.objects.get(pk=shelf)
     usual, hidden = None if shelf.joint else shelf.owner_id, _private_in(shelf)
     found = defaultdict(list)
     rows = Item.objects.filter(collection=shelf).order_by("sort_title", "pk")
     for n, owner, data, *said in rows.values_list("pk", "owner_id", "data", "title", "maker", "year", "series"):
         data = {key: value for key, value in data.items() if key not in hidden}
-        found[how(Told(*said, data))].append((n, owner or usual))
+        told = Told(*said, data)
+        if left_out := {name: blank for name, blank in NOTHING.items() if name not in reads}:
+            told = told._replace(**{"data" if name == "details" else name: blank for name, blank in left_out.items()})
+        found[how(told)].append((n, owner or usual))
     return dict(found)
 
 
@@ -77,7 +86,7 @@ class Thing:
     def __init__(self, item, here: Here):
         self._item, self._here = item, here
 
-    _kind = property(lambda self: self._item.collection.type)  # for said("Foil", thing)
+    _of_type = property(lambda self: self._item.collection.type)  # for said("Foil", thing)
 
     def __eq__(self, other):
         return isinstance(other, Thing) and self.n == other.n
@@ -138,6 +147,16 @@ class Thing:
         return str(self._item.lent.says) if self._item.lent else ""
 
 
+class Place:
+    """Where something is kept, for {% place %} on a page. Whose place it is, and what else is there, stays here."""
+
+    def __init__(self, place):
+        self._place = place
+
+    def __str__(self):
+        return self._place.path
+
+
 class Row:
     """Some copies of one thing, in one part of a bundle."""
 
@@ -189,11 +208,11 @@ class Bundle:
         return str(self._kept.owner or "")
 
     @property
-    def place(self):
+    def place(self) -> Place | None:
         """Where it is, for {% place %} on a page, or None when the person may not know."""
         need(self._here._asks, "places")
         self._here._places.tell(self._kept)
-        return self._kept.where
+        return Place(self._kept.where) if self._kept.where else None
 
 
 class Shelf:
@@ -202,7 +221,7 @@ class Shelf:
     def __init__(self, shelf, asks: dict, plugin: str):
         self._shelf, self._asks, self._plugin = shelf, asks, plugin
 
-    _kind = property(lambda self: self._shelf.type)
+    _of_type = property(lambda self: self._shelf.type)
 
     n = property(lambda self: self._shelf.pk)
     name = property(lambda self: self._shelf.name)
@@ -240,7 +259,7 @@ class Someone:
         self._user, self._asks = request.user, installed.spec.get("permissions", {})
         self._private: dict[int, set[str]] = {}
 
-    _kind = None  # the type it is about, for said(…, here), when it is only about one
+    _of_type = None  # the type it is about, for said(…, here), when it is only about one
 
     @cached_property
     def _places(self) -> Places:
@@ -265,7 +284,7 @@ class Someone:
 class Here(Someone):
     """One person, looking at one collection."""
 
-    _kind = property(lambda self: self._shelf.type)
+    _of_type = property(lambda self: self._shelf.type)
 
     def __init__(self, request, shelf, installed):
         super().__init__(request, installed)
@@ -310,12 +329,12 @@ class Here(Someone):
 
     # ---- what the plugin keeps
 
-    def _kind(self, name: str):
+    def _kind_of(self, name: str):
         return self._installed.kinds[name]
 
     def bundles(self, kind: str, *, can_change: bool = False) -> list[Bundle]:
         """Those of this collection, by name. With *can_change*, only the ones that this person can put things in."""
-        kind = self._kind(kind)
+        kind = self._kind_of(kind)
         if can_change:
             return [Bundle(kept, self) for kept in keeping.open_to(kind, self._shelf, self._user)]
         found = list(keeping.of_kind(kind, self._shelf).select_related("owner", "place"))
@@ -328,7 +347,7 @@ class Here(Someone):
         this person's alone to change until the page is done, so that nothing that others kept in it gets lost."""
         if change and self.is_form:
             list(held(Kept.objects.filter(pk=n)))
-        kept = keeping.of_kind(self._kind(kind), self._shelf).select_related("owner", "place").filter(pk=n).first()
+        kept = keeping.of_kind(self._kind_of(kind), self._shelf).select_related("owner", "place").filter(pk=n).first()
         if not kept:
             raise Http404
         kept.collection = self._shelf
@@ -339,7 +358,7 @@ class Here(Someone):
 
     def is_full(self, kind: str) -> bool:
         """Whether the collection has as many as there can be."""
-        return keeping.of_kind(self._kind(kind), self._shelf).count() >= self._kind(kind).most
+        return keeping.of_kind(self._kind_of(kind), self._shelf).count() >= self._kind_of(kind).most
 
     def alone(self) -> None:
         """From here to the end of the page, nobody else who calls this for the same collection gets on. For a form
@@ -350,23 +369,27 @@ class Here(Someone):
     def start(self, kind: str, name: str, data: dict, **more) -> Bundle:
         """Keeps something new. *more* can have a `place`, from place_field()."""
         self._changes()
-        kind = self._kind(kind)
+        kind = self._kind_of(kind)
         if not (self.shelf.can_add if kind.owned else self.shelf.can_manage):
             raise PermissionDenied
-        kept = keeping.start(kind, self._shelf, name, data, owner=self._user, place=more.get("place"))
+        place = more.get("place")
+        kept = keeping.start(kind, self._shelf, name, data, owner=self._user, place=place and place._place)
         return Bundle(kept, self)
 
     def change(self, bundle: Bundle, **values) -> None:
         """Writes the `name`, the `data` or the `place` of one. What its kind has as `open` can be written by everyone
         who can add things."""
-        now, kind = bundle._kept.data, self._kind(bundle.kind)
+        now, kind = bundle._kept.data, self._kind_of(bundle.kind)
         new = values["data"] if values.keys() == {"data"} else None
         if new is None or any(new.get(name) != now.get(name) for name in {*new, *now} - {*kind.open}):
             self._may(bundle)
         elif not self.shelf.can_add:
             raise PermissionDenied
         self._changes()
-        keeping.change(bundle._kept, **{name: values[name] for name in ("name", "data", "place") if name in values})
+        values = {name: values[name] for name in ("name", "data", "place") if name in values}
+        if place := values.get("place"):
+            values["place"] = place._place
+        keeping.change(bundle._kept, **values)
 
     def delete(self, bundle: Bundle) -> None:
         self._may(bundle)
@@ -392,15 +415,17 @@ class Here(Someone):
         return Thing(item, self)
 
     def things(self, query: str = "", *, maker: str = "", can_change: bool = False, among=None) -> list[Thing]:
-        """What is in the collection, as its search finds it. *among* are the numbers of the only ones that count."""
+        """What is in the collection, by the words in it that a plugin may know: never those of private notes, and where
+        a thing is only with `places`. *among* are the numbers of the only ones that count."""
         need(self._asks, "things")
         items = self._shelf.items.select_related("owner")
         if maker:
             items = items.filter(maker=maker)
         if among is not None:
             items = items.filter(pk__in=list(among)[:1000])
-        found = []
-        for item in matching(items, query, self._places, [self._shelf]).order_by("sort_title", "series_place", "pk"):
+        places = self._places if "places" in self._asks else None
+        items, found = matching(items, query, places, [self._shelf], private_too=False), []
+        for item in items.order_by("sort_title", "series_place", "pk"):
             item.collection = self._shelf
             if not can_change or item.can_change(self._user):
                 found.append(Thing(item, self))
@@ -477,7 +502,10 @@ class Here(Someone):
         kept = bundle._kept if bundle else None
         if not len(self._places) or kept and self._places.hides(kept):
             return None
-        return PlaceField(self._places, initial=(kept and kept.place_id) or "", **words)
+        field = PlaceField(self._places, initial=(kept and kept.place_id) or "", **words)
+        find = field.coerce
+        field.coerce = lambda n: Place(place) if (place := find(n)) else None
+        return field
 
     # ---- what the person sees
 

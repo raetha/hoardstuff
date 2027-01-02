@@ -9,8 +9,10 @@ from hoardstuff import packages
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.market import listing
 from hoardstuff.packages import checking, icons
-from hoardstuff.plugins.loading import find
+from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.marks import type_mark
+
+from .making_services import a_service
 
 TOP = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
 PLAIN = f'{TOP}<path d="M1 1h4v4z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'
@@ -67,12 +69,18 @@ def test_a_package_with_a_wrong_icon_is_refused(tmp_path):
         checking.look(folder, "collections")
 
 
-def test_a_plugin_in_the_folder_can_have_one(tmp_path):
-    code = 'from hoardstuff.plugins import Plugin\n\n\nclass One(Plugin):\n    key, name = "one", "One"\n'
-    (tmp_path / "one").mkdir()
-    (tmp_path / "one" / "__init__.py").write_text(code)
-    (tmp_path / "one" / "icon.svg").write_text(PLAIN)
-    assert find(tmp_path).plugins["one"].icon[0]["d"] == "M1 1h4v4z"
+def test_a_service_that_someone_added_can_have_one(tmp_path, monkeypatch):
+    code = """
+from hoardstuff.plugins import Plugin
+
+
+class One(Plugin):
+    key, name, kinds = "one", "One", ("books",)
+    search = lambda self, words, kind, page=1: []
+"""
+    monkeypatch.setitem(packages.SERVICES, "one", one := a_service(tmp_path, "one", code))
+    (one.folder / "icon.svg").write_text(PLAIN)
+    assert loaded.__wrapped__().plugins["one"].icon[0]["d"] == "M1 1h4v4z"
 
 
 def test_marks_of_types(client, people):

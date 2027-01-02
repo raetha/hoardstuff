@@ -21,7 +21,7 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.importing.saving import REMOVED, Known, bring_in, ids_of, show_of
 from hoardstuff.inventory import private, seasons
 from hoardstuff.inventory.models import ADDS, Collection
-from hoardstuff.lookup import doubt
+from hoardstuff.lookup import doubt, limits
 from hoardstuff.plugins import Account, Busy, Full, Plugin, Read, Record, ServiceError, SignInNeeded, Status
 from hoardstuff.plugins.loading import loaded
 from hoardstuff.plugins.signin import Tokens, renew
@@ -62,7 +62,9 @@ def account_of(link: Link, plugin: Plugin) -> Account:
     if plugin.signin and state.get("refresh"):
         tokens = Tokens(held.secret, state["refresh"], state.get("expires_at", 0))
         if tokens.old:
-            keep_tokens(held, renew(plugin.name, plugin.signin, tokens))
+            with limits.on_behalf_of(plugin):
+                tokens = renew(plugin.name, plugin.signin, tokens)
+            keep_tokens(held, tokens)
     return Account(held.secret, state.setdefault("plugin", {}))
 
 

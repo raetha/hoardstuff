@@ -1,6 +1,6 @@
 {
-  "commit": "e3030e961f71d79639f0645a5e0dcf3cb78793071acd9e295132fd7652affe23",
-  "at": "2701020657",
+  "commit": "3a88ab77adbfd0c0469cf97f5acb3f3cf65f33f709ef320d1ad68b15a25c542d",
+  "at": "2701021652",
   "files": {
     "collections/art/collection.json": "81f31561e20606a39a7435922958c5811da918522b3bba071d99fa43e04259a7",
     "collections/art/icon.svg": "e2cc5cfe324b8f8471a9802b6f2f6839ba5f20a90d7e4b40c066cc49d70be8b8",
@@ -40,7 +40,7 @@
     "themes/library/theme.json": "645373afe59ab435f021650809ff1f054d30bca5c328012166dc8dbcaac916a3",
     "features/about-makers/__init__.py": "ade7edde6a5d20bd3865e73a09d9d85795cb33ca21bdc219fa213176f52d0854",
     "features/about-makers/icon.svg": "7f753ceb0f6027a48b4fbf08a5c9ca52f238b1cb82dae112360b617b394589d4",
-    "features/about-makers/plugin.json": "5b69ad2c7bc515b7ea7ba0074ec3010924f09488783560478f037bf9121c0514",
+    "features/about-makers/plugin.json": "cc60e7b6b4a2da6b1e7a56fc294b4e1c609d5f611e9fe6eec2a39d54876aae0e",
     "features/about-makers/templates/home.html": "961a5cd06b6fb8963ae1d2f8c56c8135782c1dca818e119ae7e5b39b075b5e9e",
     "features/about-makers/templates/thing.html": "23eb7d458312836bab9af250ae499499b5927d5aa3b95794cc18289d0d5f12eb",
     "features/about-makers/wikidata.py": "20e20a466b8af1f1908eb8a89e766308f70b21c3c828eb9a0c9b14c6f22e5da3",

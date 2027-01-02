@@ -34,7 +34,7 @@ def front(thing):
 @register.simple_tag
 def place(where):
     """A place with all that it is in. Bundle.place gives it."""
-    return _ours("_where.html", {"trail": where.trail}) if where else ""
+    return _ours("_where.html", {"trail": where._place.trail}) if where else ""
 
 
 @register.simple_tag

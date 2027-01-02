@@ -21,7 +21,7 @@ from django.utils.translation import ngettext
 from hoardstuff import packages
 from hoardstuff.bundles.kinds import Kind, Words
 from hoardstuff.lookup import limits
-from hoardstuff.packages import texts
+from hoardstuff.packages import code, texts
 
 from . import speaking
 from .loading import load
@@ -100,7 +100,10 @@ class Installed:
         """A template of the plugin, filled in."""
         given = shown.context | {"here": here, "csrf_token": get_token(here._request)}
         with self.words.first():
-            return self.engine.get_template(shown.template).render(Context(given))
+            html = self.engine.get_template(shown.template).render(Context(given))
+        if wrong := code.in_shown(html):
+            raise ValueError(f"{shown.template} of {self.key} shows {wrong[0]}")
+        return html
 
 
 def _kind(installed: Installed, name: str, says: dict) -> Kind:
@@ -125,7 +128,7 @@ def start(package: packages.Package) -> Installed:
     """Runs the code of a plugin for the first time."""
     from . import features  # it needs the tables to be there
 
-    module = load(package.folder, package=package)
+    module = load(package)
     classes = [
         thing
         for thing in vars(module).values()

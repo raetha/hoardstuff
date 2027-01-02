@@ -146,15 +146,14 @@ def test_nothing_gets_out_of_the_folder(tmp_path, name):
     assert not [path for path in tmp_path.rglob("outside")]
 
 
-def test_what_isnt_in_a_backup_isnt_unpacked(tmp_path, data, settings):  # noqa: F811
-    """Such as another database's address, or plugins, which are code."""
-    settings.PLUGINS_DIR = data / "plugins"
+def test_what_isnt_in_a_backup_isnt_unpacked(tmp_path, data):  # noqa: F811
+    """Such as another database's address."""
     into = tmp_path / "into"
     into.mkdir()
     names = [
         "database_url", "restore.json", "backups.json", ".running", ".changes", ".restoring/x",
         "secret_key", "backup_key", "Restore.json", "DATABASE_URL", "database_url.", "database_url ", "DATABA~1",
-        "re\u017ftore.json", "backups/x/hoardstuff.db", "Backups/x/hoardstuff.db", "plugins/bad.py",
+        "re\u017ftore.json", "backups/x/hoardstuff.db", "Backups/x/hoardstuff.db",
         "before-restore-1/x", "media/imports/x", "hoardstuff.db-wal",
     ]  # fmt: skip
     good = {"backup.json", "hoardstuff.db", "media/covers/a", "new/b"}

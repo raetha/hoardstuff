@@ -20,7 +20,7 @@ Known work for later, most useful first within each group.
 - Stronger decks, in steps, each useful by itself (`docs/architecture.md`, "Decks"). Whatever it says is a hint: a deck that breaks a rule is never refused, and a custom one isn't checked.
   - What doesn't fit a type yet: too few or too many cards, more copies of one name than allowed (four, or one in Commander), a commander that is missing or of other colors, too large a sideboard. The numbers go beside each type in the package of its game. Some cards say themselves that a deck can have any number of them, such as Relentless Rats, so those need a list.
   - Banned and restricted cards. Scryfall, TCGdex and YGOPRODeck seem to say this for each card, but neither how nor on what terms has been checked. It changes several times a year, so it has to be asked again with the prices, not once.
-  - A full check against the rules of a game would need rules of our own for each type, kept up to date by hand.
+  - A full check against the rules of a game would need rules of our own for each type, kept up to date by hand. That may be work for a plugin, once there is a source to take them from. None was found so far, so it needs a design of its own first.
   - Cards for a deck that you don't have yet, to go on a wish list, and bringing in a deck list as text.
   - Undoing what was done to a deck, as with other changes.
 - Try Rebrickable and Brickset with a real account, and ask Brickset for more than 100 questions a day before many people sync with it.
@@ -29,10 +29,7 @@ Known work for later, most useful first within each group.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
-- Plugins that add to all of HoardStuff (`docs/architecture.md`, "Towards plugins for the whole platform"), one step at a time, each with a plugin of ours that uses it. Loans, wish lists and lists stay built in, and show what each step has to be able to do. Parts on the page of a thing and on the home page are there, and so are jobs (Round years, About the makers). Next:
-  1. Pages that belong to no collection, with what a plugin keeps for a person. After those, an entry in the menu, which needs room on a phone.
-  2. Marks on things with a filter, and something to do with many things at once.
-  3. Sharing what a plugin keeps, public links, and kinds of email.
+- Before plugins from other people are accepted in the marketplace, each with a design first: a real wall around their code, such as a process of its own (`docs/architecture.md`, "Plugins with features"), and a way to call back a signed version that turned out to be bad.
 - Card services that say in their package which game they are for, as their code does in `only`. The setup steps and the marketplace suggest all three now to someone who ticked only Magic.
 - A footer that names only the sources that are on, and those whose details are still here. It names all of them now, also on a new server with none.
 - The marketplace for other people's packages (`docs/architecture.md`, "The marketplace"), once there are some:

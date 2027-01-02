@@ -1,4 +1,6 @@
-"""What a plugin asked for, in words for whoever installs it, and keeping it to that."""
+"""What a plugin asked for, in words for whoever installs it, and refusing the rest.
+
+That holds for a plugin that means well, and is checked before one is signed. It isn't a wall: see packages/code.py."""
 
 from collections.abc import Callable
 from urllib.parse import urlsplit
@@ -44,6 +46,14 @@ def in_words(spec: dict, translated: Callable[[str], str] = str) -> list[str]:
             else ngettext("Works by itself every hour.", "Works by itself every %(hours)s hours.", hours)
             % {"hours": hours}
         )
+    if reads := spec.get("reads"):
+        words = {
+            "title": _("what they are called"), "maker": _("who made them"), "year": _("their year"),
+            "series": _("their series"), "details": _("all other details but private ones"),
+        }  # fmt: skip
+        found.append(
+            _("Of everyone's things, it then reads: %(what)s.") % {"what": ", ".join(words[name] for name in reads)}
+        )
     found += [
         _("Lets this server download a file from %(site)s: %(name)s, up to %(size)s MB.")
         % {"site": urlsplit(one["address"]).hostname, "name": translated(one["name"]), "size": one["most"]}
@@ -52,7 +62,9 @@ def in_words(spec: dict, translated: Callable[[str], str] = str) -> list[str]:
     if spec.get("websites") == []:
         found.append(_("Only reads the files that people give it."))
     elif "websites" in spec:
-        found.append(_("Asks %(sites)s, and nothing else.") % {"sites": ", ".join(spec["websites"])})
+        found.append(_("Asks these websites: %(sites)s.") % {"sites": ", ".join(spec["websites"])})
+    if "details" in spec.get("does", ()):
+        found.append(_("Can give a picture from any website, which your browser or this server then gets there."))
     models = [one["looks"]["size"] for one in spec.get("sees", {}).get("models", {}).values()]
     if models:
         found.append(

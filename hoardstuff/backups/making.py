@@ -72,13 +72,10 @@ SPARE = 200 * 1024 * 1024  # what a backup leaves free: a full disk would stop H
 
 
 def in_the_backup(name: str) -> bool:
-    """Whether something at the top of the data folder belongs in a backup. The database goes its own way.
-
-    Plugins are code that runs here, so where those are is never filled from a backup."""
+    """Whether something at the top of the data folder belongs in a backup. The database goes its own way."""
     path = settings.DATA_DIR / name
     mine = name in LEFT_OUT or name.startswith((SET_ASIDE, RESTORING))
-    holds = any(other.resolve().is_relative_to(path.resolve()) for other in (folder(), settings.PLUGINS_DIR))
-    return not mine and not path.is_symlink() and not holds
+    return not mine and not path.is_symlink() and not folder().resolve().is_relative_to(path.resolve())
 
 
 def comes_back(name: str) -> bool:

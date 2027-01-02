@@ -16,8 +16,6 @@ BASE_DIR = PACKAGE.parent
 DATA_DIR = Path(env.get("DATA_DIR", str(BASE_DIR / "data")))
 # Best on another disk than the data folder, which it is in unless a place is named.
 BACKUPS_DIR = Path(env.get("BACKUPS_DIR", str(DATA_DIR / "backups")))
-# Other people's plugins. Apart from the data folder, so that nothing the app writes there is ever run.
-PLUGINS_DIR = Path(env.get("PLUGINS_DIR", "/plugins"))
 
 DEBUG = env.flag("DEBUG")
 SECRET_KEY = env.secret_key(DATA_DIR)
