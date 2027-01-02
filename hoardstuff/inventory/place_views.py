@@ -33,7 +33,7 @@ def everywhere(request):
         except Refused as no:
             form, places = no.form, no.form.seen
         else:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("places")
     else:
         places = Places(request.user)
@@ -64,7 +64,7 @@ def place_new(request):
         except Refused as no:
             form = no.form
         else:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("place", did.thing.parent_id) if did.thing.parent_id else redirect("places")
     else:
         form = PlaceForm(seen=places, instance=Place(), initial=started)
@@ -107,7 +107,7 @@ def place_edit(request, pk):
         except Refused as no:
             form = no.form
         else:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("place", pk)
     context = {"form": form, "place": here, "around": here.trail[-2] if len(here.trail) > 1 else None}
     return render(request, "place_form.html", context | {"can_delete": places.can_delete(here)})
@@ -116,7 +116,7 @@ def place_edit(request, pk):
 @require_POST
 def place_delete(request, pk):
     did = place_actions.delete(request.user, pk)
-    messages.success(request, did.says)
+    history.tell(request, did.says, did.done)
     return redirect("place", did.thing.parent_id) if did.thing.parent_id else redirect("places")
 
 

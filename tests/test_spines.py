@@ -101,13 +101,13 @@ def test_a_photo_becomes_the_spine(client, people, book, django_capture_on_commi
         client.post(answer.url, edges | {"over": "on"})
     book.refresh_from_db()
     assert stored(book).getpixel((5, 5))[0] > 200  # the other end
-    assert not default_storage.exists(covers.path(first))
+    assert default_storage.exists(covers.path(first))  # for a while, so that it can come back
 
     last = book.spine
     with django_capture_on_commit_callbacks(execute=True):
         client.post(reverse("item_spine", args=[book.pk]), {"remove": "1"})
     book.refresh_from_db()
-    assert not book.spine and not book.spine_own and not default_storage.exists(covers.path(last))
+    assert not book.spine and not book.spine_own and default_storage.exists(covers.path(last))
     assert book.pictures.count() == 1
 
 

@@ -350,6 +350,22 @@ class HereManager(models.Manager):
         return super().get_queryset().filter(**HERE)
 
 
+JOINED = "join"  # what Item.gone says of a copy that is counted with another one now: see copies.join()
+
+
+class EveryManager(models.Manager):
+    """Also what was let go or is in the bin. A copy that is counted with another one isn't a thing any more, and only
+    waits in case that is undone."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(gone=JOINED)
+
+
+class JoinedManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(gone=JOINED)
+
+
 ADDS = ("owner", "manager", "member")
 CHANGES_ALL = ("owner", "manager")
 
@@ -435,7 +451,8 @@ class Item(Model):
 
     objects = HereManager()
     # Also what was let go or is in the bin. For what has to reach every row, such as deleting an account.
-    everything = models.Manager()
+    everything = EveryManager()
+    joined = JoinedManager()
 
     # Set by someone who knows better than work_key's guess, for a thing that is or isn't the same work as another.
     same_as = models.CharField(max_length=200, blank=True, editable=False)
@@ -854,6 +871,16 @@ class Picture(Model):
         return self.name.replace(".jpg", "-m.jpg")
 
 
+class OldPicture(Model):
+    """A file that nothing shows any more: a spine that a thing had, or the picture of a wish. It stays as long as a
+    picture that was taken away, so that it can come back. Written by old_pictures.py."""
+
+    name = models.CharField(max_length=40, unique=True)
+    item = models.ForeignKey(Item, models.CASCADE, null=True, related_name="+")
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, models.CASCADE, null=True, related_name="+")  # whose wish
+    dropped_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+
 class Action(Model):
     """One thing that someone did, to one item or to many, so that all of it can be undone. See history.py."""
 
@@ -869,6 +896,11 @@ class Action(Model):
         APART = "apart", _("Set apart from other copies")
         JOIN = "join", _("Counted together with another copy")
         PICTURE = "picture", _("Changed the pictures")
+        FILES = "files", _("Changed the files")
+        TAGS = "tags", _("Changed the codes")
+        LOAN = "loan", _("Changed a loan")
+        WISHES = "wishes", _("Changed a wish list")
+        PLACES = "places", _("Changed a place")
         SOURCE = "source", _("Updated from its source")
         LISTS = "lists", _("Changed what is in a list")
         YOURS = "yours", _("Changed what you noted for yourself")

@@ -15,6 +15,11 @@ def remove_files(sender, instance, **kwargs):
     transaction.on_commit(lambda: covers.remove(instance.name))
 
 
+def remove_old(sender, instance, **kwargs):
+    if not instance.name.startswith("-"):  # something has it again
+        remove_files(sender, instance)
+
+
 def remove_spine(sender, instance, **kwargs):
     from . import covers
 
@@ -40,4 +45,5 @@ class InventoryConfig(AppConfig):
 
         post_migrate.connect(sync_builtin_types, sender=self)
         post_delete.connect(remove_files, sender=self.get_model("Picture"))
+        post_delete.connect(remove_old, sender=self.get_model("OldPicture"))
         post_delete.connect(remove_spine, sender=self.get_model("Item"))

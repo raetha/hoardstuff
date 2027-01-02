@@ -278,14 +278,29 @@ def split(item: Item, apart: Item) -> None:
             Inside.objects.filter(pk=made.pk).update(added_at=row.added_at)
 
 
-def take_over(item: Item, other: Item) -> None:
-    """Two things are counted as one now, and so are their copies in each bundle."""
+def take_over(item: Item, other: Item) -> list[list]:
+    """Two things are counted as one now, and so are their copies in each bundle. Gives what the other one was in, for
+    give_back()."""
+    was = [[row.bundle_id, row.part, row.count] for row in other.inside_of.all()]
     mine = {(row.bundle_id, row.part): row for row in item.inside_of.all()}
     for row in other.inside_of.all():
         if there := mine.get((row.bundle_id, row.part)):
             _write(there, there.count + row.count)
         else:
             Inside.objects.filter(pk=row.pk).update(item=item)
+    return was
+
+
+def give_back(item: Item, other: Item, was: list[list]) -> None:
+    """The opposite. What was taken out of a bundle since stays out of it."""
+    other.inside_of.all().delete()
+    mine = {(row.bundle_id, row.part): row for row in item.inside_of.all()}
+    for bundle, part, count in was:
+        if there := mine.get((bundle, part)):
+            goes = min(count, there.count)
+            _write(there, there.count - goes)
+            made = Inside.objects.create(bundle_id=bundle, item=other, part=part, count=goes)
+            Inside.objects.filter(pk=made.pk).update(added_at=there.added_at)
 
 
 def move_along(person, shelf, to) -> None:

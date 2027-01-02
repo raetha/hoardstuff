@@ -7,8 +7,9 @@ from django.utils.translation import gettext as _
 from django.views.decorators.csp import csp_override
 from django.views.decorators.http import require_POST
 
+from hoardstuff.inventory import history
 from hoardstuff.inventory.access import open_item, open_to_change
-from hoardstuff.inventory.models import HERE, Collection
+from hoardstuff.inventory.models import HERE, Action, Collection
 from hoardstuff.plugins.files import BadFile
 
 from . import keeping
@@ -32,7 +33,7 @@ def shown(user, item, *, can_edit: bool) -> dict:
 
 def _recent(user, item) -> list[Attachment]:
     """Files this person added to other things, since one receipt often is for several."""
-    mine = Attachment.objects.filter(file__added_by=user).exclude(file__attachments__item=item)
+    mine = Attachment.objects.filter(file__added_by=user).exclude(file__in=item.attachments.values("file"))
     if not mine.exists():
         return []
     shelves = list(Collection.objects.visible_to(user).order_by().values_list("pk", flat=True))
@@ -51,16 +52,18 @@ def add(request, pk):
     said = {"what": what, "shared": "shared" in request.POST}
     earlier = request.POST.get("earlier", "")
     try:
-        if upload := request.FILES.get("file"):
-            keeping.add(thing, upload, by=request.user, **said)
-        elif one := next((one for one in _recent(request.user, thing) if str(one.pk) == earlier), None):
-            keeping.put(thing, one.file, title=one.title, **said)
-        else:
-            raise BadFile(_("Choose a file."))
+        with history.doing(request.user, Action.Kind.FILES, thing) as done:
+            history.watch_rows("files", thing)
+            if upload := request.FILES.get("file"):
+                keeping.add(thing, upload, by=request.user, **said)
+            elif one := next((one for one in _recent(request.user, thing) if str(one.pk) == earlier), None):
+                keeping.put(thing, one.file, title=one.title, **said)
+            else:
+                raise BadFile(_("Choose a file."))
     except BadFile as exc:
         messages.error(request, str(exc))
     else:
-        messages.success(request, _("File added."))
+        history.tell(request, _("File added."), done)
     return redirect("item", pk)
 
 
@@ -69,13 +72,14 @@ def change(request, pk, file):
     """Takes a file away, or says who sees it."""
     thing = open_to_change(request.user, pk)
     one = get_object_or_404(thing.attachments, pk=file)
-    if "remove" in request.POST:
-        one.delete()
-        messages.success(request, _("File removed."))
-    else:
-        one.shared = request.POST.get("shared") == "1"
-        one.save(update_fields=["shared"])
-        messages.success(request, _("Saved."))
+    with history.doing(request.user, Action.Kind.FILES, thing) as done:
+        history.watch_rows("files", thing)
+        if "remove" in request.POST:
+            keeping.drop(one)
+        else:
+            one.shared = request.POST.get("shared") == "1"
+            one.save(update_fields=["shared"])
+    history.tell(request, _("File removed.") if "remove" in request.POST else _("Saved."), done)
     return redirect("item", pk)
 
 

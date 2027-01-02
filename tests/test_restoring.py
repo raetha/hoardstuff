@@ -79,10 +79,14 @@ NOT_BACK = {
     "wishes.WishList": {"public_token": "as with a collection"},
     "wishes.WishLink": {"asked_at": "only for asking the shop again"},
     "bundles.Bundle": {}, "bundles.Inside": {},
-    "wishes.Wish": {"ask_at": "only for asking the source again", "ask_tries": "the same"},
+    "wishes.Wish": {
+        "ask_at": "only for asking the source again", "ask_tries": "the same",
+        "dropped_at": "what was removed isn't exported",
+    },
     "inventory.Membership": {}, "inventory.Place": {}, "inventory.Tag": {},
     "inventory.ItemChange": {"action": "undoing all of it together is for where it was done"},
-    "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"}, "files.Attachment": {},
+    "lending.Loan": {"soon_for": "only for emails", "late_for": "only for emails"},
+    "files.Attachment": {"dropped_at": "what was removed isn't exported"},
     "lists.ListEntry": {
         "added_by": "someone else's word that it may be shown, which only they can give",
     },
@@ -94,8 +98,8 @@ NOT_BACK = {
 ELSEWHERE = {
     "seeing.Look": "worked out from the pictures",
     "inventory.Action": "holds numbers of people, places and lists here, and its changes are in the history",
-    "inventory.MarketPrice": "asked again", "bundles.Learned": "asked again, and about nobody here",
-    "lending.BorrowRequest": "someone else's, and over soon",
+    "inventory.OldPicture": "only for undoing", "bundles.Learned": "asked again, and about nobody here",
+    "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
     "importing.Unfilled": "only waits", "scans.Scan": "only waits",
