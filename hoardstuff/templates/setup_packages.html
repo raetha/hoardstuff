@@ -1,17 +1,16 @@
 {% extends "_setup.html" %}
 {% block step %}
 <h1>{% translate "What do you collect?" %}</h1>
-<p>{% translate "Leave out what nobody here has. You can change all of this later, in the marketplace." %}</p>
+<p>{% translate "Tick what you want to start with. Nothing else is turned on, and you can make types of your own for anything that isn't here. The marketplace has all of it later too." %}</p>
 <form method="post" data-tick>{% csrf_token %}
   <div data-things>
   <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button></div>
-  {% for one in types %}<input type="hidden" name="shown" value="{{ one.key }}"><label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}>{% include "_package_icon.html" %}<span>{{ one.name }}</span></label>{% endfor %}
+  {% for one in types %}{% include "_setup_tick.html" with about=False %}{% if one.within %}<div class="setup-within">{% for one in one.within %}{% include "_setup_tick.html" with about=False %}{% endfor %}</div>{% endif %}{% endfor %}
   </div>
   <p class="soft"><span role="status"></span></p>
-  <h2>{% translate "What helps with that" %}</h2>
-  <p>{% translate "Services that are only for types you left out are turned off by themselves." %}</p>
-  {% for name, found in more %}{% if found %}<details class="setup-more"><summary>{{ name }} ({{ found|length }})</summary>
-    {% for one in found %}<input type="hidden" name="shown" value="{{ one.key }}"><label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}>{% include "_package_icon.html" %}<span>{{ one.name }}<br><small class="soft">{{ one.about }}{% for ask in one.asks %} {{ ask }}{% endfor %}</small></span></label>{% endfor %}
-  </details>{% endif %}{% endfor %}
+  <h2>{% translate "What else would you like?" %}</h2>
+  {% for name, found in more %}<fieldset class="setup-more"><legend>{{ name }}</legend>
+    {% for one in found %}{% include "_setup_tick.html" with about=True %}{% endfor %}
+  </fieldset>{% endfor %}
   <button class="btn go">{% translate "Continue" %}</button></form>
 {% endblock %}

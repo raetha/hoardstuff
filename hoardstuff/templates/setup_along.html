@@ -1,0 +1,15 @@
+{% extends "_setup.html" %}
+{% block step %}
+<h1>{% translate "What goes with that" %}</h1>
+<p>{% if wanted %}{% translate "These fill in details, and add to what you ticked. Untick what you don't want." %}{% else %}{% translate "You start with types of your own. This can help with those." %}{% endif %}</p>
+<form method="post" data-tick>{% csrf_token %}
+  {% for one in wanted %}<input type="hidden" name="ticked" value="{{ one.key }}">{% endfor %}
+  <div data-things>
+  <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button></div>
+  {% for type, found in groups %}<fieldset class="setup-more"><legend>{% if type %}{{ type.name }}{% else %}{% translate "Anything with a barcode" %}{% endif %}</legend>
+    {% for one, checked in found %}{% include "_setup_tick.html" with about=True %}{% endfor %}
+  </fieldset>{% endfor %}
+  </div>
+  <p class="soft"><span role="status"></span></p>
+  <button class="btn go">{% translate "Continue" %}</button></form>
+{% endblock %}

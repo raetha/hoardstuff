@@ -164,7 +164,7 @@ def home(request):
         context["asked_for"] = catalog.named(waiting.asked_for())
         context["backup_worry"] = schedule.worry()
     if not shelves:
-        context["types"] = collecting.offered_to(user)
+        context |= {"starting": True, "types": collecting.offered_to(user)}
     return render(request, "home.html", context)
 
 

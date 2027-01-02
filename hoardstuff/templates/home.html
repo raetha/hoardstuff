@@ -12,11 +12,11 @@
 {% endfor %}
 <div class="wrap">
   {% if left_out %}<p>{% translate "Not on this page:" %} {% for shelf in left_out %}<a href="{% url 'collection' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-  {% if not types %}<div class="row"><a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a><a class="btn" href="{% url 'home_arrange' %}">{% translate "Arrange this page" %}</a></div>
+  {% if not starting %}<div class="row"><a class="btn" href="{% url 'collection_new' %}">{% translate "New collection" %}</a><a class="btn" href="{% url 'home_arrange' %}">{% translate "Arrange this page" %}</a></div>
   {% else %}
   <h2>{% translate "Start your first collection" %}</h2>
   <p>{% translate "A collection holds one kind of thing. You decide who else can see it." %}</p>
-  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{% type_mark kind %}{{ kind.name|said:kind }}</a>{% endfor %}<a class="btn" href="{% url 'type_new' %}">{% translate "Something else" %}</a></div>
+  <div class="row">{% for kind in types %}<a class="btn{% if forloop.first %} go{% endif %}" href="{% url 'collection_new' %}?type={{ kind.slug }}">{% type_mark kind %}{{ kind.name|said:kind }}</a>{% endfor %}<a class="btn{% if not types %} go{% endif %}" href="{% url 'type_new' %}?start=1">{% if types %}{% translate "Something else" %}{% else %}{% translate "Make a type of your own" %}{% endif %}</a>{% if user.is_staff %}<a class="btn" href="{% url 'packages' %}?section=collections">{% translate "Types in the marketplace" %}</a>{% endif %}</div>
   <p style="margin-top:28px">{% url 'bring_back' as bring_back_url %}{% blocktranslate trimmed %}Did you use HoardStuff before? <a href="{{ bring_back_url }}">Bring an export back</a>, with everything in it.{% endblocktranslate %}</p>
   {% endif %}
 </div>

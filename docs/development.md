@@ -47,7 +47,7 @@
 bash scripts/run_tests.sh             # makes .venv the first time
 export HOARDSTUFF_DEBUG=1
 .venv/bin/python manage.py migrate
-.venv/bin/python manage.py demo       # sample collections; alex or robin, look-around
+.venv/bin/python manage.py demo       # everything on, with sample collections; alex or robin, look-around
 .venv/bin/python manage.py runserver
 ```
 

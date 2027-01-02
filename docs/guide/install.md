@@ -22,8 +22,9 @@ Do you have a backup of another HoardStuff? After the first step you can [put it
 
 1. **The database.** The built-in one is the best choice for most homes. For [another one](#use-another-database), HoardStuff can make its own database there, or shows you how to.
 2. **This server.** Its name, language, time zone, 12 or 24 hour clock and currency. You can change these later under **Server settings**, and people can pick another language, time zone and clock for themselves under **Your account**.
-3. **What you collect.** Leave out the types nobody here has, and with them go the services that are only for those. All of it is on if you just continue, and the [marketplace](marketplace.md) changes it later.
-4. **Your account.** It runs the server.
+3. **What you collect.** A new server has nothing turned on, so tick what you want: types such as books, and features such as loans or lists. Tick nothing, and you start with only the [types you make yourself](types.md#your-own-types).
+4. **What goes with that.** The services that fill in details for those types, and features such as decks for card games. They are ticked because they go with what you chose, and you can untick any. The [marketplace](marketplace.md) has everything later too.
+5. **Your account.** It runs the server.
 
 HoardStuff is made for [small private groups](README.md#who-hoardstuff-is-for), and large or public servers aren't supported.
 
@@ -35,9 +36,10 @@ To look around first, run this before making an account, then sign in as `alex` 
 
 ```sh
 docker compose exec hoardstuff python3 entrypoint.py demo
+docker compose restart hoardstuff
 ```
 
-Everyone can read that password here, so don't put this on the internet. To start over, stop the container and empty its data folder.
+This turns on everything that the samples show, which is why HoardStuff has to start again. Everyone can read that password here, so don't put this on the internet. To start over, stop the container and empty its data folder.
 
 ## Open it with a name and https
 

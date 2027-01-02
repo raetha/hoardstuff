@@ -1,6 +1,8 @@
 """Fills an empty server with two sample people and their collections, to look around in."""
 
 import io
+import os
+import sys
 from datetime import date, timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -10,7 +12,7 @@ from django.db.models import Q
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont
 
-from hoardstuff import card_games
+from hoardstuff import card_games, extras, packages
 from hoardstuff.accounts.models import User
 from hoardstuff.bundles import keeping as bundles
 from hoardstuff.bundles.kinds import named
@@ -22,11 +24,11 @@ from hoardstuff.inventory.models import AdditionList, Collection, CollectionType
 from hoardstuff.inventory.series import maker_key
 from hoardstuff.lending.models import BorrowRequest, Loan
 from hoardstuff.lists.keeping import Lists, put
+from hoardstuff.packages import installed
 from hoardstuff.plugins import Status, comic_title, series_name
 from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
-MAGIC = card_games.of("Magic").name
 PASSWORD = "look-around"
 
 # how far, and the rating | titles
@@ -417,10 +419,21 @@ def _artwork(look: str) -> Image.Image:
 class Command(BaseCommand):
     help = "Fill an empty server with sample people and collections."
 
+    def _turn_everything_on(self) -> None:
+        """A new server has nothing on, and there is something of everything here."""
+        if packages.lacks(usual := packages.usual()):
+            installed.choose(on=usual)
+            sys.stdout.flush()
+            os.execv(sys.executable, [sys.executable, *sys.argv])  # packages are only read when Python starts
+        CollectionType.objects.filter(builtin=True).update(offered=True)
+        for key in extras.APPS:
+            extras.turn(key, True)
+
     @transaction.atomic
     def handle(self, **options):
         if User.objects.exists():
             raise CommandError("This server already has accounts. The demo is only for an empty one.")
+        self._turn_everything_on()
         alex = User(username="alex", name="Alex", email="alex@example.org", is_staff=True)
         robin = User(username="robin", name="Robin", email="robin@example.org")
         for person in (alex, robin):
@@ -676,6 +689,8 @@ class Command(BaseCommand):
             Item.objects.filter(title=title).first().tags.create(code=f"{number:04}")
         BorrowRequest.objects.create(item=catan, user=robin, message="For game night at my sister's?")
         self.stdout.write(f"Ready. Sign in as alex or robin, password {PASSWORD}")
+        if installed.choices()["decided"]:  # a server may run already, without what was turned on here
+            self.stdout.write("If HoardStuff is running, restart it first: docker compose restart hoardstuff")
 
     def _know_series(self, *shelves):
         for name, things in rows(WHOLE_SERIES):
@@ -743,8 +758,9 @@ class Command(BaseCommand):
             },
             "Old friends": {"format": "custom", "format_name": "Kitchen table"},
         }  # fmt: skip
+        magic = card_games.of("Magic").name
         decks = {
-            name: bundles.start(named("decks", "deck"), cards, name, said | {"game": MAGIC}, owner=cards.owner)
+            name: bundles.start(named("decks", "deck"), cards, name, said | {"game": magic}, owner=cards.owner)
             for name, said in decks.items()
         }
         for title, kind, colors, many, name, inside in rows(PLAYED):
