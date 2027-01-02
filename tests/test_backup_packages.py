@@ -1,12 +1,14 @@
 """The types, themes, services and plugins in a backup: signed ones come back, and code without a signature only after
 a yes of its own."""
 
+import json
+
 import pytest
 from django.core.management import call_command
 
 from hoardstuff import backups, packages
 from hoardstuff.backups import asking, making, restoring, sealing
-from hoardstuff.market import arriving
+from hoardstuff.market import arriving, beginning
 from hoardstuff.packages import installed, signing
 from tests.test_backups import data  # noqa: F401, a fixture
 from tests.test_market import KEY, market, newer, renamed  # noqa: F401, a fixture
@@ -41,7 +43,7 @@ def made(data, book, market, tmp_path):  # noqa: F811
     arriving.from_marketplace("decks")
     arriving.take(renamed(tmp_path, "themes", "harbour", "lagoon", "theme.json"))
     arriving.take(renamed(tmp_path, "features", "decks", "piles", "plugin.json"), trusted=True)
-    installed.choose(off={"tmdb": True}, held={"harbour": "1.0.0"})
+    installed.choose(on={"tmdb": False, "lagoon": True, "piles": True}, held={"harbour": "1.0.0"})
     made = making.make("when asked")
     for folder in (installed.root(), installed.unsigned()):
         restoring.shutil.rmtree(folder)
@@ -69,7 +71,9 @@ def test_everything_is_as_it_was(made, alex, server, yes):  # noqa: F811
     _say_yes(alex, **({"code": "1"} if yes else {}))
     assert _used() == {"decks": "signed", "lagoon": "own"} | ({"piles": "own"} if yes else {})
     assert packages._every()["decks"].spec["version"] == "1.5.0"
-    assert installed.choices() == {"off": ["tmdb"], "on": [], "held": {"harbour": "1.0.0"}}
+    now = installed.choices()
+    assert now["decided"] and {*now["on"]} == packages.usual().keys() - {"tmdb"} | {"lagoon", "piles"}
+    assert now["held"] == {"harbour": "1.0.0"}
 
 
 def test_it_isnt_offered_where_such_code_isnt_allowed(made, alex, server, data, monkeypatch):  # noqa: F811
@@ -98,6 +102,21 @@ def test_an_older_backup_leaves_them_alone(made, alex, server, tmp_path):  # noq
     assert PILES not in _ready(alex, made.name)
     _say_yes(alex, code="1")
     assert set(_used()) == {"decks", "lagoon", "heaps"}
+
+
+@pytest.mark.parametrize("said", [None, {"off": ["decks"], "on": ["about-makers"], "held": {}}])
+def test_one_from_when_all_was_on_brings_that_back(book, alex, server, data, said):  # noqa: F811
+    """On a server that started with nothing on. Types, loans and lists are in the database, which comes back whole."""
+    choices = installed.root() / installed.CHOICES
+    if said:
+        installed.write(choices, json.dumps(said))
+    made = making.make("when asked")
+    installed.write(choices, json.dumps({"on": [], "held": {}}))
+    _ready(alex, made.name)
+    _say_yes(alex)
+    beginning.settle()
+    usual = packages.usual().keys()
+    assert {*installed.choices()["on"]} == (usual - {"decks"} | {"about-makers"} if said else usual)
 
 
 def test_what_cant_be_used_is_told(made, alex, server, data, monkeypatch):  # noqa: F811

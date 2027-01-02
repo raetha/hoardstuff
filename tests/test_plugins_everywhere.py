@@ -147,11 +147,12 @@ def test_its_code_does_what_it_says(tmp_path, monkeypatch, caplog, spec, text):
     assert "was left out" in caplog.text
 
 
-def test_one_that_asks_a_website_by_itself_starts_off():
-    nothing = {"off": [], "on": [], "held": {}}
-    assert installed.is_off(EVERYWHERE, nothing) and not installed.is_off(EVERYWHERE, nothing | {"on": ["shelfie"]})
-    assert installed.is_off(EVERYWHERE, {"off": ["shelfie"], "on": ["shelfie"], "held": {}})
-    assert not installed.is_off({**EVERYWHERE, "websites": []}, nothing)
+def test_one_that_asks_a_website_by_itself_waits_for_a_yes():
+    before = {"decided": False, "off": [], "on": [], "held": {}}
+    assert not installed.is_on(EVERYWHERE, before) and installed.is_on(EVERYWHERE, before | {"on": ["shelfie"]})
+    assert not installed.is_on(EVERYWHERE, before | {"off": ["shelfie"], "on": ["shelfie"]})
+    assert installed.is_on({**EVERYWHERE, "websites": []}, before)
+    assert "about-makers" not in packages.usual()
     assert "about-makers" in packages.EVERY and "about-makers" not in packages.PLUGINS
 
 

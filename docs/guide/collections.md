@@ -18,7 +18,7 @@ Besides your collections, there are parts that you can move or leave out. Each o
 - **Added lately** has what came in the last 30 days in the collections you show, also what others added. Scroll it sideways to see all of it, or choose its name for everything you have, the newest first.
 - **On loan** has what you [lent](lending.md) and what you have from others, with what is due first in front.
 - **Round years** has what turns 25, 50, 75 or 100 this year, such as an album from 50 years ago.
-- **Birthdays this week** has the writers, musicians, directors and artists of what you have. It is there once whoever runs your server turned on [About the makers](marketplace.md#features-that-start-off).
+- **Birthdays this week** has the writers, musicians, directors and artists of what you have. It is there once whoever runs your server turned on [About the makers](marketplace.md#features-that-ask-websites-by-themselves).
 
 A new collection comes last until you move it. **Back to how it started** shows everything again: what is in progress and new first, then the collections by name, then what is on loan and the rest.
 

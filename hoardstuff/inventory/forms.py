@@ -685,12 +685,20 @@ class TypeForm(FieldRows, AsOpened, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Those only name the fields of a built-in type.
-        offered = [(key, label) for key, label in self.fields["lookup"].choices if key not in CollectionType.BY_HAND]
+        offered = [(key, label) for key, label in self.fields["lookup"].choices if self._is_offered(key)]
         self.fields["lookup"].choices = offered
         self.fields["view"].choices = [("", _("What suits its shape")), *CollectionType.View.choices]
         by = [("", _("Nothing")), *sections.ways(self.instance, self.instance.fields)]
         self.fields["sections"] = _choose(self.fields["sections"], by)
+
+    def _is_offered(self, key: str) -> bool:
+        """Whether there is a service on this server that could fill these in. Some only name the fields of a built-in
+        type."""
+        if key in CollectionType.BY_HAND:
+            return False
+        if key in (CollectionType.Lookup.NONE, self.instance.lookup):
+            return True
+        return lookup.knows_barcodes() if key == CollectionType.Lookup.BARCODE else lookup.knows(key)
 
     def save(self, commit=True):
         if not self.instance.slug:

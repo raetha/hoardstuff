@@ -198,7 +198,6 @@ def test_a_plugin_says_what_it_keeps(alex, people):
 
 
 def test_a_new_server_can_start_without_them(db):
-    shown = {one.key for one in catalog.every()}
-    catalog.choose(shown - {"loans", "lists"}, shown)
+    catalog.choose({"wish-lists"})
     assert [key for key in extras.APPS if extras.is_on(key)] == ["wish-lists"]
-    assert not {*extras.APPS} & {*installed.choices()["off"]}  # those are for packages
+    assert not {*extras.APPS} & {*installed.choices()["on"]}  # those are for packages

@@ -146,7 +146,7 @@ def _turn(entry: catalog.Entry, on: bool) -> None:
     elif entry.is_type:
         CollectionType.objects.filter(slug=entry.key, builtin=True).update(offered=on)
     elif entry.on != on:
-        installed.choose(off={entry.key: not on})
+        installed.choose(on={entry.key: on})
 
 
 def _get(entry: catalog.Entry, number: str = "") -> None:
@@ -161,7 +161,7 @@ def _use(entry: catalog.Entry) -> None:
         return
     _get(entry)
     CollectionType.objects.filter(slug=entry.key, builtin=True).update(offered=True)
-    installed.choose(off={entry.key: False})
+    installed.choose(on={entry.key: True})
 
 
 def _to_version(entry: catalog.Entry, number: str) -> None:
@@ -200,7 +200,7 @@ def _remove(entry: catalog.Entry) -> None:
         raise arriving.Refused(_("There are still collections of this type, also in the bin. Delete those first."))
     CollectionType.objects.filter(slug=entry.key, builtin=True).delete()
     installed.remove(entry.key)
-    installed.choose(off={entry.key: False})
+    installed.choose(on={entry.key: False})
 
 
 @admin_required
@@ -336,7 +336,7 @@ def add(request):
             package = arriving.take(file.read(), trusted="trusted" in request.POST)
             who, where = request.user.username, request.META.get("REMOTE_ADDR")
             log.warning("%r added the package %s (%s) from %s", who, package.key, package.origin, where)
-            installed.choose(off={package.key: False}, held={package.key: None})
+            installed.choose(on={package.key: True}, held={package.key: None})
             messages.success(request, _("%s is added.") % of_package(package, package.spec["name"]))
             return _go_on(request, "package", package.key)
         except arriving.Refused as error:

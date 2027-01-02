@@ -955,6 +955,7 @@ legend h2 { font: inherit; }
 .theme-page b:first-child { background: var(--accent); color: var(--on-accent); border-color: light-dark(var(--ink), var(--accent)); }
 .theme-page b:last-child { border-color: var(--bad); color: var(--bad); }
 .setup-more { margin-bottom: 16px; }
+.setup-within { padding-inline-start: 30px; }
 :is([data-things], .setup-more) .tick { margin-bottom: 8px; }
 .setup-more summary { padding: 8px 0; cursor: pointer; font-weight: 650; }
 .packages-find { align-items: end; margin-bottom: 28px; }

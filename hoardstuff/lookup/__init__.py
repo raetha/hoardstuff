@@ -26,8 +26,8 @@ __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "card_sources", "credit", "details_from", "editions",
     "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series", "knows",
-    "numbers_between", "product_title", "ready", "set_of", "simple", "sold_as", "source_name", "spine", "whole_series",
-    "with_spines", "series_with_a_key", "small_print",
+    "knows_barcodes", "numbers_between", "product_title", "ready", "set_of", "simple", "sold_as", "source_name",
+    "spine", "whole_series", "with_spines", "series_with_a_key", "small_print",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
@@ -94,6 +94,11 @@ def knows(kind: str) -> bool:
     """Whether any source looks these up, ready or not. One that only reads files, such as our own exports, doesn't."""
     asked = ("search", "by_identifier")
     return any(kind in plugin.kinds and any(map(plugin.can, asked)) for plugin in every_source().values())
+
+
+def knows_barcodes() -> bool:
+    """Whether any source can say what a barcode is on, whatever that is."""
+    return any(plugin.can("in_shops") for plugin in every_source().values())
 
 
 def asked_again() -> list[str]:

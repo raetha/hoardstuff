@@ -5,7 +5,7 @@ import logging
 
 from django.db import DatabaseError
 
-from hoardstuff.packages import COLLECTIONS
+from hoardstuff.packages import COLLECTIONS, installed
 
 log = logging.getLogger(__name__)
 
@@ -30,9 +30,11 @@ def outdated(alias: str) -> bool:
 
 
 def save(alias: str) -> None:
-    """Copies the types of the packages into the database."""
+    """Copies the types of the packages into the database. One that is new there is off, such as after an update, unless
+    someone just got it from the marketplace."""
     from .models import CollectionType
 
+    chosen = installed.choices()
     kinds = CollectionType.objects.using(alias)
     stored = _stored(alias)
     for spec in BUILTIN_TYPES:
@@ -45,7 +47,9 @@ def save(alias: str) -> None:
             kind.save(update_fields=["slug"])
             kind = None
         if _differs(spec, kind):
-            kinds.update_or_create(slug=spec["slug"], defaults={**spec, "builtin": True, "created_by": None})
+            row = {**spec, "builtin": True, "created_by": None}
+            first = row | {"offered": installed.is_on({"package": spec["slug"]}, chosen)}
+            kinds.update_or_create(slug=spec["slug"], defaults=row, create_defaults=first)
 
 
 def catch_up() -> None:

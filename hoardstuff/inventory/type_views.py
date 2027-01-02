@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from hoardstuff.actions import Refused
@@ -36,6 +37,7 @@ def type_fields(request, pk):
 
 
 def type_edit(request, pk=None):
+    """With `start` in the address, someone came here to start a collection, and goes on with that."""
     kind = type_actions.open_type(request.user, pk) if pk else CollectionType(created_by=request.user)
     form = TypeForm(instance=kind)
     if request.method == "POST":
@@ -45,6 +47,8 @@ def type_edit(request, pk=None):
             form = no.form
         else:
             messages.success(request, did.says)
+            if not pk and "start" in request.GET:
+                return redirect(reverse("collection_new", query={"type": did.thing.slug}))
             return redirect("types")
     context = {"form": form, "kind": kind, "rows": form.field_rows(), "kinds": TypeForm.KINDS}
     context["in_use"] = bool(pk) and kind.collections(manager="everything").exists()

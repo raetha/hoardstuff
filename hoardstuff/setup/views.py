@@ -13,8 +13,8 @@ from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
@@ -33,16 +33,13 @@ from .forms import CodeForm, HaveForm, MakeForm
 
 log = logging.getLogger("hoardstuff.setup")
 
-MORE = [
-    ("collections", gettext_lazy("Within those types")),
-    *((key, name) for key, name in catalog.SECTIONS.items() if key != "collections"),
-]
+PACKAGES = ("setup_packages", "setup_along")
 SETTINGS = ("site_name", "language", "time_zone", "hours", "currency", "currency_code")
 
 
 def _steps() -> list[str]:
     """After the code. The container's own word on the database leaves nothing to choose."""
-    return [*([] if env.get("DATABASE_URL") else ["setup_database"]), "setup_server", "setup_packages", "setup_account"]
+    return [*([] if env.get("DATABASE_URL") else ["setup_database"]), "setup_server", *PACKAGES, "setup_account"]
 
 
 def _done(request):
@@ -83,7 +80,8 @@ def step(view):
 def _page(request, template: str, here: str, **about):
     steps = _steps()
     at = steps.index(here)
-    about |= {"number": at + 1, "of": len(steps), "back": steps[at - 1] if at else ""}
+    back = reverse(steps[at - 1]) if at else ""
+    about = {"number": at + 1, "of": len(steps), "back": back} | about
     return render(request, template, about)
 
 
@@ -169,19 +167,57 @@ def server(request):
     return _page(request, "setup_server.html", "setup_server", rows=option_rows(options), guess=" ".join(guess))
 
 
+def _to_choose() -> list[catalog.Entry]:
+    return [one for one in catalog.every() if one.here and not (one.extra and one.extra.pinned)]
+
+
 @step
 def choose_packages(request):
-    """What people here collect, and what helps with that. All of it is on for whoever just goes on."""
+    """What people here collect, and what else they want. Nothing is on unless they say so. What they tick goes along
+    to the next step in the address, and that one saves it."""
     if request.method == "POST":
-        catalog.choose(set(request.POST.getlist("ticked")), set(request.POST.getlist("shown")))
+        ticked = request.POST.getlist("ticked")
+        return redirect(reverse("setup_along", query={"ticked": ticked}))
+    entries = _to_choose()
+    ticked = {*request.GET.getlist("ticked")} if "back" in request.GET else {one.key for one in entries if one.on}
+    types = [one for one in entries if one.section == "collections"]
+    with_types = {other.key for one in types for other in catalog.goes_with(one, entries)}
+    general = [one for one in entries if one.key not in with_types and not catalog.is_for_any(one)]
+    more = [
+        (name, found)
+        for key, name in catalog.SECTIONS.items()
+        if key != "collections" and (found := [one for one in general if one.section == key])
+    ]
+    return _page(
+        request, "setup_packages.html", "setup_packages", types=catalog.nested(types), more=more, ticked=ticked
+    )
+
+
+@step
+def choose_along(request):
+    """What goes with the types they ticked, and is ticked too until they say otherwise."""
+    if request.method == "POST":
+        catalog.choose({*request.POST.getlist("ticked")})
         if packages.changing():
             updates.start_again()
         return redirect("setup_account")
-    here = [one for one in catalog.every() if one.here]
-    more = [(name, [one for one in here if one.section == key and not one.is_type]) for key, name in MORE]
-    return _page(
-        request, "setup_packages.html", "setup_packages", types=[one for one in here if one.is_type], more=more
-    )
+    entries = _to_choose()
+    ticked = {*request.GET.getlist("ticked")}
+    ticked |= {one.of for one in entries if one.key in ticked and one.of}
+    wanted = [one for one in entries if one.key in ticked]
+    types = [one for one in wanted if one.section == "collections"]
+    with_it = {one.key: catalog.goes_with(one, entries) for one in types}
+    # What they left out here before stays left out, unless another type brings it now.
+    asked_for = {other.key for one in types if not one.on for other in with_it[one.key] if not other.waits_for_yes}
+    shown, groups = {*ticked}, []
+    for one in types:
+        if found := [other for other in with_it[one.key] if other.key not in shown]:
+            groups.append((one, [(other, other.on or other.key in asked_for) for other in found]))
+            shown |= {other.key for other in found}
+    if found := [(one, one.on) for one in entries if catalog.is_for_any(one) and one.key not in shown]:
+        groups.append((None, found))
+    back = reverse("setup_packages", query={"back": "1", "ticked": [one.key for one in wanted]})
+    return _page(request, "setup_along.html", "setup_along", wanted=wanted, groups=groups, back=back)
 
 
 @step

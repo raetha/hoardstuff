@@ -20,7 +20,9 @@
   {% translate "Let anyone with a link look, without an account. Where things are, whose they are, what you paid, notes, barcodes and your own fields stay hidden." as public_offers %}
   {% include "_public_link.html" %}
   {% endif %}
-  {% if none %}<p>{% translate "This server offers no types at the moment. Make one of your own, or ask whoever runs it." %}</p>{% endif %}
+  {% if none %}<p>{% if user.is_staff %}{% translate "A collection holds one type of thing. Make a type of your own, or turn on one of those in the marketplace, such as books." %}{% else %}{% translate "This server offers no types at the moment. Make one of your own, or ask whoever runs it." %}{% endif %}</p>
+  <div class="row"><a class="btn go" href="{% url 'type_new' %}?start=1">{% translate "Make a type of your own" %}</a>{% if user.is_staff %}<a class="btn" href="{% url 'packages' %}?section=collections">{% translate "Types in the marketplace" %}</a>{% endif %}</div>
+  {% else %}
   <form method="post">{% csrf_token %}{{ form.opened }}
     <fieldset>{% if shelf %}<legend>{% translate "The collection" %}</legend>{% endif %}
     {% if form.type %}{% include "_types.html" %}{% endif %}
@@ -33,7 +35,8 @@
     <button class="btn go">{% if shelf %}{% translate "Save" %}{% else %}{% translate "Start it" %}{% endif %}</button>
     </fieldset>
   </form>
-  {% if not shelf %}<p style="margin-top:16px">{% url 'type_new' as type_new_url %}{% blocktranslate trimmed %}Collecting something else? <a href="{{ type_new_url }}">Make your own type</a>.{% endblocktranslate %}</p>{% endif %}
+  {% if not shelf %}<p style="margin-top:16px">{% url 'type_new' as type_new_url %}{% blocktranslate trimmed %}Collecting something else? <a href="{{ type_new_url }}?start=1">Make your own type</a>.{% endblocktranslate %}{% if user.is_staff %} {% url 'packages' as packages_url %}{% blocktranslate trimmed %}There are more in the <a href="{{ packages_url }}?section=collections">marketplace</a>.{% endblocktranslate %}{% endif %}</p>{% endif %}
+  {% endif %}
   {% if shelf %}<fieldset style="margin-top:36px"><legend>{% translate "Remove it" %}</legend>
     <form method="post" action="{% url 'collection_delete' shelf.pk %}">{% csrf_token %}<p>{% blocktranslate trimmed with name=shelf.name things=shelf.type|counted:total %}This takes {{ name }} and its {{ things }} away from everyone.{% endblocktranslate %}{% if others %} {% blocktranslate trimmed count others=others %}{{ others }} of them belongs to someone else.{% plural %}{{ others }} of them belong to someone else.{% endblocktranslate %}{% endif %} {% url 'bin' as bin_url %}{% blocktranslate trimmed %}It waits in <a href="{{ bin_url }}">the bin</a> for 30 days, where only you can put it back, and is then deleted for good.{% endblocktranslate %}</p>
     <div class="f"><label for="confirm">{% blocktranslate trimmed with name=shelf.name %}Type “{{ name }}” to confirm{% endblocktranslate %}</label><input id="confirm" name="confirm" autocomplete="off" required></div><button class="btn bad">{% translate "Remove this collection" %}</button></form></fieldset>{% endif %}

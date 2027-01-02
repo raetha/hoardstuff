@@ -65,6 +65,10 @@ class Entry:
     def holds_code(self) -> bool:
         return self.section in installed.HOLDS_CODE and not self.extra
 
+    @property
+    def waits_for_yes(self) -> bool:
+        return installed.waits_for_yes(self.spec)
+
     def kept(self, person) -> list[str]:
         """What people have that turning it off hides, or that comes back with it: how many, and no more."""
         return leftovers.of(self, person)
@@ -146,9 +150,9 @@ def every() -> list[Entry]:
         here = packages.EVERY.get(key)
         section = here.section if here else listed[key].section
         there = listed.get(key) if not here or here.origin != "own" else None
-        on = bool(here) and not installed.is_off(here.spec, choices)
-        if here and section == "collections" and "of" not in here.spec:
-            on = offered.get(key, True)
+        on = bool(here) and installed.is_on(here.spec, choices)
+        if here and here.is_type:
+            on = offered.get(key, on)
         found.append(Entry(key, section, here, there, on, choices["held"].get(key, "")))
     order = list(SECTIONS)
     return sorted(found, key=lambda one: (order.index(one.section), one.name.casefold()))
@@ -172,20 +176,31 @@ def needed_by(one: Entry) -> Entry | None:
     return type_ if type_ and not type_.on else None
 
 
+def is_for_any(one: Entry) -> bool:
+    """Whether a service is for no type in particular, such as one that only knows barcodes."""
+    return one.section == "services" and not one.spec["kinds"]
+
+
 def going_along(one: Entry, entries: list[Entry] | None = None) -> list[Entry]:
-    """What goes with a type or a subtype and isn't in use yet: the features it names and the services for it."""
+    """What of goes_with isn't in use yet."""
+    return [other for other in goes_with(one, entries) if not other.on]
+
+
+def goes_with(one: Entry, entries: list[Entry] | None = None) -> list[Entry]:
+    """What goes with a type or a subtype: the features it names and the services for it, also those that only know
+    barcodes when shops sell such things."""
     if one.section != "collections":
         return []
     entries = entries or every()
     type_ = next((other for other in entries if other.key == one.of), one)
     named = {*one.spec.get("plugins", {}), *type_.spec.get("plugins", {})}
-    lookup = type_.spec.get("lookup")
+    kind, in_shops = type_.spec.get("lookup"), "sold_as" in type_.spec
     return [
         other
         for other in entries
-        if not other.on
-        and other.key != one.key
-        and (other.key in named or other.section == "services" and lookup in other.spec["kinds"])
+        if other.key in named
+        or other.section == "services"
+        and (kind in other.spec["kinds"] or in_shops and is_for_any(other))
     ]
 
 
@@ -209,25 +224,16 @@ def named(asked: list[dict]) -> list[dict]:
     return [one | {"entry": known[one["key"]]} for one in asked if one["key"] in known]
 
 
-def choose(ticked: set[str], shown: set[str]) -> None:
-    """Saves what a new server starts with, by the ticks of the setup steps. A service that is only for types that
-    nobody ticked is turned off too, so that a server for books holds no more than it needs."""
-    entries = [one for one in every() if one.here and one.key in shown]
-    types = [one for one in entries if one.is_type]
-    lookups = {one.spec.get("lookup") for one in types if one.key in ticked}
-    for one in types:
-        CollectionType.objects.filter(slug=one.key, builtin=True).update(offered=one.key in ticked)
-    elsewhere = {one.spec.get("lookup") for one in types} - lookups
-
-    def is_wanted(one: Entry) -> bool:
-        kinds = {*one.spec.get("kinds", ())}
-        return one.key in ticked and not (kinds and kinds <= elsewhere)
-
+def choose(ticked: set[str]) -> None:
+    """Saves what a new server starts with, by the ticks of the setup steps. All that isn't ticked is off."""
+    entries = [one for one in every() if one.here]
+    ticked = ticked | {one.of for one in entries if one.key in ticked and one.of}  # a subtype needs its type
     for one in entries:
-        if one.extra:
+        if one.is_type:
+            CollectionType.objects.filter(slug=one.key, builtin=True).update(offered=one.key in ticked)
+        elif one.extra:
             extras.turn(one.key, one.key in ticked)
-    others = [one for one in entries if not one.is_type and not one.extra]
-    installed.choose(off={one.key: not is_wanted(one) for one in others if is_wanted(one) != one.on})
+    installed.choose(on={one.key: one.key in ticked for one in entries if not one.is_type and not one.extra})
 
 
 def turn(wanted: set[str], was: set[str]) -> list[Entry]:
@@ -244,7 +250,7 @@ def turn(wanted: set[str], was: set[str]) -> list[Entry]:
     for key in on | off:
         if here[key].extra:
             extras.turn(key, key in on)
-    installed.choose(off={key: key in off for key in on | off if not here[key].is_type and not here[key].extra})
+    installed.choose(on={key: key in on for key in on | off if not here[key].is_type and not here[key].extra})
     entries = every()
     along = {other.key: other for one in entries if one.key in on for other in going_along(one, entries)}
     return [other for key, other in along.items() if key not in off]

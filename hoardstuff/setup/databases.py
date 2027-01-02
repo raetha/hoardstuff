@@ -21,9 +21,10 @@ from django.db import DatabaseError
 from django.utils.translation import gettext as _
 from psycopg import sql
 
-from hoardstuff import env
+from hoardstuff import env, packages
 from hoardstuff.accounts.models import User
 from hoardstuff.https.certificate import write
+from hoardstuff.packages import installed
 from hoardstuff.siteconfig import structure
 from hoardstuff.siteconfig.copying import known_as
 from hoardstuff.siteconfig.models import Setting
@@ -215,6 +216,8 @@ def choose(address: str, server: Server | None = None, *, with_accounts: bool = 
                         Setting.objects.using(ALIAS).update_or_create(key=one.key, defaults={"value": one.value})
         except DatabaseError as error:
             raise Failed(server.why(error) if server else str(error)) from error
+        if used:  # which packages its people had on was in the data folder that it had
+            installed.choose(on=packages.usual())
         path = settings.DATA_DIR / env.CHOSEN_DATABASE
         if address:
             write(path, address.encode())
