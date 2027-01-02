@@ -162,9 +162,9 @@ There is no wiki: these pages change in the same pull request as what they descr
 
 Day to day:
 
-1. Claude runs `dev`: small, settled changes go straight onto it, larger ones through `try/<topic>` and a pull request that Claude squash-merges once CI is green. A change that needs the owner's decision waits on its branch.
+1. Claude runs `dev`: small, settled changes go straight onto it, larger ones through `try/<topic>` and a pull request that Claude squash-merges once CI is green. A change that needs the owner's decision waits on its branch. No pull request is ever a draft, since a session can't mark one ready and GitHub won't merge it: one that waits says so in its description.
 2. `VERSION` in `hoardstuff/__init__.py` is the expected next version. The first change after a release sets it, and a later one that calls for more raises it.
-3. Each change users would notice adds a line under `## [Unreleased]` in `CHANGELOG.md`.
+3. Each change users would notice adds a line under `## [Unreleased]` in `CHANGELOG.md`. One that comes from someone else's pull request, or from a fix in their issue, credits them there: `thanks to @login ([#N](link))`. The squash into `main` can drop their commit, and GitHub names everyone whom the notes of a release mention as its contributors.
 
 Releasing, only when the owner asks:
 
