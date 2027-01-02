@@ -16,7 +16,7 @@ KIND = re.compile(r"[a-z][a-z0-9-]*", re.ASCII)  # what a type is looked up as
 DOES = ("details", "prices", "files", "account")
 
 
-def _names(given, pattern: re.Pattern, most: int) -> bool:
+def names(given, pattern: re.Pattern, most: int) -> bool:
     right = isinstance(given, list) and len(given) <= most
     return (
         right and all(isinstance(one, str) and pattern.fullmatch(one) for one in given) and len({*given}) == len(given)
@@ -26,9 +26,9 @@ def _names(given, pattern: re.Pattern, most: int) -> bool:
 def problems(spec: dict) -> list[str]:
     """What is wrong with what is only in a service. The rest is checked with every package."""
     found = []
-    if not _names(spec["websites"], WEBSITE, 10):
+    if not names(spec["websites"], WEBSITE, 10):
         found.append("“websites” is a list of the names of servers it asks, such as api.example.org, each once.")
-    if not _names(spec["kinds"], KIND, 40):
+    if not names(spec["kinds"], KIND, 40):
         found.append("“kinds” is a list of what types are looked up as, such as books, each once.")
     does = spec["does"]
     if not isinstance(does, list) or not does or any(one not in DOES for one in does) or len({*does}) != len(does):

@@ -1,8 +1,8 @@
 """The first page: someone's shelves, and what is going on with their things, in the order they like.
 
-It is made of parts. Each collection is one, and so are the SECTIONS. What a person arranged is in `User.home`:
-`order` has the keys of the parts and `hidden` the ones to leave out. A part it doesn't know, such as a new
-collection, comes last and shows."""
+It is made of parts. Each collection is one, and so are the SECTIONS and what plugins add (plugins/parts.py). What a
+person arranged is in `User.home`: `order` has the keys of the parts and `hidden` the ones to leave out. A part it
+doesn't know, such as a new collection, comes last and shows."""
 
 from dataclasses import dataclass
 from datetime import timedelta
@@ -21,6 +21,7 @@ from hoardstuff.lending import loans
 from hoardstuff.lending.views import news
 from hoardstuff.market import catalog
 from hoardstuff.plugins import Status
+from hoardstuff.plugins import parts as plugins
 from hoardstuff.scans import waiting
 from hoardstuff.tracking.accounts import signs
 from hoardstuff.tracking.models import Personal
@@ -49,20 +50,27 @@ class Part:
     shelf: Collection | None = None  # None for a section
 
     @property
+    def plugin(self):
+        """The plugin that it is of, if any."""
+        return plugins.on_home().get(self.key)
+
+    @property
     def name(self):
-        return self.shelf.name if self.shelf else SECTIONS[self.key][0]
+        return self.shelf.name if self.shelf else self.plugin.feature.home[0] if self.plugin else SECTIONS[self.key][0]
 
     @property
     def about(self):
-        return "" if self.shelf else SECTIONS[self.key][1]
+        return "" if self.shelf else self.plugin.feature.home[1] if self.plugin else SECTIONS[self.key][1]
 
     @property
     def wall_style(self) -> str:
         return looks.wall_style(self.shelf.wall) if self.shelf else ""
 
 
-def _off() -> set[str]:
-    return {key for key, feature in OF.items() if not extras.is_on(feature)}
+def _off(order=()) -> set[str]:
+    """The sections that aren't there now. Of plugins, those in this *order*."""
+    off = {key for key, feature in OF.items() if not extras.is_on(feature)}
+    return off | {key for key in order if key.startswith(plugins.MARK)} - plugins.on_home().keys()
 
 
 def _key(shelf) -> str:
@@ -71,8 +79,9 @@ def _key(shelf) -> str:
 
 def _parts(order, hidden, shelves) -> list[Part]:
     """Every part there is, in this order. The others follow as on a page that nobody arranged: the shelves by name,
-    with what is on loan below them."""
+    with what is on loan and what plugins add below them."""
     known = {"going": None, "lately": None} | {_key(shelf): shelf for shelf in shelves} | {"loans": None}
+    known |= dict.fromkeys(plugins.on_home())
     known = {key: shelf for key, shelf in known.items() if key not in _off()}
     keys = dict.fromkeys([key for key in order if key in known] + list(known))
     return [Part(key, key not in hidden, known[key]) for key in keys]
@@ -142,6 +151,8 @@ def home(request):
             part.has, part.more = _lately({one.shelf.pk: one.shelf for one in shown if one.shelf})
         elif part.key == "loans":
             part.has = _on_loan(user, {shelf.pk: shelf for shelf in shelves})
+        elif part.plugin:
+            part.has = plugins.of_home(request, part.plugin)
     context = {
         "parts": [part for part in shown if part.shelf or part.has],
         "left_out": [part.shelf for part in parts if part.shelf and not part.shown],
@@ -190,7 +201,7 @@ def arrange(request):
         if "move" not in request.POST:
             order, hidden = [part.key for part in parts], [part.key for part in parts if not part.shown]
             was = user.home.get("order", [])
-            for key in _off() & {*was}:  # it is where they put it once its feature is on again
+            for key in _off(was) & {*was}:  # it is where they put it once its feature is on again
                 order.insert(was.index(key), key)
                 hidden += [key] if key in user.home.get("hidden", ()) else []
             user.home = {"order": order, "hidden": hidden}

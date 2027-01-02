@@ -1,0 +1,3 @@
+<ul class="facing">{% for thing, years, number in rows %}<li><div>{% picture thing %}</div>
+  <p><a href="{{ thing.href }}">{{ thing }}</a><span>{{ years }}</span></p></li>{% endfor %}
+  {% if more %}<li><p><span>{% blocktranslate trimmed count more=more %}And {{ more }} more{% plural %}And {{ more }} more{% endblocktranslate %}</span></p></li>{% endif %}</ul>

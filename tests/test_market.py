@@ -296,12 +296,12 @@ def test_the_last_versions_stay(market, data):
 
 def test_what_someone_chose_survives_a_damaged_file(data):
     installed.choose(off={"decks": True}, held={"tmdb": "1.0.0"})
-    assert installed.choices() == {"off": ["decks"], "held": {"tmdb": "1.0.0"}}
+    assert installed.choices() == {"off": ["decks"], "on": [], "held": {"tmdb": "1.0.0"}}
     installed.choose(off={"decks": False}, held={"tmdb": None})
-    assert installed.choices() == {"off": [], "held": {}}
+    assert installed.choices() == {"off": [], "on": ["decks"], "held": {}}
     for text in ("[]", "{", '{"off": 3, "held": {}}', '{"off": [], "held": []}'):
         (data / "packages/choices.json").write_text(text)
-        assert installed.choices() == {"off": [], "held": {}}
+        assert installed.choices() == {"off": [], "on": [], "held": {}}
 
 
 # ---- adding from a file

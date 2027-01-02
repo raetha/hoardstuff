@@ -15,6 +15,7 @@ from hoardstuff.inventory import collecting
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.packages import installed
+from hoardstuff.plugins import working
 from hoardstuff.scans import waiting
 
 from . import arriving, catalog, listing, updates
@@ -127,7 +128,7 @@ def one(request, key):
     about = {
         "one": entry, "along": catalog.going_along(entry), "versions": _versions(entry),
         "collections": _collections_of(entry), "is_ours": key in packages.INCLUDED_VERSIONS or entry.extra,
-        "kept": entry.kept(request.user),
+        "kept": entry.kept(request.user), "last_run": working.last_run(key) if entry.on else None,
         "number": entry.here.spec["version"] if entry.here else getattr(entry.listed.newest, "number", ""),
         "changes": entry.update.changes if entry.update else "", "needs": catalog.needed_by(entry),
         "within": [other for other in catalog.every() if other.of == key],

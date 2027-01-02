@@ -14,12 +14,14 @@ on:
     paths:
       - hoardstuff/lookup/**
       - hoardstuff/plugins/looking.py
+      - hoardstuff/plugins/working.py
       - hoardstuff/packages/included/services/**
       - hoardstuff/inventory/covers.py
       - scripts/check_sources.py
       - hoardstuff/needs.py
       - hoardstuff/seeing/fetching.py
       - hoardstuff/packages/included/features/picture-keywords/**
+      - hoardstuff/packages/included/features/about-makers/**
       - scripts/check_needs.py
       - .github/workflows/sources.yml
   workflow_dispatch:

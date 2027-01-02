@@ -3,7 +3,9 @@ nothing else of HoardStuff: packages/code.py refuses it otherwise. What is liste
 
 A plugin is one class, a Feature. HoardStuff calls it with a Here, which stands for one person who looks at one
 collection. Everything the plugin sees or changes goes through that, so it can't see what the person can't, and is told
-when it does something it didn't ask for. The guide is in the marketplace's repository."""
+when it does something it didn't ask for. For its parts on HoardStuff's own pages it gets an Around, which stands for
+that person and all the collections they can see, and for its jobs a Work, which stands for nobody. The guide is in the
+marketplace's repository."""
 
 import io
 from pathlib import Path
@@ -16,15 +18,19 @@ from django.utils.translation import gettext_lazy, gettext_noop, ngettext, pgett
 from hoardstuff.colors import text_on
 from hoardstuff.inventory.facets import plain
 from hoardstuff.inventory.wording import said
+from hoardstuff.lookup.http import SourceError
 
+from .around import Around, names_in
 from .asking import NotAsked
 from .here import Bundle, Found, Here, Row, Shelf, Thing, Told
 from .recognizing import Match, Printed, Prints, Recognizer
 from .shown import Away, Shown
+from .working import Work
 
 __all__ = [
-    "API", "Away", "Bundle", "Feature", "Found", "Here", "Match", "NotAsked", "Printed", "Prints", "Recognizer", "Row",
-    "Shelf", "Shown", "Sight", "Thing", "Told", "_", "arrays", "forms", "gettext_lazy", "gettext_noop", "ngettext",
+    "API", "Around", "Away", "Bundle", "Feature", "Found", "Here", "Match", "NotAsked", "Printed", "Prints",
+    "Recognizer", "Row", "Shelf", "Shown", "Sight", "SourceError", "Thing", "Told", "Work", "_", "arrays", "forms",
+    "gettext_lazy", "gettext_noop", "names_in", "ngettext",
     "np",  # noqa: F822  from __getattr__
     "page", "pgettext", "plain", "said", "text_on", "today",
 ]  # fmt: skip
@@ -60,6 +66,9 @@ class Feature:
     # More ways to look at a collection, beside covers and lists: {"decks": gettext_lazy("Decks")}
     views: dict[str, str] = {}
 
+    # Its part of the home page: what it is called, and what is in it, in a few words. Both are lazy.
+    home: tuple[str, str] | None = None
+
     # What the pages with the camera say when this knows things by their picture: "photo" for the button that takes a
     # photo, and "closest" for the one that shows what something looks most like.
     camera: dict[str, str] = {}
@@ -73,6 +82,17 @@ class Feature:
 
     def view(self, here: Here, key: str) -> Shown:
         """What one of those shows."""
+        raise NotImplementedError
+
+    def on_things(self, around: Around, things: list[Thing]) -> dict[int, Shown]:
+        """What to add to the pages of these things, by the number of each. Leave out those with nothing to say. Each
+        can have a `title`, which is the heading above it, and `data` with the same for other programs. Ask for what
+        all of them need at once: there can be a hundred. For this, the plugin.json “shows” “things”."""
+        raise NotImplementedError
+
+    def on_home(self, around: Around) -> Shown | None:
+        """Its part of the home page, or None when there is nothing to show now. It has to be quick. For this, the
+        plugin.json “shows” “home”."""
         raise NotImplementedError
 
     def begin(self, here: Here) -> dict[str, str]:

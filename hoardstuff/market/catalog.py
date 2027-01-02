@@ -136,7 +136,7 @@ def every() -> list[Entry]:
         here = packages.EVERY.get(key)
         section = here.section if here else listed[key].section
         there = listed.get(key) if not here or here.origin != "own" else None
-        on = bool(here) and key not in choices["off"]
+        on = bool(here) and not installed.is_off(here.spec, choices)
         if here and section == "collections" and "of" not in here.spec:
             on = offered.get(key, True)
         found.append(Entry(key, section, here, there, on, choices["held"].get(key, "")))
@@ -216,7 +216,8 @@ def choose(ticked: set[str], shown: set[str]) -> None:
     for one in entries:
         if one.extra:
             extras.turn(one.key, one.key in ticked)
-    installed.choose(off={one.key: not is_wanted(one) for one in entries if not one.is_type and not one.extra})
+    others = [one for one in entries if not one.is_type and not one.extra]
+    installed.choose(off={one.key: not is_wanted(one) for one in others if is_wanted(one) != one.on})
 
 
 def turn(wanted: set[str], was: set[str]) -> list[Entry]:

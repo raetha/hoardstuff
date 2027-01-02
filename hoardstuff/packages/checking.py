@@ -423,7 +423,7 @@ def theme_problems(spec) -> list[str]:
 def plugin_problems(spec) -> list[str]:
     """What is wrong with what a plugin.json says. Its code is for code.py."""
     needed = ("format", "package", "version", "name", "about")
-    allowed = {*needed, "permissions", "keeps", "scripts", "fetches", "sees"}
+    allowed = {*needed, "permissions", "keeps", "scripts", "fetches", "sees", "shows", "jobs", "learns", "websites"}
     return _of_every(spec, needed, allowed) or plugin_checking.problems(spec)
 
 

@@ -32,12 +32,10 @@ Known work for later, most useful first within each group.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
 - Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
-- Plugins that add to all of HoardStuff (`docs/architecture.md`, "Towards plugins for the whole platform"), one step at a time, each with a plugin of ours that uses it. Loans, wish lists and lists stay built in, and show what each step has to be able to do:
-  1. A part on the page of a thing, and one on the home page. Both only show something, so they can come first.
-  2. Jobs, with the limits that services have now.
-  3. Pages that belong to no collection, with what a plugin keeps for a person. After those, an entry in the menu, which needs room on a phone.
-  4. Marks on things with a filter, and something to do with many things at once.
-  5. Sharing what a plugin keeps, public links, and kinds of email.
+- Plugins that add to all of HoardStuff (`docs/architecture.md`, "Towards plugins for the whole platform"), one step at a time, each with a plugin of ours that uses it. Loans, wish lists and lists stay built in, and show what each step has to be able to do. Parts on the page of a thing and on the home page are there, and so are jobs (Round years, About the makers). Next:
+  1. Pages that belong to no collection, with what a plugin keeps for a person. After those, an entry in the menu, which needs room on a phone.
+  2. Marks on things with a filter, and something to do with many things at once.
+  3. Sharing what a plugin keeps, public links, and kinds of email.
 - The marketplace for other people's packages (`docs/architecture.md`, "The marketplace"), once there are some:
   - Offer a type or theme that someone made in the app to everyone, as an issue or pull request at GitHub that the app fills in.
   - Point to packages in other people's own repositories, with a clear word that nobody here looked at them. Each version would need the same check first.

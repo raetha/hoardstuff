@@ -1,0 +1,6 @@
+{% for one in people %}<p>{% if not alone %}<strong>{{ one.name }}</strong><br>{% endif %}
+  {{ one.about|capfirst }}.
+  {% if one.born %}{% blocktranslate trimmed with day=one.born|date:_("j F Y") %}Born on {{ day }}.{% endblocktranslate %}{% elif one.born_in %}{% blocktranslate trimmed with year=one.born_in %}Born in {{ year }}.{% endblocktranslate %}{% endif %}
+  {% if one.died %}{% blocktranslate trimmed with day=one.died|date:_("j F Y") %}Died on {{ day }}.{% endblocktranslate %}{% elif one.died_in %}{% blocktranslate trimmed with year=one.died_in %}Died in {{ year }}.{% endblocktranslate %}{% endif %}
+  {% if one.wikipedia %}<a target="_blank" href="{{ one.wikipedia }}" rel="noreferrer">{% blocktranslate trimmed with name=one.name %}{{ name }} on Wikipedia{% endblocktranslate %}</a>{% endif %}</p>{% endfor %}
+<p class="soft">{% blocktranslate trimmed with href=people.0.wikidata %}Found by name at <a target="_blank" href="{{ href }}" rel="noreferrer">Wikidata</a>.{% endblocktranslate %}</p>
