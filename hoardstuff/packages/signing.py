@@ -22,14 +22,17 @@ class Key(NamedTuple):
     """The other half of a key."""
 
     ed25519: str
-    # The SHA-256 of the one for ML-DSA. That one is long, so it comes with each signature. Empty for a key whose
-    # ML-DSA half isn't known here yet: then only Ed25519 counts.
-    ml_dsa: str = ""
+    ml_dsa: str  # The SHA-256 of that one, which is long, so it comes with each signature itself
 
 
 # The other halves of the keys that the marketplace signs with. The first is in use; another can be here before it is,
 # so that servers know it by then.
-KEYS: tuple[Key, ...] = (Key("kWoOiRUAl/p16DIpTx0Eo6i2IQAb7A4/B5ZzdDZzUYM="),)
+KEYS: tuple[Key, ...] = (
+    Key(
+        "kWoOiRUAl/p16DIpTx0Eo6i2IQAb7A4/B5ZzdDZzUYM=",
+        "3e3ad0cdbd04b0e325085408331ae67467242eb7fc550fa582f2fef00717c033",
+    ),
+)
 # Those of its test versions, which only a test build of HoardStuff believes. So what is on the marketplace's `dev`, and
 # that nobody has released yet, can't run anywhere else.
 TEST_KEYS: tuple[Key, ...] = (
@@ -101,18 +104,15 @@ def check(what: bytes, content: bytes, signature: bytes, keys: tuple[Key, ...] |
     from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PublicKey
 
     try:
-        first, *more = (base64.b64decode(part, validate=True) for part in signature.split())
+        first, second, public = (base64.b64decode(part, validate=True) for part in signature.split())
     except ValueError as exc:
         raise NotSigned("Its signature can't be read.") from exc
     for key in trusted() if keys is None else keys:
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(key.ed25519)).verify(first, what + content)
-            if key.ml_dsa:
-                second, public = more
-                if hashlib.sha256(public).hexdigest() != key.ml_dsa:
-                    continue
+            if hashlib.sha256(public).hexdigest() == key.ml_dsa:
                 MLDSA65PublicKey.from_public_bytes(public).verify(second, what + content)
-            return
+                return
         except InvalidSignature, ValueError:
             continue
     raise NotSigned("The marketplace didn't sign it.")
