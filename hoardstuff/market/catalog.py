@@ -1,14 +1,14 @@
 """Every package there is, on this server or only in the marketplace, as the pages show them."""
 
 from dataclasses import dataclass, field
-from functools import cached_property
+from functools import cached_property, partial
 
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from hoardstuff import VERSION, extras, lookup, packages
 from hoardstuff.inventory.models import CollectionType
-from hoardstuff.inventory.wording import said
+from hoardstuff.inventory.wording import of_package
 from hoardstuff.packages import icons, installed
 from hoardstuff.plugins import asking, running
 
@@ -38,13 +38,17 @@ class Entry:
     def spec(self) -> dict:
         return self.here.spec if self.here else self.listed.spec
 
+    def _said(self, word: str) -> str:
+        """Something of its description, in the language of whoever is looking."""
+        return of_package(self.here or self.listed, word)
+
     @property
     def name(self) -> str:
-        return str(self.extra.name) if self.extra else said(self.spec["name"])
+        return str(self.extra.name) if self.extra else self._said(self.spec["name"])
 
     @property
     def about(self) -> str:
-        return str(self.extra.about) if self.extra else said(self.spec["about"])
+        return str(self.extra.about) if self.extra else self._said(self.spec["about"])
 
     @property
     def icon(self) -> icons.Icon:
@@ -85,12 +89,17 @@ class Entry:
     @property
     def asks(self) -> list[str]:
         """What it can do, in words."""
-        return asking.in_words(self.spec) if self.holds_code else []
+        return asking.in_words(self.spec, self._said) if self.holds_code else []
 
     @property
     def new_asks(self) -> list[str]:
         """What it could do once updated that it can't do now."""
-        return [one for one in asking.in_words(self.listed.spec) if one not in self.asks] if self.holds_code else []
+        if not self.holds_code:
+            return []
+        there = partial(of_package, self.listed)
+        now = asking.in_words(self.spec)
+        said = zip(asking.in_words(self.listed.spec), asking.in_words(self.listed.spec, there), strict=True)
+        return [translated for one, translated in said if one not in now]
 
     @property
     def does(self) -> str:
@@ -106,12 +115,13 @@ class Entry:
         """The types that it is for, or that it belongs to, by name."""
         types = {one.key: one for one in packages.EVERY.values() if one.section == "collections"}
         if of := types.get(self.spec.get("of")):
-            return [said(of.spec["name"])]
+            return [of_package(of, of.spec["name"])]
         if self.section == "services":
-            return [said(one.spec["name"]) for one in types.values() if one.spec.get("lookup") in self.spec["kinds"]]
+            its = [one for one in types.values() if one.spec.get("lookup") in self.spec["kinds"]]
+            return [of_package(one, one.spec["name"]) for one in its]
         if self.section == "features":
             named = {one.spec.get("of", one.key) for one in types.values() if self.key in one.spec.get("plugins", {})}
-            return [said(types[key].spec["name"]) for key in sorted(named) if key in types]
+            return [of_package(types[key], types[key].spec["name"]) for key in sorted(named) if key in types]
         return []
 
     def matches(self, words: list[str]) -> bool:

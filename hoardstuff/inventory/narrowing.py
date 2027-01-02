@@ -53,12 +53,12 @@ class Pick:
         return {self.name: self.chosen} if self.chosen not in ("", ANY) else {}
 
 
-def _among(field: dict, has: dict, chosen: str) -> Pick:
+def _among(kind, field: dict, has: dict, chosen: str) -> Pick:
     """A pick of one value out of those that things have several of, such as the stones in a ring."""
     chosen = chosen if chosen in has else ""
     options = sorted(((key, names.most_common(1)[0][0]) for key, (_, names) in has.items()), key=lambda o: o[1])
     fits = Q(pk__in=has[chosen][0]) if chosen else Q()
-    return Pick(f"data.{field['key']}", said(field["label"]), options, chosen, fits)
+    return Pick(f"data.{field['key']}", said(field["label"], kind), options, chosen, fits)
 
 
 def picks_of(shelf, given) -> list[Pick]:
@@ -75,7 +75,7 @@ def picks_of(shelf, given) -> list[Pick]:
         path, ways, names = f"data__{field['key']}", {}, {}
         if field["kind"] == "list":
             if has := _listed(shelf.pk, path):
-                found.append(_among(field, has, given.get(f"data.{field['key']}", "")))
+                found.append(_among(shelf.type, field, has, given.get(f"data.{field['key']}", "")))
             continue
         for value, times in _written(shelf.pk, path).items():
             ways.setdefault(plain(str(value)), []).append(value)
@@ -85,8 +85,10 @@ def picks_of(shelf, given) -> list[Pick]:
         name = f"data.{field['key']}"
         chosen = given.get(name, "")
         chosen = chosen if chosen in ways or chosen == ANY else ""
-        options = sorted(((key, said(known.most_common(1)[0][0])) for key, known in names.items()), key=lambda o: o[1])
+        options = sorted(
+            ((key, said(known.most_common(1)[0][0], shelf.type)) for key, known in names.items()), key=lambda o: o[1]
+        )
         values = [value for some in ways.values() for value in some] if chosen == ANY else ways.get(chosen)
         fits = Q(**{f"{path}__in": values}) if chosen else Q()
-        found.append(Pick(name, said(field["label"]), [(ANY, _("Has one")), *options], chosen, fits))
+        found.append(Pick(name, said(field["label"], shelf.type), [(ANY, _("Has one")), *options], chosen, fits))
     return found

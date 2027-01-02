@@ -76,6 +76,8 @@ class Thing:
     def __init__(self, item, here: Here):
         self._item, self._here = item, here
 
+    _kind = property(lambda self: self._item.collection.type)  # for said("Foil", thing)
+
     def __eq__(self, other):
         return isinstance(other, Thing) and self.n == other.n
 
@@ -197,6 +199,8 @@ class Shelf:
     def __init__(self, shelf, asks: dict, plugin: str):
         self._shelf, self._asks, self._plugin = shelf, asks, plugin
 
+    _kind = property(lambda self: self._shelf.type)
+
     n = property(lambda self: self._shelf.pk)
     name = property(lambda self: self._shelf.name)
     href = property(lambda self: reverse("collection", args=[self.n]))
@@ -228,10 +232,13 @@ class Here:
     def __init__(self, request, shelf, installed):
         self._request, self._shelf, self._installed = request, shelf, installed
         self._user, self._asks = request.user, installed.spec.get("permissions", {})
+
         self.shelf = Shelf(shelf, self._asks, installed.key)
         self.asked, self.posted = request.GET, request.POST  # what the address and the form say
         self.is_form = request.method == "POST"
         self._private: dict[int, set[str]] = {}
+
+    _kind = property(lambda self: self._shelf.type)  # for said(…, here)
 
     @cached_property
     def _places(self) -> Places:

@@ -136,9 +136,10 @@ def _fetched(kind) -> list[dict]:
             continue
         for file in fetched.files_of(installed):
             says, needed = installed.feature.fetched[file.name], file.needed
+            name = installed.words.gettext(file.spec["name"])
             found.append({
                 "about": says["about"], "says": says["here" if file.is_here else "not_here"],
-                "needs": [{"name": file.spec["name"], "needs": needed.said, "fits": needed.fits()}],
+                "needs": [{"name": name, "needs": needed.said, "fits": needed.fits()}],
             })  # fmt: skip
     return found
 

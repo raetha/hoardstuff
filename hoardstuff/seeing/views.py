@@ -14,7 +14,7 @@ from hoardstuff.inventory import subjects
 from hoardstuff.inventory.access import open_to_change, shelve
 from hoardstuff.inventory.finding import Found
 from hoardstuff.inventory.models import Item
-from hoardstuff.inventory.wording import said
+from hoardstuff.inventory.wording import of_package
 from hoardstuff.plugins import running
 from hoardstuff.siteconfig.views import rows, save_rows
 
@@ -97,7 +97,7 @@ def settings(request):
     page = {
         "rows": rows("keywords"), "on": on(), "total": total, "free": needs.size(needs.room(), up=False),
         "needs": _rows(fetching.models()), "phrase_needs": _rows(fetching.readers()),
-        "kinds": [said(one.spec["name"]) for one in packages.COLLECTIONS if one.lookup in lookups()],
+        "kinds": [of_package(one, one.spec["name"]) for one in packages.COLLECTIONS if one.lookup in lookups()],
     }  # fmt: skip
     if page["on"]:
         page |= _told(fetching.chosen())

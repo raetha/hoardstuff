@@ -1,4 +1,4 @@
 {# The types a collection can be of, to pick one. #}
 <div class="f" role="radiogroup" aria-labelledby="type-label"><span class="label" id="type-label">{{ form.type.label }}</span><div class="kinds">
-  {% for kind in kinds %}<label><input type="radio" name="type" value="{{ kind.pk }}" required{% if form.type.value|stringformat:"s" == kind.pk|stringformat:"s" %} checked{% endif %}><span>{% type_mark kind %}{{ kind.name|said }}</span></label>{% endfor %}
+  {% for kind in kinds %}<label><input type="radio" name="type" value="{{ kind.pk }}" required{% if form.type.value|stringformat:"s" == kind.pk|stringformat:"s" %} checked{% endif %}><span>{% type_mark kind %}{{ kind.name|said:kind }}</span></label>{% endfor %}
 </div>{{ form.type.errors }}</div>

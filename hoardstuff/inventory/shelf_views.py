@@ -166,7 +166,7 @@ def _collection_page(request, shelf):
         if not shelf.public:
             private.withhold(request.user, *page)
         fixed = "" if series else sort
-        table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type.maker_label, fixed)}
+        table = {"columns": columns.fill(page), "headings": columns.headings(request, shelf.type, fixed)}
     sets = []
     if view == "series":
         narrowed = query or only or whose or where or picked
@@ -185,7 +185,10 @@ def _collection_page(request, shelf):
         asked |= pick.asked
     if only:
         asked[f"data.{field['key']}"] = facets.plain(only)
-    own = {"maker": said(shelf.type.maker_label) or _("Made by"), "series": said(shelf.type.series_label)}
+    own = {
+        "maker": said(shelf.type.maker_label, shelf.type) or _("Made by"),
+        "series": said(shelf.type.series_label, shelf.type),
+    }
     sorts = [(key, label or own[key]) for key, (label, _by) in SORTS.items() if not missing.get(key) or key == sort]
     outside = shelf.items.filter(box=None)
     total, standing = outside.count(), additions.standing(outside, shelf).count() if shelf.type.additions else None

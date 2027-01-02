@@ -107,7 +107,7 @@ def item_find(request, pk):
     asks = lookup.ASKS.get(shelf.type.lookup, {})
     context = {
         "shelf": shelf, "words": words, "result": result, "code": code, "wall_style": looks.wall_style(shelf.wall),
-        "asks": [(name, said(label), getattr(words, name) or "") for name, label in asks.items()],
+        "asks": [(name, said(label, shelf.type), getattr(words, name) or "") for name, label in asks.items()],
         "narrowed": any(getattr(words, name) for name in asks), "box": box, "tag": tags.waiting(request),
         "how_many": not box and shelf.type.has.in_piles,
         "can_fill": can_fill, "into": into and bundled.counted(request, into),

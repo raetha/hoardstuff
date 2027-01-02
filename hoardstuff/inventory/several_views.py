@@ -23,7 +23,6 @@ from .finding import Found
 from .forms import YEARS, ListField, NewPlaceField
 from .models import Action, Item
 from .places import Places
-from .wording import said
 
 SHOWN = 300  # things to tick on one page
 LEAVE = gettext_lazy("Leave as it is")
@@ -104,7 +103,7 @@ class ChangeForm(forms.Form):
                 options = {"yes": _("Yes"), "no": _("No")} if field.kind == "tick" else dict.fromkeys(field.options)
                 if field.path == "condition":
                     options = dict(Item.Condition.choices)
-                offered = [(value, shown or said(value)) for value, shown in options.items()]
+                offered = [(value, shown or field.choice(value)) for value, shown in options.items()]
                 if field.kind == "choice":
                     offered.append((NOTHING, _("Nothing")))
                 made = forms.ChoiceField(choices=[("", LEAVE), *offered], **plain)

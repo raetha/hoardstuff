@@ -57,7 +57,7 @@ Known work for later, most useful first within each group.
 - Read the text on a cover, spine or label with a small model for just that, to fill in a title or number.
 - Cut the background away around a photo of jewelry or a figure.
 - Optional help from a language model, such as describing a picture or filling in a whole form from it, with a key or a server of one's own. Never needed for anything: it is heavy to run at home, or paid.
-- Translate it. All text is marked; how to add a language is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
+- Translate it. All text is marked; how to add a language, to HoardStuff and to packages, is in `docs/development.md`, "Translations". A language written from right to left also needs the stylesheet looked over.
 
 ## For a public site
 

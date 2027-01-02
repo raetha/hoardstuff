@@ -54,7 +54,7 @@ class CollectionForm(AsOpened, forms.ModelForm):
         """*kinds* are the types to pick from. *groups* are the ones to share it with."""
         super().__init__(*args, **kwargs)
         self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
-        self.fields["type"].choices = [(kind.pk, said(kind.name)) for kind in kinds]
+        self.fields["type"].choices = [(kind.pk, said(kind.name, kind)) for kind in kinds]
         self.fields["wall"].choices = Collection._meta.get_field("wall").choices
         if self.instance.pk:
             # Items hold their type's fields, so a collection keeps the type it started with.
@@ -298,7 +298,7 @@ class ItemForm(AsOpened, forms.ModelForm):
         for name in [name for name in self.Meta.fields if name not in self.known]:
             del self.fields[name]
         for name, field in self.fields.items():
-            field.label = said(self.known[name].label) if name in self.known else field.label
+            field.label = self.known[name].called if name in self.known else field.label
         if "signed_by" in self.fields:
             self.fields["signed"].label = _("It's signed")
         # Longer than what is kept of it, since a copied address has all sorts of things behind the number.
@@ -331,10 +331,10 @@ class ItemForm(AsOpened, forms.ModelForm):
             self._ask_where()
         its_kind = self._its_kind(shelf)
         for spec in self.specs:
-            field = self._make(its_kind(spec))
+            field = self._make(its_kind(spec), shelf.type)
             field.initial = (self.instance.data or {}).get(spec["key"])
             if spec.get("hint"):
-                field.help_text = said(spec["hint"])
+                field.help_text = said(spec["hint"], shelf.type)
             if spec.get("only") and not field.initial:
                 field.only = ",".join(spec["only"])  # app.js hides it for the other formats
             if spec.get("of") and not field.initial:
@@ -404,15 +404,14 @@ class ItemForm(AsOpened, forms.ModelForm):
         return found
 
     @staticmethod
-    def _make(spec: dict) -> forms.Field:
-        label = said(spec["label"]) + (f" ({said(spec['unit'])})" if spec.get("unit") else "")
+    def _make(spec: dict, kind) -> forms.Field:
+        label = said(spec["label"], kind) + (f" ({said(spec['unit'], kind)})" if spec.get("unit") else "")
         match spec["kind"]:
             case "number":
                 return forms.FloatField(label=label, required=False, widget=forms.NumberInput(attrs={"step": "any"}))
             case "choice":
-                return forms.ChoiceField(
-                    label=label, required=False, choices=[("", "")] + [(o, said(o)) for o in spec.get("options", [])]
-                )
+                options = [(one, said(one, kind)) for one in spec.get("options", [])]
+                return forms.ChoiceField(label=label, required=False, choices=[("", ""), *options])
             case "date":
                 return forms.DateField(label=label, required=False, widget=forms.DateInput(attrs={"type": "date"}))
             case "list" if spec.get("spans"):

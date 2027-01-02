@@ -1,6 +1,9 @@
 """Finds text people see that isn't marked for translation. "Translations" in docs/development.md has the rules.
 
     .venv/bin/python scripts/check_words.py
+    .venv/bin/python scripts/check_words.py ../hoardstuff-marketplace/features/decks
+
+The second looks through a plugin, or a folder with several.
 
 It can't know everything. In Python it looks for sentences, and for what is given to a label, a help text, a message
 or a form's error. A line that ends in "# not shown" is left alone, and so is everything between
@@ -50,9 +53,11 @@ LEFT_ALONE = {
     "packages/code.py",
     "packages/for_plugins.py",
     "packages/plugin_checking.py",
+    "packages/po.py",
     "packages/releasing.py",
     "packages/service_checking.py",
     "packages/signing.py",
+    "packages/texts.py",
     "plugins/asking.py",  # the rest is for whoever makes a plugin
 }
 SENTENCE = re.compile(r"^[A-Z“].*[a-z]\S*\s+\S*[a-zA-Z]")
@@ -204,25 +209,27 @@ def in_script(source: str) -> list[tuple[int, str]]:
 KINDS = {".html": in_template, ".txt": in_template, ".py": in_code, ".js": in_script}
 
 
-def check() -> list[str]:
+def check(root: Path = ROOT) -> list[str]:
     problems = []
-    for path in sorted(ROOT.rglob("*")):
-        inside = path.relative_to(ROOT)
+    for path in sorted(root.rglob("*")):
+        inside = path.relative_to(root)
         if (
             path.suffix not in KINDS
             or not path.is_file()
-            or str(inside) in LEFT_ALONE
+            or root == ROOT
+            and str(inside) in LEFT_ALONE
             or {"vendor", "fonts", "migrations", "management", "locale"} & set(inside.parts)
         ):
             continue
-        find = in_plugin if "services" in inside.parts else KINDS[path.suffix]
+        is_service = "services" in path.relative_to(root.parent).parts or (path.parent / "service.json").exists()
+        find = in_plugin if is_service else KINDS[path.suffix]
         problems += [
-            f"hoardstuff/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(path.read_text())
+            f"{root.name}/{inside}:{line}: {' '.join(str(text).split())[:120]}" for line, text in find(path.read_text())
         ]
     return problems
 
 
 if __name__ == "__main__":
-    problems = check()
+    problems = [one for folder in sys.argv[1:] or [ROOT] for one in check(Path(folder).resolve())]
     print("\n".join(problems) or "Everything is marked.")
     sys.exit(bool(problems))
