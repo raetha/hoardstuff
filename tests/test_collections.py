@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 from django.urls import resolve, reverse
 
+from hoardstuff.accounts import two_step
 from hoardstuff.inventory import covers, identifiers
 from hoardstuff.inventory.models import Collection, CollectionType, Item, PersonalType
 from hoardstuff.lookup import Candidate
@@ -265,10 +266,17 @@ def _kind(slug):
     return CollectionType.objects.get(slug=slug)
 
 
+@pytest.fixture
+def sure(monkeypatch):
+    """Who it is was shown just now."""
+    monkeypatch.setattr(two_step, "confirmed", lambda request: True)
+
+
 def _offer(client, *slugs):
-    kinds = CollectionType.objects.all()
-    ticks = {"shown": [kind.pk for kind in kinds], "offered": [kind.pk for kind in kinds if kind.slug in slugs]}
-    return client.post(reverse("server_types"), ticks)
+    """Leaves only these types ticked in the marketplace."""
+    keys = {kind.slug: kind.slug if kind.builtin else f"own:{kind.pk}" for kind in CollectionType.objects.all()}
+    was = [keys[kind.slug] for kind in CollectionType.objects.filter(offered=True)]
+    return client.post(reverse("packages_several"), {"was": was, "ticked": [keys[slug] for slug in slugs]})
 
 
 def _offered(client):
@@ -301,15 +309,18 @@ def test_the_types_page_has_only_what_someone_has_to_do_with(client, people, she
     assert _mine(client) == ["Books"]
 
 
-def test_an_administrator_picks_the_types_of_the_server(client, people, shelf, book):
+def test_an_administrator_picks_the_types_of_the_server(client, people, shelf, book, sure):
     CollectionType.objects.create(slug="pens", name="Pens", noun="pen", created_by=people["sam"])
     client.force_login(people["alex"])
-    listed = client.get(reverse("server_types")).context["types"]
-    assert listed == list(CollectionType.objects.all())
-    assert {kind.slug for kind in listed if kind.total} == {"books"}
+    page = client.get(reverse("packages_several"))
+    assert {one.key for one, _ in page.context["types"]} == {
+        kind.slug for kind in CollectionType.objects.filter(builtin=True)
+    }
+    assert [one.key for one, total in page.context["types"] if total] == ["books"]
+    assert [kind.name for kind in page.context["made"]] == ["Pens"] and "Made by Sam" in page.text
     _offer(client, "music")
     assert _offered(client) == ["Music"]
-    assert [kind.name for kind in client.get(reverse("server_types")).context["types"] if kind.offered] == ["Music"]
+    assert [kind.name for kind in CollectionType.objects.filter(offered=True)] == ["Music"]
     new = {"name": "More", "type": _kind("books").pk, "wall": "moss"}
     assert client.post(reverse("collection_new"), new).status_code == 200  # nor by sending it anyway
     assert Collection.objects.count() == 1
@@ -326,7 +337,7 @@ def test_an_administrator_picks_the_types_of_the_server(client, people, shelf, b
     assert _mine(client) == ["Books"] and "Books" not in _offered(client)
 
 
-def test_a_server_can_offer_nothing(client, people):
+def test_a_server_can_offer_nothing(client, people, sure):
     client.force_login(people["alex"])
     _offer(client)
     page = client.get(reverse("collection_new"))
@@ -334,15 +345,31 @@ def test_a_server_can_offer_nothing(client, people):
     assert client.get("/").status_code == 200
 
 
-def test_a_type_that_came_while_the_page_was_open_stays_on(client, people):
+def test_only_what_someone_changed_is_saved(client, people, sure):
+    """A type can come while the page is open, and someone else can turn one off."""
     client.force_login(people["alex"])
-    client.post(reverse("server_types"), {"shown": [_kind("books").pk]})
-    assert not _kind("books").offered and _kind("music").offered
+    CollectionType.objects.filter(slug="stamps").update(offered=False)
+    client.post(reverse("packages_several"), {"was": ["books", "stamps"], "ticked": ["stamps"]})
+    assert not _kind("books").offered and _kind("music").offered and not _kind("stamps").offered
+
+
+def test_a_home_made_type_is_in_the_marketplace(client, people, sure):
+    pens = CollectionType.objects.create(slug="pens", name="Pens", noun="pen", created_by=people["sam"])
+    client.force_login(people["alex"])
+    address = reverse("packages_type", args=[pens.pk])
+    for do, on in (("off", False), ("on", True)):
+        client.post(address, {"do": do})
+        assert _kind("pens").offered == on
+        found = client.get(reverse("packages"), {"q": "pens", "state": "on" if on else "off"})
+        assert address in found.text and "Made by Sam" in found.text
+        assert address not in client.get(reverse("packages"), {"q": "pens", "state": "off" if on else "on"}).text
+    assert address not in client.get(reverse("packages"), {"section": "themes"}).text
+    assert client.post(reverse("packages_type", args=[_kind("books").pk]), {"do": "off"}).status_code == 404
 
 
 def test_only_an_administrator_picks_them(client, people):
     client.force_login(people["robin"])
-    assert client.get(reverse("server_types")).status_code == 403
+    assert client.get(reverse("packages_several")).status_code == 403
     assert _offer(client).status_code == 403
     assert _kind("books").offered
 

@@ -63,7 +63,7 @@ class Feature:
     # What the pages with the camera say when this knows things by their picture: "photo" for the button that takes a
     # photo, and "closest" for the one that shows what something looks most like.
     camera: dict[str, str] = {}
-    # What the page of data sources says about each file that it "fetches": what it is for ("about"), and what goes on
+    # What the page of services says about each file that it "fetches": what it is for ("about"), and what goes on
     # once it is "here" and as long as it is "not_here".
     fetched: dict[str, dict[str, str]] = {}
 

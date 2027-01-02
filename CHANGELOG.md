@@ -4,7 +4,7 @@ What changes for people who run HoardStuff. The format follows [Keep a Changelog
 
 ## [Unreleased]
 
-HoardStuff keeps track of what your household collects, on your own server. Start the container, open it in a browser, make your account and put up your first shelf.
+HoardStuff keeps track of what your household collects, on your own server. Start the container, open it in a browser, make your account and start your first collection.
 
 ### Added
 
@@ -25,7 +25,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Languages:** whoever runs the server picks the language it starts in, and each person can pick another one for themselves. English is the only one so far; others appear in the list as they are translated.
 - **Your own look:** whoever runs the server can give it its own colours and logo, for light and for dark pages.
 - **Collections for** books, DVDs and Blu-rays, music (CD, LP, cassette, digital), comics, board games, video games, LEGO sets, collectible card games, sports cards, coins, stamps, art, jewelry and furniture, plus types you make yourself, filled in by hand with the fields you choose, and with the columns you choose in the table. You can add your own fields to the built-in types too.
-- **Only what you collect:** you see the types you have collections of, and all the others when you start a new one. Whoever runs the server picks which types it offers, with one list for everyone. Turning one off leaves the collections that are there as they are.
+- **Only what you collect:** you see the types you have collections of, and all the others when you start a new one. Whoever runs the server picks which types it offers, in the marketplace, one at a time or many at once. Turning one off leaves the collections that are there as they are.
 - **Updates that look after your data:** the database follows each new version by itself, test builds too. It is checked every time HoardStuff starts, and what is missing is repaired without touching what you entered. A page under Server settings shows it.
 - **Lookups:** scan or type a barcode, ISBN or title, and the details and cover are filled in from Open Library, Google Books, MusicBrainz, Discogs, TMDB, BoardGameGeek, IGDB, Metron, the Grand Comics Database, Rebrickable, Brickset, Scryfall, TCGdex, YGOPRODeck, Wikidata and UPCitemdb. Scanning a stack can add each sure match by itself.
 - **Scan anything:** one scanner takes whatever you hold in front of it, a book, a film, a LEGO box, and puts it in the collection it belongs in. It keeps going from one to the next, and only asks when you have to choose, or have the thing already. Scan something in the wrong collection, and one tap finds the right one. **Add item** on the home page opens it.
@@ -103,7 +103,7 @@ HoardStuff keeps track of what your household collects, on your own server. Star
 - **Cards:** search Magic, Pokémon and Yu-Gi-Oh! at once, by name, set or number, and pick the printing you have. Keep the finish and the grade, and see a set in order. Statistics show each game by itself. Other games, sports cards, coins and stamps have their own fields to fill in.
 - **Large covers,** up to 2000 pixels, and your own pictures of anything, such as the page with the signature.
 - **One key for everyone:** whoever runs the server enters the keys for TMDB, IGDB, BoardGameGeek and others once, and they work for everybody. Metron and three services with market prices want each person to use their own, so those have a box that is only yours.
-- **Data sources by type:** see where your details and prices come from, with icons, and which of them are on, for every type or just one. Each key has a step-by-step guide for people who have never made one.
+- **Services by type:** see where your details and prices come from, with icons, and which of them are on, for every type or just one. Each key has a step-by-step guide for people who have never made one.
 - **Accounts for everyone:** each person has their own collections, and shares any of them with one person or a whole group.
 - **Families and friends:** make a group for each. A family's collections can belong to everyone in it, and its managers can change everything. Friends each look after their own things. People are asked before they are in a family.
 - **Children have things too:** whoever manages a family adds a small child by name, without a password or email address. Things can be theirs, and the parents look after them. When the child is old enough, let them sign in, and everything that was theirs still is.

@@ -25,9 +25,9 @@ Every type is offered when you start a collection. Nothing has to be turned on f
 
 ## Pick the types of your server
 
-If you run the server, **Server settings → Types** has every type, and the [marketplace](marketplace.md) has what goes with each. Untick what new collections shouldn't be, or use **Select all** and **Clear all**, and choose **Save**. This counts for everyone.
+If you run the server, you pick them in the [marketplace](marketplace.md#turn-something-on-or-off). Turn off what new collections shouldn't be, one at a time, or many at once under **Turn several on or off**, which has **Select all** and **Clear all**. This counts for everyone. The types that people here made are there too, with who made each.
 
-Unticking a type changes nothing about the collections that are there: people still see them, and add to them. Whoever made a type can always use it. A type that comes with an update starts ticked.
+Turning a type off changes nothing about the collections that are there: people still see them, and add to them. Whoever made a type can always use it. A type that comes with an update starts turned on.
 
 ## Your own fields
 
@@ -68,4 +68,4 @@ Choose **Make a new type** for anything else: pens, mugs, records of the other k
 - whether to look up their barcodes, or fill everything in by hand
 - which details to keep, and which of them get a column in the List view
 
-[The demo has fountain pens](https://raetha.github.io/hoardstuff/demo/pens-in-the-drawer/) as an example. Types you make can be used by everyone on your server, unless whoever runs it unticks them.
+[The demo has fountain pens](https://raetha.github.io/hoardstuff/demo/pens-in-the-drawer/) as an example. Types you make can be used by everyone on your server, unless whoever runs it turns them off.

@@ -146,7 +146,7 @@ def _begin_with_secret(name: str, signin: SecretSignIn, back: str) -> Pending:
     log.warning("%s didn't start a sign-in (%s, %s)", name, status, _reason(answer))
     if status in (400, 401, 403):
         raise ServiceError(
-            _("%(name)s doesn't know this server. Its owner has to check the key and secret under Data sources.")
+            _("%(name)s doesn't know this server. Its owner has to check the key and secret under Services.")
             % {"name": name}
         )
     raise ServiceError(_("%(name)s couldn't start signing in (%(status)s).") % {"name": name, "status": status})

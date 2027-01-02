@@ -4,13 +4,14 @@ import logging
 
 from django.contrib import messages
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import TESTS, extras, packages, siteconfig
 from hoardstuff.accounts.access import admin_required, confirm_first
+from hoardstuff.inventory import collecting
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.packages import installed
@@ -41,6 +42,17 @@ def wait(request):
     return answer
 
 
+def _own_types(words: list[str], state: str) -> list[CollectionType]:
+    """The types that people here made, which are no packages."""
+    made = [kind for kind in collecting.everything() if not kind.builtin]
+    return [
+        kind
+        for kind in made
+        if all(packages.plain(word) in packages.plain(kind.name) for word in words)
+        and {"on": kind.offered, "off": not kind.offered, "new": False}.get(state, True)
+    ]
+
+
 @never_cache
 @admin_required
 def every(request):
@@ -50,12 +62,17 @@ def every(request):
     state = request.GET.get("state", "") if request.GET.get("state") in catalog.STATES else ""
     found = [one for one in entries if one.matches(asked.split()) and one.is_now(state)]
     parts = [
-        (label, catalog.nested([one for one in found if one.section == key]))
+        (
+            label,
+            catalog.nested([one for one in found if one.section == key]),
+            _own_types(asked.split(), state) if key == "collections" else [],
+        )
         for key, label in catalog.SECTIONS.items()
         if section in ("", key)
     ]
     about = {
-        "parts": [part for part in parts if part[1]], "sections": catalog.SECTIONS.items(), "section": section,
+        "parts": [part for part in parts if part[1] or part[2]],
+        "sections": catalog.SECTIONS.items(), "section": section,
         "states": catalog.STATES.items(), "state": state, "asked": asked, "list": listing.latest(),
         "updates": [one for one in entries if one.update and one.on and not one.held],
         "looks": siteconfig.on(siteconfig.get("marketplace")), "changing": packages.changing(),
@@ -217,6 +234,51 @@ def update_all(request):
         installed.tidy()
         messages.success(request, _("Updated: %s.") % ", ".join(done))
     return _go_on(request, "packages")
+
+
+@admin_required
+@require_POST
+@confirm_first(back="packages")
+def own_type(request, pk):
+    """Whether new collections can be of a type that someone here made."""
+    kind = get_object_or_404(CollectionType, pk=pk, builtin=False)
+    kind.offered = request.POST.get("do") == "on"
+    kind.save(update_fields=["offered"])
+    text = _("%s is in use.") if kind.offered else _("%s is turned off. Collections of it stay as they are.")
+    messages.success(request, text % kind.name)
+    return redirect("packages")
+
+
+@never_cache
+@admin_required
+@confirm_first(back="packages_several")
+def several(request):
+    """Many at once, by ticks."""
+    if request.method == "POST":
+        ticked, was = {*request.POST.getlist("ticked")}, {*request.POST.getlist("was")}
+        for kind in CollectionType.objects.filter(builtin=False):
+            if (key := f"own:{kind.pk}") in ticked ^ was:
+                kind.offered = key in ticked
+                kind.save(update_fields=["offered"])
+        along = catalog.turn(ticked, was)
+        messages.success(request, _("Saved."))
+        if along:
+            text = _("These go with what you ticked and are turned off: %s. You can turn them on here.")
+            messages.info(request, text % ", ".join(one.name for one in along))
+        return _go_on(request, "packages")
+    here = [one for one in catalog.every() if one.here and not (one.extra and one.extra.pinned)]
+    kinds = collecting.everything()
+    totals = {kind.slug: kind.total for kind in kinds if kind.builtin}
+    about = {
+        "types": [(one, totals.get(one.key, 0)) for one in here if one.is_type],
+        "made": [kind for kind in kinds if not kind.builtin],
+        "more": [
+            (_("Within a type") if key == "collections" else name, found)
+            for key, name in catalog.SECTIONS.items()
+            if (found := [(one, one.kept(request.user)) for one in here if one.section == key and not one.is_type])
+        ],
+    }
+    return render(request, "packages_several.html", about)
 
 
 @never_cache
