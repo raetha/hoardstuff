@@ -16,6 +16,8 @@ from django.db import transaction
 log = logging.getLogger(__name__)
 JOBS: dict[str, tuple[timedelta, Callable]] = {}
 OF: dict[str, str] = {}  # the feature that a job is part of, by the job's name
+# What else gives jobs, by name, and only knows them once HoardStuff runs: those of plugins.
+MORE: list[Callable[[], dict[str, tuple[timedelta, Callable]]]] = []
 CHECK = 60  # seconds between looking for work
 # A run that was cut off, by a restart say, is taken over after this long. Keep runs well under it.
 LONGEST = timedelta(hours=1)
@@ -53,7 +55,7 @@ def run_due() -> None:
     from .models import Job
 
     clock.set_for(None)
-    for name, (interval, work) in JOBS.items():
+    for name, (interval, work) in {**JOBS, **{name: job for more in MORE for name, job in more().items()}}.items():
         if name in OF and not extras.is_on(OF[name]) or not _claim(name, timezone.now()):
             continue
         problem = ""

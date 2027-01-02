@@ -14,6 +14,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "hoardstuff.settings")
 os.environ["HOARDSTUFF_DATA_DIR"] = tempfile.mkdtemp(prefix="hoardstuff-sources-")
+# This one asks by itself, so it is off until someone turns it on.
+chosen = Path(os.environ["HOARDSTUFF_DATA_DIR"], "packages", "choices.json")
+chosen.parent.mkdir()
+chosen.write_text('{"off": [], "on": ["about-makers"], "held": {}}')
 
 import django  # noqa: E402
 import requests  # noqa: E402
@@ -61,6 +65,7 @@ from hoardstuff_service_upcitemdb import UpcItemDb  # noqa: E402
 from hoardstuff_service_wikidata import Wikidata  # noqa: E402
 from hoardstuff_service_ygoprodeck import YgoProDeck  # noqa: E402
 
+from hoardstuff.plugins import running, working  # noqa: E402
 from hoardstuff.plugins.looking import Thing  # noqa: E402
 
 # source, what to ask, a word the title must have, details that must be filled in, whether it has a cover
@@ -344,6 +349,43 @@ def show_what_shops_say() -> None:
         print("A shop's words for", code, "are", found.shop, "so it is for", found.sold_as, *found.problems)
 
 
+# Who made things, and when they were born: what the plugin About the makers finds by name.
+MAKERS = [
+    ("books", "Ursula K. Le Guin", "1929-10-21"), ("books", "J.R.R. Tolkien", "1892-01-03"),
+    ("comics", "Art Spiegelman", "1948-02-15"), ("music", "Björk", "1965-11-21"), ("music", "Daft Punk", ""),
+    ("screen", "Ridley Scott", "1937-11-30"), ("boardgames", "Klaus Teuber", "1952-06-25"),
+    ("art", "Vincent van Gogh", "1853-03-30"),
+]  # fmt: skip
+# Shown only, to see how many it finds of what people have.
+MORE_MAKERS = {
+    "books": ["Martha Wells", "Neal Stephenson", "Terry Pratchett", "Robin Wall Kimmerer", "Andy Weir"],
+    "comics": ["Jeff Smith", "Matt Fraction"], "music": ["Pink Floyd", "Joni Mitchell", "John Coltrane", "R.E.M."],
+    "screen": ["Denis Villeneuve", "Jonathan Lynn", "Joel Coen"], "boardgames": ["Uwe Rosenberg", "Cole Wehrle"],
+}  # fmt: skip
+
+
+def check_makers() -> int:
+    installed, failed = running.loaded()["about-makers"], 0
+    find_maker = sys.modules[type(installed.feature).__module__].find
+    work = working.Work(installed)
+    try:
+        for kind, name, born in MAKERS:
+            found = find_maker(work, name, kind)
+            print(f"{name}:", found)
+            if not found.get("page") or found["born"] != born:
+                failed += 1
+                print(f"::error title=About the makers::{name} ({kind}): {found}")
+                asked = {"action": "wbsearchentities", "search": name, "language": "en", "limit": 10, "format": "json"}
+                answer = work.ask("https://www.wikidata.org/w/api.php", asked)
+                print([(one["id"], one.get("label"), one.get("description")) for one in answer["search"]])
+        for kind, names in MORE_MAKERS.items():
+            for name in names:
+                print(f"{name}:", find_maker(work, name, kind) or "not sure who")
+    except SourceError as error:
+        print(f"::warning title=About the makers::{error}")
+    return failed
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     requests.get, requests.post = saying_why(requests.get), saying_why(requests.post)
@@ -436,6 +478,7 @@ def main() -> None:
     failed += check_additions()
     failed += check_amazon()
     failed += check_coin()
+    failed += check_makers()
     show_what_shops_say()
     sys.exit(1 if failed else 0)
 

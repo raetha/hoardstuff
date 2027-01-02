@@ -11,6 +11,7 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.lending import loans
 from hoardstuff.lending import views as lending
 from hoardstuff.lists import views as lists
+from hoardstuff.plugins import parts as plugins
 from hoardstuff.seeing import views as seeing
 from hoardstuff.tracking import views as tracking
 from hoardstuff.tracking.models import Personal
@@ -89,6 +90,7 @@ def item(request, pk):
     # What was made once isn't for sale there under its name.
     context |= {"amazon_page": page, "amazon_search": search if thing.collection.type.has.in_shops else ""}
     context |= borrowing | tracking.shown(user, thing) | lists.of_item(user, thing) | bundled.of_item(user, thing)
+    context["plugin_parts"] = plugins.of_item(request, thing)
     away = thing.lent and not thing.lent.free
     if not thing.box_id and not context.get("movable") and not away:
         context["open_places"] = places.open_to(thing)

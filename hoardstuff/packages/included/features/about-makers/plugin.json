@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "package": "about-makers",
+  "version": "1.0.0",
+  "name": "About the makers",
+  "about": "Who the writers, musicians, directors and artists in your collections are, from Wikidata, and whose birthday it is this week.",
+  "hoardstuff": "0.1.0",
+  "permissions": {
+    "things": "read",
+    "everywhere": true
+  },
+  "shows": ["things", "home"],
+  "jobs": { "look_up": 6 },
+  "websites": ["www.wikidata.org"],
+  "learns": {
+    "maker": {
+      "says": {
+        "item": { "text": 20 },
+        "about": { "text": 250 },
+        "born": { "text": 10 },
+        "died": { "text": 10 },
+        "page": { "text": 300 }
+      },
+      "days": 180
+    }
+  }
+}

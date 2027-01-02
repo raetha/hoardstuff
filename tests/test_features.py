@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from hoardstuff import packages
 from hoardstuff.inventory import features
 from hoardstuff.inventory.builtin_types import BUILTIN_TYPES
 from hoardstuff.inventory.models import CollectionType
@@ -40,7 +41,7 @@ def test_a_type_that_someone_made_has_what_it_is_looked_up_as():
     own = CollectionType(slug="own", name="My cards", lookup="cards", shape="box")
     assert "decks" in own.plugins and "card-scanning" in own.plugins and not own.has.flat
     assert own.series_label == "Series"
-    assert not CollectionType(slug="pens", name="Pens", shape="object").plugins
+    assert {*CollectionType(slug="pens", name="Pens", shape="object").plugins} == packages.EVERYWHERE
 
 
 def test_asking_the_database():

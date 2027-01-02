@@ -9,8 +9,10 @@ class Shown:
 
     template: str
     context: dict = field(default_factory=dict)
-    title: str = ""  # of a page of its own
+    title: str = ""  # of a page of its own, or the heading of a part on the page of a thing
     wide: bool = False  # whether the template makes its own margins
+    # The same for another program, of a part on a page of HoardStuff: texts, numbers, yes or no, lists and dicts.
+    data: dict | None = None
 
 
 @dataclass

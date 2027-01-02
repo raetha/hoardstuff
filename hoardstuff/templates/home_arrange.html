@@ -11,7 +11,7 @@
     <button class="btn" name="move" value="up:{{ part.key }}" aria-label="{% blocktranslate with name=part.name %}Move {{ name }} up{% endblocktranslate %}"{% if moved == part.key and way == "up" %} autofocus{% endif %}>↑</button>
     <button class="btn" name="move" value="down:{{ part.key }}" aria-label="{% blocktranslate with name=part.name %}Move {{ name }} down{% endblocktranslate %}"{% if moved == part.key and way == "down" %} autofocus{% endif %}>↓</button></li>{% endfor %}</ol>
   <p class="hide" role="status" data-said></p>
-  <p class="soft">{% has_extra "loans" as has_loans %}{% if has_loans %}{% translate "In progress, Added lately and On loan only show when there is something in them. A new collection comes last." %}{% else %}{% translate "In progress and Added lately only show when there is something in them. A new collection comes last." %}{% endif %}</p>
+  <p class="soft">{% translate "The parts that aren't a collection only show when there is something in them. A new one comes last." %}</p>
   <div class="row"><button class="btn go">{% translate "Save" %}</button><button class="btn" name="reset" value="1">{% translate "Back to how it started" %}</button></div>
   </form>
 </div>

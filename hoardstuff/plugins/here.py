@@ -1,4 +1,5 @@
-"""What a plugin gets to see and do: one person, looking at one collection. See features.py.
+"""What a plugin gets to see and do: one person, looking at one collection. See features.py. For one who looks at all
+of them, see around.py.
 
 What it is given are stand-ins, with only what a plugin may know of a thing. The real ones are behind a name with an
 underscore, which packages/code.py refuses."""
@@ -56,7 +57,7 @@ class Found(NamedTuple):
     mine: bool  # theirs, or everyone's
 
 
-@until_changed(most=50)
+@until_changed(most=400)  # each collection, by what each plugin makes of its things
 def _alike(shelf: int, how: Callable[[Told], Hashable]) -> dict[Hashable, list[tuple[int, int | None]]]:
     """The things of a collection by what *how* makes of them, each with whose it is. The same for whoever looks, so
     nothing of a person can be in it."""
@@ -99,6 +100,7 @@ class Thing:
     href = property(lambda self: self._item.href)
     has_picture = property(lambda self: bool(self._item.cover))
     small_picture = property(lambda self: self._item.small_cover_href)  # its address, when it has one
+    kind = property(lambda self: self._item.collection.type.lookup)  # as in a collection.json: "books"
     within = property(lambda self: self._item.collection.name)  # the name of its collection
 
     @property
@@ -178,7 +180,8 @@ class Bundle:
 
     @property
     def can_change(self) -> bool:
-        return self._here.shelf.can_add and keeping.can_change(self._kept, self._here._user)
+        shelf = self._here._shelf_of(self._kept)
+        return shelf.role in ADDS and keeping.can_change(self._kept, self._here._user)
 
     @property
     def owner(self) -> str:
@@ -203,6 +206,7 @@ class Shelf:
 
     n = property(lambda self: self._shelf.pk)
     name = property(lambda self: self._shelf.name)
+    kind = property(lambda self: self._shelf.type.lookup)  # as in a collection.json: "books"
     href = property(lambda self: reverse("collection", args=[self.n]))
     several = property(lambda self: len(self._shelf.people) > 1)  # whether more than one person has things in it
     can_add = property(lambda self: self._shelf.role in ADDS)
@@ -228,17 +232,15 @@ def _filled(known: dict) -> str:
     return urlencode({name: value for name, value in known.items() if value})
 
 
-class Here:
-    def __init__(self, request, shelf, installed):
-        self._request, self._shelf, self._installed = request, shelf, installed
-        self._user, self._asks = request.user, installed.spec.get("permissions", {})
+class Someone:
+    """One person who looks at something. What the stand-ins ask of a Here or an Around."""
 
-        self.shelf = Shelf(shelf, self._asks, installed.key)
-        self.asked, self.posted = request.GET, request.POST  # what the address and the form say
-        self.is_form = request.method == "POST"
+    def __init__(self, request, installed):
+        self._request, self._installed = request, installed
+        self._user, self._asks = request.user, installed.spec.get("permissions", {})
         self._private: dict[int, set[str]] = {}
 
-    _kind = property(lambda self: self._shelf.type)  # for said(…, here)
+    _kind = None  # the type it is about, for said(…, here), when it is only about one
 
     @cached_property
     def _places(self) -> Places:
@@ -248,6 +250,32 @@ class Here:
         if shelf.pk not in self._private:
             self._private[shelf.pk] = _private_in(shelf)
         return self._private[shelf.pk]
+
+    def _shelf_of(self, kept) -> Collection:
+        """The collection of a bundle, with the role that this person has there."""
+        raise NotImplementedError
+
+    def _known(self, numbers, shelves: dict[int, Collection]) -> dict[int, Thing]:
+        need(self._asks, "things")
+        items = Item.objects.filter(collection__in=list(shelves)).select_related("owner")
+        items = items.defer("search_text", "private_text", "notes", "synced", "edited").in_bulk(set(numbers))
+        return {item.pk: Thing(item, self) for item in shelve(items.values(), shelves)}
+
+
+class Here(Someone):
+    """One person, looking at one collection."""
+
+    _kind = property(lambda self: self._shelf.type)
+
+    def __init__(self, request, shelf, installed):
+        super().__init__(request, installed)
+        self._shelf = shelf
+        self.shelf = Shelf(shelf, self._asks, installed.key)
+        self.asked, self.posted = request.GET, request.POST  # what the address and the form say
+        self.is_form = request.method == "POST"
+
+    def _shelf_of(self, kept) -> Collection:
+        return self._shelf
 
     @cached_property
     def _shelves(self) -> dict[int, Collection]:
@@ -391,10 +419,7 @@ class Here:
 
     def known(self, numbers) -> dict[int, Thing]:
         """The things with these numbers, from all those collections."""
-        need(self._asks, "things")
-        items = Item.objects.filter(collection__in=list(self._shelves)).select_related("owner")
-        items = items.defer("search_text", "private_text", "notes", "synced", "edited").in_bulk(set(numbers))
-        return {item.pk: Thing(item, self) for item in shelve(items.values(), self._shelves)}
+        return self._known(numbers, self._shelves)
 
     def rows_of(self, things: list[Thing]) -> None:
         """Finds out for each of these where its copies are: `rows` and `free`."""

@@ -164,7 +164,7 @@ def _with_types(every: list[Package]) -> tuple[list[Package], list[Package]]:
 INCLUDED_VERSIONS: dict[str, str] = {}  # of those that come with HoardStuff
 USED = installed.word()  # what was chosen when this process started
 EVERY = dict(sorted(_every().items()))
-_OFF = {*installed.choices()["off"]}
+_CHOSEN = installed.choices()
 
 
 def _on(section: str) -> list[Package]:
@@ -173,13 +173,14 @@ def _on(section: str) -> list[Package]:
         package
         for package in EVERY.values()
         if package.section == section
-        and (package.key not in _OFF or section == "collections" and "of" not in package.spec)
+        and (not installed.is_off(package.spec, _CHOSEN) or section == "collections" and "of" not in package.spec)
     ]
 
 
 COLLECTIONS, SUBTYPES = _with_types(_on("collections"))
 THEMES = {package.key: package for package in _on("themes")}
 PLUGINS = {package.key: package for package in _on("features")}  # plugins/running.py runs them
+EVERYWHERE = {key for key, package in PLUGINS.items() if "everywhere" in package.spec.get("permissions", {})}
 SERVICES = {package.key: package for package in _on("services")}  # and plugins/loading.py these
 
 
@@ -248,14 +249,22 @@ def about_type(kind) -> dict:
     return kind.builtin and _BY_SLUG.get(kind.slug) or about(kind.lookup)
 
 
+def plugins_of_type(kind) -> dict[str, dict]:
+    """The plugins for a CollectionType: those that its package names, each with what it tells the plugin, and those
+    for every type."""
+    return dict.fromkeys(EVERYWHERE, {}) | about_type(kind).get("plugins", {})
+
+
 def plugins_of(lookup: str) -> dict[str, dict]:
     """The plugins that the package of a type names, each with what it tells the plugin about the type as a whole."""
     return about(lookup).get("plugins", {})
 
 
 def with_plugin(plugin: str) -> set[str]:
-    """How the types that name a plugin are looked up."""
-    return {package.lookup for package in COLLECTIONS if plugin in package.spec.get("plugins", {})}
+    """How the types that a plugin is for are looked up, among those that come as a package."""
+    return {
+        package.lookup for package in COLLECTIONS if plugin in EVERYWHERE or plugin in package.spec.get("plugins", {})
+    }
 
 
 def told(plugin: str, maker: str) -> dict:

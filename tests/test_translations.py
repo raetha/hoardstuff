@@ -157,7 +157,7 @@ def test_a_package_with_a_wrong_translation(books, content, says):
 
 def test_the_texts_of_pages_are_those_that_django_looks_for():
     """Django asks for a text by exactly what is in a page, so a difference here would never be found."""
-    pattern = re.compile(r"""\b(?:n|p)?gettext\((.*?)\)(?=\s|$)""", re.DOTALL)
+    pattern = re.compile(r"""(?:\b(?:n|p)?gettext|(?<!\w)_)\((.*?)\)(?=\s|$)""", re.DOTALL)
     for path in sorted((packages.INCLUDED / "features").glob("*/templates/*.html")):
         source = path.read_text(encoding="utf-8")
         theirs = django_template.templatize(source, origin=path.name)

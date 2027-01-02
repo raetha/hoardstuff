@@ -1,0 +1,2 @@
+<ul class="facing">{% for one in people %}<li><div>{% picture one.thing %}</div>
+  <p><a href="{{ one.href }}">{{ one.name }}</a><span>{% blocktranslate trimmed with day=one.born|date:_("j F Y") %}born on {{ day }}{% endblocktranslate %}<br>{% blocktranslate trimmed count many=one.many %}{{ many }} thing{% plural %}{{ many }} things{% endblocktranslate %}</span></p></li>{% endfor %}</ul>

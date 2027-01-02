@@ -13,6 +13,7 @@ from hoardstuff.lending.models import Loan
 from hoardstuff.tracking.models import Personal
 
 ARRANGE = "/arrange/"
+ROUND = "plugin-round-years"  # a part from a plugin, at the end until someone moves it
 
 
 @pytest.fixture
@@ -41,7 +42,7 @@ def test_shelves_start_by_name_and_empty_sections_dont_show(robin, shelf, films,
     assert shown(robin) == ["lately", key(films), key(shelf)]
     old(book)
     assert shown(robin) == [key(films), key(shelf)]
-    assert in_list(robin.get(ARRANGE)) == ["going", "lately", key(films), key(shelf), "loans"]
+    assert in_list(robin.get(ARRANGE)) == ["going", "lately", key(films), key(shelf), "loans", ROUND]
 
 
 def test_someone_arranges_their_page_and_nobody_elses(robin, client, people, shelf, films, book):
@@ -54,7 +55,7 @@ def test_someone_arranges_their_page_and_nobody_elses(robin, client, people, she
     # What is left out can still be opened from here.
     assert page.context["left_out"] == [films]
     assert reverse("collection", args=[films.pk]) in page.text
-    assert in_list(robin.get(ARRANGE)) == order
+    assert in_list(robin.get(ARRANGE)) == [*order, ROUND]
     client.force_login(people["sam"])
     assert shown(client) == ["lately", key(shelf)]
 
@@ -66,12 +67,12 @@ def test_a_new_collection_comes_last(robin, people, shelf):
 
 
 def test_without_scripts_the_buttons_move_a_part_but_keep_nothing(robin, people, shelf, films):
-    order = ["going", "lately", "loans", key(films), key(shelf)]
+    order = ["going", "lately", "loans", key(films), key(shelf), ROUND]
     answer = robin.post(ARRANGE, {"part": order, "show": ["lately"], "move": f"up:{key(shelf)}"})
-    assert in_list(answer) == ["going", "lately", "loans", key(shelf), key(films)]
+    assert in_list(answer) == ["going", "lately", "loans", key(shelf), key(films), ROUND]
     assert [part.key for part in answer.context["parts"] if part.shown] == ["lately"]
     assert answer.text.count("autofocus") == 1
-    for move, same in (("up:going", order), (f"down:{key(shelf)}", order), ("up:nonsense", order), ("", order)):
+    for move, same in (("up:going", order), (f"down:{ROUND}", order), ("up:nonsense", order), ("", order)):
         assert in_list(robin.post(ARRANGE, {"part": order, "move": move})) == same
     people["robin"].refresh_from_db()
     assert people["robin"].home == {}
@@ -88,7 +89,7 @@ def test_only_collections_they_can_see_are_kept(robin, people, shelf):
     secret = Collection.objects.create(owner=people["alex"], name="Alex's secret", type=shelf.type)
     robin.post(ARRANGE, {"part": [key(secret), "nonsense", key(shelf)], "show": [key(secret), key(shelf)]})
     people["robin"].refresh_from_db()
-    assert people["robin"].home == {"order": [key(shelf), "going", "lately", "loans"], "hidden": []}
+    assert people["robin"].home == {"order": [key(shelf), "going", "lately", "loans", ROUND], "hidden": []}
     assert "secret" not in robin.get("/").text + robin.get(ARRANGE).text
 
 

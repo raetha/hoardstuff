@@ -30,6 +30,14 @@ Types that [someone here made](types.md#your-own-types) stand below the others, 
 
 Some types have more within them: Magic, Pokémon and Yu-Gi-Oh! stand under **Card games**. Each can be on or off by itself. Turn one on, and the type it adds to comes on with it.
 
+## Features that start off
+
+A feature that asks other websites by itself is off until you turn it on, also after an update. One that comes with HoardStuff does that: **About the makers**. It says on the page of a thing who wrote, sang, directed or painted it, with a link to Wikipedia, and has a part on the home page for birthdays this week.
+
+To find them, your server sends the names of the makers in everyone's collections to Wikidata, without saying who has what. It asks about up to 100 names every six hours, so a big collection takes some days. Names that fit more than one person are left out, and so are some that Wikidata describes differently.
+
+Its page in the marketplace says when it last looked, and whether that went well.
+
 ## Lists, wish lists and loans
 
 [Lists and favorites](lists.md), [wish lists](wishes.md) and [loans](lending.md) are part of HoardStuff itself, so there is nothing to update or add. You can still turn off each of them for everyone on your server. It counts at once.
