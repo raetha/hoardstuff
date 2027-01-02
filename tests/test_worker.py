@@ -112,7 +112,7 @@ def certified(monkeypatch, settings, tmp_path, port):
     monkeypatch.setattr(https, "PORT", port)
     certificate.save(*make(HOST), certificate.UPLOADED)
     trusting = ssl.create_default_context(cadata=certificate.saved().read_text().split("-----BEGIN PRIVATE")[0])
-    trusting.minimum_version = ssl.TLSVersion.TLSv1_2
+    trusting.minimum_version = ssl.TLSVersion.TLSv1_3
     yield trusting
 
 
@@ -272,6 +272,22 @@ def test_https_has_its_own_port_and_waits_for_nobody(serve, monkeypatch, setting
         until(lambda: one.gone)
         assert len(answer(secure, LARGE)) == LARGE
         assert ended(connect(GET))  # no http here
+
+
+def test_https_is_tls_1_3_and_post_quantum(serve, monkeypatch, settings, tmp_path):
+    one, connect = serve()
+    with certified(monkeypatch, settings, tmp_path, one.sockets[0].getsockname()[1]) as trusting:
+        secure = trusting.wrap_socket(connect(), server_hostname=HOST)
+        assert secure.version() == "TLSv1.3"
+        if ssl.OPENSSL_VERSION_INFO >= (3, 5):  # as in the image. CI's own Python may have an older one.
+            assert secure.group() == "X25519MLKEM768"
+            trusting.set_groups("X25519")  # a browser that can't
+            assert trusting.wrap_socket(connect(), server_hostname=HOST).group().lower() == "x25519"
+        old = ssl.create_default_context()
+        old.check_hostname, old.verify_mode = False, ssl.CERT_NONE
+        old.maximum_version = ssl.TLSVersion.TLSv1_2
+        with pytest.raises((ssl.SSLError, ConnectionError)):
+            old.wrap_socket(connect())
 
 
 def test_https_without_a_certificate_ends_at_once(serve, monkeypatch, settings, tmp_path):

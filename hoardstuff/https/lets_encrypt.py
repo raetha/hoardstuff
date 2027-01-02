@@ -109,7 +109,7 @@ def _client() -> client.ClientV2:
     if known:
         key = josepy.JWK.from_json(held["key"])
     else:
-        key = josepy.JWKRSA(key=rsa.generate_private_key(public_exponent=65537, key_size=2048))
+        key = josepy.JWKRSA(key=rsa.generate_private_key(public_exponent=65537, key_size=3072))
     net = Network(key, user_agent=f"HoardStuff/{VERSION}")
     service = client.ClientV2(client.ClientV2.get_directory(directory(), net), net)
     if known:

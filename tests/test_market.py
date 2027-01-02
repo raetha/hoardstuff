@@ -1,6 +1,5 @@
 """The marketplace: what is signed, what may be added, which version is used, and its pages."""
 
-import base64
 import io
 import json
 import shutil
@@ -10,13 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import (
-    Encoding,
-    NoEncryption,
-    PrivateFormat,
-    PublicFormat,
-    load_pem_private_key,
-)
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 from django.contrib.messages import get_messages
 from django.urls import reverse
 from django.utils import translation
@@ -34,15 +27,9 @@ KEY, OTHER, TESTER = (
 )
 
 
-def public(key: str) -> str:
-    """The other half of a key, as signing.py has it."""
-    raw = load_pem_private_key(key.encode(), None).public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
-    return base64.b64encode(raw).decode()
-
-
 @pytest.fixture(autouse=True)
 def data(tmp_path, monkeypatch):
-    monkeypatch.setattr(signing, "KEYS", (public(KEY),))
+    monkeypatch.setattr(signing, "KEYS", (signing.other_half(KEY),))
     monkeypatch.setattr(installed, "data", lambda: tmp_path / "data")
     monkeypatch.setattr(packages, "USED", "")
     (tmp_path / "data").mkdir()
@@ -142,7 +129,7 @@ def as_a_test_build(monkeypatch):
     monkeypatch.setattr(packages, "TESTS", True)
     monkeypatch.setattr(signing, "TESTS", True)
     monkeypatch.setattr(listing, "TESTS", True)
-    monkeypatch.setattr(signing, "TEST_KEYS", (public(TESTER),))
+    monkeypatch.setattr(signing, "TEST_KEYS", (signing.other_half(TESTER),))
 
 
 def test_versions_for_testing(tmp_path, market, data, db, monkeypatch, as_a_test_build):
@@ -295,6 +282,25 @@ def test_what_was_changed_on_the_disk_does_not_run(market, data, harm):
     else:
         (place / signing.SIGNATURE).unlink()
     assert packages._every()["decks"].origin == "included"
+
+
+def test_both_signatures_have_to_be_right():
+    ours, others = (signing.sign(signing.LIST, b"said", key).split() for key in (KEY, OTHER))
+    signing.check(signing.LIST, b"said", b" ".join(ours))
+    forged = [
+        ours[:1],  # as if there were no second one
+        ours[:2],
+        [others[0], *ours[1:]],  # one of the two, by whoever can forge only that
+        [ours[0], *others[1:]],  # right in itself, with a public key that isn't ours
+        [ours[0], others[1], ours[2]],
+        [b"?"],
+        [],
+    ]
+    for parts in forged:
+        with pytest.raises(signing.NotSigned):
+            signing.check(signing.LIST, b"said", b" ".join(parts))
+    # A key whose second half isn't known here yet
+    signing.check(signing.LIST, b"said", b" ".join(ours), (signing.Key(signing.other_half(KEY).ed25519),))
 
 
 def test_a_signed_one_cannot_pass_for_another_version(market, data):

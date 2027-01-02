@@ -7,6 +7,7 @@ import time
 import cbor2
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey
 from cryptography.hazmat.primitives.hashes import SHA256
 from django.core.management import CommandError, call_command
 from django.urls import reverse
@@ -23,8 +24,9 @@ HOME = {"HTTP_HOST": "localhost"}  # a name passkeys work at without https
 class Key:
     """A security key made of software: answers the way a browser and its passkey would."""
 
-    def __init__(self, origin="http://localhost", site="localhost"):
-        self.private = ec.generate_private_key(ec.SECP256R1())
+    def __init__(self, origin="http://localhost", site="localhost", quantum=False):
+        self.private = MLDSA65PrivateKey.generate() if quantum else ec.generate_private_key(ec.SECP256R1())
+        self.quantum = quantum
         self.id = hashlib.sha256(str(id(self)).encode()).digest()
         self.origin, self.site, self.count, self.verified = origin, site, 0, True
 
@@ -43,8 +45,12 @@ class Key:
 
     def create(self, options):
         self.handle = base64url_to_bytes(options["user"]["id"])
-        point = self.private.public_key().public_numbers()
-        public = cbor2.dumps({1: 2, 3: -7, -1: 1, -2: point.x.to_bytes(32), -3: point.y.to_bytes(32)})
+        if self.quantum:
+            assert options["pubKeyCredParams"][0]["alg"] == -49
+            public = cbor2.dumps({1: 7, 3: -49, -1: self.private.public_key().public_bytes_raw()})
+        else:
+            point = self.private.public_key().public_numbers()
+            public = cbor2.dumps({1: 2, 3: -7, -1: 1, -2: point.x.to_bytes(32), -3: point.y.to_bytes(32)})
         extra = bytes(16) + struct.pack(">H", len(self.id)) + self.id + public
         client, data = self._parts("webauthn.create", options, extra)
         made = cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": data})
@@ -52,7 +58,8 @@ class Key:
 
     def get(self, options):
         client, data = self._parts("webauthn.get", options)
-        signature = self.private.sign(data + hashlib.sha256(client).digest(), ec.ECDSA(SHA256()))
+        how = () if self.quantum else (ec.ECDSA(SHA256()),)
+        signature = self.private.sign(data + hashlib.sha256(client).digest(), *how)
         return self._answer(clientDataJSON=client, authenticatorData=data, signature=signature, userHandle=self.handle)
 
 
@@ -173,6 +180,15 @@ def test_a_passkey_signs_in_by_itself(client, people, key):
     assert Passkey.objects.get().last_used
 
 
+def test_a_post_quantum_passkey(client, people):
+    client.force_login(people["robin"])
+    two_step_key = Key(quantum=True)
+    add_passkey(client, two_step_key)
+    assert Passkey.objects.get().name
+    client.post(reverse("logout"), **HOME)
+    assert use_passkey(client, two_step_key, next="/types/").url == "/types/"
+
+
 def test_with_a_passkey_the_password_alone_is_not_enough(client, key):
     assert client.post(reverse("login"), PASSWORD, **HOME).url == reverse("login_check")
     assert not signed_in(client)
@@ -261,6 +277,20 @@ def test_an_old_session_has_to_confirm_before_changing_anything(client, people, 
     assert "isn&#x27;t right" in client.post(reverse("confirm"), {"password": "wrong"}).text
     client.post(reverse("confirm"), {"password": "a-long-secret"})
     assert client.get(reverse("authenticator")).status_code == 200
+
+
+def test_an_older_way_to_keep_a_password_is_replaced_without_signing_out(client, people, settings):
+    from hoardstuff.settings import PASSWORD_HASHERS
+
+    settings.PASSWORD_HASHERS = PASSWORD_HASHERS[1:]
+    robin = people["robin"]
+    robin.set_password("a-long-secret")
+    robin.save()
+    client.force_login(robin)
+    settings.PASSWORD_HASHERS = PASSWORD_HASHERS
+    client.post(reverse("confirm"), {"password": "a-long-secret"})
+    robin.refresh_from_db()
+    assert robin.password.startswith("scrypt$") and client.get(reverse("account")).status_code == 200
 
 
 def test_an_old_session_has_to_confirm_before_changing_other_people(client, people, monkeypatch):

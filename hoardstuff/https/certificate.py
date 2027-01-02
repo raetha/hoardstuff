@@ -181,7 +181,9 @@ def note(**changes) -> None:
 
 def _context(certificate: Path, key: Path) -> ssl.SSLContext:
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-    context.minimum_version = ssl.TLSVersion.TLSv1_2  # as Python does by itself, whatever it does later
+    # Every browser since 2020 knows it. How keys are agreed on stays OpenSSL's choice: from 3.5 on, which the image
+    # has, it takes the post-quantum way (X25519MLKEM768) with every browser that can, and X25519 with the others.
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
     context.load_cert_chain(certificate, key)
     return context
 

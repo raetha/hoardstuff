@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 import time
@@ -6,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import jwt
 import pytest
 import requests
-from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.asymmetric import mldsa, rsa
 from django.urls import reverse
 
 from hoardstuff import siteconfig
@@ -461,6 +462,34 @@ def test_names_from_userinfo_only_for_the_same_person(client, there, people):
 
 
 # ---- Google
+
+
+@pytest.mark.parametrize("harm", ["", "signature", "kind", "key"])
+def test_a_service_that_signs_post_quantum(client, there, linked, monkeypatch, harm):
+    def text(some):
+        return base64.urlsafe_b64encode(some).rstrip(b"=").decode()
+
+    private = mldsa.MLDSA65PrivateKey.generate()
+    public = mldsa.MLDSA65PrivateKey.generate() if harm == "key" else private
+    key = {"kty": "AKP", "alg": "ML-DSA-44" if harm == "kind" else "ML-DSA-65", "kid": "one"}
+    key["pub"] = text(public.public_key().public_bytes_raw())
+    there.about["id_token_signing_alg_values_supported"] = ["ML-DSA-65"]
+    plain, answer = there.sign, there.request
+
+    def sign(nonce, **claims):
+        plain(nonce, **claims)
+        said = there.token["id_token"].split(".")[1]
+        signed = text(b'{"alg": "ML-DSA-65", "kid": "one"}') + "." + said
+        signature = private.sign(signed.encode() + (b"?" if harm == "signature" else b""))
+        there.token["id_token"] = f"{signed}.{text(signature)}"
+
+    def request(method, url, **more):
+        return Answer({"keys": [key]}) if url.endswith("/jwks/") else answer(method, url, **more)
+
+    monkeypatch.setattr(there, "sign", sign)
+    monkeypatch.setattr(requests, "request", request)
+    there.visit(client)
+    assert who(client) == (None if harm else "robin")
 
 
 def test_google_only_lets_strangers_in_when_anyone_may_sign_up(client, there, people):

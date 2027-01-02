@@ -205,6 +205,10 @@ if [ "$kind" = sqlite ]; then
     grep -F "csrfmiddlewaretoken" "$work/login" > /dev/null || { docker logs "$name-acme" 2>&1 | tail; fail "no https"; }
     openssl s_client -connect "$secure" -servername hoard.test < /dev/null 2> /dev/null |
         openssl x509 -noout -ext subjectAltName | grep -F hoard.test > /dev/null || fail "the certificate is for another name"
+    agreed=$(inside 'import socket, ssl; c = ssl._create_unverified_context(); s = c.wrap_socket(socket.create_connection(("127.0.0.1", 8443))); print(s.version(), s.group())')
+    [ "$agreed" = "TLSv1.3 X25519MLKEM768" ] || fail "https isn't post-quantum: $agreed"
+    inside 'from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA65PrivateKey as K; K.generate().sign(b"x")' ||
+        fail "it can't check post-quantum signatures"
     options=()
 fi
 

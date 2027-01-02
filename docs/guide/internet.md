@@ -20,7 +20,7 @@ There is a ready example for each of these. Pick the one you know, or Caddy if y
 | [Traefik](../../examples/internet/traefik) | Yes | Does without Docker's socket, which would hand over the whole server to whoever breaks into Traefik |
 | [nginx](../../examples/internet/nginx) | Yes | Gets its certificate by itself, without certbot |
 
-All three get a free certificate from Let's Encrypt and renew it, throw away made-up addresses, hold back requests that never end, and refuse to let anyone make the first account from outside.
+All three get a free certificate from Let's Encrypt and renew it, take TLS 1.3 only, with [post-quantum encryption](encryption.md) for browsers that can, throw away made-up addresses, hold back requests that never end, and refuse to let anyone make the first account from outside.
 
 ## Set it up
 
@@ -83,6 +83,7 @@ Everything above still counts. Check these in your own setup:
 - **Nobody can open `/setup` from outside.** Whoever makes the first account runs the server. The page asks for a code from the container's log, and this is a second lock on it.
 - **Files up to 210 MB get through,** or imports and pictures fail. nginx allows 1 MB unless you set `client_max_body_size`. Only a [complete export](export.md#bring-an-export-back) that you bring back can be larger.
 - **The proxy waits until a request is whole before it passes it on,** and limits how many one address can have open. HoardStuff can cope with those itself, but this way they never reach it. nginx waits by itself, Traefik needs its `buffering` middleware, and Caddy needs `request_buffers`.
+- **The proxy takes TLS 1.3 only,** and is new enough for [post-quantum encryption](encryption.md): Traefik 3.5, Caddy 2.10, or nginx with OpenSSL 3.5. None of them needs a setting for the second.
 - **The proxy sends HSTS,** which keeps browsers on https. HoardStuff doesn't.
 - **Names you don't use get no answer,** so that people who try every address on the internet find nothing.
 - **The proxy's own dashboard isn't on the internet.** For Traefik that is port 8080, and for Nginx Proxy Manager port 81.
@@ -94,7 +95,15 @@ Everything above still counts. Check these in your own setup:
 1. Give Traefik a fixed address on the network it shares with your services, so that HoardStuff can trust that address alone. Set `ipv4_address` for it in Traefik's own Compose file. On the network, set a `subnet`, and an `ip_range` that leaves the address out, or Docker may give it to something else.
 2. Copy `compose.yaml` and [`.env.example`](../../examples/internet/.env.example) (as `.env`) to a folder of their own. Fill in `DOMAIN` and the lines that start with `TRAEFIK_`.
 3. Start it with `docker compose up -d`, and make the first account with `docker compose exec hoardstuff python3 entrypoint.py createsuperuser`.
-4. [Close off your home network](#keep-it-away-from-your-other-devices). HoardStuff's way out is a network of its own, so the script leaves Traefik and your other services as they are. HoardStuff can still reach what shares Traefik's network, so keep things there that ask for a password.
+4. Have Traefik take TLS 1.3 only. Labels can't say that, so it goes in a file that Traefik reads (its `file` provider), and then counts for all your sites:
+
+   ```yaml
+   tls:
+     options:
+       default:
+         minVersion: VersionTLS13
+   ```
+5. [Close off your home network](#keep-it-away-from-your-other-devices). HoardStuff's way out is a network of its own, so the script leaves Traefik and your other services as they are. HoardStuff can still reach what shares Traefik's network, so keep things there that ask for a password.
 
 This Traefik most likely has Docker's socket, which gives whoever breaks into Traefik the whole server, even when it's mounted read-only. A socket proxy in between, which only lets Traefik look at containers, makes that much smaller.
 
@@ -112,6 +121,8 @@ A tunnel needs no open port, and hides your home's address. In return, Cloudflar
 2. Make the first account, as in [Set it up](#set-it-up), before you give the tunnel a name.
 3. [Close off your home network](#keep-it-away-from-your-other-devices). `cloudflared` can then reach HoardStuff and nothing else in your home, whatever is set at Cloudflare.
 4. At Cloudflare, lead your name to `http://hoardstuff:8000`, and start the rest with `docker compose up -d`.
+
+Visitors reach Cloudflare and not your server, so TLS is set there: under **SSL/TLS → Edge Certificates**, set **Minimum TLS Version** to 1.3.
 
 HoardStuff sees who visitors really are, since Cloudflare passes that on. If only a few people need to get in, put Cloudflare Access in front as well: strangers then don't even reach the sign-in page. Public links and linked accounts may need an exception there.
 
