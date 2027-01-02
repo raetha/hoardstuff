@@ -16,6 +16,7 @@ from hoardstuff.inventory.models import CollectionType, Item
 from hoardstuff.inventory.picture_views import cover_of
 from hoardstuff.inventory.places import Places
 from hoardstuff.lending import loans
+from hoardstuff.plugins import parts
 from hoardstuff.siteconfig.models import Setting
 
 from . import shapes, telling
@@ -77,7 +78,7 @@ def summary(request):
             "lent": len(lent), "late": sum(1 for loan in lent if loan.late),
             "borrowed": len(loans.borrowed_by(request.user, seen.shelves)),
         }  # fmt: skip
-    return found
+    return found | {"plugins": parts.home_data(request)}
 
 
 # ---- types and collections
@@ -167,13 +168,32 @@ def _found(request, *ours: str) -> Found:
     return found
 
 
-def _number(request, name: str, usual: int, most: int) -> int:
+def number_of(request, name: str, usual: int, most: int) -> int:
     text = request.GET.get(name, "")
     found = asked.number(text) if text else usual
     if not 1 <= found <= most:
         says = _("Send a number from 1 to %(most)s.") % {"most": most}
         raise Wrong(400, "wrong_number", says, fields={name: [says]})
     return found
+
+
+PAGES = (
+    Asked("page", "Which page.", NUMBER | {"default": 1}),
+    Asked("per_page", "How many things on a page.", NUMBER | {"maximum": MOST, "default": USUAL}),
+)
+
+
+def paged(request, rows, tell) -> dict:
+    """One page of these rows, in the shape of shapes.page_of(). *tell* says what an answer has of some of them."""
+    page, many = number_of(request, "page", 1, 10**9), number_of(request, "per_page", USUAL, MOST)
+    total = len(rows) if isinstance(rows, list) else rows.count()
+    pages = max(1, -(-total // many))
+    onward = request.GET.copy()
+    onward["page"] = page + 1
+    return {
+        "items": tell(rows[(page - 1) * many : page * many]), "total": total, "page": page, "pages": pages,
+        "next": f"{request.path}?{onward.urlencode()}" if page < pages else None,
+    }  # fmt: skip
 
 
 SEARCH = (
@@ -195,8 +215,7 @@ SEARCH = (
             Asked("ids", f"The numbers of up to {MOST} things, with commas between them. What you can't see isn't in "
                   "the answer. This goes by itself: it can't be combined with a search."),
             Asked("sort", "The order.", {"type": "string", "enum": sorted(SORTS), "default": "title"}),
-            Asked("page", "Which page.", NUMBER | {"default": 1}),
-            Asked("per_page", "How many things on a page.", NUMBER | {"maximum": MOST, "default": USUAL})))  # fmt: skip
+            *PAGES))  # fmt: skip
 def items(request):
     if "ids" in request.GET:
         return _by_number(request)
@@ -204,22 +223,20 @@ def items(request):
     if sort not in SORTS:
         says = _("There is no such order.")
         raise Wrong(400, "no_such_order", says, fields={"sort": [says]})
-    page, many = _number(request, "page", 1, 10**9), _number(request, "per_page", USUAL, MOST)
     found = _found(request, "sort", "page", "per_page")
-    ordered = in_order(found.items, sort)
-    wanted = [thing.pk for thing in ordered[(page - 1) * many : page * many]]
-    pages = max(1, -(-len(ordered) // many))
-    onward = request.GET.copy()
-    onward["page"] = page + 1
-    return {
-        "items": _told(request.user, wanted, found.shelves), "total": len(ordered), "page": page, "pages": pages,
-        "next": f"{request.path}?{onward.urlencode()}" if page < pages else None,
-    }  # fmt: skip
+    return paged(
+        request, in_order(found.items, sort), lambda some: _told(request, [one.pk for one in some], found.shelves)
+    )
 
 
-def _told(user, wanted: list[int], shelves) -> list[dict]:
+def _told(request, wanted: list[int], shelves) -> list[dict]:
     """In the order that was asked for. Something that went in the meantime isn't there."""
-    by_number = {one["id"]: one for one in telling.things(user, Item.objects.filter(pk__in=wanted), shelves)}
+    found = telling.things(request.user, Item.objects.filter(pk__in=wanted), shelves)
+    by_number = {one["id"]: one for one in found}
+    # Things of their own: those above say what this person may know, and a plugin finds that out by itself.
+    asked_about = access.shelve(Item.objects.filter(pk__in=by_number), shelves)
+    for number, data in parts.data_of(request, asked_about).items():
+        by_number[number]["plugins"] = data
     return [by_number[pk] for pk in wanted if pk in by_number]
 
 
@@ -228,7 +245,7 @@ def _by_number(request):
     if len(wanted) > MOST or len(request.GET) > 1 or not all(asked.number(one) for one in wanted):
         says = _("Send up to %(most)s numbers with commas between them, and nothing else.") % {"most": MOST}
         raise Wrong(400, "wrong_numbers", says, fields={"ids": [says]})
-    found = _told(request.user, asked.numbers(wanted), access.shelves_of(request.user))
+    found = _told(request, asked.numbers(wanted), access.shelves_of(request.user))
     return {"items": found, "total": len(found), "page": 1, "pages": 1, "next": None}
 
 
@@ -261,8 +278,7 @@ def filters(request):
 @door("GET", "items/<int:pk>", gives=shapes.ITEM, group="Things", about="One thing.")
 def item(request, pk):
     thing = access.open_item(request.user, pk)
-    found = Item.objects.filter(pk=pk)
-    return telling.things(request.user, found, {thing.collection_id: thing.collection} | _around(request, thing))[0]
+    return _told(request, [pk], {thing.collection_id: thing.collection} | _around(request, thing))[0]
 
 
 def _around(request, thing) -> dict:

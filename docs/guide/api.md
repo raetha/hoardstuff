@@ -52,6 +52,11 @@ curl -H "Authorization: Bearer hoard_your-token" https://hoard.example.org/api/v
 | `/api/v1/items/filters` | What you can filter by, with how many things each value leaves |
 | `/api/v1/items/12` | One thing, with its pictures |
 | `/api/v1/places` | Your places, and how much is in each |
+| `/api/v1/loans` | Who has what now, what you have from others, and who asks for something |
+| `/api/v1/lists` | Your lists and favorites, and those that others share with you. `/lists/4/items` has what is in one |
+| `/api/v1/wish-lists` | Wish lists, yours and others'. `/wish-lists/2/wishes` has what is on one |
+| `/api/v1/lookup?collection=3&q=9780261102217` | What the sources know, by barcode, ISBN or words |
+| `/api/v1/lookup/barcode?code=9780261102217` | What a barcode is on, and which of your collections it fits |
 | `/api/v1/types` | The types on this server, and their fields |
 
 [Every address, with all it takes and gives](https://raetha.github.io/hoardstuff/guide/api-reference.html), is made from the code, so it is never behind. The same is on your own server as an [OpenAPI](https://www.openapis.org/) 3.1 description, at `/api/v1/openapi.json`. Programs such as Postman, Bruno and Swagger UI read it, and can make code from it in most languages.
@@ -93,6 +98,7 @@ The answer has the thing as it is now, what happened in words, and the number of
 | Ask with | Address | What it does |
 | --- | --- | --- |
 | `POST` | `/api/v1/collections/3/items` | Adds a thing |
+| `POST` | `/api/v1/collections/3/items/from-lookup` | Adds something that was looked up |
 | `PATCH` | `/api/v1/items/12` | Changes it, also whose it is and where |
 | `POST` | `/api/v1/items/12/place` | Says where it is, in a family also for what isn't yours |
 | `POST` | `/api/v1/items/12/move` | Moves it to another collection |
@@ -101,10 +107,28 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/items/12/put-back` | Takes it out of the bin, or back after it was let go |
 | `POST` | `/api/v1/items/12/pictures` | Adds a picture, sent as a form with a file |
 | `PATCH` | `/api/v1/items/12/yours` | Notes how far you are, and what you think of it |
+| `POST` | `/api/v1/items/12/copies` | Counts more copies. `/apart` takes one out, to say how it differs |
+| `POST` | `/api/v1/items/12/contents` | Puts things in a box set |
 | `POST` | `/api/v1/places` | Adds a place |
+| `POST` | `/api/v1/items/12/lend` | Notes who borrows it. `/loans/7/back` says that it is home again |
+| `POST` | `/api/v1/items/12/ask` | Asks its owner to lend it |
+| `PUT` | `/api/v1/items/12/favorite` | Puts it in your favorites |
+| `POST` | `/api/v1/lists/4/items` | Puts things in a list |
+| `POST` | `/api/v1/wish-lists/2/wishes` | Puts something on your wish list |
+| `POST` | `/api/v1/wish-lists/2/wishes/9/gift` | Marks that you will give it. The list's owner isn't told, not even that the list has any |
 | `POST` | `/api/v1/changes/845/undo` | Undoes a change |
 
 What you can't do on the pages, a program can't do for you either. It shows among the recent changes, under your name.
+
+To add something by its barcode, look it up first. Each result has a `found`, a text that you send back to add it:
+
+```sh
+curl -X POST https://hoard.example.org/api/v1/collections/3/items/from-lookup \
+  -H "Authorization: Bearer hoard_your-token" -H "Content-Type: application/json" \
+  -d '{"found": "the text from the lookup"}'
+```
+
+Its cover and the last details come by themselves, a little later. A lookup asks other websites, so it can take some seconds.
 
 A part that doesn't exist, or a value that can't be used, is an error, and then nothing is saved. `fields` says what is wrong with each part.
 
@@ -127,10 +151,12 @@ People see the app under **Other programs** in Your account, and can remove it t
 ## Good to know
 
 - **Types you don't know.** A server can have types from the marketplace, and types that people made. A collection says which fields its things have, with a `kind` for each. Show a kind you don't know as text, and your program works with types that don't exist yet.
+- **What plugins add** to the page of a thing is in its `plugins`, and what they add to the first page is in `plugins` of `/summary`, each by the name of the plugin. What is in there is up to each plugin, so look only for those you know.
 - **Words and labels.** What HoardStuff keeps is in English, such as `Hardcover`. Where people read it, there is a `label` beside the `value`, in their language. Compare and send the `value`.
 - **What isn't there.** When you may not know what a thing cost, `price` is left out and `withheld` is true. That is different from `null`, which means that nobody filled it in.
 - **Errors** have a `code` that always stays the same, and a `detail` for people.
 - **A filter that doesn't exist** is an error. It is never left out without a word, since you would then get everything.
+- **What a server doesn't have.** Loans, lists and wish lists can each be turned off. Then their addresses answer 404 with the code `turned_off`, and `features` at `/api/v1/` leaves them out.
 - **Asking often.** Send the `ETag` of an answer back as `If-None-Match`. While nothing changed, you get an empty answer with the status 304.
 - **New versions.** Answers can get more parts at any time, so ignore what you don't know. What is there stays as it is for as long as the address says `v1`.
 - **Not from a web page.** The API doesn't let scripts on other websites in, and being signed in in your browser counts for nothing there.

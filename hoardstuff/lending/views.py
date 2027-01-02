@@ -1,29 +1,23 @@
 """Lending things, asking for them, and the page that shows who has what."""
 
-from contextlib import contextmanager
-
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, ngettext
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
 from hoardstuff import extras
+from hoardstuff.actions import Refused
 from hoardstuff.asked import page_of, refused
-from hoardstuff.inventory import additions, copies, history, private
-from hoardstuff.inventory.access import open_item, shelves_of
-from hoardstuff.inventory.models import Action
-from hoardstuff.notices import telling
-from hoardstuff.together import held
+from hoardstuff.inventory import copies, history, private
+from hoardstuff.inventory.access import shelves_of
 
+from . import actions
 from . import loans as lending
 from .forms import AnswerForm, LoanForm
-from .models import BorrowRequest, Loan
+from .models import BorrowRequest
 
-NO_COPY = gettext_lazy("It is lent out already.")
 EARLIER = 10  # past loans to show on a thing's page
 SORTS = {
     "title": (gettext_lazy("What"), lambda loan: loan.item.sort_title),
@@ -31,29 +25,6 @@ SORTS = {
     "since": (gettext_lazy("Since"), lambda loan: loan.lent_on),
     "due": (gettext_lazy("Back by"), lambda loan: (loan.due_on is None, loan.due_on or loan.lent_on)),
 }
-
-
-def _open_to_lend(user, pk: int):
-    """The thing, for someone who keeps track of its loans."""
-    item = open_item(user, pk)
-    if not private.knows(item, user):
-        raise PermissionDenied
-    return item
-
-
-def _open_loan(user, pk: int) -> Loan:
-    loan = get_object_or_404(Loan.objects.select_related("borrower"), pk=pk)
-    loan.item = _open_to_lend(user, loan.item_id)
-    return loan
-
-
-@contextmanager
-def _changing(request, *items):
-    """What is done to the loans of these things, and to who asked for them, can be undone."""
-    with history.doing(request.user, Action.Kind.LOAN, *items) as done:
-        history.watch_rows("loans", *items)
-        history.watch_rows("asked", *items)
-        yield done
 
 
 def _back(request, loan):
@@ -89,80 +60,60 @@ def past(request):
     return render(request, "loans_past.html", {"page": page})
 
 
-def _loan_page(request, loan: Loan):
-    item, new = loan.item, not loan.pk
-    along = additions.that_go_along(item, request.user) if new else []
-    along = [one for one in along if private.knows(one, request.user) and lending.free_of(one)]
-    form = LoanForm(request.POST or None, instance=loan, item=item, along=along)
-    if form.is_valid():
-        try:
-            with _changing(request, item, *(form.chosen if new else ())) as done:
-                if new:
-                    lending.lend(form.save(commit=False), by=request.user, along=form.chosen)
-                else:
-                    lending.keep(form.save(commit=False))
-        except lending.NotFree:
-            free = lending.free_of(item, but=None if new else loan)
-            form.add_error(
-                None,
-                ngettext("Only %(free)s of them is here.", "Only %(free)s of them are here.", free) % {"free": free}
-                if free
-                else NO_COPY,
-            )
-        else:
-            if new:
-                telling.lent(loan, request.user)
-            history.tell(
-                request,
-                _("%(called)s is lent to %(who)s.") % {"called": item.called, "who": loan.who} if new else _("Saved."),
-                done,
-            )
-            return redirect("item", item.pk)
-    earlier = {loan.name for loan in lending.lent_by(request.user, shelves_of(request.user))}
-    earlier |= {loan.name for loan in lending.lent_by(request.user, shelves_of(request.user), back=True)}
-    names = sorted(earlier - {""}, key=str.casefold)
-    context = {"form": form, "item": item, "loan": None if new else loan, "names": names}
-    return render(request, "loan_form.html", context)
+def _names(user) -> list[str]:
+    """The people without an account who had something before, to pick from."""
+    shelves = shelves_of(user)
+    known = {loan.name for back in (False, True) for loan in lending.lent_by(user, shelves, back=back)}
+    return sorted(known - {""}, key=str.casefold)
 
 
 def item_lend(request, pk):
-    item = _open_to_lend(request.user, pk)
-    if not lending.free_of(item):
-        messages.error(request, NO_COPY)
-        return redirect("item", pk)
-    return _loan_page(request, Loan(item=item))
+    def fill(loan, along) -> LoanForm:
+        return LoanForm(request.POST or None, instance=loan, item=loan.item, along=along)
+
+    try:
+        if request.method == "POST":
+            did = actions.lend(request.user, pk, fill)
+            history.tell(request, did.says, did.done)
+            return redirect("item", pk)
+        form = fill(*actions.to_lend(request.user, pk))
+    except Refused as no:
+        if no.form is None:
+            messages.error(request, no.says)
+            return redirect("item", pk)
+        form = no.form
+    context = {"form": form, "item": form.instance.item, "loan": None, "names": _names(request.user)}
+    return render(request, "loan_form.html", context)
 
 
 def loan_edit(request, pk):
-    return _loan_page(request, _open_loan(request.user, pk))
+    def fill(loan) -> LoanForm:
+        return LoanForm(request.POST or None, instance=loan, item=loan.item)
+
+    try:
+        if request.method == "POST":
+            did = actions.change(request.user, pk, fill)
+            history.tell(request, did.says, did.done)
+            return redirect("item", did.thing.item_id)
+        form = fill(actions.open_loan(request.user, pk))
+    except Refused as no:
+        form = no.form
+    context = {"form": form, "item": form.instance.item, "loan": form.instance, "names": _names(request.user)}
+    return render(request, "loan_form.html", context)
 
 
 @require_POST
 def loan_back(request, pk):
-    loan = _open_loan(request.user, pk)
-    with _changing(request, loan.item) as done:
-        if not loan.returned_on:
-            loan.returned_on = max(loan.lent_on, timezone.localdate())
-            loan.save(update_fields=["returned_on"])
-    where = _(" It goes in %(path)s.") % {"path": place.path} if (place := _place_of(request.user, loan.item)) else ""
-    history.tell(request, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where}, done)
-    return _back(request, loan)
-
-
-def _place_of(user, item):
-    from hoardstuff.inventory.places import Places
-
-    Places(user).tell(item)
-    return item.where
+    did = actions.back(request.user, pk)
+    history.tell(request, did.says, did.done)
+    return _back(request, did.thing)
 
 
 @require_POST
 def loan_delete(request, pk):
-    loan = _open_loan(request.user, pk)
-    with _changing(request, loan.item) as done:
-        loan.delete()
-    history.tell(request, _("The loan to %(who)s is deleted.") % {"who": loan.who}, done)
-    return redirect("loans_past") if loan.returned_on else redirect("loans")
+    did = actions.delete(request.user, pk)
+    history.tell(request, did.says, did.done)
+    return redirect("loans_past") if did.thing.returned_on else redirect("loans")
 
 
 # ---- asking
@@ -172,51 +123,23 @@ def loan_delete(request, pk):
 def item_ask(request, pk):
     """Asks to borrow a thing. Or takes that back, or puts the answer away."""
     if "drop" in request.POST:
-        BorrowRequest.objects.filter(item=pk, user=request.user).delete()
+        actions.drop(request.user, pk)
         return redirect("item", pk) if "from_item" in request.POST else redirect("loans")
-    item = open_item(request.user, pk)
-    if not lending.can_ask(item, request.user):
-        raise PermissionDenied
-    message = request.POST.get("message", "").strip()[:300]
-    lending.ask(item, request.user, message)
-    telling.asked(item, request.user, message)
-    messages.success(request, _("Asked. You'll see the answer on your first page and under Loans."))
+    messages.success(request, actions.ask(request.user, pk, request.POST.get("message", "")).says)
     return redirect("item", pk)
 
 
 @require_POST
 def request_answer(request, pk):
-    asked = get_object_or_404(BorrowRequest.objects.select_related("user"), pk=pk)
-    asked.item = item = open_item(request.user, asked.item_id)
-    if not lending.is_theirs(item, request.user):
-        raise Http404
-    form = AnswerForm(request.POST)
-    if not form.is_valid():
-        refused(request, form)
-        return redirect("loans")
-    reply, no = form.cleaned_data["reply"], "yes" not in request.POST
-    loan = Loan(item=item, borrower=asked.user, due_on=form.cleaned_data["due_on"])
     try:
-        with _changing(request, item) as done:
-            # Several can answer it, and the first answer counts.
-            if not held(BorrowRequest.objects.filter(pk=pk, answer="")).first():
-                messages.error(request, _("Someone else answered that already."))
-                return redirect("loans")
-            if no:
-                asked.answer, asked.answered_by, asked.reply = BorrowRequest.Answer.NO, request.user, reply
-                asked.save()
-            else:
-                lending.lend(loan, by=request.user, reply=reply)
-    except lending.NotFree:
-        messages.error(request, _("%(called)s is lent out already. Say yes once it is back.") % {"called": item.called})
-        return redirect("loans")
-    if no:
-        telling.refused(asked)
-        history.tell(request, _("%(user)s will see that you said no.") % {"user": asked.user}, done)
+        did = actions.answer(request.user, pk, lambda: AnswerForm(request.POST), yes="yes" in request.POST)
+    except Refused as no:
+        if no.form:
+            refused(request, no.form)
+        else:
+            messages.error(request, no.says)
     else:
-        telling.lent(loan, request.user, reply=reply, asked=True)
-        said = _("%(called)s is lent to %(user)s.") % {"called": item.called, "user": asked.user}
-        history.tell(request, said, done)
+        history.tell(request, did.says, did.done)
     return redirect("loans")
 
 

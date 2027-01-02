@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from django.core.cache import cache
 from django.core.mail import EmailMessage, make_msgid
 from django.core.mail.backends.smtp import EmailBackend
-from django.db import connection
+from django.db import connection, transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import translation
@@ -152,7 +152,7 @@ def deliver(message: EmailMessage, current: dict[str, str]) -> None:
 
 def later(work: Callable, *args, **more) -> None:
     """Does something that sends email without keeping anyone waiting. How long a page takes then doesn't tell
-    a stranger whether there was anyone to write to."""
+    a stranger whether there was anyone to write to. Nothing goes out about what isn't saved in the end."""
 
     def run():
         try:
@@ -164,7 +164,7 @@ def later(work: Callable, *args, **more) -> None:
         finally:
             connection.close()
 
-    _pool.submit(run)
+    transaction.on_commit(lambda: _pool.submit(run))
 
 
 def problem() -> str:

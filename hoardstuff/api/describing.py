@@ -31,7 +31,11 @@ GROUPS = {
     "Types": "What a collection can be of. A server can have types that nobody has heard of yet.",
     "Collections": "What people collect, and who shares it.",
     "Things": "What is in the collections.",
+    "Looking up": "Asking the sources that this server knows, by barcode, ISBN or words.",
     "Places": "Where things are kept.",
+    "Lists": "Things that people put together, from any collection. Not on every server: `features` says so.",
+    "Wish lists": "What people would like to have. Not on every server: `features` says so.",
+    "Loans": "Who has what, and who asks for it. Not on every server: `features` says so.",
 }
 ERRORS = {
     "400": "Something in the request can't be used.", "401": "The token isn't there, or doesn't work.",

@@ -15,7 +15,7 @@ from django.db.models import Q, QuerySet
 
 from hoardstuff.groups.looking_after import kept_by
 from hoardstuff.inventory.access import shelves_of
-from hoardstuff.inventory.models import ADDS, CHANGES_ALL, Collection, Item
+from hoardstuff.inventory.models import ADDS, CHANGES_ALL, HERE, Collection, Item
 
 from .models import ListEntry, ThingList
 
@@ -140,3 +140,22 @@ class Showing:
         shelves = self.shelves[owner]
         added = Item.objects.filter(self._by(owner), list_entries__list=self.list, collection__in=list(shelves))
         return added.exclude(may_open(owner, shelves.values())).count()
+
+
+def all_of(user, lists: list[ThingList]) -> tuple[dict[int, Showing], dict[int, list[int]]]:
+    """Each of these lists as this person sees it, and the numbers of the things they see in it, by title."""
+    shelves, adders = Shelves(), adders_of(*lists)
+    showing = {found.pk: Showing(found, user, shelves=shelves, adders=adders.get(found.pk, [])) for found in lists}
+    rows: dict[int, list[int]] = {found.pk: [] for found in lists}
+    # In one go for the lists that only this person adds to, which can be many.
+    alone = [found.pk for found in lists if found.owner_id == user.pk and found.pk not in adders]
+    own = Q(
+        list__in=alone, added_by=None, item__collection__in=list(shelves[user]),
+        **{f"item__{name}": value for name, value in HERE.items()},
+    )  # fmt: skip
+    for one, item in ListEntry.objects.filter(own).order_by("item__sort_title", "item_id").values_list("list", "item"):
+        rows[one].append(item)
+    for found in lists:
+        if found.pk not in alone:
+            rows[found.pk] = list(showing[found.pk].items.order_by("sort_title", "pk").values_list("pk", flat=True))
+    return showing, rows

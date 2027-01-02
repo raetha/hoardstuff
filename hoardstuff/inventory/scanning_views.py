@@ -20,7 +20,6 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked as given
 from hoardstuff.accounts import guesses
 from hoardstuff.accounts.access import admin_required
-from hoardstuff.importing import filling
 from hoardstuff.lookup import everywhere
 from hoardstuff.market import catalog
 from hoardstuff.scans import waiting
@@ -28,11 +27,11 @@ from hoardstuff.scans.models import Scan
 from hoardstuff.seeing import naming
 
 from . import (
-    arrivals,
+    actions,
     collecting,
     copies,
+    copy_actions,
     covers,
-    history,
     identifiers,
     looking_up,
     looks,
@@ -388,21 +387,12 @@ class _Scan:
         return self.add(found, shelf, finish=finish if finish in found.finishes else "", many=many)
 
     def add(self, found, shelf, *, finish: str = "", many: int = 1, also=()) -> Answer:
-        there, whose = None, self.whose(shelf)
-        if found.finishes:
-            there = copies.in_finish(self.user, shelf, found, finish, whose)
-        elif shelf.type.has.one_card:
-            copies.find(self.user, shelf, {}, [found], whose)
-            there = found.owned if found.one_more else None
-        if there:
+        whose = self.whose(shelf)
+        if there := copies.counts_with(self.user, shelf, found, finish, whose):
             return self.one_more(there.pk, many)
-        with history.doing(self.user, Action.Kind.ADD) as done:
-            item = Item(collection=shelf, added_by=self.user, owner=whose)
-            arrivals.take_in(item, found, finish=finish, copies=many)
-        filling.complete_soon(item, found, by=self.user)
-        waiting.found_its_place(self.user, item)
-        self.note(item, done)
-        says = _("%(called)s is in %(shelf)s now.") % {"called": item.called, "shelf": shelf.name}
+        did = actions.add_found(self.user, shelf, found, whose=whose, finish=finish, many=many)
+        self.note(did.thing, did.done)
+        says = _("%(called)s is in %(shelf)s now.") % {"called": did.thing.called, "shelf": shelf.name}
         others = [one for one in also if one.belongs_to not in (self.user, None)]
         if others:
             has = _("%(person)s has it too, in %(place)s.")
@@ -413,11 +403,9 @@ class _Scan:
         thing = open_to_change(self.user, pk)
         if thing.box_id or copies.has_own_photo(thing):
             return Answer(_("That can't be counted. Add it separately."), "problem")
-        with history.doing(self.user, Action.Kind.ADD, thing) as done:
-            copies.count_more(thing, many)
-        self.note(thing, done)
-        says = _("That makes %(copies)s copies of %(title)s.")
-        return Answer(says % {"copies": thing.copies, "title": thing.called})
+        did = copy_actions.one_more(self.user, pk, many)
+        self.note(did.thing, did.done)
+        return Answer(did.says)
 
     # ---- what was added, newest first, in the session: [thing, the action it was]
 

@@ -6,35 +6,31 @@ from django.contrib import messages
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from hoardstuff import asked, lookup, popups
+from hoardstuff import asked, lookup
 from hoardstuff.actions import Refused
 from hoardstuff.asked import number, numbers
-from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
-from hoardstuff.together import Clash
 
 from . import (
     actions,
     art_views,
-    boxes,
+    box_actions,
     copies,
+    copy_actions,
     covers,
     details,
     history,
     looks,
-    photo_views,
     private,
     spines,
     values,
-    whereabouts,
 )
 from .access import open_item, open_to_change, owners_to_pick
 from .forms import CutForm, ItemForm, PictureForm
-from .models import Action, Item
+from .models import Action
 from .places import Places
 from .refresh import refresh
 from .searching import matching
@@ -173,40 +169,22 @@ def item_same(request, pk):
 TO_PICK = 100
 
 
-def _open_box(user, pk):
-    """A thing that others can go in."""
-    box = open_to_change(user, pk)
-    if box.box_id:
-        raise Http404
-    return box
-
-
 def item_contents(request, pk):
     """What is in a box set: look it up, type it, or put in what is here already."""
-    box = _open_box(request.user, pk)
+    box = box_actions.open_box(request.user, pk)
     shelf = box.collection
-    can_find = not shelf.type.by_hand and shelf.type.lookup != "barcode"
     if request.method == "POST":
-        if out := request.POST.get("out"):
-            thing = get_object_or_404(box.contents, pk=number(out))
-            with history.doing(request.user, Action.Kind.BOX, thing) as doing:
-                boxes.take_out(thing)
-            history.tell(request, _("%(called)s is out of the box now.") % {"called": thing.called}, doing)
-        elif "titles" in request.POST:
-            with history.doing(request.user, Action.Kind.ADD, box) as doing:
-                made = boxes.add_titles(box, request.POST["titles"], by=request.user)
-            if can_find:
-                Unfilled.objects.bulk_create([Unfilled(item=thing, user=request.user) for thing in made])
-            done = ngettext("%(total)s thing added.", "%(total)s things added.", len(made)) % {"total": len(made)}
-            _said(request, done if made else "", _("Type a title that isn't in there yet."), doing)
+        try:
+            if out := number(request.POST.get("out")):
+                did = box_actions.take_out(request.user, get_object_or_404(box.contents, pk=out).pk)
+            elif "titles" in request.POST:
+                did = box_actions.add_titles(request.user, pk, request.POST["titles"])
+            else:
+                did = box_actions.put_in(request.user, pk, numbers(request.POST.getlist("item")))
+        except Refused as no:
+            messages.error(request, no.says)
         else:
-            things = list(shelf.items.filter(pk__in=numbers(request.POST.getlist("item"))))
-            for thing in things:
-                thing.collection = shelf
-            with history.doing(request.user, Action.Kind.BOX, box, *things) as doing:
-                put = boxes.fill(box, things, by=request.user)
-            done = ngettext("%(total)s thing put in the box.", "%(total)s things put in the box.", put) % {"total": put}
-            _said(request, done if put else "", _("Tick what is in the box."), doing)
+            history.tell(request, did.says, did.done)
         return redirect("item_contents", pk)
     contents = list(box.contents.order_by("series_place", "year", "sort_title", "pk"))
     query = request.GET.get("q", "").strip()
@@ -219,127 +197,45 @@ def item_contents(request, pk):
     context = {
         "item": box, "shelf": shelf, "contents": contents, "found": found[:TO_PICK], "query": query,
         "more": len(found) - TO_PICK, "can_look": not shelf.type.by_hand,
-        "can_find": can_find,
+        "can_find": box_actions.can_find(shelf),
     }  # fmt: skip
     return render(request, "item_contents.html", context)
-
-
-def _said(request, done: str, nothing: str, doing) -> None:
-    if done:
-        history.tell(request, done, doing)
-    else:
-        messages.error(request, nothing)
 
 
 @require_POST
 def item_out(request, pk):
     """Takes one thing out of the box it is in."""
-    thing = open_to_change(request.user, pk)
-    with history.doing(request.user, Action.Kind.BOX, thing) as done:
-        boxes.take_out(thing)
-    history.tell(request, _("It stands on its own now."), done)
+    did = box_actions.take_out(request.user, pk)
+    history.tell(request, did.says, did.done)
     return redirect("item", pk)
-
-
-@require_POST
-def item_one_more(request, pk):
-    """Counts one more copy that is just like this one, or as many as it says."""
-    thing = open_to_change(request.user, pk)
-    if thing.box_id:
-        raise Http404
-    photo = photo_views.scanned(request, thing.collection)
-    if photo or copies.has_own_photo(thing):
-        return _one_more_beside(request, thing, photo)
-    with history.doing(request.user, Action.Kind.ADD, thing) as done:
-        before = thing.copies
-        copies.count_more(thing, asked.how_many(request.POST.get("copies"), copies.MOST))
-    into = into_bundle.put_new(request, thing, thing.copies - before)
-    history.tell(
-        request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}, done
-    )
-    after = (
-        redirect("item_find", thing.collection_id)
-        if {"adding", "candidate"} & set(request.POST)
-        else redirect("item", pk)
-    )
-    return popups.says(
-        after, "_added.html", {"item": thing, "counted": True, "into": into, "undo": history.button(done)}
-    )
-
-
-def _one_more_beside(request, thing, photo):
-    """One more copy, or several, where a photo says which is which: the one in the *photo* that was taken while
-    scanning is a copy of its own, and nothing is counted with a copy that has a photo."""
-    many = asked.how_many(request.POST.get("copies"), copies.MOST)
-
-    def new(count: int) -> Item:
-        item = Item(collection=thing.collection, added_by=request.user, owner=thing.owner, place=thing.place)
-        copies.start_like(item, thing, by=request.user)
-        item.copies = count
-        item.save()
-        history.made(item)
-        copies.copy_cover(item, thing)
-        values.soon(item)
-        return item
-
-    with history.doing(request.user, Action.Kind.ADD, thing) as done:
-        item, pile, rest = None, None, many
-        if photo:
-            item, rest = new(1), many - 1
-            photo_views.keep(item, photo, by=request.user, caption=_("The front"))
-        if rest:
-            pile = thing
-            if copies.has_own_photo(thing):
-                pile = copies.alike(thing, rest, thing.place, by=request.user, noted=False)
-            if pile:
-                copies.count_more(pile, rest)
-            else:
-                pile = new(rest)
-    into = into_bundle.put_new(request, item, 1) if item else None
-    if pile:
-        into = into_bundle.put_new(request, pile, rest) or into
-    item = item or pile
-    said = _("%(copies)s copies of %(called)s added.") if many > 1 else _("%(called)s added.")
-    history.tell(request, said % {"copies": many, "called": item.called}, done)
-    context = {"item": item, "many": many, "into": into, "undo": history.button(done)}
-    adding = {"adding", "candidate"} & set(request.POST)
-    after = redirect("item_find", thing.collection_id) if adding else redirect("item", item.pk)
-    return popups.says(after, "_added.html", context)
 
 
 @require_POST
 def item_apart(request, pk):
     """Takes one out of several copies, to say how that one differs."""
-    thing = open_to_change(request.user, pk)
-    with history.doing(request.user, Action.Kind.APART, thing) as done:
-        apart = copies.set_apart(thing, by=request.user)
-    if apart is None:
-        messages.error(request, _("There is only one copy."))
+    try:
+        did = copy_actions.apart(request.user, pk)
+    except Refused as no:
+        messages.error(request, no.says)
         return redirect("item", pk)
-    history.tell(request, _("This copy stands on its own now. Say how it differs from the rest."), done)
-    return redirect("item_edit", apart.pk)
+    history.tell(request, did.says, did.done)
+    return redirect("item_edit", did.thing.pk)
 
 
 @require_POST
 def item_spread(request, pk):
     """Puts some copies of a card in another place, out of the ones that are together somewhere."""
-    thing = open_item(request.user, pk)
-    pile = open_to_change(request.user, number(request.POST.get("from", str(pk))))
-    seen, wanted = Places(request.user), request.POST.get("to", "")
-    place = seen.get(wanted)
-    seen.tell(pile)
-    whereabouts.tell(request.user, [pile])
-    known = whereabouts.movable(request.user, [pile], seen)
-    if not known or not (pile.pk == thing.pk or copies.one_card(thing, pile)) or (wanted and not place):
+    thing, wanted = open_item(request.user, pk), request.POST.get("to", "")
+    pile = open_item(request.user, number(request.POST.get("from", str(pk))))
+    if not (pile.pk == thing.pk or copies.one_card(thing, pile)) or (wanted and not number(wanted)):
         raise Http404
-    many = min(asked.how_many(request.POST.get("many"), copies.MOST), pile.free)
-    if pile.place_id == (place and place.pk):
-        messages.error(request, _("They are there already."))
-        return redirect("item", pk)
-    with history.doing(request.user, Action.Kind.PLACE, pile) as done:
-        whereabouts.move(pile, many, place, by=request.user)
-    said = ngettext("%(many)s copy moved.", "%(many)s copies moved.", many) % {"many": many}
-    history.tell(request, said, done)
+    many = asked.how_many(request.POST.get("many"), copies.MOST)
+    try:
+        did = copy_actions.spread(request.user, pile.pk, many, number(wanted) or None)
+    except Refused as no:
+        messages.error(request, no.says)
+    else:
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
@@ -358,24 +254,12 @@ def item_place(request, pk):
 @require_POST
 def item_join(request, pk):
     """Counts another copy together with this one."""
-    thing = open_to_change(request.user, pk)
-    other = open_to_change(request.user, number(request.POST.get("other", "")))
-    if not copies.can_join(thing, other, request.user):
-        raise Http404
-    with history.doing(request.user, Action.Kind.JOIN, thing, other) as done:
-        if not copies.can_join(thing, other, request.user):
-            raise Clash
-        differ = copies.join(thing, other, by=request.user)
-    if differ:
-        messages.error(
-            request,
-            _("These two differ, so they stay apart: %(what)s. Make that the same on both first.")
-            % {"what": ", ".join(differ)},
-        )
+    try:
+        did = copy_actions.join(request.user, pk, number(request.POST.get("other", "")))
+    except Refused as no:
+        messages.error(request, no.says)
     else:
-        thing.refresh_from_db(fields=["copies"])
-        said = _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
-        history.tell(request, said, done)
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 

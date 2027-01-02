@@ -296,6 +296,17 @@ def in_finish(user, shelf, found, finish: str, whose) -> Item | None:
     return None
 
 
+def counts_with(user, shelf, found, finish: str, whose) -> Item | None:
+    """The copy of this card here that one more can be counted on without asking: of a card, nothing else tells two
+    copies apart when they are added."""
+    if found.finishes:
+        return in_finish(user, shelf, found, finish, whose)
+    if not shelf.type.has.one_card:
+        return None
+    find(user, shelf, {}, [found], whose)
+    return found.owned if found.one_more else None
+
+
 def _series(source_id: str) -> str:
     """The number of a whole series, from that of one of its seasons."""
     return source_id.partition("@")[0]
