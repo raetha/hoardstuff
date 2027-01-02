@@ -43,6 +43,7 @@ DESCRIBING = {"door", "Asked"}  # what an address of the API says to whoever wri
 LOGGERS = {"log", "logger", "logging"}
 # These have nothing to translate.
 LEFT_ALONE = {
+    "api/oauth.py",  # for whoever writes an app
     "api/describing.py",  # for whoever writes a program, in English like the guide for that
     "api/shapes.py",
     "templates/500.html",  # shown when nothing works, translations included
@@ -156,7 +157,7 @@ class _Code(ast.NodeVisitor):
                 if isinstance(given, ast.JoinedStr):
                     self.found.append((given.lineno, f"{ast.unparse(given)}: put values in after translating"))
             return
-        if owner in LOGGERS or name in DESCRIBING:
+        if owner in LOGGERS or name in DESCRIBING or (owner, name) == ("oauth", "Wrong"):
             return
         shown = name in SHOWN_CALLS and owner in (
             "",

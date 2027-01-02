@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from hoardstuff.accounts import two_step
 
-from .models import Token
+from .models import Grant, Token
 
 START = "hoard_"  # so that people, and programs that look for lost secrets, know one when they see it
 LONGEST = 200
@@ -34,7 +34,13 @@ def make(request, name: str, *, changes: bool, ends_on=None) -> tuple[Token, str
 
 def working():
     """Those that haven't run out."""
-    return Token.objects.filter(Q(ends_on=None) | Q(ends_on__gte=timezone.localdate()))
+    now = Q(works_until=None) | Q(works_until__gt=timezone.now())
+    return Token.objects.filter(now, Q(ends_on=None) | Q(ends_on__gte=timezone.localdate()))
+
+
+def of(user):
+    """What someone let in, without the apps that never came for their token."""
+    return user.tokens.exclude(grant__used=False).select_related("grant")
 
 
 def _sent(request) -> str:
@@ -47,7 +53,7 @@ def _opened(request) -> Token | None:
     text = _sent(request)
     if not text.startswith(START) or len(text) > LONGEST:
         return None
-    return working().select_related("user").filter(digest=_digest(text), user__is_active=True).first()
+    return working().select_related("user", "grant").filter(digest=_digest(text), user__is_active=True).first()
 
 
 def _note(request, token: Token) -> None:
@@ -56,6 +62,8 @@ def _note(request, token: Token) -> None:
         # An update, not a save, which would bring back one that was removed a moment ago.
         said = {"last_used": now, "address": request.META.get("REMOTE_ADDR", "")[:45]}
         Token.objects.filter(pk=token.pk).update(**said)
+    if (grant := getattr(token, "grant", None)) and not grant.arrived:
+        Grant.objects.filter(pk=grant.pk).update(arrived=True)
 
 
 def is_api(path: str) -> bool:

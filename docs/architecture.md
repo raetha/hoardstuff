@@ -856,7 +856,16 @@ Every service to look things up at, import from or sync with is a package in the
 - It only works in a header: an address ends up in logs. It only works at `/api/`, and a browser's session never works there. So no other website can have someone's browser ask something, and nothing there needs protection against forged forms.
 - It goes on after a password is changed, since whoever changes one seldom means all their programs. The account page lists them, an email says when one is made, and making one asks for the password or passkey again.
 - A server that asks for two-step sign-in lets in nobody's token who hasn't set that up. A backup that is put back leaves tokens out, since one that was removed since would work again.
-- Apps that people sign in to will get their tokens with OAuth 2.0, as RFC 9700 and RFC 8252 advise: the app opens HoardStuff in a browser, where signing in works as always, and never sees a password. What a token may do stays the same either way.
+- An app that people sign in to gets its token with OAuth 2.0 (`oauth.py`), as RFC 9700 and RFC 8252 advise: a code with PKCE, and no secret, which an app can't keep. What a token may do stays the same either way.
+
+**Letting an app in** is the same trip on every server, without anyone setting something up first.
+
+- **No list of apps.** Every server is somewhere else, so an app can't be known to it. It registers by itself (RFC 7591), and its `client_id` is what it said, signed. So nothing is kept for an app that nobody lets in, and nobody can fill the disk with them.
+- **An app can call itself anything,** and no server can check that. So the page that asks says where the answer goes, and that address has to be one that the app registered, letter for letter (but for the port on the same machine). An address with a scheme of the app itself needs a dot in it, as RFC 8252 has it, so that it can't be `javascript:`.
+- **The page is a page of HoardStuff,** so passkeys, a second step and signing in elsewhere work there by themselves. It asks for the password again after a while, like making a token does. The browser may go to the app's address from there and nowhere else (`form-action`).
+- **A code works once,** for 5 minutes. A second time takes the token away too, since nobody can tell who of the two stole it.
+- **Tokens last an hour,** and a refresh token works once. An old one that comes back means that someone has a copy, and locks the app out. But on a phone the answer with the new one gets lost now and then. So the old one goes on working until the new token was used for something (`Grant.arrived`).
+- **An app that nobody uses for 180 days** has to ask again.
 
 **A program with a copy** has to learn what changed, what went, and what it may not know any more. Dates of changes can't tell: many things are changed at once without one, and a collection that is no longer shared changes nothing on its things. So each thing has a `version`, a hash of all that this person is told about it, and `/collections/<number>/versions` lists them. For 10,000 things that takes 2.4 seconds the first time and 6 ms until something changes ("What is kept in memory").
 

@@ -81,12 +81,13 @@ An integration for [Home Assistant](https://www.home-assistant.io), in a reposit
 - Sensors for how many things and copies there are, for everything and for each collection, and what they are worth. `/summary` gives all of it at once.
 - How many things are lent out and how many are late, so that an automation can remind someone.
 - The `server` number tells two servers apart, and recognizes one that moved to another address. When the token stops working, Home Assistant should ask for a new one.
-- Later: signing in instead of copying a token, wish lists as to-do lists, and an action to find where something is.
+- Signing in instead of copying a token works with Home Assistant's own way for that (`LocalOAuth2ImplementationWithPkce`): register first at the server that someone names, with `https://my.home-assistant.io/redirect/oauth` as the address to come back to.
+- Later: wish lists as to-do lists, and an action to find where something is.
 - People first add it through HACS. To come with Home Assistant itself, its code that talks to HoardStuff has to be a package of its own on PyPI.
 
 ## A mobile app
 
-Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. The [API](guide/api.md) is there for it: it says what changed since the last time, and notices when two changed the same thing. Still to come is a way to sign in an app without copying a token (`docs/architecture.md`, "The API"). Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
+Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. The [API](guide/api.md) is there for it: it says what changed since the last time, and notices when two changed the same thing. People can sign in to it without copying a token (`docs/architecture.md`, "The API"). Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
 
 ## Set aside
 

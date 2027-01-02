@@ -40,7 +40,7 @@ def confirm_first(view=None, *, back: str = "account"):
         if not two_step.confirmed(request):
             # Back to the page itself afterwards. A form has to be sent again, so from there it is *back*.
             if request.method == "GET":
-                request.session["confirming"] = request.path
+                request.session["confirming"] = request.get_full_path()
                 return redirect("confirm")
             return confirm_and_redo(request, back)
         return view(request, *args, **kwargs)

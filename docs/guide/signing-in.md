@@ -61,7 +61,7 @@ A password manager, such as 1Password, is asked to help only where you sign in o
 
 ## Other programs
 
-A token lets a program in as you, such as Home Assistant or a script. [Your own programs](api.md) says how to make one. Your account lists the ones there are, with when and from where each was last used, and you can remove them there.
+A token lets a program in as you, such as Home Assistant or a script. [Your own programs](api.md) says how to make one. An app can also ask you itself: it opens a page of HoardStuff where you sign in and say yes, and never sees your password. Your account lists the ones there are, with when and from where each was last used, and you can remove them there.
 
 ## Where you're signed in
 

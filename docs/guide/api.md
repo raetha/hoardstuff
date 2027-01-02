@@ -108,6 +108,22 @@ What you can't do on the pages, a program can't do for you either. It shows amon
 
 A part that doesn't exist, or a value that can't be used, is an error, and then nothing is saved. `fields` says what is wrong with each part.
 
+## An app that people sign in to
+
+An app for others shouldn't ask people to copy a token. It can send them to a page of their own HoardStuff instead, where they sign in and say yes. This is OAuth 2.0 with PKCE, and most languages have a library for it, such as AppAuth for phones.
+
+1. Ask for the address of someone's server. `/.well-known/oauth-authorization-server` there says where everything is.
+2. Tell the server what the app is called and where answers go, by sending `{"client_name": "My app", "redirect_uris": ["com.example.app:/back"]}` to the `registration_endpoint`. Keep the `client_id` that comes back, for this server.
+3. Open the `authorization_endpoint` in the phone's browser, not in a window of the app, with the scope `read`, or `read change`.
+4. The answer comes to your address with a `code`. Trade it at the `token_endpoint` within 5 minutes.
+5. Use the `access_token` like any other. It works for an hour. Then the `refresh_token` gets you new ones of both.
+
+An answer can go to an `https` address, to `http` on `127.0.0.1` with any port, or to a scheme of the app itself that has a dot in it. There is no client secret, since an app can't keep one.
+
+Keep the new refresh token each time. If the answer with it got lost, ask again with the old one. Once the new token was used, the old one only works for whoever stole it, so then the app is locked out and has to ask the person again. So ask for a new one from one place in the app, and never twice at once.
+
+People see the app under **Other programs** in Your account, and can remove it there. Someone may also choose that it can only look: then the `scope` in the answer is just `read`. When they sign out in the app, send its token to the `revocation_endpoint`.
+
 ## Good to know
 
 - **Types you don't know.** A server can have types from the marketplace, and types that people made. A collection says which fields its things have, with a `kind` for each. Show a kind you don't know as text, and your program works with types that don't exist yet.

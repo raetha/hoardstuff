@@ -5,4 +5,4 @@ class ApiConfig(AppConfig):
     name = "hoardstuff.api"
 
     def ready(self):
-        from . import once  # noqa: F401, its job starts with the app
+        from . import oauth, once  # noqa: F401, their jobs start with the app

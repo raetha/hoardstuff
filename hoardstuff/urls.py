@@ -4,6 +4,7 @@ from django.urls import path
 from hoardstuff import languages
 from hoardstuff.accounts import views as accounts
 from hoardstuff.api import doors
+from hoardstuff.api import oauth_views as apps_in
 from hoardstuff.api import views as programs
 from hoardstuff.backups import views as backups
 from hoardstuff.bundles import views as bundles
@@ -245,6 +246,7 @@ urlpatterns = [
     path("settings/sign-in/", sso.settings, name="sso_settings"),
     path("account/", accounts.account, name="account"),
     path("account/programs/new/", programs.token_new, name="token_new"),
+    path("account/programs/allow/", apps_in.allow, name="app_allow"),
     path("account/programs/<int:pk>/remove/", programs.token_remove, name="token_remove"),
     path("account/email/", accounts.account_email, name="account_email"),
     path("account/email/needed/", accounts.address_needed, name="address_needed"),
@@ -286,6 +288,10 @@ urlpatterns = [
     path("offline/copy/", phone.offline_copy, name="offline_copy"),
     path("worker.js", phone.worker, name="worker"),
     path("app.webmanifest", phone.manifest, name="manifest"),
+    path(".well-known/oauth-authorization-server", apps_in.about, name="oauth_about"),
+    path("api/oauth/register", apps_in.register, name="oauth_register"),
+    path("api/oauth/token", apps_in.token, name="oauth_token"),
+    path("api/oauth/revoke", apps_in.revoke, name="oauth_revoke"),
     *doors.addresses(),
     path("health/", health, name="health"),
     path("plugins/<slug:plugin>/<slug:mark>/<str:name>", plugins.file, name="plugin_file"),

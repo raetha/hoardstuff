@@ -21,6 +21,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, languages, mail, siteconfig
+from hoardstuff.api import tokens
 from hoardstuff.groups import looking_after
 from hoardstuff.notices import views as notices
 from hoardstuff.siteconfig import branding
@@ -207,7 +208,7 @@ def _ways_in(request) -> dict:
         "devices": devices.current(request.user),
         "this_device": request.session[devices.TOKEN],
         "codes_left": request.user.recovery_codes.count(),
-        "programs": request.user.tokens.all(),
+        "programs": tokens.of(request.user),
         **sso.for_account(request.user),
     }
 

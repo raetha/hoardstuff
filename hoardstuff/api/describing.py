@@ -16,8 +16,8 @@ from .once import HEADER
 
 ABOUT = """HoardStuff for other programs. The guide is at https://raetha.github.io/hoardstuff/guide/api.html.
 
-Send a token in the header of every request: `Authorization: Bearer hoard_…`. People make one under **Your account**. A
-program sees what the person who made it sees, and nothing else.
+Send a token in the header of every request: `Authorization: Bearer hoard_…`. People make one under **Your account**,
+or let in an app that asks with OAuth 2.0. A program sees what the person who made it sees, and nothing else.
 
 A change answers with what there is now, and with the number of a `change` that undoes it. Nothing here changes \
 accounts, who shares what, or the server's settings.
@@ -104,13 +104,25 @@ def description() -> dict:
             "license": {"name": "FSL-1.1-ALv2", "url": "https://github.com/raetha/hoardstuff/blob/main/LICENSE.md"},
         },
         "servers": [{"url": f"/{ROOT.rstrip('/')}"}],
-        "security": [{"token": []}],
+        "security": [{"token": []}, {"app": []}],
         "tags": [{"name": name, "description": about} for name, about in GROUPS.items()],
         "paths": paths,
         "components": {
             "schemas": shapes.NAMED,
             "securitySchemes": {
-                "token": {"type": "http", "scheme": "bearer", "description": "Made under Your account."}
+                "token": {"type": "http", "scheme": "bearer", "description": "Made under Your account."},
+                "app": {
+                    "type": "oauth2",
+                    "description": "For an app that people sign in to. `/.well-known/oauth-authorization-server` says "
+                    "where everything is. Register first, and use PKCE with S256.",
+                    "flows": {
+                        "authorizationCode": {
+                            "authorizationUrl": "/account/programs/allow/", "tokenUrl": "/api/oauth/token",
+                            "refreshUrl": "/api/oauth/token",
+                            "scopes": {"read": "See what the person sees.", "change": "Change what they may change."},
+                        }
+                    },
+                },
             },
         },
     }  # fmt: skip

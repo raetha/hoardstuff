@@ -18,6 +18,7 @@ class Token(Model):
     both_steps = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     ends_on = models.DateField(null=True, blank=True)  # the last day it works. Empty is until it is removed
+    works_until = models.DateTimeField(null=True, blank=True)  # only for an app, which then gets another one
     last_used = models.DateTimeField(null=True, blank=True)
     address = models.CharField(max_length=45, blank=True)  # where it was last used from
 
@@ -47,3 +48,18 @@ class Answered(Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["token", "key"], name="one_answer_each")]
+
+
+class Grant(Model):
+    """What lets one app on one device in, beside the token that it uses just now. An app gets a code first, trades it
+    for a token that works for an hour, and then gets a new one each time with its refresh token. See oauth.py."""
+
+    token = models.OneToOneField(Token, models.CASCADE, related_name="grant")
+    app = models.CharField(max_length=64)  # the digest of its client_id
+    there = models.CharField(max_length=64)  # the same of the address that the code went to
+    challenge = models.CharField(max_length=43)
+    code = models.CharField(max_length=64, unique=True)
+    used = models.BooleanField(default=False)  # whether the code was traded already
+    refresh = models.CharField(max_length=64, unique=True, null=True)
+    before = models.CharField(max_length=64, blank=True, db_index=True)  # the refresh token that it replaced
+    arrived = models.BooleanField(default=False)  # whether the app used what it got last
