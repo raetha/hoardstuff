@@ -237,6 +237,10 @@ def of_item(user, item) -> dict:
     if lending.can_ask(item, user):
         found |= {"can_ask": True, "asked": BorrowRequest.objects.filter(item=item, user=user).first()}
         found["has_it"] = any(loan.borrower_id == user.pk for loan in item.lent.loans) if item.lent else False
+    elif item.collection.not_for_lending and not knows:
+        # Someone may have asked before it was marked, or have the thing.
+        found["asked"] = BorrowRequest.objects.filter(item=item, user=user).first()
+        found["has_it"] = any(loan.borrower_id == user.pk for loan in item.lent.loans) if item.lent else False
     return found
 
 

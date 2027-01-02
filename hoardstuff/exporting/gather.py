@@ -269,7 +269,7 @@ class Export:
             "owner": str(shelf.owner),
             "belongs_to_everyone": shelf.joint,
             "wall": shelf.wall,
-            **_filled(view=shelf.view, sections=shelf.sections),
+            **_filled(view=shelf.view, sections=shelf.sections, not_for_lending=shelf.not_for_lending or None),
             "made_at": _plain(shelf.created_at),
             **(_shared(shelf) if mine else {}),
             **_filled(left_out=left_out, series=self._series(shelf, items)),

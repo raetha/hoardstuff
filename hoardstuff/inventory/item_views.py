@@ -35,7 +35,7 @@ from . import (
 from .access import move_to, open_item, open_to_change, owners_for, targets_for
 from .forms import CutForm, ItemForm, PictureForm
 from .models import Action, Item
-from .places import Places
+from .places import Places, put
 from .refresh import refresh
 from .searching import matching
 
@@ -340,6 +340,29 @@ def item_spread(request, pk):
         whereabouts.move(pile, many, place, by=request.user)
     said = ngettext("%(many)s copy moved.", "%(many)s copies moved.", many) % {"many": many}
     history.tell(request, said, done)
+    return redirect("item", pk)
+
+
+@require_POST
+def item_place(request, pk):
+    """Says where a thing is now, which in a family isn't only for its owner to say."""
+    thing = open_item(request.user, pk)
+    seen = Places(request.user)
+    if thing.box_id or not seen.can_tell(thing):
+        raise PermissionDenied
+    place = seen.get(request.POST.get("to"))
+    if not place:
+        raise Http404
+    if not seen.can_put_in(thing, place):
+        raise PermissionDenied
+    if thing.place_id == place.pk:
+        messages.success(request, _("%(called)s is in %(place)s already.") % {"called": thing.called, "place": place})
+        return redirect("item", pk)
+    with history.doing(request.user, Action.Kind.PLACE, thing) as done:
+        if thing.box_id or not seen.can_put_in(thing, place):  # as it is now
+            raise Clash
+        put([thing], place)
+    history.tell(request, _("%(called)s is in %(place)s now.") % {"called": thing.called, "place": place}, done)
     return redirect("item", pk)
 
 

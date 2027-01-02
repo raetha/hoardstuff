@@ -27,6 +27,8 @@ You choose this for each person or group. When someone gets in more than one way
 | **Add things, and change their own** | yes | yes | their own things, and everyone's things they added | the same |
 | **Change everything** | yes | yes | everything | their own things, and everyone's |
 
+In a family, people who can add things can also say [where a thing is now](places.md#when-it-isnt-yours), even if it isn't theirs.
+
 You can also change the collection's settings, share it and delete it.
 
 ## When two of you change the same thing

@@ -10,10 +10,20 @@ You can also make places as you go. When you edit a thing, type something like `
 
 ## Put things in them
 
-- **One thing:** choose **Where it is** under **Edit**.
+- **One thing:** choose **Say where it is** on its page, or **It's somewhere else now** when it has a place already. **Where it is** under **Edit** does the same, and can make a new place.
 - **Many things:** open a place and choose **Put things here**. Pick a collection or search, then tick what goes there or put all of it there at once.
 - **By scanning them:** open a place, choose **Scan things in**, and scan [one thing after another](tags.md#scan-things-into-a-box).
 - **What you are adding:** choose a place at **These go in** once, and everything you add next goes there.
+
+### When it isn't yours
+
+Someone in your family can say where your things are now, if you share the collection with them so that they can add to it. So when your book moved from the study to the den, whoever put it there can say so. It works on the thing's page, with **Put things here**, by scanning and with **Change several**.
+
+- They can only choose one of your family's places, so you always see where it is.
+- They can't change anything else about it. **History** on its page shows who moved it and where it was, and you can put that back.
+- What you keep in a place that is only yours stays there.
+
+Friends can't do this, as they don't see where things are.
 
 ## Cards in several boxes
 

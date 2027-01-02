@@ -363,6 +363,8 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
 - A new place is the family's when someone is in just one, and otherwise only theirs.
 - `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text` or `fields_of`, and the history only names one after asking `Places`: an export has to add them itself, with `Places` for whoever asked for it.
+- **Saying where a thing is now** isn't only for who may change it. Whoever adds to its collection and is in a family with its owner may too, since they share a house and a thing that was put elsewhere is otherwise lost to everyone. `Places.can_put_in` has the rule, `open_to` the places to pick from, and `can_put` stays the one for who may change the thing. They can only name a place of a family that its owner is in as well, or the owner would no longer see where it is. For everyone's things, that is the collection's owner. They can't clear the place, only undo what they said, and can't put some of several copies elsewhere, since that makes a thing of its own. What is somewhere they can't see stays there.
+- There is one place for each thing, not a usual one and a present one. The history has the one before, with who changed it, and Undo puts it back.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
@@ -456,6 +458,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 | Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
 
 - The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them. People join a family only by saying yes (`Invitation`), because a family shares where things are, and new places are its own by default. Nothing counts them as in it before that. A group of friends can't be turned into a family once others are in it or share with it, since they weren't asked.
+- In a family, whoever adds to the collection may also say where a thing is now, whoever it belongs to: see "Where things are". That is the one thing they can change on it.
 - Only its owner can move a thing that has one, or who looks after them, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
 - What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it. A type's private field is never what a collection is narrowed by. Whatever is shown without `withhold`, such as a format on a list, is read with `item.open_value`.
 - Running the server opens nobody's collections or groups.
@@ -465,7 +468,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 `inventory/several.py` changes, moves and removes many things, and `several_views.py` has the two pages: tick, then say what.
 
-- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
+- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`, `Places.can_put_in`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
 - The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
 - Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing. Undoing it takes as long.
 - A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
@@ -523,6 +526,7 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - Who has a thing is known to the same people as its price (`private.knows`), and to the borrower. Whoever else can open the collection learns that it is out, since they would look for it otherwise. `loans.tell(person, *items)` gives each thing `lent` accordingly. Public pages never call it.
 - The borrower sees the title of what they have even when they can't see its collection, because they are holding it. Nothing leads from there to its page.
 - Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
+- A collection can be marked `not_for_lending`, by its owner: `can_ask` is then false for everyone. Loans can still be noted, and what was asked before waits for its answer, or for whoever asked to take it back.
 - A person has one request for a thing at a time. The answer stays on it until they put it away, so they hear of it without email too. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
 

@@ -6,10 +6,9 @@ Known work for later, most useful first within each group.
 
 - Check TMDB, BoardGameGeek, IGDB, Metron and Google Books against their live services. `scripts/check_sources.py` asks them once it has their keys; the others are checked weekly.
 - Read Amazon's own data download for Kindle and ComiXology, once there is a real one to look at (`docs/integrations.md`, "ComiXology and Kindle").
-- Lending: a setting for a collection whose things nobody should ask for, and asking for a thing that someone only sees in a shared list.
+- Lending: asking for a thing that someone only sees in a shared list.
 - A production client ID from Trakt, before the first release: the one in `trakt.py` works for at most 16 people. The privacy policy it needs is on the website.
 - More services to sync with. They are [services](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md) in the marketplace. Which ones to add, what each allows and the order to build in is in `docs/integrations.md`.
-- Let members of a shared collection say where a thing is now, even when it isn't theirs.
 - Lookups for sports cards, coins and stamps, once a source allows it. Ask Numista whether an app that people share collections in may keep its details, and Colnect for an application key (`docs/integrations.md`).
 - Recognize cards without a connection to the server, and those that lie on their side or upside down.
 - More card games, each with a package and a service ([how](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/card-games.md)). Which databases there are, and what is known of their terms, is in `docs/integrations.md`, "Card games to add".

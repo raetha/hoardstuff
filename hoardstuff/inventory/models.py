@@ -197,6 +197,8 @@ class Collection(Model):
     sections = models.CharField(max_length=100, blank=True)
     # Whose a thing is when it has no owner of its own: everyone's here, or else the collection's owner's.
     joint = models.BooleanField("belongs to everyone who shares it", default=False)
+    # Nobody may ask to borrow what is in it. Its owner can still note a loan.
+    not_for_lending = models.BooleanField(default=False)
     # Whoever has this may look without an account. Empty when there is no public link.
     public_token = models.CharField(max_length=43, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
