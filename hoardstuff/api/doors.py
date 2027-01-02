@@ -58,7 +58,7 @@ class Door:
     method: str
     address: str
     work: Callable
-    gives: dict | None  # what it answers with, or None for a file
+    gives: dict | str | None  # what it answers with, None for a picture, or what kind of file it gives
     about: str
     more: str
     group: str
@@ -248,7 +248,7 @@ def _json(request) -> dict:
 
 def addresses() -> list:
     """For urls.py."""
-    from . import changing, describing, lending, listing, looking_up, reading, wishing  # noqa: F401, they have the doors
+    from . import attaching, changing, describing, lending, listing, looking_up, reading, several, wishing  # noqa: F401, they have the doors  # noqa: F401
 
     return [
         *(path(f"{ROOT}{address}", _view(doors)) for address, doors in DOORS.items()),

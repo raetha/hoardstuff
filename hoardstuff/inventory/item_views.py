@@ -11,7 +11,6 @@ from django.views.decorators.http import require_POST
 from hoardstuff import asked, lookup
 from hoardstuff.actions import Refused
 from hoardstuff.asked import number, numbers
-from hoardstuff.importing import filling
 from hoardstuff.importing.models import Unfilled
 
 from . import (
@@ -26,14 +25,13 @@ from . import (
     history,
     looks,
     private,
+    source_actions,
     spines,
     values,
 )
 from .access import open_item, open_to_change, owners_to_pick
 from .forms import CutForm, ItemForm, PictureForm
-from .models import Action
 from .places import Places
-from .refresh import refresh
 from .searching import matching
 
 
@@ -55,35 +53,19 @@ def own_values(item) -> list[dict]:
 @require_POST
 def item_go_back(request, pk):
     """Drops someone's own values for the source's."""
-    thing = open_to_change(request.user, pk)
-    with history.doing(request.user, Action.Kind.EDIT, thing) as done:
-        details.go_back(thing, request.POST.getlist("path"), by=request.user)
-    history.tell(
-        request,
-        _("Now it's what %(source_name)s says.") % {"source_name": lookup.source_name(thing.source) or _("the source")},
-        done,
-    )
+    did = source_actions.go_back(request.user, pk, request.POST.getlist("path"))
+    history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
 @require_POST
 def item_refresh(request, pk):
-    thing = open_to_change(request.user, pk)
-    if thing.source not in lookup.asked_again():
-        raise Http404
-    name = lookup.source_name(thing.source)
     try:
-        changed = refresh(thing)
-    except lookup.SourceError as exc:
-        messages.error(request, str(exc))
+        did = source_actions.refresh(request.user, pk)
+    except Refused as no:
+        messages.error(request, no.says)
     else:
-        history.tell(
-            request,
-            _("Updated from %(name)s.") % {"name": name}
-            if changed
-            else _("%(name)s has nothing new.") % {"name": name},
-            history.adopt(request.user, thing) if changed else None,
-        )
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
@@ -93,13 +75,13 @@ def item_waiting(request, pk):
     thing = open_to_change(request.user, pk)
     waiting = Unfilled.objects.select_related("user").filter(item=thing).first()
     if request.method == "POST":
-        if waiting and "leave" in request.POST:
-            waiting.delete()
-        elif waiting and (problem := filling.look_up(waiting, thing)):
-            says = str(problem) if isinstance(problem, lookup.SourceError) else _("That didn't work. Try again later.")
-            messages.error(request, says)
-        else:
-            messages.success(request, _("Its cover and details are here."))
+        try:
+            if "leave" in request.POST:
+                source_actions.leave_out(request.user, pk)
+            else:
+                messages.success(request, source_actions.fill_in(request.user, pk).says)
+        except Refused as no:
+            messages.error(request, no.says)
         return redirect("item", pk)
     if waiting and not waiting.tries:
         return HttpResponse(status=204)
@@ -109,22 +91,12 @@ def item_waiting(request, pk):
 @require_POST
 def item_price(request, pk):
     """Asks what it sells for now."""
-    thing = open_to_change(request.user, pk)
-    if not values.can_ask(thing, request.user):
-        raise Http404
     try:
-        found = values.ask(thing)
-    except lookup.SourceError as exc:
-        messages.error(request, str(exc))
+        did = source_actions.ask_price(request.user, pk)
+    except Refused as no:
+        messages.error(request, no.says)
     else:
-        if found.amount is not None and found.found_at < found.asked_at:
-            messages.info(request, _("Nobody has a newer price for it."))
-        elif found.amount is not None and found.holder in (None, request.user):
-            messages.success(
-                request, _("%(source_name)s has a price for it.") % {"source_name": lookup.source_name(found.source)}
-            )
-        else:
-            messages.info(request, _("Nobody has a price for it."))
+        (messages.success if did.beside else messages.info)(request, did.says)
     return redirect("item", pk)
 
 
@@ -144,26 +116,11 @@ def item_price_coming(request, pk):
 @require_POST
 def item_same(request, pk):
     """Says that a thing is another edition of something, or that it isn't what it was taken for."""
-    thing = open_to_change(request.user, pk)
-    other = request.POST.get("other", "")
     if "apart" in request.POST:
-        said = _("It stands on its own now.")
-        with history.doing(request.user, Action.Kind.EDIT, thing) as done:
-            thing.same_as = f"apart|{thing.pk}"
-            thing.save()
+        did = source_actions.on_its_own(request.user, pk)
     else:
-        same = open_item(request.user, number(other))
-        if same.collection.type_id != thing.collection.type_id or not same.work_key:
-            raise Http404
-        said = _("Now an edition of %(title)s.") % {"title": same.title}
-        with history.doing(request.user, Action.Kind.EDIT, thing, same) as done:
-            thing.same_as = same.work_key
-            if same.can_change(request.user) and not same.same_as:
-                # So that they stay together when the other one's title changes.
-                same.same_as = same.work_key
-                same.save()
-            thing.save()
-    history.tell(request, said, done)
+        did = source_actions.same_as(request.user, pk, number(request.POST.get("other", "")))
+    history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 

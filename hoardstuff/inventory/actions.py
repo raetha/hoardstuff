@@ -16,16 +16,17 @@ from . import (
     additions,
     arrivals,
     boxes,
+    card_photos,
     copies,
     copy_actions,
     covers,
     details,
     history,
-    photo_views,
     removing,
     tags,
     undoing,
     values,
+    whereabouts,
 )
 from .access import move_to, open_item, open_to_change, targets_for
 from .models import Action, Item
@@ -54,7 +55,7 @@ def add(person, form, *, box=None, found=None, like=None, photo=None, cover=None
         if like and not box:
             boxes.copy_contents(item, like, by=person)
         if photo:
-            photo_views.keep(item, photo, by=person, caption=_("The front"))
+            card_photos.keep(item, photo, by=person, caption=_("The front"))
     if found:
         filling.complete_soon(item, found, by=person)
     elif like and not given:
@@ -95,7 +96,7 @@ def add_found(
         made = [new(1 if photo else many)]
         piles = [(made[0], made[0].copies)]
         if photo:
-            photo_views.keep(made[0], photo, by=person, caption=_("The front"))
+            card_photos.keep(made[0], photo, by=person, caption=_("The front"))
         if photo and many > 1:
             if there:
                 copies.count_more(there, many - 1)
@@ -149,8 +150,10 @@ def move(person, pk: int, to: int, *, along: bool = False) -> Did:
     return Did(done, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name}, thing)
 
 
-def put_in(person, pk: int, to: int) -> Did:
-    """Says that a thing is in a place now. In a family that isn't only for its owner to say."""
+def put_in(person, pk: int, to: int, many: int | None = None) -> Did:
+    """Says that a thing is in a place now. In a family that isn't only for its owner to say. With *many*, that many of
+    its copies go there, to those that are there already, and only who may change it can split them. Gives what is
+    there now, and where it was is beside it."""
     thing, seen = open_item(person, pk), Places(person)
     if thing.box_id or not seen.can_tell(thing):
         raise PermissionDenied
@@ -164,8 +167,19 @@ def put_in(person, pk: int, to: int) -> Did:
     with history.doing(person, Action.Kind.PLACE, thing) as done:
         if thing.box_id or not seen.can_put_in(thing, place):  # as it is now
             raise Clash
-        put([thing], place)
-    return Did(done, _("%(called)s is in %(place)s now.") % about, thing)
+        seen.tell(thing)
+        was, shelf = thing.where, thing.collection
+        if many is None:
+            put([thing], place)
+        else:
+            many = many if seen.can_put(thing) and many > 0 else thing.copies
+            thing = whereabouts.move(thing, many, place, by=person)
+            thing.collection = shelf
+    if was:
+        says = _("%(called)s is in %(place)s now. It was in %(was)s.") % (about | {"was": was.path})
+    else:
+        says = _("%(called)s is in %(place)s now.") % about
+    return Did(done, says, thing, was)
 
 
 # ---- removing

@@ -198,6 +198,7 @@ PLACE = named(
         family=maybe(PERSON, "The family that it belongs to, or null when it is your own."),
         note=TEXT,
         code=said(TEXT, "What a label printed for it says."),
+        tags=many(TEXT, "The codes of other stickers on it."),
         things=said(NUMBER, "How many things are in it, or in a place inside it."),
     ),
 )
@@ -217,6 +218,23 @@ PICTURE = named(
         own=said(YES, "Whether someone here added it, instead of a source."),
     ),
 )
+FILE_KINDS = {"type": "string", "enum": ["receipt", "rules", "warranty", "value", "other"]}
+FILE = named(
+    "File",
+    thing(
+        "Something that someone keeps with a thing, such as its receipt. The address wants the same token as "
+        "everything else.",
+        id=NUMBER,
+        title=said(TEXT, "The name it came with."),
+        what=said(TEXT, "`receipt`, `rules`, `warranty`, `value` (an appraisal or certificate) or `other`."),
+        kind=said(TEXT, "Its ending, such as `pdf`."),
+        size=said(NUMBER, "In bytes."),
+        shared=said(YES, "Whether everyone who sees the thing sees it. Otherwise only its owner and the collection's "
+                         "managers do."),
+        address=TEXT,
+        added_at=MOMENT,
+    ),
+)  # fmt: skip
 ADDED = {"type": "object", "additionalProperties": {"type": "object"}}  # what plugins say, by the name of each
 ITEM = named(
     "Item",
@@ -290,6 +308,7 @@ ITEM = named(
             "What a plugin keeps that copies of it are in, such as a deck.",
         ),
         pictures=many(PICTURE),
+        files=many(FILE, "Those that you may see."),
         spine=maybe(thing(address=TEXT, ratio=said(MONEY, "Its width divided by its height."))),
         keywords=many(TEXT, "What was recognized in its pictures."),
         source=maybe(thing(key=TEXT, name=TEXT, id=TEXT, url=TEXT), "Where its details came from."),
@@ -637,22 +656,16 @@ NEW_ITEM = named(
         needs=["title"],
     ),
 )
-REMOVAL = named(
-    "Removal",
-    some_of(
-        "What happened to it.",
-        {
-            "why": {"type": "string", "enum": ["bin", "sold", "given", "lost"]},
-            "copies": said(NUMBER, "How many of them. All of them, unless you say otherwise."),
-            "on": maybe(DAY, "When. Today, unless you say otherwise."),
-            "to": said(TEXT, "Who has it now."),
-            "got": maybe(MONEY, "What you got for it."),
-            "keep_contents": said(YES, "For a box set: keep what is in it, each on its own."),
-            "along": said(YES, "Whether what goes with it goes too, such as the expansions of a game."),
-        },
-        needs=["why"],
-    ),
-)
+REMOVAL_PARTS = {
+    "why": {"type": "string", "enum": ["bin", "sold", "given", "lost"]},
+    "copies": said(NUMBER, "How many of them. All of them, unless you say otherwise."),
+    "on": maybe(DAY, "When. Today, unless you say otherwise."),
+    "to": said(TEXT, "Who has it now."),
+    "got": maybe(MONEY, "What you got for it."),
+    "keep_contents": said(YES, "For a box set: keep what is in it, each on its own."),
+    "along": said(YES, "Whether what goes with it goes too, such as the expansions of a game."),
+}
+REMOVAL = named("Removal", some_of("What happened to it.", REMOVAL_PARTS, needs=["why"]))
 MOVE = thing(
     sometimes=("along",),
     collection=said(NUMBER, "Another one of the same type, where you can add things."),
@@ -776,6 +789,74 @@ MORE_COPIES = thing(copies=said(NUMBER, "How many more there are."))
 OTHER_COPY = thing(other=said(NUMBER, "The thing that is counted with this one. It is gone then."))
 SPREAD = thing(copies=said(NUMBER, "How many of them."), place=maybe(NUMBER, "Where they go, or null for nowhere."))
 
+FILE_SENT = some_of(
+    "A form, as a browser sends one with a file.",
+    {
+        "file": {"type": "string", "format": "binary"},
+        "what": said(FILE_KINDS, "`other`, unless you say otherwise."),
+        "shared": said({"type": "string", "enum": ["true", "false"]}, "Whether everyone who sees the thing sees it."),
+    },
+    needs=["file"],
+)
+FILE_CHANGE = thing(shared=said(YES, "Whether everyone who sees the thing sees it."))
+PLACE_TAG = thing(
+    sometimes=("instead",),
+    code=said(TEXT, "What the sticker, label or NFC tag says."),
+    instead=said(YES, "Take it off what it is on now."),
+)
+NEW_TAG = named(
+    "NewTag",
+    some_of(
+        "A code names one thing.",
+        {
+            "code": said(TEXT, "What the sticker, label or NFC tag says. Without it, the thing gets one to print."),
+            "instead": said(YES, "Take it off what it is on now."),
+            "one": said(YES, "With several copies: set one apart for it. Otherwise it is for all of them, such as on a "
+                             "bag of cards."),
+        },
+    ),
+)  # fmt: skip
+SEVERAL = many(NUMBER, "The numbers of things that you can see, up to 2000.")
+ALIKE = {
+    name: SETTABLE[name]
+    for name in ("maker", "year", "series", "details", "owner", "condition", "copies", "signed", "signed_by",
+                 "acquired_on", "store", "price", "value", "notes", "place")
+}  # fmt: skip
+SEVERAL_CHANGES = named(
+    "SeveralChanges",
+    thing(
+        "What becomes the same for all of them.",
+        sometimes=("set", "add", "take_out", "status"),
+        items=SEVERAL,
+        set=some_of("What these become. An empty text or null empties one, as with a single thing.", ALIKE),
+        add=some_of("What is added to what is there, for lists and notes.",
+                    {"notes": TEXT, "details": ALIKE["details"]}),
+        take_out=some_of("What is taken out of lists.", {"details": ALIKE["details"]}),
+        status=said(TEXT, "How far you are with them: one of the type's `statuses`, or empty. Only you see it."),
+    ),
+)  # fmt: skip
+SEVERAL_MOVE = thing(items=SEVERAL, collection=said(NUMBER, "Another one of the same type, where you can add things."))
+SEVERAL_REMOVAL = some_of(
+    "What happened to them.",
+    {"items": SEVERAL} | {name: REMOVAL_PARTS[name] for name in ("why", "on", "to")},
+    needs=["items", "why"],
+)
+COLLECTED = {
+    "name": TEXT,
+    "color": said(TEXT, "The name of the colour of its wall."),
+}
+NEW_COLLECTION = named(
+    "NewCollection",
+    some_of("What you collect.", COLLECTED | {"type": said(TEXT, "The key of a type that is `offered`. It can't be "
+                                                                 "changed later.")}, needs=["name", "type"]),
+)  # fmt: skip
+COLLECTION_CHANGES = named(
+    "CollectionChanges",
+    some_of("Only what you send changes.",
+            with_was(COLLECTED | {"belongs_to_everyone": said(YES, "Whether things in it are everyone's, unless they "
+                                                                   "have someone's name on them.")})),
+)  # fmt: skip
+
 CHANGE = {
     "says": said(TEXT, "What happened, in words, for whoever the program is there for."),
     "change": maybe(NUMBER, "Send this to `/changes/{pk}/undo` to undo it. Null when nothing changed, or it can't be."),
@@ -783,6 +864,11 @@ CHANGE = {
 DONE = named("Done", thing(**CHANGE))
 PLACE_DONE = named("PlaceDone", thing(place=PLACE, **CHANGE))
 ITEM_DONE = named("ItemDone", thing(item=ITEM, **CHANGE))
+FILE_DONE = named("FileDone", thing(item=ITEM, file=said(NUMBER, "The number of the file."), **CHANGE))
+TAG_DONE = named("TagDone", thing(item=ITEM, code=said(TEXT, "The code that it has now."), **CHANGE))
+TAGGED = thing(code=TEXT, items=many(NUMBER), places=many(NUMBER))
+COLLECTION_DONE = named("CollectionDone", thing(collection=COLLECTION, **CHANGE))
+SEVERAL_DONE = named("SeveralDone", thing(changed=said(NUMBER, "How many things are different now."), **CHANGE))
 PICTURE_DONE = named("PictureDone", thing(item=ITEM, picture=said(TEXT, "The name of the picture."), **CHANGE))
 REMOVED = named("Removed", thing(removed=said(NUMBER, "The thing that is gone. That is another number than you "
                                              "sent when some copies stay."), **CHANGE))  # fmt: skip

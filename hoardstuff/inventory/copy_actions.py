@@ -10,7 +10,7 @@ from django.utils.translation import ngettext
 from hoardstuff.actions import Did, Refused
 from hoardstuff.together import Clash
 
-from . import copies, history, photo_views, values, whereabouts
+from . import card_photos, copies, history, values, whereabouts
 from .access import open_to_change
 from .models import Action, Item
 from .places import Places
@@ -58,7 +58,7 @@ def _beside(person, thing: Item, many: int, photo) -> Did:
         rest = many
         if photo:
             item, rest = new(1), many - 1
-            photo_views.keep(item, photo, by=person, caption=_("The front"))
+            card_photos.keep(item, photo, by=person, caption=_("The front"))
             piles.append((item, 1))
         if rest:
             pile = thing

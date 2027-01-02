@@ -52,6 +52,7 @@ curl -H "Authorization: Bearer hoard_your-token" https://hoard.example.org/api/v
 | `/api/v1/items/filters` | What you can filter by, with how many things each value leaves |
 | `/api/v1/items/12` | One thing, with its pictures |
 | `/api/v1/places` | Your places, and how much is in each |
+| `/api/v1/tags?code=0042` | What a sticker, label or NFC tag is on |
 | `/api/v1/loans` | Who has what now, what you have from others, and who asks for something |
 | `/api/v1/lists` | Your lists and favorites, and those that others share with you. `/lists/4/items` has what is in one |
 | `/api/v1/wish-lists` | Wish lists, yours and others'. `/wish-lists/2/wishes` has what is on one |
@@ -107,6 +108,12 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/items/12/put-back` | Takes it out of the bin, or back after it was let go |
 | `POST` | `/api/v1/items/12/pictures` | Adds a picture, sent as a form with a file |
 | `PATCH` | `/api/v1/items/12/yours` | Notes how far you are, and what you think of it |
+| `POST` | `/api/v1/items/12/files` | Gives it a file, such as its receipt, sent as a form |
+| `POST` | `/api/v1/items/12/tags` | Puts the code of a sticker on it, or has one made for a label. `/places/5/tags` does it for a box |
+| `POST` | `/api/v1/items/12/goes-with` | Says what it goes with, such as the game of an expansion |
+| `POST` | `/api/v1/items/12/refresh` | Asks its source again |
+| `POST` | `/api/v1/items/change` | Changes the same details of up to 2000 things. `/items/move` and `/items/remove` take several too |
+| `POST` | `/api/v1/collections` | Starts a collection. `PATCH` on `/collections/3` changes its name and color |
 | `POST` | `/api/v1/items/12/copies` | Counts more copies. `/apart` takes one out, to say how it differs |
 | `POST` | `/api/v1/items/12/contents` | Puts things in a box set |
 | `POST` | `/api/v1/places` | Adds a place |
@@ -118,7 +125,7 @@ The answer has the thing as it is now, what happened in words, and the number of
 | `POST` | `/api/v1/wish-lists/2/wishes/9/gift` | Marks that you will give it. The list's owner isn't told, not even that the list has any |
 | `POST` | `/api/v1/changes/845/undo` | Undoes a change |
 
-What you can't do on the pages, a program can't do for you either. It shows among the recent changes, under your name.
+What you can't do on the pages, a program can't do for you either. Who something is shared with, deleting a whole collection, accounts and settings are only on the pages. It shows among the recent changes, under your name.
 
 To add something by its barcode, look it up first. Each result has a `found`, a text that you send back to add it:
 

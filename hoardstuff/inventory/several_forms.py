@@ -20,9 +20,10 @@ NOTHING = "-"  # in a list to pick from, for emptying it
 class ChangeForm(forms.Form):
     """What to change. Whatever is left empty stays as it is on every thing."""
 
-    def __init__(self, *args, things, user, **kwargs):
+    def __init__(self, *args, things, user, empties=False, **kwargs):
+        """With *empties*, every detail can be emptied, whether or not anything has it now."""
         super().__init__(*args, **kwargs)
-        self.user, self.seen = user, Places(user)
+        self.user, self.seen, self.empties = user, Places(user), empties
         theirs = [thing for thing in things if thing.can_change(user)]
         shelves = several.collections_with(theirs)
         self.known = {field.path.replace("data.", "data_", 1): field for field in several.alike(shelves)}
@@ -93,7 +94,7 @@ class ChangeForm(forms.Form):
             self.fields[f"how-{name}"] = forms.ChoiceField(
                 choices=hows, required=False, label=_("What to do with it: %(label)s") % {"label": label}
             )
-        if now and field.kind not in ("choice", "tick") and field.path != "copies":
+        if (now or self.empties) and field.kind not in ("choice", "tick") and field.path != "copies":
             self.fields[f"empty-{name}"] = forms.BooleanField(
                 required=False, label=_("Empty it"),
                 widget=forms.CheckboxInput(attrs={"aria-label": _("Empty it: %(label)s") % {"label": label}}),

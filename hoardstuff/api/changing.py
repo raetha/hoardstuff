@@ -9,8 +9,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff.actions import Did
-from hoardstuff.inventory import access, actions, boxes, place_actions, private, removing
-from hoardstuff.inventory.forms import ItemForm, PictureForm, PlaceForm
+from hoardstuff.inventory import access, actions, boxes, collection_actions, place_actions, private, removing
+from hoardstuff.inventory.forms import CollectionForm, ItemForm, PictureForm, PlaceForm
 from hoardstuff.inventory.models import ADDS, Item, Place
 from hoardstuff.inventory.places import Places
 from hoardstuff.tracking import actions as noting
@@ -21,25 +21,25 @@ from .doors import Wrong, door
 from .filling import all_there, done, told, typed, unchanged
 
 
-def _with_item(request, did: Did, **more) -> dict:
+def with_item(request, did: Did, **more) -> dict:
     return {"item": reading.item(request, did.thing.pk), **more, **told(did)}
 
 
 # ---- things
 
 
-def _flat(sent: dict) -> dict:
+def flat(sent: dict) -> dict:
     """With each of the details by a name of its own: "details.pages"."""
     found = {name: value for name, value in sent.items() if name not in ("details", "was", "box")}
     return found | {f"details.{key}": value for key, value in sent.get("details", {}).items()}
 
 
-def _field(name: str) -> str:
+def field_name(name: str) -> str:
     return name.replace("details.", "data_", 1)
 
 
 def _now(user, thing) -> dict:
-    """What the thing says, by the names that _flat() gives."""
+    """What the thing says, by the names that flat() gives."""
     seen = Places(user)
     seen.tell(thing)
     found = {name: telling.plain(getattr(thing, name)) for name in telling.OPEN}
@@ -53,16 +53,20 @@ def _now(user, thing) -> dict:
 KINDS = {"number": (int, float), "list": (list,)}
 
 
-def _item_form(user, thing, owners, sent: dict) -> ItemForm:
+def right_kinds(kinds: dict[str, str], sent: dict) -> None:
+    """Whether what was sent is what each of these fields holds. A form gets only texts, so it can't tell."""
     wrong = {}
-    for spec in thing.collection.fields:
-        name = f"details.{spec['key']}"
-        if sent.get(name) is not None and not isinstance(sent[name], KINDS.get(spec["kind"], (str,))):
+    for name, kind in kinds.items():
+        if sent.get(name) is not None and not isinstance(sent[name], KINDS.get(kind, (str,))):
             says = {"number": _("Send a number."), "list": _("Send a list of texts.")}
-            wrong[name] = [says.get(spec["kind"], _("Send a text."))]
+            wrong[name] = [says.get(kind, _("Send a text."))]
     if wrong:
         raise Wrong(422, "wrong_value", _("Some of this can't be used."), fields=wrong)
-    values = {_field(name): value for name, value in sent.items()}
+
+
+def _item_form(user, thing, owners, sent: dict) -> ItemForm:
+    right_kinds({f"details.{spec['key']}": spec["kind"] for spec in thing.collection.fields}, sent)
+    values = {field_name(name): value for name, value in sent.items()}
     names = {*values, *(() if thing.pk else ("title",))}
     form = ItemForm(
         typed(values), instance=thing, shelf=thing.collection, seen=Places(user), owners=owners, only=names
@@ -85,8 +89,8 @@ def item_add(request, pk, sent):
         box.collection, item = shelf, boxes.start(box, by=user)
     else:
         item = Item(collection=shelf, added_by=user, owner=None if shelf.joint else user)
-    form = _item_form(user, item, access.owners_for(shelf, user), _flat(sent))
-    return _with_item(request, done(lambda: actions.add(user, form, box=box)))
+    form = _item_form(user, item, access.owners_for(shelf, user), flat(sent))
+    return with_item(request, done(lambda: actions.add(user, form, box=box)))
 
 
 @door("PATCH", "items/<int:pk>", takes=shapes.ITEM_CHANGES, gives=shapes.ITEM_DONE, group="Things",
@@ -94,20 +98,20 @@ def item_add(request, pk, sent):
       more="Send only what changes. An app that makes changes later, such as after it had no connection, sends what it "
       "last saw in `was`.")  # fmt: skip
 def item_change(request, pk, sent):
-    user, new, was = request.user, _flat(sent), _flat(sent.get("was", {}))
+    user, new, was = request.user, flat(sent), flat(sent.get("was", {}))
 
     def fill(thing) -> ItemForm:
         unchanged(new, was, _now(user, thing))
         return _item_form(user, thing, access.owners_to_pick(thing, user), new)
 
-    return _with_item(request, done(lambda: actions.edit(user, pk, fill)))
+    return with_item(request, done(lambda: actions.edit(user, pk, fill)))
 
 
 @door("POST", "items/<int:pk>/move", takes=shapes.MOVE, gives=shapes.ITEM_DONE, group="Things",
       about="Move a thing to another collection of the same type.")  # fmt: skip
 def item_move(request, pk, sent):
     user = request.user
-    return _with_item(request, actions.move(user, pk, sent["collection"], along=sent.get("along", False)))
+    return with_item(request, actions.move(user, pk, sent["collection"], along=sent.get("along", False)))
 
 
 @door("POST", "items/<int:pk>/place", takes=shapes.thing(place=shapes.NUMBER), gives=shapes.ITEM_DONE, group="Things",
@@ -115,7 +119,7 @@ def item_move(request, pk, sent):
       more="In a family, anyone who adds things to a collection can do this, also for what isn't theirs. Its owner can "
       "also change `place` with the rest of it, and empty it.")  # fmt: skip
 def item_place(request, pk, sent):
-    return _with_item(request, actions.put_in(request.user, pk, sent["place"]))
+    return with_item(request, actions.put_in(request.user, pk, sent["place"]))
 
 
 def _remove(user, pk: int, sent: dict) -> dict:
@@ -166,7 +170,7 @@ def item_note(request, pk, sent):
         all_there(form, new)
         return form
 
-    return _with_item(request, done(lambda: noting.note(request.user, pk, fill)))
+    return with_item(request, done(lambda: noting.note(request.user, pk, fill)))
 
 
 # ---- pictures
@@ -180,19 +184,19 @@ def picture_add(request, pk, sent):
 
     as_cover = sent.get("cover") == "true"
     did = done(lambda: actions.add_picture(request.user, pk, fill, as_cover=as_cover))
-    return _with_item(request, did, picture=did.beside.name)
+    return with_item(request, did, picture=did.beside.name)
 
 
 @door("PATCH", "items/<int:pk>/pictures/<str:name>", takes=shapes.PICTURE_CHANGE, gives=shapes.ITEM_DONE,
       group="Things", about="Make a picture the cover.")  # fmt: skip
 def picture_change(request, pk, name, sent):
-    return _with_item(request, actions.choose_cover(request.user, pk, name))
+    return with_item(request, actions.choose_cover(request.user, pk, name))
 
 
 @door("DELETE", "items/<int:pk>/pictures/<str:name>", gives=shapes.ITEM_DONE, group="Things",
       about="Take a picture away.", more="One that came from a source only stops being the cover.")  # fmt: skip
 def picture_remove(request, pk, name):
-    return _with_item(request, actions.remove_picture(request.user, pk, name))
+    return with_item(request, actions.remove_picture(request.user, pk, name))
 
 
 # ---- undoing
@@ -203,6 +207,44 @@ def picture_remove(request, pk, name):
       more="What someone changed again since stays as it is. The `change` that you get now does it again.")  # fmt: skip
 def change_undo(request, pk):
     return told(actions.undo(request.user, pk))
+
+
+# ---- collections
+
+
+def _collection_form(shelf, sent: dict, **more) -> CollectionForm:
+    now = {"name": shelf.name, "color": shelf.wall, "belongs_to_everyone": shelf.joint}
+    unchanged(sent, sent.get("was", {}), now)
+    values = {CALLED_THERE.get(name, name): value for name, value in (now | sent).items() if name != "was"}
+    # What a program can't say stays as it is.
+    form = CollectionForm(None, instance=shelf, **more)
+    kept = {name: form.initial.get(name) for name in form.fields if name not in values}
+    return CollectionForm(typed(kept | values), instance=shelf, **more)
+
+
+CALLED_THERE = {"color": "wall", "belongs_to_everyone": "joint"}
+
+
+@door("POST", "collections", takes=shapes.NEW_COLLECTION, gives=shapes.COLLECTION_DONE, makes=True, group="Collections",
+      about="Start a collection.", more="Nobody but you sees it until you share it on its page.")  # fmt: skip
+def collection_add(request, sent):
+    def fill(shelf, offered) -> CollectionForm:
+        kind = next((kind for kind in offered if kind.slug == sent["type"]), None)
+        if kind is None:
+            says = _("This server has no such type for new collections.")
+            raise Wrong(422, "wrong_value", _("Some of this can't be used."), fields={"type": [says]})
+        return _collection_form(shelf, sent | {"type": kind.pk}, kinds=offered)
+
+    did = done(lambda: collection_actions.start(request.user, fill))
+    return {"collection": reading.one_collection(request, did.thing.pk), **told(did)}
+
+
+@door("PATCH", "collections/<int:pk>", takes=shapes.COLLECTION_CHANGES, gives=shapes.COLLECTION_DONE,
+      group="Collections", about="Change what a collection is called and how it looks.",
+      more="Only for its owner. Who it is shared with, and deleting it, is only on its pages.")  # fmt: skip
+def collection_change(request, pk, sent):
+    did = done(lambda: collection_actions.change(request.user, pk, lambda shelf: _collection_form(shelf, sent)))
+    return {"collection": reading.one_collection(request, pk), **told(did)}
 
 
 # ---- places
@@ -216,7 +258,7 @@ def _place_form(seen: Places, here: Place, sent: dict) -> PlaceForm:
     return PlaceForm(typed(values), instance=here, seen=seen)
 
 
-def _place_told(request, did: Did) -> dict:
+def place_told(request, did: Did) -> dict:
     found = next(one for one in reading.places(request)["places"] if one["id"] == did.thing.pk)
     return {"place": found, **told(did)}
 
@@ -225,7 +267,7 @@ def _place_told(request, did: Did) -> dict:
     "POST", "places", takes=shapes.NEW_PLACE, gives=shapes.PLACE_DONE, makes=True, group="Places", about="Add a place."
 )
 def place_add(request, sent):
-    return _place_told(
+    return place_told(
         request, done(lambda: place_actions.add(request.user, lambda seen: _place_form(seen, Place(), sent)))
     )
 
@@ -233,7 +275,7 @@ def place_add(request, sent):
 @door("PATCH", "places/<int:pk>", takes=shapes.PLACE_CHANGES, gives=shapes.PLACE_DONE, group="Places",
       about="Change a place, or put it in another one with all that is in it.")  # fmt: skip
 def place_change(request, pk, sent):
-    return _place_told(
+    return place_told(
         request, done(lambda: place_actions.edit(request.user, pk, lambda seen, here: _place_form(seen, here, sent)))
     )
 

@@ -5,7 +5,6 @@ from collections import Counter, defaultdict
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -13,12 +12,12 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from hoardstuff import lookup
+from hoardstuff.actions import Refused
 from hoardstuff.asked import kept, page_of
 
-from . import looks, missing, namesakes, series, subjects
+from . import looks, missing, namesakes, series, series_actions, subjects
 from .access import open_collection
-from .models import ADDS, Collection, Item
-from .wording import said
+from .models import ADDS, Item
 
 A_PAGE = 60  # of what is missing
 LISTS = 30  # sets, runs, themes or artists on a page
@@ -31,13 +30,6 @@ def _address(shelf, key: str, by: str = "", **more) -> str:
 
 def _by(asked) -> str:
     return "maker" if asked.get("by") == "maker" else ""
-
-
-def _label(shelf, by: str) -> str:
-    """What the page calls it: a series, a set, a theme or an artist."""
-    return (
-        (said(shelf.type.has.by_maker, shelf.type) or _("Made by")) if by else said(shelf.type.series_label, shelf.type)
-    )
 
 
 def _to_add(shelf, spot, layout) -> str:
@@ -96,7 +88,7 @@ def missing_page(request, pk):
     context = {
         "shelf": shelf, "page": page, "by": by, "can_ask": can_ask,
         "wants_key": series.wants_key(shelf, by) if shelf.role in ADDS else None, "kept": kept(request, "page"),
-        "label": _label(shelf, by), "wall_style": looks.wall_style(shelf.wall),
+        "label": series_actions.label(shelf, by), "wall_style": looks.wall_style(shelf.wall),
     }  # fmt: skip
     return render(request, "missing.html", context)
 
@@ -134,7 +126,7 @@ def series_page(request, pk):
         "row": layout.on_shelf(shelf, together=20 if layout.total <= 100 else 1), "elsewhere": layout.of("elsewhere"),
         "can_ask": series.can_ask(shelf, by), "wants_key": series.wants_key(shelf, by) if can_add else None,
         "page": page, "kept": kept(request, "page"), "parts": parts, "part": part,
-        "label": _label(shelf, by), "uncounted": _uncounted(shelf.type.has.uncounted),
+        "label": series_actions.label(shelf, by), "uncounted": _uncounted(shelf.type.has.uncounted),
         "wall_style": looks.wall_style(shelf.wall), "said": layout.row,
         "source_name": layout.row and lookup.source_name(layout.row.source) or _("the source"),
         "namesakes": _namesakes(request.user, shelf, layout, by) if page.number == 1 else None,
@@ -155,34 +147,14 @@ def series_change(request, pk):
     shelf = open_collection(request.user, pk, *ADDS)
     key, by = request.POST.get("series", "")[:200], _by(request.POST)
     back = _address(shelf, key, by, part=request.POST.get("part", ""), page=request.POST.get("page", ""))
-    first = series.things_of(shelf, key, by).first()
-    if first is None:
-        raise Http404
-    if "look" in request.POST:
+    asked = request.POST
+    if "look" in asked:
         try:
-            row = series.look_up(shelf, key, by)
-        except lookup.SourceError as exc:
-            messages.error(request, str(exc))
-        else:
-            if not (row and row.source):
-                label = _label(shelf, by).lower()
-                messages.error(request, _("No source lists this %(label)s.") % {"label": label})
-            else:
-                messages.success(
-                    request, _("This is what %(source_name)s lists.") % {"source_name": lookup.source_name(row.source)}
-                )
+            messages.success(request, series_actions.look_up(request.user, pk, key, by).says)
+        except Refused as no:
+            messages.error(request, no.says)
         return redirect(back)
-    with transaction.atomic():
-        Collection.objects.select_for_update().get(pk=pk)  # so that two people leaving things out don't undo each other
-        name = first.maker[:200] if by else first.series
-        row, _made = shelf.series.get_or_create(series_key=key, by=by, defaults={"name": name})
-        if "off" in request.POST or "on" in request.POST:
-            row.off = "off" in request.POST
-        elif leave := request.POST.get("leave"):
-            layout = series.lay_out(request.user, shelf, [key], by=by)[key]
-            known = {member.key for spot in layout.spots if (member := spot.member)}
-            row.left_out = sorted({*row.left_out, leave} & known)
-        elif count := request.POST.get("count"):
-            row.left_out = [kept for kept in row.left_out if kept != count]
-        row.save()
+    off = "off" in asked if "off" in asked or "on" in asked else None
+    leave, again = asked.get("leave", ""), asked.get("count", "")
+    series_actions.count(request.user, pk, key, by, off=off, leave=leave, again=again)
     return redirect(back)
