@@ -111,3 +111,11 @@ def test_they_stand_with_their_front_to_the_room(make):
     for slug in ("art", "jewelry", "furniture"):
         _, (thing,) = make(slug, {"title": "One"})
         assert looks.of(thing).flat
+
+
+def test_the_end_of_a_warranty_is_shown_in_words(robin, make):
+    dates = ("2030-05-01", "May 2031")  # the second as a list had it
+    shelf, (sofa, desk) = make("furniture", *[{"title": "One", "data": {"warranty": when}} for when in dates])
+    assert [thing.details[0]["value"] for thing in (sofa, desk)] == ["1 May 2030", "May 2031"]
+    assert "1 May 2030" in robin.get(reverse("item", args=[sofa.pk])).text
+    assert 'value="2030-05-01"' in robin.get(reverse("item_edit", args=[sofa.pk])).text
