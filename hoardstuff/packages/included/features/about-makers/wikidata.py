@@ -25,6 +25,8 @@ TRADES = {
     "boardgames": ("game designer", "game author", "game inventor", "game developer"),
     "art": ("artist", "engraver", "illustrator", "painter", "photographer", "printmaker", "sculptor"),
 }  # fmt: skip
+MOST = 5  # with one name and the same trade: more are never told apart
+HUMAN = "Q5"
 DAY = re.compile(r"\+(\d{4})-(\d\d)-(\d\d)T", re.ASCII)
 
 
@@ -35,6 +37,11 @@ def _fits(one: dict, name: str, trades: tuple[str, ...]) -> bool:
     return plain(name) in {plain(str(text)) for text in called if text} and any(
         re.search(rf"\b{re.escape(trade)}\b", about) for trade in trades
     )
+
+
+def _is_human(entity: dict) -> bool:
+    kinds = [(one.get("mainsnak") or {}).get("datavalue") or {} for one in (entity.get("claims") or {}).get("P31", [])]
+    return any((kind.get("value") or {}).get("id") == HUMAN for kind in kinds)
 
 
 def _day(entity: dict, claim: str) -> str:
@@ -62,12 +69,18 @@ def find(work: Work, name: str, kind: str) -> dict:
     fits = [one for one in (answer or {}).get("search", []) if _fits(one, name, TRADES[kind])]
     # Who is really called that goes before someone who also is.
     fits = [one for one in fits if plain(str(one.get("label"))) == plain(name)] or fits
+    if not 0 < len(fits) <= MOST:
+        return {}
+    ids = "|".join(str(one.get("id")) for one in fits)
+    asked = {"action": "wbgetentities", "ids": ids, "props": "claims|sitelinks", "sitefilter": "enwiki"}
+    answer = work.ask(ADDRESS, asked | {"format": "json"})
+    entities = (answer or {}).get("entities", {})
+    # A painting of a painter has their name too. Only music is made by bands, which are of many kinds there.
+    fits = [one for one in fits if kind == "music" or _is_human(entities.get(one.get("id")) or {})]
     if len(fits) != 1:
         return {}
     item = str(fits[0].get("id"))
-    asked = {"action": "wbgetentities", "ids": item, "props": "claims|sitelinks", "sitefilter": "enwiki"}
-    answer = work.ask(ADDRESS, asked | {"format": "json"})
-    entity = (answer or {}).get("entities", {}).get(item) or {}
+    entity = entities.get(item) or {}
     page = (entity.get("sitelinks") or {}).get("enwiki") or {}
     return {
         "item": item, "about": str(fits[0]["description"]), "page": str(page.get("title") or ""),

@@ -310,6 +310,7 @@ PEOPLE = {
     "Ursula K. Le Guin": [
         ("Q1", "Ursula K. Le Guin", "American science fiction author (1929–2018)"),
         ("Q2", "Ursula K. Le Guin Prize", "award for a writer"),
+        ("Q9", "Ursula K. Le Guin", "portrait of the author"),
     ],
     "Two Alike": [("Q3", "Two Alike", "Irish writer"), ("Q4", "Two Alike", "Scottish poet")],
     "Ursula K Le Guin": [("Q1", "Ursula K. Le Guin", "American science fiction author (1929–2018)")],
@@ -341,7 +342,12 @@ def makers(monkeypatch):
             for claim, (time, precision) in days.items()
         }
         page = {"enwiki": {"title": "Ursula K. Le Guin"}}
-        return json.dumps({"entities": {params["ids"]: {"claims": claims, "sitelinks": page}}}).encode()
+
+        def one(number):
+            kind = {"mainsnak": {"datavalue": {"value": {"id": "Q3305213" if number == "Q9" else "Q5"}}}}
+            return {"claims": claims | {"P31": [kind]}, "sitelinks": page}
+
+        return json.dumps({"entities": {number: one(number) for number in params["ids"].split("|")}}).encode()
 
     monkeypatch.setattr(http, "fetch", fetch)
     return asked

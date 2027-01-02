@@ -375,6 +375,9 @@ def check_makers() -> int:
             if not found.get("page") or found["born"] != born:
                 failed += 1
                 print(f"::error title=About the makers::{name} ({kind}): {found}")
+                asked = {"action": "wbsearchentities", "search": name, "language": "en", "limit": 10, "format": "json"}
+                answer = work.ask("https://www.wikidata.org/w/api.php", asked)
+                print([(one["id"], one.get("label"), one.get("description")) for one in answer["search"]])
         for kind, names in MORE_MAKERS.items():
             for name in names:
                 print(f"{name}:", find_maker(work, name, kind) or "not sure who")

@@ -1,6 +1,6 @@
 {
-  "commit": "3158a24dc7d38a22e6bc02197a62744383cbac2a9214a8aadc2e8d9c8ebb0e77",
-  "at": "2701020625",
+  "commit": "44ce040ff0ac09e2d0f278d86cac363da8e71f91c0b30ea9b8807e98dd72f3ff",
+  "at": "2701020635",
   "files": {
     "collections/art/collection.json": "81f31561e20606a39a7435922958c5811da918522b3bba071d99fa43e04259a7",
     "collections/art/icon.svg": "e2cc5cfe324b8f8471a9802b6f2f6839ba5f20a90d7e4b40c066cc49d70be8b8",
@@ -43,7 +43,7 @@
     "features/about-makers/plugin.json": "5b69ad2c7bc515b7ea7ba0074ec3010924f09488783560478f037bf9121c0514",
     "features/about-makers/templates/home.html": "961a5cd06b6fb8963ae1d2f8c56c8135782c1dca818e119ae7e5b39b075b5e9e",
     "features/about-makers/templates/thing.html": "23eb7d458312836bab9af250ae499499b5927d5aa3b95794cc18289d0d5f12eb",
-    "features/about-makers/wikidata.py": "645a2ef3b7a65617ae927b1c2e97082218f1a39c82cda2b77f6be9332f5704f4",
+    "features/about-makers/wikidata.py": "29c976759e378bc8f37d9096057583cd4f645bfeab696536e5f4ad8c91f237bf",
     "features/card-scanning/__init__.py": "7c522cab2dc49a1d8df4d3184a29ab9807e2ace52a77abc23d7db795ef10b1a0",
     "features/card-scanning/files/camera.js": "2bb453fc1c0776f5126f87757a1d1a8af28b1104c22f99051f3e52eed313ce3b",
     "features/card-scanning/files/card-photo.js": "e969b20f798985cfe4c7c4b8bae93e38c261a02bd48387c0f935844e7cd5c365",
