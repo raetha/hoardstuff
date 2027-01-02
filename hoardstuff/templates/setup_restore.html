@@ -1,0 +1,31 @@
+{% extends "_door.html" %}
+{% block title %}{% translate "Put a backup back" %} · {% endblock %}
+{% block head %}{% if step == "opening" %}<noscript><meta http-equiv="refresh" content="3"></noscript>{% endif %}{% endblock %}
+{% block door %}
+<h1>{% translate "Put a backup back" %}</h1>
+{% include "_notes.html" %}
+{% if step == "opening" %}
+<p data-fresh="3">{% translate "Checking the backup and getting it ready… The page updates by itself." %}</p>
+<p class="soft">{% translate "A large backup takes a few minutes." %}</p>
+{% elif step == "locked" %}
+{% include "_backup_password.html" %}
+{% else %}
+<p>{% translate "The backup is checked and ready. Nothing is changed yet." %}</p>
+<div class="table"><table aria-label="{% translate "What's in the backup" %}"><tbody>
+  <tr><th scope="row">{% translate "Made" %}</th><td>{{ found.made|moment }}</td></tr>
+  <tr><th scope="row">{% translate "Things" %}</th><td>{{ found.things }}</td></tr>
+  <tr><th scope="row">{% translate "People" %}</th><td>{{ found.people }}</td></tr>
+  <tr><th scope="row">{% translate "Runs the server" %}</th><td>{{ found.admins|join:", " }}</td></tr>
+  <tr><th scope="row">{% translate "Version" %}</th><td>{{ found.version }}</td></tr>
+</tbody></table></div>
+<h2 style="margin-top:28px">{% translate "Was it changed since it was made?" %}</h2>
+{% include "_backup_seal.html" with new=True %}
+{% if found.only_at %}<p class="callout">{% blocktranslate trimmed with address=found.only_at %}This backup sends everyone to {{ address }}. Before you go on, make sure that this address leads to this server, or you can't open it from another computer.{% endblocktranslate %} <a target="_blank" href="https://raetha.github.io/hoardstuff/guide/upkeep.html#put-a-backup-back-on-a-new-server">{% translate "What if it doesn't?" %}</a></p>{% endif %}
+<p>{% translate "HoardStuff then starts again, which usually takes less than a minute. Sign in with the password you had when the backup was made." %}</p>
+<form method="post" data-once>{% csrf_token %}<input type="hidden" name="key" value="{{ found.key }}">
+  <div class="f"><label class="tick"><input type="checkbox" name="sure" value="1" required{% if problem %} aria-describedby="problem"{% endif %}><span>{% translate "I made this backup, or I trust whoever did with this server" %}</span></label>{% if problem %}<div role="alert"><ul class="errorlist" id="problem"><li>{{ problem }}</li></ul></div>{% endif %}</div>
+  <button class="btn go">{% translate "Put it back" %}</button>
+</form>
+<form method="post" style="margin-top:12px">{% csrf_token %}<button class="btn" name="stop" value="1">{% translate "Choose another" %}</button></form>
+{% endif %}
+{% endblock %}

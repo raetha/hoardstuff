@@ -50,8 +50,22 @@ If you change your mind, put back the backup that was made just before. If anyth
 - **Look at who runs the server** in the backup. The page names whoever does there and doesn't now.
 - **Older versions:** a backup from one is brought up to date. For one from a newer version, update HoardStuff first.
 - **Large files:** a proxy may stop them, such as Cloudflare at 100 MB. Copy the file to `data/backups` (or your own backup folder) instead, and it shows up on the page.
-- **On a new server:** start HoardStuff, make an account, and send the backup. It replaces that account. This also works with another database than the backup came from.
+- **On a new server:** you don't need an account first. See [below](#put-a-backup-back-on-a-new-server).
 - **Linked accounts** at other services may ask you to sign in there again.
+
+### Put a backup back on a new server
+
+For when the old server broke, or you move to another machine.
+
+1. [Start HoardStuff](install.md#start-it) on the new one, open it and fill in the setup code from the log.
+2. Choose the database. It can be another one than the backup came from.
+3. On the next page, choose **Put a backup back** instead of filling it in. Send the file, or pick a backup that is in the backup folder already, such as on [another disk](#keep-backups-on-another-disk) that you connected again.
+4. Look at what is in it, tick the box and choose **Put it back**. Then sign in with the password you had when the backup was made.
+
+- **If the backup sends everyone to an https address,** the page names it. That address has to lead to the new server, or you can't open HoardStuff from another computer. Until it does, set `HOARDSTUFF_HTTPS_ONLY: "false"` under `environment` in the Compose file, and run `docker compose up -d`.
+- **Passkeys** only work at the address they were made for. Use your password anywhere else.
+- **If there were pictures or files in the data folder** without any account, say because only the database was lost, they stay in `data/before-restore-…`. Delete that folder if you don't miss anything.
+- **If your proxy closes `/setup`,** as [our examples](internet.md) do, open HoardStuff at the machine's own address for this, or use the command below.
 
 ### Put one back without the browser
 

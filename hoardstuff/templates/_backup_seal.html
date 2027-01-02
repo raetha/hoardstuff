@@ -1,0 +1,4 @@
+{% if found.seal == "as made" %}<p>{% translate "No. It is exactly as this server made it." %}</p>
+{% elif found.locked %}<p>{% translate "Not since it was locked with your password. HoardStuff can't tell about before that." %}</p>
+{% elif new %}<p>{% translate "This is a new server, so HoardStuff can't tell. If you lock the backups you download with a password, it can next time." %}</p>
+{% else %}<p>{% translate "HoardStuff can't tell. It knows the backups that this server made itself, and this isn't one of those, or it is from before HoardStuff could tell. If you expected one that this server made lately, somebody may have changed it: don't put it back." %}</p>{% endif %}

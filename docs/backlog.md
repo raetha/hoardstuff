@@ -30,7 +30,6 @@ Known work for later, most useful first within each group.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
-- Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Plugins that add to all of HoardStuff (`docs/architecture.md`, "Towards plugins for the whole platform"), one step at a time, each with a plugin of ours that uses it. Loans, wish lists and lists stay built in, and show what each step has to be able to do:
   1. A part on the page of a thing, and one on the home page. Both only show something, so they can come first.

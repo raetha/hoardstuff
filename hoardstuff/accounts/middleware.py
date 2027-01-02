@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.backups import asking, restoring
 from hoardstuff.importing import receiving
 
-from . import devices, two_step
+from . import access, devices, two_step
 from .models import User
 
 
@@ -151,9 +151,10 @@ class BodyLimitMiddleware:
             most = receiving.MOST
             # Before anything reads the form: that much doesn't fit where other uploads wait, which is in memory.
             request.upload_handlers = [receiving.OnDisk(request)]
-        if request.path == reverse("backup_send") and request.user.is_staff:
+        runs_it = request.path == reverse("backup_send") and request.user.is_staff
+        if runs_it or (request.path == reverse("setup_backup_send") and access.sets_up(request)):
             # Asked before it comes in, since that can take longer than a confirmation lasts.
-            if two_step.confirmed(request):
+            if not runs_it or two_step.confirmed(request):
                 most, request.may_send_backup = asking.MOST_SENT, True
                 where = {"where": settings.DATA_DIR, "prefix": f"{restoring.SENT}-"}
                 request.upload_handlers = [receiving.OnDisk(request, **where)]
