@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Turn several on or off" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Turn several on or off" %}</h1><a class="btn" href="{% url 'packages' %}">{% translate "Marketplace" %}</a></div>
+  <p>{% translate "New collections can be of the ticked types. Collections that are there already stay as they are, whatever you untick, and people can still add to them." %}</p>
+  <form method="post" data-tick>{% csrf_token %}
+    <div data-things>
+    <h2>{% translate "Types" %}</h2>
+    <div class="row" style="margin-bottom:14px" data-ticks hidden><button class="btn" type="button" data-every>{% translate "Select all" %}</button><button class="btn" type="button" data-none>{% translate "Clear all" %}</button><span class="soft" role="status"></span></div>
+    {% for one, total in types %}{% if one.on %}<input type="hidden" name="was" value="{{ one.key }}">{% endif %}<label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}>{% include "_package_icon.html" %}<span>{{ one.name }}{% if total %}<br><small class="soft">{% include "_collections_of.html" %}</small>{% endif %}</span></label>{% endfor %}
+    {% for kind in made %}{% if kind.offered %}<input type="hidden" name="was" value="own:{{ kind.pk }}">{% endif %}<label class="tick"><input type="checkbox" name="ticked" value="own:{{ kind.pk }}"{% if kind.offered %} checked{% endif %}>{% type_mark kind %}<span>{{ kind.name }}<br><small class="soft">{% include "_made_by.html" %}{% if kind.total %} {% include "_collections_of.html" with total=kind.total %}{% endif %}</small></span></label>{% endfor %}
+    </div>
+    <h2>{% translate "Everything else" %}</h2>
+    {% for name, found in more %}<details class="setup-more"><summary>{{ name }} ({{ found|length }})</summary>
+      {% for one, kept in found %}{% if one.on %}<input type="hidden" name="was" value="{{ one.key }}">{% endif %}<label class="tick"><input type="checkbox" name="ticked" value="{{ one.key }}"{% if one.on %} checked{% endif %}>{% include "_package_icon.html" %}<span>{{ one.name }}<br><small class="soft">{{ one.about }}{% for ask in one.asks %} {{ ask }}{% endfor %}{% if kept %}<br>{% if one.on %}{% translate "What turning it off hides:" %}{% else %}{% translate "What is back once it is on:" %}{% endif %} {{ kept|join:" " }}{% endif %}</small></span></label>{% endfor %}
+    </details>{% endfor %}
+    <button class="btn go">{% translate "Save" %}</button>
+  </form>
+</div>
+{% endblock %}

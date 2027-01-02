@@ -24,6 +24,10 @@ Search by name, by what it does or by the type it is for, open it and choose **T
 
 Turn on a type, and HoardStuff offers the features and services that go with it.
 
+To change many at once, choose **Turn several on or off**, tick what you want and choose **Save**. HoardStuff then starts again only once. It also says how many collections there are of each type, and what people keep with each feature.
+
+Types that [someone here made](types.md#your-own-types) stand below the others, with a button of their own. They come with no versions, and whoever made one can always use it.
+
 Some types have more within them: Magic, Pokémon and Yu-Gi-Oh! stand under **Card games**. Each can be on or off by itself. Turn one on, and the type it adds to comes on with it.
 
 ## Lists, wish lists and loans

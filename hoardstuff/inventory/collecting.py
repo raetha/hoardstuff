@@ -43,16 +43,6 @@ def everything() -> list[CollectionType]:
     return list(kinds.order_by(*CollectionType._meta.ordering))  # counting drops the usual order
 
 
-def offer(ticked: set[str], shown: set[str]) -> None:
-    """Saves the ticks of the server's list. A type that came after the page was opened isn't in *shown*, and stays
-    as it is."""
-    for kind in CollectionType.objects.all():
-        wanted = str(kind.pk) in ticked
-        if str(kind.pk) in shown and kind.offered != wanted:
-            kind.offered = wanted
-            kind.save(update_fields=["offered"])
-
-
 def next_wall(user) -> str:
     """The paint this person's collections use least."""
     used = list(Collection.objects.filter(owner=user).values_list("wall", flat=True))
