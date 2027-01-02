@@ -32,7 +32,7 @@ def look(link: WishLink) -> pages.Page | None:
     return page
 
 
-@jobs.every(minutes=60)
+@jobs.every(minutes=60, of="wish-lists")
 def refresh_prices() -> None:
     due = WishLink.objects.exclude(currency="").filter(
         wish__got_at=None, wish__list__owner__is_active=True, asked_at__lt=timezone.now() - EVERY

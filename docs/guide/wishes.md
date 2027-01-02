@@ -43,3 +43,5 @@ If you want no marks on a list, turn off **Let others mark what they will give**
 ## When you have it
 
 Choose **I have it now**. If the wish has a type, it can go straight into one of your collections of that type, with its details and picture. Otherwise it just goes off the list. **What you have got**, at the bottom of the list, keeps it in case you want to put it back.
+
+If nobody needs this, whoever runs the server can [turn it off](marketplace.md#lists-wish-lists-and-loans). Nothing is deleted then.

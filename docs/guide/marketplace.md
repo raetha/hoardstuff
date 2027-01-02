@@ -7,7 +7,7 @@ Whoever runs the server finds it as **Marketplace** in the menu that opens from 
 | Section | What is in it | Holds code |
 | --- | --- | --- |
 | Collections | Types such as books, and what adds to one, such as Magic among card games | No |
-| Features | Decks, coin books, stamp books, scanning cards, keywords from pictures | Yes |
+| Features | Lists, wish lists and loans, which are part of HoardStuff. Decks, coin books, stamp books, scanning cards, keywords from pictures | Yes |
 | Services | Where details and prices come from, and what you can import from or sync with | Yes |
 | Themes | Colours for light and dark | No |
 
@@ -25,6 +25,21 @@ Search by name, by what it does or by the type it is for, open it and choose **T
 Turn on a type, and HoardStuff offers the features and services that go with it.
 
 Some types have more within them: Magic, Pokémon and Yu-Gi-Oh! stand under **Card games**. Each can be on or off by itself. Turn one on, and the type it adds to comes on with it.
+
+## Lists, wish lists and loans
+
+[Lists and favorites](lists.md), [wish lists](wishes.md) and [loans](lending.md) are part of HoardStuff itself, so there is nothing to update or add. You can still turn off each of them for everyone on your server. It counts at once.
+
+Turning one off hides it and deletes nothing:
+
+- It is gone from the menu, the home page, the pages of things and the search.
+- Public links to lists and wish lists stop working. The same links work again once it is on.
+- Nobody gets a reminder to bring something back, and shops aren't asked for prices. Turn loans on again, and reminders go out for what is late by then.
+- Exports, backups and deleting an account still cover everything that is there.
+
+Its page first says what there is now, such as how many loans are open, how many lists have a public link and how many gifts are marked. It never says whose. Gifts on your own wish lists aren't counted, so that they stay a surprise.
+
+A plugin that keeps something, such as Decks, says in the same way how much there is.
 
 ## What a package can do
 

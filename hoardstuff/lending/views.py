@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff import extras
 from hoardstuff.asked import page_of, refused
 from hoardstuff.inventory import additions, copies, private
 from hoardstuff.inventory.access import open_item, shelves_of
@@ -209,6 +210,8 @@ def request_answer(request, pk):
 def of_item(user, item) -> dict:
     """What a thing's page shows about lending it. Call it before anything is withheld from the thing."""
     lending.tell(user, item)
+    if not extras.is_on("loans"):
+        return {}
     knows = private.knows(item, user)
     found = {"can_lend": knows and (item.lent is None or item.lent.free > 0), "keeps_loans": knows}
     if knows:
@@ -223,6 +226,8 @@ def of_item(user, item) -> dict:
 
 def news(user, shelves) -> list[str]:
     """What someone should know on their first page: who asks for something, what the answer was, and what is late."""
+    if not extras.is_on("loans"):
+        return []
     shelves = {shelf.pk: shelf for shelf in shelves}
     said = [
         _("%(user)s would like to borrow %(called)s.") % {"user": one.user, "called": one.item.called}

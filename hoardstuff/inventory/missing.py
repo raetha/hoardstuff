@@ -4,6 +4,8 @@ from urllib.parse import urlencode
 
 from django.urls import reverse
 
+from hoardstuff import extras
+
 
 def to_add(shelf, member, within: str = "", by: str = "") -> str:
     """The search for it, with what a source's list says about it filled in. *within* names that list: a set, a run,
@@ -17,7 +19,9 @@ def to_add(shelf, member, within: str = "", by: str = "") -> str:
 
 
 def to_wish(shelf, member, title: str = "", maker: str = "") -> str:
-    """To a wish list of their own, which they can do without adding rights."""
+    """To a wish list of their own, which they can do without adding rights. Nothing while wish lists are off."""
+    if not extras.is_on("wish-lists"):
+        return ""
     known = {
         "title": title or member.title, "maker": member.maker or maker, "year": member.year, "type": shelf.type.slug,
     }  # fmt: skip

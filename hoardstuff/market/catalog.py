@@ -6,11 +6,11 @@ from functools import cached_property
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from hoardstuff import packages
+from hoardstuff import VERSION, extras, packages
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.inventory.wording import said
 from hoardstuff.packages import icons, installed
-from hoardstuff.plugins import asking
+from hoardstuff.plugins import asking, running
 
 from . import listing
 
@@ -32,6 +32,7 @@ class Entry:
     on: bool
     held: str = ""  # the version that someone went back to
     within: list = field(default_factory=list, compare=False)  # the subtypes to show under a type: see nested()
+    extra: extras.Extra | None = None  # for a feature that is part of HoardStuff itself
 
     @cached_property
     def spec(self) -> dict:
@@ -39,14 +40,16 @@ class Entry:
 
     @property
     def name(self) -> str:
-        return said(self.spec["name"])
+        return str(self.extra.name) if self.extra else said(self.spec["name"])
 
     @property
     def about(self) -> str:
-        return said(self.spec["about"])
+        return str(self.extra.about) if self.extra else said(self.spec["about"])
 
     @property
     def icon(self) -> icons.Icon:
+        if self.extra:
+            return self.extra.icon
         return self.here.icon if self.here else self.listed.icon
 
     @property
@@ -56,7 +59,11 @@ class Entry:
 
     @property
     def holds_code(self) -> bool:
-        return self.section in installed.HOLDS_CODE
+        return self.section in installed.HOLDS_CODE and not self.extra
+
+    def kept(self, person) -> list[str]:
+        """What people have that turning it off hides, or that comes back with it: how many, and no more."""
+        return self.extra.kept(person) if self.extra else running.kept(self.key) if self.section == "features" else []
 
     @property
     def is_type(self) -> bool:
@@ -115,12 +122,17 @@ class Entry:
         return {"on": self.on, "off": not self.on, "new": bool(self.update)}.get(state, True)
 
 
+def _extra(extra: extras.Extra) -> Entry:
+    spec = {"package": extra.key, "name": str(extra.name), "about": str(extra.about), "version": VERSION}
+    return Entry(extra.key, "features", packages.Package(spec, section="features"), None, extra.is_on, extra=extra)
+
+
 def every() -> list[Entry]:
     """In the order of the sections, by name."""
     offered = dict(CollectionType.objects.filter(builtin=True).values_list("slug", "offered"))
     choices, listed = installed.choices(), listing.latest().packages
-    found = []
-    for key in packages.EVERY.keys() | listed.keys():
+    found = [_extra(extra) for extra in extras.every().values()]
+    for key in (packages.EVERY.keys() | listed.keys()) - extras.APPS.keys():
         here = packages.EVERY.get(key)
         section = here.section if here else listed[key].section
         there = listed.get(key) if not here or here.origin != "own" else None
@@ -188,7 +200,10 @@ def choose(ticked: set[str], shown: set[str]) -> None:
         kinds = {*one.spec.get("kinds", ())}
         return one.key in ticked and not (kinds and kinds <= elsewhere)
 
-    installed.choose(off={one.key: not is_wanted(one) for one in entries if not one.is_type})
+    for one in entries:
+        if one.extra:
+            extras.turn(one.key, one.key in ticked)
+    installed.choose(off={one.key: not is_wanted(one) for one in entries if not one.is_type and not one.extra})
 
 
 def updates() -> list[Entry]:

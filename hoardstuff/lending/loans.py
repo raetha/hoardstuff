@@ -15,6 +15,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from hoardstuff import extras
 from hoardstuff.groups.looking_after import acts_for
 from hoardstuff.inventory import private
 from hoardstuff.inventory.models import ADDS, HERE, Item
@@ -80,7 +81,9 @@ class Out:
 
 def out(user, items) -> dict[int, Out]:
     """The things among these that are lent out, by number. Each has to have its collection already. For things that
-    this person can open, never for a public page."""
+    this person can open, never for a public page. Nothing is while loans are turned off."""
+    if not extras.is_on("loans"):
+        return {}
     known = {}  # what each loan is about: the thing itself, and what is in it
     for item in items:
         for pk in {item.pk, item.box_id} - {None}:
