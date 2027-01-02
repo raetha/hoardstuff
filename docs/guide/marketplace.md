@@ -7,7 +7,7 @@ Whoever runs the server finds it as **Marketplace** in the menu that opens from 
 | Section | What is in it | Holds code |
 | --- | --- | --- |
 | Collections | Types such as books, and what adds to one, such as Magic among card games | No |
-| Features | Lists, wish lists and loans, which are part of HoardStuff. Decks, coin and stamp books, scanning cards, keywords from pictures | Yes |
+| Features | Lists, wish lists and loans, which are part of HoardStuff. Decks, coin books, stamp books, scanning cards, keywords from pictures | Yes |
 | Services | Where details and prices come from, and what you can import from or sync with | Yes |
 | Themes | Colours for light and dark | No |
 

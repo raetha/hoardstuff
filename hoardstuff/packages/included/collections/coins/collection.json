@@ -1,7 +1,7 @@
 {
   "format": 1,
   "package": "coins",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "name": "Coins & banknotes",
   "about": "Coins and banknotes by country, year and mint, in books with a place for each.",
   "one": "a coin",
@@ -17,9 +17,7 @@
   "lookup": "coins",
   "looks_like": ["Coin", "Banknote"],
   "plugins": {
-    "coin-books": {
-      "of": "coins"
-    }
+    "coin-books": {}
   },
   "fields": [
     {

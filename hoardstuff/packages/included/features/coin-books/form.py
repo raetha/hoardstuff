@@ -19,26 +19,18 @@ class BookForm(forms.Form):
         required=False,
         help_text=gettext_lazy("Such as 1 cent. Leave empty for any."),
     )
-    lines = forms.CharField(max_length=20_000, widget=forms.Textarea(attrs={"rows": 10, "spellcheck": "false"}))
-
-    def __init__(self, given, initial: dict, *, stamps: bool):
-        super().__init__(given, initial=initial)
-        self.stamps, lines = stamps, self.fields["lines"]
-        if stamps:
-            lines.label = _("Stamps with a place in it")
-            lines.help_text = _(
-                "One on each line: a catalogue number, a number and a name, or a year and a name, such as 1840 Penny "
-                "Black. A row of numbers goes in one line, such as 1-40."
-            )
-        else:
-            lines.label = _("Coins with a place in it")
-            lines.help_text = _(
-                "One on each line, such as 1909-S VDB. A row of years goes in one line, with its mint marks if it has "
-                "any: 1950-1965, 1950-1965 P D, or 1999-today. Put a ? in front of a rarity, so that it doesn't count."
-            )
+    lines = forms.CharField(
+        label=gettext_lazy("Coins with a place in it"),
+        max_length=20_000,
+        widget=forms.Textarea(attrs={"rows": 10, "spellcheck": "false"}),
+        help_text=gettext_lazy(
+            "One on each line, such as 1909-S VDB. A row of years goes in one line, with its mint marks if it has "
+            "any: 1950-1965, 1950-1965 P D, or 1999-today. Put a ? in front of a rarity, so that it doesn't count."
+        ),
+    )
 
     def clean_lines(self):
         lines = self.cleaned_data["lines"]
-        if not read(lines, stamps=self.stamps):
+        if not read(lines):
             raise forms.ValidationError(_("Give at least one."))
         return lines

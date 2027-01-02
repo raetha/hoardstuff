@@ -86,10 +86,6 @@ class Laid:
         return [*found.items(), *([(_("Rare varieties and errors"), rare)] if rare else [])]
 
 
-def is_for_stamps(here: Here) -> bool:
-    return here.shelf.says.get("of") == "stamps"
-
-
 def name_of(data: dict, name: str) -> str:
     """What a book is called: ours in the language of whoever looks."""
     printed = by_key().get(data.get("printed"))
@@ -114,7 +110,7 @@ def lay_out(here: Here, books: list[Bundle | Printed]) -> list[Laid]:
     alike, laid = here.alike(facts_of), []
     for book in books:
         row = None if isinstance(book, Printed) else book
-        design = design_for(row, is_for_stamps(here)) if row else design_of(book)
+        design = design_for(row) if row else design_of(book)
         placed, unsure = defaultdict(list), []
         for facts, found in alike.items():
             places, perhaps = design.places_of(facts)
@@ -142,19 +138,16 @@ def show(here: Here, laid: Laid) -> None:
     laid.unsure = sorted(unsure, key=lambda thing: (thing.title.casefold(), thing.n))
 
 
-def new_from(here: Here, laid: Laid, slot: Slot) -> dict:
-    """What is known of a coin or stamp that isn't there yet, for the form where it is added."""
+def new_from(laid: Laid, slot: Slot) -> dict:
+    """What is known of a coin that isn't there yet, for the form where it is added."""
     design = laid.design
     if slot.title and slot.title != slot.face_value:
         title = f"{design.coin}: {slot.title}" if design.printed and design.coin else slot.title
     else:
         title = design.coin or " ".join(filter(None, (slot.face_value, slot.maker))) or laid.name
-    if is_for_stamps(here) and not slot.title:
-        title = f"{laid.name} {slot.number}".strip()
     data = {
         "face_value": slot.face_value or design.face_value,
         "mint_mark": slot.mint or ("P" if slot.marked else ""),
         "variety": slot.variety,
-        "catalogue_number": slot.number,
     }
     return {"title": title, "maker": slot.maker or design.maker, "year": slot.year, "data": data}

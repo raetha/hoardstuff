@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "package": "stamp-books",
+  "version": "1.0.0",
+  "name": "Stamp books",
+  "about": "Books with a place for every stamp you are after: what you have fills its place, and the rest shows what is missing.",
+  "permissions": {
+    "things": "read",
+    "people": true
+  },
+  "keeps": {
+    "book": {
+      "says": {
+        "maker": { "text": 300 },
+        "face_value": { "text": 60 },
+        "lines": { "text": 20000 },
+        "left_out": { "words": 1500, "each": 300 }
+      },
+      "open": ["left_out"],
+      "most": 200
+    }
+  }
+}

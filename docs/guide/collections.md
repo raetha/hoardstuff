@@ -71,7 +71,7 @@ The books hold what was made for everyday use, and a few coins that only came in
 
 Nickels and Native American dollars look the same way each year, so their books get a place for each new year by themselves. It stands under **Newer than this book** and doesn't count until a new version of HoardStuff confirms that the coin was made. New designs come with new versions too.
 
-**Make your own** for any other country or for stamps. Write one line for each place:
+**Make your own** for any other country. Write one line for each place:
 
 | Line | What it gives |
 | --- | --- |
@@ -80,10 +80,19 @@ Nickels and Native American dollars look the same way each year, so their books 
 | `1950-1965 P D` | One for each year and mint mark |
 | `1909-S VDB` | One coin, with its mint mark and what is special about it |
 | `? 1955 doubled die` | A rarity, which doesn't count |
-| `1-40` | For stamps: a place for each catalogue number |
-| `1840 Penny Black` | For stamps: a year and a name |
+
+**A stamp book** works the same way, with a place for each stamp you are after. In a collection of stamps, choose **Books**, then **Start a book**, and write its lines:
+
+| Line | What it gives |
+| --- | --- |
+| `1-40` | A place for each catalogue number |
+| `12a Penny Red` | One stamp, by its number, with a name to know it by |
+| `1840 Penny Black` | One stamp, by its year and name |
+| `? 1918 Inverted Jenny` | A rarity, which doesn't count |
 
 Stamp books don't come ready made. The numbers that collectors go by belong to the publishers of the catalogues, so copy them from your own.
+
+Coin books and stamp books are two separate features. Whoever runs the server can turn off the one that nobody needs in the [marketplace](marketplace.md), and the books that are there come back when it is turned on again.
 
 Everyone who sees the collection sees its books. Only who manages it can start, change or delete one. A public page doesn't show them.
 

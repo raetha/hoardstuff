@@ -1,0 +1,5 @@
+{% if books %}<ul class="slot-books">{% for laid in books %}<li><a href="{{ laid.book.href }}"><strong>{{ laid.book.name }}</strong>
+  <span class="filled" aria-hidden="true"><i style="width:{{ laid.percent }}%"></i></span>
+  <small>{% include "_had.html" %}</small></a></li>{% endfor %}</ul>
+{% else %}<h2>{% translate "A stamp book has a place for every stamp you are after" %}</h2><p>{% translate "The stamps you have fill their places by themselves, and the empty ones show what to look for." %}</p>{% endif %}
+{% if here.shelf.can_manage %}<p><a class="btn go" href="{% address "new/" %}">{% translate "Start a book" %}</a></p>{% endif %}

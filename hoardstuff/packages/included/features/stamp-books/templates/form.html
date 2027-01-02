@@ -1,0 +1,6 @@
+<p><a href="{% if book %}{{ book.href }}{% else %}{{ here.shelf.href }}?view=books{% endif %}">{{ book.name|default:here.shelf.name }}</a></p>
+<div class="head"><h1>{% if book %}{% translate "Change this book" %}{% else %}{% translate "Start a stamp book" %}{% endif %}</h1></div>
+<form method="post">{% csrf_token %}{{ form.non_field_errors }}
+  {% for one in form %}{% field one %}{% endfor %}
+  <button class="btn go">{% translate "Save" %}</button>
+</form>
