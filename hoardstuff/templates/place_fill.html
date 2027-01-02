@@ -13,6 +13,6 @@
     <ul class="plain">{% for item in found %}<li><label class="tick"><input type="checkbox" name="item" value="{{ item.pk }}"> <span>{{ item.called }} <span class="soft">{% if item.maker %}{{ item.maker }}, {% endif %}{% blocktranslate trimmed with collection=item.collection %}in {{ collection }}{% endblocktranslate %}{% if item.where %}{% blocktranslate trimmed with path=item.where.path %}, now in {{ path }}{% endblocktranslate %}{% endif %}</span></span></label></li>{% endfor %}</ul>
     {% if total > found|length %}<p>{% blocktranslate trimmed %}And {{ more }} more. Search to narrow it down, or put them all here.{% endblocktranslate %}</p>{% endif %}
     <div class="row"><button class="btn go">{% translate "Put the ticked ones here" %}</button>{% if total > 1 %}<button class="btn" name="all" value="{{ total }}">{% blocktranslate trimmed %}Put all {{ total }} here{% endblocktranslate %}</button>{% endif %}</div></form>
-  {% else %}<p>{% if loose %}{% translate "Nothing to put here that has no place yet." %}{% else %}{% translate "Nothing to put here." %}{% endif %} {% translate "Things show when you can change them and they aren't here already." %}</p>{% endif %}
+  {% else %}<p>{% if loose %}{% translate "Nothing to put here that has no place yet." %}{% else %}{% translate "Nothing to put here." %}{% endif %} {% translate "Things show when you can say where they are and they aren't here already." %}</p>{% endif %}
 </div>
 {% endblock %}

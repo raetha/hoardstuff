@@ -5,5 +5,5 @@
     {% include "_signs.html" %}
   </div>
   {% if shelf.shown %}<ul class="books">{% for item in shelf.shown %}<li>{% include "_stands.html" %}</li>{% endfor %}</ul>
-  {% else %}<div class="none">{% if shelf.role == "viewer" %}<p>{% translate "Nothing here yet." %}</p>{% else %}<p>{% translate "An empty collection. That won't last." %}</p><a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with noun=shelf.type.noun|said %}Add the first {{ noun }}{% endblocktranslate %}</a>{% endif %}</div>{% endif %}
+  {% else %}<div class="none">{% if shelf.role == "viewer" %}<p>{% translate "Nothing here yet." %}</p>{% else %}<p>{% translate "An empty collection. That won't last." %}</p><a class="btn go" href="{% url 'item_find' shelf.pk %}">{% blocktranslate trimmed with noun=shelf.type.noun|said:shelf.type %}Add the first {{ noun }}{% endblocktranslate %}</a>{% endif %}</div>{% endif %}
 </section>

@@ -23,7 +23,7 @@ def collection_new(request):
     start = {"wall": collecting.next_wall(request.user)}
     kinds = collecting.offered_to(request.user)
     if kind := next((kind for kind in kinds if kind.slug == request.GET.get("type")), None):
-        start |= {"type": kind, "name": said(kind.name)}
+        start |= {"type": kind, "name": said(kind.name, kind)}
     groups = Group.objects.filter(people__user=request.user)
     form = CollectionForm(request.POST or None, initial=start, kinds=kinds, groups=groups)
     if form.is_valid():

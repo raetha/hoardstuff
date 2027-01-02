@@ -283,7 +283,7 @@ The order that makes sense is in the backlog. Whether the three ever become plug
 
 ## Types, themes and plugins as packages
 
-A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`. A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`, and plugins with features under `features/`.
+A type is a folder with a `collection.json`: its name, its words for one and more things, its shape, its fields, and which features it has. Translations are beside it, in `locale/`, as they are for every package ([Languages](#languages)). A theme is a folder with a `theme.json` in the same way. Ours are in the [marketplace's repository](https://github.com/raetha/hoardstuff-marketplace), under `collections/` and `themes/`, and plugins with features under `features/`.
 
 - **No code**, but in plugins. A type or theme only describes. What HoardStuff does for a type has a name in `inventory/features.py`, and a package can ask for it by that name, nothing more.
 - **Statistics** are in it too: what to add up, such as pages (`facts`), and which charts come first (`charts`). There are four kinds of chart: things counted by a detail, a number added up by a detail, how things spread over sizes, and the years they came out in. After those come the other details, by themselves. `inventory/statistics.py` draws them.
@@ -298,7 +298,7 @@ A type is a folder with a `collection.json`: its name, its words for one and mor
 - **A copy comes with every version** (`packages/included/`), so a server without internet lacks nothing, and a page never waits for a package. It is made by `scripts/get_packages.py` and never changed by hand: `from.json` says which commit it is from and has the fingerprint of each file, and a test compares them.
 - **Read once, when HoardStuff starts.** Pages use the rows in the database, as they do for types that people make.
 - **A newer one wins.** `packages/installed.py` finds the packages in the data folder, and `packages/__init__.py` takes the newest version of each that works, whether it came with HoardStuff or later. So an update of HoardStuff never brings back an older one, and one that is broken leaves the one that came with it.
-- **Words are kept in English and translated where they show.** A package brings its own translations, since it can change between two versions of HoardStuff. What it lacks shows in English.
+- **Words are kept in English and translated where they show.** A package brings its own translations, since it can change between two versions of HoardStuff. What it lacks shows in English. The marketplace's list has the name and the description of each package in its languages too, so that people can read what something is before they get it. What is new in a version is only in English.
 
 ## The marketplace
 
@@ -358,6 +358,8 @@ A **place** is a name inside another place, to any depth: Home › Study › She
 - A place belongs to one person or one **family**, and so does all that is inside it. Whoever may see the place may know what is in it, if they can also see the thing. Nothing else counts: not managing the collection, being in a group of friends, or running the server.
 - A new place is the family's when someone is in just one, and otherwise only theirs.
 - `places.Places(person)` holds the places that person may see. Pages, search, filters and forms all go through it, and whatever it doesn't know is left out as if it weren't there. Places are therefore not in `search_text` or `fields_of`, and the history only names one after asking `Places`: an export has to add them itself, with `Places` for whoever asked for it.
+- **Saying where a thing is now** isn't only for who may change it. Whoever adds to its collection and is in a family with its owner may too, since they share a house and a thing that was put elsewhere is otherwise lost to everyone. `Places.can_put_in` has the rule, `open_to` the places to pick from, and `can_put` stays the one for who may change the thing. They can only name a place of a family that its owner is in as well, or the owner would no longer see where it is. For everyone's things, that is the collection's owner. They can't clear the place, only undo what they said, and can't put some of several copies elsewhere, since that makes a thing of its own. What is somewhere they can't see stays there.
+- There is one place for each thing, not a usual one and a present one. The history has the one before, with who changed it, and Undo puts it back.
 - Someone who may change a thing but can't see its place isn't asked about it, so saving doesn't lose it. Only the thing's owner is told that it is somewhere they can't see, and can choose another place.
 - Anyone in a family adds, renames and rearranges its places. Its managers delete ones that aren't empty, and decide whether a place stays the family's.
 - `places.from_text` turns "Study > Shelf 2" into places, for typing. For files from other trackers, `places.from_a_list` also takes a text that can't be a place, and keeps it in a place's note: put in the thing's own notes, others could read it.
@@ -451,6 +453,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 | Owner of the collection | yes | yes | everything; also its settings, sharing and deletion | what they own, and everyone's things |
 
 - The most that any share gives someone counts. A family's managers are lifted from member to manager, never from viewer, so showing a family your books doesn't let anyone change them. People join a family only by saying yes (`Invitation`), because a family shares where things are, and new places are its own by default. Nothing counts them as in it before that. A group of friends can't be turned into a family once others are in it or share with it, since they weren't asked.
+- In a family, whoever adds to the collection may also say where a thing is now, whoever it belongs to: see "Where things are". That is the one thing they can change on it.
 - Only its owner can move a thing that has one, or who looks after them, because moving can take it out of everyone else's sight. It goes to a collection of the same type that they add to, and stays theirs.
 - What was paid, when and where, notes and fields marked `private` are for a thing's owner and the collection's managers. For everyone's things, that is whoever adds to the collection. `inventory/private.py` has the rule. `private.withhold(person, *items)` blanks them in memory before a page, a facet or an export reads them, and such an item refuses to be saved. They are in `private_text`, not `search_text`, and searching, ranges and statistics use `private.known_to`, so nobody can find out a price by asking for it. A type's private field is never what a collection is narrowed by. Whatever is shown without `withhold`, such as a format on a list, is read with `item.open_value`.
 - Running the server opens nobody's collections or groups.
@@ -460,7 +463,7 @@ One set of rules covers one person, a family, friends and the public. A collecti
 
 `inventory/several.py` changes, moves and removes many things, and `several_views.py` has the two pages: tick, then say what.
 
-- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
+- Each thing is asked by itself (`can_change`, `can_move`, `Places.can_put`, `Places.can_put_in`), with the rules of its own page. What may not be changed is skipped and counted, not refused, since a shared shelf is usually a mix.
 - The numbers of the ticked things travel in the page as one field. In the session, two open tabs would swap theirs. They are only a wish: `open_all` finds them again among what the person can see.
 - Things are saved one by one through `details.save`, so history, search text and what follows a box stay right. 2,000 things, the most in one go, take about 2.5 seconds on SQLite, in one transaction: all or nothing. Undoing it takes as long.
 - A thing in a box is saved after its box and holds the very same object as `box`, or it would put back what the box just changed.
@@ -518,6 +521,7 @@ A `Loan` (`hoardstuff/lending`) says who has a thing, since when, and until when
 - Who has a thing is known to the same people as its price (`private.knows`), and to the borrower. Whoever else can open the collection learns that it is out, since they would look for it otherwise. `loans.tell(person, *items)` gives each thing `lent` accordingly. Public pages never call it.
 - The borrower sees the title of what they have even when they can't see its collection, because they are holding it. Nothing leads from there to its page.
 - Managers may note a loan, as they may change everything. A `BorrowRequest` is answered only by whoever the thing belongs to.
+- A collection can be marked `not_for_lending`, by its owner: `can_ask` is then false for everyone. Loans can still be noted, and what was asked before waits for its answer, or for whoever asked to take it back.
 - A person has one request for a thing at a time. The answer stays on it until they put it away, so they hear of it without email too. Noting a loan to someone who had asked answers them too.
 - When a borrower deletes their account, open loans keep their name as text. Finished ones and requests go.
 
@@ -883,6 +887,15 @@ A short task opens over the page it was started from, so that the page behind ke
 Someone sees the language they picked, or else the server's. The browser's own preference isn't used: the server's setting would then do nothing for most people, and a household would get different pages without anyone having chosen that. English text is the key to its translations, so the pages stay readable in the code, and a missing translation is English and not a blank. Compiled files aren't kept in the repository, where they would be in the way of every merge.
 
 The names, labels and choices of the built-in types are kept in English in the database, because things are compared, filtered and synced by them, and two people who share a collection may read different languages. `inventory/wording.py` translates them when they are shown. A name or choice that someone made up isn't in its list, so it stays as they wrote it, even when it happens to be a word in the translations.
+
+Packages bring their own translations, and HoardStuff must be able to take in one it has never seen:
+
+- **One file for each language, in the form that translators know.** `locale/de.po` has all that a package says: its description, and the code, pages and scripts of a plugin. `packages/po.py` reads and checks it without compiling, so a package holds only what someone can read. `packages/texts.py` finds what there is to translate, and writes the files. A new part of a description that people read goes in `words_of` there.
+- **A translation can't break or change a page.** It has to have the same values and the same tags as the English, and the check refuses it otherwise. That is done when a package is made, released, uploaded and loaded.
+- **A package's own words come first, then HoardStuff's.** So a plugin can use “Save” without translating it, and can call it something else without changing it for others. `plugins/speaking.py` does it: what a plugin or a service imports as `_` from `hoardstuff.plugins` belongs to its package, and its pages are filled in with its words before ours. What HoardStuff puts in such a page, such as a shelf, is in HoardStuff's own words again (`speaking.ours`).
+- **A word is asked for with its type.** `said("Set", type)` looks in the package of that type and its subtypes, then in ours, then in others'. So no package changes what another one is called.
+- **Scripts share one list.** `/words/de.js` has the texts of the plugins' scripts too. Where two say the same, HoardStuff's translation counts.
+- **Only HoardStuff's own translation makes a language one to pick.** A package with more languages than that is fine, and they wait. Most of a page would be English otherwise.
 
 ## Accessibility
 

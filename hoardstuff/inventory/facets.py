@@ -11,7 +11,7 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from functools import lru_cache
+from functools import lru_cache, partial
 from operator import attrgetter
 from typing import NamedTuple
 from urllib.parse import urlencode
@@ -171,9 +171,9 @@ def _data_piles(found):
     return _names(found if isinstance(found, tuple) else [str(found)]) if found else []
 
 
-def _chosen_piles(found):
+def _chosen_piles(kind, found):
     """What was chosen from a list is shown translated, and known by its own words."""
-    return [(plain(str(found)), said(str(found)))] if found else []
+    return [(plain(str(found)), said(str(found), kind))] if found else []
 
 
 def _number_reader(key: str, having: set[int]):
@@ -195,8 +195,8 @@ def _place_piles(places):
 
 
 def maker_label(shelves) -> str:
-    labels = {shelf.type.maker_label for shelf in shelves}
-    return said(labels.pop()) if len(labels) == 1 and "" not in labels else _("Made by")
+    labels = {said(shelf.type.maker_label, shelf.type) for shelf in shelves}
+    return labels.pop() if len(labels) == 1 and "" not in labels else _("Made by")
 
 
 def _far_piles(shelves):
@@ -220,30 +220,32 @@ def facets_of(shelves, places=(), listed=None, lent=None, asked=None, held=None)
     those decide whether a thing is called unread or unwatched. *held* has the bundles that each thing is
     in, such as decks, by kind."""
     shelves = list(shelves)
-    found = {}  # key: (label, kind, collections that have it), for the fields of the types
+    found = {}  # key: (label, kind, collections that have it, the first type with it), for the fields of the types
     looked_for = set()  # what people look for one by one, such as a rare variety: each shows, however few have it
     for shelf in shelves:
         for spec in shelf.fields:
             if spec["kind"] in ("text", "choice", "list") and not spec.get("spans"):
-                found.setdefault(spec["key"], (said(spec["label"]), spec["kind"], set()))[2].add(shelf.pk)
+                new = said(spec["label"], shelf.type), spec["kind"], set(), shelf.type
+                found.setdefault(spec["key"], new)[2].add(shelf.pk)
                 if spec.get("pick"):
                     looked_for.add(spec["key"])
     fields = {
         key: Facet(
-            f"data.{key}", label, _data_value(key, having), _chosen_piles if kind == "choice" else _data_piles,
+            f"data.{key}", label, _data_value(key, having),
+            partial(_chosen_piles, type_) if kind == "choice" else _data_piles,
             chosen=kind == "choice" or key in looked_for, some=key in looked_for,
         )
-        for key, (label, kind, having) in found.items()
+        for key, (label, kind, having, type_) in found.items()
     }  # fmt: skip
-    kinds = [key for key, (_, kind, _) in found.items() if kind == "choice"]
-    lists = [key for key, (_, kind, _) in found.items() if kind == "list"]
+    kinds = [key for key, (_, kind, *_) in found.items() if kind == "choice"]
+    lists = [key for key, (_, kind, *_) in found.items() if kind == "list"]
     listed, lent, known, of = listed or {}, lent or {}, {shelf.pk: shelf for shelf in shelves}, attrgetter
     conditions = dict(Item.Condition.choices)
     return [
         Facet("in", _("Collection"), of("collection_id"), lambda pk: [(str(pk), known[pk].name)], chosen=True),
         Facet(
-            "type", _("Type"), of("collection_id"), lambda pk: [(known[pk].type.slug, said(known[pk].type.name))],
-            chosen=True,
+            "type", _("Type"), of("collection_id"),
+            lambda pk: [(known[pk].type.slug, said(known[pk].type.name, known[pk].type))], chosen=True,
         ),
         Facet("whose", _("Whose"), of("belongs_to"), _whose, chosen=True),
         Facet(
@@ -300,8 +302,8 @@ def ranges_of(shelves) -> list[Range]:
     for shelf in shelves:
         for spec in shelf.fields:
             if spec["kind"] == "number":
-                known = found.setdefault(spec["key"], (said(spec["label"]), said(spec.get("unit", "")), set()))
-                known[2].add(shelf.pk)
+                new = said(spec["label"], shelf.type), said(spec.get("unit", ""), shelf.type), set()
+                found.setdefault(spec["key"], new)[2].add(shelf.pk)
     return [
         Range("year", _("Year"), lambda i: i.year),
         *(Range(f"data.{key}", label, _number_reader(key, where), unit) for key, (label, unit, where) in found.items()),

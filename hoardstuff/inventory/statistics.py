@@ -16,7 +16,7 @@ from hoardstuff.groups.models import Group
 
 from . import facets
 from .places import BETWEEN
-from .wording import said
+from .wording import of_package, said
 
 ROWS = 7  # bars in a list before the rest is only a number
 YEARS = 15  # the most years in one chart
@@ -206,7 +206,7 @@ class Page:
         ]  # fmt: skip
         return self._spread(periods)
 
-    def asked_for(self, charts, items, ways: dict, scope, paid):
+    def asked_for(self, kind, charts, items, ways: dict, scope, paid):
         """The charts of a package, in its order. What one shows is taken out of *ways*."""
         every = dict(ways)
         for spec in charts:
@@ -223,7 +223,7 @@ class Page:
             elif "years" in spec and (chart := self.released(items, scope)):
                 ways.pop("decade", None)
             if chart:
-                yield {**chart, "label": said(spec.get("label") or spec.get("years")) or chart["label"]}
+                yield {**chart, "label": said(spec.get("label") or spec.get("years"), kind) or chart["label"]}
 
     # ---- one type
 
@@ -236,13 +236,13 @@ class Page:
             if facet.key not in OVERALL and (alone or facet.key not in ALONE)
         }
         asked = packages.about_type(kind).get("statistics", {}) if kind.builtin else packages.statistics(kind.lookup)
-        charts = list(self.asked_for(asked.get("charts", ()), items, ways, scope, paid))
+        charts = list(self.asked_for(kind, asked.get("charts", ()), items, ways, scope, paid))
         for facet in ways.values():
             if chart := self.bars(items, facet, scope=scope):
                 charts.append(chart)
         return {
             "kind": kind, "total": len(items), "href": self.href(*scope),
-            "facts": self.facts(items, asked.get("facts", ()), paid),
+            "facts": self.facts(kind, items, asked.get("facts", ()), paid),
             "charts": charts if alone else charts[:8],
         }  # fmt: skip
 
@@ -261,14 +261,15 @@ class Page:
                 continue
             inside = [*scope, *((way, key) for key in sorted(known))]
             left = {key: facet for key, facet in ways.items() if key != way}
-            charts = list(self.asked_for(asked.get("charts", ()), its, left, inside, paid))
+            charts = list(self.asked_for(kind, asked.get("charts", ()), its, left, inside, paid))
             if charts:
                 yield {
-                    "kind": kind, "name": said(package.spec["name"]), "total": len(its), "href": self.href(*inside),
-                    "facts": self.facts(its, asked["facts"], paid) if "facts" in asked else [], "charts": charts,
+                    "kind": kind, "name": of_package(package, package.spec["name"]), "total": len(its),
+                    "href": self.href(*inside),
+                    "facts": self.facts(kind, its, asked["facts"], paid) if "facts" in asked else [], "charts": charts,
                 }  # fmt: skip
 
-    def facts(self, items, sums=(), paid=()) -> list[dict]:
+    def facts(self, kind, items, sums=(), paid=()) -> list[dict]:
         """A few things worth knowing, as (label, item, what about it). *sums* are those of the type's package."""
         found, prices = [], []
         works = len({item.work_key for item in items if item.work_key}) + sum(1 for item in items if not item.work_key)
@@ -281,17 +282,17 @@ class Page:
                 continue
             total = sum(count(item, key) for item in known) / spec.get("per", 1)
             most = max(known, key=lambda item: item.data[key])
-            found.append({"label": said(spec["label"]), "says": f"{total:,.0f}"})
+            found.append({"label": said(spec["label"], kind), "says": f"{total:,.0f}"})
             found.append(
                 {
-                    "label": said(spec["largest"]), "item": most,
-                    "says": said(spec["says"]).replace("{n}", f"{most.data[key]:,.0f}"),
+                    "label": said(spec["largest"], kind), "item": most,
+                    "says": said(spec["says"], kind).replace("{n}", f"{most.data[key]:,.0f}"),
                 }
             )  # fmt: skip
             bought = [item for item in known if item in paid and item.data[key] > 0]
             if "paid" in spec and len(bought) > 1:
                 each = self.spent(bought) / Decimal(str(sum(count(item, key) for item in bought)))
-                prices.append({"label": said(spec["paid"]), "says": f"{self.currency}{each:,.2f}"})
+                prices.append({"label": said(spec["paid"], kind), "says": f"{self.currency}{each:,.2f}"})
         found += prices
         dated = [item for item in items if item.year]
         if len(dated) > 1:

@@ -11,14 +11,15 @@ at once, and a later version can give it a meaning. The guide for makers is in t
 import json
 import re
 from dataclasses import fields
-from gettext import c2py
 from pathlib import Path
 
 from hoardstuff.colors import READABLE, contrast
 from hoardstuff.inventory.features import SHAPES, Features
 
-from . import code, for_plugins, icons, plugin_checking, service_checking
-from .parts import is_number, text, texts
+from . import code, for_plugins, icons, plugin_checking, po, service_checking, texts
+from .parts import is_number, text
+from .parts import texts as are_texts
+from .texts import WORDS
 
 FORMAT = 1  # raised when a package written for the one before would no longer be understood
 LARGEST = 256 * 1024  # bytes of one file
@@ -35,7 +36,6 @@ VERSION = re.compile(rf"{RELEASE.pattern}(?:-dev\.\d{{1,12}})?", re.ASCII)  # or
 TAKEN = ("lists", "wish-lists", "loans")  # by features of HoardStuff's own: hoardstuff/extras
 PACKAGE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*", re.ASCII)
 KEY = re.compile(r"[a-z][a-z0-9_]*", re.ASCII)
-LANGUAGE = re.compile(r"[a-z]{2,3}(-[a-z]{2,8})?", re.ASCII)
 
 # As CollectionType has them: tests/test_packages.py compares.
 SHAPE = ("book", "case", "sleeve", "box", *SHAPES)
@@ -44,8 +44,7 @@ KIND = ("text", "long", "number", "choice", "date", "list")
 
 # What every package can say: the first HoardStuff it works with, and what is new in this version.
 ABOUT_IT = ("hoardstuff", "changes")
-# What there can be at the top of a collection.json: the longest text, or another kind of value.
-WORDS = {"name": 60, "about": 200, "one": 60, "noun": 30, "maker": 30, "additions": 40}
+# What there can be at the top of a collection.json.
 NEEDED = ("format", "package", "version", "name", "about", "one", "counted", "noun", "shape", "fields")
 KNOWN = {
     *NEEDED,
@@ -172,7 +171,7 @@ def _field(spec, number: int) -> list[str]:
         found.append(f"{called}: “column” is true, or a shorter name for above the column.")
     for name in ("options", "only", "called"):
         values = spec.get(name, ["-"])
-        if not texts(values):
+        if not are_texts(values):
             found.append(f"{called}: “{name}” has to be a list of short texts.")
         elif len(set(values)) < len(values):
             found.append(f"{called}: “{name}” has something in it twice.")
@@ -358,9 +357,9 @@ def _elsewhere(spec) -> list[str]:
         sold = spec["sold_as"]
         if not isinstance(sold, dict) or not sold or not sold.keys() <= {"categories", "words"}:
             found.append("“sold_as” has “categories”, “words” or both.")
-        elif not all(texts(names) for names in sold.values()):
+        elif not all(are_texts(names) for names in sold.values()):
             found.append("“sold_as” has to give a list of short texts for each.")
-    if "looks_like" in spec and not texts(spec["looks_like"]):
+    if "looks_like" in spec and not are_texts(spec["looks_like"]):
         found.append("“looks_like” has to be a list of short texts.")
     shops = spec.get("shops", [])
     if not isinstance(shops, list) or len(shops) > 8:
@@ -472,7 +471,7 @@ def subtype_problems(spec) -> list[str]:
     if not isinstance(spec["of"], str) or not PACKAGE.fullmatch(spec["of"]):
         found.append("“of” has to be the package of a type.")
     told_by = spec["is"]
-    if not isinstance(told_by, dict) or len(told_by) != 1 or not all(texts(names) for names in told_by.values()):
+    if not isinstance(told_by, dict) or len(told_by) != 1 or not all(are_texts(names) for names in told_by.values()):
         found.append("“is” says by one detail which things these are, with a list of the names it has there.")
     elif not re.fullmatch(r"maker|data\.[a-z][a-z0-9_]*", next(iter(told_by))):
         found.append("“is” goes by maker, or data. and the key of a detail of the type.")
@@ -486,7 +485,7 @@ def subtype_problems(spec) -> list[str]:
             not isinstance(options, dict)
             or not options
             or not choice.keys() <= {"options", "hint"}
-            or not texts([*options])
+            or not are_texts([*options])
         ):
             found.append(f"The choices of “{key}” need “options”, each with how to tell it or an empty text.")
         elif any(text(hint, 300, empty=True) for hint in [*options.values(), choice.get("hint", "")]):
@@ -523,62 +522,33 @@ def beside_its_type(spec: dict, of: dict | None) -> list[str]:
     return found
 
 
-def words_of(spec: dict) -> set[str]:
-    """Everything in a package that a translation can say in another language."""
-    found = {spec[name] for name in WORDS if name in spec}
-    found |= {value for name, value in spec.get("features", {}).items() if name == "by_maker"}
-    found |= set(spec.get("asks", {}).values()) | for_plugins.words_of(spec.get("plugins", {}))
-    for choice in spec.get("choices", {}).values():
-        found |= {*choice["options"], *choice["options"].values(), choice.get("hint", "")}
-    for part in ("facts", "charts"):
-        for entry in spec.get("statistics", {}).get(part, ()):
-            found |= {entry[name] for name in ("label", "largest", "says", "paid", "years") if name in entry}
-    for field in spec.get("fields", ()):
-        found |= {field[name] for name in ("label", "hint", "unit", "column") if isinstance(field.get(name), str)}
-        found |= set(field.get("options", ()))
-    return found - {""}
+def _in_languages(folder: Path, spec: dict, main: str) -> tuple[dict[str, po.Catalog], list[str]]:
+    """What the package says in other languages, and what is wrong with that. Words may be left out: those show in
+    English."""
+    locale, found = {}, []
+    if not (files := sorted((folder / "locale").glob("*.po"))):
+        return locale, found
+    there = {key: text for key, (text, _places) in texts.of(folder, spec, main).items()}
+    for path in files:
+        if not po.LANGUAGE.fullmatch(path.stem) or path.stem == "en":
+            found.append(f"locale/{path.name} isn't named after another language, such as de or pt-br.")
+            continue
+        try:
+            locale[path.stem], wrong = po.catalog(po.read(path), there)
+        except ValueError as exc:
+            wrong = [str(exc)]
+        found += [f"locale/{path.name}: {problem}." for problem in wrong]
+    return locale, found
 
 
-def _plural(rule, forms: int) -> bool:
-    """Whether a rule, as in the header of a .po file, always picks one of the forms."""
-    parts = re.fullmatch(
-        r"nplurals=([1-6]); plural=([n0-9 ()?:|&=!<>%]{1,300});", rule if isinstance(rule, str) else ""
-    )
-    try:
-        return bool(parts) and int(parts[1]) == forms and all(0 <= c2py(parts[2])(n) < forms for n in range(1000))
-    except ValueError, ArithmeticError, RecursionError:
-        return False
-
-
-def in_language(spec: dict, given) -> list[str]:
-    """What is wrong with a translation. It may leave out words: those show in English."""
-    if not isinstance(given, dict) or not given.keys() <= {"words", "counted", "plural"}:
-        return ["it can have “words”, “counted” and “plural”"]
-    words, found = given.get("words", {}), []
-    if not isinstance(words, dict) or any(text(word, 400) for word in words.values()):
-        return ["“words” has to give a text for each"]
-    if unknown := sorted(words.keys() - words_of(spec)):
-        found.append(f"“{unknown[0]}” isn't in the package")
-    if ("counted" in given) != ("plural" in given):
-        found.append("“counted” and “plural” belong together")
-    elif "counted" in given:
-        if (
-            "counted" not in spec
-            or not _counted(given["counted"])
-            or not _plural(given["plural"], len(given["counted"]))
-        ):
-            found.append("“counted” needs as many texts with {n} as “plural” says there are")
-    return found
-
-
-def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
+def look(folder: Path, section: str) -> tuple[dict, dict[str, po.Catalog]]:
     """What a package says, and its translations by language. Raises Problems."""
     main = SECTIONS[section]
     allowed = rf"{re.escape(main)}|README\.md|"
     in_plugin = rf"templates(/[a-z_]+\.html)?|files(/{plugin_checking.FILE.pattern})?|"
     in_plugin += r"data(/[a-z0-9-]+\.npz)?|[a-z_]+\.py"
     more = {"features": in_plugin, "services": r"[a-z_]+\.py"}
-    allowed += more.get(section, r"locale(/[a-z-]+\.json)?")
+    allowed += more.get(section, "") + r"|locale(/[a-z-]+\.po)?"
     if section != "themes":  # those are shown by their colours
         allowed += rf"|{re.escape(icons.FILE)}"
     found, allowed = [], re.compile(allowed)
@@ -613,13 +583,8 @@ def look(folder: Path, section: str) -> tuple[dict, dict[str, dict]]:
         icons.read(folder)
     except ValueError as exc:
         found.append(f"{icons.FILE}: {exc}.")
-    locale = {}
-    for path in sorted((folder / "locale").glob("*.json")):
-        if not LANGUAGE.fullmatch(path.stem) or path.stem == "en":
-            found.append(f"locale/{path.name} isn't named after another language, such as de or pt-br.")
-            continue
-        locale[path.stem] = read(path)
-        found += [f"locale/{path.name}: {problem}." for problem in in_language(spec, locale[path.stem])]
+    locale, wrong = _in_languages(folder, spec, main)
+    found += wrong
     if found:
         raise Problems(found)
     return spec, locale

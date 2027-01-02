@@ -21,7 +21,6 @@ from . import additions, details, history, undoing
 from .access import open_to_change, shelves_of
 from .models import CHANGES_ALL, Action, Item, ItemChange
 from .places import Places
-from .wording import said
 
 SHOWN = 100  # things of one action
 PER_PAGE = 30
@@ -58,7 +57,7 @@ class _Rows:
             return names[path]
         # Someone else's own fields don't show after a thing has moved, so they don't show here either.
         field = self._known(thing.collection).get(path)
-        return said(field.label) if field else ""
+        return field.called if field else ""
 
     def _said(self, thing, path: str, value) -> str:
         match path:
@@ -256,7 +255,8 @@ def change(request, pk):
     for one in shown:
         thing = things[one.item_id]
         found.append({"thing": thing, "change": one, "rows": said_of.of(thing, one, unseen.get(one.pk, ()))})
-        one.can_undo = one.can_undo and total > 1 and thing.can_change(user) and not undoing.parted(one)
+        one.can_undo = one.can_undo and total > 1 and not undoing.parted(one)
+        one.can_undo = one.can_undo and undoing.may(user, said_of.places, thing, one.values)
         thing.has_page = not (thing.binned_at or thing.gone)
     context = {"action": action, "found": found, "total": total, "more": total - len(shown)}
     if action.by == user and action.also:

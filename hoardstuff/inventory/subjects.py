@@ -67,7 +67,7 @@ def fields_of(shelf) -> dict[str, str]:
 @dataclass(frozen=True)
 class Match:
     how: int
-    label: str = ""  # of the detail that says so, in English. Empty for a title
+    label: str = ""  # of the detail that says so, translated. Empty for a title
     value: str = ""
     path: str = ""
 
@@ -76,8 +76,8 @@ class Match:
         """Why a thing is among what was found."""
         if self.how == TITLE:
             return _("In its title")
-        label = _("In its pictures") if self.path == "seen" else said(self.label)
-        return _("%(label)s: %(value)s") % {"label": label, "value": said(self.value)}
+        label = _("In its pictures") if self.path == "seen" else self.label
+        return _("%(label)s: %(value)s") % {"label": label, "value": self.value}
 
 
 class Finder:
@@ -125,7 +125,7 @@ class Finder:
         for value, path, label in told:
             how = self._value(value)
             if how and (best is None or how > best.how):
-                best = Match(how, label, value, path)
+                best = Match(how, said(label, shelf.type), said(value, shelf.type), path)
                 if how == SAME:
                     return best
         if best is None:
@@ -181,4 +181,4 @@ def groups(user, name: str) -> list[Group]:
             group.matches[thing.pk] = match
     for group in found.values():
         group.things.sort(key=lambda thing: -group.matches[thing.pk].how)  # by title within each
-    return sorted(found.values(), key=lambda group: (not group.told, said(group.kind.name).casefold()))
+    return sorted(found.values(), key=lambda group: (not group.told, said(group.kind.name, group.kind).casefold()))

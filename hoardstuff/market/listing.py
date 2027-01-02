@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 
 from hoardstuff import TESTS, VERSION
 from hoardstuff.lookup.http import SourceError, getting, reaching, read
-from hoardstuff.packages import checking, icons, installed, signing
+from hoardstuff.packages import catalogs_in, checking, icons, installed, po, signing
 
 log = logging.getLogger(__name__)
 HOME = "https://github.com/raetha/hoardstuff-marketplace/releases/"
@@ -43,11 +43,15 @@ class Listed:
     spec: dict  # what its newest version says, without what only matters once it is here
     versions: tuple[Version, ...]  # the newest first
     icon: icons.Icon = ()
+    locale: dict[str, po.Catalog] = field(default_factory=dict)  # of its name and what it is about
 
     @property
     def newest(self) -> Version | None:
         """The newest that works with this HoardStuff."""
         return next((one for one in self.versions if one.fits), None)
+
+    def catalogs(self, language: str) -> tuple[po.Catalog, ...]:
+        return catalogs_in(self.locale, language)
 
 
 @dataclass(frozen=True)
@@ -59,6 +63,14 @@ class Listing:
     @property
     def made_at(self):
         return parse_datetime(self.made) if self.made else None
+
+
+def _locale(one: dict) -> dict[str, po.Catalog]:
+    """What the list says of a package in other languages."""
+    return {
+        language: po.Catalog({("", str(word)): (str(said),) for word, said in words.items()})
+        for language, words in one.get("locale", {}).items()
+    }
 
 
 def _read(content: bytes) -> Listing:
@@ -78,7 +90,7 @@ def _read(content: bytes) -> Listing:
             raise ValueError(f"something odd about {key}")
         versions.sort(key=lambda v: installed.number(v.number), reverse=True)
         icon = icons.known(one["icon"]) if "icon" in one else ()
-        packages[key] = Listed(one["section"], one["spec"], tuple(versions), icon)
+        packages[key] = Listed(one["section"], one["spec"], tuple(versions), icon, _locale(one))
     return Listing(int(found["number"]), str(found["made"]), packages)
 
 

@@ -12,7 +12,7 @@ from hoardstuff import packages
 from hoardstuff.lookup import limits
 from hoardstuff.packages import icons
 
-from . import our_export
+from . import our_export, speaking
 from .base import API, Plugin
 
 log = logging.getLogger(__name__)
@@ -37,8 +37,9 @@ def module_name(path: Path, what: str) -> str:
     return f"hoardstuff_{what}_{path.stem.replace('-', '_')}"
 
 
-def load(path: Path, what: str = "plugin"):
-    """A module that isn't part of HoardStuff's own code: a file, or a folder with an __init__.py."""
+def load(path: Path, what: str = "plugin", package: packages.Package | None = None):
+    """A module that isn't part of HoardStuff's own code: a file, or a folder with an __init__.py. What it marks for
+    translation is looked up in its *package* first."""
     name = module_name(path, what)
     start = path / "__init__.py" if path.is_dir() else path
     spec = importlib.util.spec_from_file_location(
@@ -47,7 +48,8 @@ def load(path: Path, what: str = "plugin"):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     try:
-        spec.loader.exec_module(module)
+        with speaking.loading(package):
+            spec.loader.exec_module(module)
     except BaseException:
         del sys.modules[name]
         raise
@@ -71,7 +73,7 @@ def _service(package: packages.Package):
     """The module of a service, which is kept to what its package says."""
     spec = package.spec
     limits.keep(module_name(package.folder, "service"), spec["websites"])
-    module = load(package.folder, "service")
+    module = load(package.folder, "service", package)
     classes = in_module(module)
     for cls in classes:
         cls.family = frozenset(one.key for one in classes)
