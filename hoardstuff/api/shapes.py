@@ -217,6 +217,7 @@ PICTURE = named(
         own=said(YES, "Whether someone here added it, instead of a source."),
     ),
 )
+ADDED = {"type": "object", "additionalProperties": {"type": "object"}}  # what plugins say, by the name of each
 ITEM = named(
     "Item",
     thing(
@@ -304,6 +305,11 @@ ITEM = named(
         ),
         page=said(TEXT, "Its page for people, on this server."),
         version=said(TEXT, "Another one as soon as anything above is different for you."),
+        plugins=said(
+            ADDED,
+            "What plugins add to its page, by the name of each. What is in there is up to the plugin. It isn't part of "
+            "the `version`, since it can change with the day.",
+        ),
     ),
 )
 BUNDLE = named(
@@ -353,6 +359,7 @@ SUMMARY = named(
             late=said(NUMBER, "How many of those should have been back."),
             borrowed=said(NUMBER, "What you have from others."),
         ),
+        plugins=said(ADDED, "What plugins add to the first page, by the name of each."),
     ),
 )
 ABOUT = named(

@@ -22,7 +22,9 @@ wish_door = partial(door, group="Wish lists", of="wish-lists")  # not shown
 
 def _tell(user, lists: list[WishList]) -> list[dict]:
     counted = WishList.objects.filter(pk__in=[one.pk for one in lists]).order_by()
-    counts = dict(counted.annotate(n=Count("wishes", Q(wishes__got_at=None))).values_list("pk", "n"))
+    counts = dict(
+        counted.annotate(n=Count("wishes", Q(wishes__got_at=None, wishes__dropped_at=None))).values_list("pk", "n")
+    )
     return [telling.wish_list(one, user, counts.get(one.pk, 0)) for one in lists]
 
 

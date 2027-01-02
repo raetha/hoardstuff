@@ -182,6 +182,8 @@ def test_what_is_done_to_wishes_can_be_undone(program, people):
         ("POST", f"{here}/got", {"collection": None}),
     ):
         done = program.send(method, address, sent)
+        (found,) = program.get("wish-lists")["lists"]
+        assert found["wishes"] == (method == "PATCH")
         program.send("POST", f"changes/{done['change']}/undo")
         (wish,) = program.get(at)["items"]
         assert wish["title"] == "A kite"

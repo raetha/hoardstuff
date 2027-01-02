@@ -151,6 +151,7 @@ People see the app under **Other programs** in Your account, and can remove it t
 ## Good to know
 
 - **Types you don't know.** A server can have types from the marketplace, and types that people made. A collection says which fields its things have, with a `kind` for each. Show a kind you don't know as text, and your program works with types that don't exist yet.
+- **What plugins add** to the page of a thing is in its `plugins`, and what they add to the first page is in `plugins` of `/summary`, each by the name of the plugin. What is in there is up to each plugin, so look only for those you know.
 - **Words and labels.** What HoardStuff keeps is in English, such as `Hardcover`. Where people read it, there is a `label` beside the `value`, in their language. Compare and send the `value`.
 - **What isn't there.** When you may not know what a thing cost, `price` is left out and `withheld` is true. That is different from `null`, which means that nobody filled it in.
 - **Errors** have a `code` that always stays the same, and a `detail` for people.

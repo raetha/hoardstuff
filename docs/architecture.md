@@ -874,6 +874,8 @@ Every service to look things up at, import from or sync with is a package in the
 
 **Looking things up** (`looking_up.py`) gives what the sources said, signed as on the pages (`Candidate.signed`). Adding takes that text and nothing else, so a program can't pass off a title or an address of a picture as a source's word, and a server is never sent to an address that a program made up. A program that knows better adds the thing by hand, with its own details.
 
+**What plugins add** comes from `plugins/parts.py`, in `plugins` of a thing and of the summary. The API says nothing about what is in there, and nothing of it is part of a thing's `version`: it can change with the day, or when a plugin has found something out, and a program with a copy would then fetch everything again. What the jobs of plugins found out is not listed by itself anywhere.
+
 **Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
 
 - Only a SHA-256 of it is kept. That is enough for 256 random bits, where a password needs something slow. It starts with `hoard_`, so that people and programs that look for lost secrets recognize it.
