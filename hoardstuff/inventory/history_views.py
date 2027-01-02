@@ -256,7 +256,8 @@ def change(request, pk):
     for one in shown:
         thing = things[one.item_id]
         found.append({"thing": thing, "change": one, "rows": said_of.of(thing, one, unseen.get(one.pk, ()))})
-        one.can_undo = one.can_undo and total > 1 and thing.can_change(user) and not undoing.parted(one)
+        one.can_undo = one.can_undo and total > 1 and not undoing.parted(one)
+        one.can_undo = one.can_undo and undoing.may(user, said_of.places, thing, one.values)
         thing.has_page = not (thing.binned_at or thing.gone)
     context = {"action": action, "found": found, "total": total, "more": total - len(shown)}
     if action.by == user and action.also:

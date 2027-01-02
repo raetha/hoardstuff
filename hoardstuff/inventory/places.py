@@ -9,13 +9,14 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 
 from hoardstuff.asked import number
 from hoardstuff.groups.models import Group, GroupMember
 from hoardstuff.together import Clash, held
 
-from .models import Item, Place
+from .models import ADDS, Item, Place
 
 BETWEEN = " › "
 DEEPEST = 10
@@ -140,6 +141,37 @@ class Places:
         unless the thing is."""
         return item.can_change(self.user) and (not self.hides(item) or item.belongs_to == self.user)
 
+    @cached_property
+    def _families(self) -> dict[int, set[int]]:
+        """The families that this person shares with each person in them, themselves included."""
+        found = {}
+        family = {"group__kind": Group.Kind.FAMILY, "group__people__user": self.user}
+        for person, group in GroupMember.objects.filter(**family).values_list("user_id", "group_id"):
+            found.setdefault(person, set()).add(group)
+        return found
+
+    def _told_by(self, item) -> set[int]:
+        """The families in whose places this person may say a thing is, though it isn't theirs to change: those they
+        are in with its owner, who then sees it too. None for who only looks, or when it is somewhere they can't see."""
+        if self.hides(item) or item.collection.role_of(self.user) not in ADDS:
+            return set()
+        return self._families.get((item.belongs_to or item.collection.owner).pk, set())
+
+    def can_tell(self, item) -> bool:
+        """Whether this person may say where it is, though maybe no more than that."""
+        return self.can_put(item) or bool(self._told_by(item))
+
+    def can_put_in(self, item, place: Place | None) -> bool:
+        """Whether this person may say that it is in this place now. In a family, that isn't only for its owner."""
+        return self.can_put(item) or place is not None and place.family_id in self._told_by(item)
+
+    def open_to(self, item) -> list[Place]:
+        """Every place that they may say it is in."""
+        if self.can_put(item):
+            return self.all
+        families = self._told_by(item)
+        return [place for place in self.all if place.family_id in families]
+
     def called(self, word: str) -> Q:
         """Things in a place with this word in its name, or inside one."""
         return Q(place__in=[place.pk for place in self.all if word in place.path.lower()])
@@ -190,8 +222,8 @@ def move(place: Place, parent: Place | None, holder) -> None:
 
 
 def put(items, place: Place | None) -> int:
-    """Puts things in a place, each with all that is in its box, and says how many. The caller asked can_put(), and is
-    in a transaction."""
+    """Puts things in a place, each with all that is in its box, and says how many. The caller asked can_put_in(), and
+    is in a transaction."""
     if place and not held(Place.objects.filter(pk=place.pk)).first():
         raise Clash
     chosen = [item.pk for item in items]

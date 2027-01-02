@@ -44,9 +44,11 @@ def pick(request):
     items = sorted(found.items, key=lambda item: (item.sort_title, item.pk))
     whole = Item.objects.select_related("box", "owner").in_bulk([item.pk for item in items[:SHOWN]])
     shown = [whole[item.pk] for item in items[:SHOWN] if item.pk in whole]
+    places_seen = Places(request.user)
     for item in shown:
         item.collection = found.shelves[item.collection_id]
         item.theirs = not item.can_change(request.user)
+        item.can_tell = item.theirs and not item.box_id and places_seen.can_tell(item)
     copies.tell_whose(request.user, *shown)
     asked = request.GET.copy()
     asked.pop("page", None)
@@ -76,7 +78,8 @@ class ChangeForm(forms.Form):
             self.fields["owner"] = forms.ChoiceField(
                 label=_("Whose it is"), required=False, choices=[("", LEAVE), *names]
             )
-        if theirs:
+        self.tells = sum(not one.can_change(user) and not one.box_id and self.seen.can_tell(one) for one in things)
+        if theirs or self.tells:
             self._ask_where()
         self.lists, self.there, self.has_lists = [], {}, extras.is_on("lists")
         if self.has_lists:
