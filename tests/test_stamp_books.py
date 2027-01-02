@@ -71,7 +71,7 @@ def test_each_stamp_goes_in_its_own_place():
 def test_a_book_from_start_to_end(robin, stamps):
     form = {"name": "Early ones", "maker": "United Kingdom", "lines": "1-3\n1840 Penny Black"}
     started = robin.get(address(stamps, "new/"))
-    assert "coin" not in started.text.split("<main")[1]
+    assert "coin" not in started.text.split("<main")[1] and "required." not in started.text
     made = robin.post(address(stamps, "new/"), form)
     Item.objects.create(collection=stamps, title="Penny Red", maker="UK", data={"catalogue_number": "Michel 3"})
     Item.objects.create(collection=stamps, title="Penny Black", maker="UK", year=1840)
@@ -87,6 +87,8 @@ def test_a_book_from_start_to_end(robin, stamps):
     assert robin.get(made.url).context["laid"].total == 3
     assert "Count it again" in robin.get(f"{made.url}?show=missing").text
     edit = address(stamps, f"{book.pk}/edit/")
+    opened = robin.get(edit).text
+    assert "Penny Black</textarea>" in opened and "required." not in opened
     assert robin.post(edit, form | {"lines": " "}).status_code == 200
     robin.post(edit, form | {"lines": "3"})
     assert robin.get(made.url).context["laid"].total == 1

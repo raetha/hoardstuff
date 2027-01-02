@@ -224,6 +224,16 @@ def test_whatever_is_added_from_a_place_fills_it(robin, coins, key):
         assert design.places_of(facts_of(item)) == ([at], False), spot.title
 
 
+def test_changing_a_book_of_ones_own(robin, coins):
+    assert "required." not in robin.get(address("own", coins)).text
+    made = robin.post(address("own", coins), {"name": "Pennies", "maker": "Ireland", "lines": "1950-1953"})
+    edit = address("edit", coins, Bundle.objects.get().pk)
+    opened = robin.get(edit).text
+    assert "1950-1953</textarea>" in opened and "Ireland" in opened and "required." not in opened
+    robin.post(edit, {"name": "Pennies", "lines": "1950"})
+    assert robin.get(made.url).context["laid"].total == 1
+
+
 def test_leaving_a_place_out(robin, coins, people):
     book = bundles.start(BOOK, coins, "Pennies", {"lines": "1950-1953"})
     count = address("count", coins, book.pk)

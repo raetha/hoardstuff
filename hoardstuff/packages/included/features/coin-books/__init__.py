@@ -115,7 +115,7 @@ class CoinBooks(Feature):
 
     def _form(self, here: Here, book: Bundle | None):
         now = book.data | {"name": book.name} if book else {}
-        form = BookForm(here.posted if here.is_form else None, now)
+        form = BookForm(here.posted if here.is_form else None, initial=now)
         if here.is_form and form.is_valid():
             said = dict(form.cleaned_data)
             name = said.pop("name")
