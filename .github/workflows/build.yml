@@ -1,0 +1,24 @@
+# main holds the bare minimum until the first release. The real workflow is dev's file of the same name.
+# This one has to be here, with workflow_dispatch, for dev's to be started by hand: GitHub offers that only
+# when the default branch has a file of that name.
+name: Build and publish
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI passed
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The placeholders can be read
+        run: |
+          python3 -m py_compile hoardstuff/__init__.py
+          node --check hoardstuff/static/app.js
