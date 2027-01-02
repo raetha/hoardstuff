@@ -336,6 +336,14 @@ def check_coin() -> int:
     return 0
 
 
+def show_what_shops_say() -> None:
+    """How shops sort things, which the scanner goes by: `sold_as` in the packages of the types. Only shown, since
+    they answer few questions a day and not about everything."""
+    for code in ("673419340526", "883929665310", "711719541028", "093624932147", "820650853098", "9780441013593"):
+        found = find("barcode", code)
+        print("A shop's words for", code, "are", found.shop, "so it is for", found.sold_as, *found.problems)
+
+
 def main() -> None:
     call_command("migrate", verbosity=0)
     requests.get, requests.post = saying_why(requests.get), saying_why(requests.post)
@@ -428,6 +436,7 @@ def main() -> None:
     failed += check_additions()
     failed += check_amazon()
     failed += check_coin()
+    show_what_shops_say()
     sys.exit(1 if failed else 0)
 
 
