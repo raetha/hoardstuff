@@ -303,7 +303,7 @@ Plugins should in time be able to add to all of HoardStuff, not only to a collec
 | Sharing with people and groups, and public links | lists, wish lists | `NamedList` and `public_links.py`, for our own code only |
 | Exports and bringing them back | all | There for bundles, by themselves |
 
-The order that makes sense is in the backlog. Whether the three ever become plugins is open. They needn't: what counts is that someone else's could do as much. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
+The order that makes sense is in the backlog. The three stay built in (decided January 2027): as plugins they would need to share things with others, show what someone can't open and ask any website, and then every plugin could ask for that, while only we change these three. What counts is that someone else's could do as much one day, with data of its own. Who may see what stays decided by HoardStuff, as with `Here` today: a plugin says what it wants to show, and never who gets to see it.
 
 ## Types, themes and plugins as packages
 
