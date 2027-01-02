@@ -1,19 +1,16 @@
 """Removing things, and the pages with what was removed."""
 
 from django.contrib import messages
-from django.db import transaction
 from django.db.models import Q, Sum
-from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.translation import gettext as _
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from hoardstuff import siteconfig
 from hoardstuff.actions import Refused
 from hoardstuff.asked import page_of
-from hoardstuff.together import held
 
-from . import actions, history, private, removing
-from .models import Collection, Item
+from . import actions, collection_actions, history, private, removing
+from .models import Item
 from .removing import Removed, RemoveForm
 from .statistics import money
 
@@ -77,24 +74,13 @@ def item_delete(request, pk):
     return redirect("bin")
 
 
-def _binned_shelf(user, pk) -> Collection:
-    """Held, so that it can't be put back and deleted at once."""
-    return get_object_or_404(held(Collection.everything.filter(owner=user, binned_at__isnull=False)), pk=pk)
-
-
 @require_POST
 def collection_put_back(request, pk):
-    with transaction.atomic():
-        shelf = _binned_shelf(request.user, pk)
-        removing.put_back(shelf)
-    messages.success(request, _("%(shelf)s is back, and shared as it was.") % {"shelf": shelf})
+    messages.success(request, collection_actions.put_back(request.user, pk).says)
     return redirect("collection", pk)
 
 
 @require_POST
 def collection_erase(request, pk):
-    with transaction.atomic():
-        shelf = _binned_shelf(request.user, pk)
-        shelf.delete()
-    messages.success(request, _("%(shelf)s is deleted for good.") % {"shelf": shelf})
+    messages.success(request, collection_actions.erase(request.user, pk).says)
     return redirect("bin")

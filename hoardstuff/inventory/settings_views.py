@@ -1,7 +1,6 @@
 """Starting a collection, and what its owner sets: its looks, who can see it, and its public link."""
 
 from django.contrib import messages
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -9,10 +8,11 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, public_links
+from hoardstuff.actions import Refused
 from hoardstuff.groups.models import Group
 from hoardstuff.scans import waiting
 
-from . import collecting, looks, removing
+from . import collecting, collection_actions, looks
 from .access import open_collection
 from .forms import CollectionForm, ShareForm
 from .models import Collection, Membership
@@ -25,24 +25,35 @@ def collection_new(request):
     if kind := next((kind for kind in kinds if kind.slug == request.GET.get("type")), None):
         start |= {"type": kind, "name": said(kind.name, kind)}
     groups = Group.objects.filter(people__user=request.user)
-    form = CollectionForm(request.POST or None, initial=start, kinds=kinds, groups=groups)
-    if form.is_valid():
-        form.instance.owner = request.user
-        with transaction.atomic():
-            shelf = form.save()
-            form.share()
-        return redirect(waiting.back_to(request.GET) or reverse("item_find", args=[shelf.pk]))
+
+    def fill(shelf, offered) -> CollectionForm:
+        return CollectionForm(request.POST or None, instance=shelf, initial=start, kinds=offered, groups=groups)
+
+    if request.method == "POST":
+        try:
+            did = collection_actions.start(request.user, fill)
+        except Refused as no:
+            form = no.form
+        else:
+            return redirect(waiting.back_to(request.GET) or reverse("item_find", args=[did.thing.pk]))
+    else:
+        form = fill(Collection(owner=request.user), kinds)
     about = {"form": form, "walls": looks.WALLS, "kinds": kinds, "none": not kinds}
     return render(request, "collection_form.html", about)
 
 
 def collection_settings(request, pk):
     shelf = open_collection(request.user, pk, "owner")
-    form = CollectionForm(request.POST or None, instance=shelf)
-    if form.is_valid():
-        form.save()
-        messages.success(request, _("Saved."))
-        return redirect("collection", pk)
+    if request.method == "POST":
+        try:
+            did = collection_actions.change(request.user, pk, lambda now: CollectionForm(request.POST, instance=now))
+        except Refused as no:
+            form = no.form
+        else:
+            messages.success(request, did.says)
+            return redirect("collection", pk)
+    else:
+        form = CollectionForm(instance=shelf)
     return render(
         request,
         "collection_form.html",
@@ -107,8 +118,5 @@ def collection_delete(request, pk):
     if request.POST.get("confirm", "").strip() != shelf.name:
         messages.error(request, _("Type the collection's name to remove it."))
         return redirect("collection_settings", pk)
-    removing.put_in_bin(shelf, by=request.user)
-    messages.success(
-        request, _("%(name)s is in the bin for %(days)s days.") % {"name": shelf.name, "days": removing.KEPT.days}
-    )
+    messages.success(request, collection_actions.put_in_bin(request.user, pk).says)
     return redirect("home")
