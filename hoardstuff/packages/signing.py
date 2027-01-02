@@ -32,7 +32,12 @@ class Key(NamedTuple):
 KEYS: tuple[Key, ...] = (Key("kWoOiRUAl/p16DIpTx0Eo6i2IQAb7A4/B5ZzdDZzUYM="),)
 # Those of its test versions, which only a test build of HoardStuff believes. So what is on the marketplace's `dev`, and
 # that nobody has released yet, can't run anywhere else.
-TEST_KEYS: tuple[Key, ...] = (Key("oVVJYtBVRhhleb0W5pq1/aabxTb207uAsa7puW7WvD0="),)
+TEST_KEYS: tuple[Key, ...] = (
+    Key(
+        "oVVJYtBVRhhleb0W5pq1/aabxTb207uAsa7puW7WvD0=",
+        "a099897d8e7d2f5301b95b3603e750ef3b1ae05ced43d24b807517b61aa80e97",
+    ),
+)
 
 SIGNED, SIGNATURE = "signed.json", "signed.sig"
 PACKAGE, LIST = b"hoardstuff package\n", b"hoardstuff list\n"  # so that one is never taken for the other
