@@ -304,6 +304,9 @@ def test_places(program, sams, book, people):
     assert program.send("PATCH", f"places/{shelf['id']}", sent, status=409)["now"] == {"name": "Shelf"}
     sams.send("PATCH", f"places/{shelf['id']}", {"name": "Mine"}, status=404)
     sams.send("DELETE", f"places/{shelf['id']}", status=404)
+    gone = program.send("DELETE", f"places/{shelf['id']}")
+    program.send("POST", f"changes/{gone['change']}/undo")
+    assert Place.objects.get(pk=shelf["id"]).note == "Left"
     program.send("DELETE", f"places/{shelf['id']}")
     assert now(book).place_id == study["id"]
 

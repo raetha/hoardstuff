@@ -15,7 +15,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from . import identifiers, private
+from . import history, identifiers, private
 from .access import shelve, shelves_of
 from .models import Item, Place, Tag, new_code
 from .places import Places
@@ -117,8 +117,10 @@ def put_on(user, holder, code: str, *, instead: bool = False) -> str:
     for other in [*here, *things]:
         if not instead or not can_take_off(user, other, code):
             raise Taken(other)
+    history.watch_rows("tags", *(one for one in {holder, *things} if isinstance(one, Item)))
     if holder.tags.count() >= MOST:
         raise BadTag(_("Up to %(most)s codes fit on one thing. Take one off first.") % {"most": MOST})
+    history.watch_places(*here)
     for other in [*here, *things]:
         other.tags.filter(key=key_of(code)).delete()
     holder.tags.create(code=code)
@@ -135,7 +137,10 @@ def can_take_off(user, holder, code: str) -> bool:
 def label_of(item: Item) -> str:
     """The code on a thing's printed label. It gets one when it has none."""
     codes = [tag.code for tag in item.tags.all()]
-    return next(filter(OURS.fullmatch, codes), None) or item.tags.create(code=new_code()).code
+    if known := next(filter(OURS.fullmatch, codes), None):
+        return known
+    history.watch_rows("tags", item)
+    return item.tags.create(code=new_code()).code
 
 
 def with_labels(user, wanted: list[int]) -> list[Item]:

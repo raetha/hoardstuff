@@ -1,7 +1,8 @@
 """What people do with what they lend and borrow. Who may is said in loans.py."""
 
+from contextlib import contextmanager
+
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,9 +10,9 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from hoardstuff.actions import Did, Refused, checked
-from hoardstuff.inventory import additions, private
+from hoardstuff.inventory import additions, history, private
 from hoardstuff.inventory.access import open_item
-from hoardstuff.inventory.models import Item
+from hoardstuff.inventory.models import Action
 from hoardstuff.inventory.places import Places
 from hoardstuff.notices import telling
 from hoardstuff.together import held
@@ -20,6 +21,15 @@ from . import loans
 from .models import BorrowRequest, Loan
 
 NO_COPY = gettext_lazy("It is lent out already.")
+
+
+@contextmanager
+def _changing(person, *items):
+    """What is done to the loans of these things, and to who asked for them, can be undone."""
+    with history.doing(person, Action.Kind.LOAN, *items) as done:
+        history.watch_rows("loans", *items)
+        history.watch_rows("asked", *items)
+        yield done
 
 
 def open_to_lend(person, pk: int):
@@ -57,42 +67,44 @@ def lend(person, pk: int, fill) -> Did:
     form = checked(fill(*to_lend(person, pk)))
     loan = form.save(commit=False)
     try:
-        loans.lend(loan, by=person, along=form.chosen)
+        with _changing(person, loan.item, *form.chosen) as done:
+            loans.lend(loan, by=person, along=form.chosen)
     except loans.NotFree:
         raise _too_many(form, loan.item) from None
     telling.lent(loan, person)
-    return Did(None, _("%(called)s is lent to %(who)s.") % {"called": loan.item.called, "who": loan.who}, loan)
+    return Did(done, _("%(called)s is lent to %(who)s.") % {"called": loan.item.called, "who": loan.who}, loan)
 
 
 def change(person, pk: int, fill) -> Did:
     """*fill* makes a LoanForm for the loan as it is now."""
-    with transaction.atomic():
-        held(Item.objects.filter(pk=open_loan(person, pk).item_id)).first()  # as loans.keep does
+    with _changing(person, open_loan(person, pk).item) as done:
         form = checked(fill(open_loan(person, pk)))
         loan = form.save(commit=False)
         try:
             loans.keep(loan)
         except loans.NotFree:
             raise _too_many(form, loan.item, loan) from None
-    return Did(None, _("Saved."), loan)
+    return Did(done, _("Saved."), loan)
 
 
 def back(person, pk: int) -> Did:
     """It is home again. Says where it goes."""
     loan = open_loan(person, pk)
-    if not loan.returned_on:
-        loan.returned_on = max(loan.lent_on, timezone.localdate())
-        loan.save(update_fields=["returned_on"])
+    with _changing(person, loan.item) as done:
+        if not loan.returned_on:
+            loan.returned_on = max(loan.lent_on, timezone.localdate())
+            loan.save(update_fields=["returned_on"])
     Places(person).tell(loan.item)
     where = _(" It goes in %(path)s.") % {"path": loan.item.where.path} if loan.item.where else ""
-    return Did(None, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where}, loan)
+    return Did(done, _("%(called)s is back.%(where)s") % {"called": loan.item.called, "where": where}, loan)
 
 
 def delete(person, pk: int) -> Did:
     """For a loan that never was."""
     loan = open_loan(person, pk)
-    loan.delete()
-    return Did(None, _("The loan to %(who)s is deleted.") % {"who": loan.who}, loan)
+    with _changing(person, loan.item) as done:
+        loan.delete()
+    return Did(done, _("The loan to %(who)s is deleted.") % {"who": loan.who}, loan)
 
 
 # ---- asking
@@ -124,7 +136,7 @@ def answer(person, pk: int, fill, *, yes: bool) -> Did:
     about = {"called": item.called, "user": asked.user}
     loan = Loan(item=item, borrower=asked.user, due_on=said["due_on"])
     try:
-        with transaction.atomic():
+        with _changing(person, item) as done:
             # Several can answer it, and the first answer counts.
             if not held(BorrowRequest.objects.filter(pk=pk, answer="")).first():
                 raise Refused(_("Someone else answered that already."))
@@ -137,6 +149,6 @@ def answer(person, pk: int, fill, *, yes: bool) -> Did:
         raise Refused(_("%(called)s is lent out already. Say yes once it is back.") % about) from None
     if yes:
         telling.lent(loan, person, reply=said["reply"], asked=True)
-        return Did(None, _("%(called)s is lent to %(user)s.") % about, loan)
+        return Did(done, _("%(called)s is lent to %(user)s.") % about, loan)
     telling.refused(asked)
-    return Did(None, _("%(user)s will see that you said no.") % about)
+    return Did(done, _("%(user)s will see that you said no.") % about)

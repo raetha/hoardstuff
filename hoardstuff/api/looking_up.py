@@ -191,7 +191,7 @@ def item_add_found(request, pk, sent):
       makes=True, group="Wish lists", of="wish-lists",
       about="Put something that was looked up on your wish list.")  # fmt: skip
 def wish_add_found(request, pk, sent):
-    from .wishing import told as wish_told
+    from .wishing import wish_told
 
     kind = CollectionType.objects.filter(slug=sent["type"]).first() if "type" in sent else None
     if "type" in sent and (kind is None or kind not in wishing.types_for(request.user)):
@@ -222,7 +222,7 @@ def copy_apart(request, pk):
 
 @door("POST", "items/<int:pk>/join", takes=shapes.OTHER_COPY, gives=shapes.ITEM_DONE, group="Things",
       about="Count another copy together with this one.",
-      more="Both have to say the same. This can't be undone.")  # fmt: skip
+      more="Both have to say the same.")  # fmt: skip
 def copy_join(request, pk, sent):
     return _with_item(request, copy_actions.join(request.user, pk, sent["other"]))
 

@@ -17,7 +17,7 @@ from PIL import Image
 
 from hoardstuff import connections, jobs, lookup
 
-from . import covers, cropping, refresh
+from . import covers, cropping, history, old_pictures, refresh
 from .access import for_a_job
 from .models import Item
 
@@ -119,18 +119,43 @@ def forget(item) -> None:
     """For a thing that turns out to be another edition: the source's spine was of the old one. The caller saves it."""
     item.spine_asked_at = None
     if item.spine and not item.spine_own:
-        old = item.spine
-        transaction.on_commit(lambda: covers.remove(old))
+        _replaced(item, state_of(item), None)
         item.spine, item.spine_ratio = "", 0
+
+
+def state_of(item) -> dict | None:
+    """What history.py keeps of it. None for a drawn one that nobody chose."""
+    if not item.spine and not item.spine_own:
+        return None
+    return {"name": item.spine, "ratio": item.spine_ratio, "own": item.spine_own}
+
+
+def as_it_was(item, was: dict | None) -> bool:
+    """Undoes the other functions. False when its file is gone for good."""
+    was = was or {"name": "", "ratio": 0, "own": False}
+    if was["name"] and not old_pictures.take_back(was["name"], item=item):
+        return False
+    _put(item, was["name"], was["ratio"], was["own"])
+    return True
+
+
+def _replaced(item, old: dict | None, new: dict | None) -> None:
+    """The file of the old one stays for a while when someone can undo this."""
+    name = old and old["name"]
+    if history.is_kept():
+        if name:
+            old_pictures.keep(name, item=item)
+        history.note(item, "spine", old, new)
+    elif name:
+        transaction.on_commit(lambda: covers.remove(name))
 
 
 def _put(item, name: str, ratio: float, own: bool) -> None:
     """Writes only these columns, so nothing that changed meanwhile is lost."""
-    old = item.spine
+    old = state_of(item)
     item.write(spine=name, spine_ratio=ratio, spine_own=own)
     item.__dict__.pop("look", None)
-    if old:
-        transaction.on_commit(lambda: covers.remove(old))
+    _replaced(item, old, state_of(item))
 
 
 # ---- from the source

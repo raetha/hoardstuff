@@ -12,7 +12,7 @@ from hoardstuff.lending.models import Loan
 
 from . import shapes, telling
 from .doors import door
-from .filling import all_there, done, typed, unchanged
+from .filling import all_there, done, told, typed, unchanged
 from .reading import PAGES, paged
 
 loan_door = partial(door, group="Loans", of="loans")
@@ -68,7 +68,7 @@ def _form(loan: Loan, sent: dict, along=()) -> LoanForm:
 
 
 def _told(did) -> dict:
-    return {"loan": telling.loan(did.thing, kept=True), "says": did.says}
+    return {"loan": telling.loan(did.thing, kept=True), **told(did)}
 
 
 @loan_door("POST", "items/<int:pk>/lend", takes=shapes.NEW_LOAN, gives=shapes.LOAN_DONE, makes=True,
@@ -90,20 +90,20 @@ def loan_back(request, pk):
     return _told(actions.back(request.user, pk))
 
 
-@loan_door("DELETE", "loans/<int:pk>", gives=shapes.SAYS, about="Delete a loan that never was.",
-           more="This can't be undone. For a thing that came back, use `/loans/{pk}/back`.")  # fmt: skip
+@loan_door("DELETE", "loans/<int:pk>", gives=shapes.DONE, about="Delete a loan that never was.",
+           more="For a thing that came back, use `/loans/{pk}/back`.")  # fmt: skip
 def loan_remove(request, pk):
-    return {"says": actions.delete(request.user, pk).says}
+    return told(actions.delete(request.user, pk))
 
 
 # ---- asking
 
 
 @loan_door("POST", "items/<int:pk>/ask", takes=shapes.thing(sometimes=("message",), message=shapes.TEXT),
-           gives=shapes.SAYS, about="Ask to borrow a thing, or ask again after a no.",
+           gives=shapes.DONE, about="Ask to borrow a thing, or ask again after a no.",
            more="The answer is in `asked_by_you` of `/loans`.")  # fmt: skip
 def borrow_ask(request, pk, sent):
-    return {"says": actions.ask(request.user, pk, sent.get("message", "")).says}
+    return told(actions.ask(request.user, pk, sent.get("message", "")))
 
 
 @loan_door("DELETE", "items/<int:pk>/ask", gives=shapes.thing(), about="Take back that you asked for a thing, or put "
@@ -113,10 +113,10 @@ def borrow_drop(request, pk):
     return {}
 
 
-@loan_door("POST", "loans/requests/<int:pk>/answer", takes=shapes.ANSWER, gives=shapes.SAYS,
+@loan_door("POST", "loans/requests/<int:pk>/answer", takes=shapes.ANSWER, gives=shapes.DONE,
            about="Say yes or no to someone who asks for a thing.")  # fmt: skip
 def borrow_answer(request, pk, sent):
     def fill() -> AnswerForm:
         return AnswerForm(typed({"due_on": sent.get("due_on"), "reply": sent.get("message")}))
 
-    return {"says": done(lambda: actions.answer(request.user, pk, fill, yes=sent["lend"])).says}
+    return told(done(lambda: actions.answer(request.user, pk, fill, yes=sent["lend"])))

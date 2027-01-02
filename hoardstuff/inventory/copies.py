@@ -16,6 +16,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import F, Max, Min, Q, Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 
 from . import additions, covers, details, history, identifiers, seasons
@@ -514,11 +515,17 @@ def differences(item, other) -> list[str]:
 
 
 @transaction.atomic
-def join(item, other, *, by) -> list[str]:
+def join(item, other, *, by, **more) -> list[str]:
     """Counts another copy with this one, which takes over all that it had. The opposite of set_apart(). When
-    something differs nothing is done, and it says what."""
+    something differs nothing is done, and it says what.
+
+    Where it can be undone, the other one stays for a while as it was, out of sight, and the history keeps the numbers
+    of the rows that moved. part() is the opposite. *more* is kept with them."""
     from hoardstuff.bundles import keeping as bundles
+    from hoardstuff.files.models import Attachment
     from hoardstuff.tracking import joining
+
+    from . import removing
 
     kept = {one.pk: one for one in Item.objects.select_for_update().filter(pk__in=[item.pk, other.pk]).order_by("pk")}
     if len(kept) < 2:
@@ -527,7 +534,7 @@ def join(item, other, *, by) -> list[str]:
     item.collection = other.collection = shelf
     if differ := differences(item, other):
         return differ
-    before = details.snapshot(item)
+    before, before_edited = details.snapshot(item), item.edited
     for field in [*details.fields_of(shelf), details.PLACE]:
         if field.path in ADDED_UP or details.read(item, field.path) not in (None, False):
             continue
@@ -541,11 +548,14 @@ def join(item, other, *, by) -> list[str]:
         item.notes = "\n".join(filter(None, (item.notes, other.notes)))
     for one in (item, other):
         bundles.settle(one)
+    moved = more | {"other": other.pk, "added_at": item.added_at.isoformat(), "edited": list(before_edited)}
     item.copies += other.copies
     item.added_at = min(item.added_at, other.added_at)
-    _join_pictures(item, other)
+    moved["pictures"] = _join_pictures(item, other)
     details.save(item, before, by=by)
-    joining.join(item, other)
+    moved |= joining.join(item, other)
+    # Not to be in the way of one that the other has: these were removed.
+    Attachment.everything.filter(item=item, file__in=other.attachments.values("file")).exclude(dropped_at=None).delete()
     for rows, once in (
         ("tags", "key"), ("attachments", "file_id"), ("list_entries", "list_id"), ("borrow_requests", "user_id"),
         ("loans", None),
@@ -553,28 +563,68 @@ def join(item, other, *, by) -> list[str]:
         mine, theirs = getattr(item, rows), getattr(other, rows).all()
         if once:
             theirs = theirs.exclude(**{f"{once}__in": list(mine.values_list(once, flat=True))})
-        theirs.model.objects.filter(pk__in=list(theirs.values_list("pk", flat=True))).update(item=item)
-    additions.take_over(item, other)
-    bundles.take_over(item, other)
-    Item.objects.get(pk=other.pk).delete()  # as it is now, without what was moved
+        moved[rows] = list(theirs.values_list("pk", flat=True))
+        theirs.model.objects.filter(pk__in=moved[rows]).update(item=item)
+    moved["additions"] = additions.take_over(item, other)
+    moved["inside"] = bundles.take_over(item, other)
+    other = Item.objects.get(pk=other.pk)  # as it is now, without what was moved
+    if history.is_kept():
+        history.note(item, "joined", None, moved)
+        removing.wait_as_joined(other)
+    else:
+        other.delete()
     return []
 
 
-def _join_pictures(item, other) -> None:
-    """Moves the pictures that this one doesn't have. A copy that was set apart has the same cover."""
-    here = list(item.pictures.all())
+def part(item, moved: dict) -> Item | None:
+    """Makes a copy that join() counted with this one a thing of its own again, with all that was its own then. What
+    was put together from both, undoing.py puts back. None when it is gone for good."""
+    from hoardstuff.bundles import keeping as bundles
+    from hoardstuff.seeing import keeping
+    from hoardstuff.tracking import joining
+
+    other = Item.joined.select_for_update().filter(pk=moved["other"]).first()
+    if other is None or other.copies >= item.copies:
+        return None
+    bundles.settle(item)
+    item.copies -= other.copies
+    item.added_at = parse_datetime(moved["added_at"])
+    item.save()
+    if (other.collection_id, other.owner_id) != (item.collection_id, item.owner_id):  # it went there with this one
+        other.place_id = item.place_id
+    other.collection, other.owner = item.collection, item.owner
+    other.gone, other.gone_on = "", None
+    other.save()
+    for rows in ("pictures", "tags", "attachments", "list_entries", "borrow_requests", "loans"):
+        model = getattr(item, rows).model
+        model._base_manager.filter(pk__in=moved[rows], item=item).update(item=other)
+    item.additions.filter(pk__in=moved["additions"]).update(base=other)
+    bundles.give_back(item, other, moved["inside"])
+    joining.part(item, other, moved)
+    keeping.settle([item.pk, other.pk])
+    kept = {name: moved[name] for name in ("other", "place", "rows", "removed") if name in moved}
+    history.note(item, "joined", kept, None)
+    return other
+
+
+def _join_pictures(item, other) -> list[int]:
+    """Moves the pictures that this one doesn't have, and gives their numbers. A copy that was set apart has the same
+    cover."""
+    here, moved = list(item.pictures.all()), []
     for picture in other.pictures.all():
         if picture.source_url and any(one.source_url for one in here):
             continue
         if any(_same_picture(one, picture) for one in here):
             continue
         type(picture).objects.filter(pk=picture.pk).update(item=item)
+        moved.append(picture.pk)
         if not item.cover and picture.name == other.cover:
             covers.show(item, picture)
     if not item.spine and not item.spine_own:
         from . import spines
 
         spines.copy(item, other)
+    return moved
 
 
 def _same_picture(one, other) -> bool:

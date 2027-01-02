@@ -169,3 +169,21 @@ def test_the_owner_never_learns_of_a_gift(program, sams, xmas, dune):
 
 def test_what_a_shop_says_is_kept_apart_until_it_is_saved(xmas, shop):
     assert keeping.look_at("https://books.example.org/dune").link.pk is None
+
+
+def test_what_is_done_to_wishes_can_be_undone(program, people):
+    wishes = WishList.objects.create(owner=people["robin"], name="Birthday")
+    at = f"wish-lists/{wishes.pk}/wishes"
+    made = program.send("POST", at, {"title": "A kite"}, status=201)
+    here = f"{at}/{made['wish']['id']}"
+    for method, address, sent in (
+        ("PATCH", here, {"title": "A red kite"}),
+        ("DELETE", here, None),
+        ("POST", f"{here}/got", {"collection": None}),
+    ):
+        done = program.send(method, address, sent)
+        program.send("POST", f"changes/{done['change']}/undo")
+        (wish,) = program.get(at)["items"]
+        assert wish["title"] == "A kite"
+    program.send("POST", f"changes/{made['change']}/undo")
+    assert program.get(at)["items"] == []

@@ -21,7 +21,7 @@ from hoardstuff.together import held
 
 from . import additions, boxes, copies, history, private
 from .access import open_collection, shelve, shelves_of
-from .models import Collection, Item
+from .models import JOINED, Collection, Item
 
 log = logging.getLogger(__name__)
 KEPT = timedelta(days=30)
@@ -29,6 +29,11 @@ BIN = "bin"
 
 
 # ---- one thing or collection
+
+
+def wait_as_joined(item: Item) -> None:
+    """For a copy that is counted with another one from now on: see copies.join()."""
+    item.write(gone=JOINED, gone_on=timezone.localdate())
 
 
 def _in_it(thing):
@@ -122,6 +127,9 @@ def empty_bin() -> None:
                 model.everything.filter(pk__in=some).delete()
         if total := len(found):
             log.info("deleted %s from the bin: %s", model._meta.verbose_name_plural, total)
+    with transaction.atomic():
+        for one in held(Item.joined.filter(gone_on__lt=timezone.localdate() - KEPT))[:500]:
+            one.delete()
 
 
 # ---- what someone sees of it

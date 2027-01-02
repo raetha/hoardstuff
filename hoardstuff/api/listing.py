@@ -75,7 +75,7 @@ def _form(found: ThingList, sent: dict) -> ListForm:
 
 
 def _told(request, did) -> dict:
-    return {"list": one_list(request, did.thing.pk), "says": did.says}
+    return {"list": one_list(request, did.thing.pk), **told(did)}
 
 
 @list_door("POST", "lists", takes=shapes.NEW_LIST, gives=shapes.LIST_DONE, makes=True, about="Start a list.")
@@ -89,10 +89,10 @@ def list_change(request, pk, sent):
     return _told(request, done(lambda: actions.change(request.user, pk, lambda found: _form(found, sent))))
 
 
-@list_door("DELETE", "lists/<int:pk>", gives=shapes.SAYS, about="Delete a list.",
+@list_door("DELETE", "lists/<int:pk>", gives=shapes.DONE, about="Delete a list.",
            more="The things that were in it stay in their collections. This can't be undone.")  # fmt: skip
 def list_remove(request, pk):
-    return {"says": actions.delete(request.user, pk).says}
+    return told(actions.delete(request.user, pk))
 
 
 @list_door("POST", "lists/<int:pk>/items", takes=shapes.NUMBERS, gives=shapes.DONE, about="Put things in a list.",

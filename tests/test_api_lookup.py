@@ -131,8 +131,11 @@ def test_copies_are_counted_set_apart_and_joined(program, sams, book):
     program.send("PATCH", f"items/{one['id']}", {"condition": "worn"})
     assert "differ" in program.send("POST", f"{at}/join", {"other": one["id"]}, status=422)["detail"]
     program.send("PATCH", f"items/{one['id']}", {"condition": "good"})
-    assert program.send("POST", f"{at}/join", {"other": one["id"]})["item"]["copies"] == 3
+    done = program.send("POST", f"{at}/join", {"other": one["id"]})
+    assert done["item"]["copies"] == 3
     program.get(f"items/{one['id']}", status=404)
+    program.send("POST", f"changes/{done['change']}/undo")
+    assert program.get(at)["copies"] == 2 and program.get(f"items/{one['id']}")["copies"] == 1
     program.send("POST", f"{at}/join", {"other": book.pk}, status=404)
     assert program.send("POST", f"{at}/copies", {"copies": 0}, status=422)["fields"]
     sams.send("POST", f"{at}/copies", {"copies": 1}, status=404)

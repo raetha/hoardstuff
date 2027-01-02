@@ -9,6 +9,7 @@ import uuid
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from hoardstuff import siteconfig
@@ -41,6 +42,17 @@ def _used(person) -> int:
     return StoredFile.objects.filter(added_by=person).aggregate(total=Sum("size"))["total"] or 0
 
 
+def _make_room(person, size: int) -> bool:
+    """Whether a file of this size fits. What they removed makes way for it, the oldest first."""
+    while _used(person) + size > room():
+        kept = Attachment.objects.filter(file__added_by=person).values("file")
+        gone = Attachment.everything.filter(file__added_by=person).exclude(file__in=kept).order_by("dropped_at").first()
+        if gone is None:
+            return False
+        Attachment.everything.filter(file=gone.file_id).delete()
+    return True
+
+
 def add(item, upload, *, by, what: str, shared: bool = False) -> Attachment:
     """Keeps an uploaded file with a saved thing, or says in a BadFile why not."""
     kind, content = reading.read(upload)
@@ -53,7 +65,7 @@ def add(item, upload, *, by, what: str, shared: bool = False) -> Attachment:
             # Locked, so that let_go() can't take it away meanwhile.
             same = StoredFile.objects.select_for_update().filter(added_by=by, sha256=digest.hexdigest()).first()
             if same is None:
-                if _used(by) + content.size > room():
+                if not _make_room(by, content.size):
                     raise BadFile(_full())
                 name = f"{uuid.uuid4().hex}.{kind}"
                 written = path(name)
@@ -82,7 +94,25 @@ def put(item, file: StoredFile, *, title: str, what: str, shared: bool) -> Attac
         raise BadFile(_("That file is here already."))
     if item.attachments.count() >= MOST:
         raise BadFile(_("A thing can have up to %(most)s files. Remove one first.") % {"most": MOST})
+    if before := Attachment.everything.filter(item=item, file=file).first():  # they removed it a while ago
+        before.title, before.what, before.shared, before.dropped_at = title, what, shared, None
+        before.added_at = timezone.now()
+        before.save()
+        return before
     return Attachment.objects.create(item=item, file=file, title=title, what=what, shared=shared)
+
+
+def drop(one: Attachment) -> None:
+    """Removes a file from a thing. It can come back for as long as a picture can: see history.py."""
+    one.dropped_at = timezone.now()
+    one.save(update_fields=["dropped_at"])
+
+
+def bring_back(item, number: int) -> bool:
+    """False when it is gone for good, or when the thing has as many as fit by now."""
+    if item.attachments.count() >= MOST:
+        return False
+    return bool(Attachment.everything.filter(pk=number, item=item).update(dropped_at=None))
 
 
 def copy_all(item, other) -> None:
@@ -95,7 +125,7 @@ def let_go(number: int, using: str) -> None:
     """Deletes a file that nothing has any more. Runs by itself when an Attachment is deleted: see apps.py."""
     with transaction.atomic(using=using):
         file = StoredFile.objects.using(using).select_for_update().filter(pk=number).first()
-        if file and not file.attachments.exists():
+        if file and not Attachment.everything.using(using).filter(file=file).exists():
             file.delete()
 
 

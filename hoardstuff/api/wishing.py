@@ -14,7 +14,7 @@ from hoardstuff.wishes.models import Wish, WishList
 
 from . import shapes, telling
 from .doors import Asked, door
-from .filling import all_there, done, fits, typed, unchanged
+from .filling import all_there, done, fits, told, typed, unchanged
 from .reading import PAGES, paged
 
 wish_door = partial(door, group="Wish lists", of="wish-lists")  # not shown
@@ -79,7 +79,7 @@ def _list_form(found: WishList, sent: dict) -> WishListForm:
 
 
 def _list_told(request, did) -> dict:
-    return {"list": one_wish_list(request, did.thing.pk), "says": did.says}
+    return {"list": one_wish_list(request, did.thing.pk), **told(did)}
 
 
 @wish_door("POST", "wish-lists", takes=shapes.NEW_WISH_LIST, gives=shapes.WISH_LIST_DONE, makes=True,
@@ -94,10 +94,10 @@ def wish_list_change(request, pk, sent):
     return _list_told(request, done(lambda: actions.change(request.user, pk, lambda found: _list_form(found, sent))))
 
 
-@wish_door("DELETE", "wish-lists/<int:pk>", gives=shapes.SAYS, about="Delete a wish list, with all that is on it.",
+@wish_door("DELETE", "wish-lists/<int:pk>", gives=shapes.DONE, about="Delete a wish list, with all that is on it.",
            more="This can't be undone.")  # fmt: skip
 def wish_list_remove(request, pk):
-    return {"says": actions.delete(request.user, pk).says}
+    return told(actions.delete(request.user, pk))
 
 
 # ---- what is on it
@@ -118,9 +118,9 @@ def _form(wish: Wish, kinds, sent: dict, files=None) -> WishForm:
     return form
 
 
-def told(request, did) -> dict:
+def wish_told(request, did) -> dict:
     found = actions.open_own(request.user, did.thing.list_id)
-    return {"wish": _tell_wishes(request.user, found, [actions.wish_of(found, did.thing.pk)])[0], "says": did.says}
+    return {"wish": _tell_wishes(request.user, found, [actions.wish_of(found, did.thing.pk)])[0], **told(did)}
 
 
 def _shown(sent: dict) -> keeping.Shown:
@@ -138,7 +138,7 @@ def wish_add(request, pk, sent):
 
     def work():
         did = done(lambda: actions.add(user, pk, lambda wish, kinds: _form(wish, kinds, sent), shown=shown))
-        return told(request, did)
+        return wish_told(request, did)
 
     return work
 
@@ -149,7 +149,7 @@ def wish_add(request, pk, sent):
 def wish_from_shop(request, pk, sent):
     actions.open_own(request.user, pk)
     shown = _shown(sent)
-    return lambda: told(request, actions.add_from_shop(request.user, pk, shown))
+    return lambda: wish_told(request, actions.add_from_shop(request.user, pk, shown))
 
 
 @wish_door("PATCH", "wish-lists/<int:pk>/wishes/<int:wish>", takes=shapes.WISH_CHANGES, gives=shapes.WISH_DONE,
@@ -158,13 +158,13 @@ def wish_change(request, pk, wish, sent):
     def fill(thing, kinds) -> WishForm:
         return _form(thing, kinds, sent)
 
-    return told(request, done(lambda: actions.edit(request.user, pk, wish, fill)))
+    return wish_told(request, done(lambda: actions.edit(request.user, pk, wish, fill)))
 
 
-@wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>", gives=shapes.SAYS, about="Take a wish off your list.",
-           more="This can't be undone. For something that you have by now, use `/got`.")  # fmt: skip
+@wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>", gives=shapes.DONE, about="Take a wish off your list.",
+           more="For something that you have by now, use `/got`.")  # fmt: skip
 def wish_remove(request, pk, wish):
-    return {"says": actions.remove(request.user, pk, wish).says}
+    return told(actions.remove(request.user, pk, wish))
 
 
 @wish_door("POST", "wish-lists/<int:pk>/wishes/<int:wish>/picture", takes=shapes.WISH_PICTURE, as_form=True,
@@ -173,7 +173,7 @@ def wish_picture_add(request, pk, wish, sent):
     def fill(thing, kinds) -> WishForm:
         return _form(thing, kinds, {}, {"cover_file": request.FILES.get("picture")})
 
-    return told(request, done(lambda: actions.edit(request.user, pk, wish, fill)))
+    return wish_told(request, done(lambda: actions.edit(request.user, pk, wish, fill)))
 
 
 @wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>/picture", gives=shapes.WISH_DONE,
@@ -182,7 +182,7 @@ def wish_picture_remove(request, pk, wish):
     def fill(thing, kinds) -> WishForm:
         return _form(thing, kinds, {})
 
-    return told(request, done(lambda: actions.edit(request.user, pk, wish, fill, clear=True)))
+    return wish_told(request, done(lambda: actions.edit(request.user, pk, wish, fill, clear=True)))
 
 
 @wish_door("POST", "wish-lists/<int:pk>/wishes/<int:wish>/got",
@@ -191,14 +191,14 @@ def wish_picture_remove(request, pk, wish):
            gives=shapes.WISH_GOT, about="Say that you have it now, and put it in a collection.")  # fmt: skip
 def wish_got(request, pk, wish, sent):
     did = actions.got(request.user, pk, wish, sent["collection"])
-    return {"item": did.beside and did.beside.pk, "says": did.says}
+    return {"item": did.beside and did.beside.pk, **told(did)}
 
 
 @wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>/got", gives=shapes.WISH_DONE,
            about="Put a wish back on the list after all.",
            more="What it became in a collection stays there.")  # fmt: skip
 def wish_not_got(request, pk, wish):
-    return told(request, actions.not_got(request.user, pk, wish))
+    return wish_told(request, actions.not_got(request.user, pk, wish))
 
 
 # ---- where to buy it
@@ -209,31 +209,31 @@ def wish_not_got(request, pk, wish):
 def wish_link_add(request, pk, wish, sent):
     actions.wish_of(actions.open_own(request.user, pk), wish)
     shown = _shown(sent)
-    return lambda: told(request, actions.add_link(request.user, pk, wish, shown))
+    return lambda: wish_told(request, actions.add_link(request.user, pk, wish, shown))
 
 
 @wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>/links/<int:link>", gives=shapes.WISH_DONE,
            about="Take a link to a shop away.")  # fmt: skip
 def wish_link_remove(request, pk, wish, link):
-    return told(request, actions.remove_link(request.user, pk, wish, link))
+    return wish_told(request, actions.remove_link(request.user, pk, wish, link))
 
 
 # ---- giving
 
 
-@wish_door("POST", "wish-lists/<int:pk>/wishes/<int:wish>/gift", gives=shapes.SAYS,
+@wish_door("POST", "wish-lists/<int:pk>/wishes/<int:wish>/gift", gives=shapes.DONE,
            about="Mark that you will give it. The list's owner doesn't see that.",
            more="Once for each, when they would like several. Not in your own list, or one without "
            "`gifts`.")  # fmt: skip
 def gift_add(request, pk, wish):
     found = actions.open_list(request.user, pk)
-    return {"says": gifts.give(found, actions.wish_of(found, wish), request.user).says}
+    return told(gifts.give(found, actions.wish_of(found, wish), request.user))
 
 
-@wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>/gift", gives=shapes.SAYS,
+@wish_door("DELETE", "wish-lists/<int:pk>/wishes/<int:wish>/gift", gives=shapes.DONE,
            about="Take back that you will give it.")  # fmt: skip
 def gift_remove(request, pk, wish):
     found = actions.open_list(request.user, pk)
     if (did := gifts.take_back(found, actions.wish_of(found, wish), request.user)) is None:
         raise Http404
-    return {"says": did.says}
+    return told(did)

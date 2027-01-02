@@ -89,13 +89,11 @@ def apart(person, pk: int) -> Did:
 
 
 def join(person, pk: int, other: int) -> Did:
-    """Counts another copy together with this one. That can't be undone: they can be set apart again, but nobody can
-    tell what was whose."""
+    """Counts another copy together with this one."""
     thing, other = open_to_change(person, pk), open_to_change(person, other)
     if not copies.can_join(thing, other, person):
         raise Http404
     with history.doing(person, Action.Kind.JOIN, thing, other) as done:
-        done.final = True
         if not copies.can_join(thing, other, person):
             raise Clash
         differ = copies.join(thing, other, by=person)

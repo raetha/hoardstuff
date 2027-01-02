@@ -1,8 +1,9 @@
 """The pages for putting codes on things and places. tags.py has the rules."""
 
+from contextlib import contextmanager
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -11,10 +12,10 @@ from django.views.decorators.http import require_POST
 
 from hoardstuff.asked import number, numbers
 
-from . import copies, labels, several, tags
+from . import copies, history, labels, several, tags
 from .access import open_to_change, shelve, shelves_of
 from .looking_up import may_scan
-from .models import Item, Place, Tag
+from .models import Action, Item, Place, Tag
 from .place_actions import open_place
 from .places import Places
 from .searching import matching
@@ -41,24 +42,25 @@ def _page(request, holder, back: str):
     if request.method == "POST":
         if "remove" in asked:
             gone = get_object_or_404(holder.tags, pk=number(asked["remove"]))
-            gone.delete()
-            messages.success(request, _("%(code)s is off now.") % {"code": gone})
+            with _changing(request, holder) as done:
+                gone.delete()
+            history.tell(request, _("%(code)s is off now.") % {"code": gone}, done)
             return redirect(_tags_of(holder))
         try:
-            with transaction.atomic():
+            with _changing(request, holder) as done:
                 holder = _which(request, holder)
                 if "make" in asked:
                     tags.label_of(holder)
-                    done = _("It has a code now.")
+                    says = _("It has a code now.")
                 else:
                     code = tags.put_on(request.user, holder, code, instead="instead" in asked)
-                    done = _("%(code)s is on %(called)s now.") % {"code": code, "called": tags.called(holder)}
+                    says = _("%(code)s is on %(called)s now.") % {"code": code, "called": tags.called(holder)}
         except tags.BadTag as exc:
             problem = str(exc)
             if isinstance(exc, tags.Taken) and tags.can_take_off(request.user, exc.by, code):
                 taken = exc.by
         else:
-            messages.success(request, done)
+            history.tell(request, says, done)
             if "make" in asked:
                 return redirect(_tags_of(holder))
             return redirect("place", holder.pk) if isinstance(holder, Place) else redirect("item", holder.pk)
@@ -76,6 +78,14 @@ def _page(request, holder, back: str):
         "longest": Tag.LONGEST,
     }  # fmt: skip
     return render(request, "tags.html", context)
+
+
+@contextmanager
+def _changing(request, *holders):
+    with history.doing(request.user, Action.Kind.TAGS) as done:
+        history.watch_rows("tags", *(holder for holder in holders if isinstance(holder, Item)))
+        done.beside.watch_places(*(holder for holder in holders if isinstance(holder, Place)))
+        yield done
 
 
 def _tags_of(holder) -> str:
@@ -127,7 +137,7 @@ def label_things(request):
         )
         messages.info(request, says % {"most": labels.MOST, "left": left})
     things = things[: labels.MOST]
-    with transaction.atomic():
+    with _changing(request, *things):
         for thing in things:
             tags.label_of(thing)
     return redirect(f"{reverse('labels')}?things={','.join(str(thing.pk) for thing in things)}")

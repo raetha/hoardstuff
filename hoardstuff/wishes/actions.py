@@ -8,13 +8,13 @@ from django.utils.translation import gettext as _
 
 from hoardstuff.actions import Did, Refused, checked
 from hoardstuff.importing import filling
-from hoardstuff.inventory import collecting, values
+from hoardstuff.inventory import collecting, history, values
 from hoardstuff.inventory.access import collections_of
-from hoardstuff.inventory.models import ADDS, CollectionType
+from hoardstuff.inventory.models import ADDS, Action, CollectionType
 from hoardstuff.lists.keeping import seen_by
 from hoardstuff.together import held
 
-from . import keeping, prices
+from . import keeping, prices, undoing
 from .models import Wish, WishLink, WishList
 
 
@@ -44,8 +44,14 @@ def types_for(person) -> list[CollectionType]:
     return mine + [kind for kind in collecting.offered_to(person) if kind not in mine]
 
 
-def _is_on(wish: Wish, found: WishList) -> str:
-    return _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found)
+def _changing(person, kind: str = Action.Kind.WISHES):
+    """What is done to wishes in here can be undone, once it says which ones those are."""
+    return history.doing(person, kind)
+
+
+def _added(done, wish: Wish, found: WishList) -> Did:
+    done.beside.made_wish(wish)
+    return Did(done, _("%(wish)s is on %(list)s.") % {"wish": wish, "list": found} + seen_by(found), wish)
 
 
 # ---- the list
@@ -94,43 +100,50 @@ def add(person, pk: int, fill, *, shown: keeping.Shown | None = None) -> Did:
     picture, url = form.cleaned_data["cover_file"], form.cleaned_data["url"]
     if url and not shown:
         shown = keeping.look_at(url, picture=not picture)
-    with transaction.atomic():
+    with _changing(person) as done:
         wish = _save(form, picture, clear=False)
         if shown:
             keeping.link(wish, shown)
-    return Did(None, _is_on(wish, found), wish)
+        did = _added(done, wish, found)
+    return did
 
 
-@transaction.atomic
 def edit(person, pk: int, wish: int, fill, *, clear: bool = False) -> Did:
     """*fill* makes a WishForm for the wish as it is now. *clear* takes its picture away."""
     found = open_own(person, pk)
-    held(Wish.objects.filter(pk=wish, list=found)).first()
-    form = checked(fill(wish_of(found, wish), types_for(person)))
-    return Did(None, _("Saved."), _save(form, form.cleaned_data["cover_file"], clear))
+    with _changing(person) as done:
+        done.beside.watch_wishes(wish_of(found, wish))
+        form = checked(fill(wish_of(found, wish), types_for(person)))
+        thing = _save(form, form.cleaned_data["cover_file"], clear)
+    return Did(done, _("Saved."), thing)
 
 
 def add_found(person, pk: int, kind: CollectionType | None, candidate) -> Did:
     """Something that a search found."""
     found = open_own(person, pk)
-    wish = keeping.from_lookup(found, kind, candidate)
-    return Did(None, _is_on(wish, found), wish)
+    with _changing(person) as done:
+        did = _added(done, keeping.from_lookup(found, kind, candidate), found)
+    return did
 
 
 def add_from_shop(person, pk: int, shown: keeping.Shown) -> Did:
     """What a shop's page sells, if it says so."""
     found = open_own(person, pk)
-    if (wish := keeping.from_page(found, shown)) is None:
-        raise Refused(
-            _("That shop doesn't tell other programs what it sells. Fill it in, and the link stays."),
-        )
-    return Did(None, _is_on(wish, found), wish)
+    with _changing(person) as done:
+        if (wish := keeping.from_page(found, shown)) is None:
+            raise Refused(
+                _("That shop doesn't tell other programs what it sells. Fill it in, and the link stays."),
+            )
+        did = _added(done, wish, found)
+    return did
 
 
 def remove(person, pk: int, wish: int) -> Did:
     thing = wish_of(open_own(person, pk), wish)
-    thing.delete()
-    return Did(None, _("%(thing)s removed.") % {"thing": thing}, thing)
+    with _changing(person) as done:
+        done.beside.watch_wishes(thing)
+        undoing.drop(thing)
+    return Did(done, _("%(thing)s removed.") % {"thing": thing}, thing)
 
 
 def got(person, pk: int, wish: int, to: int | None = None) -> Did:
@@ -141,25 +154,30 @@ def got(person, pk: int, wish: int, to: int | None = None) -> Did:
         shelf = get_object_or_404(collections_of(person).filter(type=thing.type_id), pk=to)
         if shelf.role_of(person) not in ADDS:
             raise PermissionDenied
-    with transaction.atomic():
+    with _changing(person, Action.Kind.ADD if shelf else Action.Kind.WISHES) as done:
+        done.beside.watch_wishes(thing)
         # Asked twice, it still becomes one thing.
         if not Wish.objects.filter(pk=wish, got_at=None).update(got_at=timezone.now()):
             return Did(None, _("%(thing)s is off the list.") % {"thing": thing}, thing)
         item = keeping.into(shelf, thing, person) if shelf else None
+        if item:
+            history.made(item)
     if not item:
-        return Did(None, _("%(thing)s is off the list.") % {"thing": thing}, thing)
+        return Did(done, _("%(thing)s is off the list.") % {"thing": thing}, thing)
     if thing.candidate and (thing.ask_at or thing.ask_tries):  # its picture hasn't come
         filling.complete_soon(item, thing.candidate, by=person)
     else:
         values.soon(item)
     says = _("%(thing)s is in %(collection)s now.") % {"thing": thing, "collection": item.collection}
-    return Did(None, says, thing, item)
+    return Did(done, says, thing, item)
 
 
 def not_got(person, pk: int, wish: int) -> Did:
     thing = wish_of(open_own(person, pk), wish)
-    thing.write(got_at=None)
-    return Did(None, _("%(thing)s is on the list again.") % {"thing": thing}, thing)
+    with _changing(person) as done:
+        done.beside.watch_wishes(thing)
+        thing.write(got_at=None)
+    return Did(done, _("%(thing)s is on the list again.") % {"thing": thing}, thing)
 
 
 # ---- where to buy it
@@ -167,8 +185,10 @@ def not_got(person, pk: int, wish: int) -> Did:
 
 def add_link(person, pk: int, wish: int, shown: keeping.Shown) -> Did:
     thing = wish_of(open_own(person, pk), wish)
-    made = keeping.link(thing, shown)
-    return Did(None, _("The link to %(name)s is saved.") % {"name": made.name}, thing, made)
+    with _changing(person) as done:
+        done.beside.watch_wishes(thing)
+        made = keeping.link(thing, shown)
+    return Did(done, _("The link to %(name)s is saved.") % {"name": made.name}, thing, made)
 
 
 def _link(person, pk: int, wish: int, link: int) -> tuple[Wish, WishLink]:
@@ -178,8 +198,10 @@ def _link(person, pk: int, wish: int, link: int) -> tuple[Wish, WishLink]:
 
 def remove_link(person, pk: int, wish: int, link: int) -> Did:
     thing, gone = _link(person, pk, wish, link)
-    gone.delete()
-    return Did(None, _("The link to %(name)s is gone.") % {"name": gone.name}, thing)
+    with _changing(person) as done:
+        done.beside.watch_wishes(thing)
+        gone.delete()
+    return Did(done, _("The link to %(name)s is gone.") % {"name": gone.name}, thing)
 
 
 def ask_price(person, pk: int, wish: int, link: int) -> Did:

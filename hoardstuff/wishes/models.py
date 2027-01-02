@@ -10,7 +10,7 @@ from django.urls import reverse
 from django.utils.functional import cached_property
 
 from hoardstuff.groups.models import Group
-from hoardstuff.inventory import covers, features, looks
+from hoardstuff.inventory import covers, features, looks, old_pictures
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.lists.models import NamedList
 from hoardstuff.lookup import Candidate
@@ -55,6 +55,13 @@ class WishListMembership(Model):
         ]
 
 
+class KeptWishes(models.Manager):
+    """Without what someone removed, which waits for a while in case they want it back."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(dropped_at=None)
+
+
 class Wish(Model):
     """One thing someone would like. It has what drawing a cover needs of an Item, and isn't one."""
 
@@ -77,6 +84,10 @@ class Wish(Model):
     # When to ask the source for its picture and last details. Empty once they are here: see arriving.py.
     ask_at = models.DateTimeField(null=True, blank=True, editable=False, db_index=True)
     ask_tries = models.PositiveSmallIntegerField(default=0, editable=False)
+    dropped_at = models.DateTimeField(null=True, editable=False, db_index=True)  # removed, but it can still come back
+
+    objects = KeptWishes()
+    everything = models.Manager()
 
     class Meta:
         ordering = ["-most_wanted", "-pk"]
@@ -151,7 +162,8 @@ class Wish(Model):
 
     def show(self, picture) -> None:
         """Gives it this picture, or none, in place of the one it had. The caller saves the wish."""
-        self.remove_picture()
+        if self.cover:
+            old_pictures.keep(self.cover, person=self.list.owner)
         self.cover, self.cover_color = (covers.keep(picture)[0], covers.spine_color(picture)) if picture else ("", "")
 
     def remove_picture(self) -> None:

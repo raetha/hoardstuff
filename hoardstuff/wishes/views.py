@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import lookup, popups, public_links, siteconfig
 from hoardstuff.actions import Refused
 from hoardstuff.asked import kept, number, page_of
-from hoardstuff.inventory import copies, looking_up, looks
+from hoardstuff.inventory import copies, history, looking_up, looks
 from hoardstuff.inventory.access import collections_of, shelves_of
 from hoardstuff.inventory.models import ADDS
 from hoardstuff.lists.forms import ListShareForm
@@ -119,7 +119,7 @@ def _give(request, found: WishList, pk: int):
         messages.error(request, no.says)
     else:
         if did:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
     return redirect(wish.href)
 
 
@@ -145,7 +145,7 @@ def settings(request, pk):
         except Refused as no:
             form = no.form
         else:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("wish_list", pk)
     # A form that was refused has changed the list in memory, and the rest of the page shouldn't show that.
     found = open_own(request.user, pk)
@@ -217,7 +217,8 @@ def add(request, pk):
         kind = kinds[0] if kinds else None
     if request.method == "POST":
         if "candidate" in request.POST:
-            messages.success(request, actions.add_found(request.user, pk, kind, looking_up.picked(request)).says)
+            did = actions.add_found(request.user, pk, kind, looking_up.picked(request))
+            history.tell(request, did.says, did.done)
             return redirect(f"{reverse('wish_add', args=[pk])}?{urlencode({'type': kind.slug if kind else ANYTHING})}")
         return _add_link(request, found)
     looks_for = kind.lookup if kind else "barcode"
@@ -252,7 +253,7 @@ def _add_link(request, found: WishList):
     except Refused as no:
         messages.error(request, no.says)
         return redirect(f"{reverse('wish_new', args=[found.pk])}?{urlencode({'url': url})}")
-    messages.success(request, did.says)
+    history.tell(request, did.says, did.done)
     return redirect("wish_edit", found.pk, did.thing.pk)
 
 
@@ -274,7 +275,7 @@ def edit(request, pk, wish=None):
         except Refused as no:
             form = no.form
         else:
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("wish_list", pk)
     else:
         form = fill(thing, actions.types_for(request.user))
@@ -309,7 +310,7 @@ def links(request, pk, wish):
     except Refused as no:
         messages.error(request, no.says)
     else:
-        messages.success(request, did.says)
+        history.tell(request, did.says, did.done)
     return redirect("wish_edit", pk, wish)
 
 
@@ -321,11 +322,12 @@ def got(request, pk, wish):
     else:
         to = request.POST.get("to")
         did = actions.got(request.user, pk, wish, number(to) if to else None)
-    messages.success(request, did.says)
+    history.tell(request, did.says, did.done)
     return redirect("item", did.beside.pk) if did.beside else redirect("wish_list", pk)
 
 
 @require_POST
 def wish_delete(request, pk, wish):
-    messages.success(request, actions.remove(request.user, pk, wish).says)
+    did = actions.remove(request.user, pk, wish)
+    history.tell(request, did.says, did.done)
     return redirect("wish_list", pk)

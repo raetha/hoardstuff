@@ -773,16 +773,14 @@ CHANGE = {
     "says": said(TEXT, "What happened, in words, for whoever the program is there for."),
     "change": maybe(NUMBER, "Send this to `/changes/{pk}/undo` to undo it. Null when nothing changed, or it can't be."),
 }
-SAYS = thing(says=CHANGE["says"])
 DONE = named("Done", thing(**CHANGE))
+PLACE_DONE = named("PlaceDone", thing(place=PLACE, **CHANGE))
 ITEM_DONE = named("ItemDone", thing(item=ITEM, **CHANGE))
 PICTURE_DONE = named("PictureDone", thing(item=ITEM, picture=said(TEXT, "The name of the picture."), **CHANGE))
 REMOVED = named("Removed", thing(removed=said(NUMBER, "The thing that is gone. That is another number than you "
                                              "sent when some copies stay."), **CHANGE))  # fmt: skip
-LOAN_DONE = named("LoanDone", thing(loan=LOAN, says=CHANGE["says"]))
-LIST_DONE = named("ListDone", thing(list=LIST, says=CHANGE["says"]))
-WISH_LIST_DONE = named("WishListDone", thing(list=WISH_LIST, says=CHANGE["says"]))
-WISH_DONE = named("WishDone", thing(wish=WISH, says=CHANGE["says"]))
-WISH_GOT = thing(
-    item=maybe(NUMBER, "What it is in the collection now, or null when it went in none."), says=CHANGE["says"]
-)
+LOAN_DONE = named("LoanDone", thing(loan=LOAN, **CHANGE))
+LIST_DONE = named("ListDone", thing(list=LIST, **CHANGE))
+WISH_LIST_DONE = named("WishListDone", thing(list=WISH_LIST, **CHANGE))
+WISH_DONE = named("WishDone", thing(wish=WISH, **CHANGE))
+WISH_GOT = thing(item=maybe(NUMBER, "What it is in the collection now, or null when it went in none."), **CHANGE)

@@ -142,3 +142,16 @@ def test_an_email_goes_out_once_it_is_saved(program, people, book, outbox):
     for _again in range(2):
         program.send("POST", f"items/{book.pk}/lend", {"borrower": people["sam"].pk}, status=201, **headers)
     assert Loan.objects.count() == 1 and len(outbox) == 1
+
+
+def test_what_is_done_to_loans_can_be_undone(program, book):
+    lent = program.send("POST", f"items/{book.pk}/lend", {"name": "Kim"}, status=201)
+    at = f"loans/{lent['loan']['id']}"
+    done = program.send("DELETE", at)
+    assert not Loan.objects.exists()
+    program.send("POST", f"changes/{done['change']}/undo")
+    loan = Loan.objects.get()
+    done = program.send("POST", f"loans/{loan.pk}/back")
+    program.send("POST", f"changes/{done['change']}/undo")
+    loan.refresh_from_db()
+    assert loan.returned_on is None

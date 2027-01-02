@@ -10,7 +10,7 @@ from django.views.decorators.http import require_POST
 from hoardstuff import extras
 from hoardstuff.actions import Refused
 from hoardstuff.asked import page_of, refused
-from hoardstuff.inventory import copies, private
+from hoardstuff.inventory import copies, history, private
 from hoardstuff.inventory.access import shelves_of
 
 from . import actions
@@ -73,7 +73,8 @@ def item_lend(request, pk):
 
     try:
         if request.method == "POST":
-            messages.success(request, actions.lend(request.user, pk, fill).says)
+            did = actions.lend(request.user, pk, fill)
+            history.tell(request, did.says, did.done)
             return redirect("item", pk)
         form = fill(*actions.to_lend(request.user, pk))
     except Refused as no:
@@ -92,7 +93,7 @@ def loan_edit(request, pk):
     try:
         if request.method == "POST":
             did = actions.change(request.user, pk, fill)
-            messages.success(request, did.says)
+            history.tell(request, did.says, did.done)
             return redirect("item", did.thing.item_id)
         form = fill(actions.open_loan(request.user, pk))
     except Refused as no:
@@ -104,14 +105,14 @@ def loan_edit(request, pk):
 @require_POST
 def loan_back(request, pk):
     did = actions.back(request.user, pk)
-    messages.success(request, did.says)
+    history.tell(request, did.says, did.done)
     return _back(request, did.thing)
 
 
 @require_POST
 def loan_delete(request, pk):
     did = actions.delete(request.user, pk)
-    messages.success(request, did.says)
+    history.tell(request, did.says, did.done)
     return redirect("loans_past") if did.thing.returned_on else redirect("loans")
 
 
@@ -138,7 +139,7 @@ def request_answer(request, pk):
         else:
             messages.error(request, no.says)
     else:
-        messages.success(request, did.says)
+        history.tell(request, did.says, did.done)
     return redirect("loans")
 
 

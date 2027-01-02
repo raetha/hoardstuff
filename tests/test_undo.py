@@ -184,8 +184,12 @@ def test_removing_some_copies_counts_them_together_again(robin, book, people):
     answer = undo(robin)
     now = Item.everything.get()
     assert (now.copies, now.price, now.notes) == (5, Decimal("10.01"), "All alike")
-    # That can't be undone in turn: the other one isn't there any more.
-    assert ">Redo</button>" not in answer.text and "can't be undone" in says(undo(robin))
+    assert ">Redo</button>" in answer.text
+    undo(robin)
+    sold = Item.everything.exclude(gone="").get()
+    assert (fresh(book).copies, sold.copies, sold.gone) == (3, 2, "sold") and sold.price == Decimal("4.00")
+    undo(robin)
+    assert Item.everything.get().copies == 5
 
 
 def test_a_copy_that_differs_by_now_stays_apart(robin, book):
