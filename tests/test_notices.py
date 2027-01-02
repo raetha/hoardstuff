@@ -129,7 +129,8 @@ def test_nobody_can_flood_someone(client, everyone, shared, book, outbox):
 def test_people_choose_what_they_get(client, everyone, shared, book, outbox):
     client.force_login(everyone["robin"])
     page = client.get(reverse("account")).text
-    assert page.count('name="emails"') == len(Kind) and page.count("checked> <span>") == len(Kind)
+    kinds = len(Kind) - 1  # the one about types is for administrators
+    assert page.count('name="emails"') == kinds and page.count("checked> <span>") == kinds
     kept = [kind for kind in Kind.values if kind != Kind.ASKED]
     client.post(reverse("account_emails"), {"emails": kept})
     assert list(everyone["robin"].muted.values_list("kind", flat=True)) == ["asked"]

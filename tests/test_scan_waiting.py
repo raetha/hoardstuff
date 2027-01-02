@@ -12,6 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from hoardstuff import packages
+from hoardstuff.accounts import addresses
 from hoardstuff.inventory import covers
 from hoardstuff.inventory.models import Collection, CollectionType, Item
 from hoardstuff.market import catalog, listing
@@ -91,7 +92,8 @@ def test_nobody_else_gets_the_photo(robin, people, picture, sees, client):
     assert client.get(f"{PAGE}?scan={scan.pk}").status_code == 404
     assert client.post(PAGE, {"drop": scan.pk}).status_code == 404
     theirs = collection(people["sam"], "art")
-    client.post(f"/collections/{theirs.pk}/add/form/", {"save": "1", "scan": scan.pk, "title": "Mine now", "copies": "1"})
+    typed = {"save": "1", "scan": scan.pk, "title": "Mine now", "copies": "1"}
+    client.post(f"/collections/{theirs.pk}/add/form/", typed)
     assert not Item.objects.get().cover and Scan.objects.exists()
 
 
@@ -174,7 +176,7 @@ def test_an_administrator_turns_a_type_on_and_goes_on(robin, people, picture, se
     assert [one.slug for one in answer(robin.get(done.url)).start] == ["art"]
 
 
-def test_others_ask_for_it_and_hear_when_it_came(robin, people, web, without, client, outbox):
+def test_others_ask_for_it_and_hear_when_it_came(robin, people, web, without, client):
     web.answers["upcitemdb.com"] = TABLE
     without("furniture")
     page = robin.post(PAGE, {"q": UPC})
@@ -196,6 +198,18 @@ def test_others_ask_for_it_and_hear_when_it_came(robin, people, web, without, cl
     client.force_login(people["robin"])
     assert "Oak side table" in client.get("/").text and "You can add it now." in client.get(PAGE).text
     assert [one.slug for one in answer(client.get(f"{PAGE}?scan={scan.pk}")).start] == ["furniture"]
+
+
+def test_administrators_get_one_email_each(robin, people, without, outbox):
+    without("furniture")
+    for name in ("robin", "sam", "alex"):
+        addresses.confirm(people[name], f"{name}@example.org")
+    people["sam"].write(is_staff=True)
+    for code in (UPC, ISBN):
+        robin.post(PAGE, {"ask": "furniture", "code": code, "name": ""})
+    assert sorted(mail.to[0] for mail in outbox) == ["alex@example.org", "sam@example.org"]  # both run it
+    assert outbox[0].subject == "Robin would like to keep Furniture in HoardStuff"
+    assert reverse("package", args=["furniture"]) in outbox[0].body
 
 
 def test_an_administrator_can_say_not_now(robin, people):
