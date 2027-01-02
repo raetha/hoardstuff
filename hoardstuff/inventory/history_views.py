@@ -18,9 +18,9 @@ from hoardstuff import asked, clock, extras, lookup, siteconfig
 from hoardstuff.lists.models import ThingList
 from hoardstuff.wishes.models import Wish
 
-from . import additions, belongings, details, history, spines, undoing
+from . import additions, belongings, details, history, place_undoing, spines, undoing
 from .access import open_to_change, shelves_of
-from .models import CHANGES_ALL, JOINED, Action, Item, ItemChange
+from .models import CHANGES_ALL, JOINED, Action, Item, ItemChange, Place
 from .places import Places
 from .wording import said
 
@@ -261,6 +261,7 @@ def changes(request):
         action.more = 0 if action.kind == Action.Kind.APART else row["total"] - 1
         action.beside = len(_beside_things(action)) if action.by_id == user.pk and not action.thing else 0
         action.wishes = _wishes(action) if action.beside else []
+        action.places = _places(action) if action.beside else []
     context = {
         "page": page, "days": (age := history.kept_for()) and age.days, "others": bool(others), "mine": mine,
         "kept": asked.kept(request, "page"),
@@ -282,10 +283,16 @@ def _wishes(action) -> list[Wish]:
     return found
 
 
+def _places(action) -> list[dict]:
+    """The places that it was about, in the same way."""
+    kept = (action.also or {}).get("places")
+    return place_undoing.told(action.by, kept) if kept else []
+
+
 def _beside_things(action) -> set[str]:
     also = action.also or {}
     found = {pk for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
-    return found | {f"wish-{pk}" for pk in also.get("wishes", {})}
+    return found | {f"{name}-{pk}" for name in ("wishes", "places") for pk in also.get(name, {})}
 
 
 def _open(request, pk):
@@ -315,7 +322,7 @@ def change(request, pk):
         thing.has_page = not (thing.binned_at or thing.gone)
     context = {"action": action, "found": found, "total": total, "more": total - len(shown)}
     if action.by == user and action.also:
-        context |= _said_beside(action.also) | {"wishes": _wishes(action)}
+        context |= _said_beside(action.also) | {"wishes": _wishes(action), "places": _places(action)}
     return render(request, "change.html", context)
 
 
@@ -369,4 +376,7 @@ def _back(request, *usual):
             return redirect("changes").url
         if thing.binned_at or thing.gone:
             return redirect("collection", thing.collection_id).url
+    if parts.path.startswith("/places/") and "pk" in page.kwargs:
+        if not Place.objects.filter(pk=page.kwargs["pk"]).exists():
+            return redirect("places").url
     return parts.path + (f"?{parts.query}" if parts.query else "")

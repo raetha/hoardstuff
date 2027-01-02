@@ -40,7 +40,8 @@ def everywhere(request):
             places = Places(request.user, change=True)
             form = PlaceForm(request.POST, seen=places, instance=Place())
             if form.is_valid():
-                messages.success(request, _("%(made)s added.") % {"made": form.save()})
+                made, done = _add(request.user, form)
+                history.tell(request, _("%(made)s added.") % {"made": made}, done)
                 return redirect("places")
     else:
         places = Places(request.user)
@@ -58,6 +59,13 @@ def everywhere(request):
     return render(request, "places.html", context)
 
 
+def _add(user, form) -> tuple[Place, history.Doing]:
+    with history.doing(user, Action.Kind.PLACES) as done:
+        made = form.save()
+        done.beside.made_place(made)
+    return made, done
+
+
 def place_new(request):
     """Adds a place, inside the one whose page it was started from."""
     with transaction.atomic():
@@ -67,8 +75,8 @@ def place_new(request):
         given = (request.POST,) if saving else ()
         form = PlaceForm(*given, seen=places, instance=Place(), initial={"parent": around.pk if around else ""})
         if saving and form.is_valid():
-            made = form.save()
-            messages.success(request, _("%(made)s added.") % {"made": made})
+            made, done = _add(request.user, form)
+            history.tell(request, _("%(made)s added.") % {"made": made}, done)
             return redirect("place", made.parent_id) if made.parent_id else redirect("places")
     return render(request, "place_new.html", {"form": form, "around": around})
 
@@ -105,8 +113,10 @@ def place_edit(request, pk):
             name = here.name
             form = PlaceForm(request.POST, instance=here, seen=places)
             if form.is_valid():
-                form.save()
-                messages.success(request, _("Saved."))
+                with history.doing(request.user, Action.Kind.PLACES) as done:
+                    done.beside.watch_places(here)
+                    form.save()
+                history.tell(request, _("Saved."), done)
                 return redirect("place", pk)
             here.name = name  # not what was typed, which may be refused
     else:
@@ -122,8 +132,10 @@ def place_delete(request, pk):
         places, here = open_place(request.user, pk, change=True)
         if not places.can_delete(here):
             raise PermissionDenied
-        take_away(here)
-    messages.success(request, _("%(name)s deleted.") % {"name": here.name})
+        with history.doing(request.user, Action.Kind.PLACES) as done:
+            done.beside.watch_places(here)
+            done.beside.took_away(pk, take_away(here))
+    history.tell(request, _("%(name)s deleted.") % {"name": here.name}, done)
     return redirect("place", here.parent_id) if here.parent_id else redirect("places")
 
 

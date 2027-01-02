@@ -117,13 +117,14 @@ def _bring_up_to_date(item: Item, now: Item | None) -> None:
 
 
 class Beside:
-    """What changed that isn't about the things themselves: what is in lists and on wish lists, and what this person
-    noted for themselves. Only they are told of it."""
+    """What changed that isn't about the things themselves: what is in lists and on wish lists, places, and what this
+    person noted for themselves. Only they are told of it."""
 
     NOTED = ("status", "rating", "review", "reads", "times", "pages_read", "seconds_heard")
 
     def __init__(self, person):
         self.person, self._lists, self._yours, self._wishes = person, {}, {}, {}
+        self._places, self._moved, self._again = {}, {}, set()
 
     def _entries(self, found, items) -> dict[int, list]:
         rows = {}
@@ -167,9 +168,34 @@ class Beside:
 
         return undoing.changes(self._wishes, undoing.states(self._wishes)) if self._wishes else {}
 
+    def watch_places(self, *places) -> None:
+        """Before places are changed or deleted, which the caller holds: see places.hold."""
+        from . import place_undoing
+
+        new = {place.pk for place in places} - set(self._places)
+        self._places |= place_undoing.states(new) if new else {}
+
+    def made_place(self, place, *, again: bool = False) -> None:
+        """*again* is for one that came back with what was in it, and would go with that too."""
+        self._places[place.pk] = None
+        if again:
+            self._again.add(place.pk)
+
+    def took_away(self, number: int, moved: dict) -> None:
+        """A place was deleted, which moved these."""
+        self._moved[number] = moved
+
+    def _placed(self) -> dict:
+        from . import place_undoing
+
+        if not self._places:
+            return {}
+        now = place_undoing.states(self._places)
+        return place_undoing.changes(self._places, now, self._moved, self._again)
+
     def changed(self) -> dict | None:
-        """{"lists": {number: {item: [old, new]}}, "yours": {item: [old, new]}, "wishes": {wish: {path: [old, new]}}},
-        without what is as it was. In JSON every number is a text."""
+        """{"lists": {number: {item: [old, new]}}, "yours": {item: [old, new]}, "wishes": {wish: {path: [old, new]}},
+        "places": the same as wishes}, without what is as it was. In JSON every number is a text."""
         lists = {}
         for found, items, before in self._lists.values():
             after = self._entries(found, items)
@@ -177,7 +203,7 @@ class Beside:
                 lists[str(found.pk)] = rows
         after = self._noted(self._yours) if self._yours else {}
         yours = {str(pk): [old, after.get(pk, {})] for pk, old in self._yours.items() if old != after.get(pk, {})}
-        found = (("lists", lists), ("yours", yours), ("wishes", self._wished()))
+        found = (("lists", lists), ("yours", yours), ("wishes", self._wished()), ("places", self._placed()))
         return {name: rows for name, rows in found if rows} or None
 
 
@@ -328,6 +354,11 @@ def watch(*items) -> None:
 def watch_rows(path: str, *items) -> None:
     if done := _now.get():
         done.watch_rows(path, items)
+
+
+def watch_places(*places) -> None:
+    if done := _now.get():
+        done.beside.watch_places(*places)
 
 
 def is_kept() -> bool:

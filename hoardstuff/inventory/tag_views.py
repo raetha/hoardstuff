@@ -84,6 +84,7 @@ def _page(request, holder, back: str):
 def _changing(request, *holders):
     with history.doing(request.user, Action.Kind.TAGS) as done:
         history.watch_rows("tags", *(holder for holder in holders if isinstance(holder, Item)))
+        done.beside.watch_places(*(holder for holder in holders if isinstance(holder, Place)))
         yield done
 
 

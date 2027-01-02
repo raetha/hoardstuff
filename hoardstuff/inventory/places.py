@@ -200,20 +200,28 @@ def put(items, place: Place | None) -> int:
     return len(chosen)
 
 
-def take_away(place: Place) -> None:
-    """Deletes a place. What was in it is then in the one around it, or nowhere. The caller holds the places."""
+def take_away(place: Place) -> dict[str, list[int]]:
+    """Deletes a place. What was in it is then in the one around it, or nowhere. The caller holds the places. Returns
+    the numbers of all that it moved, for putting it back: see place_undoing.py."""
     # Someone may be putting a thing in a box that stands here, which can't be seen until they are done. Moving the
     # box waits for them. After that nobody can add anything, and the second time finds what they put here.
-    _empty(place)
+    first = _empty(place)
     list(held(Place.objects.filter(pk=place.pk), leaving=True))
-    _empty(place)
+    later = _empty(place)
     place.delete()
+    return {name: [*first[name], *later[name]] for name in first}
 
 
-def _empty(place: Place) -> None:
+def _empty(place: Place) -> dict[str, list[int]]:
     """Moves all that is directly in a place to the one around it."""
-    here = Item.everything.filter(place=place)
-    list(held(here.order_by("pk")).values_list("pk"))  # always in this order, so that two don't wait for each other
+    here = Item._base_manager.filter(place=place)  # also copies that are counted with others, which may come back
+    moved = {
+        # Always in this order, so that two don't wait for each other.
+        "things": list(held(here.order_by("pk")).values_list("pk", flat=True)),
+        "inside": list(place.places.order_by("pk").values_list("pk", flat=True)),
+        "bundles": list(place.bundles.order_by("pk").values_list("pk", flat=True)),
+    }
     here.update(place=place.parent)
     place.places.update(parent=place.parent)
     place.bundles.update(place=place.parent)
+    return moved

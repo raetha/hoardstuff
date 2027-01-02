@@ -19,9 +19,9 @@ from django.utils.translation import ngettext
 
 from hoardstuff.seeing import keeping
 
-from . import additions, belongings, boxes, copies, covers, details, history, removing, several, spines
+from . import additions, belongings, boxes, copies, covers, details, history, place_undoing, removing, several, spines
 from .access import owners_for, shelve, shelves_of
-from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture
+from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture, Place
 from .places import Places
 
 DAYS, MONEY = ("acquired_on", "valued_on"), ("price", "value")
@@ -77,6 +77,21 @@ class Outcome(several.Outcome):
                 "%(total)s is gone from its wish list for good.",
                 "%(total)s are gone from their wish list for good.",
                 self.kept["wish"],
+            ),
+            "no_place": ngettext(
+                "%(total)s place is gone, or isn't yours to change any more.",
+                "%(total)s places are gone, or aren't yours to change any more.",
+                self.kept["no_place"],
+            ),
+            "same_place": ngettext(
+                "%(total)s place can't go back, since another one there has its name now.",
+                "%(total)s places can't go back, since others there have their names now.",
+                self.kept["same_place"],
+            ),
+            "filled": ngettext(
+                "%(total)s place stays, since there is something in it now.",
+                "%(total)s places stay, since there is something in them now.",
+                self.kept["filled"],
             ),
             "picture": ngettext(
                 "%(total)s has a picture that is gone for good.",
@@ -451,12 +466,16 @@ def undo(user, changes, *, action: Action | None = None, only: str = "", force: 
         total, changes = len(changes), [change for change in changes if change.item_id in things]
         unseen = hidden_in(user, things, changes, shelves)
         work = _Undoing(user, shelves, Places(user), force)
+        mine = action.also if action and action.also and action.by_id == user.pk and not only else {}
+        off = _codes_off(user, mine.get("places", {}), doing.beside)
         if copies_of:
             _together(work, things, changes, outcome)
         else:
             _apart_from_new(work, things, changes, unseen, only, outcome)
-        if action and action.also and action.by_id == user.pk and not only:
-            _beside(user, action.also, shelves, doing.beside, outcome)
+        if mine:
+            _beside(user, mine, shelves, doing.beside, outcome)
+            changed = place_undoing.undo(user, mine.get("places", {}), off, doing.beside, outcome)
+            outcome.changed = max(outcome.changed, len(changed))
         whole = action and not only and outcome.changed and total == action.changes.count()
         # What only someone else can undo is still there for them.
         if whole and (action.by_id == user.pk or len(changes) == total and not outcome.kept["theirs"]):
@@ -466,6 +485,11 @@ def undo(user, changes, *, action: Action | None = None, only: str = "", force: 
         done.undoes = action
         done.save(update_fields=["undoes"])
     return outcome, done
+
+
+def _codes_off(user, kept: dict, beside: history.Beside) -> dict[int, set]:
+    beside.watch_places(*Place.objects.filter(pk__in=[int(pk) for pk in kept]))
+    return place_undoing.take_codes_off(user, kept)
 
 
 def parted(change) -> bool:

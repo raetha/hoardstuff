@@ -897,6 +897,7 @@ class Action(Model):
         TAGS = "tags", _("Changed the codes")
         LOAN = "loan", _("Changed a loan")
         WISHES = "wishes", _("Changed a wish list")
+        PLACES = "places", _("Changed a place")
         SOURCE = "source", _("Updated from its source")
         LISTS = "lists", _("Changed what is in a list")
         YOURS = "yours", _("Changed what you noted for yourself")

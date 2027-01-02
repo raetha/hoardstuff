@@ -42,7 +42,7 @@ If some stickers of a sheet are gone, say how many, and printing starts after th
 Scan a label with your phone's camera, or with the [scan button](phone.md#do-we-have-this) in HoardStuff. **Scan things in** on the page that opens fills the box.
 
 - **Who can open it:** only people who see the place, after signing in. Anyone else gets the same answer as for a label that doesn't exist. The label itself shows the name, and what the place is inside if you ask for that. The address or note is never on it.
-- **It keeps working** when you rename the place or move it. Delete the place, and its label opens nothing.
+- **It keeps working** when you rename the place or move it. Delete the place, and its label opens nothing, unless you undo that.
 - **The address on it** is the one under **Settings → HTTPS and proxies**, or otherwise the one you had open when you printed. So print from the address your phone uses, not from `localhost`. If your server's address changes later, the scan button still reads old labels.
 
 ## Who sees where things are
@@ -65,4 +65,4 @@ If you live together but haven't made a family yet, do that under **People** fir
 
 Under **Edit**, choose another **Inside** and the place moves with everything in it. That is all it takes when you move a bookcase to another room.
 
-When you delete a place, what was in it is then in the place around it. Your things stay. Anyone in a family can add, rename and move its places. Deleting one that isn't empty, or taking it away from the family, is for the family's managers.
+When you delete a place, what was in it is then in the place around it. Your things stay. **Undo** brings the place back with what was in it, and its label works again. What you put elsewhere since stays there. Only whoever deleted it can undo that, right after it or later under [Recent changes](collections.md#undo-a-change). Anyone in a family can add, rename and move its places. Deleting one that isn't empty, or taking it away from the family, is for the family's managers.

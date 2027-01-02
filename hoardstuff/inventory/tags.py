@@ -120,6 +120,7 @@ def put_on(user, holder, code: str, *, instead: bool = False) -> str:
     history.watch_rows("tags", *(one for one in {holder, *things} if isinstance(one, Item)))
     if holder.tags.count() >= MOST:
         raise BadTag(_("Up to %(most)s codes fit on one thing. Take one off first.") % {"most": MOST})
+    history.watch_places(*here)
     for other in [*here, *things]:
         other.tags.filter(key=key_of(code)).delete()
     holder.tags.create(code=code)
