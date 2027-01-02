@@ -91,7 +91,10 @@ def manifest(request):
             {"src": whole, "sizes": "512x512", "type": "image/png", "purpose": "any"},
             {"src": masked, "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
-        "shortcuts": [{"name": _("Scan a barcode"), "url": reverse("scan")}],
+        "shortcuts": [
+            {"name": _("Scan a barcode"), "url": reverse("scan")},
+            {"name": _("Add by scanning"), "url": reverse("scan_add")},
+        ],
     }
     return JsonResponse(about, content_type="application/manifest+json")
 

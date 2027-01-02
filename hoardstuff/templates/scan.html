@@ -5,6 +5,7 @@
 {% block main %}
 <div class="wrap">
   <h1>{% translate "Do we have this?" %}</h1>
+  {% include "_scan_ways.html" %}
   <form id="finder" class="scan" data-plain action="{% url 'scan' %}" style="margin-top:20px">
     <label class="hide" for="scan">{% translate "Barcode, ISBN or tag" %}</label>
     <input id="scan" name="q" value="{{ asked }}" placeholder="{% translate "Barcode, ISBN or tag" %}" autocomplete="off" autofocus>
@@ -31,7 +32,8 @@
     <p><a href="{% url 'search' %}?q={{ asked|urlencode:"" }}">{% translate "Or search for it as a title" %}</a></p>
   {% elif asked %}
     <h2 data-heard>{% blocktranslate trimmed %}Nothing with the barcode {{ code }}{% endblocktranslate %}</h2>
-    {% if adding %}<p>{% translate "Look it up to see what it is and whether you have another edition, or to add it to:" %}</p>{% include "_adding.html" %}
+    {% if adding %}<p><a class="btn go" href="{% url 'scan_add' %}?q={{ code|urlencode:"" }}">{% translate "See what it is and add it" %}</a></p>
+    <p>{% translate "Or look it up for one of your collections, to see whether you have another edition:" %}</p>{% include "_adding.html" %}
     {% else %}<p>{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}You have no collection to add it to. <a href="{{ collection_new_url }}">Put one up</a>.{% endblocktranslate %}</p>{% endif %}
     <p><a href="{% url 'tag_put' %}?code={{ tag|urlencode:"" }}">{% translate "It's a sticker of yours? Put it on something you have" %}</a></p>
   {% else %}<p>{% translate "Scan or type a barcode to see whether it is in any collection you can see." %} {% translate "Scan a tag or label to open the very thing or place it is on." %}</p>{% endif %}

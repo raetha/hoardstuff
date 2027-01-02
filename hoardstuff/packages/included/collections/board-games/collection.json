@@ -15,6 +15,7 @@
   "shape": "box",
   "view": "shelf",
   "lookup": "boardgames",
+  "looks_like": ["Board game"],
   "signable": true,
   "features": {
     "progress": "played",
@@ -30,6 +31,7 @@
     "types": ["Game", "Product"],
     "names": {}
   },
+  "sold_as": {"categories": ["Board Games", "Card Games", "Dice Games"], "words": ["board game", "card game", "dice game", "strategy game", "party game"]},
   "fields": [
     {
       "key": "format",

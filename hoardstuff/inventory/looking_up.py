@@ -24,34 +24,33 @@ def may_scan(view):
     return csp_override(settings.SECURE_CSP | {"script-src": [CSP.SELF, CSP.WASM_UNSAFE_EVAL]})(view)
 
 
-def _words(request) -> lookup.Words:
-    typed = {
-        name: request.GET.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year", "number")
-    }
+def _words(asked) -> lookup.Words:
+    typed = {name: asked.get(name, "").strip()[:200] for name in ("q", "title", "maker", "publisher", "year", "number")}
     year = int(typed["year"]) if re.fullmatch(r"[12]\d{3}", typed["year"], re.ASCII) else None
     return lookup.Words(typed["q"], typed["title"], typed["maker"], typed["publisher"], year, typed["number"])
 
 
-def _page(request) -> int:
-    asked = request.GET.get("page", "")
+def _page(asked) -> int:
+    asked = asked.get("page", "")
     return max(1, min(int(asked), 50)) if re.fullmatch(r"\d{1,3}", asked, re.ASCII) else 1
 
 
-def answer(request, kind: str):
-    """What someone typed, and what was found for it, or None when nothing is asked yet. *kind* is a type's `lookup`."""
-    words, page, result = _words(request), _page(request), None
+def answer(asked, kind: str):
+    """What someone typed, and what was found for it, or None when nothing is asked yet. *asked* is what the page was
+    sent, and *kind* a type's `lookup`."""
+    words, page, result = _words(asked), _page(asked), None
     camera = running.camera_of(packages.plugins_of(kind))
-    guesses = recognizing.parse(request.GET.get("picture", "")) if camera else []
-    if "editions" in request.GET:
-        result = lookup.editions(_unsigned(request.GET["editions"]), words, page)
+    guesses = recognizing.parse(asked.get("picture", "")) if camera else []
+    if "editions" in asked:
+        result = lookup.editions(unsigned(asked["editions"]), words, page)
     elif guesses:
         result = by_picture.pictured(fetched.known(camera), guesses)
-        likeliest, _mark, told = request.GET.get("closer", "")[:4000].partition(":")
+        likeliest, _mark, told = asked.get("closer", "")[:4000].partition(":")
         if re.fullmatch(r"\d", likeliest, re.ASCII):
             told_by, order, foil, *_rest = [*told.split(":"), "", ""]
             by_picture.closer(result, order.split(","), int(likeliest), told_by, foil)
     elif words:
-        result = lookup.find(kind, words, page, source=request.GET.get("from", ""))
+        result = lookup.find(kind, words, page, source=asked.get("from", ""))
     if result and result.seasons:
         # Each season of a series as a set of its own, to see which ones someone has.
         result.seasons = [
@@ -66,6 +65,16 @@ def all_of(result) -> list[lookup.Candidate]:
     return [*result.candidates, *(season["set"] for season in result.seasons or ())]
 
 
+def belongs_elsewhere(result, kind, shelves: dict) -> bool:
+    """Whether a barcode may well be on something that isn't of this type, so that people are led to the scanner that
+    finds the right collection."""
+    if result.candidates and not (result.sold_as and kind.lookup not in (*result.sold_as, "barcode")):
+        return False
+    # One that asks the same sources knows no more.
+    others = any(shelf.role in ADDS and shelf.type.lookup != kind.lookup for shelf in shelves.values())
+    return others or bool(result.sold_as)
+
+
 def own_first(result) -> None:
     """Of the printings that look like a card, the one someone has already is the likeliest to turn up again."""
     if result.candidates:
@@ -78,7 +87,7 @@ def own_first(result) -> None:
 
 def picked(request) -> lookup.Candidate:
     """The result someone picked, with the seasons they ticked. It is signed, so it is one this server found."""
-    found = _unsigned(request.POST.get("candidate", ""))
+    found = unsigned(request.POST.get("candidate", ""))
     if found.show and (ticked := request.POST.getlist("season")):
         try:
             return found.with_seasons(seasons.parse(ticked))
@@ -87,7 +96,7 @@ def picked(request) -> lookup.Candidate:
     return found
 
 
-def _unsigned(value: str) -> lookup.Candidate:
+def unsigned(value: str) -> lookup.Candidate:
     try:
         return lookup.Candidate.unsign(value)
     except lookup.BadCandidate as exc:

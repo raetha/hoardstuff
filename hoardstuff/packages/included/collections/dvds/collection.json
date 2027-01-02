@@ -14,6 +14,7 @@
   "shape": "case",
   "view": "covers",
   "lookup": "screen",
+  "looks_like": ["Film on disc"],
   "signable": true,
   "features": {
     "progress": "watched",
@@ -39,6 +40,7 @@
     }
   },
   "shop_words": ["title", "data.format"],
+  "sold_as": {"categories": ["DVDs & Videos", "DVDs & Blu-rays", "DVDs", "Blu-ray"], "words": ["DVD", "Blu-ray", "Blu ray", "Bluray", "4K Ultra HD", "UHD", "VHS", "LaserDisc"]},
   "fields": [
     {
       "key": "format",

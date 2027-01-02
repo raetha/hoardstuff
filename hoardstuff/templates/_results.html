@@ -1,4 +1,5 @@
 {% for problem in result.problems %}<p class="errorlist">{{ problem }}</p>{% endfor %}
+{% if elsewhere_href %}<div class="answer"><p>{% if result.sold_as %}{% blocktranslate trimmed with one=shelf.type.one %}This doesn't look like {{ one }}.{% endblocktranslate %}{% else %}{% translate "Is it something else?" %}{% endif %}</p><p class="row"><a class="btn" href="{{ elsewhere_href }}">{% translate "Find the right collection for it" %}</a></p></div>{% endif %}
 {% if result.of.platforms %}<h2>{{ result.of.title }}</h2>
 <p>{{ result.of.maker }}{% if result.of.maker %}. {% endif %}{% translate "Pick the platform yours is for." %}</p>
 {% elif result.of.show %}<h2>{{ result.of.title }}</h2>
@@ -55,6 +56,5 @@
 {% if result.identifier and asks %}<form class="scan" action="{% url 'item_find' shelf.pk %}#results" data-once><label class="hide" for="by-name">{% translate "Title or name" %}</label><input type="hidden" name="code" value="{{ result.identifier }}">{% if box %}<input type="hidden" name="box" value="{{ box.pk }}">{% endif %}<input id="by-name" name="q" placeholder="{% translate "Title or name" %}" autocomplete="off" required><button class="btn go">{% translate "Find it by name" %}</button></form>
 <p class="soft" style="margin-top:8px">{% translate "The barcode is kept." %}</p>{% endif %}
 <p><a class="btn{% if not result.identifier or not asks %} go{% endif %}" href="{% url 'item_new' shelf.pk %}?{{ by_hand }}" data-popup="keep">{% translate "Fill it in by hand" %}</a></p>
-{% if adding %}<p>{% translate "Is it something else? Look it up for another collection:" %}</p>{% include "_adding.html" %}{% endif %}
 {% if shelf.type.lookup == "barcode" and not result.identifier %}<p class="soft">{% blocktranslate trimmed with name=shelf.type.name|said %}{{ name }} can only be looked up by barcode.{% endblocktranslate %}</p>{% endif %}
 {% endif %}

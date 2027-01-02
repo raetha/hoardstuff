@@ -1,0 +1,1 @@
+<nav class="scopes" aria-label="{% translate "What a scan does" %}"><a href="{% url 'scan' %}"{% if request.resolver_match.url_name == 'scan' %} aria-current="page"{% endif %}>{% translate "Look for it" %}</a><a href="{% url 'scan_add' %}"{% if request.resolver_match.url_name == 'scan_add' %} aria-current="page"{% endif %}>{% translate "Add it" %}</a></nav>

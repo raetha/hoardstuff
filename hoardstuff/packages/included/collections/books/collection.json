@@ -14,6 +14,7 @@
   "shape": "book",
   "view": "shelf",
   "lookup": "books",
+  "looks_like": ["Book"],
   "signable": true,
   "features": {
     "progress": "read",
@@ -45,6 +46,7 @@
     {"name": "Bookshop.org", "by_country": {"com": "https://bookshop.org/search?keywords={q}", "co.uk": "https://uk.bookshop.org/search?keywords={q}"}},
     {"name": "AbeBooks", "url": "https://www.abebooks.com/servlet/SearchResults?kn={q}"}
   ],
+  "sold_as": {"categories": ["Books", "Print Books", "E-books", "Audiobooks"], "words": ["paperback", "hardcover", "hardback", "audiobook"]},
   "fields": [
     {
       "key": "format",

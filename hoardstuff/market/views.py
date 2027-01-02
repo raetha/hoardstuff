@@ -15,6 +15,7 @@ from hoardstuff.inventory import collecting
 from hoardstuff.inventory.models import Collection, CollectionType
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.packages import installed
+from hoardstuff.scans import waiting
 
 from . import arriving, catalog, listing, updates
 
@@ -194,6 +195,8 @@ def change(request, key):
             for one in [*([needed] if needed else []), entry, *ticked]:
                 _use(one)
             messages.success(request, _("%s is in use.") % entry.name)
+            if on_to := waiting.back_to(request.POST):
+                to = (on_to,)
         elif what == "off" and entry.here:
             _turn(entry, False)
             messages.success(request, _("%s is turned off. What people kept with it is still there.") % entry.name)

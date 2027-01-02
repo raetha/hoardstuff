@@ -49,7 +49,7 @@ You can use the client that you made for [signing in with Google](single-sign-on
 
 ### Keywords from pictures
 
-HoardStuff can look at the pictures of things that you describe yourself, and note what it recognizes, such as flowers, a ship or earrings. People then [find things by it](finding.md#what-is-in-the-picture). That is for art, jewelry, furniture, stamps and your own types: each [type](types.md) says whether it wants this, and the page lists those that do. It is off until you turn it on under **Keywords from pictures**.
+HoardStuff can look at the pictures of things that you describe yourself, and note what it recognizes, such as flowers, a ship or earrings. People then [find things by it](finding.md#what-is-in-the-picture). That is for art, jewelry, furniture, stamps and your own types: each [type](types.md) says whether it wants this, and the page lists those that do. The [scanner](adding.md#something-without-a-barcode) then also recognizes things without a barcode, of every type. It is off until you turn it on under **Keywords from pictures**.
 
 - It needs no other container and no account, and doesn't use a graphics card.
 - There are three sizes of the model to choose from. On photos they do about equally well. On abstract art a larger one finds clearly more: in our test with turtles made of colored shapes, they got the keyword "turtle" from the small model in 4 of 10 pictures, from the medium one in 8 and from the large one in nearly all.

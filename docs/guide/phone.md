@@ -6,7 +6,9 @@ HoardStuff works in any phone's browser. It can also check a barcode in a shop, 
 
 The button beside the search box, on every page, opens the camera. Hold a barcode in the frame, and HoardStuff says whether it is in any collection you can see, whose it is and where you keep it.
 
-If it isn't there, choose one of your collections. That looks the barcode up, shows whether you have another edition, and lets you add it.
+If it isn't there, **See what it is and add it** finds out which of your collections it belongs in. Or choose a collection yourself: that looks the barcode up there, and shows whether you have another edition.
+
+To add a whole pile, choose **Add it** at the top, and [scan anything](adding.md#scan-anything).
 
 A comic has a small barcode beside the big one that says which issue it is. Keep both in the frame. With only the big one, you see every issue of that series that is here.
 

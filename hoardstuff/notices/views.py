@@ -9,9 +9,11 @@ from hoardstuff import extras, mail
 from .models import OF_LOANS, Kind, Muted
 
 
-def _offered() -> list[Kind]:
-    """Without those about a feature that is turned off. What someone chose for them stays."""
-    return [kind for kind in Kind if kind not in OF_LOANS or extras.is_on("loans")]
+def _offered(user) -> list[Kind]:
+    """Without those about a feature that is turned off, and those for administrators. What someone chose for them
+    stays."""
+    without = () if extras.is_on("loans") else OF_LOANS
+    return [kind for kind in Kind if kind not in without and (kind != Kind.WANTED or user.is_staff)]
 
 
 def choices(user) -> list[tuple]:
@@ -20,7 +22,7 @@ def choices(user) -> list[tuple]:
     if not mail.ready():
         return []
     muted = set(user.muted.values_list("kind", flat=True))
-    return [(kind.value, kind.label, kind.value not in muted) for kind in _offered()]
+    return [(kind.value, kind.label, kind.value not in muted) for kind in _offered(user)]
 
 
 @require_POST
@@ -28,7 +30,8 @@ def choose(request):
     wanted = request.POST.getlist("emails")
     request.user.muted.filter(kind__in=wanted).delete()
     Muted.objects.bulk_create(
-        [Muted(user=request.user, kind=kind) for kind in _offered() if kind not in wanted], ignore_conflicts=True
+        [Muted(user=request.user, kind=kind) for kind in _offered(request.user) if kind not in wanted],
+        ignore_conflicts=True,
     )
     messages.success(request, _("Saved."))
     return redirect(f"{reverse('account')}#emails")

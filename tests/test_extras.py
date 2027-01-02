@@ -123,7 +123,7 @@ def test_what_someone_chose_about_loans_is_kept(alex, people, outbox):
     user.save()
     turn(alex, "loans", "off")
     alex.post(reverse("account_emails"), {"emails": []})
-    assert set(user.muted.values_list("kind", flat=True)) == {"late", "groups"}
+    assert set(user.muted.values_list("kind", flat=True)) == {"late", "groups", "wanted"}
     alex.post(reverse("home_arrange"), {"part": ["lately", "going"], "show": ["lately"]})
     user.refresh_from_db()
     assert user.home == {"order": ["loans", "lately", "going"], "hidden": ["going", "loans"]}

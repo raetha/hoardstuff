@@ -21,7 +21,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 
 - `inventory/access.py` opens collections and things for a person, and says what they may do. Every page starts there.
 - `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
-- `inventory/looking_up.py` asks the sources, for adding a thing and for a wish.
+- `inventory/looking_up.py` asks the sources, for adding a thing and for a wish. `inventory/arrivals.py` saves what they found.
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
 - `inventory/additions.py` knows which things go with another one, such as expansions with their game.
@@ -744,6 +744,25 @@ What only some games have, such as the star on foils, is in the package of the g
 ## Scanning
 
 `static/scan.js` reads barcodes on the phone itself with [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), kept in `static/vendor/`. The browsers' own barcode reader is missing from Safari and Firefox, so every phone uses the same one. Browsers only give a page the live camera over https or at localhost; elsewhere the button asks for a photo, which works everywhere. A barcode counts once it is read the same twice in a row, and then goes through the search box like a typed one. For comics the reader also reads the small barcode, and waits two seconds for it before it settles for the big one. Only the pages that scan may run WebAssembly (`may_scan` in `inventory/looking_up.py`). That is why the button at the top of every page leads to a page of its own, `/scan/`, instead of opening the camera where you are. It answers from what is here, without asking a source, so that it is quick in a shop.
+
+### Scanning anything
+
+`/scan/add/` (`inventory/scanning_views.py`) takes a thing of any type and finds the collection for it. `lookup/everywhere.py` works out what a barcode is on, in the order that costs least:
+
+- **What someone has already** is looked for here first, without asking anyone.
+- **The number itself** tells books (978 and 979) and comics (the small barcode). A graphic novel is told from a novel by what its source says it is about, and only where someone keeps comics.
+- **Sources that know barcodes** (the feature `barcodes`, such as for music) are next.
+- **A shop's words for it** come last, because UPCitemdb answers 100 questions a day. Each type's package says how shops class it (`sold_as`): the category counts for more than the title, since a film or a game can have LEGO in its name. When the two disagree, both count, and someone is asked.
+
+A thing is only added without a question when `everywhere.clear` knows the one it is, one collection fits, and nobody would have it twice. A name found through a shop has to be the same as the result's, and the only one: shops know no better. So a wrong guess is rare, and every one has **Undo** in the list below. Something that no type is for never goes in a collection for any product by itself, or everything unknown would end up there.
+
+Opening the page with `?q=` only looks. That is how the other pages lead to it with a barcode that is scanned already, and how nothing is added by following a link.
+
+**A thing without a barcode** is shown to the plugin that finds keywords in pictures, if that is on and its model is here. Keywords say what is *in* a picture, and a painting of a chair has a chair in it, so the plugin has a second list: what the thing itself is (`Sight.things`, `seeing/naming.py`). Each type's package says which of those it is for (`looks_like`). It names up to three, and never adds anything by itself: a photo has no title. This takes the model's half that looks, which is there already, so it costs no second download. It runs in the request, one at a time, in 0.2 to 2 seconds depending on the model. The camera's picture is only sent when someone presses the button for it, and the page says so.
+
+**What is missing for it.** `catalog.missing_for` looks for types that are turned off here, and for those in the marketplace's list, which has `sold_as` and `looks_like` of each (`releasing.py`). That list is fetched once a day anyway, so nobody is asked about a scan. An administrator goes to the type's page in the marketplace and comes back to the scan (`waiting.back_to`).
+
+**What can't be added yet waits** as a `Scan` (`hoardstuff/scans`), with its barcode or photo and the type that it needs. It is a list of its own and not a collection of a made-up type: a thing in the wrong type would have to be moved to another later, with other fields, and would count in statistics until then. Anyone but an administrator can ask for the type. That shows on the home page of everyone who runs the server until they add it or say not now, and as an email to those who want it, since not every server sends any. Once the type is there, the home page of whoever asked says so. A photo is a `Scan` from the moment it is taken, and goes after a day if nobody kept it. None of this is in an export.
 
 ## On a phone
 

@@ -21,7 +21,7 @@
     <button class="btn go" name="do" value="update">{% translate "Update" %}</button></form>{% endif %}
   {% if kept %}<h2>{% if one.on %}{% translate "What turning it off hides" %}{% else %}{% translate "What is back once it is on" %}{% endif %}</h2><ul>{% for line in kept %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   {% if one.extra.pinned %}<p class="callout">{% blocktranslate trimmed with variable=one.extra.option.variable %}{{ variable }} in the container's configuration decides whether it is on.{% endblocktranslate %}</p>
-  {% else %}<form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}
+  {% else %}<form method="post" action="{% url 'package_change' one.key %}">{% csrf_token %}{% if request.GET.scan %}<input type="hidden" name="scan" value="{{ request.GET.scan }}">{% elif request.GET.q %}<input type="hidden" name="q" value="{{ request.GET.q }}">{% endif %}
   {% if one.on %}
     <p class="soft">{% if one.extra %}{{ one.extra.when_off }}{% elif one.is_type %}{% translate "When it is off, nobody can start a collection of this type. Those that are there stay as they are." %}{% elif one.section == "themes" %}{% translate "When it is off, whoever uses it gets the theme of this server." %}{% else %}{% translate "When it is off, what people kept with it stays, and is there again when you turn it on." %}{% endif %}</p>
     <button class="btn" name="do" value="off">{% translate "Turn off" %}</button>

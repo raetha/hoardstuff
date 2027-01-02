@@ -19,7 +19,9 @@ from hoardstuff.backups import schedule
 from hoardstuff.groups.views import invitations_for
 from hoardstuff.lending import loans
 from hoardstuff.lending.views import news
+from hoardstuff.market import catalog
 from hoardstuff.plugins import Status
+from hoardstuff.scans import waiting
 from hoardstuff.tracking.accounts import signs
 from hoardstuff.tracking.models import Personal
 
@@ -146,7 +148,9 @@ def home(request):
         "invitations": invitations_for(user), "loan_news": news(user, shelves),
         "unconfirmed": not user.email and mail.ready(),
     }  # fmt: skip
+    context["came"] = [scan for scan in waiting.of(user) if scan.ready]
     if user.is_staff:
+        context["asked_for"] = catalog.named(waiting.asked_for())
         context["backup_worry"] = schedule.worry()
     if not shelves:
         context["types"] = collecting.offered_to(user)

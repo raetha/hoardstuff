@@ -97,9 +97,22 @@ ELSEWHERE = {
     "inventory.MarketPrice": "asked again", "lending.BorrowRequest": "someone else's, and over soon",
     "wishes.Gift": "a secret from whoever exports", "tracking.Link": "holds the way into an account elsewhere",
     "tracking.Synced": "goes with the link", "importing.Upload": "only waits", "importing.Restoring": "only waits",
-    "importing.Unfilled": "only waits", "notices.Muted": "one of their settings, tested by itself",
+    "importing.Unfilled": "only waits", "scans.Scan": "only waits",
+    "notices.Muted": "one of their settings, tested by itself",
 }  # fmt: skip
-APPS = ("inventory", "bundles", "files", "seeing", "lending", "lists", "tracking", "wishes", "importing", "notices")
+APPS = (
+    "inventory",
+    "bundles",
+    "files",
+    "seeing",
+    "lending",
+    "lists",
+    "tracking",
+    "wishes",
+    "importing",
+    "notices",
+    "scans",
+)
 
 
 def everything(person) -> dict:

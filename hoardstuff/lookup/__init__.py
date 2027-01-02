@@ -26,12 +26,13 @@ __all__ = [
     "ASKS", "BadCandidate", "Candidate", "Member", "NUMBERED", "Result", "SourceError", "Spine", "WholeSeries",
     "Words", "additions", "again", "asked_again", "card_sources", "credit", "details_from", "editions",
     "enrich", "find", "how_to_tell", "how_to_tell_finish", "kinds_with_additions", "kinds_with_series", "knows",
-    "numbers_between", "ready", "set_of", "source_name", "spine", "whole_series",
+    "numbers_between", "product_title", "ready", "set_of", "simple", "sold_as", "source_name", "spine", "whole_series",
     "with_spines", "series_with_a_key", "small_print",
 ]  # fmt: skip
 
 log = logging.getLogger(__name__)
 PAGE = 10  # results to a page
+NAME = 500  # letters of a shop's words that are looked at
 MOST_EDITIONS = 5000  # of one work
 # What a search can be narrowed by, and what each is called, in English.
 ASKS = packages.of_each("asks")
@@ -45,6 +46,8 @@ class Result:
     candidates: list[Candidate] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     product: str = ""  # what a shop calls the scanned thing, when that is all the barcode gave
+    sold_as: list[str] = field(default_factory=list)  # the kinds of collection that the shop's words are about
+    shop: tuple[str, str] = ("", "")  # those words, and how the shop sorts it
     more: bool = False  # another page of results is likely
     of: Candidate | None = None  # the book or game these are editions of
     seasons: dict = field(default_factory=dict)  # those of the series it is about: {number: year or None}
@@ -238,6 +241,25 @@ def _by_shop_title(kind: str, shop_title: str, result: Result) -> list[Candidate
     return []
 
 
+def sold_as(words: str, category: str = "", signs: dict[str, dict] | None = None) -> list[str]:
+    """The kinds of collection that a shop's words for a thing are about, as the packages of the types say. Other
+    *signs* than those of the types that are here can be given, by any name.
+
+    The *category* counts for more than the words, since a film or a game can have LEGO in its title. When the two
+    have nothing in common, either can be wrong, and both are given."""
+    parts = {part.strip().casefold() for part in category[:NAME].split(">")}
+    sorted_, named = [], []
+    for kind, says in (packages.of_each("sold_as") if signs is None else signs).items():
+        if parts & {one.casefold() for one in says.get("categories", ())}:
+            sorted_.append(kind)
+        if any(
+            re.search(rf"(?<!\w){re.escape(one)}(?!\w)", words[:NAME], re.IGNORECASE) for one in says.get("words", ())
+        ):
+            named.append(kind)
+    both = [kind for kind in sorted_ if kind in named]
+    return both or [*sorted_, *named]
+
+
 def _product_format(shop_title: str) -> str:
     return next((name for words, name in FORMATS if re.search(words, shop_title, re.IGNORECASE)), "")
 
@@ -245,6 +267,10 @@ def _product_format(shop_title: str) -> str:
 def _by_product(kind: str, barcode: str, result: Result) -> list[Candidate]:
     """For sources that don't know barcodes: ask what the product is called, then look for that."""
     products = _first("", result, "in_shops", barcode)
+    if products:
+        category = products[0].data.pop("category", "")
+        result.shop = f"{products[0].maker} {products[0].title}", str(category or "")
+        result.sold_as = sold_as(*result.shop)
     if not products or kind == "barcode":
         return products
     shop_title = products[0].title[:300]

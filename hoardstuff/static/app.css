@@ -601,6 +601,7 @@ h1.with-mark { gap: 0.3em; }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .answers label { display: block; font-weight: 650; margin-bottom: 4px; }
 .news { padding-bottom: 0; }
+.add-row { display: flex; justify-content: flex-end; padding-top: 16px; padding-bottom: 16px; }
 .news .plain { margin: 12px 0 16px; }
 
 .plain { list-style: ""; margin: 0 0 28px; padding: 0; }
@@ -683,6 +684,10 @@ h1.with-mark { gap: 0.3em; }
 .airy { margin: 36px 0 12px; }
 .scan { display: flex; gap: 10px; max-width: 760px; }
 .scan input { min-height: 60px; font-size: 1.375rem; }
+.of-it { max-width: 760px; margin-top: 18px; }
+.of-it .row { margin: 6px 0; }
+.of-it input { flex: 1; min-width: 0; }
+.tiny { flex: none; width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
 .wall .scan input { border-color: transparent; }
 .scan .btn { flex: none; min-height: 60px; }
 .camera { max-width: 760px; margin-top: 14px; }
@@ -1012,6 +1017,9 @@ form > .cutting { margin: 0; padding: 0; border: 0; }
 .own-photos figcaption { margin-top: 4px; color: var(--soft); font-size: 0.9375rem; }
 .own-photo { display: flex; align-items: center; gap: 16px; min-height: 126px; margin: 0 0 18px; }
 .own-photo img { width: 90px; height: 126px; object-fit: contain; border-radius: 6px; }
+.answer .btn { white-space: normal; }
+.answer .own-photo { min-height: 0; margin: 12px 0; }
+.answer .own-photo img { width: auto; max-width: 100%; height: auto; max-height: 160px; }
 .own-photos p { margin: 0; }
 .whereabouts { list-style: ""; margin: 14px 0; padding: 0; }
 .whereabouts li { display: flex; gap: 16px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }

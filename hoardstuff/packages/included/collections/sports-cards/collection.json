@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "data.sport",
   "lookup": "sportscards",
+  "looks_like": ["Sports card"],
   "signable": true,
   "features": {
     "one_card": true,
@@ -26,6 +27,7 @@
     "series": ["set", "set name", "edition name", "expansion"],
     "series_number": ["card number", "collector number", "number"]
   },
+  "sold_as": {"categories": ["Sports Trading Cards"]},
   "fields": [
     {
       "key": "sport",

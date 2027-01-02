@@ -167,6 +167,7 @@
     ready: (yes) => (closest.disabled = !yes),
     keepsPhoto: () => Boolean(keeps?.checked),
   });
+  const hint = () => finder.dataset.hint ?? seer?.hint ?? gettext("Hold a barcode in the frame.");
   // How much of the camera's height is on screen, in its own pixels.
   const shownHeight = () => video.clientHeight / Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
 
@@ -211,7 +212,7 @@
         last = { code, seen: now };
         waiting = true;
         navigator.vibrate?.(60);
-        tell(line, oneByOne ? gettext("Got it…") : gettext("Got it. Looking it up…"));
+        tell(line, oneByOne && !("looks" in finder.dataset) ? gettext("Got it…") : gettext("Got it. Looking it up…"));
         lookUp(code);
       }
       candidate = code ?? "";
@@ -257,7 +258,7 @@
       light.setAttribute("aria-pressed", "false");
       last = { code: "", seen: 0 };
       seer?.opened();
-      tell(line, seer?.hint ?? gettext("Hold a barcode in the frame."));
+      tell(line, hint());
       panel.scrollIntoView({ block: "nearest" });
       await watch(mine);
     } catch (error) {
@@ -311,6 +312,25 @@
     lookUpSeen(seer.closest(shownHeight()));
   });
 
+  // A photo of the thing itself, which the server recognizes. It is only sent when someone presses this.
+  const LARGEST = 1600;
+  $("[data-shoot]", panel)?.addEventListener("click", async () => {
+    if (waiting || !video.videoWidth) return;
+    waiting = true;
+    const { videoWidth, videoHeight, clientWidth, clientHeight } = video;
+    const zoom = Math.max(clientWidth / videoWidth, clientHeight / videoHeight);
+    const [width, height] = [clientWidth / zoom, clientHeight / zoom]; // what is on screen
+    const scale = Math.min(1, LARGEST / Math.max(width, height));
+    const shot = Object.assign(document.createElement("canvas"), { width: Math.round(width * scale), height: Math.round(height * scale) });
+    shot.getContext("2d").drawImage(video, (videoWidth - width) / 2, (videoHeight - height) / 2, width, height, 0, 0, shot.width, shot.height);
+    tell(line, gettext("Looking at it…"));
+    pictured.remove();
+    compared.remove();
+    input.value = "";
+    finder.dataset.scanned = "";
+    send(finder, null, await new Promise((done) => shot.toBlob(done, "image/jpeg", 0.9)));
+  });
+
   // Typing, or a USB scanner, which types.
   input.addEventListener("input", () => {
     forgetPhoto();
@@ -362,10 +382,11 @@
   // Scanning one thing after another into a place: the answers load below, and the camera stays open.
   const results = $("#results");
   let sending = false;
-  const send = async (form, button) => {
+  const send = async (form, button, shot) => {
     if (sending) return;
     sending = true;
-    const body = new FormData(form, button);
+    const body = new FormData(form, button ?? null);
+    if (shot) body.append("photo", shot, "photo.jpg");
     waiting = true;
     let kind = "problem";
     let says = "";
@@ -400,7 +421,7 @@
   if (oneByOne) {
     finder.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (input.value.trim()) send(finder);
+      if (input.value.trim() || pictured.isConnected) send(finder);
     });
     results.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -410,7 +431,7 @@
       if (!event.target.closest("[data-skip]")) return;
       event.preventDefault();
       $("[data-kind]", results)?.remove();
-      tell(line, gettext("Hold a barcode in the frame."));
+      tell(line, hint());
       goOn();
     });
   }

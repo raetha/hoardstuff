@@ -13,6 +13,7 @@ class Kind(models.TextChoices):
     BACK = "back", _("Something you borrowed should go back in two days, or is late")
     LATE = "late", _("Something you lent out is late")
     GROUPS = "groups", _("Someone asks you to join a family, or adds you to a group")
+    WANTED = "wanted", _("Someone asks for a type of collection that this server doesn't have yet")
 
 
 OF_LOANS = {Kind.ASKED, Kind.LENT, Kind.BACK, Kind.LATE}

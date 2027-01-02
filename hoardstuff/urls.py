@@ -29,6 +29,7 @@ from hoardstuff.inventory import photo_views as photos
 from hoardstuff.inventory import picture_views as pictures
 from hoardstuff.inventory import place_views as places
 from hoardstuff.inventory import removing_views as removing
+from hoardstuff.inventory import scanning_views as scanning
 from hoardstuff.inventory import series_views as series
 from hoardstuff.inventory import settings_views as setting
 from hoardstuff.inventory import several_views as several
@@ -54,6 +55,9 @@ urlpatterns = [
     path("", first.home, name="home"),
     path("arrange/", first.arrange, name="home_arrange"),
     path("scan/", phone.scan, name="scan"),
+    path("scan/add/", scanning.scan_add, name="scan_add"),
+    path("scan/add/photo/<int:pk>/", scanning.scan_photo, name="scan_photo"),
+    path("scan/refuse/", scanning.scan_refuse, name="scan_refuse"),
     path("scan/seen/<slug:plugin>/", by_camera.seen, name="camera_seen"),
     path("scan/put/", tagging.put, name="tag_put"),
     path("search/", finding.search, name="search"),

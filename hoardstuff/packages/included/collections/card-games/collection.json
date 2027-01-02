@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "maker",
   "lookup": "cards",
+  "looks_like": ["Card of a card game"],
   "signable": true,
   "plugins": { "decks": {}, "card-scanning": {} },
   "features": {
@@ -52,6 +53,7 @@
   "shops": [
     {"name": "TCGplayer", "url": "https://www.tcgplayer.com/search/all/product?q={q}"}
   ],
+  "sold_as": {"categories": ["Collectible Trading Cards", "Trading Card Games"], "words": ["trading card", "trading cards", "trading card game", "booster pack"]},
   "fields": [
     {
       "key": "finish",

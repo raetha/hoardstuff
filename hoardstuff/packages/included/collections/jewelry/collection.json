@@ -29,6 +29,8 @@
       "serial_number": "serialNumber"
     }
   },
+  "looks_like": ["Jewelry", "Watch"],
+  "sold_as": {"categories": ["Jewelry"]},
   "fields": [
     {
       "key": "format",

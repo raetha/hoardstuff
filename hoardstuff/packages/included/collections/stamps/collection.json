@@ -15,6 +15,7 @@
   "view": "album",
   "sections": "maker",
   "lookup": "stamps",
+  "looks_like": ["Stamp"],
   "plugins": {
     "stamp-books": {},
     "picture-keywords": { "words": ["subjects"] }

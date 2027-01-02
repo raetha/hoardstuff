@@ -2,7 +2,7 @@
   "format": 1,
   "package": "picture-keywords",
   "version": "1.0.1",
-  "changes": "Says which types it is for by itself, also those that come later.",
+  "changes": "Says which types it is for by itself, also those that come later. Tells what a thing is from a photo, for the scanner.",
   "name": "Keywords from pictures",
   "about": "Finds out what is in the pictures of things that people describe themselves, such as art and types of their own, and makes them searchable. All on your own server.",
   "permissions": {

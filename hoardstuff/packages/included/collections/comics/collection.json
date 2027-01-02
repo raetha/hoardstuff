@@ -14,6 +14,7 @@
   "shape": "book",
   "view": "covers",
   "lookup": "comics",
+  "looks_like": ["Comic book"],
   "signable": true,
   "features": {
     "progress": "read",
@@ -45,6 +46,7 @@
       "characters": "character"
     }
   },
+  "sold_as": {"categories": ["Comics", "Comic Books", "Graphic Novels", "Comics & Graphic Novels"], "words": ["comic", "comics", "comic book", "comic books", "graphic novel", "graphic novels", "manga"]},
   "fields": [
     {
       "key": "format",

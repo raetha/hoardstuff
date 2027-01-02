@@ -3,12 +3,14 @@
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, public_links
 from hoardstuff.groups.models import Group
+from hoardstuff.scans import waiting
 
 from . import collecting, looks, removing
 from .access import open_collection
@@ -29,7 +31,7 @@ def collection_new(request):
         with transaction.atomic():
             shelf = form.save()
             form.share()
-        return redirect("item_find", shelf.pk)
+        return redirect(waiting.back_to(request.GET) or reverse("item_find", args=[shelf.pk]))
     about = {"form": form, "walls": looks.WALLS, "kinds": kinds, "none": not kinds}
     return render(request, "collection_form.html", about)
 

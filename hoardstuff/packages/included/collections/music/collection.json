@@ -14,6 +14,7 @@
   "shape": "sleeve",
   "view": "covers",
   "lookup": "music",
+  "looks_like": ["Record or CD"],
   "signable": true,
   "features": {
     "barcodes": true,
@@ -41,6 +42,7 @@
     {"name": "Discogs", "url": "https://www.discogs.com/search/?type=all&q={q}"},
     {"name": "Bandcamp", "url": "https://bandcamp.com/search?q={q}"}
   ],
+  "sold_as": {"categories": ["Music & Sound Recordings", "Music CDs", "Vinyl", "Records & LPs"], "words": ["CD", "CDs", "LP", "vinyl LP", "vinyl record", "cassette", "soundtrack"]},
   "fields": [
     {
       "key": "format",
