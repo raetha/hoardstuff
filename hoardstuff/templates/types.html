@@ -10,6 +10,6 @@
     <td class="hide-small">{% for f in kind.fields %}{{ f.label|said }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Only the basics" %}{% endfor %}</td>
   </tr>{% endfor %}
   </tbody></table></div>{% endif %}
-  <p style="margin-top:16px">{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}The other types are offered when you start a <a href="{{ collection_new_url }}">new collection</a>, and show here once you have one.{% endblocktranslate %}{% if user.is_staff %} {% url 'server_types' as server_types_url %}{% blocktranslate trimmed %}You choose <a href="{{ server_types_url }}">which types this server offers</a>.{% endblocktranslate %}{% endif %}</p>
+  <p style="margin-top:16px">{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}The other types are offered when you start a <a href="{{ collection_new_url }}">new collection</a>, and show here once you have one.{% endblocktranslate %}{% if user.is_staff %} {% url 'packages' as packages_url %}{% blocktranslate trimmed %}You choose which types this server offers in the <a href="{{ packages_url }}">marketplace</a>.{% endblocktranslate %}{% endif %}</p>
 </div>
 {% endblock %}

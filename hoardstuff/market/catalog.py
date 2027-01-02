@@ -162,11 +162,11 @@ def needed_by(one: Entry) -> Entry | None:
     return type_ if type_ and not type_.on else None
 
 
-def going_along(one: Entry) -> list[Entry]:
+def going_along(one: Entry, entries: list[Entry] | None = None) -> list[Entry]:
     """What goes with a type or a subtype and isn't in use yet: the features it names and the services for it."""
     if one.section != "collections":
         return []
-    entries = every()
+    entries = entries or every()
     type_ = next((other for other in entries if other.key == one.of), one)
     named = {*one.spec.get("plugins", {}), *type_.spec.get("plugins", {})}
     lookup = type_.spec.get("lookup")
@@ -177,13 +177,6 @@ def going_along(one: Entry) -> list[Entry]:
         and other.key != one.key
         and (other.key in named or other.section == "services" and lookup in other.spec["kinds"])
     ]
-
-
-def turned_off_for_offered() -> list[str]:
-    """The services that are turned off and could help with a type that this server offers, by name."""
-    entries = every()
-    lookups = {one.spec.get("lookup", "none") for one in entries if one.is_type and one.on} - {"none"}
-    return [one.name for one in entries if one.here and not one.on and lookups & {*one.spec.get("kinds", ())}]
 
 
 def choose(ticked: set[str], shown: set[str]) -> None:
@@ -204,6 +197,26 @@ def choose(ticked: set[str], shown: set[str]) -> None:
         if one.extra:
             extras.turn(one.key, one.key in ticked)
     installed.choose(off={one.key: not is_wanted(one) for one in entries if not one.is_type and not one.extra})
+
+
+def turn(wanted: set[str], was: set[str]) -> list[Entry]:
+    """Turns on what is ticked and wasn't, and off what was ticked and isn't any more. Everything else stays as it
+    is, also what someone else changed since the page was opened. Returns what goes with the types that came on and
+    is still off, unless it was turned off just now."""
+    here = {one.key: one for one in every() if one.here}
+    on, off = (wanted - was) & here.keys(), (was - wanted) & here.keys()
+    on |= {here[key].of for key in on if here[key].of in here}  # a subtype needs its type
+    off -= on
+    for now, keys in ((True, on), (False, off)):
+        types = [key for key in keys if here[key].is_type]
+        CollectionType.objects.filter(slug__in=types, builtin=True).update(offered=now)
+    for key in on | off:
+        if here[key].extra:
+            extras.turn(key, key in on)
+    installed.choose(off={key: key in off for key in on | off if not here[key].is_type and not here[key].extra})
+    entries = every()
+    along = {other.key: other for one in entries if one.key in on for other in going_along(one, entries)}
+    return [other for key, other in along.items() if key not in off]
 
 
 def updates() -> list[Entry]:

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{% translate "Data sources" %} · {% endblock %}
+{% block title %}{% translate "Services" %} · {% endblock %}
 {% block main %}
 <div class="wrap narrow">
-  <div class="head"><h1>{% translate "Data sources" %}</h1>{% if user.is_staff %}<a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a>{% endif %}</div>
+  <div class="head"><h1>{% translate "Services" %}</h1>{% if user.is_staff %}<a class="btn" href="{% url 'settings' %}">{% translate "All settings" %}</a>{% endif %}</div>
   <p>{% translate "HoardStuff fills in details, covers and market prices from these places. Some want a key, which is a code that tells them who is asking." %}</p>
   <p>{% if user.is_staff %}{% translate "A key you enter here works for everyone on this server, so nobody else has to." %}{% else %}{% translate "Whoever runs this server enters the keys, and they work for everyone." %}{% endif %} {% translate "A few services want each person to use their own. Those have a box that is only yours." %}</p>
   {% include "_source_kinds.html" %}

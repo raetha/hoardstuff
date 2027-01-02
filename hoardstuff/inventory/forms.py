@@ -660,7 +660,7 @@ class TypeForm(FieldRows, AsOpened, forms.ModelForm):
             "maker_label": gettext_lazy("For example Mint, Artist or Brand. Leave empty for “Made by”."),
             "additions": gettext_lazy(
                 "For things that belong with another one, such as Lenses with a camera. They then show on its page, "
-                "and on the shelf under it. Leave empty if there are none."
+                "and under it in the collection. Leave empty if there are none."
             ),
             "sections": gettext_lazy(
                 "Such as by brand: with several, a collection opens with a choice between them. "

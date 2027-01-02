@@ -7,7 +7,7 @@ Nothing you remove is gone at once. A mistake waits in a bin for 30 days, and wh
 Open it, choose **Edit**, and then **Remove** at the bottom. Say why:
 
 - **It shouldn't be here** puts it in the bin.
-- **I sold it**, **I gave it away** or **It's lost** takes it off your shelf and keeps it on a page of its own. If you like, add when it went, who has it now and what you got for it.
+- **I sold it**, **I gave it away** or **It's lost** takes it out of your collection and keeps it on a page of its own. If you like, add when it went, who has it now and what you got for it.
 
 If you have several copies that are the same, say how many of them go.
 

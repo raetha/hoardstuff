@@ -17,9 +17,10 @@ from cryptography.hazmat.primitives.serialization import (
     PublicFormat,
     load_pem_private_key,
 )
+from django.contrib.messages import get_messages
 from django.urls import reverse
 
-from hoardstuff import VERSION, packages, siteconfig
+from hoardstuff import VERSION, extras, packages, siteconfig
 from hoardstuff.accounts import two_step
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.lookup.http import SourceError
@@ -506,6 +507,36 @@ def test_turning_a_type_off_needs_no_new_start(boss, sure):
     CollectionType.objects.filter(slug="stamps").update(offered=True)
     assert boss.post(reverse("package_change", args=["stamps"]), {"do": "off"}).url.endswith("/stamps/")
     assert not CollectionType.objects.get(slug="stamps").offered and not packages.changing()
+
+
+def test_turning_several_on_or_off(boss, sure):
+    CollectionType.objects.filter(slug__in=["card-games", "dvds"]).update(offered=False)
+    installed.choose(off={key: True for key in ("magic", "scryfall", "tcgdex", "tmdb")})
+    page = boss.get(reverse("packages_several"))
+    assert 'value="scryfall"' in page.text
+    answer = boss.post(reverse("packages_several"), {"was": ["decks", "harbour"], "ticked": ["harbour", "magic"]})
+    # Its type comes along, and what would go with it is only said, unless it was turned off just now.
+    assert CollectionType.objects.get(slug="card-games").offered and not CollectionType.objects.get(slug="dvds").offered
+    assert installed.choices()["off"] == ["decks", "scryfall", "tcgdex", "tmdb"]
+    assert answer.url == reverse("packages_wait")
+    said = [str(one) for one in get_messages(answer.wsgi_request)]
+    assert any("Scryfall" in one and "TMDB" not in one and "Decks" not in one for one in said)
+
+
+def test_several_has_the_features_of_hoardstuff_itself(boss, sure, monkeypatch):
+    answer = boss.post(reverse("packages_several"), {"was": ["loans", "lists"], "ticked": ["lists"]})
+    assert answer.url == reverse("packages") and not extras.is_on("loans") and extras.is_on("lists")
+    boss.post(reverse("packages_several"), {"was": [], "ticked": ["loans"]})
+    assert extras.is_on("loans")
+    monkeypatch.setenv("HOARDSTUFF_LOANS", "true")  # the container's configuration decides, so there is no box
+    page = boss.get(reverse("packages_several")).text
+    assert 'value="loans"' not in page and 'value="lists"' in page
+
+
+def test_types_alone_need_no_new_start(boss, sure):
+    answer = boss.post(reverse("packages_several"), {"was": ["stamps"], "ticked": []})
+    assert answer.url == reverse("packages") and not packages.changing()
+    assert not CollectionType.objects.get(slug="stamps").offered
 
 
 def test_it_asks_who_it_is_first(boss, monkeypatch):

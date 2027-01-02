@@ -4,7 +4,7 @@
 <div class="wrap" style="max-width:1040px">
   <div class="head"><h1>{% translate "Removed" %}</h1></div>
   <div class="pick" role="group" aria-label="{% translate "What to show" %}" style="margin-bottom:28px"><a href="{% url 'bin' %}"{% if not let_go %} aria-current="true"{% endif %}>{% translate "In the bin" %}</a><a href="{% url 'let_go' %}"{% if let_go %} aria-current="true"{% endif %}>{% translate "Sold, given away or lost" %}</a></div>
-  {% if let_go %}<p>{% translate "These aren't on your shelves, in search or in your statistics any more. Only a thing's owner and those who manage its collection see them here." %}{% if got %} {% blocktranslate trimmed %}What was sold brought in {{ got }}.{% endblocktranslate %}{% endif %}</p>
+  {% if let_go %}<p>{% translate "These aren't in your collections, in search or in your statistics any more. Only a thing's owner and those who manage its collection see them here." %}{% if got %} {% blocktranslate trimmed %}What was sold brought in {{ got }}.{% endblocktranslate %}{% endif %}</p>
   {% else %}<p>{% blocktranslate trimmed %}What you remove waits here for {{ days }} days, and is then deleted for good.{% endblocktranslate %}</p>{% endif %}
   {% if shelves %}<h2>{% translate "Collections" %}</h2>
   <ul class="plain removed">{% for shelf in shelves %}<li><div><strong>{{ shelf }}</strong> <span class="soft">{{ shelf.type|counted:shelf.total }}. {% blocktranslate trimmed with day=shelf.until|date:_("j F Y") %}Deleted for good on {{ day }}.{% endblocktranslate %}</span></div>

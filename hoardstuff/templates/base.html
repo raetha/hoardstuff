@@ -29,7 +29,7 @@
     <a class="to-scan" href="{% url 'scan' %}" aria-label="{% translate "Scan a barcode" %}" title="{% translate "Scan a barcode" %}" aria-description=""{% if here == 'scan' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V3h4M18 3h4v4M22 17v4h-4M6 21H2v-4M6 7v10M9.500 7v10M13 7v10M18 7v10"/></svg></a>
   </form>
   <nav aria-label="{% translate "Main" %}">
-    <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>{% translate "Shelves" %}</a>
+    <a href="{% url 'home' %}"{% if here == 'home' %} aria-current="page"{% endif %}>{% translate "Collections" %}</a>
     {% extra_links as links %}{% for link in links %}<a href="{% url link.page %}"{% if here in link.pages %} aria-current="page"{% endif %}>{{ link.menu }}</a>
     {% endfor %}<a href="{% url 'statistics' %}"{% if here == 'statistics' %} aria-current="page"{% endif %}>{% translate "Statistics" %}</a>
     <a href="{% url 'places' %}"{% if here == 'places' or here == 'place' %} aria-current="page"{% endif %}>{% translate "Places" %}</a>
@@ -42,8 +42,8 @@
       <a href="{% url 'types' %}"{% if here == 'types' %} aria-current="page"{% endif %}>{% translate "Types" %}</a>
       <a href="{% url 'bin' %}"{% if here == 'bin' or here == 'let_go' %} aria-current="page"{% endif %}>{% translate "Removed" %}</a>
       <a href="{% url 'changes' %}"{% if here == 'changes' or here == 'change' %} aria-current="page"{% endif %}>{% translate "Recent changes" %}</a>
-      {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'sources' or here == 'look' or here == 'https' or here == 'mail' or here == 'backups' or here == 'database' or here == 'server_types' %} aria-current="page"{% endif %}>{% translate "Server settings" %}</a>
-      <a href="{% url 'packages' %}"{% if here == 'packages' or here == 'package' or here == 'package_add' or here == 'packages_wait' %} aria-current="page"{% endif %}>{% translate "Marketplace" %}</a>{% endif %}
+      {% if user.is_staff %}<a href="{% url 'settings' %}"{% if here == 'settings' or here == 'sources' or here == 'look' or here == 'https' or here == 'mail' or here == 'backups' or here == 'database' %} aria-current="page"{% endif %}>{% translate "Server settings" %}</a>
+      <a href="{% url 'packages' %}"{% if here == 'packages' or here == 'package' or here == 'package_add' or here == 'packages_several' or here == 'packages_wait' %} aria-current="page"{% endif %}>{% translate "Marketplace" %}</a>{% endif %}
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>{% translate "Sign out" %}</button></form>
     </div>
   </details>{% endif %}
