@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 from django.contrib.messages import get_messages
 from django.urls import reverse
+from django.utils import translation
 
 from hoardstuff import VERSION, extras, packages, siteconfig
 from hoardstuff.accounts import two_step
@@ -100,6 +101,24 @@ def test_a_release_has_what_is_new(market):
     found = listing.get()
     assert [one.number for one in found.packages["harbour"].versions] == ["1.1.0", "1.0.0"]
     assert "/1/harbour-1.0.0.zip" in found.packages["harbour"].versions[1].address  # where it came with
+
+
+def test_the_list_speaks_other_languages(market, db, monkeypatch):
+    """So that people can read about a package before it is here."""
+    folder = market.source / "themes/harbour"
+    (folder / "locale").mkdir()
+    about = json.loads((folder / "theme.json").read_text())["about"]
+    (folder / "locale/de.po").write_text(
+        f'msgid "Harbour"\nmsgstr "Hafen"\n\nmsgid "{about}"\nmsgstr "Blau."\n', encoding="utf-8"
+    )
+    say(folder, "theme.json", version="1.1.0")
+    market()
+    assert "locale" not in json.loads(market.there[listing.ADDRESS].partition(b"\n")[2])["packages"]["books"]
+    listed = listing.get().packages["harbour"]
+    entry = catalog.Entry("harbour", "themes", None, listed, False)
+    with translation.override("de"):
+        assert (entry.name, entry.about) == ("Hafen", "Blau.")
+    assert entry.name == "Harbour"
 
 
 def test_what_cannot_be_released(market):

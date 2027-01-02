@@ -77,7 +77,7 @@ class WishForm(AsOpened, forms.ModelForm):
         if self.instance.type and self.instance.type not in kinds:
             kinds.append(self.instance.type)
         self.fields["type"].queryset = CollectionType.objects.filter(pk__in=[kind.pk for kind in kinds])
-        self.fields["type"].label_from_instance = lambda kind: said(kind.name)
+        self.fields["type"].label_from_instance = lambda kind: said(kind.name, kind)
         self.fields["type"].empty_label = _("Something else")
         self.fields["count"] = forms.IntegerField(label=_("How many"), min_value=1, max_value=Wish.MOST, initial=1)
         self.fields["year"] = forms.IntegerField(label=_("Year"), required=False, **YEARS)

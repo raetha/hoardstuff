@@ -2,6 +2,7 @@
 
 A folder in locale/ with a compiled translation is a language that people can pick. Nothing else lists them."""
 
+from gettext import c2py
 from pathlib import Path
 
 from django.conf import settings
@@ -48,13 +49,31 @@ def of(person) -> str:
 @login_not_required
 @cache_control(public=True, max_age=3600)
 def words(request, language):
-    """What the scripts say, in one language."""
+    """What the scripts say, in one language, with those of plugins. Scripts share what they have, so where two say the
+    same, HoardStuff's own translation counts."""
     from django.views.i18n import JavaScriptCatalog
+
+    from hoardstuff.plugins import running
 
     if not _known(language):
         raise Http404
+
+    class Words(JavaScriptCatalog):
+        def get_catalog(self):
+            forms = _numbers(self.get_plural())
+            return running.in_scripts(language, forms) | super().get_catalog()
+
     with translation.override(language):
-        return JavaScriptCatalog.as_view()(request)
+        return Words.as_view()(request)
+
+
+def _numbers(rule: str | None) -> list[int]:
+    """A number for each form that the scripts know, by the rule for the language in HoardStuff's own translation."""
+    form = c2py(rule or "(n != 1)")
+    first = {}
+    for number in range(1000):
+        first.setdefault(int(form(number)), number)
+    return [first.get(one, 1000) for one in range(max(first) + 1)]
 
 
 class LanguageMiddleware:

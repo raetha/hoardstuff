@@ -77,6 +77,8 @@ class Thing:
     def __init__(self, item, here: Here):
         self._item, self._here = item, here
 
+    _kind = property(lambda self: self._item.collection.type)  # for said("Foil", thing)
+
     def __eq__(self, other):
         return isinstance(other, Thing) and self.n == other.n
 
@@ -200,6 +202,8 @@ class Shelf:
     def __init__(self, shelf, asks: dict, plugin: str):
         self._shelf, self._asks, self._plugin = shelf, asks, plugin
 
+    _kind = property(lambda self: self._shelf.type)
+
     n = property(lambda self: self._shelf.pk)
     name = property(lambda self: self._shelf.name)
     kind = property(lambda self: self._shelf.type.lookup)  # as in a collection.json: "books"
@@ -236,6 +240,8 @@ class Someone:
         self._user, self._asks = request.user, installed.spec.get("permissions", {})
         self._private: dict[int, set[str]] = {}
 
+    _kind = None  # the type it is about, for said(…, here), when it is only about one
+
     @cached_property
     def _places(self) -> Places:
         return Places(self._user)
@@ -258,6 +264,8 @@ class Someone:
 
 class Here(Someone):
     """One person, looking at one collection."""
+
+    _kind = property(lambda self: self._shelf.type)
 
     def __init__(self, request, shelf, installed):
         super().__init__(request, installed)

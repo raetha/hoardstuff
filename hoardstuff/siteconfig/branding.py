@@ -14,7 +14,7 @@ from PIL import Image, ImageOps
 from hoardstuff import packages, siteconfig
 from hoardstuff.accounts.models import User
 from hoardstuff.colors import BLACK, INK, PAPER, READABLE, contrast, mix, stand_out, text_on
-from hoardstuff.inventory.wording import said
+from hoardstuff.inventory.wording import of_package
 
 MODES = ("light", "dark")
 PARTS = ("bar", "buttons", "background")
@@ -182,7 +182,7 @@ def theme_choices(values: dict[str, str]) -> list[tuple[str, str]]:
     if siteconfig.on(values["site_colors"]):
         return [(SITE, _("This server's colours")), (User.Theme.CONTRAST.value, User.Theme.CONTRAST.label)]
     first, last = User.Theme.choices
-    return [first, *((key, said(theme.spec["name"])) for key, theme in packages.THEMES.items()), last]
+    return [first, *((key, of_package(theme, theme.spec["name"])) for key, theme in packages.THEMES.items()), last]
 
 
 def samples(values: dict[str, str]) -> list[tuple[str, str, str]]:

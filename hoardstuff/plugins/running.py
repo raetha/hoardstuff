@@ -21,7 +21,9 @@ from django.utils.translation import ngettext
 from hoardstuff import packages
 from hoardstuff.bundles.kinds import Kind, Words
 from hoardstuff.lookup import limits
+from hoardstuff.packages import texts
 
+from . import speaking
 from .loading import load
 
 log = logging.getLogger(__name__)
@@ -41,6 +43,7 @@ class Installed:
     spec: dict  # what its plugin.json says
     folder: Path
     feature: object
+    words: speaking.Words
     kinds: dict[str, Kind] = field(default_factory=dict)
     pages: list[Page] = field(default_factory=list)
     learns: dict[str, Kind] = field(default_factory=dict)  # what its jobs find out: bundles/learning.py
@@ -52,6 +55,10 @@ class Installed:
     @property
     def asks(self) -> dict:
         return self.spec.get("permissions", {})
+
+    @property
+    def name(self) -> str:
+        return self.words.gettext(self.spec["name"])
 
     def __hash__(self):
         return hash(self.key)
@@ -92,7 +99,8 @@ class Installed:
     def render(self, here, shown) -> str:
         """A template of the plugin, filled in."""
         given = shown.context | {"here": here, "csrf_token": get_token(here._request)}
-        return self.engine.get_template(shown.template).render(Context(given))
+        with self.words.first():
+            return self.engine.get_template(shown.template).render(Context(given))
 
 
 def _kind(installed: Installed, name: str, says: dict) -> Kind:
@@ -117,7 +125,7 @@ def start(package: packages.Package) -> Installed:
     """Runs the code of a plugin for the first time."""
     from . import features  # it needs the tables to be there
 
-    module = load(package.folder)
+    module = load(package.folder, package=package)
     classes = [
         thing
         for thing in vars(module).values()
@@ -127,7 +135,7 @@ def start(package: packages.Package) -> Installed:
         raise ValueError("its __init__.py has to have one class that is a Feature")
     if classes[0].api != features.API:
         raise ValueError(f"it is written for version {classes[0].api} of plugins, and this server has {features.API}")
-    installed = Installed(package.spec, package.folder, feature := classes[0]())
+    installed = Installed(package.spec, package.folder, feature := classes[0](), speaking.Words(package))
     feature._folder = package.folder
     if ("pictures" in installed.asks) != isinstance(feature, features.Sight):
         raise ValueError("it has to ask for “pictures” to be a Sight, and the other way round")
@@ -176,6 +184,31 @@ def safely(key: str, otherwise, ask: Callable, *given):
     except Exception:
         log.exception("the plugin %s failed", key)
         return otherwise
+
+
+@cache
+def _script_texts() -> list[tuple[Installed, texts.Text]]:
+    return [
+        (installed, text)
+        for installed in loaded().values()
+        for path in sorted((installed.folder / "files").glob("*.js"))
+        for _where, text in texts.in_script(path.read_text(encoding="utf-8"), path.name)
+    ]
+
+
+def in_scripts(language: str, numbers: list[int]) -> dict[str, str | list[str]]:
+    """What the scripts of plugins say in a language, as Django gives it to scripts. What depends on a number comes
+    once for each of *numbers*, since a plugin may tell apart more or fewer than HoardStuff's translation does."""
+    found = {}
+    for installed, text in _script_texts():
+        key = f"{text.context}{speaking.BETWEEN}{text.one}" if text.context else text.one
+        if text.many:
+            said = [installed.words.find_count(text.one, number, text.context, language) for number in numbers]
+        else:
+            said = installed.words.find(text.one, text.context, language)
+        if said and all(said):
+            found.setdefault(key, said)
+    return found
 
 
 # ---- for the pages of HoardStuff

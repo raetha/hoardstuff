@@ -28,12 +28,12 @@ WITH_THINGS = 60  # sections that show any
 def _label(kind, fields, way: str) -> str:
     """What a way to divide things is called, or nothing for one that these fields don't allow."""
     if way == "maker":
-        return said(kind.maker_label) or _("Made by")
+        return said(kind.maker_label, kind) or _("Made by")
     if way == "series":
-        return said(kind.series_label)
+        return said(kind.series_label, kind)
     for field in fields:
         if way == f"data.{field['key']}" and field["kind"] in ("text", "choice") and not field.get("private"):
-            return said(field["label"])
+            return said(field["label"], kind)
     return ""
 
 
@@ -98,7 +98,7 @@ class Sections:
             one.values.append(value)
             one.first = [*one.first, *first][:IN_FRONT]
         for key, one in self.found.items():
-            one.name = said(names[key].most_common(1)[0][0]) if key != UNSAID else _("Not said")
+            one.name = said(names[key].most_common(1)[0][0], shelf.type) if key != UNSAID else _("Not said")
 
     def _read(self):
         return _written(self.shelf.pk, self.path, ("sort_title", "pk"), bool(self.shelf.type.additions))

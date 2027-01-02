@@ -5,9 +5,9 @@
   <div class="head"><div><h1>{% translate "Types" %}</h1><p style="margin-top:10px">{% translate "What your collections hold, and the details each type keeps." %}</p></div><a class="btn" href="{% url 'type_new' %}">{% translate "Make a new type" %}</a></div>
   {% if types %}<div class="table"><table aria-label="{% translate "Types" %}"><thead><tr><th>{% translate "Type" %}</th><th class="hide-small">{% translate "Details it keeps" %}</th></tr></thead><tbody>
   {% for kind in types %}<tr>
-    <th scope="row" class="what"><a class="with-mark" href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{% type_mark kind %}{{ kind.name|said }}</a>
+    <th scope="row" class="what"><a class="with-mark" href="{% if kind.editable %}{% url 'type_edit' kind.pk %}{% else %}{% url 'type_fields' kind.pk %}{% endif %}">{% type_mark kind %}{{ kind.name|said:kind }}</a>
       {% if kind.personal or not kind.editable %}<small><a href="{% url 'type_fields' kind.pk %}">{% if kind.personal %}{% blocktranslate trimmed with fields=kind.personal.fields|length %}Your own fields: {{ fields }}{% endblocktranslate %}{% else %}{% translate "Add your own fields" %}{% endif %}</a></small>{% endif %}</th>
-    <td class="hide-small">{% for f in kind.fields %}{{ f.label|said }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Only the basics" %}{% endfor %}</td>
+    <td class="hide-small">{% for f in kind.fields %}{{ f.label|said:kind }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Only the basics" %}{% endfor %}</td>
   </tr>{% endfor %}
   </tbody></table></div>{% endif %}
   <p style="margin-top:16px">{% url 'collection_new' as collection_new_url %}{% blocktranslate trimmed %}The other types are offered when you start a <a href="{{ collection_new_url }}">new collection</a>, and show here once you have one.{% endblocktranslate %}{% if user.is_staff %} {% url 'packages' as packages_url %}{% blocktranslate trimmed %}You choose which types this server offers in the <a href="{{ packages_url }}">marketplace</a>.{% endblocktranslate %}{% endif %}</p>

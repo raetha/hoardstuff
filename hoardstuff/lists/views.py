@@ -139,7 +139,7 @@ def _list_page(request, showing: Showing):
     if view == "list":
         # Things of one type have their own columns. With several, there is only room for what they all have.
         one = next((kind for kind in kinds if kind.slug == only or len(kinds) == 1), None)
-        table = {"mixed": not one, "headings": columns.headings(request, one.maker_label if one else "", sort)}
+        table = {"mixed": not one, "headings": columns.headings(request, one, sort)}
         if one:
             private.withhold(showing.viewer, *(item for item in page if not item.door))
             table["columns"] = columns.fill(page)

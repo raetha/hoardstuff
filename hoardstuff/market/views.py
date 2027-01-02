@@ -13,6 +13,7 @@ from hoardstuff import TESTS, extras, packages, siteconfig
 from hoardstuff.accounts.access import admin_required, confirm_first
 from hoardstuff.inventory import collecting
 from hoardstuff.inventory.models import Collection, CollectionType
+from hoardstuff.inventory.wording import of_package
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.packages import installed
 from hoardstuff.plugins import working
@@ -299,7 +300,7 @@ def add(request):
             who, where = request.user.username, request.META.get("REMOTE_ADDR")
             log.warning("%r added the package %s (%s) from %s", who, package.key, package.origin, where)
             installed.choose(off={package.key: False}, held={package.key: None})
-            messages.success(request, _("%s is added.") % package.spec["name"])
+            messages.success(request, _("%s is added.") % of_package(package, package.spec["name"]))
             return _go_on(request, "package", package.key)
         except arriving.Refused as error:
             refused = error

@@ -8,8 +8,6 @@ from math import isfinite
 
 from django.utils.functional import Promise
 
-from hoardstuff.inventory.wording import said
-
 from . import running
 from .around import Around
 from .here import Thing
@@ -62,7 +60,7 @@ def _of_item(request, installed, item) -> Part | None:
     around, found = _about(request, installed, [item])
     if not (shown := found.get(item.pk)):
         return None
-    return Part(installed, str(shown.title) or said(installed.spec["name"]), installed.render(around, shown))
+    return Part(installed, str(shown.title) or installed.name, installed.render(around, shown))
 
 
 def of_item(request, item) -> list[Part]:

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}{{ kind.name|said|default:_("New type") }} · {% endblock %}
+{% block title %}{{ kind.name|said:kind|default:_("New type") }} · {% endblock %}
 {% block main %}
 <div class="wrap" style="max-width:1040px">
-  <div class="head"><h1>{% if kind.pk %}{{ kind.name|said }}{% else %}{% translate "New type" %}{% endif %}</h1></div>
+  <div class="head"><h1>{% if kind.pk %}{{ kind.name|said:kind }}{% else %}{% translate "New type" %}{% endif %}</h1></div>
   <form method="post">{% csrf_token %}{{ form.opened }}{{ form.non_field_errors }}
     <div class="pair">{% for field in form %}{% include "_field.html" %}{% endfor %}</div>
     <fieldset><legend>{% translate "Details to keep" %}</legend>
