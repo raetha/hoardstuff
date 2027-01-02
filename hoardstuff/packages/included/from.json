@@ -1,6 +1,6 @@
 {
-  "commit": "85d0359ed7a1896471ece1e9330865ada32815aed9fb1ec2627a937e2329f75c",
-  "at": "2701011117",
+  "commit": "99ca1467008e1f348b04225d4ee988fa0feab2e8b5c44f8f0d498de528ac0159",
+  "at": "2701020153",
   "files": {
     "collections/art/collection.json": "8429b3ca63a54abc2f0650e856f9f44d63edbe096a92f0a7e60001a609125d5e",
     "collections/art/icon.svg": "e2cc5cfe324b8f8471a9802b6f2f6839ba5f20a90d7e4b40c066cc49d70be8b8",
@@ -16,6 +16,8 @@
     "collections/comics/icon.svg": "9e2757419220cdcd7b90b7d5be66d94c0037a371d3920b10c5c8215f9db588a2",
     "collections/dvds/collection.json": "9ea46a54f7e48465286586030464f0e66f00010df63c08cb9a9ecc7fa0a1867c",
     "collections/dvds/icon.svg": "76f3baa81f6a1d5ef80ed2509d5bc5a6b34db227485e46de791413cb47aa2a9c",
+    "collections/furniture/collection.json": "e6cf1b25ba9d42367ebfc8c6b72fba18ade3fab4ff21804678c8c9d54e8adf16",
+    "collections/furniture/icon.svg": "f322a9d25a3086ccc491835e03840735bb030faa1d0f354c725b765d08377518",
     "collections/jewelry/collection.json": "b75f32b0ee6c1278767ef259bce922b157abcad770b06b4ea8764fda75419d40",
     "collections/jewelry/icon.svg": "d86ac0a367977862448412253fb31f46599bf9e3324b3e434fd47d4ea3b7188d",
     "collections/lego/collection.json": "355008eba5f5d96c0cafc043f51d80b6f86a98bd55fbddcd82ab68fc4dd6edf5",
@@ -83,7 +85,7 @@
     "features/picture-keywords/judging.py": "d66b8605af20c0c798a7a09f6de7dc4fefef99a88683ca9dcb2e8dcdbfea9c70",
     "features/picture-keywords/model.py": "878d7d41d2d1a0b70738ffc7101bc4457d66d3ef9d7f239b6cd3d4140798f34b",
     "features/picture-keywords/more_words.py": "57e0686d5f9f67f4b1ec0fafaba42cecb8068ee78858e66ed77494de3f5edede",
-    "features/picture-keywords/plugin.json": "66468a91f2ecc6f62233bfe836145ff9573979ce0d8a47f76ebdc1c5f4c1369d",
+    "features/picture-keywords/plugin.json": "845c24ae7728faa224cee86cfaab7eacf3f8057be34a415e29a99051e61a18a4",
     "features/picture-keywords/reading.py": "18edfbaea633b9c00add1d6528a94da6aa757d5ef197a6f461018a3b81637839",
     "features/picture-keywords/word.py": "1b95896caabc29882bd9ff2627654ca940ed707a4606783b06a0110b1e2af16a",
     "features/picture-keywords/words.py": "e3ff04133f91a1a57d83ca3531e42d77ce810167e15ea7f2d5a7a50f23ae12cd",

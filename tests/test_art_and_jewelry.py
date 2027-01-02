@@ -1,4 +1,4 @@
-"""Art and jewelry: two types that people fill in themselves, with their own pictures."""
+"""Art, jewelry and furniture: types that people fill in themselves, with their own pictures."""
 
 import pytest
 from django.urls import reverse
@@ -108,6 +108,6 @@ def test_a_list_of_art_is_recognised():
 
 
 def test_they_stand_with_their_front_to_the_room(make):
-    for slug in ("art", "jewelry"):
+    for slug in ("art", "jewelry", "furniture"):
         _, (thing,) = make(slug, {"title": "One"})
         assert looks.of(thing).flat

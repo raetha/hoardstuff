@@ -125,7 +125,7 @@ Marvel's and DC's own apps let no other program in: see [Linking accounts](linki
 ## Everything else
 
 - **Board games:** BoardGameGeek is the only one, and only [as a file](importing.md) for now.
-- **Video games, cards, coins, stamps, art and jewelry:** nothing to link yet. A [spreadsheet](importing.md) works for all of them.
+- **Video games, cards, coins, stamps, art, jewelry and furniture:** nothing to link yet. A [spreadsheet](importing.md) works for all of them.
 - **What things are worth** comes from [other places](values.md#market-prices).
 
 Is a service you use missing? [Tell us](https://github.com/raetha/hoardstuff/issues).
