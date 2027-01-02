@@ -346,6 +346,24 @@ def tidying(home):
     Place.objects.all().delete()
 
 
+@trying
+def emptying(home):
+    """A place is deleted while someone puts a book in a box there, and someone else puts one in the place."""
+    room = home.place("Study")
+    shelf = home.place("Shelf", room)
+    box, book, loose = home.book("Box", place=shelf), home.book(), home.book("Emma")
+    said = together(
+        home.alex.does("place_delete", shelf.pk),
+        home.robin.does("item_contents", box.pk, item=book.pk),
+        home.sam.saves("item_edit", loose.pk, place=shelf.pk),
+    )
+    check(said[0].status_code == 302, "a place could not be deleted")
+    check(now(box).place_id == room.pk, "a box lost its place")
+    check(now(book).box_id is None or now(book).place_id == room.pk, "a thing in a box lost its place")
+    check(said[2].status_code != 302 or now(loose).place_id == room.pk, "a thing lost the place it was just given")
+    Place.objects.all().delete()
+
+
 # ---- people
 
 
