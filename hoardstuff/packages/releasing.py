@@ -8,7 +8,7 @@ names the release.
 
 With --test it makes test versions instead, of everything that changed since the last ones, signed with another key:
 1.0.1-dev.2612271430 is 1.0.1 as it was at that minute, in UTC. They all go in one release, "testing", and only test
-builds of HoardStuff look there."""
+builds of HoardStuff look there. --all makes one of every package, changed or not."""
 
 import argparse
 import contextlib
@@ -91,8 +91,12 @@ def _entry(to: Path, release: int | str, spec: dict, mark: str) -> dict:
     return one | {what: spec[what] for what in checking.ABOUT_IT if what in spec}
 
 
-def test(source: Path, out: Path, number: int, key: str, before: dict | None = None, when=changed_at) -> list[str]:
-    """Fills *out* with a test version of each package that changed, and says which. The last few of each stay."""
+def test(
+    source: Path, out: Path, number: int, key: str, before: dict | None = None, when=changed_at, every=False
+) -> list[str]:
+    """Fills *out* with a test version of each package that changed, and says which. The last few of each stay.
+
+    With *every*, it makes one of those that didn't change too."""
     known, packages, new = (before or {}).get("packages", {}), {}, []
     out.mkdir(parents=True, exist_ok=True)
     for section, folder in _folders(source):
@@ -100,7 +104,7 @@ def test(source: Path, out: Path, number: int, key: str, before: dict | None = N
         name = spec["package"]
         mark = hashlib.sha256(json.dumps(signing.fingerprints(folder)).encode()).hexdigest()
         versions = known.get(name, {}).get("versions", [])
-        if versions and versions[0]["mark"] == mark:
+        if versions and versions[0]["mark"] == mark and not every:
             spec = spec | {"version": versions[0]["version"]}
         else:
             last = int(versions[0]["version"].partition("-dev.")[2]) if versions else 0
@@ -165,14 +169,20 @@ def main() -> None:
     asked.add_argument("--number", type=int, required=True)
     asked.add_argument("--before", type=Path)
     asked.add_argument("--test", action="store_true", help="make test versions, signed with the key for those")
+    asked.add_argument("--all", action="store_true", help="with --test: also of what didn't change")
     asked.add_argument("--trial", action="store_true", help="with a key that HoardStuff doesn't know")
     given = asked.parse_args()
     before = json.loads(given.before.read_bytes().partition(b"\n")[2]) if given.before else None
     if before and before["number"] >= given.number:
         sys.exit(f"The last release is number {before['number']}.")
+    if given.all and not given.test:
+        asked.error("--all is only for test versions: a version that was released is never made again.")
     try:
-        make = test if given.test else release
-        new = make(given.source, given.out, given.number, os.environ["SIGNING_KEY"], before)
+        key = os.environ["SIGNING_KEY"]
+        if given.test:
+            new = test(given.source, given.out, given.number, key, before, every=given.all)
+        else:
+            new = release(given.source, given.out, given.number, key, before)
         if not given.trial:  # a key that no HoardStuff knows would make a release that none can use
             signature, _line, said = (given.out / "list.txt").read_bytes().partition(b"\n")
             signing.check(signing.LIST, said, signature, signing.TEST_KEYS if given.test else signing.KEYS)
