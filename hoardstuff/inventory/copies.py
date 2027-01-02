@@ -573,7 +573,7 @@ def part(item, moved: dict) -> Item | None:
     from hoardstuff.seeing import keeping
     from hoardstuff.tracking import joining
 
-    other = Item.joined.select_for_update().select_related("owner").filter(pk=moved["other"]).first()
+    other = Item.joined.select_for_update().filter(pk=moved["other"]).first()
     if other is None or other.copies >= item.copies:
         return None
     bundles.settle(item)
