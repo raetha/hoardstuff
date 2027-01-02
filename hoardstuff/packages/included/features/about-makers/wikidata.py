@@ -27,12 +27,13 @@ TRADES = {
 }  # fmt: skip
 MOST = 5  # with one name and the same trade: more are never told apart
 HUMAN = "Q5"
+SOMEONE_ELSE = re.compile(r"\b(?:of|by|for|to) (?:the|an?)\b")  # "art dealer, cousin of the painter" is no painter
 DAY = re.compile(r"\+(\d{4})-(\d\d)-(\d\d)T", re.ASCII)
 
 
 def _fits(one: dict, name: str, trades: tuple[str, ...]) -> bool:
     """Whether a result of a search is called exactly this, and has the trade."""
-    about = str(one.get("description") or "").casefold()
+    about = SOMEONE_ELSE.split(str(one.get("description") or "").casefold())[0]
     called = [one.get("label"), (one.get("match") or {}).get("text"), *(one.get("aliases") or [])]
     return plain(name) in {plain(str(text)) for text in called if text} and any(
         re.search(rf"\b{re.escape(trade)}\b", about) for trade in trades

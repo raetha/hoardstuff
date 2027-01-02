@@ -310,7 +310,8 @@ PEOPLE = {
     "Ursula K. Le Guin": [
         ("Q1", "Ursula K. Le Guin", "American science fiction author (1929–2018)"),
         ("Q2", "Ursula K. Le Guin Prize", "award for a writer"),
-        ("Q9", "Ursula K. Le Guin", "portrait of the author"),
+        ("Q9", "Ursula K. Le Guin", "portrait, with the author in a chair"),
+        ("Q6", "Ursula K. Le Guin", "American art dealer, cousin of the author"),
     ],
     "Two Alike": [("Q3", "Two Alike", "Irish writer"), ("Q4", "Two Alike", "Scottish poet")],
     "Ursula K Le Guin": [("Q1", "Ursula K. Le Guin", "American science fiction author (1929–2018)")],
