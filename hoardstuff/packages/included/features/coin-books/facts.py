@@ -1,4 +1,4 @@
-"""What a coin or a stamp says it is, made the same however someone writes it."""
+"""What a coin says it is, made the same however someone writes it."""
 
 import re
 from dataclasses import dataclass
@@ -80,21 +80,14 @@ def words(text: str) -> str:
 
 @dataclass(frozen=True)
 class Facts:
-    """What tells where a coin or a stamp belongs."""
+    """What tells where a coin belongs."""
 
     country: str
     value: str
     year: int | None
     mint: str  # as it is on the coin, so empty for none
     words: str
-    number: str
-    title: str
     coin: bool  # and not a banknote or a medal
-
-
-def number(text: str) -> str:
-    """Only the number itself: "Scott 120" and "120" are one, since a book goes by one catalogue."""
-    return plain(text.split()[-1]) if text.split() else ""
 
 
 def facts_of(told: Told) -> Facts:
@@ -111,7 +104,5 @@ def facts_of(told: Told) -> Facts:
         year=year,
         mint=MINTS.get(plain(mint), mint.upper()) if mint else "",
         words=words(" , ".join(str(text)[:LONGEST] for text in said if text)),
-        number=number(str(data.get("catalogue_number") or "")),
-        title=plain(title),
         coin=data.get("kind") in (None, "", "Coin"),
     )

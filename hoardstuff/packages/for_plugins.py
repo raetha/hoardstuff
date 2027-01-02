@@ -110,9 +110,7 @@ def _scanning(given: dict) -> list[str]:
 
 
 def _books(given: dict) -> list[str]:
-    if given.keys() == {"of"} and given["of"] in ("coins", "stamps"):
-        return []
-    return ["“coin-books” says what its books are “of”: coins or stamps."]
+    return ["“coin-books” and “stamp-books” are told nothing, so leave it at {}."] if given else []
 
 
 WORDS = ("subjects", "media", "styles", "jewelry", "stones")
@@ -126,7 +124,10 @@ def _seen(given: dict) -> list[str]:
 
 
 # What someone else's plugin is told is for that one to look over: we can't know what it wants.
-KNOWN = {"decks": _decks, "card-scanning": _scanning, "coin-books": _books, "picture-keywords": _seen}
+KNOWN = {
+    "decks": _decks, "card-scanning": _scanning, "coin-books": _books, "stamp-books": _books,
+    "picture-keywords": _seen,
+}  # fmt: skip
 
 
 def problems(given) -> list[str]:
