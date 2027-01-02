@@ -22,6 +22,7 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `inventory/access.py` opens collections and things for a person, and says what they may do. Every page starts there.
 - `inventory/finding.py` is a search, for whichever page needs one: search itself, lists, changing several things, "Pick one".
 - `inventory/looking_up.py` asks the sources, for adding a thing and for a wish. `inventory/arrivals.py` saves what they found.
+- `actions.py` in an app has what people can do there, one function for each thing. A page calls it, and so does the API. See "What people do".
 - `api/` has the same things for other programs. See "The API".
 - `public_links.py` has the links that anyone can open, for collections, lists and wish lists alike.
 - `inventory/sections.py` divides a collection, such as cards by their game.
@@ -33,6 +34,16 @@ A page is a view in a file named after its task: `inventory/shelf_views.py` is t
 - `extras/` has the features that are part of HoardStuff and can be turned off: loans, wish lists and lists. See "Features that can be off".
 - `inventory/history.py` keeps what people did, and `inventory/undoing.py` takes it back.
 - `asked.py` reads what a request says: which page, which row, where to go next.
+
+### What people do
+
+Something that a person does can come from a page or from a program. So it is a function in the `actions.py` of its app, which gets the person, the number of what they mean, and what they want. It checks what they may do, does it so that it can be undone, starts what follows, such as asking for a price, and gives back a `Did` with what to tell them. It raises `Refused` when it can't be done like that. `hoardstuff/actions.py` has both.
+
+- A page reads the request, calls the action, and says what came of it: a message, and where to go next. It changes nothing by itself.
+- What someone filled in is read by a form, for a page and for a program. A program sends only some fields, so a form takes `only`, and has just those. What can be put in a field is then said once.
+- An action gets the form as a function that makes it, and calls that once the thing is held. So a form always lies beside what others saved until then.
+
+Adding, changing, moving and removing a thing, its pictures, its places and someone's own notes work like this. The rest still has it in the pages, and moves here before the API or a plugin can do it: loans, lists, wishes, box sets, copies, and several things at once.
 
 ## Data
 
@@ -827,6 +838,13 @@ Every service to look things up at, import from or sync with is a package in the
 - **For types that nobody knows yet.** A collection says which fields its things have, and their kinds. A thing has them under `details`, by the same names as in an export. What plugins keep (`Bundle`, `Inside`) is there without the plugin doing anything.
 - **Words are given as they are kept,** in English, with what people read beside them (`label`). So a program can compare them, whatever language someone has.
 - **A mistake is an error.** A filter that doesn't exist, left out without a word, would give a program everything.
+
+**Changing things** goes through the same actions as the pages ("What people do"), so the API has no rules of its own for it. What it adds is for programs that can't look at a page:
+
+- **`was`** has what a program last saw in the parts it changes. If one is different by now, nothing is saved and it hears what is there. That goes part by part: two people who change the title and the place of one thing don't get in each other's way. A version of the whole thing (`If-Match`) would refuse the second.
+- **`Idempotency-Key`** makes sure that what is sent twice is done once (`once.py`). The key is saved in the same transaction as what was made, so there is never one without the other, and another request with the same key waits for that. Nothing is kept of what went wrong.
+- **A part that doesn't exist is an error,** also one that this very thing can't have. Nobody should think that something was saved when it wasn't.
+- **Every change says how to undo it,** except those to places, which can't be undone on the pages either.
 
 **Getting in.** A token stands for one person. It can be for looking only, can have a last day, and never opens what has to do with accounts, sharing or the server's settings, so a lost one can't be used to get more.
 

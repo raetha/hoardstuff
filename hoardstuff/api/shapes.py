@@ -3,6 +3,8 @@ against these, so what the description says is what a program gets.
 
 What an answer can have more later is not a mistake in an old program, so each says that it can have other names too."""
 
+from django.utils.translation import gettext as _
+
 NAMED: dict[str, dict] = {}  # what the description lists once and refers to
 
 TEXT = {"type": "string"}
@@ -53,11 +55,57 @@ def page_of(shape: dict) -> dict:
     )
 
 
+KINDS = {
+    "string": str, "integer": int, "number": int | float, "boolean": bool, "array": list, "object": dict,
+    "null": type(None),
+}  # fmt: skip
+
+
+def _fits(shape: dict, value) -> bool:
+    kinds = shape.get("type", [])
+    for kind in [kinds] if isinstance(kinds, str) else kinds:
+        if isinstance(value, KINDS[kind]) and (kind == "boolean" or not isinstance(value, bool)):
+            return True
+    return not kinds
+
+
+def _wrong(shape: dict, value, name: str, found: dict) -> None:
+    if "$ref" in shape:
+        shape = NAMED[shape["$ref"].rpartition("/")[2]]
+    if not _fits(shape, value):
+        kinds = shape["type"] if isinstance(shape["type"], list) else [shape["type"]]
+        found[name] = [_("This has to be: %(kinds)s.") % {"kinds": ", ".join(kinds)}]
+    elif "enum" in shape and value not in shape["enum"]:
+        found[name] = [_("This has to be one of: %(words)s.") % {"words": ", ".join(map(str, shape["enum"]))}]
+    elif isinstance(value, dict):
+        within = f"{name}." if name else ""
+        parts, rest = shape.get("properties", {}), shape.get("additionalProperties", False)
+        for key, one in value.items():
+            if key in parts or rest:
+                _wrong(parts.get(key, rest), one, f"{within}{key}", found)
+            else:
+                found[f"{within}{key}"] = [_("There is no such part.")]
+        for key in shape.get("required", ()):
+            if key not in value:
+                found[f"{within}{key}"] = [_("This is needed.")]
+    elif isinstance(value, list) and not all(_fits(shape.get("items", {}), one) for one in value):
+        found[name] = [_("Not everything in this list can be used.")]
+
+
+def wrong_in(shape: dict, sent: dict) -> dict[str, list[str]]:
+    """What doesn't fit in something that a program sent, by its name. Knows as much of JSON Schema as is used here for
+    what is taken. What isn't named is a mistake, unlike in an answer: leaving it out without a word would have someone
+    think that it was saved."""
+    found = {}
+    _wrong(shape, sent, "", found)
+    return found
+
+
 PROBLEM = named(
     "Problem",
     thing(
         "What went wrong, as RFC 9457 describes it.",
-        sometimes=("fields",),
+        sometimes=("fields", "now"),
         type=TEXT,
         status=NUMBER,
         code=said(TEXT, "For programs: it stays the same in every language and version."),
@@ -66,6 +114,10 @@ PROBLEM = named(
             "type": "object",
             "additionalProperties": many(TEXT),
             "description": "What is wrong with each part of what was sent, by its name.",
+        },
+        now={
+            "type": "object",
+            "description": "With the code `changed_since`: what these parts are now, by the same names.",
         },  # fmt: skip
     ),
 )
@@ -314,3 +366,120 @@ VERSIONS = thing(
         {"type": "object", "additionalProperties": TEXT}, "The `version` of each thing, by its number as a text."
     ),
 )
+
+
+# ---- what is sent
+
+
+DETAIL = {"type": ["string", "number", "array", "null"], "items": TEXT}
+SETTABLE = {
+    "title": TEXT,
+    "maker": TEXT,
+    "year": maybe(NUMBER),
+    "identifier": TEXT,
+    "amazon": said(TEXT, "The address of its page there."),
+    "series": TEXT,
+    "series_number": TEXT,
+    "details": {
+        "type": "object",
+        "additionalProperties": DETAIL,
+        "description": "By key, as the collection's fields have them. A list takes texts, and null empties one. What "
+        "you leave out stays as it is.",
+    },
+    "owner": maybe(NUMBER, "The number of someone who shares the collection, or null for everyone. Only managers can "
+                   "give a thing to someone else."),
+    "condition": TEXT,
+    "copies": NUMBER,
+    "signed": YES,
+    "signed_by": TEXT,
+    "acquired_on": maybe(DAY),
+    "store": TEXT,
+    "price": maybe(MONEY),
+    "value": maybe(MONEY),
+    "valued_on": maybe(DAY, "Today, when you send a value without it."),
+    "notes": TEXT,
+    "place": maybe(NUMBER, "The number of a place."),
+}  # fmt: skip
+WAS = "What you last saw in the parts that you send. With it, a part that someone else changed since isn't " \
+      "overwritten: the answer is then 409 with the code `changed_since`, and nothing is saved."  # fmt: skip
+
+
+def some_of(about: str, parts: dict, *, needs=()) -> dict:
+    return thing(about, sometimes=set(parts) - set(needs), **parts)
+
+
+def with_was(parts: dict) -> dict:
+    return parts | {"was": some_of(WAS, parts)}
+
+
+ITEM_CHANGES = named("ItemChanges", some_of("Only what you send changes.", with_was(SETTABLE)))
+NEW_ITEM = named(
+    "NewItem",
+    some_of(
+        "What you know of it. It is yours, or everyone's in a collection that belongs to everyone, unless you say "
+        "otherwise.",
+        SETTABLE | {"box": said(NUMBER, "The box set in this collection that it is in. It is then where the box is.")},
+        needs=["title"],
+    ),
+)
+REMOVAL = named(
+    "Removal",
+    some_of(
+        "What happened to it.",
+        {
+            "why": {"type": "string", "enum": ["bin", "sold", "given", "lost"]},
+            "copies": said(NUMBER, "How many of them. All of them, unless you say otherwise."),
+            "on": maybe(DAY, "When. Today, unless you say otherwise."),
+            "to": said(TEXT, "Who has it now."),
+            "got": maybe(MONEY, "What you got for it."),
+            "keep_contents": said(YES, "For a box set: keep what is in it, each on its own."),
+            "along": said(YES, "Whether what goes with it goes too, such as the expansions of a game."),
+        },
+        needs=["why"],
+    ),
+)
+MOVE = thing(
+    sometimes=("along",),
+    collection=said(NUMBER, "Another one of the same type, where you can add things."),
+    along=said(YES, "Whether what goes with it moves too."),
+)
+NOTED = {
+    "status": said(TEXT, "One of the type's `statuses`, or empty."),
+    "rating": maybe(MONEY, "From 0 to 5."),
+    "review": TEXT,
+    "pages_read": maybe(NUMBER),
+    "seconds_heard": maybe(NUMBER),
+    "started": maybe(DAY, "Of the last time. A new one begins when you start again after finishing."),
+    "finished": maybe(DAY),
+}
+YOURS = named("YoursChanges", some_of("Only what you send changes. Nobody else sees it.", with_was(NOTED)))
+PICTURE_SENT = some_of(
+    "A form, as a browser sends one with a file.",
+    {
+        "picture": said({"type": "string", "format": "binary"}, "JPEG, PNG, WebP and the like, up to 12 MB."),
+        "caption": TEXT,
+        "cover": said({"type": "string", "enum": ["true", "false"]}, "Whether it becomes the cover. The first one "
+                      "always does."),
+    },
+    needs=["picture"],
+)  # fmt: skip
+PICTURE_CHANGE = thing(cover=said({"type": "boolean", "enum": [True]}, "Makes it the cover."))
+PLACED = {
+    "name": TEXT,
+    "note": TEXT,
+    "inside": maybe(NUMBER, "The place that it is in, or null for none."),
+    "family": maybe(NUMBER, "The family that sees it, or null for only you. Inside another place it is whoever sees "
+                    "that one."),
+}  # fmt: skip
+NEW_PLACE = named("NewPlace", some_of("A place to keep things in.", PLACED, needs=["name"]))
+PLACE_CHANGES = named("PlaceChanges", some_of("Only what you send changes.", with_was(PLACED)))
+
+CHANGE = {
+    "says": said(TEXT, "What happened, in words, for whoever the program is there for."),
+    "change": maybe(NUMBER, "Send this to `/changes/{pk}/undo` to undo it. Null when nothing changed, or it can't be."),
+}
+DONE = named("Done", thing(**CHANGE))
+ITEM_DONE = named("ItemDone", thing(item=ITEM, **CHANGE))
+PICTURE_DONE = named("PictureDone", thing(item=ITEM, picture=said(TEXT, "The name of the picture."), **CHANGE))
+REMOVED = named("Removed", thing(removed=said(NUMBER, "The thing that is gone. That is another number than you "
+                                             "sent when some copies stay."), **CHANGE))  # fmt: skip

@@ -87,7 +87,7 @@ An integration for [Home Assistant](https://www.home-assistant.io), in a reposit
 
 ## A mobile app
 
-Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. The [API](guide/api.md) is there for it: it says what changed since the last time. Still to come are changing things, settling two changes to one thing, and a way to sign in an app without copying a token (`docs/architecture.md`, "The API"). Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
+Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. The [API](guide/api.md) is there for it: it says what changed since the last time, and notices when two changed the same thing. Still to come is a way to sign in an app without copying a token (`docs/architecture.md`, "The API"). Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
 
 ## Set aside
 

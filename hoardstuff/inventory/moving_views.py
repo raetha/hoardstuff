@@ -17,7 +17,7 @@ from .access import open_item, shelve, shelves_of
 from .forms import PlaceForm
 from .looking_up import may_scan
 from .models import Action, Item, Place, Tag
-from .place_views import open_place
+from .place_actions import open_place
 from .places import Places
 
 KEPT = 30  # moves that can be undone

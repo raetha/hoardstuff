@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied, SuspiciousOperation
-from django.http import Http404, HttpResponse, HttpResponseBase, JsonResponse
+from django.http import Http404, HttpResponseBase, JsonResponse
 from django.urls import path
 from django.utils import translation
 from django.utils.cache import get_conditional_response, patch_vary_headers, set_response_etag
@@ -25,9 +25,11 @@ from django.views.decorators.csrf import csrf_exempt
 
 from hoardstuff import extras
 from hoardstuff.accounts import two_step
+from hoardstuff.actions import Refused
 from hoardstuff.together import is_clash
 
-from . import ROOT
+from . import ROOT, shapes
+from .once import HEADER, BadKey, once
 
 log = logging.getLogger(__name__)
 
@@ -61,6 +63,9 @@ class Door:
     group: str
     asks: tuple[Asked, ...]
     of: str  # the feature that it is part of (extras/)
+    takes: dict | None  # what has to be sent along
+    as_form: bool  # whether that comes as a form, for a file, instead of JSON
+    makes: bool  # whether something new comes of it
 
     @property
     def changes(self) -> bool:
@@ -70,10 +75,15 @@ class Door:
 DOORS: dict[str, dict[str, Door]] = {}  # by address, and then by method
 
 
-def door(method: str, address: str, *, gives, about: str, group: str, more: str = "", asks=(), of: str = ""):
+def door(
+    method: str, address: str, *, gives, about: str, group: str, more: str = "", asks=(), of: str = "",
+    takes: dict | None = None, as_form: bool = False, makes: bool = False,
+):  # fmt: skip
+    """The function gets the numbers in its address, and what was sent when it *takes* something."""
+
     def register(work):
         DOORS.setdefault(address, {})[method] = Door(
-            method, address, work, gives, about, more, group, tuple(asks), of
+            method, address, work, gives, about, more, group, tuple(asks), of, takes, as_form, makes
         )  # fmt: skip
         return work
 
@@ -96,6 +106,10 @@ def _refused(request, error: Exception) -> JsonResponse | None:
     match error:
         case Wrong():
             return problem(error.status, error.code, error.says, fields=error.fields, **error.more)
+        case BadKey():
+            return problem(422, "wrong_key", str(error), fields={HEADER: [str(error)]})
+        case Refused():
+            return problem(422, "refused", error.says)
         case Http404():
             return problem(404, "not_found", _("There is nothing here, or it isn't shared with you."))
         case PermissionDenied():
@@ -141,6 +155,10 @@ def _answer(request, doors: dict[str, Door], given: dict):
         return answer
     try:
         _may_enter(request, door)
+        if door.takes is not None:
+            given = given | {"sent": _sent(request, door)}
+        if door.changes:
+            return _changed(request, door, given)
         found = door.work(request, **given)
     except Exception as error:
         answer = _refused(request, error)
@@ -152,7 +170,16 @@ def _answer(request, doors: dict[str, Door], given: dict):
         return answer
     if isinstance(found, HttpResponseBase):  # a file, or an answer with more to say than its content
         return found
-    return HttpResponse(status=204) if found is None else JsonResponse(found, json_dumps_params={"ensure_ascii": False})
+    return _plain(found)
+
+
+def _changed(request, door: Door, given: dict) -> JsonResponse:
+    status, found = once(request, lambda: (201 if door.makes else 200, door.work(request, **given)))
+    return _plain(found, status)
+
+
+def _plain(found: dict, status: int = 200) -> JsonResponse:
+    return JsonResponse(found, status=status, json_dumps_params={"ensure_ascii": False})
 
 
 def _view(doors: dict[str, Door]):
@@ -179,12 +206,30 @@ def nothing(request, rest: str = ""):
     return problem(404, "no_such_address", _("There is no such address."))
 
 
-def sent(request) -> dict:
-    """What a program sent as JSON."""
+def _sent(request, door: Door) -> dict:
+    """What a program sent along, once it has the shape that it should have."""
+    if door.as_form:
+        if request.content_type != "multipart/form-data":
+            raise Wrong(415, "not_a_form", _("Send this as multipart/form-data."))
+        found = request.POST.dict() | request.FILES.dict()
+        wrong = {name: [_("There is no such part.")] for name in found if name not in door.takes["properties"]}
+    else:
+        found = _json(request)
+        wrong = shapes.wrong_in(door.takes, found)
+    if wrong:
+        raise Wrong(422, "wrong_shape", _("Some of this can't be used."), fields=wrong)
+    return found
+
+
+def _no_number(word: str):
+    raise ValueError(word)  # NaN and the like, which Python takes and JSON doesn't have
+
+
+def _json(request) -> dict:
     if request.content_type != "application/json":
         raise Wrong(415, "not_json", _("Send JSON, and say so in Content-Type."))
     try:
-        found = json.loads(request.body)
+        found = json.loads(request.body, parse_constant=_no_number)
     except ValueError, RecursionError:
         raise Wrong(400, "unreadable", _("That isn't JSON.")) from None
     if not isinstance(found, dict):
@@ -196,7 +241,7 @@ def sent(request) -> dict:
 
 def addresses() -> list:
     """For urls.py."""
-    from . import describing, reading  # noqa: F401, they have the doors
+    from . import changing, describing, reading  # noqa: F401, they have the doors
 
     return [
         *(path(f"{ROOT}{address}", _view(doors)) for address, doors in DOORS.items()),

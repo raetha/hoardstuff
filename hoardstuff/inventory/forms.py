@@ -119,6 +119,8 @@ class ListField(forms.CharField):
         return ", ".join(value) if isinstance(value, list) else value
 
     def to_python(self, value):
+        if isinstance(value, list):  # from a program, where one can have a comma in it
+            return list(dict.fromkeys(text for one in value if (text := " ".join(str(one).split()))))
         return details.split(super().to_python(value))
 
 
@@ -130,7 +132,7 @@ class SeasonsField(forms.CharField):
 
     def to_python(self, value):
         try:
-            return seasons.parse(super().to_python(value))
+            return seasons.parse(value if isinstance(value, list) else super().to_python(value))
         except seasons.BadSeasons as exc:
             raise forms.ValidationError(_("Give the numbers, such as 2, or 1-3, 5.")) from exc
 
@@ -283,9 +285,10 @@ class ItemForm(AsOpened, forms.ModelForm):
             "valued_on": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
         }
 
-    def __init__(self, *args, shelf: Collection, seen: places.Places, owners=(), **kwargs):
+    def __init__(self, *args, shelf: Collection, seen: places.Places, owners=(), only=None, **kwargs):
         """*seen* are the places to pick from, and *owners* the people it may be given to, None for everyone.
-        Fewer than two owners leaves nothing to ask."""
+        Fewer than two owners leaves nothing to ask. A program sends *only* some of the fields, by their names here.
+        The rest stays as it is, and isn't among them."""
         super().__init__(*args, **kwargs)
         self.specs = shelf.fields
         self.known = {field.path: field for field in details.fields_of(shelf)}
@@ -335,6 +338,9 @@ class ItemForm(AsOpened, forms.ModelForm):
                 way, names = next(iter(spec["of"].items()))  # and this one for the other kinds, such as other games
                 field.of_way, field.of = way.replace("data.", "data_"), ",".join(map(packages.plain, names))
             self.fields[f"data_{spec['key']}"] = field
+        if only is not None:
+            self.fields = {name: field for name, field in self.fields.items() if name in only}
+            return
         self._say_what_the_source_says()
         self.suggestions = self._suggest(shelf)
 
@@ -453,13 +459,17 @@ class ItemForm(AsOpened, forms.ModelForm):
         # Values of fields that were removed are kept, in case the field comes back.
         data = dict(self.instance.data or {})
         for spec in self.specs:
+            if f"data_{spec['key']}" not in self.fields:
+                continue
             value = details.tidy(self.known[f"data.{spec['key']}"], cleaned.get(f"data_{spec['key']}"))
             if value is None:
                 data.pop(spec["key"], None)
             else:
                 data[spec["key"]] = value
         self.instance.data = data
-        if cleaned.get("value") is None:
+        if not {"value", "valued_on"} & self.fields.keys():
+            return cleaned
+        if cleaned.get("value", self.instance.value) is None:
             cleaned["valued_on"] = None
         elif not cleaned.get("valued_on") or "value" in self.changed_data and "valued_on" not in self.changed_data:
             cleaned["valued_on"] = timezone.localdate()
@@ -469,7 +479,7 @@ class ItemForm(AsOpened, forms.ModelForm):
         """Puts the thing where the form says, making a new place if it names one. The caller saves it."""
         if "place" not in self.fields:
             return
-        place, new = self.cleaned_data["place"], self.cleaned_data["place_new"]
+        place, new = self.cleaned_data["place"], self.cleaned_data.get("place_new")
         if new:
             place = places.from_text(new, places.usual_holder(self.seen.user), inside=place)
         if place or not self.seen.hides(self.instance):

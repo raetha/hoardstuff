@@ -11,11 +11,16 @@ from hoardstuff import VERSION
 
 from . import ROOT, shapes
 from .doors import DOORS, Door
+from .models import Answered
+from .once import HEADER
 
 ABOUT = """HoardStuff for other programs. The guide is at https://raetha.github.io/hoardstuff/guide/api.html.
 
 Send a token in the header of every request: `Authorization: Bearer hoard_…`. People make one under **Your account**. A
 program sees what the person who made it sees, and nothing else.
+
+A change answers with what there is now, and with the number of a `change` that undoes it. Nothing here changes \
+accounts, who shares what, or the server's settings.
 
 Every error has a `code` that stays the same, and a `detail` for people.
 
@@ -31,6 +36,15 @@ GROUPS = {
 ERRORS = {
     "400": "Something in the request can't be used.", "401": "The token isn't there, or doesn't work.",
     "403": "The token or its person may not do that.", "404": "There is nothing here that you can see.",
+}  # fmt: skip
+WRONG_CHANGE = {
+    "409": "Someone else changed it meanwhile. Nothing is saved.",
+    "422": "Some of what was sent can't be used. `fields` says which, and nothing is saved.",
+}
+ONCE = {
+    "name": HEADER, "in": "header", "schema": {"type": "string", "maxLength": Answered.LONGEST},
+    "description": "Anything that you never used before, such as a UUID. When an answer got lost, ask again with the "
+    "same one: then it isn't done twice, and you get the same answer. Kept for 30 days.",
 }  # fmt: skip
 KINDS = {"int": shapes.NUMBER, "slug": shapes.TEXT, "str": shapes.TEXT}
 
@@ -60,12 +74,21 @@ def _work(door: Door, parts: list[dict]) -> dict:
         "tags": [door.group],
         "summary": door.about,
         **({"description": door.more} if door.more else {}),
-        "parameters": [*parts, *_asks(door)],
+        "parameters": [*parts, *_asks(door), *([ONCE] if door.method == "POST" else [])],
+        **({"requestBody": _takes(door)} if door.takes else {}),
         "responses": {
-            "200": {"description": "This is it.", "content": gives},
-            **{status: {"description": says, "content": wrong} for status, says in ERRORS.items()},
+            "201" if door.makes else "200": {"description": "This is it.", "content": gives},
+            **{
+                status: {"description": says, "content": wrong}
+                for status, says in (ERRORS | (WRONG_CHANGE if door.changes else {})).items()
+            },
         },
     }
+
+
+def _takes(door: Door) -> dict:
+    kind = "multipart/form-data" if door.as_form else "application/json"
+    return {"required": True, "content": {kind: {"schema": door.takes}}}
 
 
 @cache

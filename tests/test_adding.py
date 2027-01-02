@@ -152,6 +152,7 @@ def test_only_a_name_that_cannot_be_found_now_is_tried_again(monkeypatch):
 
 def test_soon_goes_on_after_a_mistake(monkeypatch):
     monkeypatch.undo()  # the real one
+    monkeypatch.setattr(jobs.transaction, "on_commit", lambda work: work())
     for name in ("django.db.close_old_connections", "hoardstuff.clock.set_for"):
         monkeypatch.setattr(name, lambda *_: None)  # which would ask the database
     done, names = threading.Event(), []

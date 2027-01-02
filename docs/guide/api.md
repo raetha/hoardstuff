@@ -1,15 +1,16 @@
 # Your own programs
 
-HoardStuff has an API, so that other programs can read what is in your collections: a dashboard such as Home Assistant, a script of your own, or an app that someone makes. A program gets in with a **token**, and sees exactly what you see on the pages. What others keep from you, such as what they paid, it can't see either.
+HoardStuff has an API, so that other programs can read what is in your collections, and change it if you let them: a dashboard such as Home Assistant, a script of your own, or an app that someone makes. A program gets in with a **token**, and sees exactly what you see on the pages. What others keep from you, such as what they paid, it can't see either.
 
-This is for people who write programs, or set one up that asks for a token. It only reads for now. Changing things comes next.
+This is for people who write programs, or set one up that asks for a token.
 
 ## Make a token
 
 1. Open **Your account** and go to **Other programs**.
 2. Choose **Make a token**, and say what it is for.
-3. Choose how long it works.
-4. Copy the token into the program. It is shown once.
+3. Choose whether it may only look, or also change what you can change. A dashboard only has to look.
+4. Choose how long it works.
+5. Copy the token into the program. It is shown once.
 
 Make one for each program. Then you can remove one without locking out the others.
 
@@ -73,6 +74,39 @@ while address:
     address = page["next"]
 ```
 
+## Changing things
+
+This needs a token that may change things. Send JSON, and only the parts that change:
+
+```sh
+curl -X PATCH https://hoard.example.org/api/v1/items/12 \
+  -H "Authorization: Bearer hoard_your-token" -H "Content-Type: application/json" \
+  -d '{"condition": "good", "details": {"pages": 310}}'
+```
+
+The answer has the thing as it is now, what happened in words, and the number of the `change`:
+
+```json
+{"item": {"id": 12, "title": "The Hobbit"}, "says": "Saved.", "change": 845}
+```
+
+| Ask with | Address | What it does |
+| --- | --- | --- |
+| `POST` | `/api/v1/collections/3/items` | Adds a thing |
+| `PATCH` | `/api/v1/items/12` | Changes it, also whose it is and where |
+| `POST` | `/api/v1/items/12/move` | Moves it to another collection |
+| `DELETE` | `/api/v1/items/12` | Puts it in the bin |
+| `POST` | `/api/v1/items/12/remove` | Says that it was sold, given away or lost |
+| `POST` | `/api/v1/items/12/put-back` | Takes it out of the bin, or back after it was let go |
+| `POST` | `/api/v1/items/12/pictures` | Adds a picture, sent as a form with a file |
+| `PATCH` | `/api/v1/items/12/yours` | Notes how far you are, and what you think of it |
+| `POST` | `/api/v1/places` | Adds a place |
+| `POST` | `/api/v1/changes/845/undo` | Undoes a change |
+
+What you can't do on the pages, a program can't do for you either. It shows among the recent changes, under your name.
+
+A part that doesn't exist, or a value that can't be used, is an error, and then nothing is saved. `fields` says what is wrong with each part.
+
 ## Good to know
 
 - **Types you don't know.** A server can have types from the marketplace, and types that people made. A collection says which fields its things have, with a `kind` for each. Show a kind you don't know as text, and your program works with types that don't exist yet.
@@ -97,3 +131,17 @@ An app that works without a connection keeps a copy, and has to find out what ch
 3. Drop what isn't in the list any more. It was removed or moved, or isn't shared with you now.
 
 This also finds what changed for you alone, such as a price that you may not see any more.
+
+### Changes made without a connection
+
+An app can let people change its copy, and send that later. Two things can go wrong then, and there is an answer to each.
+
+**Someone else changed the same thing meanwhile.** Send what the app last saw in `was`, for the parts that it changes:
+
+```json
+{"title": "The Hobbit", "was": {"title": "Hobbit"}}
+```
+
+If the title is something else by now, nothing is saved. The answer has the status 409 and the code `changed_since`, with what it is in `now`, so that the app can ask which one to keep. Changes to other parts don't get in the way. Without `was`, the last one to send a change wins.
+
+**The answer got lost.** An app can't tell whether what it sent came through. Changing or removing something twice does no harm, but adding it twice does. So send a new UUID in the header `Idempotency-Key` with each `POST`, and ask again with the same one. It is done once, and you get the same answer. This works for 30 days.

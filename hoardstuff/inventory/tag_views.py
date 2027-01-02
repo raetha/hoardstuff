@@ -15,7 +15,7 @@ from . import copies, labels, several, tags
 from .access import open_to_change, shelve, shelves_of
 from .looking_up import may_scan
 from .models import Item, Place, Tag
-from .place_views import open_place
+from .place_actions import open_place
 from .places import Places
 from .searching import matching
 

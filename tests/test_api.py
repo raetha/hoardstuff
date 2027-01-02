@@ -59,13 +59,22 @@ class Program:
         _check(_door_of(address).gives, found)
         return found
 
+    def send(self, method: str, address: str, sent=None, *, status: int = 200, form=False, **more):
+        """Asks for a change, and holds the answer against what the description says of it."""
+        address = f"/api/v1/{address}"
+        body = {} if sent is None else {"data": sent} if form else {"data": sent, "content_type": "application/json"}
+        answer = getattr(self.browser, method.lower())(address, headers=self.headers | more, **body)
+        assert answer.status_code == status, answer.content
+        _check(_door_of(address, method).gives if status < 400 else shapes.PROBLEM, found := answer.json())
+        return found
 
-def _door_of(address: str):
+
+def _door_of(address: str, method: str = "GET"):
     asked = address.removeprefix("/api/v1/").partition("?")[0]
     for pattern, found in doors.DOORS.items():
         fits = re.sub(r"<(\w+):\w+>", lambda one: r"\d+" if one[1] == "int" else "[^/]+", pattern)
         if re.fullmatch(fits, asked):
-            return found["GET"]
+            return found[method]
     raise AssertionError(address)
 
 

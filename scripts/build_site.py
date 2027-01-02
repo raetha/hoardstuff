@@ -349,9 +349,11 @@ def _shape(shape: dict) -> str:
         return f"[{name}](#{name.lower()})"
     if "anyOf" in shape:
         return " or ".join(_shape(one) for one in shape["anyOf"])
+    if "enum" in shape:
+        return "one of " + ", ".join(f"`{json.dumps(one).strip('"')}`" for one in shape["enum"])
     kinds = shape.get("type", "anything")
     said = " or ".join([kinds] if isinstance(kinds, str) else kinds)
-    if "array" in said:
+    if kinds in ("array", ["array", "null"]):
         return f"list of {_shape(shape['items'])}"
     if "object" in said and "properties" in shape:
         return said + " with " + ", ".join(f"`{name}`" for name in shape["properties"])
@@ -363,8 +365,18 @@ def _table(names: tuple[str, str], rows) -> list[str]:
     return ["", f"| {names[0]} | {names[1]} | |", "| --- | --- | --- |", *(f"| {row} |" for row in cells), ""]
 
 
+def _parts(shape: dict, *, sent: bool) -> list[str]:
+    """What is in an object that is *sent*, or given."""
+    rows, needed = [], shape.get("required", ())
+    for part, its in shape.get("properties", {}).items():
+        before = "Needed. " if sent and part in needed else "" if sent or part in needed else "Not always there. "
+        rows.append((f"`{part}`", _shape(its), before + its.get("description", "")))
+    return _table(("Part", "Is"), rows)
+
+
 def reference(told: dict) -> str:
     """The description of the API as a page of the guide, in Markdown."""
+    sent = set()  # the names of what programs send
     lines = ["# Every address of the API", "", "Made from the code by itself. [The guide](api.md) has the first steps."]
     lines += ["", f"The same for programs: [openapi.json]({URL}openapi.json), in OpenAPI {told['openapi']}.", ""]
     for group in told["tags"]:
@@ -379,19 +391,19 @@ def reference(told: dict) -> str:
                     lines += _table(
                         ("Ask", "As"), [(f"`{a['name']}`", _shape(a["schema"]), a["description"]) for a in asks]
                     )
-                content = work["responses"]["200"]["content"].get("application/json")
-                if content:
+                if "requestBody" in work:
+                    ((kind, body),) = work["requestBody"]["content"].items()
+                    named = "$ref" in body["schema"]
+                    lines += [f"Takes, as `{kind}`: {_shape(body['schema'])}." if named else f"Takes, as `{kind}`:"]
+                    lines += [""] if named else _parts(body["schema"], sent=True)
+                    sent |= {body["schema"]["$ref"].rpartition("/")[2]} if named else set()
+                done = next(one for status, one in work["responses"].items() if status < "300")
+                if content := done["content"].get("application/json"):
                     lines += [f"Gives: {_shape(content['schema'])}.", ""]
-    lines += ["## What the answers have", ""]
+    lines += ["## What is sent and given", ""]
     for name, shape in told["components"]["schemas"].items():
         lines += [f"### {name}", "", shape.get("description", ""), ""]
-        parts = shape.get("properties", {})
-        sometimes = set(parts) - set(shape.get("required", ()))
-        rows = []
-        for part, its in parts.items():
-            about = ("Not always there. " if part in sometimes else "") + its.get("description", "")
-            rows.append((f"`{part}`", _shape(its), about))
-        lines += _table(("Part", "Is"), rows)
+        lines += _parts(shape, sent=name in sent)
     return "\n".join(lines)
 
 

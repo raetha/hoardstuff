@@ -30,3 +30,20 @@ class Token(Model):
     @property
     def over(self) -> bool:
         return self.ends_on is not None and self.ends_on < timezone.localdate()
+
+
+class Answered(Model):
+    """What a program was told when it asked for something to be made, by the Idempotency-Key that it sent along. When
+    the answer got lost on the way it asks again, and gets this instead of making a second one. See once.py."""
+
+    LONGEST = 100
+
+    token = models.ForeignKey(Token, models.CASCADE, related_name="answered")
+    key = models.CharField(max_length=LONGEST)
+    digest = models.CharField(max_length=64)  # of what it asked
+    status = models.PositiveSmallIntegerField(default=0)
+    answer = models.JSONField(null=True)
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["token", "key"], name="one_answer_each")]

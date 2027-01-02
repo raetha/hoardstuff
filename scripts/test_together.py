@@ -46,6 +46,8 @@ from django.urls import reverse  # noqa: E402
 
 from hoardstuff import jobs  # noqa: E402
 from hoardstuff.accounts.models import User  # noqa: E402
+from hoardstuff.api import tokens as api_tokens  # noqa: E402
+from hoardstuff.api.models import Token  # noqa: E402
 from hoardstuff.bundles import keeping  # noqa: E402
 from hoardstuff.groups.models import Group  # noqa: E402
 from hoardstuff.inventory.models import Action, Collection, CollectionType, Item, Membership, Place  # noqa: E402
@@ -287,6 +289,39 @@ def lending(home):
     asked = BorrowRequest.objects.create(item=twice, user=guest)
     together(*(one.does("request_answer", asked.pk, yes=1) for one in home.everyone))
     check(Loan.objects.filter(item=twice).count() == 1, "one request became several loans")
+
+
+@trying
+def programs(home):
+    """A program sends the same thing twice at once, and two change the same part of a book that they saw before."""
+    for one in home.everyone:
+        text = f"hoard_{one.user.username}{Token.objects.count()}"
+        Token.objects.create(user=one.user, name="App", digest=api_tokens._digest(text), changes=True)
+        one.program = {"Authorization": f"Bearer {text}"}
+
+    def asks(who, method: str, address: str, sent: dict, **more):
+        def ask():
+            there = f"/api/v1/{address}"
+            how = {"content_type": "application/json", "headers": who.program | more}
+            return Person._answered(f"{method} {address}", getattr(Client(), method)(there, sent, **how))
+
+        return ask
+
+    add = asks(home.alex, "post", f"collections/{home.shelf.pk}/items", {"title": "Twice"}, **{"Idempotency-Key": "1"})
+    said = [answer.json()["item"]["id"] for answer in together(add, add, add) if answer.status_code == 201]
+    check(Item.objects.filter(title="Twice").count() == 1, "what was sent twice was made twice")
+    check(len(set(said)) == 1, "the same key got different answers")
+    book = home.book()
+    found = together(
+        *(
+            asks(one, "patch", f"items/{book.pk}", {"maker": one.user.username, "was": {"maker": ""}})
+            for one in home.everyone
+        ),
+        asks(home.alex, "patch", f"items/{book.pk}", {"year": 1965, "was": {"year": None}}),
+    )
+    check(sum(one.status_code == 200 for one in found[:3]) == 1, "one program overwrote what another just saved")
+    check(now(book).year == 1965, "a part that only one program changed was lost")
+    Item.objects.filter(title="Twice").delete()
 
 
 # ---- what is one person's own

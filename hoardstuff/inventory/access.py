@@ -84,6 +84,12 @@ def owners_for(shelf, user) -> list:
     return [None, *people] if shelf.joint else people
 
 
+def owners_to_pick(thing, user) -> list:
+    """The same for a thing that is there already. Nobody who can't say whose it is now can give it away."""
+    owners = owners_for(thing.collection, user)
+    return owners if thing.belongs_to in owners else []
+
+
 def targets_for(user, thing, shelves=None) -> list[Collection]:
     """Where this person may move a thing: collections of the same type that they add to. *shelves* are those of the
     type that they see, when they are fetched already."""
