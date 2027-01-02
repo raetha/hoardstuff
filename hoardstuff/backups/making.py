@@ -20,6 +20,7 @@ from django.utils.translation import gettext as _
 from psycopg import IsolationLevel
 
 from hoardstuff import BUILD, env, kept
+from hoardstuff.packages import installed
 
 from . import (
     ABOUT,
@@ -64,7 +65,6 @@ LEFT_OUT = {
     "card-pictures",  # the same, from before the camera for cards was a plugin
     "lost+found",
     env.CHOSEN_DATABASE,
-    "unsigned",  # code that nobody checked: see packages/installed.py
     "models",  # downloaded again when it is needed: see seeing/fetching.py
 }
 PLAIN_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*(\.[a-z0-9]+)?")
@@ -99,6 +99,7 @@ def _files() -> Iterator[Path]:
         if place == root:
             folders[:] = filter(in_the_backup, folders)
             names = filter(in_the_backup, names)
+        folders[:] = [name for name in folders if name != "__pycache__"]  # what Python made of plugins
         if place == Path(settings.MEDIA_ROOT):  # what waits to be brought in is gone within a day
             folders[:] = [name for name in folders if name != "imports"]
         yield from (path.relative_to(root) for name in names if not (path := place / name).is_symlink())
@@ -214,6 +215,8 @@ def _make(why: str) -> Backup:
             "version": BUILD,
             "things": count(part / DATABASE, "inventory_item"),
             "people": count(part / DATABASE, "accounts_user"),
+            # Said apart, so that whoever puts it back is asked about them (carried.py).
+            "unsigned": sorted(path.name for path in (part / installed.UNSIGNED).glob("*")),
             "size": sum(path.stat().st_size for path in part.rglob("*") if path.is_file()),
         }
         about = sealing.sealed(about, sealing.write_list(part, before))

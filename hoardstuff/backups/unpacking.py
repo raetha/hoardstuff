@@ -60,6 +60,8 @@ def wanted(name: str) -> bool:
     top, _slash, rest = name.partition("/")
     if not rest and top in (DATABASE, ABOUT, sealing.LIST):
         return True
+    if "__pycache__" in rest.split("/"):  # Python would run what is in there, whatever the code beside it says
+        return False
     return making.comes_back(top) and not (top == "media" and rest.startswith("imports/"))
 
 

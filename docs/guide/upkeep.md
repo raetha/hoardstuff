@@ -4,7 +4,7 @@
 
 HoardStuff makes a backup of itself every night at 3:00 and keeps the last seven. **Server settings → Backups** has them all. There you change when they are made and how many are kept, make one straight away, and download one.
 
-A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings and the https certificate. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only [plugins](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md#trying-it) you added, your Compose file, `.env` and [which database you chose](install.md#a-database-server-you-already-have) aren't in it, so a backup also fits a server with another database. The two keys that your server makes for itself, `secret_key` and `backup_key`, stay out too, so that nobody can misuse them who gets hold of a backup. A new server makes its own.
+A backup holds everything on the server: collections, history, pictures, receipts and other files, accounts, settings, the https certificate, and everything from the [marketplace](marketplace.md) with what is on or off and which version you use. Put back on an empty server, it gives you the same server again. It works while people use HoardStuff, and in the same way with SQLite, PostgreSQL and MariaDB. Only your Compose file, `.env`, [which database you chose](install.md#a-database-server-you-already-have) and what you [try out in the folder `/plugins`](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/services.md#trying-it) aren't in it, so a backup also fits a server with another database. What HoardStuff downloaded, such as the model for keywords, is left out too, and downloaded again when it is needed. The two keys that your server makes for itself, `secret_key` and `backup_key`, stay out too, so that nobody can misuse them who gets hold of a backup. A new server makes its own.
 
 - **Room:** pictures and files that didn't change are shared between the backups and the data folder, so each new backup takes about as much room as the database. HoardStuff leaves at least 200 MB of the disk free.
 - **When something is wrong:** whoever runs the server sees a warning on their first page when a backup failed, or when the last one is more than a day late. A failed one is tried again after three hours.
@@ -52,6 +52,17 @@ If you change your mind, put back the backup that was made just before. If anyth
 - **Large files:** a proxy may stop them, such as Cloudflare at 100 MB. Copy the file to `data/backups` (or your own backup folder) instead, and it shows up on the page.
 - **On a new server:** you don't need an account first. See [below](#put-a-backup-back-on-a-new-server).
 - **Linked accounts** at other services may ask you to sign in there again.
+- **Programs and apps** that use the [API](api.md) need a new token, or to sign in again.
+- **What came from the marketplace** is checked again. If something can't be used here, the page names it before you say yes. That happens when it was changed, or when it is a test version and this server isn't a test build.
+
+#### Plugins without a signature
+
+Did you [add a plugin that the marketplace didn't sign](marketplace.md#add-a-package-from-a-file)? It is in the backup, but it is code that nobody checked, and somebody else could have put it there. So it only comes back when you say so:
+
+1. The server has to allow such plugins: `HOARDSTUFF_UNSIGNED_PLUGINS: "true"` under `environment` in the Compose file. On a new server, set that first and run `docker compose up -d`.
+2. Before you put the backup back, the page names each of them. Tick **Bring back these plugins too** only if you added them yourself.
+
+Without the tick, the server starts without them, and all the rest comes back. A backup from before HoardStuff kept these plugins changes nothing about those that are on the server now.
 
 ### Put a backup back on a new server
 
@@ -88,7 +99,7 @@ For when HoardStuff doesn't start any more.
 
 What was there before isn't lost. The old files are in `data/before-restore-…`, with the SQLite database if you use that. With PostgreSQL or MariaDB, a backup of the old database is made first. Delete the folder once all is well. If the old database is broken and can't be backed up, add `--discard-present` to the command.
 
-If anything doesn't fit, the command says what, and changes nothing. You can also name a downloaded file that you put in the backup folder, such as `restore hoardstuff-2027-01-31-030000.zip`. If it is locked, the command asks for the password.
+If anything doesn't fit, the command says what, and changes nothing. You can also name a downloaded file that you put in the backup folder, such as `restore hoardstuff-2027-01-31-030000.zip`. If it is locked, the command asks for the password. It also names [plugins without a signature](#plugins-without-a-signature), which only come back when you add `--unsigned-plugins-too`.
 
 A backup that was changed or damaged is refused here too. If it is all you have, and you know why it differs, such as from a failing disk, add `--even-if-changed`. Its database still has to be whole.
 

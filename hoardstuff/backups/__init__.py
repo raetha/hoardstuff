@@ -54,6 +54,7 @@ class Backup:
     things: int
     people: int
     size: int
+    knows_code: bool = False  # whether it says which plugins without a signature there were: older ones don't
 
     @property
     def name(self) -> str:
@@ -72,7 +73,8 @@ def read(path: Path) -> Backup | None:
         if made.tzinfo is None:
             return None
         said = [str(about[key])[:60] for key in ("why", "version")]
-        return Backup(path, made, *said, *(int(about[key]) for key in ("things", "people", "size")))
+        counts = [int(about[key]) for key in ("things", "people", "size")]
+        return Backup(path, made, *said, *counts, isinstance(about.get("unsigned"), list))
     except OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError:
         return None
 

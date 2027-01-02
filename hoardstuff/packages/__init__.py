@@ -117,9 +117,7 @@ def _from_data_folder(section: str, version: str, place: Path, key: str) -> Pack
     folder = place / section / key
     try:
         origin = installed.origin(place, section, key, version)
-        spec, locale = checking.look(folder, section)
-        if spec["version"] != version:
-            raise checking.Problems([f"it says it is version {spec['version']}"])
+        spec, locale = installed.look(place, section, key, version)
         return Package(spec, locale, folder, section, origin)
     except (signing.NotSigned, checking.Problems, OSError, ValueError, LookupError, TypeError) as exc:
         log.error("version %s of the package %s was left out: %s", version, key, exc)

@@ -89,7 +89,7 @@ def go_on(request, by: str, *, here: str, back: str, template: str, **about):
                 problem = str(error)
         elif step == "ready" and "sure" not in request.POST:
             problem = _("Tick the box first.")
-        elif step == "ready" and not _refused() and asking.go(request.POST.get("key", ""), by):
+        elif step == "ready" and not _refused() and asking.go(request.POST.get("key", ""), by, "code" in request.POST):
             step = "go"
         else:
             return redirect(here)
@@ -97,5 +97,5 @@ def go_on(request, by: str, *, here: str, back: str, template: str, **about):
         return closing(request, back=back, new=not by)
     if step not in ("locked", "opening", "ready"):
         return redirect(back)
-    about |= {"step": step, "found": now, "problem": problem}
+    about |= {"step": step, "found": now, "problem": problem, "code_too": "code" in request.POST}
     return render(request, template, about, status=400 if problem else 200)

@@ -1,10 +1,13 @@
 """The marketplace: what is signed, what may be added, which version is used, and its pages."""
 
+import importlib.util
 import io
 import json
+import marshal
 import shutil
 import zipfile
 from contextlib import nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -20,6 +23,7 @@ from hoardstuff.inventory.models import CollectionType
 from hoardstuff.lookup.http import SourceError
 from hoardstuff.market import arriving, catalog, listing, updates
 from hoardstuff.packages import checking, installed, releasing, signing
+from hoardstuff.plugins import loading
 
 KEY, OTHER, TESTER = (
     Ed25519PrivateKey.generate().private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
@@ -284,6 +288,34 @@ def test_what_was_changed_on_the_disk_does_not_run(market, data, harm):
     assert packages._every()["decks"].origin == "included"
 
 
+def test_compiled_code_never_runs(market, data):
+    """Python runs what it finds in __pycache__ instead of the code beside it, and that isn't signed."""
+    newer(market)
+    arriving.from_marketplace("decks")
+    code = data / "packages/decks-1.5.0/features/decks/__init__.py"
+    hidden = Path(importlib.util.cache_from_source(code))
+    hidden.parent.mkdir()
+    bad = compile("raise SystemExit('it ran')", str(code), "exec")
+    unchecked = (1).to_bytes(4, "little") + bytes(8)  # says that nobody has to compare it with the code
+    hidden.write_bytes(importlib.util.MAGIC_NUMBER + unchecked + marshal.dumps(bad))
+    with pytest.raises(SystemExit):
+        loading.load(code.parent, "tried")
+    package = packages._every()["decks"]
+    assert package.origin == "signed" and not hidden.exists()
+    assert loading.load(package.folder, "tried")
+
+
+def test_compiled_code_in_a_file_is_refused(market):
+    newer(market)
+    address = listing.latest().packages["decks"].newest.address
+    out = io.BytesIO(market.there[address])
+    with zipfile.ZipFile(out, "a") as file:
+        base = next(name for name in file.namelist() if name.endswith("/__init__.py")).removesuffix("__init__.py")
+        file.writestr(f"{base}__pycache__/__init__.cpython-315.pyc", b"x")
+    with pytest.raises(arriving.Refused, match="odd names"):
+        arriving.take(out.getvalue())
+
+
 def test_both_signatures_have_to_be_right():
     ours, others = (signing.sign(signing.LIST, b"said", key).split() for key in (KEY, OTHER))
     signing.check(signing.LIST, b"said", b" ".join(ours))
@@ -360,7 +392,7 @@ def test_code_from_anyone_needs_the_setting_and_a_yes(tmp_path, data, monkeypatc
 
 
 def test_code_that_a_backup_brings_does_not_run(tmp_path, data, monkeypatch):
-    """Even where unsigned code is allowed: a backup never fills the folder for it."""
+    """Not as a signed one, even where unsigned code is allowed."""
     monkeypatch.setenv("HOARDSTUFF_UNSIGNED_PLUGINS", "true")
     arriving.take(renamed(tmp_path, "features", "decks", "piles", "plugin.json"), trusted=True)
     (data / "unsigned/piles-1.0.0").rename(data / "packages/piles-1.0.0")

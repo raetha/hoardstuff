@@ -5,8 +5,8 @@
     /data/unsigned/shelfie-1.0.0/services/shelfie/…
 
 Code in the first folder only runs with the marketplace's signature, which is checked at each start, so a backup or
-someone who can write there can't bring any in. Code without one is in a folder of its own, which no backup holds, and
-only runs where whoever runs the server allows it in the container's configuration.
+someone who can write there can't bring any in. Code without one is in a folder of its own, which a backup only fills
+after a yes for that alone, and only runs where whoever runs the server allows it in the container's configuration.
 
 What is chosen is a file and not in the database, since the packages are read before there is one. Django isn't needed
 here either: `python -m hoardstuff.packages` runs without it."""
@@ -19,7 +19,7 @@ import secrets
 import shutil
 from pathlib import Path
 
-from hoardstuff import env
+from hoardstuff import VERSION, env
 
 from . import checking, signing
 
@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 HOLDS_CODE = ("features", "services")
 NAME = re.compile(rf"({checking.PACKAGE.pattern})-({checking.VERSION.pattern})", re.ASCII)
 CHOICES, CHANGED = "choices.json", ".changed"
+SIGNED_HERE, UNSIGNED = "packages", "unsigned"
 KEPT = 3  # versions of a package, so that one can go back
 
 
@@ -35,11 +36,11 @@ def data() -> Path:
 
 
 def root() -> Path:
-    return data() / "packages"
+    return data() / SIGNED_HERE
 
 
 def unsigned() -> Path:
-    return data() / "unsigned"
+    return data() / UNSIGNED
 
 
 def allows_unsigned() -> bool:
@@ -145,11 +146,11 @@ def changed() -> None:
 # ---- what is there
 
 
-def there() -> dict[str, list[tuple[str, str, Path]]]:
-    """By package, the section, version and folder of all that are in the data folder, the newest first. None of them is
-    checked yet."""
-    found = {}
-    for folder, sections in ((root(), checking.SECTIONS), (unsigned(), HOLDS_CODE)):
+def there(where: Path | None = None) -> dict[str, list[tuple[str, str, Path]]]:
+    """By package, the section, version and folder of all that are in the data folder, or another like it, the newest
+    first. None of them is checked yet."""
+    found, where = {}, where or data()
+    for folder, sections in ((where / SIGNED_HERE, checking.SECTIONS), (where / UNSIGNED, HOLDS_CODE)):
         for path in folder.iterdir() if folder.is_dir() else ():
             if not (name := NAME.fullmatch(path.name)) or path.is_symlink():
                 continue
@@ -163,6 +164,7 @@ def there() -> dict[str, list[tuple[str, str, Path]]]:
 def origin(folder: Path, section: str, key: str, version: str) -> str:
     """Whose word there is for a package: that of the marketplace ("signed") or nobody's ("own"). Raises NotSigned for
     code that may not run."""
+    forget_compiled(folder)
     try:
         signing.check_package(folder, section, key, version)
         return "signed"
@@ -170,6 +172,28 @@ def origin(folder: Path, section: str, key: str, version: str) -> str:
         if section in HOLDS_CODE and not (folder.parent == unsigned() and allows_unsigned()):
             raise
         return "own"
+
+
+def forget_compiled(folder: Path) -> None:
+    """Takes away what Python compiled of a package. It would run that instead of the code which is checked, and can't
+    tell who made it. Raises OSError when it can't be taken away, so that nothing of the package is used."""
+    for compiled in list(folder.rglob("__pycache__")):
+        try:
+            shutil.rmtree(compiled)
+        except FileNotFoundError:  # another process does the same
+            pass
+    if left := next(folder.rglob("__pycache__"), None):
+        raise OSError(f"{left} can't be removed")
+
+
+def look(folder: Path, section: str, key: str, version: str) -> tuple[dict, dict]:
+    """What a package in the data folder says, and its translations. Raises Problems when it can't be used here."""
+    spec, locale = checking.look(folder / section / key, section)
+    if spec["version"] != version:
+        raise checking.Problems([f"it says it is version {spec['version']}"])
+    if number(needed := spec.get("hoardstuff", "0.0.0")) > number(VERSION):
+        raise checking.Problems([f"it needs HoardStuff {needed} or later"])
+    return spec, locale
 
 
 # ---- adding and removing
