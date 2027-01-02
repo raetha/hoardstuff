@@ -71,7 +71,7 @@ class PartingForm(forms.Form):
             label=_("Where to put your %(things)s from %(name)s") % about,
             choices=[
                 *((pk, self._called(one)) for pk, one in to.items()),
-                (NEW, _("A new one for me, “%(name)s”") % {"name": said(shelf.type.name)}),
+                (NEW, _("A new one for me, “%(name)s”") % {"name": said(shelf.type.name, shelf.type)}),
                 *([(STAY, _("Stay there, with my name on them"))] if may_stay else []),
             ],
             # Nobody else gets to see them unless that is chosen.
@@ -116,7 +116,9 @@ class PartingForm(forms.Form):
 
 
 def _start(person, kind) -> Collection:
-    return Collection.objects.create(owner=person, type=kind, name=said(kind.name), wall=collecting.next_wall(person))
+    return Collection.objects.create(
+        owner=person, type=kind, name=said(kind.name, kind), wall=collecting.next_wall(person)
+    )
 
 
 def _move(person, shelf: Collection, to: Collection) -> int:

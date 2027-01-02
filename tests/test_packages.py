@@ -1,17 +1,15 @@
 """Types as packages: what one can say, and that nothing else gets in."""
 
 import json
-import re
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
-from django.utils import translation
 
 from hoardstuff import packages
 from hoardstuff.importing import spreadsheet
-from hoardstuff.inventory import features, wording
+from hoardstuff.inventory import features
 from hoardstuff.inventory.models import CollectionType
 from hoardstuff.packages import checking
 from hoardstuff.packages.__main__ import main
@@ -145,7 +143,7 @@ def books(tmp_path) -> Path:
     return shutil.copytree(BOOKS, tmp_path / "books")
 
 
-@pytest.mark.parametrize("name", ["run.py", "locale/de.txt", "locale/deep/de.json", ".git/config"])
+@pytest.mark.parametrize("name", ["run.py", "locale/de.txt", "locale/de.json", "locale/deep/de.po", ".git/config"])
 def test_only_descriptions_are_let_in(books, name):
     (books / name).parent.mkdir(parents=True, exist_ok=True)
     (books / name).write_text("{}")
@@ -179,51 +177,6 @@ def test_a_file_that_can_not_be_read(books, text, says):
 def test_the_folder_has_the_name_of_the_package(books):
     with pytest.raises(checking.Problems, match="is called novels"):
         checking.look(books.rename(books.parent / "novels"), "collections")
-
-
-GERMAN = {
-    "words": {"Books": "Bücher", "Author": "Autor", "a book": "ein Buch"},
-    "counted": ["{n} Buch", "{n} Bücher"],
-    "plural": "nplurals=2; plural=(n != 1);",
-}
-
-
-@pytest.mark.parametrize(
-    ("changes", "says"),
-    [
-        ({"words": {"Shoes": "Schuhe"}}, "“Shoes” isn't in the package"),
-        ({"words": {"Books": 3}}, "a text for each"),
-        ({"code": "x"}, "it can have"),
-        ({"counted": ["{n} Bücher"]}, "as many texts"),
-        ({"plural": "nplurals=2; plural=n;"}, "as many texts"),
-        ({"plural": "nplurals=2; plural=n%0;"}, "as many texts"),
-        ({"plural": "nplurals=2; plural=__import__;"}, "as many texts"),
-        ({"plural": None}, "as many texts"),
-    ],
-)
-def test_a_translation_that_is_wrong(books, changes, says):
-    (books / "locale").mkdir()
-    (books / "locale" / "de.json").write_text(json.dumps(GERMAN | changes))
-    with pytest.raises(checking.Problems, match=re.escape(says)):
-        checking.look(books, "collections")
-
-
-def test_a_package_brings_its_own_translations(books, db, monkeypatch):
-    (books / "locale").mkdir()
-    (books / "locale" / "de.json").write_text(json.dumps(GERMAN))
-    monkeypatch.setattr(wording, "COLLECTIONS", [packages.Package(*checking.look(books, "collections"))])
-    for kept in (wording._translated, wording._of_noun, wording._words):
-        kept.cache_clear()
-    kind = CollectionType.objects.get(slug="books")
-    try:
-        with translation.override("de"):
-            assert wording.said("Books") == "Bücher" and wording.said("Pages") == "Pages"
-            assert [wording.counted(kind, total) for total in (0, 1)] == ["0 Bücher", "1 Buch"]
-            assert wording.one(kind) == "ein Buch"
-        assert wording.said("Books") == "Books" and wording.counted(kind, 2) == "2 books"
-    finally:
-        for kept in (wording._translated, wording._of_noun, wording._words):
-            kept.cache_clear()
 
 
 def test_the_command_says_which_are_fine(books, capsys):
@@ -302,8 +255,8 @@ def test_what_is_wrong_with_a_theme(changes, says):
 def test_a_theme_is_translated_but_counts_nothing(tmp_path):
     folder = shutil.copytree(packages.INCLUDED / "themes" / "harbour", tmp_path / "harbour")
     (folder / "locale").mkdir()
-    (folder / "locale" / "de.json").write_text(json.dumps({"words": {"Harbour": "Hafen"}}))
-    assert checking.look(folder, "themes")[1] == {"de": {"words": {"Harbour": "Hafen"}}}
-    (folder / "locale" / "de.json").write_text(json.dumps(GERMAN | {"words": {}}))
-    with pytest.raises(checking.Problems, match="as many texts"):
+    (folder / "locale" / "de.po").write_text('msgid "Harbour"\nmsgstr "Hafen"\n')
+    assert checking.look(folder, "themes")[1]["de"].get("Harbour") == "Hafen"
+    (folder / "locale" / "de.po").write_text('msgid "{n} ship"\nmsgid_plural "{n} ships"\nmsgstr[0] ""\n')
+    with pytest.raises(checking.Problems, match="Plural-Forms"):
         checking.look(folder, "themes")

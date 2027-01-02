@@ -13,21 +13,22 @@ __all__ = ["GAMES", "REGULAR", "CardGame", "SmallPrint", "made_from", "of"]
 class _Said:
     """A word of a package, in the language of whoever is looking by the time it shows."""
 
-    def __init__(self, word: str):
-        self.word = word
+    def __init__(self, word: str, package: str):
+        self.word, self.package = word, package
 
     def __str__(self) -> str:
         from hoardstuff.inventory.wording import said  # it needs the apps to be there
 
-        return str(said(self.word))
+        return str(said(self.word, self.package))
 
 
-def _said(word: str):
-    return lazystr(_Said(word)) if word else ""
+def _said(word: str, package: str):
+    return lazystr(_Said(word, package)) if word else ""
 
 
 def made_from(spec: dict) -> CardGame:
     """The game that a package describes."""
+    package = spec["package"]
     name, *also = spec["is"]["maker"]
     finish = spec.get("choices", {}).get("finish", {})
     scanning = spec.get("plugins", {}).get("card-scanning", {})
@@ -37,10 +38,10 @@ def made_from(spec: dict) -> CardGame:
     return CardGame(
         name=name,
         also=tuple(also),
-        finishes={one: _said(how) for one, how in finish.get("options", {}).items()},
-        finish_hint=_said(finish.get("hint", "")),
+        finishes={one: _said(how, package) for one, how in finish.get("options", {}).items()},
+        finish_hint=_said(finish.get("hint", ""), package),
         look_alikes=tuple(
-            {code: _said(how) for code, how in group.items()} for group in scanning.get("look_alikes", ())
+            {code: _said(how, package) for code, how in group.items()} for group in scanning.get("look_alikes", ())
         ),
         small_print=SmallPrint(**printed),
         backs=tuple(int(one, 16) for one in scanning.get("backs", ())),

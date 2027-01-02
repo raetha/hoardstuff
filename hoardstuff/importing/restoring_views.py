@@ -145,7 +145,7 @@ def _rows(request, export: Export) -> list[dict]:
         rows.append({
             "at": str(number), "name": name, "fits": fits, "chosen": chosen if chosen in offered else "",
             "things": counted(kind, len(things)) if kind else len(things),
-            "type": said(kind.name) if kind else part.part("type").text("name", 60),
+            "type": said(kind.name, kind) if kind else part.part("type").text("name", 60),
             "owner": "" if mine else part.text("owner", 80),
             "new_type": kind is None,
         })  # fmt: skip

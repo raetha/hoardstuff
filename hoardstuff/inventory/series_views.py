@@ -35,7 +35,9 @@ def _by(asked) -> str:
 
 def _label(shelf, by: str) -> str:
     """What the page calls it: a series, a set, a theme or an artist."""
-    return (said(shelf.type.has.by_maker) or _("Made by")) if by else said(shelf.type.series_label)
+    return (
+        (said(shelf.type.has.by_maker, shelf.type) or _("Made by")) if by else said(shelf.type.series_label, shelf.type)
+    )
 
 
 def _to_add(shelf, spot, layout) -> str:

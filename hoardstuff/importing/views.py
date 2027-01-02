@@ -121,7 +121,7 @@ def _to_choose(lists: list[dict]) -> bool:
 
 def _choices(shelf) -> list[tuple[str, str]]:
     """What a column can be for this kind of collection."""
-    known = {spec.path: said(spec.label) for spec in details.fields_of(shelf)}
+    known = {spec.path: spec.called for spec in details.fields_of(shelf)}
     names = {**known, **OTHER_COLUMNS}
     return [
         ("", _("Leave it out")),
@@ -204,7 +204,7 @@ def check(request, pk, upload):
         if extras.is_on("wish-lists")
         else [],
         "wish_lists": WishList.objects.filter(owner=request.user),
-        "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name)})[:60],
+        "wish_name": (_("%(name)s I want") % {"name": said(shelf.type.name, shelf.type)})[:60],
         "tagged": len({tag.casefold() for _, record in found.records for tag in record.tags})
         if extras.is_on("lists")
         else 0,
@@ -235,7 +235,8 @@ def _save(request, shelf, waiting: Upload, found: Found):
     if wishes:
         on = wishing.named(
             request.user,
-            request.POST.get("wish_list", "").strip() or _("%(name)s I want") % {"name": said(shelf.type.name)},
+            request.POST.get("wish_list", "").strip()
+            or _("%(name)s I want") % {"name": said(shelf.type.name, shelf.type)},
         )
         wished = wishing.put(on, shelf.type, [record for _, record in left if record.group in wishes])
         messages.success(

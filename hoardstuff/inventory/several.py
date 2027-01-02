@@ -21,7 +21,7 @@ from . import additions, details, removing
 from .access import move_to, owners_for, shelve, shelves_of, targets_for
 from .models import Item
 from .places import Places
-from .wording import SERIES, said
+from .wording import SERIES
 
 MOST = 2000  # things in one go. The database is busy for all of it.
 # Alike for several things only by mistake, or asked about in another way.
@@ -351,4 +351,4 @@ def in_words(counts: Counter, most: int = 3) -> str:
 
 
 def label(one: details.Field) -> str:
-    return said(one.label) + (f" ({said(one.unit)})" if one.unit else "")
+    return one.called + (f" ({one.unit_called})" if one.unit else "")

@@ -38,7 +38,7 @@ def _columns(shelf) -> dict[Column, dict]:
         if not (heading := field.get("column")) or field["kind"] == "long":
             continue
         number, short = field["kind"] == "number", isinstance(heading, str)
-        label = said(heading if short else field["label"])
+        label = said(heading if short else field["label"], shelf.type)
         found[Column(field["key"], label, number, number or short or field["kind"] == "date")] = field
     return found
 
@@ -54,9 +54,9 @@ def _text(item, field: dict) -> str:
         return _("Up to %(most)s") % {"most": most} if most else ""
     if most and most != value:
         value = f"{value}–{most}"
-    value = said(value) if field["kind"] == "choice" else value
+    value = said(value, item.collection.type) if field["kind"] == "choice" else value
     value = clock.day(value) if field["kind"] == "date" else value
-    return f"{value} {said(field.get('unit', ''))}".strip()
+    return f"{value} {said(field.get('unit', ''), item.collection.type)}".strip()
 
 
 def fill(items) -> list[Column]:
@@ -65,8 +65,8 @@ def fill(items) -> list[Column]:
     It only reads fields that the thing's collection has for whoever looks, so what a public page leaves out stays
     out. Call private.withhold() first where some of it isn't for everyone who can open the collection."""
     shelves = {item.collection.pk: _columns(item.collection) for item in items}
-    called = {item.collection.type.series_label for item in items}
-    series = Column("series", said(called.pop()) if len(called) == 1 else _("Series"))
+    called = {said(item.collection.type.series_label, item.collection.type) for item in items}
+    series = Column("series", called.pop() if len(called) == 1 else _("Series"))
     texts = []
     for item in items:
         found = {column: _text(item, field) for column, field in shelves[item.collection.pk].items()}
@@ -86,13 +86,15 @@ def glance(item) -> list[Cell]:
     return [cell for cell in item.cells if cell.text and cell.column.key != marked]
 
 
-def headings(request, maker: str, sort: str) -> list[dict]:
-    """The columns that everything has. Each sorts by itself, with an empty *sort* when the order is fixed."""
+def headings(request, kind, sort: str) -> list[dict]:
+    """The columns that everything has. Each sorts by itself, with an empty *sort* when the order is fixed. *kind* is
+    the type of all the things, or None when there are several."""
+    maker = kind and said(kind.maker_label, kind) or _("Made by")
     kept = [(key, value) for key, value in request.GET.items() if key not in ("sort", "view", "page")]
     return [
         {
             "sort": key, "label": label, "number": key == "year", "on": key == sort,
             "href": f"?{urlencode([*kept, ('sort', key), ('view', 'list')])}" if sort else "",
         }
-        for key, label in (("title", _("Title")), ("maker", said(maker) or _("Made by")), ("year", _("Year")))
+        for key, label in (("title", _("Title")), ("maker", maker), ("year", _("Year")))
     ]  # fmt: skip

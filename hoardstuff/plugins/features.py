@@ -9,14 +9,15 @@ import io
 from pathlib import Path
 
 from django import forms
+from django.utils import translation
 from django.utils.timezone import localdate as today
-from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, gettext_noop, ngettext, pgettext
+from django.utils.translation import gettext_noop
 
 from hoardstuff.colors import text_on
 from hoardstuff.inventory.facets import plain
 from hoardstuff.inventory.wording import said
 
+from . import speaking
 from .asking import NotAsked
 from .here import Bundle, Found, Here, Row, Shelf, Thing, Told
 from .recognizing import Match, Printed, Prints, Recognizer
@@ -24,15 +25,17 @@ from .shown import Away, Shown
 
 __all__ = [
     "API", "Away", "Bundle", "Feature", "Found", "Here", "Match", "NotAsked", "Printed", "Prints", "Recognizer", "Row",
-    "Shelf", "Shown", "Sight", "Thing", "Told", "_", "arrays", "forms", "gettext_lazy", "gettext_noop", "ngettext",
-    "np",  # noqa: F822  from __getattr__
-    "page", "pgettext", "plain", "said", "text_on", "today",
+    "Shelf", "Shown", "Sight", "Thing", "Told", "arrays", "forms", "gettext_noop", "page", "plain", "said",
+    "text_on", "today",
+    "_", "gettext_lazy", "ngettext", "np", "pgettext", "pgettext_lazy",  # noqa: F822  from __getattr__
 ]  # fmt: skip
 
 API = 1  # raised when a plugin written for the one before would stop working
 
 
 def __getattr__(name: str):
+    if name in speaking.MARKS:
+        return speaking.mark(name)  # of the plugin that imports it
     if name != "np":
         raise AttributeError(name)
     from hoardstuff.numbers import np  # only for a plugin that asks for it, since it takes memory
@@ -97,7 +100,7 @@ class Feature:
     def size(self, here: Here, bundle: Bundle, rows: list[Row]) -> str:
         """How much is in something it keeps, such as "94 of 100 cards"."""
         many = sum(row.count for row in rows)
-        return ngettext("%(many)s thing", "%(many)s things", many) % {"many": many}
+        return translation.ngettext("%(many)s thing", "%(many)s things", many) % {"many": many}
 
     def part_for(self, here: Here, bundle: Bundle, thing: Thing) -> str:
         """The part of it that a thing goes in, unless someone says otherwise."""
