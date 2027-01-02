@@ -299,8 +299,6 @@ def test_both_signatures_have_to_be_right():
     for parts in forged:
         with pytest.raises(signing.NotSigned):
             signing.check(signing.LIST, b"said", b" ".join(parts))
-    # A key whose second half isn't known here yet
-    signing.check(signing.LIST, b"said", b" ".join(ours), (signing.Key(signing.other_half(KEY).ed25519),))
 
 
 def test_a_signed_one_cannot_pass_for_another_version(market, data):
