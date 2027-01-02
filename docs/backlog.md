@@ -27,7 +27,6 @@ Known work for later, most useful first within each group.
 - Let's Encrypt without an open port 80, by adding a record at the domain's DNS provider (DNS-01). Each provider needs its own code, so perhaps as plugins.
 - https for a home without a domain name: a certificate HoardStuff makes itself, which each device has to accept once.
 - Lock the backups on the server too, for a backup folder at someone else's. Each night would need the password, and unchanged pictures could no longer be shared (`docs/architecture.md`, "Backups").
-- Offer to put a backup back in the first steps of a new server. It now takes an account first, which the backup then replaces.
 - Prices from Amazon on wish lists. Its Creators API needs the key of an Associates account with recent sales, so it could only be a key that a server's owner fills in.
 - Plugins that add to all of HoardStuff (`docs/architecture.md`, "Towards plugins for the whole platform"), one step at a time, each with a plugin of ours that uses it. Loans, wish lists and lists stay built in, and show what each step has to be able to do:
   1. A part on the page of a thing, and one on the home page. Both only show something, so they can come first.
@@ -73,9 +72,20 @@ Known work for later, most useful first within each group.
 - Commercial agreements with TMDB, BoardGameGeek and IGDB, with Discogs before a paid service syncs with it, and with PriceCharting, BrickEconomy and Numista to show their prices at all, and a higher limit from Brickset. Scryfall forbids asking money for its data, so cards have to stay in what is free. Metron allows commercial use of its facts, but covers of comics need a decision (`docs/integrations.md`, "Metron").
 - Search across everyone's public collections. `pg_trgm` makes that quicker on PostgreSQL (`docs/architecture.md`, "Which database").
 
+## Home Assistant
+
+An integration for [Home Assistant](https://www.home-assistant.io), in a repository of its own, that reads from the API (`docs/guide/api.md`). Comparable ones, such as Mealie's and those people made for Homebox, ask for an address and a token and show numbers, so start there:
+
+- Sensors for how many things and copies there are, for everything and for each collection, and what they are worth. `/summary` gives all of it at once.
+- How many things are lent out and how many are late, so that an automation can remind someone.
+- The `server` number tells two servers apart, and recognizes one that moved to another address. When the token stops working, Home Assistant should ask for a new one.
+- Signing in instead of copying a token works with Home Assistant's own way for that (`LocalOAuth2ImplementationWithPkce`): register first at the server that someone names, with `https://my.home-assistant.io/redirect/oauth` as the address to come back to.
+- Later: wish lists as to-do lists, and an action to find where something is.
+- People first add it through HACS. To come with Home Assistant itself, its code that talks to HoardStuff has to be a package of its own on PyPI.
+
 ## A mobile app
 
-Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. It needs an API here first, with a way to sign in an app and to settle two changes to one thing. Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
+Once HoardStuff is solid, and probably in a repository of its own: an app that keeps a copy on the phone, lets people add and change things without a connection to the server, and syncs them later. It could also read and write [NFC tags](guide/tags.md) on an iPhone, where a page can't. It could look things up at the sources by itself when there is internet but no way home. The [API](guide/api.md) is there for it: it says what changed since the last time, and notices when two changed the same thing. People can sign in to it without copying a token (`docs/architecture.md`, "The API"). Until then the installed site has an offline copy that is only for looking (`docs/architecture.md`, "On a phone").
 
 ## Set aside
 

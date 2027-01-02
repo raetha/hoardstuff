@@ -3,7 +3,6 @@
 import json
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
@@ -11,6 +10,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, lookup, popups
+from hoardstuff.actions import Refused
 from hoardstuff.asked import number, numbers
 from hoardstuff.bundles import adding as into_bundle
 from hoardstuff.importing import filling
@@ -18,7 +18,7 @@ from hoardstuff.importing.models import Unfilled
 from hoardstuff.together import Clash
 
 from . import (
-    additions,
+    actions,
     art_views,
     boxes,
     copies,
@@ -32,10 +32,10 @@ from . import (
     values,
     whereabouts,
 )
-from .access import move_to, open_item, open_to_change, owners_for, targets_for
+from .access import open_item, open_to_change, owners_to_pick
 from .forms import CutForm, ItemForm, PictureForm
 from .models import Action, Item
-from .places import Places, put
+from .places import Places
 from .refresh import refresh
 from .searching import matching
 
@@ -346,23 +346,12 @@ def item_spread(request, pk):
 @require_POST
 def item_place(request, pk):
     """Says where a thing is now, which in a family isn't only for its owner to say."""
-    thing = open_item(request.user, pk)
-    seen = Places(request.user)
-    if thing.box_id or not seen.can_tell(thing):
-        raise PermissionDenied
-    place = seen.get(request.POST.get("to"))
-    if not place:
-        raise Http404
-    if not seen.can_put_in(thing, place):
-        raise PermissionDenied
-    if thing.place_id == place.pk:
-        messages.success(request, _("%(called)s is in %(place)s already.") % {"called": thing.called, "place": place})
-        return redirect("item", pk)
-    with history.doing(request.user, Action.Kind.PLACE, thing) as done:
-        if thing.box_id or not seen.can_put_in(thing, place):  # as it is now
-            raise Clash
-        put([thing], place)
-    history.tell(request, _("%(called)s is in %(place)s now.") % {"called": thing.called, "place": place}, done)
+    try:
+        did = actions.put_in(request.user, pk, number(request.POST.get("to")))
+    except Refused as no:
+        messages.success(request, no.says)
+    else:
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
@@ -392,39 +381,22 @@ def item_join(request, pk):
 
 @require_POST
 def picture_add(request, pk):
-    thing = open_to_change(request.user, pk)
-    form = PictureForm(request.POST, request.FILES)
-    if thing.pictures.count() >= covers.MOST:
-        messages.error(
-            request, _("A thing can have up to %(most)s pictures. Remove one first.") % {"most": covers.MOST}
-        )
-    elif form.is_valid():
-        with history.doing(request.user, Action.Kind.PICTURE, thing) as done:
-            given = form.cleaned_data
-            picture = covers.add(thing, given["picture"], by=request.user, caption=given["caption"])
-            history.note(thing, "picture", None, picture.name)
-            if not thing.cover:
-                with details.changing(thing, by=request.user):
-                    covers.choose(thing, picture)
-        history.tell(request, _("Picture added."), done)
-        if art_views.is_next(thing):
-            return redirect("art_cut", pk, picture.pk)
-    else:
-        messages.error(request, " ".join(form.errors.get("picture", [_("Choose a picture.")])))
-    return redirect("item", pk)
+    try:
+        did = actions.add_picture(request.user, pk, lambda _thing: PictureForm(request.POST, request.FILES))
+    except Refused as no:
+        says = no.says or " ".join(no.form.errors.get("picture", [_("Choose a picture.")]))
+        messages.error(request, says)
+        return redirect("item", pk)
+    history.tell(request, did.says, did.done)
+    return redirect("art_cut", pk, did.beside.pk) if art_views.is_next(did.thing) else redirect("item", pk)
 
 
 @require_POST
 def picture_change(request, pk, picture):
     """Makes a picture the cover, or takes it away."""
-    thing = open_to_change(request.user, pk)
-    chosen = get_object_or_404(thing.pictures, pk=picture)
-    with history.doing(request.user, Action.Kind.PICTURE, thing) as done, details.changing(thing, by=request.user):
-        if "remove" in request.POST:
-            covers.drop(thing, chosen)
-        else:
-            covers.choose(thing, chosen)
-    history.tell(request, _("Picture removed.") if "remove" in request.POST else _("That's the cover now."), done)
+    work = actions.remove_picture if "remove" in request.POST else actions.choose_cover
+    did = work(request.user, pk, picture)
+    history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
@@ -478,50 +450,33 @@ def spine_cut(request, pk, picture):
 
 @require_POST
 def item_move(request, pk):
-    thing = open_item(request.user, pk)
-    if not thing.can_move(request.user):
-        raise PermissionDenied
-    target = next((s for s in targets_for(request.user, thing) if str(s.pk) == request.POST.get("to")), None)
-    if target is None:
-        messages.error(request, _("Choose where to move it."))
-        return redirect("item", pk)
-    along = additions.that_go_along(thing, request.user) if "along" in request.POST else []
-    with history.doing(request.user, Action.Kind.MOVE, thing) as done:
-        for one in [thing, *(one for one in along if one.can_move(request.user))]:
-            move_to(one, target, by=request.user)
-    history.tell(request, _("%(title)s is in %(name)s now.") % {"title": thing.title, "name": target.name}, done)
+    try:
+        did = actions.move(request.user, pk, number(request.POST.get("to")), along="along" in request.POST)
+    except Refused as no:
+        messages.error(request, no.says)
+    else:
+        history.tell(request, did.says, did.done)
     return redirect("item", pk)
 
 
 def item_edit(request, pk):
-    thing = open_to_change(request.user, pk)
     if request.method != "POST":
-        return _edit_page(request, thing, _edit_form(request, thing))
-    # Held before it is read, so that the form lies beside what others saved until now.
-    with history.doing(request.user, Action.Kind.EDIT, pk) as done:
         thing = open_to_change(request.user, pk)
-        before = details.snapshot(thing)
-        form = _edit_form(request, thing)
-        if not form.is_valid():
-            return _edit_page(request, thing, form)
-        form.put()
-        if form.cleaned_data["cover_file"]:
-            photo = covers.add(thing, form.cleaned_data["cover_file"], by=request.user)
-            covers.choose(thing, photo)
-        elif "cover_clear" in request.POST and (shown := thing.pictures.filter(name=thing.cover).first()):
-            covers.drop(thing, shown)
-        details.save(thing, before, by=request.user)
-    values.soon(thing)  # another grade or finish has another price
-    history.tell(request, _("Saved."), done)
-    if form.cleaned_data["cover_file"] and art_views.is_next(thing):
-        return redirect("art_cut", pk, photo.pk)
+        return _edit_page(request, thing, _edit_form(request, thing))
+    try:
+        did = actions.edit(
+            request.user, pk, lambda thing: _edit_form(request, thing), uncover="cover_clear" in request.POST
+        )
+    except Refused as no:
+        return _edit_page(request, no.form.instance, no.form)
+    history.tell(request, did.says, did.done)
+    if did.beside and art_views.is_next(did.thing):
+        return redirect("art_cut", pk, did.beside.pk)
     return redirect("item", pk)
 
 
 def _edit_form(request, thing) -> ItemForm:
-    owners = owners_for(thing.collection, request.user)
-    if thing.belongs_to not in owners:
-        owners = []
+    owners = owners_to_pick(thing, request.user)
     given = (request.POST, request.FILES) if request.method == "POST" else ()
     return ItemForm(
         *given, instance=thing, shelf=thing.collection, seen=Places(request.user), owners=owners,

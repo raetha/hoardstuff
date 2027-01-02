@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.middleware import LoginRequiredMiddleware
 from django.contrib.auth.views import redirect_to_login
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.backups import asking, restoring
 from hoardstuff.importing import receiving
 
-from . import devices, two_step
+from . import access, devices, two_step
 from .models import User
 
 
@@ -29,6 +29,8 @@ class FirstRunMiddleware:
         if not self.ready:
             self.ready = User.objects.exists()
         allowed = (reverse("setup"), reverse("health"), "/words/", f"/{settings.STATIC_URL.strip('/')}/")
+        if not self.ready and request.path.startswith("/api/"):
+            return JsonResponse({"status": 503, "code": "not_set_up"}, status=503)
         if not self.ready and not request.path.startswith(allowed):
             return redirect("setup")
         return self.get_response(request)
@@ -43,6 +45,8 @@ class DeviceMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if getattr(request, "token", None):  # a program, which isn't signed in in any browser
+            return self.get_response(request)
         before = request.user.is_authenticated
         if before and not devices.still_signed_in(request):
             logout(request)
@@ -151,9 +155,10 @@ class BodyLimitMiddleware:
             most = receiving.MOST
             # Before anything reads the form: that much doesn't fit where other uploads wait, which is in memory.
             request.upload_handlers = [receiving.OnDisk(request)]
-        if request.path == reverse("backup_send") and request.user.is_staff:
+        runs_it = request.path == reverse("backup_send") and request.user.is_staff
+        if runs_it or (request.path == reverse("setup_backup_send") and access.sets_up(request)):
             # Asked before it comes in, since that can take longer than a confirmation lasts.
-            if two_step.confirmed(request):
+            if not runs_it or two_step.confirmed(request):
                 most, request.may_send_backup = asking.MOST_SENT, True
                 where = {"where": settings.DATA_DIR, "prefix": f"{restoring.SENT}-"}
                 request.upload_handlers = [receiving.OnDisk(request, **where)]

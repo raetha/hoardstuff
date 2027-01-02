@@ -3,46 +3,38 @@
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
+from hoardstuff.actions import Refused
 from hoardstuff.asked import number, page_of
 from hoardstuff.bundles import keeping as bundles
 from hoardstuff.lending import loans
 
-from . import history, tags
+from . import history, place_actions, tags
 from .access import shelve, shelves_of
 from .forms import PlaceForm
 from .models import Action, Item, Place
-from .places import Places, put, take_away
+from .place_actions import open_place
+from .places import Places, put
 from .searching import matching
 
 SHOWN = 100
 
 
-def open_place(user, pk, *, change: bool = False) -> tuple[Places, Place]:
-    places = Places(user, change=change)
-    if found := places.get(pk):
-        return places, found
-    raise Http404
-
-
 def everywhere(request):
     """All the places someone sees, and a form to add one."""
     if request.method == "POST":
-        with transaction.atomic():
-            places = Places(request.user, change=True)
-            form = PlaceForm(request.POST, seen=places, instance=Place())
-            if form.is_valid():
-                made, done = _add(request.user, form)
-                history.tell(request, _("%(made)s added.") % {"made": made}, done)
-                return redirect("places")
+        try:
+            did = place_actions.add(request.user, lambda seen: PlaceForm(request.POST, seen=seen, instance=Place()))
+        except Refused as no:
+            form, places = no.form, no.form.seen
+        else:
+            history.tell(request, did.says, did.done)
+            return redirect("places")
     else:
         places = Places(request.user)
         form = PlaceForm(seen=places, instance=Place(), initial={"parent": request.GET.get("in", "")})
@@ -59,25 +51,23 @@ def everywhere(request):
     return render(request, "places.html", context)
 
 
-def _add(user, form) -> tuple[Place, history.Doing]:
-    with history.doing(user, Action.Kind.PLACES) as done:
-        made = form.save()
-        done.beside.made_place(made)
-    return made, done
-
-
 def place_new(request):
     """Adds a place, inside the one whose page it was started from."""
-    with transaction.atomic():
-        saving = request.method == "POST"
-        places = Places(request.user, change=saving)
-        around = places.get(request.GET.get("in"))
-        given = (request.POST,) if saving else ()
-        form = PlaceForm(*given, seen=places, instance=Place(), initial={"parent": around.pk if around else ""})
-        if saving and form.is_valid():
-            made, done = _add(request.user, form)
-            history.tell(request, _("%(made)s added.") % {"made": made}, done)
-            return redirect("place", made.parent_id) if made.parent_id else redirect("places")
+    places = Places(request.user)
+    around = places.get(request.GET.get("in"))
+    started = {"parent": around.pk if around else ""}
+    if request.method == "POST":
+        try:
+            did = place_actions.add(
+                request.user, lambda seen: PlaceForm(request.POST, seen=seen, instance=Place(), initial=started)
+            )
+        except Refused as no:
+            form = no.form
+        else:
+            history.tell(request, did.says, did.done)
+            return redirect("place", did.thing.parent_id) if did.thing.parent_id else redirect("places")
+    else:
+        form = PlaceForm(seen=places, instance=Place(), initial=started)
     return render(request, "place_new.html", {"form": form, "around": around})
 
 
@@ -107,36 +97,27 @@ def at(request, code):
 
 
 def place_edit(request, pk):
+    places, here = open_place(request.user, pk)  # also for the page, which doesn't show what was typed as its name
+    form = PlaceForm(instance=here, seen=places)
     if request.method == "POST":
-        with transaction.atomic():
-            places, here = open_place(request.user, pk, change=True)
-            name = here.name
-            form = PlaceForm(request.POST, instance=here, seen=places)
-            if form.is_valid():
-                with history.doing(request.user, Action.Kind.PLACES) as done:
-                    done.beside.watch_places(here)
-                    form.save()
-                history.tell(request, _("Saved."), done)
-                return redirect("place", pk)
-            here.name = name  # not what was typed, which may be refused
-    else:
-        places, here = open_place(request.user, pk)
-        form = PlaceForm(instance=here, seen=places)
+        try:
+            did = place_actions.edit(
+                request.user, pk, lambda seen, place: PlaceForm(request.POST, instance=place, seen=seen)
+            )
+        except Refused as no:
+            form = no.form
+        else:
+            history.tell(request, did.says, did.done)
+            return redirect("place", pk)
     context = {"form": form, "place": here, "around": here.trail[-2] if len(here.trail) > 1 else None}
     return render(request, "place_form.html", context | {"can_delete": places.can_delete(here)})
 
 
 @require_POST
 def place_delete(request, pk):
-    with transaction.atomic():
-        places, here = open_place(request.user, pk, change=True)
-        if not places.can_delete(here):
-            raise PermissionDenied
-        with history.doing(request.user, Action.Kind.PLACES) as done:
-            done.beside.watch_places(here)
-            done.beside.took_away(pk, take_away(here))
-    history.tell(request, _("%(name)s deleted.") % {"name": here.name}, done)
-    return redirect("place", here.parent_id) if here.parent_id else redirect("places")
+    did = place_actions.delete(request.user, pk)
+    history.tell(request, did.says, did.done)
+    return redirect("place", did.thing.parent_id) if did.thing.parent_id else redirect("places")
 
 
 def place_fill(request, pk):

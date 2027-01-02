@@ -136,7 +136,7 @@ def test_sign_ins_and_requests_are_logged_with_the_address(client, people, caplo
 
 def test_no_address_with_a_token_reaches_the_request_log():
     for pattern in get_resolver().url_patterns:
-        if "token" in str(pattern.pattern):
+        if "token>" in str(pattern.pattern):
             shown = str(pattern.pattern).replace("<str:", "").replace(">", "")
             assert "token" not in loggable(f"/{shown}"), shown
     assert loggable("/a\nb/") == "/a%0Ab/"

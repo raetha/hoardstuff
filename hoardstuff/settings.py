@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "hoardstuff.tracking",
     "hoardstuff.importing",
     "hoardstuff.market",
+    "hoardstuff.api",
 ]
 MIDDLEWARE = [
     # First: everything after it relies on who a request is from and whether it came over https.
@@ -62,6 +63,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "hoardstuff.api.tokens.TokenMiddleware",
     "hoardstuff.languages.LanguageMiddleware",
     "hoardstuff.accounts.middleware.DeviceMiddleware",
     "hoardstuff.clock.ClockMiddleware",

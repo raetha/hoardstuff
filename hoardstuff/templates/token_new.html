@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{% translate "Make a token" %} · {% endblock %}
+{% block main %}
+<div class="wrap narrow">
+  <div class="head"><h1>{% translate "Make a token" %}</h1></div>
+  <p>{% translate "A program that has it gets in as you, without your password or second step. Make one for each program, so that you can take it back from one of them." %}</p>
+  <form method="post">{% csrf_token %}<fieldset><legend>{% translate "For which program" %}</legend>
+    {% for field in form %}{% include "_field.html" %}{% endfor %}
+    <div class="row"><button class="btn go">{% translate "Make a token" %}</button><a class="btn" data-cancel href="{% url 'account' %}#programs">{% translate "Cancel" %}</a></div></fieldset></form>
+</div>
+{% endblock %}

@@ -11,16 +11,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import Resolver404, resolve
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from hoardstuff import asked, clock, extras, lookup, siteconfig
+from hoardstuff.actions import Refused
 from hoardstuff.lists.models import ThingList
 from hoardstuff.wishes.models import Wish
 
-from . import additions, belongings, details, history, place_undoing, spines, undoing
+from . import actions, additions, belongings, details, history, place_undoing, spines, undoing
 from .access import open_to_change, shelves_of
-from .models import CHANGES_ALL, JOINED, Action, Item, ItemChange, Place
+from .models import JOINED, Action, Item, ItemChange, Place
 from .places import Places
 
 SHOWN = 100  # things of one action
@@ -171,18 +171,11 @@ class _Rows:
 
 
 def _tell(request, outcome, done, single: bool) -> None:
-    if not outcome.changed:
-        messages.error(request, f"{_('Nothing changed.')} {outcome.rest}".strip())
-        return
-    again = done and done.kind == Action.Kind.REDO
-    text = _("Done again.") if again else _("Undone.")
-    if not single and again:
-        text = ngettext("%(total)s thing changed again.", "%(total)s things changed again.", outcome.changed)
-        text %= {"total": outcome.changed}
-    elif not single:
-        text = ngettext("%(total)s thing is as it was.", "%(total)s things are as they were.", outcome.changed)
-        text %= {"total": outcome.changed}
-    history.tell(request, f"{text} {outcome.rest if outcome.kept else ''}".strip(), done)
+    says = undoing.says(outcome, done, single)
+    if outcome.changed:
+        history.tell(request, says, done)
+    else:
+        messages.error(request, says)
 
 
 # ---- one thing
@@ -221,22 +214,6 @@ def item_restore(request, pk):
 # ---- what people did
 
 
-def _within(user, shelves: dict) -> Q:
-    """The changes of others that this person could undo: to things that they may change."""
-    managed = [shelf.pk for shelf in shelves.values() if shelf.role in CHANGES_ALL]
-    joint = [shelf.pk for shelf in shelves.values() if shelf.joint and shelf.role == "member"]
-    return (
-        Q(item__collection__in=managed)
-        | Q(item__owner=user, item__collection__in=list(shelves))
-        | Q(item__owner=None, item__added_by=user, item__collection__in=joint)
-    )
-
-
-def _reach(user, shelves: dict) -> Q:
-    mine = Q(action__by=user, item__collection__in=list(shelves))
-    return (mine | _within(user, shelves)) & ~Q(item__gone=JOINED)
-
-
 def _others(user, shelves: dict) -> set[int]:
     """Everyone who may have changed something that this person can change too."""
     return {person.pk for shelf in shelves.values() for person in (shelf.owner, *shelf.roles)} - {user.pk}
@@ -248,17 +225,17 @@ def changes(request):
     there = ItemChange.objects.filter(action=OuterRef("pk")).exclude(item__gone=JOINED).order_by()
     found = Q(by=user) & (Q(also__isnull=False) | Exists(there.filter(item__collection__in=list(shelves))))
     if others and not mine:
-        found |= Q(by__in=others) & Exists(there.filter(_within(user, shelves)))
+        found |= Q(by__in=others) & Exists(there.filter(undoing.within(user, shelves)))
     off = [kind for key, kind in OF.items() if not extras.is_on(key)]
     page = asked.page_of(request, Action.objects.filter(found).exclude(kind__in=off).select_related("by"), PER_PAGE)
-    rows = ItemChange.objects.filter(_reach(user, shelves), action__in=[action.pk for action in page]).order_by()
+    rows = ItemChange.objects.filter(undoing.reach(user, shelves), action__in=[action.pk for action in page]).order_by()
     counts = {row["action"]: row for row in rows.values("action").annotate(total=Count("pk"), first=Min("item"))}
     things = Item.everything.in_bulk([row["first"] for row in counts.values()])
     for action in page:
         row = counts.get(action.pk, {"total": 0})
         action.thing = things.get(row.get("first"))
         action.more = 0 if action.kind == Action.Kind.APART else row["total"] - 1
-        action.beside = len(_beside_things(action)) if action.by_id == user.pk and not action.thing else 0
+        action.beside = len(undoing.beside(action)) if action.by_id == user.pk and not action.thing else 0
         action.wishes = _wishes(action) if action.beside else []
         action.places = _places(action) if action.beside else []
     context = {
@@ -288,25 +265,9 @@ def _places(action) -> list[dict]:
     return place_undoing.told(action.by, kept) if kept else []
 
 
-def _beside_things(action) -> set[str]:
-    also = action.also or {}
-    found = {pk for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
-    return found | {f"{name}-{pk}" for name in ("wishes", "places") for pk in also.get(name, {})}
-
-
-def _open(request, pk):
-    """An action with what this person may see of it."""
-    shelves = shelves_of(request.user)
-    action = get_object_or_404(Action.objects.select_related("by"), pk=pk)
-    rows = action.changes.filter(_reach(request.user, shelves)).select_related("by", "action").order_by("pk")
-    if not rows.exists() and not (action.by == request.user and action.also):
-        raise Http404
-    return action, rows, shelves
-
-
 def change(request, pk):
     """One action, thing by thing."""
-    user, (action, rows, shelves) = request.user, _open(request, pk)
+    user, (action, rows, shelves) = request.user, undoing.open_action(request.user, pk)
     total = rows.count()
     shown = list(rows[:SHOWN])
     things = undoing.open_things(user, shown, shelves)
@@ -339,7 +300,7 @@ def _said_beside(also: dict) -> dict:
 @require_POST
 def undo_one(request, pk):
     """Undoes an action for one of its things only."""
-    _action, rows, _shelves = _open(request, pk)
+    _action, rows, _shelves = undoing.open_action(request.user, pk)
     one = get_object_or_404(rows, pk=asked.number(request.POST.get("change")))
     outcome, done = undoing.undo(request.user, [one])
     _tell(request, outcome, done, True)
@@ -348,15 +309,12 @@ def undo_one(request, pk):
 
 @require_POST
 def undo(request, pk):
-    action, rows, _shelves = _open(request, pk)
-    if not action.can_undo:
-        messages.error(
-            request, _("That can't be undone.") if action.final else _("That was undone already.")
-        )  # fmt: skip
-        return redirect(_back(request, "changes"))
-    everything = list(action.changes.select_related("action"))
-    outcome, done = undoing.undo(request.user, everything, action=action)
-    _tell(request, outcome, done, len(everything) < 2 and len(_beside_things(action)) < 2)
+    try:
+        did = actions.undo(request.user, pk)
+    except Refused as no:
+        messages.error(request, no.says)
+    else:
+        history.tell(request, did.says, did.done)
     return redirect(_back(request, "changes"))
 
 

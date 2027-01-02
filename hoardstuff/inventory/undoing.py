@@ -12,16 +12,19 @@ from itertools import batched
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import prefetch_related_objects
+from django.db.models import Q, prefetch_related_objects
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from hoardstuff.seeing import keeping
 
 from . import additions, belongings, boxes, copies, covers, details, history, place_undoing, removing, several, spines
 from .access import owners_for, shelve, shelves_of
-from .models import ADDS, CHANGES_ALL, Action, Item, ItemChange, Picture, Place
+from .models import ADDS, CHANGES_ALL, JOINED, Action, Item, ItemChange, Picture, Place
 from .places import Places
 
 DAYS, MONEY = ("acquired_on", "valued_on"), ("price", "value")
@@ -614,3 +617,53 @@ def _beside(user, also: dict, shelves, beside: history.Beside, outcome: Outcome)
             changed.add(pk)
         mine.save()
     outcome.changed = max(outcome.changed, len(changed))
+
+
+# ---- what people did, and who may undo it
+
+
+def within(user, shelves: dict) -> Q:
+    """The changes of others that this person could undo: to things that they may change."""
+    managed = [shelf.pk for shelf in shelves.values() if shelf.role in CHANGES_ALL]
+    joint = [shelf.pk for shelf in shelves.values() if shelf.joint and shelf.role == "member"]
+    return (
+        Q(item__collection__in=managed)
+        | Q(item__owner=user, item__collection__in=list(shelves))
+        | Q(item__owner=None, item__added_by=user, item__collection__in=joint)
+    )
+
+
+def reach(user, shelves: dict) -> Q:
+    mine = Q(action__by=user, item__collection__in=list(shelves))
+    return (mine | within(user, shelves)) & ~Q(item__gone=JOINED)
+
+
+def beside(action) -> set[str]:
+    also = action.also or {}
+    found = {pk for rows in (*also.get("lists", {}).values(), also.get("yours", {})) for pk in rows}
+    return found | {f"{name}-{pk}" for name in ("wishes", "places") for pk in also.get(name, {})}
+
+
+def open_action(user, pk: int):
+    """An action with what this person may see of it."""
+    shelves = shelves_of(user)
+    action = get_object_or_404(Action.objects.select_related("by"), pk=pk)
+    rows = action.changes.filter(reach(user, shelves)).select_related("by", "action").order_by("pk")
+    if not rows.exists() and not (action.by == user and action.also):
+        raise Http404
+    return action, rows, shelves
+
+
+def says(outcome: Outcome, done: Action | None, single: bool) -> str:
+    """What undoing came to. *single* is for what was about one thing."""
+    if not outcome.changed:
+        return f"{_('Nothing changed.')} {outcome.rest}".strip()
+    again = done and done.kind == Action.Kind.REDO
+    text = _("Done again.") if again else _("Undone.")
+    if not single and again:
+        text = ngettext("%(total)s thing changed again.", "%(total)s things changed again.", outcome.changed)
+        text %= {"total": outcome.changed}
+    elif not single:
+        text = ngettext("%(total)s thing is as it was.", "%(total)s things are as they were.", outcome.changed)
+        text %= {"total": outcome.changed}
+    return f"{text} {outcome.rest if outcome.kept else ''}".strip()

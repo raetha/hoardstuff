@@ -24,10 +24,12 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
-from hoardstuff import backups, serving
+from hoardstuff import backups, serving, siteconfig
+from hoardstuff.accounts import access
 from hoardstuff.accounts.models import User
 from hoardstuff.backups import asking, closed, doubting, locking, making, restoring, sealing, unpacking
-from hoardstuff.inventory.models import Item, Place
+from hoardstuff.inventory.models import Collection, Item, Place
+from hoardstuff.setup import databases
 from tests.test_backups import _change_everything, _files, _present, _pretend, data  # noqa: F401, a fixture
 
 URL = "/settings/backups/"
@@ -588,6 +590,134 @@ def test_without_the_container_there_is_the_command(alex, monkeypatch):
     assert "docker compose run --rm hoardstuff restore" in page and 'type="file"' not in page
     alex.post(RESTORE, {"name": backups.every()[0].name})
     assert not _step()
+
+
+# ---- on a new server, before there is an account
+
+CHOOSE, SETUP_RESTORE = "/setup/backup/", "/setup/backup/restore/"
+SEND = f"{CHOOSE}send/"
+
+
+@pytest.fixture
+def settled(monkeypatch):
+    """The data folder of these tests names another database than they use."""
+    monkeypatch.setattr(databases, "changing", lambda: False)
+
+
+@pytest.fixture
+def new(client, server, book, data, settled):  # noqa: F811
+    """A backup of a server that is gone, as a file, and a browser that gave the code of a new one."""
+    siteconfig.save("url", "https://things.example.org")
+    siteconfig.save("https_only", "true")
+    content = _zip(making.make("when asked"))
+    Item.everything.all().delete()
+    Collection.objects.all().delete()
+    User.objects.all().delete()
+    siteconfig.save("https_only", "")
+    for path in data.iterdir():
+        if path.name != "secret_key":
+            restoring.shutil.rmtree(path) if path.is_dir() else path.unlink()
+    backups.folder().mkdir()
+    client.post(reverse("setup"), {"code": access.setup_code()})
+    return client, content
+
+
+def _sent(content: bytes) -> dict:
+    return {"file": SimpleUploadedFile("backup.zip", content)}
+
+
+@pytest.mark.django_db
+def test_a_stranger_cant_put_a_backup_back(client, server, data, settled):  # noqa: F811
+    large = bytes(2 * 1024 * 1024)
+    for address in (CHOOSE, SETUP_RESTORE):
+        assert client.get(address).url == client.post(address, {"name": "x", "sure": "1"}).url == reverse("setup")
+    assert client.post(SEND, _sent(b"x")).url == reverse("setup")
+    assert client.post(SEND, _sent(large)).status_code == 413
+    client.cookies["setup"] = "open"
+    assert client.post(SEND, _sent(large)).status_code == 413
+    assert not _step() and not list(data.glob(".restoring*"))
+
+
+def test_the_code_opens_nothing_once_there_is_an_account(client, server, people, data, settled):  # noqa: F811
+    client.post(reverse("setup"), {"code": access.setup_code()})
+    answer = client.get(reverse("home"))
+    access.remember_code(answer)
+    client.cookies["setup"] = answer.cookies["setup"].value
+    for address in (CHOOSE, SETUP_RESTORE, SEND):
+        assert client.post(address, {**_sent(b"x"), "name": "x", "sure": "1"}).url == "/"
+    assert client.post(SEND, _sent(bytes(2 * 1024 * 1024))).status_code == 413
+    assert not _step()
+
+
+@whole
+@pytest.mark.parametrize("files_left", [False, True])
+def test_a_new_server_starts_with_a_backup(new, server, data, files_left):  # noqa: F811
+    client, content = new
+    assert CHOOSE in client.get(reverse("setup_server")).text
+    if files_left:
+        (data / "media/files").mkdir(parents=True)
+        (data / "media/files/receipt.pdf").write_bytes(b"its database is gone")
+    assert SEND in client.get(CHOOSE).text
+    assert client.post(SEND, _sent(content)).url == SETUP_RESTORE
+    page = client.get(SETUP_RESTORE).text
+    assert "Alex" in page and "new server" in page and "sends everyone to" in page
+    assert asking.now()["only_at"] == "https://things.example.org"
+    assert client.get(CHOOSE).url == SETUP_RESTORE
+    key = asking.now()["key"]
+    assert "Tick the box" in client.post(SETUP_RESTORE, {"key": key}).text and not server
+    answer = client.post(SETUP_RESTORE, {"key": key, "sure": "1"})
+    assert (
+        answer.status_code == 503 and f'data-next="{CHOOSE}"' in answer.text and "what is here now" not in answer.text
+    )
+    assert server == [(os.getppid(), signal.SIGTERM)]
+    # Nobody can make an account that would be gone in a moment.
+    assert client.post(reverse("setup_account"), {"username": "late"}).status_code == 503
+
+    _put_in()
+    assert (data / "media/covers/one.webp").read_bytes() == b"picture"
+    assert (data / "secret_key").read_text() == "key" and not backups.every()
+    left = [path / "media/files/receipt.pdf" for path in data.glob("before-restore-*")]
+    assert [path.read_bytes() for path in left] == ([b"its database is gone"] if files_left else [])
+    if connection.vendor == "sqlite":  # there the tests' own database stays as it is
+        assert _present(data) == {"The Hobbit"}
+        User.objects.create_user("alex", password="x", name="Alex", is_staff=True, email="alex@example.org")
+    look = client.get(CHOOSE, headers={"X-Only-Looking": "1"})  # closed.js, before it opens the page
+    assert look.url == URL and "setup" not in look.cookies
+    answer = client.get(CHOOSE)
+    assert answer.url == URL and not answer.cookies["setup"].value
+    page = client.get(URL, follow=True).text
+    assert "Sign in with the password you had" in page and "asked for it" not in page
+    assert client.get(CHOOSE).url == "/"
+    client.force_login(User.objects.get(username="alex"))
+    page = client.get(URL).text
+    assert "The backup is put back" in page and "asked for it" not in page
+    assert ("before-restore-" in page) == files_left
+
+
+@whole
+def test_what_goes_wrong_on_a_new_server_is_told_there(new, server, data):  # noqa: F811
+    client, content = new
+    assert "Choose a file" in client.post(SEND, {}, follow=True).text
+    client.post(SEND, _sent(b"rubbish"))
+    assert _step() == "failed" and "wasn&#x27;t put back" in client.get(CHOOSE).text.replace("'", "&#x27;")
+    client.post(SEND, _sent(b"".join(locking.lock([content], PASSWORD))))
+    assert "Password of the backup" in client.get(SETUP_RESTORE).text
+    client.post(SETUP_RESTORE, {"password": PASSWORD})
+    assert "Not since it was locked" in client.get(SETUP_RESTORE).text
+    assert client.post(SETUP_RESTORE, {"stop": "1"}).url == CHOOSE
+    assert not _step() and "Put a backup back" in client.get(CHOOSE).text
+
+
+@whole
+def test_backups_on_another_disk_are_offered(new, server, data):  # noqa: F811
+    client, content = new
+    (backups.folder() / "mine.zip").write_bytes(content)
+    assert "mine.zip" in client.get(CHOOSE).text
+    client.post(SETUP_RESTORE, {"file": "mine.zip"})
+    assert _step() == "ready"
+    account = {"name": "Sam", "username": "sam", "password": "a-long-secret", "address": "sam@example.org"}
+    assert client.post(reverse("setup_account"), account).url == reverse("setup_ready")
+    assert not _step() and not (data / restoring.WORK).exists()
 
 
 # ---- being cut off

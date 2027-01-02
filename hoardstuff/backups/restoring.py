@@ -25,9 +25,11 @@ from django.db import DatabaseError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils.translation import gettext as _
 
-from hoardstuff import env, kept
+from hoardstuff import env, kept, siteconfig
 from hoardstuff.accounts.models import Device, User
+from hoardstuff.api.models import Token
 from hoardstuff.siteconfig import copying, structure
+from hoardstuff.siteconfig.models import Setting
 
 from . import (
     ABOUT,
@@ -122,6 +124,7 @@ def _bring_up_to_date(there) -> None:
     # A browser that was signed out since would be let in again.
     Session.objects.using(ALIAS).all().delete()
     Device.objects.using(ALIAS).all().delete()
+    Token.objects.using(ALIAS).all().delete()  # one that was removed since would work again
 
 
 def _write_anew(database: Path) -> None:
@@ -155,10 +158,20 @@ def _who_runs_this() -> set[str]:
         return set()
 
 
+def _only_at() -> str:
+    """The https address where the backup sends everyone, which may not lead to this machine yet."""
+    saved = dict(Setting.objects.using(ALIAS).filter(key__in=["url", "https_only"]).values_list("key", "value"))
+    fixed = {key: siteconfig.get(key) for key in ("url", "https_only") if siteconfig.OPTIONS[key].pinned}
+    url = {**saved, **fixed}
+    only = siteconfig.on(url.get("https_only", "")) and url.get("url", "").startswith("https://")
+    return url["url"] if only else ""
+
+
 def _what_is_in(database: Path) -> dict:
     with copying.known_as(ALIAS, env.database("", database.parent)) as there:
         found = User.objects.using(ALIAS).filter(is_active=True, is_staff=True).order_by("pk")
         admins = {person.username: str(person) for person in found}
+        only_at = _only_at()
         with there.cursor() as cursor:
             cursor.execute("PRAGMA journal_mode=DELETE")
     if not admins:
@@ -171,6 +184,7 @@ def _what_is_in(database: Path) -> dict:
         "new_admins": [shown[username] for username in shown if now and username not in now],
         "things": making.count(database, "inventory_item"),
         "people": making.count(database, "accounts_user"),
+        "only_at": only_at,
     }
 
 
@@ -384,13 +398,18 @@ def restore(
             source = _find(name)
             found = prepare(source, ask() if is_locked(source) else "", changed_too=changed_too)
             tell(SEALS[found["seal"]])
-            aside = f"{making.SET_ASIDE}{datetime.now():%Y-%m-%d-%H%M%S}"
+            aside = dated()
             begin(aside=aside, back_up=keep_present and connection.vendor != "sqlite")
             put_in(tell)
             here(RESTORE_STATE).unlink(missing_ok=True)  # whoever typed the command knows how it went
             return here(aside)
     except OSError as error:
         raise Failed(f"{error.strerror or error}: {error.filename}") from error
+
+
+def dated() -> str:
+    """A folder for what was here, that stays."""
+    return f"{making.SET_ASIDE}{datetime.now():%Y-%m-%d-%H%M%S}"
 
 
 def begin(*, aside: str = ASIDE, back_up: bool = True) -> None:
