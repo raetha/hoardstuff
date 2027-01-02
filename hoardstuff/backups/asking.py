@@ -25,7 +25,7 @@ from django.utils.translation import gettext as _
 from hoardstuff.accounts.models import User
 from hoardstuff.jobs import every as each
 
-from . import RESTORE_STATE, Failed, folder, locking, making, note, read, restoring, state
+from . import RESTORE_STATE, Failed, carried, folder, locking, making, note, read, restoring, state
 
 log = logging.getLogger(__name__)
 
@@ -160,8 +160,9 @@ def prepare(source: Path, password: str) -> None:
             note(RESTORE_STATE, step="ready", key=secrets.token_hex(8), **found)
 
 
-def go(key: str, by: str) -> bool:
-    """Has HoardStuff stop serving and put it back. False when it isn't what is ready."""
+def go(key: str, by: str, code_too: bool = False) -> bool:
+    """Has HoardStuff stop serving and put it back, with *code_too* also the plugins in it that aren't signed. False
+    when it isn't what is ready."""
     found = state(RESTORE_STATE)
     if found.get("step") != "ready" or not secrets.compare_digest(found["key"].encode(), key.encode()):
         return False
@@ -170,7 +171,7 @@ def go(key: str, by: str) -> bool:
     # Files without any account are from a server whose database is gone or elsewhere. A backup of them couldn't be
     # put back, so they stay as they are, in a folder of their own.
     lost = not User.objects.exists() and making.has_files()
-    restoring.begin(**({"aside": restoring.dated()} if lost else {}))
+    restoring.begin(**({"aside": restoring.dated()} if lost else {}), code=carried.of(found, code_too))
     # Gunicorn finishes what is busy, stops, and starts docker/entrypoint.py again (hoardstuff/serving.py).
     os.kill(os.getppid(), signal.SIGTERM)
     return True

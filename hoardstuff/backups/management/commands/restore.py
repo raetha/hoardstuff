@@ -26,7 +26,12 @@ class Command(BaseCommand):
             help="Also use a backup that is damaged, or that somebody changed since it was made.",
         )  # fmt: skip
 
-    def handle(self, *args, name, discard_present, even_if_changed, **options):
+        parser.add_argument(
+            "--unsigned-plugins-too", action="store_true",
+            help="Also bring back plugins that the marketplace didn't sign. They hold code that nobody checked.",
+        )  # fmt: skip
+
+    def handle(self, *args, name, discard_present, even_if_changed, unsigned_plugins_too, **options):
         if not name:
             for backup in every():
                 made = f"{timezone.localtime(backup.made):%Y-%m-%d %H:%M}"
@@ -37,7 +42,8 @@ class Command(BaseCommand):
         try:
             aside = restore(
                 name, self.stdout.write,
-                keep_present=not discard_present, changed_too=even_if_changed, ask=_password,
+                keep_present=not discard_present, changed_too=even_if_changed, code_too=unsigned_plugins_too,
+                ask=_password,
             )  # fmt: skip
         except Failed as error:
             raise CommandError(str(error)) from error

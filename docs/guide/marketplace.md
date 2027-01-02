@@ -80,7 +80,7 @@ Services and features that the marketplace didn't sign aren't accepted, because 
       HOARDSTUFF_UNSIGNED_PLUGINS: "true"
 ```
 
-It can't be turned on in the browser, so that someone who gets into your account can't do it. Take it out again, and that code no longer runs. A backup leaves out such code, so keep the file.
+It can't be turned on in the browser, so that someone who gets into your account can't do it. Take it out again, and that code no longer runs. It is in your backups, and [comes back from one](upkeep.md#plugins-without-a-signature) only when you say so.
 
 ## Make one yourself
 

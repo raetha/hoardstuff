@@ -28,6 +28,7 @@ from django.utils.translation import gettext as _
 from hoardstuff import env, kept, siteconfig
 from hoardstuff.accounts.models import Device, User
 from hoardstuff.api.models import Token
+from hoardstuff.packages import installed
 from hoardstuff.siteconfig import copying, structure
 from hoardstuff.siteconfig.models import Setting
 
@@ -37,6 +38,7 @@ from . import (
     DATABASE,
     RESTORE_STATE,
     Failed,
+    carried,
     doubting,
     folder,
     locking,
@@ -219,7 +221,8 @@ def prepare(source: Path, password: str = "", *, changed_too: bool = False) -> d
         (work / ABOUT).unlink()
         if not (work / DATABASE).is_file():
             raise Failed(_("This isn't a whole HoardStuff backup."))
-        found = _database(work / DATABASE)
+        brought = carried.look(work, backup.knows_code and seal != sealing.CHANGED)
+        found = _database(work / DATABASE) | brought
         about = {"made": backup.made.isoformat(), "version": backup.version, "seal": seal, "locked": locked}
         return {**about, **found}
     except OSError as error:
@@ -245,7 +248,7 @@ def _database_files() -> list[str]:
     return [f"{DATABASE}{end}" for end in ("", "-wal", "-shm", "-journal")]
 
 
-def _plan(aside: str) -> dict:
+def _plan(aside: str, code: str) -> dict:
     """What goes and what comes, by name. Worked out once: later it can't be seen any more."""
     lite = connection.vendor == "sqlite"
     if not (here(WORK) / DATABASE).is_file():
@@ -253,6 +256,10 @@ def _plan(aside: str) -> dict:
     goes = [path.name for path in settings.DATA_DIR.iterdir() if making.comes_back(path.name)]
     goes += [name for name in _database_files() if lite and here(name).exists()]
     comes = [path.name for path in here(WORK).iterdir() if lite or path.name not in _database_files()]
+    if code == carried.STAYS:
+        goes = [name for name in goes if name != installed.UNSIGNED]
+    if code != carried.COMES:
+        comes = [name for name in comes if name != installed.UNSIGNED]
     return {"aside": aside, "goes": goes, "comes": comes}
 
 
@@ -298,7 +305,7 @@ def _replace(tell: Callable[[str], None]) -> None:
         if not lite:
             call_command("migrate", interactive=False, verbosity=0)
         before = _back_up_present(tell) if now.get("back_up") and User.objects.exists() else ""
-        note(RESTORE_STATE, before=before, plan=_plan(now["aside"]))
+        note(RESTORE_STATE, before=before, plan=_plan(now["aside"], now.get("code", carried.STAYS)))
     connection.close()
     _swap(state(RESTORE_STATE)["plan"])
     if not lite:
@@ -387,7 +394,7 @@ def is_locked(source: Path) -> bool:
 
 def restore(
     name: str, tell: Callable[[str], None] = lambda line: None, *,
-    keep_present: bool = True, changed_too: bool = False, ask: Callable[[], str] = str,
+    keep_present: bool = True, changed_too: bool = False, code_too: bool = False, ask: Callable[[], str] = str,
 ) -> Path:  # fmt: skip
     """Puts a backup in the place of everything here. Gives the folder where the old files are."""
     folder().mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -398,8 +405,10 @@ def restore(
             source = _find(name)
             found = prepare(source, ask() if is_locked(source) else "", changed_too=changed_too)
             tell(SEALS[found["seal"]])
+            for line in carried.told(found, code_too):
+                tell(line)
             aside = dated()
-            begin(aside=aside, back_up=keep_present and connection.vendor != "sqlite")
+            begin(aside=aside, back_up=keep_present and connection.vendor != "sqlite", code=carried.of(found, code_too))
             put_in(tell)
             here(RESTORE_STATE).unlink(missing_ok=True)  # whoever typed the command knows how it went
             return here(aside)
@@ -412,6 +421,6 @@ def dated() -> str:
     return f"{making.SET_ASIDE}{datetime.now():%Y-%m-%d-%H%M%S}"
 
 
-def begin(*, aside: str = ASIDE, back_up: bool = True) -> None:
-    """From here on it goes on until it is done, also after a restart."""
-    note(RESTORE_STATE, step="go", aside=aside, back_up=back_up, tries=0, plan=None, before="", error="")
+def begin(*, aside: str = ASIDE, back_up: bool = True, code: str = carried.STAYS) -> None:
+    """From here on it goes on until it is done, also after a restart. *code* is what carried.py says."""
+    note(RESTORE_STATE, step="go", aside=aside, back_up=back_up, code=code, tries=0, plan=None, before="", error="")

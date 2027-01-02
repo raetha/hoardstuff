@@ -48,6 +48,7 @@ class NotSigned(Exception):
 
 
 def fingerprints(folder: Path) -> dict[str, str]:
+    """Without what Python compiled, which installed.forget_compiled takes away before any of it could run."""
     return {
         path.relative_to(folder).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sorted(folder.rglob("*"))
