@@ -1,4 +1,4 @@
-"""Coin books and stamp books: which coin goes in which place, and what is missing."""
+"""Coin books: which coin goes in which place, and what is missing."""
 
 from datetime import date
 from importlib import import_module
@@ -34,13 +34,6 @@ def facts_of(item):
 @pytest.fixture
 def coins(people):
     return Collection.objects.create(owner=people["robin"], name="Coins", type=CollectionType.objects.get(slug="coins"))
-
-
-@pytest.fixture
-def stamps(people):
-    return Collection.objects.create(
-        owner=people["robin"], name="Stamps", type=CollectionType.objects.get(slug="stamps")
-    )
 
 
 def coin(shelf, title="Lincoln cent", year=None, mint="", variety="", value="1 cent", maker="United States", **more):
@@ -176,7 +169,6 @@ def test_a_book_of_ones_own():
     ]  # fmt: skip
     assert [slot.label for slot in found if slot.beside] == ["1950-G mule"]
     assert len(places.read("1-9999\n1000-2999 A B C")) <= places.MOST
-    assert [slot.number for slot in places.read("1-3\n12a Penny Black", stamps=True)] == ["1", "2", "3", "12a"]
 
 
 def test_several_years_in_one_line_are_a_place_each():
@@ -245,27 +237,6 @@ def test_leaving_a_place_out(robin, coins, people):
     robin.post(count, {"again": key})
     book.refresh_from_db()
     assert "left_out" not in book.data
-
-
-def test_stamps(robin, stamps):
-    form = {"name": "Early ones", "maker": "United Kingdom", "lines": "1-3\n1840 Penny Black"}
-    made = robin.post(address("own", stamps), form)
-    Item.objects.create(collection=stamps, title="Penny Red", maker="UK", data={"catalogue_number": "Michel 3"})
-    Item.objects.create(collection=stamps, title="Penny Black", maker="UK", year=1840)
-    Item.objects.create(collection=stamps, title="Something else", maker="UK", year=1840)
-    page = robin.get(made.url)
-    assert [spot.title for spot in page.context["laid"].of("here")] == ["3", "Penny Black"]
-    assert not page.context["laid"].unsure
-    edit = address("edit", stamps, Bundle.objects.get().pk)
-    assert robin.post(edit, form | {"lines": " "}).status_code == 200
-    robin.post(edit, form | {"lines": "3"})
-    assert robin.get(made.url).context["laid"].total == 1
-    robin.post(address("delete", stamps, Bundle.objects.get().pk))
-    assert not Bundle.objects.exists() and stamps.items.count() == 3
-
-
-def test_starting_a_stamp_book_speaks_of_stamps(robin, stamps):
-    assert "coins" not in robin.get(address("start", stamps)).text.split("<main")[1]
 
 
 def test_who_may_do_what(client, coins, people, shelf):

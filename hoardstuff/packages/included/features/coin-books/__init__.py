@@ -1,11 +1,11 @@
-"""Coin books and stamp books: a place for each coin or stamp someone wants, filled by what they have."""
+"""Coin books: a place for each coin someone wants, filled by what they have."""
 
 from itertools import groupby
 
 from hoardstuff.plugins.features import Away, Bundle, Feature, Here, Shown, _, gettext_lazy, page
 
 from .form import BookForm
-from .laying import Laid, is_for_stamps, lay_out, name_of, new_from, show
+from .laying import Laid, lay_out, name_of, new_from, show
 from .places import design_for
 from .printed import BOOKS, by_key
 
@@ -23,12 +23,11 @@ class CoinBooks(Feature):
         return name_of(data, name)
 
     def begin(self, here):
-        words = _("Start with a stamp book") if is_for_stamps(here) else _("Start with a coin book")
-        return {here.view_address("books"): words}
+        return {here.view_address("books"): _("Start with a coin book")}
 
     def view(self, here, key):
         books = sorted(here.bundles("book"), key=lambda book: book.n)  # as they were started
-        return Shown("books.html", {"books": lay_out(here, books), "stamps": is_for_stamps(here)})
+        return Shown("books.html", {"books": lay_out(here, books)})
 
     # ---- one book
 
@@ -48,7 +47,6 @@ class CoinBooks(Feature):
         context = {
             "book": book, "laid": laid, "listed": here.asked.get("show") == "missing",
             "groups": [group for group in groups if group[2]], "elsewhere": laid.of("elsewhere"),
-            "stamps": is_for_stamps(here),
         }  # fmt: skip
         return Shown("book.html", context, laid.name, wide=True)
 
@@ -57,7 +55,7 @@ class CoinBooks(Feature):
         for spot in laid.spots:
             if spot.here:
                 continue
-            new, label = new_from(here, laid, spot.slot), spot.slot.label
+            new, label = new_from(laid, spot.slot), spot.slot.label
             spot.add = here.add_address(**new) if here.shelf.can_add else ""
             called = " ".join(filter(None, (new["title"], label if label not in new["title"] else "")))
             spot.wish = here.wish_address(called, new["maker"], new["year"])
@@ -67,7 +65,7 @@ class CoinBooks(Feature):
         """Leaves one place out, or counts it again."""
         here.alone()
         book = here.bundle("book", n)
-        known = {slot.key for slot in design_for(book, is_for_stamps(here)).slots}
+        known = {slot.key for slot in design_for(book).slots}
         left_out = set(book.data.get("left_out", ())) & known
         if (leave := here.posted.get("leave")) in known:
             left_out.add(leave)
@@ -88,21 +86,20 @@ class CoinBooks(Feature):
     def new(self, here: Here):
         """Which book to start: one of ours, or their own."""
         here.only_managers()
-        stamps = is_for_stamps(here)
         if here.is_form:
             printed = by_key().get(here.posted.get("printed", ""))
-            if printed is None or stamps:
+            if printed is None:
                 raise here.not_there()
             here.alone()
             there = (book for book in here.bundles("book") if book.data.get("printed") == printed.key)
             book = next(there, None) or here.start("book", printed.name, {"printed": printed.key})
             return Away(book.href)
         started = {book.data.get("printed"): book for book in here.bundles("book")}
-        offered = [] if stamps else lay_out(here, BOOKS)
+        offered = lay_out(here, BOOKS)
         for laid in offered:
             laid.book = started.get(laid.design.printed.key)
         groups = [(_(name), list(some)) for name, some in groupby(offered, key=lambda laid: laid.design.printed.group)]
-        return Shown("start.html", {"groups": groups, "stamps": stamps}, _("Start a book"), wide=True)
+        return Shown("start.html", {"groups": groups}, _("Start a book"), wide=True)
 
     @page("own/")
     def own(self, here: Here):
@@ -118,7 +115,7 @@ class CoinBooks(Feature):
 
     def _form(self, here: Here, book: Bundle | None):
         now = book.data | {"name": book.name} if book else {}
-        form = BookForm(here.posted if here.is_form else None, now, stamps=is_for_stamps(here))
+        form = BookForm(here.posted if here.is_form else None, now)
         if here.is_form and form.is_valid():
             said = dict(form.cleaned_data)
             name = said.pop("name")

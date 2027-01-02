@@ -130,9 +130,9 @@ Of a card people care about each copy: its corners, its finish, its grade. They 
 
 ### Coin books and stamp books
 
-Coins have no source that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books are our own. They are a plugin, `coin-books`, in the marketplace's repository, and how they work is in its [docs/coin-books.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/coin-books.md). A type has them when its package names the plugin, and says whether they are of coins or of stamps.
+Coins have no source that lets us keep its list (`docs/integrations.md`, "Coin and stamp lists"), so the books are our own. They are a plugin, `coin-books`, in the marketplace's repository, and how they work is in its [docs/coin-books.md](https://github.com/raetha/hoardstuff-marketplace/blob/dev/docs/coin-books.md). Stamp books are another, `stamp-books`, so that a server can have either without the other. They were one at first: a migration and `importing/restoring.py` give stamp books from then to the new one. A type has them when its package names the plugin.
 
-What fills a place is worked out when a page asks, from what each coin says it is. For that the plugin goes over every coin that a person can see: `Here.alike` in `plugins/here.py` keeps what it makes of each in memory until something changes, for each collection by itself and never for a person, since what they may see differs.
+What fills a place is worked out when a page asks, from what each coin or stamp says it is. For that the plugin goes over every one that a person can see: `Here.alike` in `plugins/here.py` keeps what it makes of each in memory until something changes, for each collection by itself and never for a person, since what they may see differs.
 
 The choices above a collection (`inventory/narrowing.py`) come from fields with `pick`, and the year for coins and stamps. A field that is private never is one.
 

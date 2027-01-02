@@ -447,7 +447,10 @@ class Restorer:
         """Decks and coin books that aren't here yet, by name. A card that is in a deck here stays there."""
         room = {}
         for one in [*part.parts("bundles"), *_before_bundles(part)]:
-            kind = kinds.named(one.code("plugin", 30), one.code("kind", 30))
+            plugin = one.code("plugin", 30)
+            if plugin == "coin-books" and "stamp-books" in self.shelf.type.plugins:
+                plugin = "stamp-books"  # they were one plugin in older exports
+            kind = kinds.named(plugin, one.code("kind", 30))
             if not kind or not kind.fits(self.shelf) or self.role not in (ADDS if kind.owned else CHANGES_ALL):
                 continue
             name, named = one.text("name", Bundle.LONGEST), one.text("owner")

@@ -587,6 +587,19 @@ def test_decks_and_coin_books_as_exports_had_them_before(robin):
     ]
 
 
+def test_stamp_books_from_when_the_plugin_for_coins_had_them(robin):
+    says = {"lines": "1-3", "left_out": ["||||||1"]}
+    shelf = {
+        "name": "Old stamps", "type": {"key": "stamps", "name": "Stamps"}, "owner": "Robin", "items": [],
+        "bundles": [{"plugin": "coin-books", "kind": "book", "name": "Early ones", "says": says}],
+        "slot_books": [{"name": "Older ones", "lines": "4-6"}],
+    }  # fmt: skip
+    document = {"format": "hoardstuff-export", "format_version": 1, "collections": [shelf]}
+    bring_back(robin, json.dumps(document).encode())
+    found = {book.name: (book.plugin, book.data) for book in Bundle.objects.all()}
+    assert found == {"Early ones": ("stamp-books", says), "Older ones": ("stamp-books", {"lines": "4-6"})}
+
+
 @pytest.mark.parametrize(
     "bundle",
     [

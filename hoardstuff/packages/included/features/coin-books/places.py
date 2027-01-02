@@ -1,4 +1,4 @@
-"""The places in a book: which there are, from the lines that say so, and which of them a coin or a stamp goes in.
+"""The places in a book: which there are, from the lines that say so, and which of them a coin goes in.
 
 Nothing says which coin is in which place. It is worked out when a page asks, from what each coin says it is, so a
 coin fills its place in every book it belongs in, and leaves it when it is sold. One that fits but doesn't say
@@ -11,7 +11,7 @@ from functools import cached_property, lru_cache
 
 from hoardstuff.plugins.features import Bundle, plain, today
 
-from .facts import LONGEST, Facts, country, number, value, words
+from .facts import LONGEST, Facts, country, value, words
 from .printed import BOOKS, CHECKED, US, Printed, by_key
 
 MOST = 1500  # places in one book
@@ -25,10 +25,9 @@ class Slot:
     mint: str = ""  # empty for a coin without a mark
     marked: bool = False  # it is on the coin, also when it is a P
     variety: str = ""
-    title: str = ""  # its design, or what a stamp is called
+    title: str = ""  # its design
     face_value: str = ""
     maker: str = ""
-    number: str = ""  # in a catalogue
     beside: bool = False  # a rarity: shown after the book, and not counted
     guessed: bool = False  # it follows from the years before it, and nobody checked yet that it was made
 
@@ -39,8 +38,8 @@ class Slot:
 
     @cached_property
     def key(self) -> str:
-        """What it is known by when someone leaves it out."""
-        parts = (str(self.year or ""), self.mint, self.variety, self.title, self.face_value, self.maker, self.number)
+        """What it is known by when someone leaves it out. The last part was for stamps, which had books here once."""
+        parts = (str(self.year or ""), self.mint, self.variety, self.title, self.face_value, self.maker, "")
         return "|".join(plain(part) if part else "" for part in parts)[:300]
 
 
@@ -72,29 +71,16 @@ def _coins(line: str, us: bool, marked_from: int | None, this_year: int) -> list
     return found
 
 
-def _stamps(line: str) -> list[Slot]:
-    if several := re.fullmatch(r"#?\s?(\d{1,6})\s?[-–]\s?(\d{1,6})", line):
-        first, last = int(several[1]), int(several[2])
-        return [Slot(str(n), number=str(n)) for n in range(first, min(last, first + MOST) + 1)]
-    if dated := re.fullmatch(r"(1[89]\d\d|20\d\d)\s+(\D.*)", line):
-        return [Slot(dated[2], year=int(dated[1]), title=dated[2])]
-    if numbered := re.fullmatch(r"#?\s?([A-Za-z]{0,3}\d{1,6}[A-Za-z]{0,3})(?:\s+(.*))?", line):
-        return [Slot(" ".join(filter(None, numbered.groups())), number=numbered[1], title=numbered[2] or "")]
-    return [Slot(line, title=line)]
-
-
 @lru_cache(maxsize=200)
-def _read(
-    lines: str, stamps: bool, us: bool, marked_from: int | None, checked: int, this_year: int
-) -> tuple[Slot, ...]:
+def _read(lines: str, us: bool, marked_from: int | None, checked: int, this_year: int) -> tuple[Slot, ...]:
     found = {}
     for line in lines.splitlines():
         text = line.strip()[:LONGEST]
         beside, text = text.startswith("?"), text.removeprefix("?").strip()
         if text:
             # Several years in one line, as in "1980 S, 1981 S", are a place each.
-            parts = [text] if stamps or "|" in text else re.split(r"\s*[,;]\s*(?=\d{4}\b)", text)
-            asked = _stamps(text) if stamps else [s for part in parts for s in _coins(part, us, marked_from, this_year)]
+            parts = [text] if "|" in text else re.split(r"\s*[,;]\s*(?=\d{4}\b)", text)
+            asked = (slot for part in parts for slot in _coins(part, us, marked_from, this_year))
             for slot in asked:
                 guessed = bool(checked and slot.year and slot.year > checked)
                 slot = replace(slot, beside=beside or guessed, guessed=guessed)
@@ -102,19 +88,16 @@ def _read(
         if len(found) >= MOST:
             break
     slots = list(found.values())[:MOST]
-    if not stamps:
-        slots.sort(key=lambda slot: slot.year or 0)
+    slots.sort(key=lambda slot: slot.year or 0)
     return tuple(slots)
 
 
-def read(
-    lines: str, *, stamps: bool = False, us: bool = False, marked_from: int | None = None, checked: int = 0
-) -> tuple[Slot, ...]:
+def read(lines: str, *, us: bool = False, marked_from: int | None = None, checked: int = 0) -> tuple[Slot, ...]:
     """The places that these lines ask for, each once: by year, and otherwise as they were written.
 
     *marked_from* is only known for our own books, and so is *checked*, the last year that is sure: see
     printed.py."""
-    return _read(lines, stamps, us, marked_from, checked, today().year)
+    return _read(lines, us, marked_from, checked, today().year)
 
 
 @dataclass(frozen=True)
@@ -195,10 +178,6 @@ class Design:
             if wanted and has and wanted != has:
                 return False
             sure = sure and (not wanted or bool(has))
-        if slot.number:
-            if facts.number:
-                return (sure or None) if facts.number == number(slot.number) else False
-            return bool(slot.title) and plain(slot.title) == facts.title and (sure or None)
         if self.with_marks and slot.year:
             mint = "" if facts.mint == "P" and country(slot.maker or self.maker) == "us" else facts.mint
             if mint != slot.mint:
@@ -210,7 +189,7 @@ class Design:
     def _names(self, at: int, near: list[int], facts: Facts) -> bool:
         """Whether it is of this place's design, where there are several."""
         slot = self.slots[at]
-        if not slot.title or slot.number or slot.title == slot.face_value:
+        if not slot.title or slot.title == slot.face_value:
             return True
         said = facts.words.replace("washingtonquarter", "quarter")
         bare = re.sub(r" (nickel|dime|quarter|half dollar)$", "", slot.title)
@@ -233,11 +212,11 @@ def _design_of(printed: Printed, this_year: int) -> Design:
     return Design(slots, printed.maker, printed.face_value, printed.coin, printed.known_by, printed)
 
 
-def design_for(book: Bundle, stamps: bool) -> Design:
+def design_for(book: Bundle) -> Design:
     """What is in a book that someone has."""
     said = book.data
     if printed := by_key().get(said.get("printed")):
         return design_of(printed)
     maker = said.get("maker", "")
-    slots = read(said.get("lines", ""), stamps=stamps, us=country(maker) == "us")
+    slots = read(said.get("lines", ""), us=country(maker) == "us")
     return Design(slots, maker, said.get("face_value", ""), book.name)

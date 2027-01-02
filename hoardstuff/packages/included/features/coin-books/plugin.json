@@ -1,9 +1,10 @@
 {
   "format": 1,
   "package": "coin-books",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "changes": "Only for coins. Stamp books are a plugin of their own now, so you can have either without the other.",
   "name": "Coin books",
-  "about": "Books with a place for every coin of a series, or every stamp you are after: what you have fills its place, and the rest shows what is missing.",
+  "about": "Books with a place for every coin of a series: what you have fills its place, and the rest shows what is missing.",
   "permissions": {
     "things": "read",
     "people": true

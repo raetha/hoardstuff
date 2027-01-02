@@ -582,6 +582,9 @@ class Command(BaseCommand):
                 stamps, alex, title, country, year, "Study > Drawer", face_value=face_value,
                 catalogue_number=number, state=state,
             )  # fmt: skip
+        classics = "1840 Penny Black\n1840 Twopenny Blue\n1864 Penny Red\n1953 Inland mail\n1967 Machin definitive"
+        said = {"maker": "United Kingdom", "lines": classics}
+        bundles.start(named("stamp-books", "book"), stamps, "British classics", said)
 
         walls = shelf(alex, "On our walls", "art", "slate")
         for title, artist, year, kind, medium, shows, size, picture in rows(ART):

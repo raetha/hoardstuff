@@ -16,7 +16,7 @@ and a country that joins the euro are for people to look up, once a year: script
 A P is only on a coin where the line says 1943-P, or from the year `marked_from` on.
 
 A key is stored with each book that someone started, so never rename one, and never change what a line says of a coin
-that was there: what someone left out is known by it. No stamps: every catalogue's numbers are its publisher's."""
+that was there: what someone left out is known by it."""
 
 from dataclasses import dataclass
 from functools import cache
