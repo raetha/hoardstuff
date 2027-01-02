@@ -20,7 +20,7 @@ from hoardstuff.wishes.models import Wish
 
 from . import additions, belongings, details, history, spines, undoing
 from .access import open_to_change, shelves_of
-from .models import CHANGES_ALL, Action, Item, ItemChange
+from .models import CHANGES_ALL, JOINED, Action, Item, ItemChange
 from .places import Places
 from .wording import said
 
@@ -53,7 +53,8 @@ class _Rows:
     def _label(self, thing, path: str) -> str:
         names = {
             "collection": _("Collection"), "box": _("In the box set"), "same_as": _("Which work it is"),
-            "made": _("Added"), "apart": _("Copies"), "removed": _("Removed"), "picture": _("Picture"),
+            "made": _("Added"), "apart": _("Copies"), "joined": _("Copies"),
+            "removed": _("Removed"), "picture": _("Picture"),
             "goes_with": _("Goes with"), "spine": _("Its spine on the shelf"), "files": _("Files"),
             "tags": _("Codes on it"), "loans": _("Loans"), "asked": _("Asked to borrow it"),
         }  # fmt: skip
@@ -90,6 +91,8 @@ class _Rows:
                 return _("A picture") if value["name"] else _("Drawn, as someone chose")
             case "files" | "tags" | "loans" | "asked":
                 return belongings.KINDS[path].said(value)
+            case "joined":
+                return _("Another copy is counted with it") if value else _("On its own")
             case "apart":
                 return _("Some were set apart, as a thing of their own") if value else ""
             case "removed":
@@ -143,11 +146,23 @@ class _Rows:
                 if belongs:
                     there = self._there(path, thing)
                     now[path] = new if any(there.get(key) == new.get(key) for key in {**old, **new}) else None
-                is_now = now[path] if path in now else None if path in ("made", "apart") else details.read(thing, path)
+                is_now = (
+                    now[path]
+                    if path in now
+                    else None
+                    if path in ("made", "apart", "joined")
+                    else details.read(thing, path)
+                )
             row |= {"path": path, "label": label, "still": is_now == new and (here or path == "removed")}
-            alone = not belongs and path not in ("made", "apart", "removed", "picture", "spine") and here and not final
+            alone = (
+                not belongs
+                and "joined" not in change.values
+                and path not in ("made", "apart", "removed", "picture", "spine")
+                and here
+                and not final
+            )
             row["can_restore"] = alone and is_now != old and (path != "cover" or old is None or bool(row["old"]))
-            if path in ("made", "apart"):
+            if path in ("made", "apart", "joined"):
                 row["still"] = here
             rows.append(row)
         change.can_undo = not final and any(row["still"] for row in rows)
@@ -219,7 +234,8 @@ def _within(user, shelves: dict) -> Q:
 
 
 def _reach(user, shelves: dict) -> Q:
-    return Q(action__by=user, item__collection__in=list(shelves)) | _within(user, shelves)
+    mine = Q(action__by=user, item__collection__in=list(shelves))
+    return (mine | _within(user, shelves)) & ~Q(item__gone=JOINED)
 
 
 def _others(user, shelves: dict) -> set[int]:
@@ -230,7 +246,7 @@ def _others(user, shelves: dict) -> set[int]:
 def changes(request):
     user, shelves = request.user, shelves_of(request.user)
     others, mine = _others(user, shelves), request.GET.get("whose") == "mine"
-    there = ItemChange.objects.filter(action=OuterRef("pk")).order_by()
+    there = ItemChange.objects.filter(action=OuterRef("pk")).exclude(item__gone=JOINED).order_by()
     found = Q(by=user) & (Q(also__isnull=False) | Exists(there.filter(item__collection__in=list(shelves))))
     if others and not mine:
         found |= Q(by__in=others) & Exists(there.filter(_within(user, shelves)))

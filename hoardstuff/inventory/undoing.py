@@ -50,6 +50,11 @@ class Outcome(several.Outcome):
             "whole": ngettext(
                 "%(total)s can't go back in its box.", "%(total)s can't go back in their box.", self.kept["whole"]
             ),
+            "parted": ngettext(
+                "%(total)s can't be set apart again, since that was too long ago.",
+                "%(total)s can't be set apart again, since that was too long ago.",
+                self.kept["parted"],
+            ),
             "file": ngettext(
                 "%(total)s can't have its file back: it is gone for good, or there are too many.",
                 "%(total)s can't have their files back: they are gone for good, or there are too many.",
@@ -352,7 +357,9 @@ class _Undoing:
         """Counts a copy with the ones that it was set apart from again."""
         if not item or not item.can_change(self.user) or not apart.can_change(self.user):
             return False, {"theirs"}
+        more = {"place": apart.place_id, "rows": {path: values[path] for path in belongings.KINDS if path in values}}
         if "removed" in values:
+            more["removed"] = values["removed"][1]
             if history.state_of(apart)["removed"] != values["removed"][1]:
                 return False, {"since"}
             removing.as_it_was(apart, None, by=self.user)
@@ -366,9 +373,55 @@ class _Undoing:
         for path in belongings.KINDS:
             if path in values:  # what it got since it was set apart isn't for the others
                 self.rows(apart, path, *values[path], set())
-        if not copies.may_join(item, apart, self.user) or copies.join(item, apart, by=self.user):
+        if not copies.may_join(item, apart, self.user) or copies.join(item, apart, by=self.user, **more):
             return False, {"apart"}
         return True, set()
+
+    def joined(self, thing, values: dict) -> tuple[bool, set]:
+        """Another copy was counted with it, or that was undone. Does the opposite, all of it or nothing."""
+        was, moved = values["joined"]
+        if not thing.can_change(self.user):
+            return False, {"theirs"}
+        if thing.binned_at or thing.gone:
+            return False, {"removed"}
+        if moved is None:
+            other = Item.everything.filter(pk=was["other"]).select_related("owner").first()
+            if other is None or other.collection_id != thing.collection_id:
+                return False, {"apart"}
+            other.collection = thing.collection
+            history.watch(other)
+            made = {"made": [None, {"place": was.get("place", -1)}], **was.get("rows", {})}
+            if was.get("removed") or other.binned_at or other.gone:
+                made["removed"] = [None, was.get("removed")]
+            return self.together(thing, other, made)
+        if thing.box_id:
+            return False, {"box"}
+        other = Item.joined.filter(pk=moved["other"]).first()
+        if other is None:
+            return False, {"parted"}
+        if other.copies >= thing.copies:
+            return False, {"since"}
+        # First what was put together from both, while this one still has the other's pictures.
+        rest = {path: pair for path, pair in values.items() if path not in ("joined", "copies", "price", "value")}
+        why = self.one(thing, rest)[1] if rest else set()
+        for name in ("price", "value"):
+            old, new = values.get(name, (None, None))
+            now, theirs = getattr(thing, name), getattr(other, name)
+            if name in values and history.plain(now) == new:
+                setattr(thing, name, None if old is None else Decimal(old))
+            elif now is not None and theirs is not None:  # it was changed since, and is for all of them
+                setattr(thing, name, max(now - theirs, Decimal(0)))
+        thing.edited = sorted({*moved["edited"], *(path for path in thing.edited if path not in rest)})
+        other = copies.part(thing, moved)
+        # What was done to some copies of a count: undoing that joined them, and this does it again.
+        for path, (old, new) in moved.get("rows", {}).items():
+            self.rows(other, path, new, old, why)
+        if (place := self.places.get(moved.get("place"))) and place.pk != other.place_id:
+            other.place = place
+            other.save()
+        if moved.get("removed"):
+            removing.as_it_was(other, moved["removed"], by=self.user)
+        return True, why
 
 
 class NotAll(Exception):
@@ -400,7 +453,6 @@ def undo(user, changes, *, action: Action | None = None, only: str = "", force: 
         work = _Undoing(user, shelves, Places(user), force)
         if copies_of:
             _together(work, things, changes, outcome)
-            doing.final = True
         else:
             _apart_from_new(work, things, changes, unseen, only, outcome)
         if action and action.also and action.by_id == user.pk and not only:
@@ -457,6 +509,16 @@ def _apart_from_new(work: _Undoing, things: dict, changes, unseen: dict, only: s
             else:
                 new.append(thing)
                 outcome.note(True, set())
+            continue
+        if "joined" in change.values:
+            if only:
+                outcome.note(False, set())
+                continue
+            with suppress(NotAll), transaction.atomic():
+                done, why = work.joined(thing, change.values)
+                outcome.note(done, why)
+                if not done:
+                    raise NotAll
             continue
         if not thing.box_id and _only_binned(change.values) and thing.can_change(work.user):
             if history.state_of(thing)["removed"] == change.values["removed"][1]:

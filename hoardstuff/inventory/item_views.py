@@ -351,7 +351,6 @@ def item_join(request, pk):
     if not copies.can_join(thing, other, request.user):
         raise Http404
     with history.doing(request.user, Action.Kind.JOIN, thing, other) as done:
-        done.final = True  # they can be set apart again, but nobody can tell what was whose
         if not copies.can_join(thing, other, request.user):
             raise Clash
         differ = copies.join(thing, other, by=request.user)
@@ -363,9 +362,8 @@ def item_join(request, pk):
         )
     else:
         thing.refresh_from_db(fields=["copies"])
-        messages.success(
-            request, _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
-        )
+        said = _("That makes %(copies)s copies of %(title)s.") % {"copies": thing.copies, "title": thing.title}
+        history.tell(request, said, done)
     return redirect("item", pk)
 
 

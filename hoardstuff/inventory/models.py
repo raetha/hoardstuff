@@ -348,6 +348,22 @@ class HereManager(models.Manager):
         return super().get_queryset().filter(**HERE)
 
 
+JOINED = "join"  # what Item.gone says of a copy that is counted with another one now: see copies.join()
+
+
+class EveryManager(models.Manager):
+    """Also what was let go or is in the bin. A copy that is counted with another one isn't a thing any more, and only
+    waits in case that is undone."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(gone=JOINED)
+
+
+class JoinedManager(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(gone=JOINED)
+
+
 ADDS = ("owner", "manager", "member")
 CHANGES_ALL = ("owner", "manager")
 
@@ -433,7 +449,8 @@ class Item(Model):
 
     objects = HereManager()
     # Also what was let go or is in the bin. For what has to reach every row, such as deleting an account.
-    everything = models.Manager()
+    everything = EveryManager()
+    joined = JoinedManager()
 
     # Set by someone who knows better than work_key's guess, for a thing that is or isn't the same work as another.
     same_as = models.CharField(max_length=200, blank=True, editable=False)

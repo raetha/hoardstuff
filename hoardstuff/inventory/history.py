@@ -15,6 +15,8 @@ What changed is kept by path, as in details.py, with a few more: `collection`, `
 
     made       it was added. [None, {}], or {"of": …, "place": …} for a copy that was set apart from another
     apart      the number of the copy that was set apart from it
+    joined     another copy was counted with it: {"other": its number, and the numbers of the rows that moved}. Some of
+               that is about other people, so it is never shown or exported
     removed    None while someone has it, or how it went and when it was put in the bin
     picture    [taken away, added]: the name of a picture, or a list when it is more than one. Read it with names()
     goes_with  the numbers of what it belongs with, when someone said so by hand: see additions.py
@@ -194,7 +196,6 @@ class Doing:
     def __init__(self, person, kind: str):
         self.person, self.kind = person, kind
         self.action: Action | None = None  # once it is over, if it changed anything
-        self.final = False
         self.beside = Beside(person)
         self._before: dict[int, dict] = {}
         self._made: dict[int, dict] = {}
@@ -273,7 +274,7 @@ class Doing:
         also = self.beside.changed()
         if not rows and not also:
             return
-        self.action = Action.objects.create(by=self.person, kind=self.kind, also=also, final=self.final)
+        self.action = Action.objects.create(by=self.person, kind=self.kind, also=also)
         ItemChange.objects.bulk_create(
             [
                 ItemChange(item_id=pk, by=self.person, action=self.action, values=values)

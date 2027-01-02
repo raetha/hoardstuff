@@ -12,9 +12,11 @@ from PIL import Image
 from hoardstuff import siteconfig
 from hoardstuff.files import keeping
 from hoardstuff.files.models import Attachment, StoredFile
-from hoardstuff.inventory import covers, history, spines
+from hoardstuff.inventory import covers, history, removing, spines
 from hoardstuff.inventory.models import Action, Item, OldPicture, Tag
 from hoardstuff.lending.models import BorrowRequest, Loan
+from hoardstuff.lists.models import ThingList
+from hoardstuff.tracking.models import Personal
 from hoardstuff.wishes.models import Gift, Wish, WishLink, WishList
 
 from .test_undo import fresh, says, undo
@@ -155,6 +157,8 @@ def test_a_copy_set_apart_for_a_code_is_counted_with_the_others_again(robin, boo
     assert Item.objects.count() == 2
     undo(robin)
     assert Item.objects.get().copies == 3 and not Tag.objects.exists()
+    undo(robin)
+    assert Tag.objects.get().item.copies == 1 and fresh(book).copies == 2
 
 
 # ---- loans
@@ -346,3 +350,105 @@ def test_wish_lists_that_are_off_stay_as_they_are(robin, xmas, dune):
     assert "Dune" not in robin.get(reverse("changes")).text
     assert "Nothing changed" in says(undo(robin, action))
     assert not Wish.objects.exists()
+
+
+# ---- copies counted together
+
+
+@pytest.fixture
+def second(book, shelf, people):
+    """Another copy of the book, and both with something of their own."""
+    Item.objects.filter(pk=book.pk).update(price=10, notes="Mine")
+    other = Item.objects.create(
+        collection=shelf, title=book.title, maker=book.maker, added_by=people["robin"], price=5, notes="Gift",
+        store="Market", copies=2, data=book.data, identifier=book.identifier,
+    )  # fmt: skip
+    return other
+
+
+def join(client, one, other):
+    return client.post(reverse("item_join", args=[one.pk]), {"other": other.pk}, follow=True)
+
+
+def told(item) -> tuple:
+    item = fresh(item)
+    return item.copies, item.price, item.notes, item.store, sorted(map(str, item.tags.all())), item.edited
+
+
+def test_copies_counted_together_come_apart_again(robin, people, book, second):
+    book.tags.create(code="1")
+    second.tags.create(code="2")
+    attach(robin, second)
+    lend(robin, second, copies=1)
+    found = ThingList.objects.create(owner=people["robin"], name="Best")
+    found.entries.create(item=second, added_by=people["robin"])
+    Personal.objects.create(item=book, user=people["robin"], status="done", rating=3, review="Good")
+    Personal.objects.create(item=second, user=people["robin"], status="done", rating=4, review="Better")
+    Personal.objects.create(item=second, user=people["sam"], review="Secret of Sam")
+    before = told(book), told(second)
+
+    assert "That makes 3 copies" in says(join(robin, book, second))
+    assert told(book)[:3] == (3, 15, "Mine\nGift") and Item.everything.count() == 1
+    together = told(book)
+    for address in (reverse("item_history", args=[book.pk]), reverse("change", args=[Action.objects.first().pk])):
+        text = robin.get(address).text
+        assert "Another copy is counted with it" in text and "Secret" not in text
+    assert robin.get(reverse("item", args=[second.pk])).status_code == 404
+    assert robin.get(reverse("changes")).status_code == 200
+
+    assert "Undone." in says(undo(robin))
+    assert (told(book), told(second)) == before
+    assert second.attachments.exists() and second.loans.exists() and second.list_entries.exists()
+    assert not book.attachments.exists() and not book.loans.exists() and not book.list_entries.exists()
+    assert Personal.objects.get(item=book).review == "Good"
+    assert {mine.review for mine in Personal.objects.filter(item=second)} == {"Better", "Secret of Sam"}
+
+    assert "Done again." in says(undo(robin))
+    assert told(book)[:4] == together[:4] and Item.everything.count() == 1
+    undo(robin)
+    assert (told(book), told(second)) == before
+
+
+def test_what_changed_since_they_were_joined_stays(robin, book, second):
+    join(robin, book, second)
+    joined = Action.objects.first()
+    Item.objects.filter(pk=book.pk).update(copies=4, price=20, notes="New")
+    assert "changed again since" in says(undo(robin, joined))
+    assert told(book)[:3] == (2, 15, "New") and told(second)[:3] == (2, 5, "Gift")
+
+
+def test_copies_that_are_gone_by_now_stay_together(robin, book, second):
+    join(robin, book, second)
+    Item.objects.filter(pk=book.pk).update(copies=2)
+    assert "Nothing changed" in says(undo(robin))
+    assert Item.everything.count() == 1
+
+
+def test_joined_copies_are_deleted_after_a_while(robin, book, second):
+    join(robin, book, second)
+    removing.empty_bin()
+    assert Item.joined.exists()
+    Item.joined.update(gone_on=timezone.localdate() - timedelta(days=31))
+    removing.empty_bin()
+    assert not Item.joined.exists()
+    assert "too long ago" in says(undo(robin)) and told(book)[0] == 3
+
+
+def test_setting_apart_can_be_undone_and_done_again(robin, book):
+    Item.objects.filter(pk=book.pk).update(copies=3, price=30)
+    robin.post(reverse("item_apart", args=[book.pk]))
+    apart = Item.objects.exclude(pk=book.pk).get()
+    undo(robin)
+    assert told(book)[:2] == (3, 30) and Item.everything.count() == 1
+    undo(robin)
+    assert told(book)[:2] == (2, 20) and told(apart)[:2] == (1, 10)
+
+
+def test_joined_copies_go_with_an_account(client, people, shared, book, second):
+    shared.memberships.filter(user=people["sam"]).update(role="member")
+    Item.objects.filter(pk__in=[book.pk, second.pk]).update(owner=people["sam"])
+    client.force_login(people["sam"])
+    join(client, book, second)
+    assert Item.joined.exists()
+    client.post(reverse("account_delete"), {"confirm": "sam"})
+    assert not Item._base_manager.exists()

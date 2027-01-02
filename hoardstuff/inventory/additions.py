@@ -247,10 +247,12 @@ def copy(item: Item, other: Item) -> None:
         row.save()
 
 
-def take_over(item: Item, other: Item) -> None:
-    """What belonged with another copy that is about to be counted with this one."""
+def take_over(item: Item, other: Item) -> list[int]:
+    """What belonged with another copy that is about to be counted with this one. Gives the numbers of the rows."""
     here = set(item.additions.values_list("item_id", flat=True)) | {item.pk}
-    other.additions.exclude(item__in=here).update(base=item)
+    moved = list(other.additions.exclude(item__in=here).values_list("pk", flat=True))
+    other.additions.filter(pk__in=moved).update(base=item)
+    return moved
 
 
 # ---- for a shelf
